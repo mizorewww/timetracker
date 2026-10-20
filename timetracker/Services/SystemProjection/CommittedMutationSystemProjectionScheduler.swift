@@ -152,7 +152,10 @@ final class CommittedMutationSystemProjectionScheduler {
         }
     }
 
-    static func materializeCommittedFacts(
+    /// A model actor created on the main actor reads on the main thread, so
+    /// the materializer is created off it.
+    @concurrent
+    nonisolated static func materializeCommittedFacts(
         _ container: ModelContainer?
     ) async throws -> CommittedMutationSystemProjectionMaterialization {
         guard let container else {

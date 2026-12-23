@@ -89,7 +89,8 @@ extension TimeTrackerStore {
     func analyticsRecord(of task: TaskNode) -> AnalyticsTaskRecord {
         AnalyticsTaskRecord(
             task,
-            parentID: taskTreeIndexes.taskIDsToDisplayAsRoots.contains(task.id) ? nil : task.parentID
+            parentID: taskTreeIndexes.taskIDsToDisplayAsRoots.contains(task.id) ? nil : task.parentID,
+            dailyTaskID: todayHeatmapRecurrenceProjection.ownerTaskID(for: task.id)
         )
     }
 

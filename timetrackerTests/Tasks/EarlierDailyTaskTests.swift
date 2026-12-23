@@ -3,7 +3,8 @@ import SwiftData
 import Testing
 @testable import timetracker
 
-/// A daily task leaves one task per day behind. Only today's is suggested.
+/// A daily task leaves one task per day behind. Only today's is suggested, and
+/// the statistics count them as one.
 @Suite(.serialized)
 @MainActor
 struct EarlierDailyTaskTests {
@@ -91,5 +92,17 @@ struct EarlierDailyTaskTests {
         ).materialize(now: fixture.now.addingTimeInterval(1))
         #expect(running.widgetSnapshot.recentTasks.map(\.taskID) == [fixture.today])
         #expect(Set(running.watchSnapshot.recentTasks.map(\.taskID)) == [fixture.yesterday, fixture.today])
+    }
+
+    @Test
+    func analyticsCountsTheDaysAsOneTask() async throws {
+        let fixture = try makeFixture()
+        // Midnight may lie between the two records, so the month is chosen by them.
+        let evaluation = AnalyticsRange.month.evaluation(
+            referenceDate: fixture.now.addingTimeInterval(-3 * 60 * 60), liveNow: fixture.now
+        )
+        let snapshot = try #require(await fixture.store.loadAnalyticsSnapshot(for: .month, evaluation: evaluation))
+
+        #expect(snapshot.taskBreakdown.map(\.taskID) == [fixture.template])
     }
 }

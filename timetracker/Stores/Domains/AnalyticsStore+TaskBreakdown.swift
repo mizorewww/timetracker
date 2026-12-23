@@ -11,7 +11,9 @@ nonisolated extension AnalyticsStore {
         let fallbackTitleByTaskID = AnalyticsSelectionPolicy.latestSessionTitleByTaskID(
             sessions: sessions
         )
-        let grouped = Dictionary(grouping: items) { $0.segment.taskID }
+        let grouped = Dictionary(grouping: items) { item in
+            taskByID[item.segment.taskID]?.dailyTaskID ?? item.segment.taskID
+        }
         let points = grouped.compactMap { taskID, taskItems -> TaskAnalyticsPoint? in
             let gross = taskItems.reduce(0) { $0 + $1.durationSeconds }
             guard gross > 0 else { return nil }

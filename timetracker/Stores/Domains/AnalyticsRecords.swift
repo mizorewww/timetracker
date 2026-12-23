@@ -34,6 +34,8 @@ nonisolated struct AnalyticsSegmentRecord: PersistentUUIDModel, Sendable {
 nonisolated struct AnalyticsTaskRecord: PersistentUUIDModel, Sendable {
     let id: UUID
     let parentID: UUID?
+    /// The daily task a day's task was made from, else the task itself.
+    let dailyTaskID: UUID
     let title: String
     let iconName: String?
     let colorHex: String?
@@ -43,9 +45,10 @@ nonisolated struct AnalyticsTaskRecord: PersistentUUIDModel, Sendable {
     let deviceID: String
 
     @MainActor
-    init(_ task: TaskNode, parentID: UUID?) {
+    init(_ task: TaskNode, parentID: UUID?, dailyTaskID: UUID) {
         id = task.id
         self.parentID = parentID
+        self.dailyTaskID = dailyTaskID
         title = task.title
         iconName = task.iconName
         colorHex = task.colorHex

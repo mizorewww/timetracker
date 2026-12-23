@@ -118,10 +118,10 @@ final class TaskRowView: UIView {
     private let titleLabel = UILabel()
     private let pathLabel = UILabel()
     private let progressBar = UIProgressView(progressViewStyle: .default)
-    private let progressLabel = UILabel()
+    private let rollingProgress = RollingLabel()
     private let runningIcon = TaskRowView.statusIcon("timer.circle.fill", tint: .systemGreen)
     private let chosenIcon = TaskRowView.statusIcon("checkmark.circle.fill", tint: .tintColor)
-    private let workedLabel = UILabel()
+    private let rollingWorked = RollingLabel()
     private let factsLabel = UILabel()
     private let elapsedLabel = ElapsedTimeLabel()
     private let timerButton = TaskTimerButton()
@@ -132,6 +132,13 @@ final class TaskRowView: UIView {
     private let summary = UIStackView()
     private let row = UIStackView()
     private var shown: TaskRowContent?
+    private var progressLabel: UILabel {
+        rollingProgress.label
+    }
+
+    private var workedLabel: UILabel {
+        rollingWorked.label
+    }
 
     init(style: Style) {
         self.style = style
@@ -201,7 +208,7 @@ final class TaskRowView: UIView {
         reveal(progressStack, content.checklist != nil)
         reveal(runningIcon, content.isRunning)
         reveal(chosenIcon, content.isChosen)
-        reveal(workedLabel, content.workedSeconds != nil)
+        reveal(rollingWorked, content.workedSeconds != nil)
         reveal(statusStack, content.isRunning || content.isChosen || content.workedSeconds != nil)
         reveal(metadataStack, progressStack.isHidden == false || statusStack.isHidden == false)
         updateFacts()
@@ -280,10 +287,10 @@ final class TaskRowView: UIView {
     private func setUpStacks() {
         progressBar.widthAnchor.constraint(equalToConstant: 76).isActive = true
         progressBar.isHidden = style == .sidebar
-        progressStack.addArrangedSubviews([progressBar, progressLabel])
+        progressStack.addArrangedSubviews([progressBar, rollingProgress])
         progressStack.spacing = 7
         progressStack.alignment = .center
-        statusStack.addArrangedSubviews([runningIcon, chosenIcon, workedLabel])
+        statusStack.addArrangedSubviews([runningIcon, chosenIcon, rollingWorked])
         statusStack.spacing = 6
         statusStack.alignment = .center
         statusStack.setContentHuggingPriority(.required, for: .horizontal)

@@ -7,6 +7,7 @@ final class SectionHeaderView: UIView {
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let button = UIButton(configuration: .plain())
+    private let stack = UIStackView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -26,14 +27,18 @@ final class SectionHeaderView: UIView {
         texts.pin(to: labels)
 
         button.setContentHuggingPriority(.required, for: .horizontal)
-        button.contentHorizontalAlignment = .trailing
-        let stack = UIStackView(arrangedSubviews: [labels, button])
+        stack.addArrangedSubview(labels)
+        stack.addArrangedSubview(button)
         stack.spacing = 8
         stack.pin(to: self)
         NSLayoutConstraint.activate([
             button.widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget),
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget),
         ])
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (header: Self, _) in
+            header.updateAxis()
+        }
+        updateAxis()
     }
 
     @available(*, unavailable)
@@ -82,6 +87,14 @@ final class SectionHeaderView: UIView {
             header.button.accessibilityIdentifier = button.identifier
             header.button.onlyAction(for: .primaryActionTriggered, button.handler)
         }
+    }
+
+    /// Large text gets the whole width, with the button below it.
+    private func updateAxis() {
+        let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        stack.axis = stacks ? .vertical : .horizontal
+        stack.alignment = stacks ? .leading : .fill
+        button.contentHorizontalAlignment = stacks ? .leading : .trailing
     }
 
     private func show(title: String, subtitle: String?, identifier: String?) {

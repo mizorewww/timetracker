@@ -1,27 +1,4 @@
 import Foundation
-import SwiftUI
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
-
-enum AppColors {
-    #if os(macOS)
-    static let background = Color(light: 0xF2F3F7, dark: 0x1B1C1F)
-    static let cardBackground = Color(light: 0xFFFFFF, dark: 0x26272B)
-    #else
-    // iOS lists draw their rows in the system grouped colors, so the canvas
-    // and cards keep those colors to stay continuous with them.
-    static let background = Color(uiColor: .systemGroupedBackground)
-    static let cardBackground = Color(uiColor: .secondarySystemGroupedBackground)
-    #endif
-    /// Tint of the light-mode card shadow.
-    static let shadowInk = Color(red: 0x14 / 255, green: 0x16 / 255, blue: 0x1E / 255)
-    static let grossTime = Color.green
-    static let wallTime = Color.blue
-    static let focus = Color.pink
-}
 
 enum TaskColorPalette {
     nonisolated static let hexValues = [
@@ -54,34 +31,6 @@ enum TaskColorPalette {
             components[1],
             components[2]
         )
-    }
-
-    static func pickerColor(for hex: String) -> Color {
-        let rgb = sRGBComponents(for: hex) ??
-            sRGBComponents(for: ChecklistVisualSanitizer.defaultColor)!
-        return Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
-    }
-
-    static func contrastingForegroundColor(for hex: String) -> Color {
-        let rgb = sRGBComponents(for: hex) ??
-            sRGBComponents(for: ChecklistVisualSanitizer.defaultColor)!
-        #if os(macOS)
-        let dynamicColor = NSColor(name: nil) { appearance in
-            let darkBackground =
-                appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            return rgb
-                .adapted(forDarkBackground: darkBackground)
-                .prefersDarkForeground ? .black : .white
-        }
-        return Color(nsColor: dynamicColor)
-        #else
-        let dynamicColor = UIColor { traits in
-            rgb
-                .adapted(forDarkBackground: traits.userInterfaceStyle == .dark)
-                .prefersDarkForeground ? .black : .white
-        }
-        return Color(uiColor: dynamicColor)
-        #endif
     }
 
     static func accessibilityName(for hex: String) -> String {
@@ -184,39 +133,4 @@ struct AccessibleSRGB: Equatable {
             ? component / 12.92
             : pow((component + 0.055) / 1.055, 2.4)
     }
-}
-
-extension Color {
-    init?(hex: String?) {
-        guard let rgb = TaskColorPalette.sRGBComponents(for: hex) else { return nil }
-        #if os(macOS)
-        let dynamicColor = NSColor(name: nil) { appearance in
-            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let adapted = rgb.adapted(forDarkBackground: dark)
-            return NSColor(srgbRed: adapted.red, green: adapted.green, blue: adapted.blue, alpha: 1)
-        }
-        self.init(nsColor: dynamicColor)
-        #else
-        let dynamicColor = UIColor { traits in
-            let adapted = rgb.adapted(forDarkBackground: traits.userInterfaceStyle == .dark)
-            return UIColor(red: adapted.red, green: adapted.green, blue: adapted.blue, alpha: 1)
-        }
-        self.init(uiColor: dynamicColor)
-        #endif
-    }
-
-    #if os(macOS)
-    /// A fixed sRGB pair, `0xRRGGBB`, that follows the light/dark appearance.
-    init(light: UInt32, dark: UInt32) {
-        self.init(nsColor: NSColor(name: nil) { appearance in
-            let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-            return NSColor(
-                srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255,
-                green: CGFloat((rgb >> 8) & 0xFF) / 255,
-                blue: CGFloat(rgb & 0xFF) / 255,
-                alpha: 1
-            )
-        })
-    }
-    #endif
 }

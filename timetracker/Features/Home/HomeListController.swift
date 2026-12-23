@@ -27,7 +27,7 @@ final class HomeListController: ListViewController {
     override func makeSections() -> [ListSection] {
         // The clock stands still while nothing runs, which a timer just started ends.
         let today = store.todaySnapshot(now: max(clock.now, Date()), quickStartLimit: sections == .all ? 4 : 6)
-        clock.refresh(isLive: today.live.isLive)
+        clock.refresh(isLive: today.live.isLive || store.activePomodoroRun != nil)
         let content = today.content
         let quickStart = quickStart(content.quickStartTasks)
         let plans = [forecasts(content.forecasts), countdowns(content.countdownEvents)].compactMap(\.self)
@@ -72,8 +72,29 @@ final class HomeListController: ListViewController {
                 title: AppStrings.localized("home.now.title"), identifier: "home.activeTimers"
             ),
             footer: segments.isEmpty ? AppStrings.localized("timer.chooseTaskFooter") : nil,
-            rows: timers + [startRow(id: "start", identifier: "home.startTimer")]
+            rows: timers + [breakRow()].compactMap(\.self) + [startRow(id: "start", identifier: "home.startTimer")]
         )
+    }
+
+    /// No timer runs during the break of a Pomodoro.
+    private func breakRow() -> ListRow? {
+        guard let run = store.activePomodoroRun, run.state == .shortBreak || run.state == .longBreak,
+              let deadline = run.phaseDeadline else { return nil }
+        return .detail(
+            id: "break",
+            DetailRow(
+                icon: .init(symbol: "cup.and.saucer.fill", tint: .systemOrange, style: .soft),
+                title: store.pomodoroStateLabel(for: run),
+                lines: [.caption(store.taskTitle(for: run))],
+                value: deadline > clock.now
+                    ? String(
+                        format: AppStrings.localized("home.break.untilFormat"),
+                        TimeDisplayFormatter.hourMinute(deadline)
+                    )
+                    : AppStrings.localized("pomodoro.breakEnded")
+            ),
+            identifier: "home.break"
+        ) { [store] in store.showDestination(.pomodoro) }
     }
 
     private func startRow(id: String, identifier: String) -> ListRow {

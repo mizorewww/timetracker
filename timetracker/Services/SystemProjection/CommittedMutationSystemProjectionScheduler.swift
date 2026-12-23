@@ -10,6 +10,7 @@ nonisolated enum CommittedMutationSystemProjectionSink:
     case widget
     case watch
     case liveActivity
+    case notification
 
     /// The surfaces that display facts touched by `events`.
     static func sinks(showing events: Set<StoreDomainEvent>) -> Set<Self> {
@@ -34,8 +35,8 @@ nonisolated enum CommittedMutationSystemProjectionSink:
     }
 }
 
-/// Projects committed store facts to the Widget, Watch, and Live Activity
-/// without making a durable mutation wait for their I/O.
+/// Projects committed store facts to the Widget, Watch, Live Activity and the
+/// notification at the end of a Pomodoro phase, without making a durable mutation wait for their I/O.
 ///
 /// Requests only mark sinks dirty. One drain task reads the committed store
 /// once per pass and publishes to every sink that was dirty when the pass
@@ -156,6 +157,10 @@ final class CommittedMutationSystemProjectionScheduler {
             try WatchConnectivityBridge.shared.send(materialization.watchSnapshot)
         case .liveActivity:
             try await publishLiveActivity(materialization.liveActivity)
+        case .notification:
+            // A test must not ask for permission.
+            guard AppRuntimeEnvironment.isTestHost == false else { return }
+            try await PomodoroPhaseNotification.schedule(materialization.phaseEnd)
         }
     }
 

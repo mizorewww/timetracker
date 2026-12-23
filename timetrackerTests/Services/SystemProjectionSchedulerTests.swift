@@ -22,7 +22,7 @@ struct SystemProjectionSchedulerTests {
         scheduler.enqueue(events: [.ledgerChanged(taskID: nil, dateInterval: nil, isVisible: true)])
         scheduler.enqueue(events: [], forcedSinks: [.watch])
 
-        #expect(await eventually { published.count == 3 })
+        #expect(await eventually { published.count == CommittedMutationSystemProjectionSink.allCases.count })
         #expect(materializationCount == 1)
         #expect(Set(published) == Set(CommittedMutationSystemProjectionSink.allCases))
     }

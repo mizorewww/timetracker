@@ -55,6 +55,34 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
     }
 
     @Test
+    func theRunningPomodorosPhaseEndIsAnnounced() async throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Reading", parentID: nil, deviceID: "fixture")
+        context.insert(task)
+        try context.save()
+        let start = Date()
+        let coordinator = StoreScopedPomodoroCommandCoordinator(
+            session: .testHarness(context.container), nowProvider: { start }
+        )
+        _ = try coordinator.start(
+            taskID: task.id, focusSeconds: 1500, breakSeconds: 300, longBreakSeconds: nil, targetRounds: 2
+        )
+        func phaseEnd(after seconds: TimeInterval) async throws -> PomodoroPhaseEnd? {
+            try await CommittedMutationSystemSurfaceMaterializer(modelContainer: context.container)
+                .materialize(now: start + seconds).phaseEnd
+        }
+
+        let end = try #require(await phaseEnd(after: 60))
+        #expect(end.taskTitle == "Reading")
+        #expect(end.date == start + 1500)
+        #expect(try await phaseEnd(after: 1501) == nil)
+
+        let run = try #require(ModelContext(context.container).fetch(FetchDescriptor<PomodoroRun>()).first)
+        _ = try coordinator.cancel(phase: PomodoroPhaseToken(run: run))
+        #expect(try await phaseEnd(after: 60) == nil)
+    }
+
+    @Test
     func materializeIgnoresSegmentsWhoseSessionDisagreesWithTheCommittedTask() async throws {
         let context = try makeTestContext()
         let calendar = utcCalendar()

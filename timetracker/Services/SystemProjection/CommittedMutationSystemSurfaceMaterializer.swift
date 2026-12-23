@@ -60,6 +60,7 @@ nonisolated struct CommittedMutationSystemProjectionMaterialization:
     let widgetSnapshot: WidgetSnapshot
     let watchSnapshot: WatchStateSnapshot
     let liveActivity: CommittedMutationLiveActivityProjection
+    var phaseEnd: PomodoroPhaseEnd?
 }
 
 /// Reads one fresh generation of committed SwiftData facts on its dedicated
@@ -137,10 +138,29 @@ actor CommittedMutationSystemSurfaceMaterializer {
             indexes: tree,
             now: now
         )
-        return CommittedMutationSystemProjectionMaterialization(
+        return try CommittedMutationSystemProjectionMaterialization(
             widgetSnapshot: widgetSnapshot,
             watchSnapshot: watchSnapshot,
-            liveActivity: liveActivity
+            liveActivity: liveActivity,
+            phaseEnd: phaseEnd(tree: tree, now: now)
+        )
+    }
+
+    private func phaseEnd(tree: TaskTreeIndexes, now: Date) throws -> PomodoroPhaseEnd? {
+        let candidateIDs = try modelContext
+            .fetch(FetchDescriptor<PomodoroRun>(predicate: #Predicate { $0.endedAt == nil }))
+            .map(\.id)
+        // Re-read by ID, as below.
+        let phases = try modelContext
+            .fetch(FetchDescriptor<PomodoroRun>(predicate: #Predicate { candidateIDs.contains($0.id) }))
+            .visibleDeduplicatedByID()
+            .compactMap { run in run.phaseDeadline.map { (run: run, date: $0) } }
+        guard let phase = phases.filter({ $0.date > now }).min(by: { $0.date < $1.date }) else { return nil }
+        let isBreak = phase.run.state == .shortBreak || phase.run.state == .longBreak
+        return PomodoroPhaseEnd(
+            title: AppStrings.localized(isBreak ? "pomodoro.breakEnded" : "pomodoro.focusEnded"),
+            taskTitle: tree.taskByID[phase.run.taskID]?.title ?? AppStrings.localized("task.unavailable"),
+            date: phase.date
         )
     }
 

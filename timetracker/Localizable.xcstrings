@@ -8741,6 +8741,29 @@
         }
       }
     },
+    "home.break.untilFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至 %@"
+          }
+        }
+      }
+    },
     "home.heatmap.accessibilitySummaryFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -11800,6 +11823,29 @@
         }
       }
     },
+    "pomodoro.breakEnded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break Is Over"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "休息结束"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "休息結束"
+          }
+        }
+      }
+    },
     "pomodoro.choosePlan": {
       "extractionState": "manual",
       "localizations": {
@@ -12003,6 +12049,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "專注時長 %@"
+          }
+        }
+      }
+    },
+    "pomodoro.focusEnded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus Finished"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专注时间到"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專注時間到"
           }
         }
       }

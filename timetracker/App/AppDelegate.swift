@@ -1,5 +1,6 @@
 import CoreData
 import UIKit
+import UserNotifications
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -12,6 +13,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         publishImportsWithoutScene()
         // Activated at launch so background transfers do not depend on a scene.
         WatchConnectivityBridge.shared.activateIfSupported()
+        UNUserNotificationCenter.current().delegate = self
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(adoptSceneIfNeeded),
@@ -68,5 +70,20 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         super.buildMenu(with: builder)
         guard builder.system == .main else { return }
         AppCommand.buildMenu(with: builder)
+    }
+}
+
+// MARK: - The end of a focus or break
+
+extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
+    func userNotificationCenter(
+        _: UNUserNotificationCenter, willPresent _: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    func userNotificationCenter(_: UNUserNotificationCenter, didReceive _: UNNotificationResponse) async {
+        guard let url = URL(string: "timetracker://open/pomodoro") else { return }
+        await UIApplication.shared.open(url)
     }
 }

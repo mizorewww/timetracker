@@ -1,35 +1,5 @@
 import SwiftUI
 
-struct HomeActivityHeatmapRefreshRequest: Hashable {
-    let selectedTaskIDs: [UUID]
-    let period: ActivityHeatmapPeriod
-    let analyticsRevision: UInt
-    let taskReadModelRevision: UInt64
-    let localDay: Date
-    let localWeekStart: Date
-    let liveRefreshBucket: Int?
-
-    @MainActor
-    init(
-        store: TimeTrackerStore,
-        now: Date,
-        calendar: Calendar
-    ) {
-        selectedTaskIDs = store.todayHeatmapRenderableTaskIDs
-        period = store.preferences.todayHeatmapPeriod
-        analyticsRevision = store.analyticsRevision
-        taskReadModelRevision = store.taskReadModelRevision
-        localDay = calendar.startOfDay(for: now)
-        localWeekStart = calendar.dateInterval(
-            of: .weekOfYear,
-            for: now
-        )?.start ?? localDay
-        liveRefreshBucket = store.activeSegments.isEmpty
-            ? nil
-            : Int(now.timeIntervalSinceReferenceDate / 60)
-    }
-}
-
 private struct LoadedHomeActivityHeatmaps {
     let request: HomeActivityHeatmapRefreshRequest
     let snapshots: [TaskActivityHeatmapSnapshot]

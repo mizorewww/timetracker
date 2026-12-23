@@ -72,6 +72,25 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
         configuration is ViewConfiguration<Content>
     }
 
+    /// Content that wraps or picks its layout by width has to see that width
+    /// before it can report a height.
+    override func systemLayoutSizeFitting(
+        _ targetSize: CGSize,
+        withHorizontalFittingPriority horizontal: UILayoutPriority,
+        verticalFittingPriority vertical: UILayoutPriority
+    ) -> CGSize {
+        if horizontal == .required {
+            if bounds.width != targetSize.width { bounds.size.width = targetSize.width }
+            layoutIfNeeded()
+        }
+        // UIKit may ask with an unbounded height, which stacks that align to a
+        // baseline or edge would accept.
+        let target = vertical == .required ? targetSize : CGSize(width: targetSize.width, height: 0)
+        return super.systemLayoutSizeFitting(
+            target, withHorizontalFittingPriority: horizontal, verticalFittingPriority: vertical
+        )
+    }
+
     private func apply(_ configuration: ViewConfiguration<Content>) {
         applied = configuration
         directionalLayoutMargins = configuration.insets

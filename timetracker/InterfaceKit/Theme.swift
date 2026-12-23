@@ -52,6 +52,15 @@ extension UIColor {
             return UIColor(red: adapted.red, green: adapted.green, blue: adapted.blue, alpha: 1)
         }
     }
+
+    /// Black or white, whichever reads better on `UIColor(hex:)`.
+    static func contrasting(withHex hex: String) -> UIColor {
+        let rgb = TaskColorPalette.sRGBComponents(for: hex)
+        return UIColor { traits in
+            rgb?.adapted(forDarkBackground: traits.userInterfaceStyle == .dark)
+                .prefersDarkForeground == true ? .black : .white
+        }
+    }
 }
 
 extension UIView {

@@ -14,6 +14,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     private var rows: [String: ListRow] = [:]
     /// Updates wait while a context menu is open, so its row cannot move away.
     private var isMenuOpen = false
+    /// Whether rows and sections move when the structure changes.
+    var animatesChanges = true
 
     init(appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
         listAppearance = appearance
@@ -73,9 +75,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         let structureChanged = Self.structure(snapshot) != Self.structure(dataSource.snapshot())
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { id in
             guard let old = oldRows[id], let new = rows[id] else { return false }
-            return new.content == nil || new.content != old.content
+            return new.content == nil || new.content != old.content || new.isBlank != old.isBlank
         })
-        let animates = structureChanged && oldRows.isEmpty == false
+        let animates = animatesChanges && structureChanged && oldRows.isEmpty == false
             && view.window != nil && UIAccessibility.isReduceMotionEnabled == false
         dataSource.apply(snapshot, animatingDifferences: animates)
         refreshVisibleSupplements()
@@ -184,7 +186,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             cell.contentConfiguration = row.configuration(state)
             cell.backgroundConfiguration = row.background?(state)
                 ?? cell.defaultBackgroundConfiguration().updated(for: state)
+            cell.contentView.alpha = row.isBlank ? 0 : 1
         }
+        cell.accessibilityElementsHidden = row.isBlank
+        cell.isUserInteractionEnabled = row.isBlank == false
         cell.setNeedsUpdateConfiguration()
     }
 

@@ -47,6 +47,9 @@ struct ListRow {
     var indentationLevel = 0
     /// Selected rows are highlighted, as in a sidebar.
     var isSelected = false
+    /// Keeps the row's size but shows and speaks nothing, while its content
+    /// belongs to something no longer selected.
+    var isBlank = false
     var background: ((UICellConfigurationState) -> UIBackgroundConfiguration)?
     var onSelect: (() -> Void)?
     var leadingSwipe: [RowAction] = []

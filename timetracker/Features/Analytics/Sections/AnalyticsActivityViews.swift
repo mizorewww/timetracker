@@ -160,30 +160,6 @@ struct TodayActivityContent: View {
     }
 }
 
-enum AnalyticsHourLabelFormatter {
-    static func string(for hour: Int, calendar: Calendar, locale: Locale) -> String {
-        var components = DateComponents()
-        components.calendar = calendar
-        components.timeZone = calendar.timeZone
-        components.year = 2001
-        components.month = 1
-        components.day = hour >= 24 ? 2 : 1
-        components.hour = hour % 24
-
-        guard let date = calendar.date(from: components) else {
-            return hour.formatted(.number.locale(locale).grouping(.never))
-        }
-        return date.formatted(
-            Date.FormatStyle(
-                locale: locale,
-                calendar: calendar,
-                timeZone: calendar.timeZone
-            )
-            .hour(.defaultDigits(amPM: .abbreviated))
-        )
-    }
-}
-
 struct AnalyticsLegendSwatch: View {
     let color: Color
     let title: String

@@ -1,124 +1,13 @@
 import Foundation
 
-enum PreferenceJSONError: Error, Equatable, LocalizedError {
-    case invalidValue
-    case payloadTooLarge
-    case encodingFailed
-
-    var errorDescription: String? {
-        switch self {
-        case .invalidValue:
-            AppStrings.localized("preference.error.invalidValue")
-        case .payloadTooLarge:
-            AppStrings.localized("preference.error.payloadTooLarge")
-        case .encodingFailed:
-            AppStrings.localized("preference.error.encodingFailed")
-        }
-    }
-}
-
+/// Synced preferences are stored as JSON text, one record per key.
 enum PreferenceJSON {
-    static let maximumPayloadByteCount = 256 * 1024
-
-    /// Compatibility helper for non-persistence call sites and fixtures.
-    /// Persistence boundaries must use `encodeChecked` or canonicalize the
-    /// result so an encoding failure can never be stored as JSON `null`.
-    static func encode<T: Encodable>(_ value: T) -> String {
-        (try? encodeChecked(value)) ?? "null"
+    static func encode(_ value: some Encodable) throws -> String {
+        try String(decoding: JSONEncoder().encode(value), as: UTF8.self)
     }
 
-    static func encodeChecked<T: Encodable>(_ value: T) throws -> String {
-        let data: Data
-        do {
-            data = try JSONEncoder().encode(value)
-        } catch {
-            throw PreferenceJSONError.encodingFailed
-        }
-        guard data.count <= maximumPayloadByteCount else {
-            throw PreferenceJSONError.payloadTooLarge
-        }
-        guard let string = String(data: data, encoding: .utf8) else {
-            throw PreferenceJSONError.encodingFailed
-        }
-        return string
-    }
-
-    static func decode<T: Decodable>(_ type: T.Type, from json: String, default defaultValue: T) -> T {
-        (try? decodeChecked(type, from: json)) ?? defaultValue
-    }
-
-    static func decodeChecked<T: Decodable>(_ type: T.Type, from json: String) throws -> T {
-        guard json.utf8.count <= maximumPayloadByteCount else {
-            throw PreferenceJSONError.payloadTooLarge
-        }
-        guard let data = json.data(using: .utf8) else {
-            throw PreferenceJSONError.invalidValue
-        }
-        do {
-            return try JSONDecoder().decode(type, from: data)
-        } catch {
-            throw PreferenceJSONError.invalidValue
-        }
-    }
-
-    /// Validates a preference against its declared type and re-encodes its
-    /// normalized value. This is the only accepted path for persisted writes.
-    static func canonicalValueJSON(
-        for key: AppPreferenceKey,
-        from valueJSON: String
-    ) throws -> String {
-        switch key {
-        case .preferredColorScheme:
-            let value = try decodeChecked(String.self, from: valueJSON)
-            return try encodeChecked(AppPreferenceValueSanitizer.preferredColorScheme(value))
-        case .pomodoroPlans:
-            let value = try decodeChecked([PomodoroPlan].self, from: valueJSON)
-            return try encodeChecked(AppPreferenceValueSanitizer.pomodoroPlans(value))
-        case .allowParallelTimers, .showGrossAndWallTogether:
-            let value = try decodeChecked(Bool.self, from: valueJSON)
-            return try encodeChecked(value)
-        case .quickStartTaskIDs:
-            let value = try decodeChecked([String].self, from: valueJSON)
-            let identifiers = AppPreferenceValueSanitizer.quickStartTaskIDs(
-                value.compactMap(UUID.init(uuidString:))
-            )
-            return try encodeChecked(identifiers.map(\.uuidString))
-        case .todayHeatmapTaskIDs:
-            let value = try decodeChecked([String].self, from: valueJSON)
-            let identifiers = AppPreferenceValueSanitizer.todayHeatmapTaskIDs(
-                value.compactMap(UUID.init(uuidString:))
-            )
-            return try encodeChecked(identifiers.map(\.uuidString))
-        case .todayHeatmapPeriod:
-            let value = try decodeChecked(String.self, from: valueJSON)
-            return try encodeChecked(
-                AppPreferenceValueSanitizer.todayHeatmapPeriod(value).rawValue
-            )
-        case .llmEndpoint:
-            let value = try decodeChecked(String.self, from: valueJSON)
-            return try encodeChecked(AppPreferenceValueSanitizer.llmEndpoint(value))
-        case .llmSelectedModel:
-            let value = try decodeChecked(String.self, from: valueJSON)
-            return try encodeChecked(AppPreferenceValueSanitizer.llmModelID(value))
-        case .llmAvailableModelIDs:
-            let value = try decodeChecked([String].self, from: valueJSON)
-            return try encodeChecked(AppPreferenceValueSanitizer.llmModelIDs(value))
-        case .llmReasoningEffort:
-            let value = try decodeChecked(String.self, from: valueJSON)
-            return try encodeChecked(
-                AppPreferenceValueSanitizer.llmReasoningEffort(value).rawValue
-            )
-        case .llmInboxSuggestionInstructions:
-            return try canonicalInstructions(valueJSON, for: .inboxRouting)
-        case .llmChecklistVisualInstructions:
-            return try canonicalInstructions(valueJSON, for: .checklistVisual)
-        case .llmTaskPlanInstructions:
-            return try canonicalInstructions(valueJSON, for: .taskPlan)
-        }
-    }
-
-    private static func canonicalInstructions(_ valueJSON: String, for kind: LLMPromptKind) throws -> String {
-        let value = try decodeChecked(String.self, from: valueJSON)
-        return try encodeChecked(AppPreferenceValueSanitizer.llmPromptInstructions(value, for: kind))
+    /// `defaultValue` for a value an unknown app version wrote.
+    static func decode<Value: Decodable>(from json: String, default defaultValue: Value) -> Value {
+        (try? JSONDecoder().decode(Value.self, from: Data(json.utf8))) ?? defaultValue
     }
 }

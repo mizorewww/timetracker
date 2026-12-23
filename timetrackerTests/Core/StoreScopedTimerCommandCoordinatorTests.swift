@@ -95,11 +95,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
             source: .timer
         )
         let other = try repository.startTask(taskID: otherTask.id, source: .watch)
-        try PreferenceCommandHandler().set(
-            key: .allowParallelTimers,
-            valueJSON: PreferenceJSON.encode(false),
-            context: context
-        )
+        try setTestAllowParallelTimers(false, context: context)
 
         let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(container)).start(taskID: selectedTask.id)
 

@@ -39,11 +39,8 @@ func setTestAllowParallelTimers(
     _ isEnabled: Bool,
     context: ModelContext
 ) throws {
-    try PreferenceCommandHandler().set(
-        key: .allowParallelTimers,
-        valueJSON: PreferenceJSON.encode(isEnabled),
-        context: context
-    )
+    try StoreScopedPreferenceCommandCoordinator(session: .testHarness(context.container))
+        .set([(.allowParallelTimers, isEnabled)])
 }
 
 func projectRootURL() throws -> URL {

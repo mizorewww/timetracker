@@ -75,64 +75,42 @@ struct AppPreferences: Equatable {
 
     mutating func apply(_ preference: SyncedPreference) {
         guard let key = AppPreferenceKey(rawValue: preference.key), preference.deletedAt == nil else { return }
+        func value<Value: Decodable>(default defaultValue: Value) -> Value {
+            PreferenceJSON.decode(from: preference.valueJSON, default: defaultValue)
+        }
+        func taskIDs() -> [UUID] {
+            value(default: [String]()).compactMap(UUID.init(uuidString:))
+        }
         switch key {
         case .preferredColorScheme:
-            preferredColorScheme = AppPreferenceValueSanitizer.preferredColorScheme(
-                PreferenceJSON.decode(String.self, from: preference.valueJSON, default: preferredColorScheme)
-            )
+            let scheme = value(default: "system")
+            preferredColorScheme = ["light", "dark"].contains(scheme) ? scheme : "system"
         case .pomodoroPlans:
-            pomodoroPlans = AppPreferenceValueSanitizer.pomodoroPlans(
-                PreferenceJSON.decode([PomodoroPlan].self, from: preference.valueJSON, default: pomodoroPlans)
-            )
+            pomodoroPlans = AppPreferenceValueSanitizer.pomodoroPlans(value(default: pomodoroPlans))
         case .allowParallelTimers:
-            allowParallelTimers = PreferenceJSON.decode(Bool.self, from: preference.valueJSON, default: allowParallelTimers)
+            allowParallelTimers = value(default: allowParallelTimers)
         case .showGrossAndWallTogether:
-            showGrossAndWallTogether = PreferenceJSON.decode(Bool.self, from: preference.valueJSON, default: showGrossAndWallTogether)
+            showGrossAndWallTogether = value(default: showGrossAndWallTogether)
         case .quickStartTaskIDs:
-            let strings = PreferenceJSON.decode([String].self, from: preference.valueJSON, default: [])
-            quickStartTaskIDs = AppPreferenceValueSanitizer.quickStartTaskIDs(
-                strings.compactMap(UUID.init(uuidString:))
-            )
+            quickStartTaskIDs = AppPreferenceValueSanitizer.quickStartTaskIDs(taskIDs())
         case .todayHeatmapTaskIDs:
-            let strings = PreferenceJSON.decode([String].self, from: preference.valueJSON, default: [])
-            todayHeatmapTaskIDs = AppPreferenceValueSanitizer.todayHeatmapTaskIDs(
-                strings.compactMap(UUID.init(uuidString:))
-            )
+            todayHeatmapTaskIDs = AppPreferenceValueSanitizer.todayHeatmapTaskIDs(taskIDs())
         case .todayHeatmapPeriod:
-            todayHeatmapPeriod = AppPreferenceValueSanitizer.todayHeatmapPeriod(
-                PreferenceJSON.decode(
-                    String.self,
-                    from: preference.valueJSON,
-                    default: ActivityHeatmapPeriod.standard.rawValue
-                )
-            )
+            todayHeatmapPeriod = value(default: .standard)
         case .llmEndpoint:
-            llmEndpoint = AppPreferenceValueSanitizer.llmEndpoint(
-                PreferenceJSON.decode(String.self, from: preference.valueJSON, default: llmEndpoint)
-            )
+            llmEndpoint = value(default: llmEndpoint)
         case .llmSelectedModel:
-            llmSelectedModel = AppPreferenceValueSanitizer.llmModelID(
-                PreferenceJSON.decode(String.self, from: preference.valueJSON, default: llmSelectedModel)
-            )
+            llmSelectedModel = value(default: llmSelectedModel)
         case .llmAvailableModelIDs:
-            llmAvailableModelIDs = AppPreferenceValueSanitizer.llmModelIDs(
-                PreferenceJSON.decode([String].self, from: preference.valueJSON, default: [])
-            )
+            llmAvailableModelIDs = AppPreferenceValueSanitizer.llmModelIDs(value(default: []))
         case .llmReasoningEffort:
-            llmReasoningEffort =
-                AppPreferenceValueSanitizer.llmReasoningEffort(
-                    PreferenceJSON.decode(
-                        String.self,
-                        from: preference.valueJSON,
-                        default: llmReasoningEffort.rawValue
-                    )
-                )
+            llmReasoningEffort = value(default: .automatic)
         case .llmInboxSuggestionInstructions:
-            llmInboxSuggestionInstructions = Self.storedInstructions(preference.valueJSON, for: .inboxRouting)
+            llmInboxSuggestionInstructions = Self.instructions(value(default: ""), for: .inboxRouting)
         case .llmChecklistVisualInstructions:
-            llmChecklistVisualInstructions = Self.storedInstructions(preference.valueJSON, for: .checklistVisual)
+            llmChecklistVisualInstructions = Self.instructions(value(default: ""), for: .checklistVisual)
         case .llmTaskPlanInstructions:
-            llmTaskPlanInstructions = Self.storedInstructions(preference.valueJSON, for: .taskPlan)
+            llmTaskPlanInstructions = Self.instructions(value(default: ""), for: .taskPlan)
         }
     }
 
@@ -142,10 +120,8 @@ struct AppPreferences: Equatable {
         }
     }
 
-    /// Invalid stored instructions fall back to the prompt's defaults.
-    private static func storedInstructions(_ valueJSON: String, for kind: LLMPromptKind) -> String {
-        let value = PreferenceJSON.decode(String.self, from: valueJSON, default: kind.defaultInstructions)
-        return (try? AppPreferenceValueSanitizer.llmPromptInstructions(value, for: kind)) ?? kind.defaultInstructions
+    private static func instructions(_ text: String, for kind: LLMPromptKind) -> String {
+        AppPreferenceValueSanitizer.llmPromptInstructions(text, for: kind)
     }
 
     func llmInstructions(for kind: LLMPromptKind) -> String {

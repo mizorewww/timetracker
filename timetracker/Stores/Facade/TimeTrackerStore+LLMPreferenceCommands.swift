@@ -18,7 +18,7 @@ extension TimeTrackerStore {
         _ value: String,
         for kind: LLMPromptKind
     ) throws {
-        let normalized = try AppPreferenceValueSanitizer.llmPromptInstructions(
+        let normalized = AppPreferenceValueSanitizer.llmPromptInstructions(
             value,
             for: kind
         )
@@ -36,7 +36,7 @@ extension TimeTrackerStore {
         }
         try setPreference(
             preferenceKey,
-            valueJSON: PreferenceJSON.encode(normalized)
+            to: normalized
         )
         guard changed else { return }
         switch kind {
@@ -58,9 +58,9 @@ extension TimeTrackerStore {
         availableModelIDs: [String],
         reasoningEffort: LLMReasoningEffort
     ) throws {
-        let normalizedEndpoint = AppPreferenceValueSanitizer.llmEndpoint(endpoint)
+        let normalizedEndpoint = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedAPIKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedSelectedModel = AppPreferenceValueSanitizer.llmModelID(selectedModel)
+        let normalizedSelectedModel = selectedModel.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedModels = AppPreferenceValueSanitizer.llmModelIDs(availableModelIDs)
         guard LLMClient.isValidEndpoint(normalizedEndpoint),
               !normalizedAPIKey.isEmpty,
@@ -84,14 +84,11 @@ extension TimeTrackerStore {
             try StoreScopedPreferenceCommandCoordinator(
                 session: requireMutationSession()
             ).set(
-                values: [
-                    (.llmEndpoint, PreferenceJSON.encode(normalizedEndpoint)),
-                    (.llmAvailableModelIDs, PreferenceJSON.encode(normalizedModels)),
-                    (.llmSelectedModel, PreferenceJSON.encode(normalizedSelectedModel)),
-                    (
-                        .llmReasoningEffort,
-                        PreferenceJSON.encode(reasoningEffort.rawValue)
-                    ),
+                [
+                    (.llmEndpoint, normalizedEndpoint),
+                    (.llmAvailableModelIDs, normalizedModels),
+                    (.llmSelectedModel, normalizedSelectedModel),
+                    (.llmReasoningEffort, reasoningEffort),
                 ],
                 applyingLocalMutation: {
                     previousAPIKey = try llmCredentialStore.readAPIKey()

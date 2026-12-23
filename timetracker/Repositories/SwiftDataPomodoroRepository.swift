@@ -112,6 +112,9 @@ final nonisolated class SwiftDataPomodoroRepository {
         }
         var endedAt = deadline
         if let sessionID = run.sessionID {
+            // The run may sync before its record. Finished now, nothing would
+            // stop the record once it arrives.
+            guard try timeRepository.sessionSegments(sessionID).isEmpty == false else { return false }
             endedAt = try timeRepository.pomodoroPhaseEndDate(sessionID: sessionID, deadline: deadline)
             try timeRepository.endPomodoroSession(sessionID, at: endedAt)
         }

@@ -12,6 +12,9 @@ extension TimeTrackerStore {
                 .completeExpiredFocuses().events
             guard events.isEmpty == false else {
                 try convergeLiveTimerReadModels()
+                // A focus still overdue waits for its record to sync; the
+                // refresh that brings it tries again.
+                schedulePomodoroReconciliation(includesOverdue: false)
                 return false
             }
             finishStoreScopedMutation(events: events)
@@ -61,12 +64,13 @@ extension TimeTrackerStore {
         }
     }
 
-    func schedulePomodoroReconciliation(now: Date = Date()) {
+    func schedulePomodoroReconciliation(now: Date = Date(), includesOverdue: Bool = true) {
         pomodoroReconciliationTask?.cancel()
         pomodoroReconciliationTask = nil
 
         guard let deadline = activeFocusPomodoroRuns
             .compactMap(\.phaseDeadline)
+            .filter({ includesOverdue || $0 > now })
             .min()
         else {
             return

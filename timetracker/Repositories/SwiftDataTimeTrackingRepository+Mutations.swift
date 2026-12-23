@@ -108,12 +108,14 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     }
 
     func stopSession(sessionID: UUID) throws {
-        guard let session = try session(id: sessionID), session.deletedAt == nil else { return }
+        // A session that has not synced yet must not keep its segments running.
+        let session = try session(id: sessionID)
+        guard session?.deletedAt == nil else { return }
         let now = nowProvider()
         let activeSessionSegments = try activeSegments(in: sessionID)
         let mutationDate = PersistentLWWMutationDate.strictlyDominating(
             preferred: now,
-            observed: [session.updatedAt] +
+            observed: [session?.updatedAt].compactMap(\.self) +
                 activeSessionSegments.map(\.updatedAt)
         )
         try context.performAtomicMutation {
@@ -122,6 +124,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                 segment.updatedAt = mutationDate
                 segment.deviceID = deviceID
             }
+            guard let session else { return }
             session.endedAt = try max(
                 session.startedAt,
                 latestEndedAt(for: sessionID) ?? now

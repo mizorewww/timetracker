@@ -89,6 +89,31 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
     }
 
     @Test
+    func anExpiredFocusWaitsForItsRecordAndThenEndsItAtTheDeadline() throws {
+        let context = try makeTestContext()
+        let task = try makeTask("Late record", context: context)
+        let focus = try startFocus(task, rounds: 2, context: context)
+        let ledger = ModelContext(context.container)
+        let record = try #require(try ledger.fetch(FetchDescriptor<TimeSegment>()).first)
+        let sessionID = record.sessionID
+        ledger.delete(record)
+        try ledger.save()
+
+        try finishFocus(context.container)
+        #expect(try requiredRun(focus.runID, container: context.container).state == .focusing)
+
+        ledger.insert(TimeSegment(
+            sessionID: sessionID, taskID: task.id, source: .pomodoro, deviceID: "other", startedAt: start
+        ))
+        try ledger.save()
+        try finishFocus(context.container)
+
+        #expect(try requiredRun(focus.runID, container: context.container).state == .shortBreak)
+        let records = try timeRepository(context.container).allSegments()
+        #expect(records.map(\.endedAt) == [start.addingTimeInterval(focusLength)])
+    }
+
+    @Test
     func startingOverKeepsTheTimeOfAnEarlyFocus() throws {
         let context = try makeTestContext()
         let first = try makeTask("First", context: context)

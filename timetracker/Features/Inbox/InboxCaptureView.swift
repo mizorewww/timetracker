@@ -7,6 +7,18 @@ final class InboxCaptureView: UIStackView {
     private let addButton = UIButton(configuration: .plain())
     /// Returns whether the item was added.
     var onSubmit: ((String) -> Bool)?
+    /// Receives the text after every change.
+    var onType: ((String) -> Void)?
+
+    /// What is typed but not added yet.
+    var draft: String {
+        get { field.text ?? "" }
+        set {
+            guard draft != newValue else { return }
+            field.text = newValue
+            updateButton()
+        }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -21,7 +33,10 @@ final class InboxCaptureView: UIStackView {
         field.accessibilityHint = AppStrings.localized("inbox.capture.hint")
         field.accessibilityIdentifier = "inbox.capture.field"
         field.clearButtonMode = .never
-        field.onChange = { [weak self] _ in self?.updateButton() }
+        field.onChange = { [weak self] text in
+            self?.updateButton()
+            self?.onType?(text)
+        }
         field.onReturn = { [weak self] in self?.submit() }
 
         addButton.configuration?.title = AppStrings.localized("inbox.capture.submit")
@@ -40,7 +55,7 @@ final class InboxCaptureView: UIStackView {
     }
 
     private var title: String {
-        (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        draft.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func updateButton() {
@@ -52,8 +67,10 @@ final class InboxCaptureView: UIStackView {
             field.resignFirstResponder()
             return
         }
-        if onSubmit?(title) == true { field.text = nil }
-        updateButton()
+        if onSubmit?(title) == true {
+            draft = ""
+            onType?("")
+        }
         field.becomeFirstResponder()
     }
 }

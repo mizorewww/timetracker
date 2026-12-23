@@ -252,7 +252,7 @@ extension ListRow {
                 if field.inputAccessoryView == nil { field.inputAccessoryView = doneBar(for: field) }
             },
             onChange: { text in
-                onChange(text.compactMap(\.wholeNumberValue).prefix(9).reduce(0) { $0 * 10 + $1 })
+                onChange(text.compactMap(\.wholeNumberValue).reduce(0) { $0 * 10 + $1 })
             },
             onEndEditing: onEndEditing
         )
@@ -481,6 +481,16 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         clearButtonMode = .whileEditing
         autocapitalizationType = .sentences
         autocorrectionType = .default
+    }
+
+    /// A number field takes up to nine digits, whatever is typed or pasted.
+    func textField(_: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
+        guard keyboardType == .numberPad else { return true }
+        let room = max(0, 9 - (text ?? "").utf16.count + range.length)
+        let digits = String(string.filter { $0.wholeNumberValue != nil }.prefix(room))
+        guard digits != string else { return true }
+        if digits.isEmpty == false { insertText(digits) }
+        return false
     }
 
     /// The whole row takes the tap.

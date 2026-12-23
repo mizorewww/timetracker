@@ -28,17 +28,11 @@ enum ChecklistVisualSanitizer {
 }
 
 enum ChecklistVisualSuggestionPolicy {
-    static func shouldSuggest(item: ChecklistItem, visual: ChecklistItemVisual?) -> Bool {
+    static func shouldSuggest(item: ChecklistItem, visual: ChecklistItemVisual) -> Bool {
         let title = normalizedTitle(item.title)
         guard item.deletedAt == nil,
               item.isCompleted == false,
-              title.isEmpty == false
-        else {
-            return false
-        }
-        // Every item is stored with a visual. A missing one has not synced yet
-        // and may hold the icon the user chose.
-        guard let visual,
+              title.isEmpty == false,
               visual.deletedAt == nil,
               visual.userEditedAt == nil
         else {

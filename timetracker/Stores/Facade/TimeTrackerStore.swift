@@ -74,10 +74,9 @@ final class TimeTrackerStore {
     }
 
     @ObservationIgnored let inboxSuggestionLifecycle =
-        LLMSuggestionRequestLifecycle<UUID, String>(maximumConcurrency: 3)
+        LLMSuggestionRequestLifecycle<InboxSuggestionRequest, String>()
     @ObservationIgnored let checklistVisualSuggestionLifecycle =
-        LLMSuggestionRequestLifecycle<UUID, ChecklistVisualSuggestionFailure>(maximumConcurrency: 3)
-    @ObservationIgnored var checklistVisualSuggestionSchedulingFingerprintByItemID: [UUID: String] = [:]
+        LLMSuggestionRequestLifecycle<ChecklistVisualSuggestionRequest, ChecklistVisualSuggestionFailure>()
     /// Forwarding accessors keep the observable in-flight/failure reads of
     /// inbox commands, read models, and views working through the lifecycle.
     var inboxSuggestionInFlightIDs: Set<UUID> {

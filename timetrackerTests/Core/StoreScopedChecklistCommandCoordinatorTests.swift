@@ -33,7 +33,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
     func staleVisualSuggestionCannotOverwriteAManualVisualFromAnotherScene() throws {
         let context = try makeTestContext()
         let task = try makeTask(in: context, title: "Visual owner")
-        let writer = coordinator(container: context.container, deviceID: "writer")
+        let writer = StoreScopedChecklistCommandCoordinator(session: .testHarness(context.container))
         ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
             .insert(.init(title: "Prepare deck", sortOrder: 0), taskID: task.id)
         try context.save()
@@ -46,8 +46,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         )
         let baseline = ChecklistVisualSuggestionBaseline(
             item: item,
-            visual: visual,
-            normalizedTitle: ChecklistVisualSuggestionPolicy.normalizedTitle(item.title)
+            visual: visual
         )
 
         let siblingContext = ModelContext(context.container)
@@ -65,7 +64,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         siblingVisual.clientMutationID = UUID()
         try siblingContext.save()
 
-        let outcome = try writer.applyVisualSuggestion(
+        let isStored = try writer.applyVisualSuggestion(
             baseline: baseline,
             result: LLMChecklistVisualSuggestionResult(
                 iconName: "book",
@@ -74,7 +73,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
             )
         )
 
-        #expect(outcome.didMutate == false)
+        #expect(isStored == false)
         let persisted = try #require(
             try ModelContext(context.container)
                 .fetch(FetchDescriptor<ChecklistItemVisual>())
@@ -89,7 +88,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
     func freshVisualSuggestionAppliesOnlyAgainstItsCapturedRevision() throws {
         let context = try makeTestContext()
         let task = try makeTask(in: context, title: "Visual owner")
-        let writer = coordinator(container: context.container, deviceID: "writer")
+        let writer = StoreScopedChecklistCommandCoordinator(session: .testHarness(context.container))
         ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
             .insert(.init(title: "Prepare deck", sortOrder: 0), taskID: task.id)
         try context.save()
@@ -102,11 +101,10 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         )
         let baseline = ChecklistVisualSuggestionBaseline(
             item: item,
-            visual: visual,
-            normalizedTitle: ChecklistVisualSuggestionPolicy.normalizedTitle(item.title)
+            visual: visual
         )
 
-        let outcome = try writer.applyVisualSuggestion(
+        let isStored = try writer.applyVisualSuggestion(
             baseline: baseline,
             result: LLMChecklistVisualSuggestionResult(
                 iconName: "book",
@@ -115,7 +113,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
             )
         )
 
-        #expect(outcome.didMutate)
+        #expect(isStored)
         let persisted = try #require(
             try ModelContext(context.container)
                 .fetch(FetchDescriptor<ChecklistItemVisual>())
@@ -132,17 +130,16 @@ struct StoreScopedChecklistCommandCoordinatorTests {
     func noIconIsSuggestedBeforeTheStoredOneHasSynced() throws {
         let context = try makeTestContext()
         let task = try makeTask(in: context, title: "Visual owner")
-        let item = ChecklistItem(taskID: task.id, title: "Item", isCompleted: false, sortOrder: 0, deviceID: "other")
-        context.insert(item)
+        context.insert(ChecklistItem(taskID: task.id, title: "Item", isCompleted: false, sortOrder: 0, deviceID: "other"))
         try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        store.enableTestSuggestions()
 
-        let outcome = try coordinator(container: context.container, deviceID: "writer").applyVisualSuggestion(
-            baseline: ChecklistVisualSuggestionBaseline(item: item, visual: nil, normalizedTitle: "Item"),
-            result: LLMChecklistVisualSuggestionResult(iconName: "book", colorHex: "16A34A", modelID: "test-model")
-        )
+        store.autoSuggestChecklistVisualsIfNeeded()
+        defer { store.cancelAllChecklistVisualSuggestionRequests() }
 
-        #expect(outcome.didMutate == false)
-        #expect(try ModelContext(context.container).fetch(FetchDescriptor<ChecklistItemVisual>()).isEmpty)
+        #expect(store.checklistVisualSuggestionLifecycle.inFlightIDs.isEmpty)
     }
 
     /// Each request is paid for.
@@ -178,9 +175,8 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         let lifecycle = store.checklistVisualSuggestionLifecycle
         #expect(await eventually { requests.withLock { $0 } == 1 && lifecycle.inFlightIDs.isEmpty })
 
-        // Nothing waits to be sent, and asking again changes that no more.
         store.autoSuggestChecklistVisualsIfNeeded()
-        #expect(lifecycle.debounceTasksByItemID.isEmpty)
+        #expect(lifecycle.inFlightIDs.isEmpty)
     }
 
     private func makeTask(in context: ModelContext, title: String) throws -> TaskNode {
@@ -189,16 +185,6 @@ struct StoreScopedChecklistCommandCoordinatorTests {
             parentID: nil,
             colorHex: nil,
             iconName: nil
-        )
-    }
-
-    private func coordinator(
-        container: ModelContainer,
-        deviceID: String
-    ) -> StoreScopedChecklistCommandCoordinator {
-        StoreScopedChecklistCommandCoordinator(
-            session: .testHarness(container),
-            deviceID: deviceID
         )
     }
 

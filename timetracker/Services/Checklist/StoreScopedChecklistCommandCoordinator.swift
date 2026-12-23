@@ -1,77 +1,50 @@
 import Foundation
 import SwiftData
 
-enum StoreScopedChecklistMutationError: LocalizedError, Equatable {
-    case taskUnavailable
+/// The checklist item and icon that a suggestion was requested for.
+struct ChecklistVisualSuggestionBaseline: Equatable {
+    let itemID: UUID
+    let itemMutationID: UUID
+    let visualMutationID: UUID
 
-    var errorDescription: String? {
-        AppStrings.localized("systemAction.error.taskNotFound")
+    init(item: ChecklistItem, visual: ChecklistItemVisual) {
+        itemID = item.id
+        itemMutationID = item.clientMutationID
+        visualMutationID = visual.clientMutationID
     }
 }
 
-struct ChecklistMutationOutcome: Equatable {
-    let taskID: UUID
-    let itemID: UUID?
-    let didMutate: Bool
-
-    var events: Set<StoreDomainEvent> {
-        didMutate ? [.checklistChanged] : []
-    }
-}
-
-/// Applies suggested checklist icons one at a time with the task editor's
-/// writes. The task and item are read again once the store lock is held.
 @MainActor
 struct StoreScopedChecklistCommandCoordinator {
     let session: StoreMutationSession
-    let deviceID: String
-    let nowProvider: () -> Date
 
-    init(
-        session: StoreMutationSession,
-        deviceID: String = DeviceIdentity.current,
-        nowProvider: @escaping () -> Date = Date.init
-    ) {
-        self.session = session
-        self.deviceID = deviceID
-        self.nowProvider = nowProvider
-    }
-
-    /// Resolves the task and its parent chain by ID after the lock is held.
-    /// The operation learns whether the branch can still receive work (no
-    /// archived task on the chain).
-    func withCanonicalTask(
-        taskID: UUID,
-        operation: (ModelContext, _ isTrackable: Bool) throws -> (itemID: UUID?, didMutate: Bool)
-    ) throws -> ChecklistMutationOutcome {
+    /// Stores a suggested icon, unless the item or its icon changed since it
+    /// was requested. Returns whether it was stored.
+    func applyVisualSuggestion(
+        baseline: ChecklistVisualSuggestionBaseline,
+        result: LLMChecklistVisualSuggestionResult
+    ) throws -> Bool {
         try session.withFreshMutationContext { context in
-            let repository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            guard let task = try repository.task(id: taskID) else {
-                throw StoreScopedChecklistMutationError.taskUnavailable
-            }
-            var visitedIDs: Set<UUID> = []
-            var isTrackable = task.isArchivedForLifecycle == false
-            var cursor = task
-            while let parentID = cursor.parentID, visitedIDs.insert(parentID).inserted {
-                guard let parent = try repository.task(id: parentID) else { break }
-                isTrackable = isTrackable && parent.isArchivedForLifecycle == false
-                cursor = parent
-            }
-            let result = try operation(context, isTrackable)
-            return ChecklistMutationOutcome(
-                taskID: taskID,
-                itemID: result.itemID,
-                didMutate: result.didMutate
+            let itemID = baseline.itemID
+            let items = try context.fetch(FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.id == itemID }))
+            let visuals = try context.fetch(
+                FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { $0.checklistItemID == itemID })
             )
+            guard let item = items.visibleDeduplicatedByID().first,
+                  let visual = visuals.logicalWinnersByChecklistItemID()[itemID],
+                  baseline == ChecklistVisualSuggestionBaseline(item: item, visual: visual),
+                  ChecklistVisualSuggestionPolicy.shouldSuggest(item: item, visual: visual)
+            else {
+                return false
+            }
+            let now = Date()
+            visual.iconName = ChecklistVisualSanitizer.sanitizedIcon(result.iconName)
+            visual.colorHex = ChecklistVisualSanitizer.sanitizedColor(result.colorHex)
+            visual.suggestionTitleSnapshot = ChecklistVisualSuggestionPolicy.normalizedTitle(item.title)
+            visual.suggestionModelID = result.modelID
+            visual.suggestionGeneratedAt = now
+            visual.markMutated(at: now, deviceID: DeviceIdentity.current)
+            return true
         }
-    }
-
-    func visibleItems(taskID: UUID, context: ModelContext) throws -> [ChecklistItem] {
-        let requestedTaskID = taskID
-        return try context.fetch(
-            FetchDescriptor<ChecklistItem>(
-                predicate: #Predicate { $0.taskID == requestedTaskID }
-            )
-        ).visibleDeduplicatedByID()
     }
 }

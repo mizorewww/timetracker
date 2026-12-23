@@ -1,146 +1,123 @@
 import Foundation
 
-extension TimeTrackerStore {
-    func autoSuggestInboxItemsIfNeeded() {
-        guard canAutoSuggestLLMSuggestions else { return }
-        let candidates = llmInboxSuggestionCandidates()
-        guard !candidates.isEmpty, inboxSuggestionLifecycle.availableSlots > 0 else { return }
+struct InboxSuggestionRequest {
+    let itemID: UUID
+    let title: String
+    let revisionID: UUID
+    let instructions: String
+    let configuration: LLMRequestConfiguration
+    /// Not one the user asked for.
+    let isAutomatic: Bool
+}
 
-        for item in openInboxItems
-            where shouldAutoSuggestInboxItem(item) &&
-            inboxSuggestionLifecycle.failureByItemID[item.id] == nil
+extension TimeTrackerStore {
+    var canAutoSuggestLLMSuggestions: Bool {
+        preferences.llmAutomaticSuggestionsEnabled && preferences.isLLMConfigured
+    }
+
+    func autoSuggestInboxItemsIfNeeded() {
+        guard canAutoSuggestLLMSuggestions, inboxSuggestionLifecycle.hasFreeSlot else { return }
+        let candidates = llmInboxSuggestionCandidates()
+        guard !candidates.isEmpty else { return }
+
+        for item in openInboxItems where inboxSuggestionLifecycle.hasFreeSlot && item.acceptsSuggestion &&
+            inboxSuggestion(for: item) == nil && inboxSuggestionLifecycle.failureByItemID[item.id] == nil
         {
-            guard inboxSuggestionLifecycle.availableSlots > 0 else { break }
-            startInboxSuggestion(item, candidates: candidates, showsErrors: false)
+            startInboxSuggestion(item, candidates: candidates, isAutomatic: true)
         }
     }
 
-    private func requestInboxSuggestion(_ item: InboxItem, showsErrors: Bool) {
-        guard item.deletedAt == nil,
-              item.isCompleted == false,
-              item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-        else {
-            return
+    func retryInboxSuggestion(_ item: InboxItem) {
+        guard inboxSuggestionLifecycle.inFlightIDs.contains(item.id) == false else { return }
+        inboxSuggestionLifecycle.failureByItemID[item.id] = nil
+        if inboxSuggestionLifecycle.hasFreeSlot {
+            startInboxSuggestion(item, candidates: llmInboxSuggestionCandidates(), isAutomatic: false)
+        } else if inboxSuggestionLifecycle.pendingIDs.contains(item.id) == false {
+            inboxSuggestionLifecycle.pendingIDs.append(item.id)
         }
-
-        startInboxSuggestion(
-            item,
-            candidates: llmInboxSuggestionCandidates(),
-            showsErrors: showsErrors
-        )
     }
 
     private func startInboxSuggestion(
-        _ item: InboxItem,
-        candidates: LLMInboxSuggestionCandidates,
-        showsErrors: Bool
+        _ item: InboxItem, candidates: LLMInboxSuggestionCandidates, isAutomatic: Bool
     ) {
         guard inboxSuggestionLifecycle.inFlightIDs.contains(item.id) == false else { return }
-        guard inboxSuggestionLifecycle.availableSlots > 0 else {
-            inboxSuggestionLifecycle.enqueue(itemID: item.id, showsErrors: showsErrors)
-            return
-        }
         // Left in the queue, it would be asked about twice.
-        inboxSuggestionLifecycle.removePending(itemID: item.id)
+        inboxSuggestionLifecycle.pendingIDs.removeAll { $0 == item.id }
         let request = InboxSuggestionRequest(
             itemID: item.id,
-            requestedTitle: item.title,
-            requestedRevisionID: item.suggestionRevisionID,
+            title: item.title,
+            revisionID: item.suggestionRevisionID,
             instructions: preferences.llmInboxSuggestionInstructions,
             configuration: preferences.llmRequestConfiguration,
-            showsErrors: showsErrors
+            isAutomatic: isAutomatic
         )
         let service = inboxSuggestionService
-        inboxSuggestionLifecycle.failureByItemID[item.id] = nil
-
         inboxSuggestionLifecycle.start(
-            itemID: item.id,
-            isAutomatic: !showsErrors,
+            request,
+            for: item.id,
             perform: {
                 try await service.suggest(
-                    inboxTitle: request.requestedTitle,
+                    inboxTitle: request.title,
                     candidates: candidates,
                     instructions: request.instructions,
                     configuration: request.configuration
                 )
             },
-            onSuccess: { [weak self] result, requestID in
-                self?.completeInboxSuggestion(
-                    result,
-                    request: request,
-                    requestID: requestID
-                )
-            },
-            onFailure: { [weak self] error, requestID in
-                self?.completeInboxSuggestionFailure(
-                    error,
-                    request: request,
-                    requestID: requestID
-                )
+            completion: { [weak self] in self?.completeInboxSuggestion($0, for: request) },
+            next: { [weak self] in
+                self?.startPendingInboxSuggestions()
+                self?.autoSuggestInboxItemsIfNeeded()
             }
         )
     }
 
-    func startPendingInboxSuggestionsIfNeeded() {
-        while inboxSuggestionLifecycle.availableSlots > 0,
-              let pending = inboxSuggestionLifecycle.dequeuePending()
-        {
-            guard let item = inboxItems.first(where: { $0.id == pending.itemID }) else { continue }
-            requestInboxSuggestion(item, showsErrors: pending.showsErrors)
+    private func completeInboxSuggestion(
+        _ result: Result<LLMInboxSuggestionResult, Error>, for request: InboxSuggestionRequest
+    ) {
+        do {
+            let suggestion = try result.get()
+            let isStored = try performStoreScopedInboxMutation(
+                refreshScopes: [.inbox, .tasks],
+                eventsForOutcome: { $0 ? [.inboxChanged] : [] }
+            ) { coordinator in
+                try coordinator.storeGeneratedSuggestion(
+                    itemID: request.itemID,
+                    requestedRevisionID: request.revisionID,
+                    result: suggestion
+                )
+            }
+            if isStored == false {
+                refreshStoreScopedInboxReadModels(scopes: [.inbox, .tasks])
+            }
+        } catch {
+            // The failure of an old title would hold the new one back.
+            let item = inboxItems.first { $0.id == request.itemID }
+            guard item?.suggestionRevisionID == request.revisionID else { return }
+            inboxSuggestionLifecycle.failureByItemID[request.itemID] = error.localizedDescription
+        }
+    }
+
+    private func startPendingInboxSuggestions() {
+        while inboxSuggestionLifecycle.hasFreeSlot, let itemID = inboxSuggestionLifecycle.pendingIDs.first {
+            inboxSuggestionLifecycle.pendingIDs.removeFirst()
+            guard let item = openInboxItems.first(where: { $0.id == itemID }) else { continue }
+            startInboxSuggestion(item, candidates: llmInboxSuggestionCandidates(), isAutomatic: false)
         }
     }
 
     func cancelAllInboxSuggestionRequests() {
-        inboxSuggestionLifecycle.clearPending()
-        inboxSuggestionLifecycle.cancelInFlight { _, _ in true }
+        inboxSuggestionLifecycle.pendingIDs = []
+        inboxSuggestionLifecycle.cancel { _, _ in true }
     }
 
     func cancelAutomaticInboxSuggestionRequests() {
-        inboxSuggestionLifecycle.removeAutomaticPending()
-        inboxSuggestionLifecycle.cancelInFlight { _, request in request.isAutomatic }
-        startPendingInboxSuggestionsIfNeeded()
-    }
-
-    func cancelInboxSuggestionRequests(for itemIDs: Set<UUID>) {
-        guard !itemIDs.isEmpty else { return }
-        inboxSuggestionLifecycle.removePending(for: itemIDs)
-        inboxSuggestionLifecycle.cancelInFlight(for: itemIDs)
-        startPendingInboxSuggestionsIfNeeded()
+        inboxSuggestionLifecycle.cancel { $1.isAutomatic }
+        startPendingInboxSuggestions()
     }
 
     func cancelInvalidInboxSuggestionRequests() {
-        let validItemIDs = Set(
-            inboxItems.lazy
-                .filter { $0.deletedAt == nil && $0.isCompleted == false }
-                .map(\.id)
-        )
-        cancelInboxSuggestionRequests(
-            for: inboxSuggestionLifecycle.inFlightIDs.subtracting(validItemIDs)
-        )
-    }
-
-    var canAutoSuggestLLMSuggestions: Bool {
-        preferences.llmAutomaticSuggestionsEnabled && preferences.isLLMConfigured
-    }
-
-    private func shouldAutoSuggestInboxItem(_ item: InboxItem) -> Bool {
-        item.acceptsSuggestion && inboxSuggestion(for: item) == nil &&
-            inboxSuggestionLifecycle.inFlightIDs.contains(item.id) == false
-    }
-
-    func retryInboxSuggestion(_ item: InboxItem) {
-        inboxSuggestionLifecycle.failureByItemID[item.id] = nil
-        requestInboxSuggestion(item, showsErrors: true)
-    }
-
-    func matchesCurrentLLMConfiguration(_ configuration: LLMRequestConfiguration) -> Bool {
-        preferences.llmRequestConfiguration == configuration
-    }
-
-    func matchesCurrentLLMPrompt(
-        _ instructions: String,
-        kind: LLMPromptKind
-    ) -> Bool {
-        preferences.llmInstructions(for: kind) == instructions
+        let openIDs = Set(openInboxItems.map(\.id))
+        inboxSuggestionLifecycle.cancel { itemID, _ in openIDs.contains(itemID) == false }
+        startPendingInboxSuggestions()
     }
 }

@@ -9,7 +9,6 @@ extension TimeTrackerStore {
         rebuildTaskIndexes()
         try refreshExistingTaskIDs()
         try refreshActiveSegments()
-        cancelInvalidChecklistVisualSuggestionRequests()
     }
 
     func refreshLedgerDomain(plan: StoreRefreshPlan) throws {
@@ -39,13 +38,7 @@ extension TimeTrackerStore {
     }
 
     func refreshPreferenceDomain() throws {
-        let previousEndpoint = preferences.llmEndpoint
-        let previousAPIKey = preferences.llmAPIKey
-        let previousModelID = preferences.llmSelectedModel
-        let previousReasoningEffort = preferences.llmReasoningEffort
-        let previousInboxInstructions = preferences.llmInboxSuggestionInstructions
-        let previousChecklistInstructions = preferences.llmChecklistVisualInstructions
-        let automaticSuggestionsWereEnabled = preferences.llmAutomaticSuggestionsEnabled
+        let previous = preferences
         try preferenceDomainStore.refresh(
             syncedPreferences: fetchSyncedPreferences(),
             localLLMCredential: llmCredentialStore.readCredential(),
@@ -53,34 +46,23 @@ extension TimeTrackerStore {
                 forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled
             )
         )
-        let configurationChanged = !matchesCurrentLLMConfiguration(
-            LLMRequestConfiguration(
-                endpoint: previousEndpoint,
-                apiKey: previousAPIKey,
-                modelID: previousModelID,
-                reasoningEffort: previousReasoningEffort
-            )
-        )
-        if configurationChanged {
+        if previous.llmRequestConfiguration != preferences.llmRequestConfiguration ||
+            previous.llmInboxSuggestionInstructions != preferences.llmInboxSuggestionInstructions
+        {
             cancelAllInboxSuggestionRequests()
+        } else if preferences.llmAutomaticSuggestionsEnabled == false {
+            cancelAutomaticInboxSuggestionRequests()
+        }
+        if previous.llmRequestConfiguration != preferences.llmRequestConfiguration ||
+            previous.llmChecklistVisualInstructions != preferences.llmChecklistVisualInstructions ||
+            preferences.llmAutomaticSuggestionsEnabled == false
+        {
             cancelAllChecklistVisualSuggestionRequests()
-        } else {
-            if previousInboxInstructions != preferences.llmInboxSuggestionInstructions {
-                cancelAllInboxSuggestionRequests()
-            }
-            if previousChecklistInstructions != preferences.llmChecklistVisualInstructions {
-                cancelAllChecklistVisualSuggestionRequests()
-            }
-            if automaticSuggestionsWereEnabled, !preferences.llmAutomaticSuggestionsEnabled {
-                cancelAutomaticInboxSuggestionRequests()
-                cancelAllChecklistVisualSuggestionRequests()
-            }
         }
     }
 
     func refreshChecklistDomain() throws {
         try checklistDomainStore.refresh(items: fetchChecklistItems(), visualByItemID: fetchChecklistItemVisuals())
-        cancelInvalidChecklistVisualSuggestionRequests()
     }
 
     func refreshInboxDomain() throws {

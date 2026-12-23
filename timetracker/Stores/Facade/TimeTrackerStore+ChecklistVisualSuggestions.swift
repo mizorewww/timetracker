@@ -1,231 +1,129 @@
 import Foundation
 
+struct ChecklistVisualSuggestionRequest: Equatable {
+    struct Prompt: Equatable {
+        let title: String
+        let taskTitle: String
+        let taskPath: String
+        let instructions: String
+        let configuration: LLMRequestConfiguration
+    }
+
+    let baseline: ChecklistVisualSuggestionBaseline
+    let prompt: Prompt
+}
+
+struct ChecklistVisualSuggestionFailure {
+    let prompt: ChecklistVisualSuggestionRequest.Prompt
+    let attempts: Int
+    let retryAfter: Date
+}
+
 extension TimeTrackerStore {
-    private static let checklistVisualSuggestionDebounceDelay:
-        Duration = .milliseconds(350)
-
+    /// Asks for icons of the checklist items without one, and drops the
+    /// requests about items that changed since.
     func autoSuggestChecklistVisualsIfNeeded() {
-        reconcileChecklistVisualSuggestionRequests()
         guard canAutoSuggestLLMSuggestions else { return }
-        let availableSlots = checklistVisualSuggestionLifecycle.debouncedAvailableSlots
-        guard availableSlots > 0 else { return }
-        for item in checklistItemsNeedingVisualSuggestion().prefix(availableSlots) {
-            scheduleChecklistVisualSuggestion(for: item)
-        }
-    }
+        let requests = checklistItems.compactMap(checklistVisualSuggestionRequest)
+        let requestByItemID = Dictionary(uniqueKeysWithValues: requests.map { ($0.baseline.itemID, $0) })
+        checklistVisualSuggestionLifecycle.cancel { requestByItemID[$0] != $1 }
 
-    private func scheduleChecklistVisualSuggestion(for item: ChecklistItem) {
-        guard checklistVisualSuggestionLifecycle.inFlightIDs.contains(item.id) == false,
-              checklistVisualSuggestionLifecycle.debounceTasksByItemID[item.id] == nil,
-              let request = checklistVisualSuggestionRequest(for: item)
-        else {
-            return
-        }
-        checklistVisualSuggestionLifecycle.scheduleDebounce(
-            itemID: item.id,
-            fingerprint: request.schedulingFingerprint,
-            delay: Self.checklistVisualSuggestionDebounceDelay
-        ) { [weak self] itemID, schedulingFingerprint in
-            self?.startScheduledChecklistVisualSuggestion(
-                itemID: itemID,
-                schedulingFingerprint: schedulingFingerprint
-            )
-        }
-    }
-
-    private func startScheduledChecklistVisualSuggestion(
-        itemID: UUID,
-        schedulingFingerprint: String
-    ) {
-        guard checklistVisualSuggestionLifecycle.finishDebounce(
-            itemID: itemID,
-            fingerprint: schedulingFingerprint
-        ) else {
-            return
-        }
-        guard canAutoSuggestLLMSuggestions,
-              let item = checklistItems.first(where: { $0.id == itemID }),
-              let request = checklistVisualSuggestionRequest(for: item),
-              request.schedulingFingerprint == schedulingFingerprint
-        else {
-            autoSuggestChecklistVisualsIfNeeded()
-            return
-        }
-        suggestChecklistVisual(
-            item,
-            request: request,
-            showsErrors: false
-        )
-    }
-
-    private func suggestChecklistVisual(
-        _ item: ChecklistItem,
-        request: ChecklistVisualSuggestionRequest,
-        showsErrors: Bool
-    ) {
-        guard checklistVisualSuggestionLifecycle.inFlightIDs.contains(item.id) == false
-        else {
-            return
-        }
-        checklistVisualSuggestionSchedulingFingerprintByItemID[item.id] =
-            request.schedulingFingerprint
-        let service = checklistVisualSuggestionService
-
-        checklistVisualSuggestionLifecycle.start(
-            itemID: item.id,
-            isAutomatic: !showsErrors,
-            perform: {
-                try await service.suggest(
-                    checklistTitle: request.title,
-                    taskTitle: request.taskTitle,
-                    taskPath: request.taskPath,
-                    instructions: request.instructions,
-                    configuration: request.configuration
-                )
-            },
-            onSuccess: { [weak self] result, requestID in
-                self?.completeChecklistVisualSuggestion(
-                    result,
-                    request: request,
-                    requestID: requestID
-                )
-            },
-            onFailure: { [weak self] error, requestID in
-                self?.completeChecklistVisualSuggestionFailure(
-                    error,
-                    request: request,
-                    requestID: requestID,
-                    showsErrors: showsErrors
-                )
+        for request in requests where checklistVisualSuggestionLifecycle.hasFreeSlot {
+            let itemID = request.baseline.itemID
+            guard checklistVisualSuggestionLifecycle.inFlightIDs.contains(itemID) == false else { continue }
+            if let failure = checklistVisualSuggestionLifecycle.failureByItemID[itemID],
+               failure.prompt == request.prompt,
+               failure.attempts >= 3 || failure.retryAfter > Date()
+            {
+                continue
             }
-        )
-    }
-
-    private func checklistVisualSuggestionRequest(for item: ChecklistItem) -> ChecklistVisualSuggestionRequest? {
-        guard let task = taskByID[item.taskID],
-              isTaskVisible(task), ChecklistVisualSuggestionPolicy.shouldSuggest(item: item, visual: checklistVisual(for: item)) else { return nil }
-
-        return ChecklistVisualSuggestionRequest(
-            itemID: item.id,
-            taskID: item.taskID,
-            title: ChecklistVisualSuggestionPolicy.normalizedTitle(item.title),
-            baseline: ChecklistVisualSuggestionBaseline(
-                item: item,
-                visual: checklistVisual(for: item),
-                normalizedTitle: ChecklistVisualSuggestionPolicy.normalizedTitle(item.title)
-            ),
-            taskTitle: task.title,
-            taskPath: path(for: task),
-            instructions: preferences.llmChecklistVisualInstructions,
-            configuration: preferences.llmRequestConfiguration
-        )
+            startChecklistVisualSuggestion(request)
+        }
     }
 
     func cancelAllChecklistVisualSuggestionRequests() {
-        checklistVisualSuggestionLifecycle.cancelDebounce(
-            for: Set(checklistVisualSuggestionLifecycle.debounceTasksByItemID.keys)
+        checklistVisualSuggestionLifecycle.cancel { _, _ in true }
+        checklistVisualSuggestionLifecycle.failureByItemID = [:]
+    }
+
+    private func checklistVisualSuggestionRequest(for item: ChecklistItem) -> ChecklistVisualSuggestionRequest? {
+        guard let task = taskByID[item.taskID], isTaskVisible(task),
+              // Every item is stored with one. A missing one has not synced
+              // yet and may hold the icon the user chose.
+              let visual = checklistVisual(for: item),
+              ChecklistVisualSuggestionPolicy.shouldSuggest(item: item, visual: visual)
+        else {
+            return nil
+        }
+        return ChecklistVisualSuggestionRequest(
+            baseline: ChecklistVisualSuggestionBaseline(item: item, visual: visual),
+            prompt: .init(
+                title: ChecklistVisualSuggestionPolicy.normalizedTitle(item.title),
+                taskTitle: task.title,
+                taskPath: path(for: task),
+                instructions: preferences.llmChecklistVisualInstructions,
+                configuration: preferences.llmRequestConfiguration
+            )
         )
-        checklistVisualSuggestionLifecycle.cancelInFlight(
-            for: checklistVisualSuggestionLifecycle.inFlightIDs
-        ) { itemID in
-            checklistVisualSuggestionSchedulingFingerprintByItemID.removeValue(
-                forKey: itemID
+    }
+
+    private func startChecklistVisualSuggestion(_ request: ChecklistVisualSuggestionRequest) {
+        let service = checklistVisualSuggestionService
+        let prompt = request.prompt
+        checklistVisualSuggestionLifecycle.start(
+            request,
+            for: request.baseline.itemID,
+            perform: {
+                // The task page saves while the user types.
+                try await Task.sleep(for: .milliseconds(350))
+                return try await service.suggest(
+                    checklistTitle: prompt.title,
+                    taskTitle: prompt.taskTitle,
+                    taskPath: prompt.taskPath,
+                    instructions: prompt.instructions,
+                    configuration: prompt.configuration
+                )
+            },
+            completion: { [weak self] in self?.completeChecklistVisualSuggestion($0, for: request) },
+            next: { [weak self] in self?.autoSuggestChecklistVisualsIfNeeded() }
+        )
+    }
+
+    /// Nobody asked for the icon, so a failure is not shown. It waits and is
+    /// given up in the end, or it would be paid for forever.
+    private func completeChecklistVisualSuggestion(
+        _ result: Result<LLMChecklistVisualSuggestionResult, Error>,
+        for request: ChecklistVisualSuggestionRequest
+    ) {
+        do {
+            let suggestion = try result.get()
+            let isStored = try performStoreCommand(
+                eventsForOutcome: { $0 ? [.checklistChanged] : [] },
+                command: {
+                    try StoreScopedChecklistCommandCoordinator(session: $0)
+                        .applyVisualSuggestion(baseline: request.baseline, result: suggestion)
+                }
+            )
+            guard isStored == false else { return }
+            postponeChecklistVisualSuggestion(request)
+            refreshLoggingFailure(plan: StoreRefreshPlan(scopes: [.tasks, .checklist]))
+        } catch {
+            postponeChecklistVisualSuggestion(
+                request, countsAttempt: (error as? URLError)?.code != .notConnectedToInternet
             )
         }
-        checklistVisualSuggestionLifecycle.failureByItemID.removeAll(
-            keepingCapacity: false
-        )
     }
 
-    func cancelChecklistVisualSuggestionRequests(for itemIDs: Set<UUID>) {
-        guard !itemIDs.isEmpty else { return }
-        checklistVisualSuggestionLifecycle.cancelInFlight(for: itemIDs) { itemID in
-            checklistVisualSuggestionSchedulingFingerprintByItemID.removeValue(
-                forKey: itemID
-            )
-        }
-    }
-
-    func cancelInvalidChecklistVisualSuggestionRequests() {
-        let validItemIDs = Set(
-            checklistItems.lazy
-                .filter { item in
-                    guard item.deletedAt == nil,
-                          item.isCompleted == false,
-                          let task = self.taskByID[item.taskID]
-                    else {
-                        return false
-                    }
-                    return self.isTaskVisible(task)
-                }
-                .map(\.id)
-        )
-        cancelChecklistVisualSuggestionRequests(
-            for: checklistVisualSuggestionLifecycle.inFlightIDs.subtracting(validItemIDs)
-        )
-        checklistVisualSuggestionLifecycle.cancelDebounce(
-            for: Set(checklistVisualSuggestionLifecycle.debounceTasksByItemID.keys)
-                .subtracting(validItemIDs)
-        )
-        checklistVisualSuggestionLifecycle.failureByItemID =
-            checklistVisualSuggestionLifecycle.failureByItemID.filter {
-                validItemIDs.contains($0.key)
-            }
-    }
-
-    private func checklistItemsNeedingVisualSuggestion() -> [ChecklistItem] {
-        let now = Date()
-        return checklistItems.filter { item in
-            guard !checklistVisualSuggestionLifecycle.inFlightIDs.contains(item.id),
-                  checklistVisualSuggestionLifecycle.debounceTasksByItemID[item.id] == nil,
-                  taskByID[item.taskID] != nil,
-                  ChecklistVisualSuggestionPolicy.shouldSuggest(item: item, visual: checklistVisual(for: item)),
-                  let request = checklistVisualSuggestionRequest(for: item)
-            else {
-                return false
-            }
-            guard let failure = checklistVisualSuggestionLifecycle.failureByItemID[item.id],
-                  failure.fingerprint == request.fingerprint
-            else {
-                return true
-            }
-            return failure.attempts < 3 && failure.retryAfter <= now
-        }
-    }
-
-    private func reconcileChecklistVisualSuggestionRequests() {
-        let itemByID = Dictionary(
-            uniqueKeysWithValues: checklistItems.map { ($0.id, $0) }
-        )
-        let supersededInFlightIDs = checklistVisualSuggestionLifecycle.inFlightIDs
-            .filter { itemID in
-                guard let item = itemByID[itemID],
-                      let request = checklistVisualSuggestionRequest(for: item)
-                else {
-                    return true
-                }
-                return checklistVisualSuggestionSchedulingFingerprintByItemID[
-                    itemID
-                ] != request.schedulingFingerprint
-            }
-        cancelChecklistVisualSuggestionRequests(
-            for: Set(supersededInFlightIDs)
-        )
-
-        let supersededDebounceIDs =
-            checklistVisualSuggestionLifecycle.debounceTasksByItemID.compactMap {
-                itemID, pendingRequest in
-                guard let item = itemByID[itemID],
-                      let request = checklistVisualSuggestionRequest(for: item),
-                      request.schedulingFingerprint ==
-                      pendingRequest.schedulingFingerprint
-                else {
-                    return itemID
-                }
-                return nil
-            }
-        checklistVisualSuggestionLifecycle.cancelDebounce(
-            for: Set(supersededDebounceIDs)
+    private func postponeChecklistVisualSuggestion(
+        _ request: ChecklistVisualSuggestionRequest, countsAttempt: Bool = true
+    ) {
+        let itemID = request.baseline.itemID
+        let last = checklistVisualSuggestionLifecycle.failureByItemID[itemID]
+        let attempts = last?.prompt == request.prompt ? last?.attempts ?? 0 : 0
+        checklistVisualSuggestionLifecycle.failureByItemID[itemID] = ChecklistVisualSuggestionFailure(
+            prompt: request.prompt,
+            attempts: countsAttempt ? attempts + 1 : attempts,
+            retryAfter: Date().addingTimeInterval(60)
         )
     }
 }

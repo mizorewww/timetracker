@@ -69,14 +69,6 @@ nonisolated struct DailyAnalyticsPoint: Identifiable, Equatable, Sendable {
     var id: Date {
         date
     }
-
-    var grossMinutes: Double {
-        Double(grossSeconds) / 60
-    }
-
-    var wallMinutes: Double {
-        Double(wallSeconds) / 60
-    }
 }
 
 nonisolated struct HourTaskActivity: Identifiable, Equatable, Sendable {

@@ -46,10 +46,6 @@ nonisolated struct DailyTimeSeriesChartLayoutPolicy: Equatable {
         availableWidth < Self.roomyWidth
     }
 
-    var trailingAxisClearance: CGFloat {
-        isCompact ? 8 : 48
-    }
-
     var maximumLabelCount: Int {
         isCompact ? 5 : 8
     }

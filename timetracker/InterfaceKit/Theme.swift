@@ -4,14 +4,10 @@ import UIKit
 /// The app's visual tokens.
 enum Theme {
     static let background = UIColor.systemGroupedBackground
-    static let cardBackground = UIColor.secondarySystemGroupedBackground
     static let grossTime = UIColor.systemGreen
     static let wallTime = UIColor.systemBlue
     static let focus = UIColor.systemPink
 
-    static let cardRadius: CGFloat = 22
-    static let cardPadding: CGFloat = 16
-    static let sectionSpacing: CGFloat = 12
     static let minimumTarget: CGFloat = 44
 
     /// A text style at a given weight that still follows Dynamic Type.

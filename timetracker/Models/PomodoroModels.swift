@@ -214,11 +214,6 @@ extension PomodoroRun {
         Int(Double(max(1, focusSecondsPlanned)) * minimumKeptFocusFraction)
     }
 
-    func phaseHasExpired(at date: Date) -> Bool {
-        guard let phaseDeadline else { return false }
-        return date >= phaseDeadline
-    }
-
     /// Applies the shared focus-to-break/completed state transition after the
     /// caller has bounded the associated ledger session to `endedAt`.
     func completeFocusPhase(endedAt: Date, mutationDate: Date, deviceID: String) {

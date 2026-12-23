@@ -35,13 +35,6 @@ enum TaskManagementRecurrenceRole: Equatable {
         }
     }
 
-    var identifierComponent: String {
-        switch self {
-        case .template: "template"
-        case .generated: "generated"
-        }
-    }
-
     var systemImage: String {
         switch self {
         case .template: "calendar.badge.clock"

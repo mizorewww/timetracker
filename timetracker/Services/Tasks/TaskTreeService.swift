@@ -72,23 +72,6 @@ nonisolated enum TaskTreeService {
         )
     }
 
-    static func hierarchyOrder(_ lhs: TaskNode, _ rhs: TaskNode) -> Bool {
-        if lhs.depth != rhs.depth {
-            return lhs.depth < rhs.depth
-        }
-        return siblingOrder(lhs, rhs)
-    }
-
-    static func siblingOrder(_ lhs: TaskNode, _ rhs: TaskNode) -> Bool {
-        if lhs.sortOrder != rhs.sortOrder {
-            return lhs.sortOrder < rhs.sortOrder
-        }
-        if lhs.createdAt != rhs.createdAt {
-            return lhs.createdAt < rhs.createdAt
-        }
-        return lhs.id < rhs.id
-    }
-
     static func ancestorIDs(
         startingAt firstParentID: UUID?,
         parentByID: (UUID) -> UUID?

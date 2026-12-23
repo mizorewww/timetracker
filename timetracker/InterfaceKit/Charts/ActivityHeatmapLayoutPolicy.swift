@@ -45,11 +45,6 @@ nonisolated struct ActivityHeatmapLayoutPolicy: Equatable, Sendable {
             + Self.verticalAxisReserve
     }
 
-    var overflowsAvailableWidth: Bool {
-        guard normalizedAvailableWidth > 0 else { return false }
-        return chartWidth > normalizedAvailableWidth + 0.5
-    }
-
     private var normalizedAvailableWidth: CGFloat {
         guard availableWidth.isFinite, availableWidth > 0 else { return 0 }
         return availableWidth

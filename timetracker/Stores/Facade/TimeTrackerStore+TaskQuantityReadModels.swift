@@ -40,17 +40,6 @@ extension TimeTrackerStore {
         }
     }
 
-    func taskQuantityProgress(
-        for taskID: UUID
-    ) -> TaskQuantityProgressSnapshot? {
-        switch taskQuantityProgressReadState(for: taskID) {
-        case let .available(snapshot):
-            snapshot
-        case .none, .incomplete:
-            nil
-        }
-    }
-
     func visibleTaskQuantityProgressByTaskID()
         -> [UUID: TaskQuantityProgressSnapshot]
     {

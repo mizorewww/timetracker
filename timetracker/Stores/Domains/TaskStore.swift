@@ -16,7 +16,7 @@ struct TaskStore {
         tasks = try repository.allNodes()
         categories = try repository.categories()
         categoryAssignments = try repository.categoryAssignments()
-        try refreshAllTaskProgress(repository: repository)
+        try refreshTaskProgress(repository: repository)
     }
 
     mutating func refreshTaskScoped(taskIDs: Set<UUID>, repository: SwiftDataTaskRepository) throws {
@@ -55,54 +55,18 @@ struct TaskStore {
             .sorted(byKey: \.hierarchyOrderKey, by: <)
         categories = try repository.categories()
         categoryAssignments = try repository.categoryAssignments()
-        try refreshTaskProgress(
-            queryTaskIDs: scopedTaskIDs,
-            replacingTaskIDs: replacedTaskIDs,
-            repository: repository
-        )
+        try refreshTaskProgress(repository: repository)
     }
 
-    private mutating func refreshAllTaskProgress(
+    /// Always everything. Records whose counterpart has not synced yet are
+    /// left out of the arrays, so a part could not tell which are incomplete.
+    private mutating func refreshTaskProgress(
         repository: SwiftDataTaskRepository
     ) throws {
         recurrenceRules = try repository.taskRecurrenceRules()
         recurrenceOccurrences = try repository.taskRecurrenceOccurrences()
         quantityGoals = try repository.taskQuantityGoals()
         quantityEntries = try repository.taskQuantityEntries()
-        hideIncompleteTaskProgressRelationships()
-    }
-
-    private mutating func refreshTaskProgress(
-        queryTaskIDs: Set<UUID>,
-        replacingTaskIDs: Set<UUID>,
-        repository: SwiftDataTaskRepository
-    ) throws {
-        let fetchedRules = try repository.taskRecurrenceRules(
-            taskIDs: queryTaskIDs
-        )
-        let fetchedOccurrences = try repository.taskRecurrenceOccurrences(
-            taskIDs: queryTaskIDs
-        )
-        // Quantity records form one relational graph. A malformed entry can
-        // connect otherwise unrelated tasks through a non-canonical goal ID,
-        // so a task-scoped fetch cannot safely prove the graph complete.
-        let fetchedGoals = try repository.taskQuantityGoals()
-        let fetchedEntries = try repository.taskQuantityEntries()
-        recurrenceRules = (
-            recurrenceRules.filter {
-                replacingTaskIDs.contains($0.templateTaskID) == false
-            } +
-                fetchedRules
-        ).deduplicatedByID()
-        recurrenceOccurrences = (
-            recurrenceOccurrences.filter {
-                replacingTaskIDs.contains($0.templateTaskID) == false &&
-                    replacingTaskIDs.contains($0.generatedTaskID) == false
-            } +
-                fetchedOccurrences
-        ).deduplicatedByID()
-        quantityGoals = fetchedGoals
-        quantityEntries = fetchedEntries
         hideIncompleteTaskProgressRelationships()
     }
 

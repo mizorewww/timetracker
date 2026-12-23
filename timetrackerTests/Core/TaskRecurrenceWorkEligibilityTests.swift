@@ -85,6 +85,29 @@ struct TaskRecurrenceWorkEligibilityTests {
         #expect(try repository.directWorkTask(id: fixture.generatedTaskID)?.id == fixture.generatedTaskID)
     }
 
+    /// The rule may sync after the tasks it made.
+    @Test
+    func aTemplateWithoutItsRuleStaysBlockedWhenAnotherTaskChanges() throws {
+        let fixture = try makeFixture()
+        let context = ModelContext(fixture.container)
+        for rule in try context.fetch(FetchDescriptor<TaskRecurrenceRule>()) { context.delete(rule) }
+        let other = TaskNode(title: "Other", parentID: nil, deviceID: "seed")
+        context.insert(other)
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        #expect(try store.isTaskAvailableForTracking(#require(store.task(for: fixture.templateTaskID))) == false)
+
+        var draft = try store.editorDraft(for: #require(store.task(for: other.id)))
+        draft.title = "Renamed"
+        guard case .saved = store.saveTaskDraftResult(draft) else {
+            Issue.record("The other task could not be saved")
+            return
+        }
+
+        #expect(try store.isTaskAvailableForTracking(#require(store.task(for: fixture.templateTaskID))) == false)
+    }
+
     @Test
     func timerPomodoroAndManualTimeRejectTemplateAndAcceptGeneratedOccurrence() throws {
         let fixture = try makeFixture()

@@ -23,12 +23,18 @@ enum PageFactory {
         case .pomodoro:
             host(NavigationStack { PomodoroView(store: store) }, context: context, shell: shell)
         case .analytics:
-            host(NavigationStack { AnalyticsView(store: store) }, context: context, shell: shell)
+            navigation(AnalyticsViewController(context: context), shell: shell)
         }
     }
 
     static func sidebar(context: SceneContext) -> UIViewController {
         host(SidebarView(store: context.store), context: context, shell: .regular)
+    }
+
+    private static func navigation(_ root: UIViewController, shell: RootLayoutPolicy.Shell) -> UIViewController {
+        let navigation = UINavigationController(rootViewController: root)
+        navigation.navigationBar.prefersLargeTitles = shell == .compact
+        return navigation
     }
 
     private static func host(

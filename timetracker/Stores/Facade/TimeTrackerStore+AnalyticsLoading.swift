@@ -65,7 +65,7 @@ extension TimeTrackerStore {
             period: evaluation.interval,
             evaluatedAt: evaluation.cutoff,
             calendar: calendar,
-            tasks: tasks,
+            tasks: tasks.map(analyticsRecord),
             taskCategories: taskCategories,
             taskCategoryAssignments: taskCategoryAssignments,
             segments: segments,

@@ -43,9 +43,9 @@ nonisolated struct AnalyticsTaskRecord: PersistentUUIDModel, Sendable {
     let deviceID: String
 
     @MainActor
-    init(_ task: TaskNode) {
+    init(_ task: TaskNode, parentID: UUID?) {
         id = task.id
-        parentID = task.parentID
+        self.parentID = parentID
         title = task.title
         iconName = task.iconName
         colorHex = task.colorHex
@@ -124,7 +124,7 @@ nonisolated struct AnalyticsSnapshotInput: Sendable {
         period: DateInterval,
         evaluatedAt: Date,
         calendar: Calendar,
-        tasks: [TaskNode],
+        tasks: [AnalyticsTaskRecord],
         taskCategories: [TaskCategory],
         taskCategoryAssignments: [TaskCategoryAssignment],
         segments: [TimeSegment],
@@ -137,7 +137,7 @@ nonisolated struct AnalyticsSnapshotInput: Sendable {
         self.period = period
         self.evaluatedAt = evaluatedAt
         self.calendar = calendar
-        self.tasks = tasks.map(AnalyticsTaskRecord.init)
+        self.tasks = tasks
         self.taskCategories = taskCategories.map(AnalyticsCategoryRecord.init)
         categoryIDByRootTaskID = taskCategoryAssignments
             .logicalWinnersByTaskID()

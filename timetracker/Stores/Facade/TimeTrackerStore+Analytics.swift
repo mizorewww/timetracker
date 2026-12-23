@@ -68,9 +68,9 @@ extension TimeTrackerStore {
         let sessions = visibleSessions(for: recentSegments)
         let snapshot = analyticsDomainStore.taskSnapshot(
             range: request.range,
-            task: AnalyticsTaskRecord(task),
+            task: analyticsRecord(of: task),
             taskIDs: request.taskIDs,
-            tasks: tasks.map(AnalyticsTaskRecord.init),
+            tasks: tasks.map(analyticsRecord),
             segments: segments.map(AnalyticsSegmentRecord.init),
             recentSegments: recentSegments.map(AnalyticsSegmentRecord.init),
             sessions: sessions.map(AnalyticsSessionRecord.init),
@@ -83,6 +83,14 @@ extension TimeTrackerStore {
             evaluationKey: request.evaluationKey
         )
         return snapshot
+    }
+
+    /// The task under the parent the task tree shows it with.
+    func analyticsRecord(of task: TaskNode) -> AnalyticsTaskRecord {
+        AnalyticsTaskRecord(
+            task,
+            parentID: taskTreeIndexes.taskIDsToDisplayAsRoots.contains(task.id) ? nil : task.parentID
+        )
     }
 
     func taskAnalyticsSnapshotRequest(

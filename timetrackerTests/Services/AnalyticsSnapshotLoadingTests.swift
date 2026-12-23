@@ -111,6 +111,38 @@ struct AnalyticsSnapshotLoadingTests {
         #expect(cached.taskBreakdown.map(\.taskID) == snapshot.taskBreakdown.map(\.taskID))
     }
 
+    /// Two devices can each put one of two tasks under the other. The task list
+    /// shows one of them as the root, and the statistics follow it.
+    @Test
+    func tasksUnderEachOtherAreCountedAsTheTaskListShowsThem() async throws {
+        let fixture = try makeFixture()
+        fixture.writing.parentID = fixture.draft.id
+        fixture.writing.markMutated(at: Date(), deviceID: "other")
+        try fixture.writing.modelContext?.save()
+        try fixture.store.refresh()
+        let root = try #require(fixture.store.rootTasks().first { $0.id != fixture.reading.id })
+        let child = root.id == fixture.writing.id ? fixture.draft : fixture.writing
+        let seconds = [fixture.draft.id: 3600, fixture.writing.id: 1200]
+
+        let evaluation = AnalyticsRange.week.evaluation(
+            referenceDate: fixture.referenceDate, liveNow: Date(), calendar: fixture.calendar
+        )
+        let snapshot = try #require(await fixture.store.loadAnalyticsSnapshot(
+            for: .week, evaluation: evaluation, calendar: fixture.calendar
+        ))
+        #expect(snapshot.rootBreakdown.map(\.title) == [root.title, "Reading"])
+        #expect(snapshot.rootBreakdown.map(\.grossSeconds) == [4800, 3600])
+
+        let request = fixture.store.taskAnalyticsSnapshotRequest(
+            for: root, range: .week, referenceDate: fixture.referenceDate, liveNow: Date(), calendar: fixture.calendar
+        )
+        let page = try #require(fixture.store.taskAnalyticsSnapshot(
+            for: request, now: fixture.referenceDate.addingTimeInterval(3 * 24 * 60 * 60), calendar: fixture.calendar
+        ))
+        let children = Dictionary(uniqueKeysWithValues: page.childBreakdown.map { ($0.title, $0.grossSeconds) })
+        #expect(children == [root.title: seconds[root.id], child.title: seconds[child.id]])
+    }
+
     /// The cache holds one week, and a slower load can put another one there.
     @Test
     func aPeriodThatLeftTheCacheIsLoadedAgain() async throws {

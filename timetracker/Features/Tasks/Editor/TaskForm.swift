@@ -173,9 +173,7 @@ final class TaskForm {
     // MARK: - Quantity
 
     private var quantitySection: ListSection {
-        let state = draft.taskID.map {
-            store.taskQuantityProgressReadState(for: $0, expectedGoalMutationID: draft.baseline?.quantityGoalMutationID)
-        } ?? TaskQuantityProgressReadState.none
+        let state = draft.taskID.map { store.taskQuantityProgressReadState(for: $0) } ?? TaskQuantityProgressReadState.none
         let isIncomplete = state == .incomplete
         var isUnitLocked = false
         if case let .available(progress) = state { isUnitLocked = progress.entryCount > 0 }

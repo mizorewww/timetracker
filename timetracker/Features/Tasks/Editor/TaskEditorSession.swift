@@ -51,10 +51,9 @@ final class TaskEditorSession {
             return false
         }
         if let taskID = draft.taskID {
-            if case .incomplete = store.taskQuantityProgressReadState(
-                for: taskID,
-                expectedGoalMutationID: draft.baseline?.quantityGoalMutationID
-            ) {
+            // A goal changed elsewhere is not incomplete: saving finds the
+            // draft outdated and offers the latest one.
+            if case .incomplete = store.taskQuantityProgressReadState(for: taskID) {
                 return false
             }
             if draft.dailyRecurrence != nil,

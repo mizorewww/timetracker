@@ -23,23 +23,6 @@ extension TimeTrackerStore {
             : .none
     }
 
-    func taskQuantityProgressReadState(
-        for taskID: UUID,
-        expectedGoalMutationID: UUID?
-    ) -> TaskQuantityProgressReadState {
-        switch taskQuantityProgressReadState(for: taskID) {
-        case .none:
-            expectedGoalMutationID == nil ? .none : .incomplete
-        case .incomplete:
-            .incomplete
-        case let .available(snapshot):
-            snapshot.goalMutationID ==
-                expectedGoalMutationID
-                ? .available(snapshot)
-                : .incomplete
-        }
-    }
-
     func visibleTaskQuantityProgressByTaskID()
         -> [UUID: TaskQuantityProgressSnapshot]
     {

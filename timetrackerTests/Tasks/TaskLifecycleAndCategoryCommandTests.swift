@@ -99,6 +99,34 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(progress.entryCount == 0)
     }
 
+    /// Saving then offers the latest version, as for any other change.
+    @Test
+    func aGoalChangedElsewhereMakesTheDraftStaleNotInvalid() throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Read", parentID: nil, deviceID: "other")
+        let goal = TaskQuantityGoal(taskID: task.id, targetAmount: 10, unitLabel: "pages", deviceID: "other")
+        context.insert(task)
+        context.insert(goal)
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        let session = try TaskEditorSession(
+            store: store, initialDraft: store.editorDraft(for: #require(store.task(for: task.id)))
+        )
+
+        goal.targetAmount = 20
+        goal.markMutated(at: Date(), deviceID: "other")
+        try context.save()
+        try store.refresh()
+        session.draft.notes = "Typed meanwhile"
+
+        #expect(session.isPersistenceValid)
+        guard case .stale = store.saveTaskDraftResult(session.draft) else {
+            Issue.record("The outdated draft was not refused as stale")
+            return
+        }
+    }
+
     @Test
     func editingATaskWhoseParentHasNotSyncedKeepsItsSiblings() throws {
         let context = try makeTestContext()

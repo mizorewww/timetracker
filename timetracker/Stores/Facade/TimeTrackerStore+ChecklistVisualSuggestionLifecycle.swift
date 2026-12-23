@@ -49,7 +49,7 @@ extension TimeTrackerStore {
     }
 
     func completeChecklistVisualSuggestionFailure(
-        _: Error,
+        _ error: Error,
         request: ChecklistVisualSuggestionRequest,
         requestID: UUID,
         showsErrors: Bool,
@@ -80,18 +80,24 @@ extension TimeTrackerStore {
         else {
             return
         }
-        postponeChecklistVisualSuggestion(request)
+        postponeChecklistVisualSuggestion(
+            request, countsAttempt: (error as? URLError)?.code != .notConnectedToInternet
+        )
     }
 
     /// An item still without an icon is asked about again as soon as a request
     /// ends. One that brought nothing has to wait and is given up in the end,
     /// or it would be paid for forever.
-    private func postponeChecklistVisualSuggestion(_ request: ChecklistVisualSuggestionRequest) {
+    private func postponeChecklistVisualSuggestion(
+        _ request: ChecklistVisualSuggestionRequest,
+        countsAttempt: Bool = true
+    ) {
         let last = checklistVisualSuggestionLifecycle.failureByItemID[request.itemID]
+        let attempts = last?.fingerprint == request.fingerprint ? last?.attempts ?? 0 : 0
         checklistVisualSuggestionLifecycle.failureByItemID[request.itemID] =
             ChecklistVisualSuggestionFailure(
                 fingerprint: request.fingerprint,
-                attempts: last?.fingerprint == request.fingerprint ? (last?.attempts ?? 0) + 1 : 1,
+                attempts: countsAttempt ? attempts + 1 : attempts,
                 retryAfter: Date().addingTimeInterval(60)
             )
     }

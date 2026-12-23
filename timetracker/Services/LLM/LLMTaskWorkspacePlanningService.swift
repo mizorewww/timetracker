@@ -55,6 +55,9 @@ nonisolated struct LLMTaskWorkspacePlanningService: Sendable {
             schemaVersion: 1,
             instructions: instructions,
             request: request,
+            currentDateTime: Date().ISO8601Format(.init(timeZoneSeparator: .colon, timeZone: .current)),
+            weekday: Date().formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US_POSIX"))),
+            timeZoneIdentifier: TimeZone.current.identifier,
             workspace: workspace,
             allowedColors: TaskColorPalette.hexValues
         ))
@@ -153,6 +156,9 @@ nonisolated struct LLMTaskWorkspacePlanningService: Sendable {
         let schemaVersion: Int
         let instructions: String
         let request: String
+        let currentDateTime: String
+        let weekday: String
+        let timeZoneIdentifier: String
         let workspace: AITaskWorkspaceSnapshot
         let allowedColors: [String]
     }
@@ -178,6 +184,10 @@ nonisolated extension LLMTaskWorkspacePlanningService {
     estimate, or due date. Never represent the same work as both a Task and a \
     Checklist item. If the request is ambiguous, create a Task only when the \
     work is useful to time independently; otherwise create a Checklist item.
+
+    currentDateTime, weekday, and timeZoneIdentifier are the user's clock. \
+    Work out relative dates from them. Unless the request says otherwise, a \
+    new daily recurrence starts on the current local day in that time zone.
 
     Read and mutation tools update a private in-memory proposal only. They do \
     not write user data. Re-read tool results as needed. Task removal is \

@@ -146,6 +146,13 @@ private extension AITaskWorkspaceOperation {
                 edit.field("color", \.colorHex) { .color(hex: $0) },
                 edit.field("forecast", \.includesInForecast, as: AITaskPlanChange.Value.boolean),
             ].compactMap(\.self)
+        case let .createTask(task):
+            // Worked out by the model, and a recurrence cannot be moved later.
+            var undated = task
+            undated.dueAt = nil
+            undated.dailyRecurrence = nil
+            let edit = Edit(before: undated, after: task)
+            return [edit.dueDate, edit.recurrence].compactMap(\.self)
         case let .updateTask(before, after):
             let edit = Edit(before: before, after: after)
             let path = before.parentID == after.parentID ? nil : AITaskPlanChange.Field(
@@ -163,13 +170,11 @@ private extension AITaskWorkspaceOperation {
                         String.localizedStringWithFormat(AppStrings.localized("common.minutes"), $0)
                     })
                 },
-                edit.field("dueDate", \.dueAt) {
-                    .optional($0?.formatted(.dateTime.year().month(.abbreviated).day().hour().minute()))
-                },
+                edit.dueDate,
                 edit.field("icon", \.iconName) { .symbol($0) },
                 edit.field("color", \.colorHex) { .color(hex: $0) },
                 edit.field("quantityGoal", \.quantityGoal) { .optional($0?.localizedSummary) },
-                edit.field("recurrence", \.dailyRecurrence) { .optional($0?.localizedSummary) },
+                edit.recurrence,
             ].compactMap(\.self)
         case let .updateChecklistItem(before, after):
             let edit = Edit(before: before, after: after)
@@ -201,6 +206,18 @@ private struct Edit<Entity> {
             before: value(before[keyPath: property]),
             after: value(after[keyPath: property])
         )
+    }
+}
+
+private extension Edit<AITaskWorkspaceTask> {
+    var dueDate: AITaskPlanChange.Field? {
+        field("dueDate", \.dueAt) {
+            .optional($0?.formatted(.dateTime.year().month(.abbreviated).day().hour().minute()))
+        }
+    }
+
+    var recurrence: AITaskPlanChange.Field? {
+        field("recurrence", \.dailyRecurrence) { .optional($0?.localizedSummary) }
     }
 }
 

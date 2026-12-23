@@ -4,7 +4,6 @@ import Foundation
 /// the system clock changes. Changed rules and tasks only move the boundary.
 final class TaskRecurrenceScheduler {
     private struct Inputs: Equatable {
-        let isWritable: Bool
         let taskRevision: UInt64
         let ruleMutationIDs: Set<UUID>
     }
@@ -31,7 +30,6 @@ final class TaskRecurrenceScheduler {
         observation = Task { [weak self] in
             let changes = Observations {
                 Inputs(
-                    isWritable: store.effectivePersistenceWriteSafety == .ready,
                     taskRevision: store.taskReadModelRevision,
                     ruleMutationIDs: Set(store.taskRecurrenceRules.filter(\.isEnabled).map(\.clientMutationID))
                 )
@@ -48,14 +46,13 @@ final class TaskRecurrenceScheduler {
 
     private func scheduleNextBoundary() {
         boundary?.cancel()
-        guard store.effectivePersistenceWriteSafety == .ready else { return }
         boundary = Task { [weak self, store] in
             var searchDate = Date()
             while let deadline = store.nextDailyTaskRecurrenceBoundary(after: searchDate) {
                 do {
                     try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
                 } catch { return }
-                guard self != nil, store.effectivePersistenceWriteSafety == .ready else { return }
+                guard self != nil else { return }
                 let observedAt = max(Date(), deadline)
                 store.materializeCurrentDailyTaskRecurrences(now: observedAt)
                 // Search strictly after the boundary that just fired.

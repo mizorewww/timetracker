@@ -16,9 +16,7 @@ final class SceneCoordinator {
     private let presenter: ScenePresenter
     private let recurrenceScheduler: TaskRecurrenceScheduler
     private let pendingDeepLink = PendingDeepLink()
-    private var isActive = false
-    private var isReady = false
-    private var stateTask: Task<Void, Never>?
+    private var sheetTask: Task<Void, Never>?
 
     init() {
         let feedbackRouter = AppSceneFeedbackRouter()
@@ -47,46 +45,35 @@ final class SceneCoordinator {
         context.feedbackRouter.perform {
             try context.store.configureIfNeeded(context: AppModelContainerFactory.shared.mainContext)
         }
-        let store = context.store
+        rootViewController.showContent()
+        guard AppCloudSync.allowsUserWrites else { return }
         let router = context.presentationRouter
-        stateTask = Task { [weak self] in
-            let states = Observations {
-                (isWritable: store.persistenceWriteSafety == .ready, sheetID: router.sheet?.id)
-            }
-            for await state in states {
-                self?.update(isWritable: state.isWritable)
-                if state.sheetID == nil { self?.drainPendingDeepLink() }
+        sheetTask = Task { [weak self] in
+            // A link that must wait for an open sheet runs when it closes.
+            for await sheetID in Observations({ router.sheet?.id }) where sheetID == nil {
+                self?.drainPendingDeepLink()
             }
         }
+        context.store.materializeCurrentDailyTaskRecurrences()
     }
 
     func stop() {
-        stateTask?.cancel()
+        sheetTask?.cancel()
         presenter.stop()
-        update(isWritable: false)
+        recurrenceScheduler.setRunning(false)
     }
 
     func setActive(_ isActive: Bool) {
-        self.isActive = isActive
         if isActive == false { context.presentationRouter.saveOpenTaskDetail() }
-        recurrenceScheduler.setRunning(isReady && isActive)
-        guard isActive, isReady, AppCloudSync.allowsUserWrites else { return }
+        guard AppCloudSync.allowsUserWrites else { return }
+        recurrenceScheduler.setRunning(isActive)
+        guard isActive else { return }
         Task { await context.store.refreshForForeground() }
     }
 
     func open(_ url: URL) {
         guard pendingDeepLink.set(url) else { return }
         drainPendingDeepLink()
-    }
-
-    private func update(isWritable: Bool) {
-        guard isWritable != isReady else { return }
-        isReady = isWritable
-        rootViewController.setReady(isWritable)
-        recurrenceScheduler.setRunning(isReady && isActive)
-        guard isWritable else { return }
-        drainPendingDeepLink()
-        context.store.materializeCurrentDailyTaskRecurrences()
     }
 
     /// Runs the pending link; one that must wait for an open sheet stays

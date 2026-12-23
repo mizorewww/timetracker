@@ -37,14 +37,11 @@ nonisolated enum CommittedMutationSystemProjectionSink:
 private nonisolated enum CommittedMutationSystemProjectionError:
     LocalizedError
 {
-    case storeContainerReleased
     case watchNotActivated
     case watchDeliveryFailed(String)
 
     var errorDescription: String? {
         switch self {
-        case .storeContainerReleased:
-            "The projection store container is no longer available."
         case .watchNotActivated:
             "Watch connectivity is not activated."
         case let .watchDeliveryFailed(message):
@@ -63,9 +60,7 @@ private nonisolated enum CommittedMutationSystemProjectionError:
 /// siblings or the command that triggered it.
 @MainActor
 final class CommittedMutationSystemProjectionScheduler {
-    typealias Materialize = @MainActor (
-        ModelContainer?
-    ) async throws -> CommittedMutationSystemProjectionMaterialization
+    typealias Materialize = @MainActor () async throws -> CommittedMutationSystemProjectionMaterialization
     typealias Publish = @MainActor (
         CommittedMutationSystemProjectionSink,
         CommittedMutationSystemProjectionMaterialization
@@ -77,8 +72,9 @@ final class CommittedMutationSystemProjectionScheduler {
     )
     private static let widgetWriter = WidgetSnapshotProjectionWriter()
 
-    /// Held weakly so short-lived test and recovery containers can disappear.
-    weak var container: ModelContainer?
+    /// Shared by every scene and system action.
+    static let shared = CommittedMutationSystemProjectionScheduler()
+
     private let materialize: Materialize
     private let publish: Publish
     private var dirtySinks: Set<CommittedMutationSystemProjectionSink> = []
@@ -86,13 +82,13 @@ final class CommittedMutationSystemProjectionScheduler {
     private var drainTask: Task<Void, Never>?
 
     init(
-        container: ModelContainer? = nil,
-        materialize: @escaping Materialize =
-            CommittedMutationSystemProjectionScheduler.materializeCommittedFacts,
+        materialize: @escaping Materialize = {
+            try await CommittedMutationSystemProjectionScheduler
+                .materializeCommittedFacts(AppModelContainerFactory.shared)
+        },
         publish: @escaping Publish =
             CommittedMutationSystemProjectionScheduler.publish
     ) {
-        self.container = container
         self.materialize = materialize
         self.publish = publish
     }
@@ -130,7 +126,7 @@ final class CommittedMutationSystemProjectionScheduler {
     ) async {
         let materialization: CommittedMutationSystemProjectionMaterialization
         do {
-            materialization = try await materialize(container)
+            materialization = try await materialize()
         } catch {
             failedSinks.formUnion(sinks)
             Self.logger.error(
@@ -156,12 +152,9 @@ final class CommittedMutationSystemProjectionScheduler {
     /// the materializer is created off it.
     @concurrent
     nonisolated static func materializeCommittedFacts(
-        _ container: ModelContainer?
+        _ container: ModelContainer
     ) async throws -> CommittedMutationSystemProjectionMaterialization {
-        guard let container else {
-            throw CommittedMutationSystemProjectionError.storeContainerReleased
-        }
-        return try await CommittedMutationSystemSurfaceMaterializer(
+        try await CommittedMutationSystemSurfaceMaterializer(
             modelContainer: container
         )
         .materialize(now: Date())
@@ -213,23 +206,5 @@ final class CommittedMutationSystemProjectionScheduler {
         #else
         _ = projection
         #endif
-    }
-}
-
-/// One scheduler per container, shared by every scene and system action.
-@MainActor
-final class CommittedMutationSystemProjectionSchedulerRegistry {
-    static let shared = CommittedMutationSystemProjectionSchedulerRegistry()
-
-    private var schedulers: [CommittedMutationSystemProjectionScheduler] = []
-
-    func scheduler(for container: ModelContainer) -> CommittedMutationSystemProjectionScheduler {
-        schedulers.removeAll { $0.container == nil }
-        if let scheduler = schedulers.first(where: { $0.container === container }) {
-            return scheduler
-        }
-        let scheduler = CommittedMutationSystemProjectionScheduler(container: container)
-        schedulers.append(scheduler)
-        return scheduler
     }
 }

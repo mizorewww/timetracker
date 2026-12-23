@@ -101,11 +101,7 @@ extension TimeTrackerStore {
             let plan = remoteChangeRefreshPlan()
             if plan.scopes.isEmpty == false {
                 do {
-                    if hasCompletedStartupConfiguration {
-                        try refresh(plan: plan)
-                    } else {
-                        try StoreRefreshCoordinator.refreshReadModels(self, plan: plan)
-                    }
+                    try refresh(plan: plan)
                 } catch {
                     processingFailureMessage = error.localizedDescription
                 }

@@ -7,16 +7,13 @@ import SwiftData
 @MainActor
 enum SystemActionEffects {
     static func apply(
-        container: ModelContainer,
         events: Set<StoreDomainEvent>,
         forcedSinks: Set<CommittedMutationSystemProjectionSink> = []
     ) {
         if events.isEmpty == false {
             StoreMutationBroadcaster.publish(events: events)
         }
-        CommittedMutationSystemProjectionSchedulerRegistry.shared
-            .scheduler(for: container)
-            .enqueue(events: events, forcedSinks: forcedSinks)
+        CommittedMutationSystemProjectionScheduler.shared.enqueue(events: events, forcedSinks: forcedSinks)
     }
 }
 

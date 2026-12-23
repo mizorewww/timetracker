@@ -14,13 +14,16 @@ nonisolated enum StoreWriteAuthorization: Sendable {
         return false
     }
 
+    /// Settled when the app opens its store at launch.
+    @MainActor
+    var writeSafety: PersistenceWriteSafety {
+        usesApplicationState ? AppCloudSync.persistenceWriteSafety : .ready
+    }
+
     @MainActor
     func requireUserWritesAllowed() throws {
-        switch self {
-        case .applicationState:
+        if usesApplicationState {
             try AppCloudSync.requireUserWritesAllowed()
-        case .isolatedTestHarness:
-            return
         }
     }
 }

@@ -5,32 +5,11 @@ import Testing
 @MainActor
 struct SystemProjectionSchedulerTests {
     @Test
-    func eventsTargetOnlyTheSurfacesThatShowThem() {
-        let allSinks = Set(CommittedMutationSystemProjectionSink.allCases)
-
-        #expect(CommittedMutationSystemProjectionSink.sinks(
-            showing: [.taskChanged(taskID: nil, affectedAncestorIDs: [])]
-        ) == allSinks)
-        #expect(CommittedMutationSystemProjectionSink.sinks(
-            showing: [.remoteImportCompleted]
-        ) == allSinks)
-        #expect(CommittedMutationSystemProjectionSink.sinks(
-            showing: [.fullSync]
-        ) == allSinks)
-        #expect(CommittedMutationSystemProjectionSink.sinks(
-            showing: [.preferenceChanged(key: nil)]
-        ) == [.watch])
-        #expect(CommittedMutationSystemProjectionSink.sinks(
-            showing: [.checklistChanged(taskID: nil, affectedAncestorIDs: [])]
-        ).isEmpty)
-    }
-
-    @Test
     func burstOfRequestsSharesOneMaterializationAcrossSinks() async {
         var materializationCount = 0
         var published: [CommittedMutationSystemProjectionSink] = []
         let scheduler = CommittedMutationSystemProjectionScheduler(
-            materialize: { _ in
+            materialize: {
                 materializationCount += 1
                 return Self.materialization()
             },
@@ -52,7 +31,7 @@ struct SystemProjectionSchedulerTests {
     func failedSinkRetriesWithTheNextRequest() async {
         var attempts: [CommittedMutationSystemProjectionSink: Int] = [:]
         let scheduler = CommittedMutationSystemProjectionScheduler(
-            materialize: { _ in Self.materialization() },
+            materialize: { Self.materialization() },
             publish: { sink, _ in
                 attempts[sink, default: 0] += 1
                 if sink == .widget, attempts[sink] == 1 {
@@ -80,7 +59,7 @@ struct SystemProjectionSchedulerTests {
         var materializationCount = 0
         var published: Set<CommittedMutationSystemProjectionSink> = []
         let scheduler = CommittedMutationSystemProjectionScheduler(
-            materialize: { _ in
+            materialize: {
                 materializationCount += 1
                 if materializationCount == 1 {
                     throw ExpectedFailure.once

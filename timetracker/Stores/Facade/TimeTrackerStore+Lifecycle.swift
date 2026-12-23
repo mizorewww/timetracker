@@ -75,52 +75,22 @@ extension TimeTrackerStore {
         }
     }
 
-    /// Shared tail for store-scoped command methods: resolves the configured
-    /// mutation session, runs the command, applies `finish` to the committed
-    /// outcome, and rethrows any failure to the caller. Pass `onError` when the
-    /// domain must converge stale read models before the error propagates.
-    @discardableResult
-    func performStoreCommand<Outcome>(
-        onError: ((Error) -> Void)? = nil,
-        command: (StoreMutationSession) throws -> Outcome,
-        finish: (Outcome) throws -> Void
-    ) throws -> Outcome {
-        try performStoreCommand(
-            onError: onError,
-            command: command,
-            finishResult: { outcome in
-                try finish(outcome)
-                return outcome
-            }
-        )
-    }
-
-    /// `performStoreCommand` variant whose committed outcome maps to the
-    /// command's own result (for example a timer command's subject lookup).
-    @discardableResult
-    func performStoreCommand<Outcome, Result>(
-        onError: ((Error) -> Void)? = nil,
-        command: (StoreMutationSession) throws -> Outcome,
-        finishResult: (Outcome) throws -> Result
-    ) throws -> Result {
-        do {
-            return try finishResult(command(requireMutationSession()))
-        } catch {
-            onError?(error)
-            throw error
-        }
-    }
-
-    /// Common store-scoped finish: publish the events carried by the
-    /// committed outcome.
+    /// Runs a command and refreshes this scene from what it changed. `onError`
+    /// brings the scene up to date when the command was refused because it
+    /// showed something outdated.
     @discardableResult
     func performStoreCommand<Outcome>(
         eventsForOutcome: (Outcome) -> Set<StoreDomainEvent>,
         onError: ((Error) -> Void)? = nil,
         command: (StoreMutationSession) throws -> Outcome
     ) throws -> Outcome {
-        try performStoreCommand(onError: onError, command: command) { outcome in
+        do {
+            let outcome = try command(requireMutationSession())
             finishStoreScopedMutation(events: eventsForOutcome(outcome))
+            return outcome
+        } catch {
+            onError?(error)
+            throw error
         }
     }
 
@@ -151,18 +121,6 @@ extension TimeTrackerStore {
         return result
     }
 
-    /// Refreshes the scene and schedules projection work for a mutation that
-    /// committed in a sibling context under the store-scoped lock. Empty
-    /// events represent a canonical no-op and do not enqueue a generation.
-    func finishStoreScopedMutation(
-        events: Set<StoreDomainEvent>
-    ) {
-        guard events.isEmpty == false else { return }
-        finishCommittedMutation(
-            events: events
-        )
-    }
-
     /// Converges scene read models after another context may have changed the
     /// timer set before this locked command entered. This is refresh-only work:
     /// it must not advance the durable sync generation or change command success.
@@ -182,47 +140,20 @@ extension TimeTrackerStore {
         }
     }
 
-    private func finishCommittedMutation(
-        events: Set<StoreDomainEvent>
-    ) {
-        var postCommitError: Error?
-        let plan = PerformanceSignpost.interval("Store refresh planning") {
-            StoreRefreshPlanner.plan(after: events)
-        }
-        do {
-            try StoreRefreshCoordinator.refresh(
-                self,
-                plan: plan
-            )
-        } catch {
-            postCommitError = error
-        }
-        StoreMutationBroadcaster.publish(
-            events: events,
-            source: self
-        )
-        enqueueCommittedMutationSystemProjections(
-            events: events
-        )
-
-        if let postCommitError {
-            logReadModelRefreshFailure(postCommitError)
-        }
+    /// Brings this scene, the other scenes and the widget, Watch and Live
+    /// Activity up to date with a write that has committed. A command that
+    /// changed nothing has no events.
+    func finishStoreScopedMutation(events: Set<StoreDomainEvent>) {
+        guard events.isEmpty == false else { return }
+        refreshLoggingFailure(plan: StoreRefreshPlanner.plan(after: events))
+        StoreMutationBroadcaster.publish(events: events, source: self)
+        enqueueCommittedMutationSystemProjections(events: events)
     }
 
     func enqueueCommittedMutationSystemProjections(
         events: Set<StoreDomainEvent>
     ) {
-        let scheduler: CommittedMutationSystemProjectionScheduler
-        if let committedMutationSystemProjectionScheduler {
-            scheduler = committedMutationSystemProjectionScheduler
-        } else {
-            guard writeAuthorization.usesApplicationState, let modelContext else { return }
-            scheduler = CommittedMutationSystemProjectionSchedulerRegistry.shared
-                .scheduler(for: modelContext.container)
-        }
-        scheduler.enqueue(
-            events: events
-        )
+        guard writeAuthorization.usesApplicationState else { return }
+        CommittedMutationSystemProjectionScheduler.shared.enqueue(events: events)
     }
 }

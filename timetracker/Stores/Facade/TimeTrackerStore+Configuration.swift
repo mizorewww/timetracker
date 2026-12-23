@@ -2,36 +2,11 @@ import Foundation
 import SwiftData
 
 extension TimeTrackerStore {
-    /// Throws the first startup step failure (after every step has run) so the
-    /// scene that started configuration can present it.
+    /// Runs once per scene. Throws the first startup step failure, after every
+    /// step has run, so that the scene can present it.
     func configureIfNeeded(context: ModelContext) throws {
-        switch startupConfigurationPhase {
-        case .completed:
-            return
-        case .configuring:
-            startupConfigurationPhase = .configuring(retryRequested: true)
-            return
-        case .pending:
-            startupConfigurationPhase = .configuring(retryRequested: false)
-        }
-        defer {
-            if case let .configuring(retryRequested) = startupConfigurationPhase {
-                startupConfigurationPhase = .pending
-                if retryRequested {
-                    do {
-                        try configureIfNeeded(context: context)
-                    } catch {
-                        logUnpresentedFailure("Startup configuration retry", error)
-                    }
-                }
-            }
-        }
-        persistenceWriteSafety = writeAuthorization.usesApplicationState
-            ? AppCloudSync.persistenceWriteSafety
-            : .ready
-        guard persistenceWriteSafety == .ready else { return }
+        guard writeAuthorization.writeSafety == .ready, taskRepository == nil else { return }
         configureRepositoriesIfNeeded(context: context)
-        guard taskRepository != nil else { return }
         if writeAuthorization.usesApplicationState {
             installSyncObservers()
         }
@@ -53,7 +28,6 @@ extension TimeTrackerStore {
             startupErrors.append(error)
         }
         reconcileActivePomodoro()
-        startupConfigurationPhase = .completed
         // `.fullSync` republishes every system surface, including the Watch
         // state a terminal Watch command outcome may not have recorded.
         enqueueCommittedMutationSystemProjections(events: [.fullSync])

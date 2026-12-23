@@ -19,11 +19,11 @@ struct WatchCommandProcessor {
         let sinks: Set<CommittedMutationSystemProjectionSink> = AppCloudSync.allowsUserWrites ? [.watch] : []
         do {
             let outcome = try WatchCommandProcessor(session: StoreMutationSession(container: container)).process(command)
-            SystemActionEffects.apply(container: container, events: outcome.events, forcedSinks: sinks)
+            SystemActionEffects.apply(events: outcome.events, forcedSinks: sinks)
             return outcome.result
         } catch {
             logger.error("Watch command failed: \(error.localizedDescription, privacy: .public)")
-            SystemActionEffects.apply(container: container, events: [], forcedSinks: sinks)
+            SystemActionEffects.apply(events: [], forcedSinks: sinks)
             return WatchCommandResult(commandID: command.id, status: .failed)
         }
     }

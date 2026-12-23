@@ -31,9 +31,8 @@ final class WatchConnectivityBridge: NSObject {
 
     /// What changed before the session was active could not be sent.
     private func sendCurrentState() {
-        let container = AppModelContainerFactory.shared
         guard AppCloudSync.allowsUserWrites else { return }
-        SystemActionEffects.apply(container: container, events: [], forcedSinks: [.watch])
+        SystemActionEffects.apply(events: [], forcedSinks: [.watch])
     }
 
     func activateIfSupported() {

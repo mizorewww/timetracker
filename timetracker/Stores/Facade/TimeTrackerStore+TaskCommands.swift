@@ -72,40 +72,19 @@ extension TimeTrackerStore {
 
     func unarchiveTask(taskID: UUID) throws {
         try performStoreCommand(
+            eventsForOutcome: \.events,
             onError: handleStoreScopedTaskLifecycleError,
-            command: { session in
-                try StoreScopedTaskLifecycleCommandCoordinator(
-                    session: session
-                ).unarchive(taskID: taskID)
-            },
-            finish: { outcome in
-                if outcome.didMutate {
-                    finishStoreScopedMutation(events: outcome.events)
-                    // A daily task missed today's while it was archived.
-                    materializeCurrentDailyTaskRecurrences()
-                } else {
-                    try refresh(plan: StoreRefreshPlan(scopes: [.tasks]))
-                }
-            }
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).unarchive(taskID: taskID) }
         )
+        // A daily task missed today's while it was archived.
+        materializeCurrentDailyTaskRecurrences()
     }
 
     private func performStoreScopedTaskArchive(taskID: UUID) throws {
         try performStoreCommand(
+            eventsForOutcome: \.events,
             onError: handleStoreScopedTaskLifecycleError,
-            command: { session in
-                try StoreScopedTaskLifecycleCommandCoordinator(
-                    session: session
-                ).archive(taskID: taskID)
-            },
-            finish: { outcome in
-                if outcome.didMutate {
-                    finishStoreScopedMutation(events: outcome.events)
-                } else {
-                    try refresh(plan: StoreRefreshPlan(scopes: [.tasks]))
-                }
-                refreshStoreScopedTimerReadModels()
-            }
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).archive(taskID: taskID) }
         )
     }
 

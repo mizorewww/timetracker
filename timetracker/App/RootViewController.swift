@@ -4,7 +4,7 @@ import UIKit
 /// be written.
 final class RootViewController: UIViewController {
     private let context: SceneContext
-    private var shownSafety: PersistenceWriteSafety?
+    private var showsShell = false
 
     init(context: SceneContext) {
         self.context = context
@@ -19,30 +19,23 @@ final class RootViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        setReady(false)
     }
 
-    /// UI tests wait for this identifier before they touch the app.
-    func setReady(_ isReady: Bool) {
-        view.accessibilityIdentifier = isReady
-            ? "app.initialConfiguration.ready"
-            : "app.initialConfiguration.pending"
-    }
-
-    override func updateProperties() {
-        super.updateProperties()
-        let safety = context.store.effectivePersistenceWriteSafety
-        guard safety != shownSafety else { return }
-        shownSafety = safety
-        setContent(safety == .ready
+    /// Called once the scene's store is configured.
+    func showContent() {
+        let safety = context.store.writeAuthorization.writeSafety
+        showsShell = safety == .ready
+        setContent(showsShell
             ? ShellController(context: context)
             : PersistenceRecoveryViewController(safety: safety))
+        // UI tests wait for this identifier before they touch the app.
+        if showsShell { view.accessibilityIdentifier = "app.initialConfiguration.ready" }
     }
 
     // MARK: - Menu commands
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(performAppCommand) { return shownSafety == .ready }
+        if action == #selector(performAppCommand) { return showsShell }
         return super.canPerformAction(action, withSender: sender)
     }
 

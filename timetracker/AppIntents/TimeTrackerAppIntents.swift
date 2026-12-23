@@ -16,7 +16,7 @@ struct AddInboxItemIntent: AppIntent {
         let outcome = try StoreScopedInboxCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).add(title: titleText)
-        SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
+        SystemActionEffects.apply(events: outcome.events)
         return .result()
     }
 }
@@ -35,7 +35,7 @@ struct StartTimerIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).start(taskID: taskID, source: .shortcut, movesToToday: true)
-        SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
+        SystemActionEffects.apply(events: outcome.events)
         return .result()
     }
 }
@@ -58,7 +58,7 @@ struct StopTimerIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stop(segmentID: targetID)
-        SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
+        SystemActionEffects.apply(events: outcome.events)
         return .result()
     }
 }
@@ -85,7 +85,7 @@ struct StopAllTimersIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stopAll()
-        SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
+        SystemActionEffects.apply(events: outcome.events)
         return .result()
     }
 }

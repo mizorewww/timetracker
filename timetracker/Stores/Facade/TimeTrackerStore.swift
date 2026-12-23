@@ -10,16 +10,12 @@ final class TimeTrackerStore {
     let inboxSuggestionService: LLMInboxSuggestionService
     let checklistVisualSuggestionService: LLMChecklistVisualSuggestionService
     let writeAuthorization: StoreWriteAuthorization
-    @ObservationIgnored
-    let committedMutationSystemProjectionScheduler:
-        CommittedMutationSystemProjectionScheduler?
 
     init(
         llmCredentialStore: (any LLMCredentialStoring)? = nil,
         inboxSuggestionService: LLMInboxSuggestionService? = nil,
         checklistVisualSuggestionService: LLMChecklistVisualSuggestionService? = nil,
-        writeAuthorization: StoreWriteAuthorization = .applicationState,
-        committedMutationSystemProjectionScheduler: CommittedMutationSystemProjectionScheduler? = nil
+        writeAuthorization: StoreWriteAuthorization = .applicationState
     ) {
         self.llmCredentialStore =
             llmCredentialStore ?? Self.defaultLLMCredentialStore()
@@ -28,8 +24,6 @@ final class TimeTrackerStore {
             checklistVisualSuggestionService ??
             LLMChecklistVisualSuggestionService()
         self.writeAuthorization = writeAuthorization
-        self.committedMutationSystemProjectionScheduler =
-            committedMutationSystemProjectionScheduler
     }
 
     private static func defaultLLMCredentialStore()
@@ -119,16 +113,6 @@ final class TimeTrackerStore {
         set { preferenceDomainStore.preferences = newValue }
     }
 
-    var persistenceWriteSafety = AppCloudSync.persistenceWriteSafety
-    var effectivePersistenceWriteSafety: PersistenceWriteSafety {
-        guard writeAuthorization.usesApplicationState else { return .ready }
-        // Read even while the app-wide state wins, so that observers notice
-        // when the store becomes ready.
-        let storeSafety = persistenceWriteSafety
-        let applicationSafety = AppCloudSync.persistenceWriteSafety
-        return applicationSafety == .ready ? storeSafety : applicationSafety
-    }
-
     var rollupDomainStore = RollupStore()
     /// Pure memo of analytics snapshots and day buckets. Readers key on
     /// `analyticsRevision`, which every invalidation bumps, so filling the
@@ -162,24 +146,6 @@ final class TimeTrackerStore {
     var cloudAccountCheck: CloudAccountCheckOutcome?
     @ObservationIgnored var cloudAccountCheckRequestID: UUID?
     var lastSyncActivity: SyncActivityOutcome?
-    /// `configureIfNeeded` can be re-entered by a refresh it triggers; a
-    /// re-entrant call only requests one more pass after the current one.
-    enum StartupConfigurationPhase {
-        case pending
-        case configuring(retryRequested: Bool)
-        case completed
-    }
-
-    @ObservationIgnored var startupConfigurationPhase = StartupConfigurationPhase.pending
-
-    var hasCompletedStartupConfiguration: Bool {
-        if case .completed = startupConfigurationPhase {
-            true
-        } else {
-            false
-        }
-    }
-
     enum DesktopDestination: String, CaseIterable, Identifiable {
         case today = "Today"
         case inbox = "Inbox"

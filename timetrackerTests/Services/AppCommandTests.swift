@@ -95,8 +95,7 @@ struct AppCommandTests {
     func menuItemsAreValidatedAndRunByTheScene() throws {
         let (scene, _) = try makeScene()
         let root = RootViewController(context: scene)
-        root.loadViewIfNeeded()
-        root.updatePropertiesIfNeeded()
+        root.showContent()
         let action = #selector(RootViewController.performAppCommand)
         func item(_ command: AppCommand) -> UICommand {
             let item = UICommand(title: "", action: action, propertyList: command.rawValue)

@@ -34,7 +34,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             MainActor.assumeIsolated {
                 guard UIApplication.shared.connectedScenes.isEmpty, AppCloudSync.allowsUserWrites else { return }
                 SystemActionEffects.apply(
-                    container: AppModelContainerFactory.shared, events: [.remoteImportCompleted]
+                    events: [.remoteImportCompleted]
                 )
             }
         }

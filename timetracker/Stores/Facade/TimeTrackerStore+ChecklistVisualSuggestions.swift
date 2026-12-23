@@ -67,7 +67,6 @@ extension TimeTrackerStore {
         else {
             return
         }
-        checklistVisualSuggestionLifecycle.failureByItemID[item.id] = nil
         checklistVisualSuggestionSchedulingFingerprintByItemID[item.id] =
             request.schedulingFingerprint
         let service = checklistVisualSuggestionService
@@ -196,9 +195,12 @@ extension TimeTrackerStore {
             else {
                 return false
             }
-            let failure = checklistVisualSuggestionLifecycle.failureByItemID[item.id]
-            let retryAfter = failure?.retryAfter ?? .distantPast
-            return failure?.fingerprint != request.fingerprint || retryAfter <= now
+            guard let failure = checklistVisualSuggestionLifecycle.failureByItemID[item.id],
+                  failure.fingerprint == request.fingerprint
+            else {
+                return true
+            }
+            return failure.attempts < 3 && failure.retryAfter <= now
         }
     }
 

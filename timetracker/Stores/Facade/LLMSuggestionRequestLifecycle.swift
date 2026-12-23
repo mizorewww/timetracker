@@ -14,6 +14,7 @@ struct StoreLLMSuggestionDebounceTask {
 
 struct ChecklistVisualSuggestionFailure {
     let fingerprint: String
+    let attempts: Int
     let retryAfter: Date
 }
 

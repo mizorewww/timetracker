@@ -84,11 +84,14 @@ extension TimeTrackerStore {
     }
 
     /// An item still without an icon is asked about again as soon as a request
-    /// ends. One that brought nothing has to wait, or it would repeat forever.
+    /// ends. One that brought nothing has to wait and is given up in the end,
+    /// or it would be paid for forever.
     private func postponeChecklistVisualSuggestion(_ request: ChecklistVisualSuggestionRequest) {
+        let last = checklistVisualSuggestionLifecycle.failureByItemID[request.itemID]
         checklistVisualSuggestionLifecycle.failureByItemID[request.itemID] =
             ChecklistVisualSuggestionFailure(
                 fingerprint: request.fingerprint,
+                attempts: last?.fingerprint == request.fingerprint ? (last?.attempts ?? 0) + 1 : 1,
                 retryAfter: Date().addingTimeInterval(60)
             )
     }

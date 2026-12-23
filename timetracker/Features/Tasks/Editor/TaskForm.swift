@@ -369,7 +369,7 @@ final class TaskForm {
             },
             onType: { [session] text in session.updateChecklistItem(id: id) { $0.title = text } },
             onReturn: { [self] in addChecklistItem(after: id) },
-            onDeleteEmpty: { [session] in session.deleteChecklistItem(id: id) },
+            onDeleteEmpty: { [session] in session.deleteUnsavedChecklistItem(id: id) },
             onEndEditing: { [self] in
                 session.finishEditingChecklistItem(id: id)
                 onCommit()

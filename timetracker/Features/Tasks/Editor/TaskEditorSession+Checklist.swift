@@ -19,11 +19,18 @@ extension TaskEditorSession {
     /// it was never saved.
     func finishEditingChecklistItem(id: UUID) {
         guard draft.checklistItems.first(where: { $0.id == id })?.isBlank == true else { return }
-        if let saved = sessionBaseline.checklistItems.first(where: { $0.id == id }), saved.isBlank == false {
+        if let saved = sessionBaseline.checklistItems.first(where: { $0.id == id }) {
             updateChecklistItem(id: id) { $0.title = saved.title }
         } else {
             deleteChecklistItem(id: id)
         }
+    }
+
+    /// Delete in an empty item. A held key clears a title and goes on, so it
+    /// never takes a saved item.
+    func deleteUnsavedChecklistItem(id: UUID) {
+        guard sessionBaseline.checklistItems.contains(where: { $0.id == id }) == false else { return }
+        deleteChecklistItem(id: id)
     }
 
     func toggleChecklistItem(id: UUID) {

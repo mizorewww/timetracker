@@ -35,11 +35,9 @@ extension TimeTrackerStore {
 
     func refreshPomodoroDomain(schedulesReconciliation: Bool = true) throws {
         let runs = try pomodoroRepository?.runs() ?? []
-        // Page-appear convergence calls this often; keep observers quiet
-        // when the run set is unchanged.
-        if runs != pomodoroRuns {
-            pomodoroRuns = runs
-        }
+        // A run in its next phase is still the same object, and assigning an
+        // equal array tells no page about it.
+        withMutation(keyPath: \.pomodoroRuns) { pomodoroRuns = runs }
         if schedulesReconciliation {
             schedulePomodoroReconciliation()
         }

@@ -6,10 +6,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _: UIApplication,
         didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        #if canImport(WatchConnectivity)
         // Activated at launch so background transfers do not depend on a scene.
         WatchConnectivityBridge.shared.activateIfSupported()
-        #endif
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(adoptSceneIfNeeded),

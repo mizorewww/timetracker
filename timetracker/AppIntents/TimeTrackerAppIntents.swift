@@ -39,7 +39,7 @@ struct StartTimerIntent: AppIntent {
     }
 }
 
-#if os(iOS)
+#if !targetEnvironment(macCatalyst)
 extension StartTimerIntent: LiveActivityIntent {}
 #endif
 

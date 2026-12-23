@@ -185,7 +185,6 @@ final class CommittedMutationSystemProjectionScheduler {
     private static func publishWatch(
         _ snapshot: WatchStateSnapshot
     ) throws {
-        #if os(iOS) && canImport(WatchConnectivity)
         let bridge = WatchConnectivityBridge.shared
         let applicationContextStatus = bridge.updateApplicationContext(snapshot)
         _ = bridge.sendReachableMessage(snapshot)
@@ -204,15 +203,12 @@ final class CommittedMutationSystemProjectionScheduler {
             throw CommittedMutationSystemProjectionError
                 .watchDeliveryFailed(message)
         }
-        #else
-        _ = snapshot
-        #endif
     }
 
     private static func publishLiveActivity(
         _ projection: CommittedMutationLiveActivityProjection
     ) async throws {
-        #if os(iOS) && canImport(ActivityKit)
+        #if !targetEnvironment(macCatalyst)
         try await LiveActivityCoordinator.shared.apply(projection)
         #else
         _ = projection

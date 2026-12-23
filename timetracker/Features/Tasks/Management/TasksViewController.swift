@@ -30,7 +30,6 @@ final class TasksViewController: SearchableListViewController {
 
     override func makeSections() -> [ListSection] {
         let supplements = store.taskManagementRowSupplementProjection()
-        showEmptyState(nil)
         guard query.isEmpty else {
             let matches = store.taskSearchResults(matching: query)
             guard matches.isEmpty == false else {
@@ -40,6 +39,7 @@ final class TasksViewController: SearchableListViewController {
                 showEmptyState(configuration)
                 return []
             }
+            showEmptyState(nil)
             return [ListSection(
                 id: "search",
                 header: AppStrings.localized("tasks.searchResults"),
@@ -48,6 +48,7 @@ final class TasksViewController: SearchableListViewController {
                 }
             )]
         }
+        showEmptyState(nil)
         let categories = store.taskTreeSections(expandedTaskIDs: expansion.expandedTaskIDs)
             .map { section(for: $0, supplements: supplements) }
         return store.visibleTaskCount == 0 ? [emptySection()] + categories : categories

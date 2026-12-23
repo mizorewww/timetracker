@@ -27,6 +27,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                 nextStartedAt: now
             ),
             let session = try canonicalSessions(ids: [previous.sessionID]).first,
+            session.taskID == taskID,
             try segments(sessionIDs: [session.id]).count == 1
         else {
             return nil

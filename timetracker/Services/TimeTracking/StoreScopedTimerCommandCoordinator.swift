@@ -15,7 +15,9 @@ struct StoreScopedTimerCommandCoordinator {
             guard try ledger.tasks.directWorkTask(id: taskID) != nil else {
                 throw SystemActionCommandError.taskNotFound
             }
-            let running = try ledger.time.activeSegments().first { $0.taskID == taskID }
+            let running = try ledger.time.activeSegments().first {
+                try $0.taskID == taskID && ledger.time.hasLostItsSession($0) == false
+            }
             try ledger.stopOthers(than: running, for: taskID)
             if let running {
                 return running.id

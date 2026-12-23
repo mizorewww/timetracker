@@ -170,6 +170,48 @@ struct StoreScopedTimerCommandCoordinatorTests {
         #expect(try freshTimeRepository(context.container).activeSegments().isEmpty)
     }
 
+    /// Another device deleted the record, or moved it to another task, while
+    /// this one restarted its timer. Nothing shows the timer any more.
+    @Test(arguments: [false, true])
+    func startingReplacesATimerThatLostItsRecord(movesRecord: Bool) throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Task", parentID: nil, deviceID: "test")
+        let other = TaskNode(title: "Other", parentID: nil, deviceID: "test")
+        context.insert(task)
+        context.insert(other)
+        let lost = try SwiftDataTimeTrackingRepository(context: context, deviceID: "test")
+            .startTask(taskID: task.id, source: .timer)
+        try context.save()
+        let session = try #require(context.fetch(FetchDescriptor<TimeSession>()).first)
+        if movesRecord { session.taskID = other.id } else { session.deletedAt = Date() }
+        session.markMutated(at: Date(), deviceID: "other")
+        try context.save()
+
+        let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
+            .start(taskID: task.id)
+
+        #expect(outcome.segmentID != nil && outcome.segmentID != lost.id)
+        #expect(try freshTimeRepository(context.container).activeSegments().map(\.id) == [outcome.segmentID])
+    }
+
+    /// Its session may still be on the way from iCloud.
+    @Test
+    func startingKeepsATimerWhoseSessionHasNotSynced() throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Task", parentID: nil, deviceID: "test")
+        let segment = TimeSegment(
+            sessionID: UUID(), taskID: task.id, source: .timer, deviceID: "other", startedAt: Date()
+        )
+        context.insert(task)
+        context.insert(segment)
+        try context.save()
+
+        let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
+            .start(taskID: task.id)
+
+        #expect(outcome.segmentID == segment.id)
+    }
+
     private func freshTimeRepository(
         _ container: ModelContainer
     ) -> SwiftDataTimeTrackingRepository {

@@ -5,7 +5,6 @@ nonisolated struct AnalyticsOverview: Sendable {
     let wallSeconds: Int
     let overlapSeconds: Int
     let pomodoroCount: Int
-    let averageFocusSeconds: Int
 }
 
 nonisolated struct AnalyticsComparison: Sendable {
@@ -31,7 +30,6 @@ nonisolated struct AnalyticsRhythm: Sendable {
     let peakHourSeconds: Int
     let longestContinuousSeconds: Int
     let averageSegmentSeconds: Int
-    let medianSegmentSeconds: Int
     let segmentCount: Int
 }
 
@@ -40,8 +38,6 @@ nonisolated struct AnalyticsQuality: Sendable {
     let switchCount: Int
     let shortSegmentCount: Int
     let shortSegmentRatio: Double
-    let averageSegmentSeconds: Int
-    let longestContinuousSeconds: Int
 }
 
 nonisolated struct AnalyticsInsight: Identifiable, Sendable {

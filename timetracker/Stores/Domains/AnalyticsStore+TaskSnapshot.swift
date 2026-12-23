@@ -1,102 +1,26 @@
 import Foundation
 
 nonisolated extension AnalyticsStore {
+    /// `segments` are the records of the task and its subtasks.
     func taskSnapshot(
-        range: AnalyticsRange,
         task: AnalyticsTaskRecord,
-        taskIDs: Set<UUID>,
         tasks: [AnalyticsTaskRecord],
         segments: [AnalyticsSegmentRecord],
-        recentSegments: [AnalyticsSegmentRecord]? = nil,
-        sessions: [AnalyticsSessionRecord],
-        taskPathByID: [UUID: String],
+        interval: DateInterval,
         now: Date,
-        calendar: Calendar = .current
+        calendar: Calendar
     ) -> TaskAnalyticsSnapshot {
-        let interval = analyticsInterval(for: range, now: now, calendar: calendar)
-            ?? DateInterval(start: .distantPast, end: now)
-        let filtered = segments.filter {
-            taskIDs.contains($0.taskID) && segmentOverlaps($0, interval: interval, now: now)
-        }
-        let bounded = boundedSegments(filtered, in: interval, taskIDs: taskIDs, now: now)
-        let overview = overview(items: bounded)
-        let comparison = comparison(
-            segments: segments,
-            range: range,
-            taskIDs: taskIDs,
-            now: now,
-            calendar: calendar
-        )
-        let rhythm = rhythm(
-            segments: filtered,
-            interval: interval,
-            taskIDs: taskIDs,
-            now: now,
-            calendar: calendar
-        )
-        let quality = quality(
-            segments: filtered,
-            interval: interval,
-            taskIDs: taskIDs,
-            now: now
-        )
-        let summaries = DailySummaryService.summaries(
-            segments: filtered,
-            interval: interval,
-            now: now,
-            calendar: calendar
-        )
-        let daily = DailySummaryService.visibleSummaries(
-            summaries,
-            interval: interval,
-            evaluatedAt: now
-        ).map { summary in
-            DailyAnalyticsPoint(
-                date: summary.date,
-                grossSeconds: summary.grossSeconds,
-                wallSeconds: summary.wallClockSeconds,
-                label: taskDayLabel(for: summary.date, range: range, calendar: calendar)
-            )
-        }
-
+        let items = boundedSegments(segments, in: interval, now: now)
+        let itemsByTaskID = Dictionary(grouping: items, by: \.segment.taskID)
+        let overview = overview(items: items)
+        let directSeconds = (itemsByTaskID[task.id] ?? []).reduce(0) { $0 + $1.durationSeconds }
         return TaskAnalyticsSnapshot(
-            taskID: task.id,
-            range: range,
             overview: overview,
-            comparison: comparison,
-            rhythm: rhythm,
-            quality: quality,
-            directSeconds: seconds(
-                in: interval,
-                segments: filtered,
-                taskIDs: [task.id],
-                mode: .gross,
-                now: now
-            ),
-            descendantSeconds: seconds(
-                in: interval,
-                segments: filtered,
-                taskIDs: taskIDs.subtracting([task.id]),
-                mode: .gross,
-                now: now
-            ),
-            childBreakdown: taskChildBreakdown(
-                task: task,
-                taskIDs: taskIDs,
-                tasks: tasks,
-                segments: filtered,
-                interval: interval,
-                now: now
-            ),
-            daily: daily,
-            recentRecords: recentRecords(
-                segments: recentSegments ?? segments,
-                sessions: sessions,
-                tasks: tasks,
-                taskIDs: taskIDs,
-                taskPathByID: taskPathByID,
-                now: now
-            )
+            rhythm: rhythm(items: items, calendar: calendar),
+            quality: quality(items: items),
+            directSeconds: directSeconds,
+            descendantSeconds: overview.grossSeconds - directSeconds,
+            childBreakdown: taskChildBreakdown(task: task, tasks: tasks, itemsByTaskID: itemsByTaskID)
         )
     }
 
@@ -117,19 +41,12 @@ nonisolated extension AnalyticsStore {
 
     func taskChildBreakdown(
         task: AnalyticsTaskRecord,
-        taskIDs: Set<UUID>,
         tasks: [AnalyticsTaskRecord],
-        segments: [AnalyticsSegmentRecord],
-        interval: DateInterval,
-        now: Date
+        itemsByTaskID: [UUID: [AnalyticsBoundedSegment]]
     ) -> [AnalyticsGroupBreakdownPoint] {
         let childrenByParentID = Dictionary(grouping: tasks.filter { $0.deletedAt == nil }, by: \.parentID)
-        let boundedByTaskID = Dictionary(
-            grouping: boundedSegments(segments, in: interval, taskIDs: taskIDs, now: now),
-            by: { $0.segment.taskID }
-        )
         var points: [AnalyticsGroupBreakdownPoint] = []
-        let directItems = boundedByTaskID[task.id] ?? []
+        let directItems = itemsByTaskID[task.id] ?? []
         if !directItems.isEmpty {
             points.append(
                 groupPoint(
@@ -148,8 +65,8 @@ nonisolated extension AnalyticsStore {
             let childIDs = taskAndDescendantIDs(
                 for: child.id,
                 childrenByParentID: childrenByParentID
-            ).intersection(taskIDs)
-            let items = childIDs.flatMap { boundedByTaskID[$0] ?? [] }
+            )
+            let items = childIDs.flatMap { itemsByTaskID[$0] ?? [] }
             guard !items.isEmpty else { continue }
             points.append(
                 groupPoint(

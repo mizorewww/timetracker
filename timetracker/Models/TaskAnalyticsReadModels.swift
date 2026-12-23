@@ -30,36 +30,11 @@ nonisolated struct AnalyticsGroupBreakdownPoint: Identifiable, Sendable {
     let wallSeconds: Int
 }
 
-nonisolated struct TaskRecentRecordPoint: Identifiable {
-    let id: UUID
-    let taskID: UUID
-    let title: String
-    let path: String
-    let startedAt: Date
-    let endedAt: Date?
-    let durationSeconds: Int
-}
-
 nonisolated struct TaskAnalyticsSnapshot {
-    let taskID: UUID
-    let range: AnalyticsRange
     let overview: AnalyticsOverview
-    let comparison: AnalyticsComparison
     let rhythm: AnalyticsRhythm
     let quality: AnalyticsQuality
     let directSeconds: Int
     let descendantSeconds: Int
     let childBreakdown: [AnalyticsGroupBreakdownPoint]
-    let daily: [DailyAnalyticsPoint]
-    let recentRecords: [TaskRecentRecordPoint]
-}
-
-extension TaskRecentRecordPoint {
-    func displayDurationSeconds(now: Date) -> Int {
-        TrackedTimePolicy.elapsedSeconds(
-            startedAt: startedAt,
-            endedAt: endedAt,
-            now: now
-        )
-    }
 }

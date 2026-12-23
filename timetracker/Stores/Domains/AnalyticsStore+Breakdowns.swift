@@ -11,7 +11,6 @@ nonisolated extension AnalyticsStore {
             $0 + Int($1.end.timeIntervalSince($1.start))
         }
         let focusItems = items.filter { $0.segment.source == .pomodoro }
-        let focusSeconds = focusItems.reduce(0) { $0 + $1.durationSeconds }
 
         return AnalyticsOverview(
             grossSeconds: gross,
@@ -20,8 +19,7 @@ nonisolated extension AnalyticsStore {
             pomodoroCount: completedFocusRoundCount ?? focusItems.filter { item in
                 guard let endedAt = item.segment.endedAt else { return false }
                 return endedAt > item.interval.start && endedAt <= item.interval.end
-            }.count,
-            averageFocusSeconds: focusItems.isEmpty ? 0 : focusSeconds / focusItems.count
+            }.count
         )
     }
 
@@ -59,15 +57,10 @@ nonisolated extension AnalyticsStore {
     func boundedSegments(
         _ segments: [AnalyticsSegmentRecord],
         in interval: DateInterval,
-        taskIDs: Set<UUID>? = nil,
         now: Date
     ) -> [AnalyticsBoundedSegment] {
         segments.compactMap { segment in
-            guard segment.deletedAt == nil else { return nil }
-            if let taskIDs, !taskIDs.contains(segment.taskID) {
-                return nil
-            }
-            guard let clipped = TrackedTimePolicy.interval(
+            guard segment.deletedAt == nil, let clipped = TrackedTimePolicy.interval(
                 startedAt: segment.startedAt,
                 endedAt: segment.endedAt,
                 now: now,
@@ -115,17 +108,6 @@ nonisolated extension AnalyticsStore {
         evaluatedAt cutoff: Date
     ) -> [AnalyticsSegmentRecord] {
         segments.filter { overlaps($0, interval: interval, now: cutoff) }
-    }
-
-    func analyticsInterval(for range: AnalyticsRange, now: Date, calendar: Calendar) -> DateInterval? {
-        switch range {
-        case .today:
-            calendar.dateInterval(of: .day, for: now)
-        case .week:
-            calendar.dateInterval(of: .weekOfYear, for: now)
-        case .month:
-            calendar.dateInterval(of: .month, for: now)
-        }
     }
 
     private func dayLabel(for date: Date, range: AnalyticsRange, calendar: Calendar) -> String {

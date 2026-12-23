@@ -4,29 +4,7 @@ nonisolated extension AnalyticsStore {
     func comparison(
         segments: [AnalyticsSegmentRecord],
         range: AnalyticsRange,
-        taskIDs: Set<UUID>? = nil,
-        now: Date,
-        calendar: Calendar
-    ) -> AnalyticsComparison {
-        guard let currentInterval = analyticsInterval(for: range, now: now, calendar: calendar) else {
-            return emptyComparison(at: now)
-        }
-
-        return comparison(
-            segments: segments,
-            range: range,
-            currentInterval: currentInterval,
-            taskIDs: taskIDs,
-            evaluatedAt: now,
-            calendar: calendar
-        )
-    }
-
-    func comparison(
-        segments: [AnalyticsSegmentRecord],
-        range: AnalyticsRange,
         currentInterval: DateInterval,
-        taskIDs: Set<UUID>? = nil,
         evaluatedAt cutoff: Date,
         calendar: Calendar
     ) -> AnalyticsComparison {
@@ -44,28 +22,24 @@ nonisolated extension AnalyticsStore {
             currentGrossSeconds: seconds(
                 in: window.current,
                 segments: segments,
-                taskIDs: taskIDs,
                 mode: .gross,
                 now: window.current.end
             ),
             previousGrossSeconds: seconds(
                 in: window.previous,
                 segments: segments,
-                taskIDs: taskIDs,
                 mode: .gross,
                 now: window.previous.end
             ),
             currentWallSeconds: seconds(
                 in: window.current,
                 segments: segments,
-                taskIDs: taskIDs,
                 mode: .wallClock,
                 now: window.current.end
             ),
             previousWallSeconds: seconds(
                 in: window.previous,
                 segments: segments,
-                taskIDs: taskIDs,
                 mode: .wallClock,
                 now: window.previous.end
             )

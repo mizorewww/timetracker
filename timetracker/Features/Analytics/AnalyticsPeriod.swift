@@ -148,16 +148,12 @@ nonisolated struct AnalyticsSnapshotRequest: Hashable, Sendable {
     }
 }
 
-struct TaskAnalyticsSnapshotRequest: Hashable {
+nonisolated struct TaskAnalyticsSnapshotRequest: Hashable, Sendable {
     let taskID: UUID
     let taskIDs: Set<UUID>
     let range: AnalyticsRange
     let evaluationKey: AnalyticsEvaluationCacheKey
     let revision: UInt
-
-    var liveRefreshBucket: Int? {
-        evaluationKey.liveRefreshBucket
-    }
 
     init(
         taskID: UUID,
@@ -177,14 +173,5 @@ struct TaskAnalyticsSnapshotRequest: Hashable {
             calendar: calendar
         )
         self.revision = revision
-    }
-
-    /// Keep the current task evidence in place while its data revision or live
-    /// minute advances. A different task, range, or calendar interval must load
-    /// before it replaces the visible snapshot.
-    func canRemainVisible(whileLoading request: TaskAnalyticsSnapshotRequest) -> Bool {
-        taskID == request.taskID
-            && range == request.range
-            && evaluationKey.interval == request.evaluationKey.interval
     }
 }

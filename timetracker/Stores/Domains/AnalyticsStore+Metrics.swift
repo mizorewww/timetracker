@@ -1,48 +1,11 @@
 import Foundation
 
 nonisolated extension AnalyticsStore {
-    var emptyRhythm: AnalyticsRhythm {
-        AnalyticsRhythm(
-            activeDayCount: 0,
-            dailyAverageGrossSeconds: 0,
-            peakHour: nil,
-            peakHourSeconds: 0,
-            longestContinuousSeconds: 0,
-            averageSegmentSeconds: 0,
-            medianSegmentSeconds: 0,
-            segmentCount: 0
-        )
-    }
-
-    var emptyQuality: AnalyticsQuality {
-        AnalyticsQuality(
-            overlapRatio: 0,
-            switchCount: 0,
-            shortSegmentCount: 0,
-            shortSegmentRatio: 0,
-            averageSegmentSeconds: 0,
-            longestContinuousSeconds: 0
-        )
-    }
-
-    func rhythm(
-        segments: [AnalyticsSegmentRecord],
-        interval: DateInterval,
-        taskIDs: Set<UUID>?,
-        now: Date,
-        calendar: Calendar
-    ) -> AnalyticsRhythm {
-        let bounded = boundedSegments(segments, in: interval, taskIDs: taskIDs, now: now)
-        return rhythm(items: bounded, calendar: calendar)
-    }
-
     func rhythm(
         items: [AnalyticsBoundedSegment],
         calendar: Calendar
     ) -> AnalyticsRhythm {
-        guard !items.isEmpty else { return emptyRhythm }
-
-        let durations = items.map(\.durationSeconds).filter { $0 > 0 }.sorted()
+        let durations = items.map(\.durationSeconds).filter { $0 > 0 }
         let gross = durations.reduce(0, +)
         let dailyTotals = TimeAggregationService.secondsByDay(
             intervals: items.map(\.interval),
@@ -59,26 +22,13 @@ nonisolated extension AnalyticsStore {
             peakHourSeconds: peak?.seconds ?? 0,
             longestContinuousSeconds: longestContinuous,
             averageSegmentSeconds: durations.isEmpty ? 0 : gross / durations.count,
-            medianSegmentSeconds: median(durations),
             segmentCount: durations.count
         )
     }
 
-    func quality(
-        segments: [AnalyticsSegmentRecord],
-        interval: DateInterval,
-        taskIDs: Set<UUID>?,
-        now: Date
-    ) -> AnalyticsQuality {
-        let bounded = boundedSegments(segments, in: interval, taskIDs: taskIDs, now: now)
-        return quality(items: bounded)
-    }
-
     func quality(items: [AnalyticsBoundedSegment]) -> AnalyticsQuality {
-        guard !items.isEmpty else { return emptyQuality }
-
         let overview = overview(items: items)
-        let durations = items.map(\.durationSeconds).filter { $0 > 0 }.sorted()
+        let durations = items.map(\.durationSeconds).filter { $0 > 0 }
         let shortCount = durations.filter { $0 < 5 * 60 }.count
         let sorted = items.sorted {
             if $0.interval.start == $1.interval.start {
@@ -96,20 +46,17 @@ nonisolated extension AnalyticsStore {
                 : 0,
             switchCount: switchCount,
             shortSegmentCount: shortCount,
-            shortSegmentRatio: durations.isEmpty ? 0 : Double(shortCount) / Double(durations.count),
-            averageSegmentSeconds: durations.isEmpty ? 0 : durations.reduce(0, +) / durations.count,
-            longestContinuousSeconds: longestMergedDuration(items: items)
+            shortSegmentRatio: durations.isEmpty ? 0 : Double(shortCount) / Double(durations.count)
         )
     }
 
     func seconds(
         in interval: DateInterval,
         segments: [AnalyticsSegmentRecord],
-        taskIDs: Set<UUID>?,
         mode: AggregationMode,
         now: Date
     ) -> Int {
-        let items = boundedSegments(segments, in: interval, taskIDs: taskIDs, now: now)
+        let items = boundedSegments(segments, in: interval, now: now)
         switch mode {
         case .gross:
             return items.reduce(0) { $0 + $1.durationSeconds }
@@ -118,15 +65,6 @@ nonisolated extension AnalyticsStore {
                 $0 + Int($1.end.timeIntervalSince($1.start))
             }
         }
-    }
-
-    func segmentOverlaps(_ segment: AnalyticsSegmentRecord, interval: DateInterval, now: Date) -> Bool {
-        segment.deletedAt == nil && TrackedTimePolicy.overlaps(
-            startedAt: segment.startedAt,
-            endedAt: segment.endedAt,
-            interval: interval,
-            now: now
-        )
     }
 
     func hourlySeconds(items: [AnalyticsBoundedSegment], calendar: Calendar) -> [Int: Int] {
@@ -146,14 +84,5 @@ nonisolated extension AnalyticsStore {
         TimeAggregationService.mergeOverlappingIntervals(items.map(\.interval)).map {
             Int($0.end.timeIntervalSince($0.start))
         }.max() ?? 0
-    }
-
-    func median(_ durations: [Int]) -> Int {
-        guard !durations.isEmpty else { return 0 }
-        let middle = durations.count / 2
-        if durations.count.isMultiple(of: 2) {
-            return (durations[middle - 1] + durations[middle]) / 2
-        }
-        return durations[middle]
     }
 }

@@ -9,47 +9,16 @@ nonisolated extension AnalyticsStore {
         return snapshots[range]
     }
 
-    func cachedTaskSnapshot(
-        taskID: UUID,
-        range: AnalyticsRange,
-        evaluationKey: AnalyticsEvaluationCacheKey
-    ) -> TaskAnalyticsSnapshot? {
-        taskSnapshots[TaskSnapshotCacheKey(
-            taskID: taskID,
-            range: range,
-            evaluationKey: evaluationKey
-        )]
-    }
-
-    mutating func cacheTaskSnapshot(
-        _ snapshot: TaskAnalyticsSnapshot,
-        evaluationKey: AnalyticsEvaluationCacheKey
-    ) {
-        let cacheKey = TaskSnapshotCacheKey(
-            taskID: snapshot.taskID,
-            range: snapshot.range,
-            evaluationKey: evaluationKey
-        )
-        let staleKeys = taskSnapshots.keys.filter {
-            $0.taskID == cacheKey.taskID && $0.range == cacheKey.range
-        }
-        for staleKey in staleKeys {
-            taskSnapshots.removeValue(forKey: staleKey)
-        }
-        taskSnapshotOrder.removeAll { staleKeys.contains($0) || $0 == cacheKey }
-        taskSnapshots[cacheKey] = snapshot
-        taskSnapshotOrder.append(cacheKey)
-
-        // Evict the least recently stored task snapshots first.
-        while taskSnapshotOrder.count > Self.maximumTaskSnapshotCount {
-            taskSnapshots.removeValue(forKey: taskSnapshotOrder.removeFirst())
-        }
+    /// A running timer asks for a new snapshot every minute, so old ones go
+    /// even while no record changes.
+    mutating func cache(_ snapshot: TaskAnalyticsSnapshot, for request: TaskAnalyticsSnapshotRequest) {
+        if taskSnapshots.count >= Self.maximumTaskSnapshotCount { taskSnapshots.removeAll() }
+        taskSnapshots[request] = snapshot
     }
 
     mutating func invalidateSnapshots() {
         snapshots.removeAll(keepingCapacity: true)
         snapshotEvaluationKeys.removeAll(keepingCapacity: true)
         taskSnapshots.removeAll(keepingCapacity: true)
-        taskSnapshotOrder.removeAll(keepingCapacity: true)
     }
 }

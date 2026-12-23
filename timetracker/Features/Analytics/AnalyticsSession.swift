@@ -150,9 +150,6 @@ struct AnalyticsSnapshotPresentation {
         range: AnalyticsRange,
         evaluation: AnalyticsPeriodEvaluation
     ) async -> AnalyticsLoadedSnapshot? {
-        if let cached = store.cachedAnalyticsSnapshot(for: range, evaluation: evaluation) {
-            return Task.isCancelled ? nil : AnalyticsLoadedSnapshot(snapshot: cached, request: request)
-        }
         guard let snapshot = await store.loadAnalyticsSnapshot(for: range, evaluation: evaluation),
               Task.isCancelled == false
         else { return nil }

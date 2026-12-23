@@ -147,7 +147,11 @@ extension TaskDetailViewController {
             for: task, range: range, referenceDate: clock.now, liveNow: clock.now
         )
         guard let snapshot = store.taskAnalyticsSnapshot(for: request, now: clock.now) else { return [] }
-        return [overviewSection(snapshot), analysisSection(snapshot), recordsSection(snapshot.recentRecords)]
+        return [
+            overviewSection(snapshot),
+            analysisSection(snapshot),
+            recordsSection(store.visibleRecentSegments(forTaskIDs: request.taskIDs)),
+        ]
     }
 
     private func overviewSection(_ snapshot: TaskAnalyticsSnapshot) -> ListSection {
@@ -262,7 +266,7 @@ extension TaskDetailViewController {
             )
     }
 
-    private func recordsSection(_ records: [TaskRecentRecordPoint]) -> ListSection {
+    private func recordsSection(_ records: [TimeSegment]) -> ListSection {
         var empty = ListRow.empty(id: "history.empty", key: "task.records.empty", symbol: "clock")
         empty.identifier = "task.detail.history.empty"
         return ListSection(
@@ -273,14 +277,17 @@ extension TaskDetailViewController {
         )
     }
 
-    private func recordRow(_ record: TaskRecentRecordPoint) -> ListRow {
-        let seconds = record.displayDurationSeconds(now: clock.now)
+    private func recordRow(_ record: TimeSegment) -> ListRow {
+        let seconds = TrackedTimePolicy.elapsedSeconds(
+            startedAt: record.startedAt, endedAt: record.endedAt, now: clock.now
+        )
+        let task = record.taskID == taskID ? nil : store.task(for: record.taskID)
         let end = record.endedAt.map { TimeDisplayFormatter.hourMinute($0) } ?? AppStrings.localized("common.now")
         let row = ListRow.detail(
             id: "history.\(record.id.uuidString)",
             DetailRow(
                 title: "\(TimeDisplayFormatter.monthDayHourMinute(record.startedAt)) - \(end)",
-                lines: record.taskID == taskID ? [] : [.caption(record.path)],
+                lines: task.map { [.caption(store.path(for: $0))] } ?? [],
                 value: DurationFormatter.chart(seconds),
                 amount: seconds
             ),

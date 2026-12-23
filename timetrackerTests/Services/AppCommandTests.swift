@@ -1,0 +1,106 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import timetracker
+import UIKit
+
+@Suite(.serialized)
+@MainActor
+struct AppCommandTests {
+    @Test
+    func timerCommandsFollowTheSelectedTasksTimer() throws {
+        let (scene, task) = try makeScene()
+        let store = scene.store
+        #expect(AppCommand.startSelectedTask.isEnabled(in: scene) == false)
+
+        store.selectedTaskID = task
+        #expect(AppCommand.startSelectedTask.isEnabled(in: scene))
+        #expect(AppCommand.stopSelectedTask.isEnabled(in: scene) == false)
+        #expect(AppCommand.archiveSelectedTask.isEnabled(in: scene))
+
+        AppCommand.startSelectedTask.perform(in: scene)
+        #expect(store.activeSegment(for: task) != nil)
+        #expect(AppCommand.startSelectedTask.isEnabled(in: scene) == false)
+        #expect(AppCommand.stopSelectedTask.isEnabled(in: scene))
+        #expect(AppCommand.archiveSelectedTask.isEnabled(in: scene) == false)
+
+        AppCommand.stopSelectedTask.perform(in: scene)
+        #expect(store.activeSegment(for: task) == nil)
+        #expect(scene.feedbackRouter.current == nil)
+    }
+
+    @Test
+    func anOpenSheetBlocksOnlyCommandsThatPresent() throws {
+        let (scene, task) = try makeScene()
+        scene.store.selectedTaskID = task
+
+        AppCommand.settings.perform(in: scene)
+
+        guard case .settings? = scene.presentationRouter.sheet?.content else {
+            Issue.record("The Settings command did not present Settings.")
+            return
+        }
+        for command in [AppCommand.newTask, .addTime, .settings, .chooseTaskToStart, .addSubtask] {
+            #expect(command.isEnabled(in: scene) == false)
+        }
+        #expect(AppCommand.startSelectedTask.isEnabled(in: scene))
+    }
+
+    @Test
+    func destinationCommandsLeaveTheOpenTask() throws {
+        let (scene, task) = try makeScene()
+        let store = scene.store
+        store.desktopDestination = .tasks
+        store.tasksRoute = store.prepareTaskDetailRoute(task)
+        #expect(store.tasksRoute != nil)
+
+        AppCommand.showTasks.perform(in: scene)
+        #expect(store.tasksRoute == nil)
+        #expect(store.desktopDestination == .tasks)
+
+        AppCommand.showAnalytics.perform(in: scene)
+        #expect(store.desktopDestination == .analytics)
+    }
+
+    /// A menu item reaches its command through the scene's root controller.
+    @Test
+    func menuItemsAreValidatedAndRunByTheScene() throws {
+        let (scene, _) = try makeScene()
+        let root = RootViewController(context: scene)
+        root.loadViewIfNeeded()
+        root.updatePropertiesIfNeeded()
+        let action = #selector(RootViewController.performAppCommand)
+        func item(_ command: AppCommand) -> UICommand {
+            let item = UICommand(title: "", action: action, propertyList: command.rawValue)
+            root.validate(item)
+            return item
+        }
+
+        #expect(root.canPerformAction(action, withSender: nil))
+        #expect(item(.startSelectedTask).attributes.contains(.disabled))
+        #expect(item(.newTask).attributes.contains(.disabled) == false)
+
+        root.performAppCommand(item(.newTask))
+
+        guard case .taskEditor? = scene.presentationRouter.sheet?.content else {
+            Issue.record("New Task did not open the task editor.")
+            return
+        }
+        #expect(item(.newTask).attributes.contains(.disabled))
+    }
+
+    private func makeScene() throws -> (SceneContext, taskID: UUID) {
+        let context = try makeTestContext()
+        let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
+            .createTask(title: "Reading", parentID: nil)
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        store.selectedTaskID = nil
+        let feedbackRouter = AppSceneFeedbackRouter()
+        return (SceneContext(
+            store: store,
+            presentationRouter: AppPresentationRouter(feedbackRouter: feedbackRouter),
+            feedbackRouter: feedbackRouter
+        ), task.id)
+    }
+}

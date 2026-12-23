@@ -18,10 +18,18 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
 
     private lazy var saveItem = UIBarButtonItem(
         systemItem: .save,
-        primaryAction: UIAction { [weak self] _ in self?.save() }
+        primaryAction: UIAction { [weak self] _ in
+            guard let self, isLeaving == false else { return }
+            save()
+        }
     )
 
     func save() {}
+
+    /// A second tap or Return while the sheet leaves must not save again.
+    private var isLeaving: Bool {
+        navigationController?.isBeingDismissed == true
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -58,8 +66,7 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(saveWithReturn) {
-            // A second Return while the sheet leaves must not save again.
-            return canSave && presentedViewController == nil && navigationController?.isBeingDismissed != true
+            return canSave && presentedViewController == nil && isLeaving == false
         }
         return super.canPerformAction(action, withSender: sender)
     }

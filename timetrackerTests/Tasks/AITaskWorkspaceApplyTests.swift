@@ -65,6 +65,34 @@ struct AITaskWorkspaceApplyTests {
         #expect(try persistedTask(taskID, container: context.container)?.title == "Task 0")
     }
 
+    /// The model does not see a parent or category that has not synced yet.
+    @Test
+    func renamingKeepsAParentAndCategoryThatHaveNotSynced() async throws {
+        let context = try makeTestContext()
+        let missingID = UUID()
+        let child = TaskNode(title: "Child", parentID: missingID, deviceID: "seed", sortOrder: 0)
+        let root = TaskNode(title: "Root", parentID: nil, deviceID: "seed", sortOrder: 1)
+        context.insert(child)
+        context.insert(root)
+        context.insert(TaskCategoryAssignment(taskID: root.id, categoryID: missingID, deviceID: "seed"))
+        try context.save()
+        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+            session: .testHarness(context.container),
+            deviceID: "ai-unsynced-test"
+        )
+        let baseline = try await coordinator.captureSnapshot()
+
+        // A task without its parent is hidden from the model or shown as a root.
+        let operations = try [child, root].filter { task in baseline.tasks.contains { $0.id == task.id } }
+            .map { try updateOperation(taskID: $0.id, title: "Renamed", baseline: baseline) }
+        try await coordinator.apply(operations, to: baseline)
+
+        #expect(try persistedTask(root.id, container: context.container)?.title == "Renamed")
+        #expect(try persistedTask(child.id, container: context.container)?.parentID == missingID)
+        let saved = SwiftDataTaskRepository(context: ModelContext(context.container), deviceID: "test")
+        #expect(try saved.categoryID(forRootTaskID: root.id) == missingID)
+    }
+
     @Test
     func applyRejectsAnArchivePlanWithActiveWorkOnTheArchivedBranch() async throws {
         let context = try makeTestContext()

@@ -94,11 +94,15 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
             try saveProgress(of: task, in: context)
 
         case let .updateTask(before, after):
+            // The snapshot leaves out a parent or category that has not synced
+            // yet, so what the plan did not change is kept as stored.
+            let storedParentID = try repository.task(id: after.id)?.parentID
+            let storedCategoryID = try repository.categoryID(forRootTaskID: after.id)
             try repository.updateTask(
                 taskID: after.id,
                 title: after.title,
-                parentID: after.parentID,
-                categoryID: after.categoryID,
+                parentID: after.parentID == before.parentID ? storedParentID : after.parentID,
+                categoryID: after.categoryID == before.categoryID ? storedCategoryID : after.categoryID,
                 colorHex: after.colorHex,
                 iconName: after.iconName,
                 notes: after.notes,

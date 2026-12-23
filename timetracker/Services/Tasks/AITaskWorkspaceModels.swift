@@ -202,7 +202,10 @@ nonisolated extension AITaskWorkspaceSnapshot {
                     },
                     notes: task.notes ?? "",
                     estimatedMinutes: TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map { $0 / 60 },
-                    dueAt: task.dueAt,
+                    // Whole seconds, as in the JSON the model answers with.
+                    dueAt: task.dueAt.map {
+                        Date(timeIntervalSinceReferenceDate: $0.timeIntervalSinceReferenceDate.rounded(.down))
+                    },
                     iconName: ChecklistVisualSanitizer.sanitizedIcon(task.iconName),
                     colorHex: ChecklistVisualSanitizer.sanitizedColor(task.colorHex),
                     sortOrder: task.sortOrder,

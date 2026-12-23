@@ -37,6 +37,39 @@ struct AITaskWorkspaceApplyTests {
     }
 
     @Test
+    func anIconSuggestedMeanwhileDoesNotSpoilThePlan() async throws {
+        let context = try makeTestContext()
+        let taskID = try seedTasks(count: 1, in: context)[0]
+        let item = ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
+            .insert(.init(title: "Item", sortOrder: 0), taskID: taskID)
+        try context.save()
+        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+            session: .testHarness(context.container),
+            deviceID: "ai-icon-test"
+        )
+        let baseline = try await coordinator.captureSnapshot()
+        let rename = try updateOperation(taskID: taskID, title: "Renamed", baseline: baseline)
+        let before = try #require(baseline.checklistItems.first)
+        var after = before
+        after.isCompleted = true
+
+        let visual = try #require(context.fetch(FetchDescriptor<ChecklistItemVisual>()).first)
+        visual.iconName = "book"
+        visual.markMutated(at: Date(), deviceID: "seed")
+        try context.save()
+
+        // Its own item would lose the new icon.
+        await #expect(throws: AITaskWorkspaceError.workspaceChanged) {
+            try await coordinator.apply([.updateChecklistItem(before: before, after: after)], to: baseline)
+        }
+        _ = try await coordinator.apply([rename], to: baseline)
+
+        #expect(try persistedTask(taskID, container: context.container)?.title == "Renamed")
+        let stored = try ModelContext(context.container).fetch(FetchDescriptor<ChecklistItemVisual>())
+        #expect(stored.map(\.iconName) == ["book"] && stored.map(\.checklistItemID) == [item.id])
+    }
+
+    @Test
     func aFailingOperationRollsBackTheOnesBeforeIt() async throws {
         let context = try makeTestContext()
         let taskID = try seedTasks(count: 1, in: context)[0]

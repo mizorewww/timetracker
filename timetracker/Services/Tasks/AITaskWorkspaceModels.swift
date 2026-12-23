@@ -142,6 +142,21 @@ nonisolated struct AITaskWorkspaceSnapshot: Encodable, Equatable, Sendable {
         }
     }
 
+    /// Whether a plan made from `baseline` still fits. The icon of a checklist
+    /// item it leaves alone may have been suggested meanwhile.
+    func matches(_ baseline: Self, changingItems itemIDs: Set<UUID>) -> Bool {
+        func compared(_ items: [AITaskWorkspaceChecklistItem]) -> [AITaskWorkspaceChecklistItem] {
+            items.map { item in
+                guard itemIDs.contains(item.id) == false else { return item }
+                var item = item
+                (item.iconName, item.colorHex) = ("", "")
+                return item
+            }
+        }
+        return categories == baseline.categories && tasks == baseline.tasks
+            && compared(checklistItems) == compared(baseline.checklistItems)
+    }
+
     /// "Grandparent / Parent / Task" for each task. Synced data may hold a cycle.
     private static func paths(of tasks: [AITaskWorkspaceTask]) -> [UUID: String] {
         let taskByID = tasks.reduce(into: [UUID: AITaskWorkspaceTask]()) { $0[$1.id] = $1 }

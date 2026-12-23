@@ -29,7 +29,10 @@ actor StoreScopedAITaskWorkspaceCoordinator {
         return try PerformanceSignpost.interval("AI workspace atomic apply") {
             try session.withLockedFreshContext { context in
                 try context.performAtomicMutation(author: .localMutation) {
-                    guard try AITaskWorkspaceSnapshot(context: context) == baseline else {
+                    let changedItemIDs = Set(operations.compactMap(\.changedChecklistItemID))
+                    guard try AITaskWorkspaceSnapshot(context: context)
+                        .matches(baseline, changingItems: changedItemIDs)
+                    else {
                         throw AITaskWorkspaceError.workspaceChanged
                     }
                     let archivedTaskIDs = operations.flatMap(\.archivedTaskIDs)
@@ -180,6 +183,11 @@ private nonisolated extension AITaskWorkspaceOperation {
         case .createChecklistItem, .updateChecklistItem, .deleteChecklistItem:
             .checklistChanged(taskID: nil, affectedAncestorIDs: [])
         }
+    }
+
+    var changedChecklistItemID: UUID? {
+        guard case let .updateChecklistItem(before, _) = self else { return nil }
+        return before.id
     }
 
     var archivedTaskIDs: [UUID] {

@@ -2,6 +2,9 @@ import Foundation
 
 /// Worked time, progress and forecast of every task, its subtasks included.
 struct RollupStore {
+    /// How many past days say how much is done in one.
+    private static let paceDayCount = 90
+
     private(set) var taskRollups: [UUID: TaskRollup] = [:]
 
     mutating func refresh(
@@ -33,19 +36,24 @@ struct RollupStore {
             }
             order.reverse()
 
-            var context = TaskRollupCalculationContext(
-                taskByID: taskByID,
-                childrenByParent: childrenByParent,
-                ownWorkedSecondsByTaskID: records.reduce(into: [:]) {
-                    $0[$1.taskID, default: 0] += $1.elapsedSeconds(at: now)
-                },
-                checklistItemsByTaskID: Dictionary(grouping: checklistItems, by: \.taskID),
-                historicalPaceByTaskID: Self.paces(
-                    records: records, order: order, parentByID: parentByID, now: now, calendar: calendar
-                ),
-                forecastEligibleTaskIDs: forecastEligibleTaskIDs
+            let workedSeconds = records.reduce(into: [UUID: Int]()) {
+                $0[$1.taskID, default: 0] += $1.elapsedSeconds(at: now)
+            }
+            let itemsByTaskID = Dictionary(grouping: checklistItems, by: \.taskID)
+            let paces = Self.paces(
+                records: records, order: order, parentByID: parentByID, now: now, calendar: calendar
             )
-            taskRollups = context.rollups(inOrder: order)
+            taskRollups = order.reduce(into: [:]) { rollups, taskID in
+                guard let task = taskByID[taskID] else { return }
+                rollups[taskID] = TaskRollup(
+                    task: task,
+                    ownWorkedSeconds: workedSeconds[taskID] ?? 0,
+                    checklistItems: itemsByTaskID[taskID] ?? [],
+                    children: (childrenByParent[taskID] ?? []).compactMap { rollups[$0.id] },
+                    pace: paces[taskID],
+                    isForecastEligible: forecastEligibleTaskIDs?.contains(taskID) ?? true
+                )
+            }
         }
     }
 
@@ -60,9 +68,9 @@ struct RollupStore {
         parentByID: [UUID: UUID],
         now: Date,
         calendar: Calendar
-    ) -> [UUID: TaskRollupHistoricalPace] {
+    ) -> [UUID: (averageSeconds: Int, activeDayCount: Int)] {
         let today = calendar.startOfDay(for: now)
-        let start = calendar.date(byAdding: .day, value: 1 - TaskRollupHistoricalPolicy.paceDayCount, to: today) ?? today
+        let start = calendar.date(byAdding: .day, value: 1 - paceDayCount, to: today) ?? today
         let window = DateInterval(start: start, end: now)
         let intervalsByTaskID = records.reduce(into: [UUID: [DateInterval]]()) { result, record in
             guard let interval = TrackedTimePolicy.interval(
@@ -80,9 +88,7 @@ struct RollupStore {
         return daysByTaskID.compactMapValues { days in
             let worked = days.values.filter { $0 > 0 }
             guard worked.isEmpty == false else { return nil }
-            return TaskRollupHistoricalPace(
-                averageSeconds: worked.reduce(0, +) / worked.count, activeDayCount: worked.count
-            )
+            return (worked.reduce(0, +) / worked.count, worked.count)
         }
     }
 }

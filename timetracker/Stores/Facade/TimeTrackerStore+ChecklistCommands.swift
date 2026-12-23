@@ -22,28 +22,6 @@ extension TimeTrackerStore {
         )
     }
 
-    func rollup(for taskID: UUID) -> TaskRollup? {
-        rollupDomainStore.rollup(for: taskID)
-    }
-
-    func forecastDisplayItems(limit: Int? = nil) -> [ForecastDisplayItem] {
-        ForecastDisplayService.displayItems(
-            tasks: tasks,
-            rootTaskIDs: taskTreeIndexes.taskIDsToDisplayAsRoots,
-            rollups: rollupDomainStore.taskRollups,
-            limit: limit
-        )
-    }
-
-    func forecastDisplayItem(for taskID: UUID) -> ForecastDisplayItem? {
-        ForecastDisplayService.displayItem(
-            for: taskID,
-            tasks: tasks,
-            rootTaskIDs: taskTreeIndexes.taskIDsToDisplayAsRoots,
-            rollups: rollupDomainStore.taskRollups
-        )
-    }
-
     func addCountdownEvent() throws {
         try performStoreCommand(
             eventsForOutcome: { _ in [.countdownChanged] }

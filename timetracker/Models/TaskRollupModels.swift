@@ -1,9 +1,5 @@
 import Foundation
 
-enum TaskRollupHistoricalPolicy {
-    static let paceDayCount = 90
-}
-
 nonisolated struct ChecklistProgress: Hashable, Sendable {
     let taskID: UUID
     let totalCount: Int
@@ -19,23 +15,21 @@ nonisolated struct ChecklistProgress: Hashable, Sendable {
     }
 }
 
-enum ForecastConfidence: String, CaseIterable {
+enum ForecastConfidence {
     case high
     case medium
-    case low
     case none
 
     var displayName: String {
         switch self {
         case .high: AppStrings.localized("forecast.confidence.high")
         case .medium: AppStrings.localized("forecast.confidence.medium")
-        case .low: AppStrings.localized("forecast.confidence.low")
         case .none: AppStrings.localized("forecast.confidence.none")
         }
     }
 }
 
-enum ForecastState: String, CaseIterable {
+enum ForecastState {
     case ready
     case needsChecklist
     case needsCompletedItem
@@ -64,10 +58,9 @@ enum ForecastState: String, CaseIterable {
     }
 }
 
-struct TaskRollup: Identifiable, Equatable {
+struct TaskRollup: Equatable {
     let taskID: UUID
     let workedSeconds: Int
-    let estimatedTotalSeconds: Int?
     let remainingSeconds: Int?
     let projectedDays: Double?
     let historicalDailyAverageSeconds: Int?
@@ -76,14 +69,14 @@ struct TaskRollup: Identifiable, Equatable {
     let confidence: ForecastConfidence
     let reason: String
     let forecastState: ForecastState
-    /// Exact count for aggregate copy. The ID sample is intentionally bounded
-    /// so a deep hierarchy cannot make every ancestor own every descendant ID.
+    /// How many tasks the forecast adds up.
     let forecastSourceTaskCount: Int
-    let forecastSourceTaskIDs: [UUID]
+    /// The task a forecast comes from when it is only one.
+    let forecastSourceTaskID: UUID?
     let forecastSourceLabel: String?
 
-    var id: UUID {
-        taskID
+    var estimatedTotalSeconds: Int? {
+        remainingSeconds.map { workedSeconds + $0 }
     }
 
     var completionFraction: Double {
@@ -97,12 +90,7 @@ struct TaskRollup: Identifiable, Equatable {
     }
 
     var isDisplayableForecast: Bool {
-        switch forecastState {
-        case .ready, .aggregate:
-            estimatedTotalSeconds != nil && remainingSeconds != nil && confidence != .none
-        case .needsChecklist, .needsCompletedItem, .needsTrackedTime, .completed, .disabled:
-            false
-        }
+        forecastState == .ready || forecastState == .aggregate
     }
 
     var historicalPaceDisplayText: String? {

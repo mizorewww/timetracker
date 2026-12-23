@@ -35,7 +35,7 @@ struct TaskRollupServiceTests {
         #expect(parentRollup.remainingSeconds == 100)
         #expect(parentRollup.estimatedTotalSeconds == 120)
         #expect(parentRollup.forecastState == .aggregate)
-        #expect(parentRollup.forecastSourceTaskIDs == [child.id])
+        #expect(parentRollup.forecastSourceTaskID == child.id)
     }
 
     @Test
@@ -80,7 +80,7 @@ struct TaskRollupServiceTests {
         #expect(rollup.forecastState == .disabled)
         #expect(rollup.estimatedTotalSeconds == nil)
         #expect(rollup.remainingSeconds == nil)
-        #expect(rollup.forecastSourceTaskIDs.isEmpty)
+        #expect(rollup.forecastSourceTaskID == nil)
     }
 
     /// The pace of a task is the average of its days with work, subtasks

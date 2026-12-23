@@ -48,7 +48,9 @@ extension UILabel {
     /// Changes the text with a short roll in the direction the value moved.
     func setText(_ newText: String, isIncrease: Bool) {
         guard text != newText else { return }
-        if window != nil, text?.isEmpty == false, UIAccessibility.isReduceMotionEnabled == false {
+        if window != nil, text?.isEmpty == false, UIView.areAnimationsEnabled,
+           UIAccessibility.isReduceMotionEnabled == false
+        {
             let roll = CATransition()
             roll.type = .push
             roll.subtype = isIncrease ? .fromTop : .fromBottom
@@ -57,6 +59,31 @@ extension UILabel {
             layer.add(roll, forKey: "value")
         }
         text = newText
+    }
+}
+
+/// A value whose changes roll inside its own bounds, so that they never pass
+/// over the text around it.
+final class RollingLabel: UIView {
+    let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+        label.pin(to: self)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var forFirstBaselineLayout: UIView {
+        label
+    }
+
+    override var forLastBaselineLayout: UIView {
+        label
     }
 }
 

@@ -10,7 +10,7 @@ struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
     let update: (Content) -> Void
 
     init(
-        insets: NSDirectionalEdgeInsets = NSDirectionalEdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16),
+        insets: NSDirectionalEdgeInsets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20),
         minimumHeight: CGFloat = 0,
         make: @escaping () -> Content = { Content() },
         update: @escaping (Content) -> Void

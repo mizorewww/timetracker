@@ -52,7 +52,7 @@ final class SectionHeaderView: UIView {
         info: InformationPage? = nil,
         presenter: UIViewController? = nil
     ) -> ViewConfiguration<SectionHeaderView> {
-        ViewConfiguration(insets: .init(top: 8, leading: 16, bottom: 8, trailing: 8)) { [weak presenter] header in
+        ViewConfiguration(insets: .init(top: 8, leading: 20, bottom: 8, trailing: 8)) { [weak presenter] header in
             header.titleLabel.text = title
             header.subtitleLabel.text = subtitle
             header.subtitleLabel.isHidden = subtitle == nil

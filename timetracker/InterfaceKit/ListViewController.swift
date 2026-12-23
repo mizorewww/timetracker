@@ -14,8 +14,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     private var rows: [String: ListRow] = [:]
     /// Updates wait while a context menu is open, so its row cannot move away.
     private var isMenuOpen = false
-    /// Whether rows and sections move when the structure changes.
-    var animatesChanges = true
 
     init(appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
         listAppearance = appearance
@@ -72,12 +70,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             snapshot.appendSections([section.id])
             snapshot.appendItems(section.rows.map(\.id), toSection: section.id)
         }
-        let structureChanged = Self.structure(snapshot) != Self.structure(dataSource.snapshot())
+        var hasChange = Self.structure(snapshot) != Self.structure(dataSource.snapshot())
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { id in
             guard let old = oldRows[id], let new = rows[id] else { return false }
-            return new.content == nil || new.content != old.content || new.isBlank != old.isBlank
+            guard new.content != nil else { return true }
+            guard new.content != old.content || new.isStale != old.isStale else { return false }
+            hasChange = true
+            return true
         })
-        let animates = animatesChanges && structureChanged && oldRows.isEmpty == false
+        let animates = hasChange && oldRows.isEmpty == false
             && view.window != nil && UIAccessibility.isReduceMotionEnabled == false
         dataSource.apply(snapshot, animatingDifferences: animates)
         refreshVisibleSupplements()
@@ -132,7 +133,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     }
 
     private func makeDataSource() -> DataSource {
-        let cell = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
+        let cell = UICollectionView.CellRegistration<RowCell, String> { [weak self] cell, _, id in
             self?.configure(cell, rowID: id)
         }
         let header = makeSupplementRegistration(UICollectionView.elementKindSectionHeader)
@@ -169,7 +170,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         dataSource.snapshot().sectionIdentifier(containingItem: id).flatMap { sections[$0] }
     }
 
-    private func configure(_ cell: UICollectionViewListCell, rowID: String) {
+    private func configure(_ cell: RowCell, rowID: String) {
         guard let row = rows[rowID] else { return }
         cell.accessories = row.accessories
         cell.indentationLevel = row.indentationLevel
@@ -182,14 +183,23 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             }
         }
         cell.configurationUpdateHandler = { [weak self] cell, state in
-            guard let cell = cell as? UICollectionViewListCell, let row = self?.rows[rowID] else { return }
-            cell.contentConfiguration = row.configuration(state)
-            cell.backgroundConfiguration = row.background?(state)
-                ?? cell.defaultBackgroundConfiguration().updated(for: state)
-            cell.contentView.alpha = row.isBlank ? 0 : 1
+            guard let cell = cell as? RowCell, let row = self?.rows[rowID] else { return }
+            let update = {
+                cell.contentConfiguration = row.configuration(state)
+                cell.backgroundConfiguration = row.background?(state)
+                    ?? cell.defaultBackgroundConfiguration().updated(for: state)
+                let alpha: CGFloat = row.isStale ? 0.35 : 1
+                if cell.contentView.alpha != alpha {
+                    Motion.animate(cell.contentView) { cell.contentView.alpha = alpha }
+                }
+            }
+            // A reused cell takes on its new row at once; only the same row
+            // moves from old content to new.
+            if cell.shownRowID == rowID { update() } else { UIView.performWithoutAnimation(update) }
+            cell.shownRowID = rowID
         }
-        cell.accessibilityElementsHidden = row.isBlank
-        cell.isUserInteractionEnabled = row.isBlank == false
+        cell.accessibilityElementsHidden = row.isStale
+        cell.isUserInteractionEnabled = row.isStale == false
         cell.setNeedsUpdateConfiguration()
     }
 
@@ -286,4 +296,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         }
         if let animator { animator.addCompletion(resume) } else { resume() }
     }
+}
+
+private final class RowCell: UICollectionViewListCell {
+    var shownRowID: String?
 }

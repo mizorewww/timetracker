@@ -82,7 +82,9 @@ final class InboxViewController: ListViewController {
         let baseline = ready.map { InboxSuggestionApplyBaseline(item: item, suggestion: $0) }
         let apply = { [weak self] in
             guard let self, let baseline else { return }
-            // Saves a title still being typed, which the suggestion is not for.
+            // Saves a title still being typed. The suggestion was not made for
+            // a new one, so it goes instead of being applied.
+            let revisionID = item.suggestionRevisionID
             view.endEditing(true)
             context.feedbackRouter.perform { try self.store.applyInboxSuggestion(baseline: baseline) }
         }
@@ -92,6 +94,8 @@ final class InboxViewController: ListViewController {
                 store.clearInboxSuggestionFailure(item)
             } else {
                 context.feedbackRouter.perform { try self.store.discardInboxSuggestion(item) }
+            guard store.openInboxItems.first(where: { $0.id == item.id })?.suggestionRevisionID == revisionID
+            else { return }
             }
         }
         let actions = InboxItemView.Actions(
@@ -222,6 +226,7 @@ final class InboxViewController: ListViewController {
             context.feedbackRouter.perform { try context.store.deleteInboxItem(item) }
         }
     }
+        view.endEditing(true)
 
     /// The baseline is taken before the picker opens, so an item changed
     /// meanwhile is not moved.

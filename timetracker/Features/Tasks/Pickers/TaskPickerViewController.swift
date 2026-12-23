@@ -219,7 +219,7 @@ final class TaskPickerViewController: SearchableListViewController {
         mode: TaskHierarchyPickerMode
     ) -> UIContentUnavailableConfiguration {
         var configuration = UIContentUnavailableConfiguration.empty()
-        if projection.hasVisibleTasks {
+        if projection.isSearching {
             configuration.image = UIImage(systemName: "magnifyingglass")
             configuration.text = AppStrings.localized("tasks.empty.search")
             configuration.secondaryText = AppStrings.localized("tasks.search.empty.description")

@@ -9,12 +9,16 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
     var deviceID = DeviceIdentity.current
     var nowProvider: () -> Date = Date.init
 
-    func record(taskID: UUID, amount: Int, recordedAt: Date) throws {
+    /// Fails when the goal is no longer the one shown, as its unit may differ.
+    func record(_ shown: TaskQuantityProgressSnapshot, amount: Int, recordedAt: Date) throws {
         try session.withFreshMutationContext { context in
-            try requireRecordable(taskID: taskID, amount: amount, in: context)
+            let goal = try recordableGoal(taskID: shown.taskID, amount: amount, in: context)
+            guard goal.clientMutationID == shown.goalMutationID else {
+                throw TaskQuantityEntryMutationError.quantityGoalChanged
+            }
             context.insert(TaskQuantityEntry(
                 id: UUID(),
-                taskID: taskID,
+                taskID: shown.taskID,
                 amount: amount,
                 recordedAt: recordedAt,
                 createdAt: nowProvider(),
@@ -26,7 +30,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
     func update(_ shown: TaskQuantityEntrySnapshot, amount: Int, recordedAt: Date) throws {
         try session.withFreshMutationContext { context in
             let entry = try currentEntry(shown, in: context)
-            try requireRecordable(taskID: entry.taskID, amount: amount, in: context)
+            _ = try recordableGoal(taskID: entry.taskID, amount: amount, in: context)
             entry.amount = amount
             entry.recordedAt = recordedAt
             entry.markMutated(at: mutationDate(after: entry.updatedAt), deviceID: deviceID)
@@ -63,7 +67,11 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
         return entry
     }
 
-    private func requireRecordable(taskID: UUID, amount: Int, in context: ModelContext) throws {
+    private func recordableGoal(
+        taskID: UUID,
+        amount: Int,
+        in context: ModelContext
+    ) throws -> TaskQuantityGoal {
         guard TaskQuantityPolicy.valueRange.contains(amount) else {
             throw TaskQuantityEntryMutationError.invalidAmount
         }
@@ -74,8 +82,9 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
         let goals = try context.fetch(
             FetchDescriptor<TaskQuantityGoal>(predicate: #Predicate { $0.id == goalID })
         )
-        guard goals.visibleDeduplicatedByID().isEmpty == false else {
+        guard let goal = goals.visibleDeduplicatedByID().first else {
             throw TaskQuantityEntryMutationError.quantityGoalUnavailable
         }
+        return goal
     }
 }

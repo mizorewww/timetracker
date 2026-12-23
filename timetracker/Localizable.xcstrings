@@ -19321,6 +19321,29 @@
         }
       }
     },
+    "task.quantity.entry.error.goalChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This quantity goal changed elsewhere. Review the latest target, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此任务量目标已在其他位置更改。请查看最新目标后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此任務量目標已在其他位置變更。請查看最新目標後再試一次。"
+          }
+        }
+      }
+    },
     "task.quantity.entry.error.goalUnavailable": {
       "extractionState": "manual",
       "localizations": {

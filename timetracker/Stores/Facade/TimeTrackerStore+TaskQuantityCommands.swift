@@ -1,9 +1,13 @@
 import Foundation
 
 extension TimeTrackerStore {
-    func recordTaskQuantity(taskID: UUID, amount: Int, recordedAt: Date = Date()) throws {
-        try performTaskQuantityCommand(taskID: taskID) {
-            try $0.record(taskID: taskID, amount: amount, recordedAt: recordedAt)
+    func recordTaskQuantity(
+        _ progress: TaskQuantityProgressSnapshot,
+        amount: Int,
+        recordedAt: Date = Date()
+    ) throws {
+        try performTaskQuantityCommand(taskID: progress.taskID) {
+            try $0.record(progress, amount: amount, recordedAt: recordedAt)
         }
     }
 

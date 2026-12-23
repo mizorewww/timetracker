@@ -99,9 +99,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
             if let entry {
                 try store.updateTaskQuantityEntry(entry, amount: draft.amount, recordedAt: draft.recordedAt)
             } else {
-                try store.recordTaskQuantity(
-                    taskID: progress.taskID, amount: draft.amount, recordedAt: draft.recordedAt
-                )
+                try store.recordTaskQuantity(progress, amount: draft.amount, recordedAt: draft.recordedAt)
             }
         }
     }

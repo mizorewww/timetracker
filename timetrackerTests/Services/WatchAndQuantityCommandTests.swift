@@ -91,15 +91,33 @@ struct WatchAndQuantityCommandTests {
             Issue.record("Goal save failed")
             return
         }
+        func shownProgress() throws -> TaskQuantityProgressSnapshot {
+            guard case let .available(detail) = store.taskQuantityDetail(for: taskID) else {
+                throw TaskQuantityEntryMutationError.quantityGoalUnavailable
+            }
+            return detail.progress
+        }
         func shownEntries() -> [TaskQuantityEntrySnapshot] {
             guard case let .available(detail) = store.taskQuantityDetail(for: taskID) else { return [] }
             return detail.entries
         }
 
         #expect(throws: TaskQuantityEntryMutationError.invalidAmount) {
-            try store.recordTaskQuantity(taskID: taskID, amount: 0)
+            try store.recordTaskQuantity(shownProgress(), amount: 0)
         }
-        try store.recordTaskQuantity(taskID: taskID, amount: 2)
+        // A sheet opened for cups must not record litres.
+        let cups = try shownProgress()
+        var otherUnit = try store.editorDraft(for: #require(store.task(for: taskID)))
+        otherUnit.quantityGoal = TaskQuantityGoalDraft(targetAmount: 2, unitLabel: "litres")
+        guard case .saved = store.saveTaskDraftResult(otherUnit) else {
+            Issue.record("Unit change failed")
+            return
+        }
+        #expect(throws: TaskQuantityEntryMutationError.quantityGoalChanged) {
+            try store.recordTaskQuantity(cups, amount: 2)
+        }
+
+        try store.recordTaskQuantity(shownProgress(), amount: 2)
         let recorded = try #require(shownEntries().first)
         #expect(shownEntries().map(\.amount) == [2])
 

@@ -46,6 +46,8 @@ struct TaskRowContent: Hashable {
     var note: Note?
     var quantity: String?
     var timer: Timer?
+    /// Counts up from here, before the timer button.
+    var runningSince: Date?
     var summaryIdentifier: String?
     /// Read after the title. Defaults to the visible facts.
     var accessibilityValue: String?
@@ -121,9 +123,11 @@ final class TaskRowView: UIView {
     private let chosenIcon = TaskRowView.statusIcon("checkmark.circle.fill", tint: .tintColor)
     private let workedLabel = UILabel()
     private let factsLabel = UILabel()
+    private let elapsedLabel = ElapsedTimeLabel()
     private let timerButton = TaskTimerButton()
     private let progressStack = UIStackView()
     private let statusStack = UIStackView()
+    private let texts = UIStackView()
     private let metadataStack = UIStackView()
     private let summary = UIStackView()
     private let row = UIStackView()
@@ -202,6 +206,8 @@ final class TaskRowView: UIView {
         reveal(metadataStack, progressStack.isHidden == false || statusStack.isHidden == false)
         updateFacts()
 
+        if let start = content.runningSince { elapsedLabel.configure(startedAt: start, endedAt: nil) }
+        placeElapsedLabel()
         if let timer = content.timer {
             timerButton.configure(kind: timer.kind, taskTitle: content.identity.title)
             timerButton.accessibilityIdentifier = timer.identifier
@@ -260,6 +266,7 @@ final class TaskRowView: UIView {
         pathLabel.font = .preferredFont(forTextStyle: .caption1)
         pathLabel.numberOfLines = 2
         progressLabel.font = Theme.font(.caption1, monospacedDigits: true)
+        elapsedLabel.font = Theme.font(.title3, weight: .semibold, monospacedDigits: true)
         workedLabel.font = Theme.font(.caption1, monospacedDigits: true)
         for label in [titleLabel, pathLabel, progressLabel, workedLabel] {
             label.adjustsFontForContentSizeCategory = true
@@ -283,7 +290,7 @@ final class TaskRowView: UIView {
         metadataStack.addArrangedSubviews([progressStack, statusStack])
         metadataStack.spacing = 8
 
-        let texts = UIStackView(arrangedSubviews: [titleLabel, pathLabel])
+        texts.addArrangedSubviews([titleLabel, pathLabel])
         texts.axis = .vertical
         texts.spacing = 4
         if style == .list { texts.addArrangedSubviews([metadataStack, factsLabel]) }
@@ -320,7 +327,16 @@ final class TaskRowView: UIView {
         metadataStack.distribution = isLarge ? .fill : .equalSpacing
         summary.alignment = isLarge ? .top : .center
         row.alignment = isLarge ? .top : .center
+        placeElapsedLabel()
         updateFacts()
+    }
+
+    /// Before the timer button, or below the texts at accessibility sizes.
+    private func placeElapsedLabel() {
+        guard shown?.runningSince != nil else { return elapsedLabel.removeFromSuperview() }
+        let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        elapsedLabel.setContentHuggingPriority(isLarge ? .defaultLow : .required, for: .horizontal)
+        if isLarge { texts.addArrangedSubview(elapsedLabel) } else { row.insertArrangedSubview(elapsedLabel, at: 2) }
     }
 
     private func updateFacts() {

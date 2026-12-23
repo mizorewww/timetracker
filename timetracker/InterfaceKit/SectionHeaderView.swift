@@ -30,7 +30,6 @@ final class SectionHeaderView: UIView {
         button.configuration?.baseForegroundColor = .secondaryLabel
         button.setContentHuggingPriority(.required, for: .horizontal)
         let stack = UIStackView(arrangedSubviews: [labels, button])
-        stack.alignment = .center
         stack.spacing = 8
         stack.pin(to: self)
         NSLayoutConstraint.activate([

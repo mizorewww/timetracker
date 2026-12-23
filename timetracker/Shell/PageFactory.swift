@@ -12,9 +12,7 @@ enum PageFactory {
         return switch destination {
         case .today:
             taskNavigation(
-                root: shell == .compact
-                    ? host(HostedCompactToday(context: context), context: context, shell: shell)
-                    : host(DesktopMainView(store: store), context: context, shell: shell),
+                root: HomeViewController(context: context, shell: shell),
                 route: \.todayTaskRoute,
                 destination: .today,
                 context: context,
@@ -91,19 +89,5 @@ enum PageFactory {
             .environment(context.presentationRouter)
             .environment(context.feedbackRouter)
             .environment(\.layoutShell, shell))
-    }
-}
-
-private struct HostedCompactToday: View {
-    let context: SceneContext
-
-    var body: some View {
-        let store = context.store
-        CompactHomeView(
-            store: store,
-            openSettings: { context.presentationRouter.present(.settings) },
-            openTask: store.openTodayTaskDetail
-        )
-        .environment(\.pageLiveClocksActive, store.desktopDestination == .today)
     }
 }

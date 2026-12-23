@@ -32,7 +32,21 @@ final class AnalyticsHeatmapsViewController: ListViewController {
         contentUnavailableConfiguration = isEmpty ? Self.emptyConfiguration : nil
         guard isEmpty == false else { return [] }
 
-        let snapshots = loader.snapshots
+        return ListSection.heatmaps(loader.snapshots, presenter: self)
+    }
+
+    private static var emptyConfiguration: UIContentUnavailableConfiguration {
+        var configuration = UIContentUnavailableConfiguration.empty()
+        configuration.image = UIImage(systemName: "square.grid.3x3")
+        configuration.text = AppStrings.localized("analytics.heatmaps.empty.title")
+        configuration.secondaryText = AppStrings.localized("analytics.heatmaps.empty.description")
+        return configuration
+    }
+}
+
+extension ListSection {
+    /// One section per heatmap, or a spinner until `snapshots` have loaded.
+    static func heatmaps(_ snapshots: [TaskActivityHeatmapSnapshot]?, presenter: UIViewController) -> [ListSection] {
         let header = SectionHeaderView.configuration(
             title: AppStrings.localized("home.heatmap.title"),
             subtitle: snapshots.map {
@@ -40,19 +54,19 @@ final class AnalyticsHeatmapsViewController: ListViewController {
             },
             identifier: "home.heatmaps.header",
             info: .heatmaps(snapshots ?? []),
-            presenter: self
+            presenter: presenter
         )
         guard let snapshots else {
             return [ListSection(
-                id: "loading", headerConfiguration: header, rows: [.loading(identifier: "home.heatmap.loadingCard")]
+                id: "heatmaps.loading", headerConfiguration: header, rows: [.loading(identifier: "home.heatmap.loadingCard")]
             )]
         }
         return snapshots.enumerated().map { index, snapshot in
             ListSection(
-                id: snapshot.taskID.uuidString,
+                id: "heatmap.\(snapshot.taskID)",
                 headerConfiguration: index == 0 ? header : nil,
                 rows: [ListRow(
-                    id: snapshot.taskID.uuidString,
+                    id: "heatmap.\(snapshot.taskID)",
                     configuration: { _ in
                         ViewConfiguration<ActivityHeatmapCardView>(make: { ActivityHeatmapCardView() }) {
                             $0.configure(snapshot)
@@ -62,13 +76,5 @@ final class AnalyticsHeatmapsViewController: ListViewController {
                 )]
             )
         }
-    }
-
-    private static var emptyConfiguration: UIContentUnavailableConfiguration {
-        var configuration = UIContentUnavailableConfiguration.empty()
-        configuration.image = UIImage(systemName: "square.grid.3x3")
-        configuration.text = AppStrings.localized("analytics.heatmaps.empty.title")
-        configuration.secondaryText = AppStrings.localized("analytics.heatmaps.empty.description")
-        return configuration
     }
 }

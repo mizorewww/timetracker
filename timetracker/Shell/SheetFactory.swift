@@ -20,6 +20,8 @@ enum SheetFactory {
             sheet(ManualTimeViewController(context: context, draft: draft))
         case let .segmentEditor(draft):
             sheet(SegmentEditorViewController(context: context, draft: draft))
+        case let .quickStartEditor(selectedIDs):
+            sheet(QuickStartEditorViewController(context: context, selectedIDs: selectedIDs))
         default:
             hostedSheet(for: presentation, context: context)
         }
@@ -149,15 +151,7 @@ private struct HostedSheetContent: View {
                     return result
                 }
             )
-        case let .quickStartEditor(selectedIDs):
-            QuickStartEditorSheet(
-                store: store,
-                selectedIDs: selectedIDs,
-                onSave: { ids in
-                    router.feedbackRouter.perform { try store.setQuickStartTaskIDs(ids) } != nil
-                }
-            )
-        case .manualTime, .segmentEditor, .settings, .llmConfiguration, .llmPrompt:
+        case .manualTime, .segmentEditor, .quickStartEditor, .settings, .llmConfiguration, .llmPrompt:
             EmptyView() // Built in UIKit above.
         }
     }

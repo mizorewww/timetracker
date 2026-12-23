@@ -12,15 +12,9 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         let linkedSession = try canonicalSessions(
             ids: [segment.sessionID]
         ).first
-        let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
-            observed: [segment.updatedAt] +
-                [linkedSession?.updatedAt].compactMap { $0 }
-        )
         try context.performAtomicMutation {
             segment.endedAt = endedAt
-            segment.updatedAt = mutationDate
-            segment.deviceID = deviceID
+            segment.markMutated(at: now, deviceID: deviceID)
 
             guard let linkedSession else { return }
             let sessionSegments = try segments(
@@ -35,10 +29,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                 linkedSession.startedAt,
                 sessionSegments.compactMap(\.endedAt).max() ?? endedAt
             )
-            linkedSession.markMutated(
-                at: mutationDate,
-                deviceID: deviceID
-            )
+            linkedSession.markMutated(at: now, deviceID: deviceID)
         }
     }
 }

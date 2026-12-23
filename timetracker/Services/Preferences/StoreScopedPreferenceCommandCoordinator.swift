@@ -35,13 +35,15 @@ struct StoreScopedPreferenceCommandCoordinator {
             context.insert(target)
         }
         target.valueJSON = valueJSON
-        target.markMutated(at: now, deviceID: DeviceIdentity.current)
-        // A tombstone wins an exact timestamp tie, so every other record of
-        // the key has to end up strictly older than this write.
-        let supersededAt = now.addingTimeInterval(-1)
-        for duplicate in existing where duplicate !== target {
-            duplicate.deletedAt = supersededAt
-            duplicate.markMutated(at: supersededAt, deviceID: DeviceIdentity.current)
+        let others = existing.filter { $0 !== target }
+        for duplicate in others where duplicate.deletedAt == nil {
+            duplicate.markDeleted(at: now, deviceID: DeviceIdentity.current)
         }
+        // A tombstone wins an exact tie, so this write has to be newer than
+        // every other record of the key.
+        target.markMutated(
+            at: PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: others.map(\.updatedAt)),
+            deviceID: DeviceIdentity.current
+        )
     }
 }

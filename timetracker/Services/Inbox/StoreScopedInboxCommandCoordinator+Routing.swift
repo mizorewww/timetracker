@@ -48,7 +48,7 @@ extension StoreScopedInboxCommandCoordinator {
         suggestion: InboxSuggestion?,
         context: ModelContext
     ) throws -> InboxManualRouteOutcome {
-        let now = mutationDate(for: item)
+        let now = nowProvider()
         let event: StoreDomainEvent
         switch destination {
         case let .childTask(parentTaskID):
@@ -84,8 +84,7 @@ extension StoreScopedInboxCommandCoordinator {
         }
 
         try tombstoneSuggestions(for: item, context: context, now: now)
-        item.deletedAt = now
-        item.markMutated(at: now, deviceID: deviceID)
+        item.markDeleted(at: now, deviceID: deviceID)
         return InboxManualRouteOutcome(inboxItemID: item.id, destinationEvent: event)
     }
 

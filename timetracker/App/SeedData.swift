@@ -38,14 +38,7 @@ enum SeedData {
         deviceID: String
     ) {
         for model in models {
-            let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-                preferred: now,
-                observed: model.updatedAt
-            )
-            model.deletedAt = mutationDate
-            model.updatedAt = mutationDate
-            model.deviceID = deviceID
-            (model as? ClientMutationTrackedModel)?.clientMutationID = UUID()
+            model.markDeleted(at: now, deviceID: deviceID)
         }
     }
 }

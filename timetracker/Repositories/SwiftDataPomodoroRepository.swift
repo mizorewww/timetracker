@@ -97,7 +97,7 @@ final nonisolated class SwiftDataPomodoroRepository {
         run.sessionID = segment.sessionID
         run.startedAt = segment.startedAt
         run.state = .focusing
-        run.markMutated(at: mutationDate(for: run), deviceID: deviceID)
+        run.markMutated(at: nowProvider(), deviceID: deviceID)
         return segment
     }
 
@@ -118,7 +118,7 @@ final nonisolated class SwiftDataPomodoroRepository {
             endedAt = try timeRepository.pomodoroPhaseEndDate(sessionID: sessionID, deadline: deadline)
             try timeRepository.endPomodoroSession(sessionID, at: endedAt)
         }
-        run.completeFocusPhase(endedAt: endedAt, mutationDate: mutationDate(for: run), deviceID: deviceID)
+        run.completeFocusPhase(endedAt: endedAt, mutationDate: nowProvider(), deviceID: deviceID)
         return true
     }
 
@@ -172,17 +172,13 @@ final nonisolated class SwiftDataPomodoroRepository {
         }
         run.taskID = taskID
         run.startedAt = session.startedAt
-        run.markMutated(at: mutationDate(for: run), deviceID: deviceID)
+        run.markMutated(at: nowProvider(), deviceID: deviceID)
     }
 
     private func markCancelled(_ run: PomodoroRun, endedAt: Date) {
         run.state = .cancelled
         run.endedAt = max(endedAt, run.startedAt ?? endedAt)
-        run.markMutated(at: mutationDate(for: run), deviceID: deviceID)
-    }
-
-    private func mutationDate(for run: PomodoroRun) -> Date {
-        PersistentLWWMutationDate.strictlyDominating(preferred: nowProvider(), observed: run.updatedAt)
+        run.markMutated(at: nowProvider(), deviceID: deviceID)
     }
 
     private func canonicalRuns(ids: Set<UUID>) throws -> [PomodoroRun] {

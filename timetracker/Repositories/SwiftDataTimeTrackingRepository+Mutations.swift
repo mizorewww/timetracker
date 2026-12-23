@@ -27,19 +27,13 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         } else {
             nil
         }
-        let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
-            observed: liveSessionSegments.map(\.updatedAt) +
-                [linkedSession?.updatedAt].compactMap { $0 }
-        )
 
         try context.performAtomicMutation {
             for sessionSegment in liveSessionSegments where
                 sessionSegment.id == segment.id || sessionSegment.taskID != taskID
             {
                 sessionSegment.taskID = taskID
-                sessionSegment.updatedAt = mutationDate
-                sessionSegment.deviceID = deviceID
+                sessionSegment.markMutated(at: now, deviceID: deviceID)
             }
             segment.startedAt = startedAt
             segment.endedAt = endedAt
@@ -58,7 +52,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                     )
                 linkedSession.note = UserText.note(note)
                 linkedSession.markMutated(
-                    at: mutationDate,
+                    at: now,
                     deviceID: deviceID
                 )
             }
@@ -74,19 +68,12 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                 $0.id != segment.id && $0.deletedAt == nil
             }
         } ?? []
-        let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
-            observed: [segment.updatedAt] +
-                [linkedSession?.updatedAt].compactMap { $0 }
-        )
         try context.performAtomicMutation {
-            segment.deletedAt = mutationDate
-            segment.updatedAt = mutationDate
-            segment.deviceID = deviceID
+            segment.markDeleted(at: now, deviceID: deviceID)
 
             if let linkedSession {
                 if remaining.isEmpty {
-                    linkedSession.deletedAt = mutationDate
+                    linkedSession.deletedAt = now
                 } else {
                     linkedSession.taskID = remaining[0].taskID
                     linkedSession.startedAt = remaining.map(\.startedAt).min()
@@ -100,7 +87,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                         )
                 }
                 linkedSession.markMutated(
-                    at: mutationDate,
+                    at: now,
                     deviceID: deviceID
                 )
             }
@@ -113,23 +100,17 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         guard session?.deletedAt == nil else { return }
         let now = nowProvider()
         let activeSessionSegments = try activeSegments(in: sessionID)
-        let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
-            observed: [session?.updatedAt].compactMap(\.self) +
-                activeSessionSegments.map(\.updatedAt)
-        )
         try context.performAtomicMutation {
             for segment in activeSessionSegments {
                 segment.endedAt = max(now, segment.startedAt)
-                segment.updatedAt = mutationDate
-                segment.deviceID = deviceID
+                segment.markMutated(at: now, deviceID: deviceID)
             }
             guard let session else { return }
             session.endedAt = try max(
                 session.startedAt,
                 latestEndedAt(for: sessionID) ?? now
             )
-            session.markMutated(at: mutationDate, deviceID: deviceID)
+            session.markMutated(at: now, deviceID: deviceID)
         }
     }
 

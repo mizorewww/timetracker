@@ -75,10 +75,8 @@ nonisolated struct ChecklistItemWriter {
     }
 
     func delete(_ item: ChecklistItem, visual: ChecklistItemVisual?) {
-        item.deletedAt = now
-        item.markMutated(at: now, deviceID: deviceID)
-        visual?.deletedAt = now
-        visual?.markMutated(at: now, deviceID: deviceID)
+        item.markDeleted(at: now, deviceID: deviceID)
+        visual?.markDeleted(at: now, deviceID: deviceID)
     }
 
     /// An icon that differs from the default was chosen, so AI must not replace it.

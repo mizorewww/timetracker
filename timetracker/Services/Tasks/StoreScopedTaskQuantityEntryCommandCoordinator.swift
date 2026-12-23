@@ -33,20 +33,15 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
             _ = try recordableGoal(taskID: entry.taskID, amount: amount, in: context)
             entry.amount = amount
             entry.recordedAt = recordedAt
-            entry.markMutated(at: mutationDate(after: entry.updatedAt), deviceID: deviceID)
+            entry.markMutated(at: nowProvider(), deviceID: deviceID)
         }
     }
 
     func delete(_ shown: TaskQuantityEntrySnapshot) throws {
         try session.withFreshMutationContext { context in
             let entry = try currentEntry(shown, in: context)
-            entry.markMutated(at: mutationDate(after: entry.updatedAt), deviceID: deviceID)
-            entry.deletedAt = entry.updatedAt
+            entry.markDeleted(at: nowProvider(), deviceID: deviceID)
         }
-    }
-
-    private func mutationDate(after updatedAt: Date) -> Date {
-        PersistentLWWMutationDate.strictlyDominating(preferred: nowProvider(), observed: updatedAt)
     }
 
     /// The stored entry, provided it is still what the editor was opened with.

@@ -129,25 +129,14 @@ nonisolated extension SwiftDataTaskRepository {
         guard let category = try category(id: categoryID) else {
             throw TaskRepositoryError.categoryUnavailable
         }
-        let now = Date()
         // Only rows that count. Deleting a row that lost to another category
         // would make it the newest and take the task out of that one.
         let assignments = try categoryAssignments()
             .logicalWinnersByTaskID().values
             .filter { $0.categoryID == categoryID && $0.deletedAt == nil }
-        // The winners carry the newest stamps, so dominating them keeps a
-        // device whose clock runs ahead from resurrecting the category.
-        let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
-            observed: [category.updatedAt] + assignments.map(\.updatedAt)
-        )
-        category.deletedAt = mutationDate
-        category.markMutated(at: mutationDate, deviceID: deviceID)
-
-        for assignment in assignments {
-            assignment.deletedAt = mutationDate
-            assignment.markMutated(at: mutationDate, deviceID: deviceID)
-        }
+        let now = Date()
+        category.markDeleted(at: now, deviceID: deviceID)
+        assignments.forEach { $0.markDeleted(at: now, deviceID: deviceID) }
         try context.saveAfterMutationStep()
     }
 
@@ -173,7 +162,7 @@ nonisolated extension SwiftDataTaskRepository {
 
         guard let categoryID, try category(id: categoryID) != nil else {
             for assignment in existing {
-                markCategoryAssignmentDeleted(assignment, now: mutationDate)
+                assignment.markDeleted(at: mutationDate, deviceID: deviceID)
             }
             return
         }
@@ -182,7 +171,7 @@ nonisolated extension SwiftDataTaskRepository {
             winner.categoryID = categoryID
             winner.markMutated(at: mutationDate, deviceID: deviceID)
             for duplicate in existing.dropFirst() {
-                markCategoryAssignmentDeleted(duplicate, now: mutationDate)
+                duplicate.markDeleted(at: mutationDate, deviceID: deviceID)
             }
         } else {
             let assignment = TaskCategoryAssignment(taskID: taskID, categoryID: categoryID, deviceID: deviceID)
@@ -197,10 +186,5 @@ nonisolated extension SwiftDataTaskRepository {
             predicate: #Predicate { $0.taskID == rootTaskID }
         )
         return try context.fetch(descriptor).deduplicatedByID()
-    }
-
-    private func markCategoryAssignmentDeleted(_ assignment: TaskCategoryAssignment, now: Date) {
-        assignment.deletedAt = now
-        assignment.markMutated(at: now, deviceID: deviceID)
     }
 }

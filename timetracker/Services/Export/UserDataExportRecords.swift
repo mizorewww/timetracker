@@ -15,8 +15,6 @@ nonisolated struct TaskRecord: UserDataRecord {
     let title: String
     let parentID: UUID?
     let sortOrder: Double
-    let path: String
-    let depth: Int
     let colorHex: String?
     let iconName: String?
     let estimatedSeconds: Int?
@@ -32,8 +30,6 @@ nonisolated struct TaskRecord: UserDataRecord {
         title = model.title
         parentID = model.parentID
         sortOrder = model.sortOrder
-        path = model.path
-        depth = model.depth
         colorHex = model.colorHex
         iconName = model.iconName
         estimatedSeconds = model.estimatedSeconds

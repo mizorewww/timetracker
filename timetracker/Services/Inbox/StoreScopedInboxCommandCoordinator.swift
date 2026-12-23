@@ -104,7 +104,7 @@ struct StoreScopedInboxCommandCoordinator {
             for (index, id) in orderedItemIDs.enumerated() {
                 guard let item = itemByID[id], item.sortOrder != SortOrderPolicy.position(index) else { continue }
                 item.sortOrder = SortOrderPolicy.position(index)
-                item.markMutated(at: mutationDate(for: item), deviceID: deviceID)
+                item.markMutated(at: nowProvider(), deviceID: deviceID)
                 movedIDs.insert(id)
             }
             return InboxMutationOutcome(affectedItemIDs: movedIDs, didMutate: movedIDs.isEmpty == false)
@@ -127,15 +127,8 @@ struct StoreScopedInboxCommandCoordinator {
 
     func tombstoneSuggestions(for item: InboxItem, context: ModelContext, now: Date) throws {
         for suggestion in try suggestions(for: item, context: context) {
-            suggestion.deletedAt = now
-            suggestion.markMutated(at: now, deviceID: deviceID)
+            suggestion.markDeleted(at: now, deviceID: deviceID)
         }
-    }
-
-    /// Now, or just after the row's last change when another device's clock ran
-    /// ahead; otherwise the edit would lose to the state it replaces.
-    func mutationDate(for item: InboxItem) -> Date {
-        PersistentLWWMutationDate.strictlyDominating(preferred: nowProvider(), observed: item.updatedAt)
     }
 
     private func openItems(context: ModelContext) throws -> [InboxItem] {
@@ -152,7 +145,7 @@ struct StoreScopedInboxCommandCoordinator {
             guard let item = try visibleItem(id: itemID, context: context) else {
                 throw StoreScopedInboxMutationError.inboxChanged
             }
-            let now = mutationDate(for: item)
+            let now = nowProvider()
             guard try change(item, context, now) else { return .unchanged }
             item.markMutated(at: now, deviceID: deviceID)
             return InboxMutationOutcome(affectedItemIDs: [itemID], didMutate: true)

@@ -40,10 +40,6 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             return nil
         }
 
-        let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
-            observed: previous.updatedAt, session.updatedAt
-        )
         let segment = TimeSegment(
             sessionID: session.id,
             taskID: taskID,
@@ -52,13 +48,12 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             startedAt: previous.startedAt
         )
         segment.id = replacementID
-        segment.createdAt = mutationDate
-        segment.updatedAt = mutationDate
+        segment.createdAt = now
+        segment.updatedAt = now
         context.insert(segment)
-        previous.markMutated(at: mutationDate, deviceID: deviceID)
-        previous.deletedAt = mutationDate
+        previous.markDeleted(at: now, deviceID: deviceID)
         session.endedAt = nil
-        session.markMutated(at: mutationDate, deviceID: deviceID)
+        session.markMutated(at: now, deviceID: deviceID)
         return (segment, previous)
     }
 }

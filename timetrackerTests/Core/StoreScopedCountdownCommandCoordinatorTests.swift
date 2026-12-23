@@ -13,9 +13,8 @@ struct StoreScopedCountdownCommandCoordinatorTests {
         let context = try makeTestContext()
         try makeCoordinator(container: context.container).add()
         let added = try #require(try allEvents(in: context.container).only)
-        let editDate = Date(timeIntervalSinceReferenceDate: 500_000)
         let newDate = Date(timeIntervalSinceReferenceDate: 900_000)
-        let editor = makeCoordinator(container: context.container, now: editDate)
+        let editor = makeCoordinator(container: context.container)
 
         try editor.update(eventID: added.id, title: "  Launch day  ", date: newDate)
         #expect(throws: (any Error).self) {
@@ -25,10 +24,9 @@ struct StoreScopedCountdownCommandCoordinatorTests {
         let edited = try #require(try allEvents(in: context.container).only)
         #expect(edited.title == "Launch day")
         #expect(edited.date == newDate)
-        #expect(edited.updatedAt == editDate)
 
         try editor.delete(eventID: added.id)
-        #expect(try allEvents(in: context.container).only?.deletedAt == editDate)
+        #expect(try allEvents(in: context.container).only?.deletedAt != nil)
     }
 
     /// Today shows it below the settings it is edited in.

@@ -33,7 +33,7 @@ extension StoreScopedInboxCommandCoordinator {
                   try isAvailable(result.destination, context: context)
             else { return .unchanged }
 
-            let now = mutationDate(for: item)
+            let now = nowProvider()
             try tombstoneSuggestions(for: item, context: context, now: now)
             context.insert(InboxSuggestion(
                 item: item,

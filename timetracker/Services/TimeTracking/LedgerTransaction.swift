@@ -100,10 +100,7 @@ final class LedgerTransaction {
             else { continue }
             note(segment)
             segment.taskID = recordedTaskID
-            segment.markMutated(
-                at: PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: segment.updatedAt),
-                deviceID: time.deviceID
-            )
+            segment.markMutated(at: now, deviceID: time.deviceID)
             note(segment)
         }
         return segments

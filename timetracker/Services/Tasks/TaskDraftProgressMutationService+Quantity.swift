@@ -37,13 +37,8 @@ nonisolated extension TaskDraftProgressMutationService {
                 throw TaskProgressDraftMutationError
                     .quantityGoalRemovalRequiresConfirmation
             }
-            let mutationDate = mutationDate(
-                preferred: now,
-                goalRows: goalRows,
-                entryRows: entryRows
-            )
-            tombstone(existing, at: mutationDate)
-            activeEntries.forEach { tombstone($0, at: mutationDate) }
+            existing.markDeleted(at: now, deviceID: deviceID)
+            activeEntries.forEach { $0.markDeleted(at: now, deviceID: deviceID) }
             return
         }
 
@@ -72,15 +67,7 @@ nonisolated extension TaskDraftProgressMutationService {
         }
 
         if let existing {
-            try update(
-                existing,
-                from: draft,
-                goalRows: goalRows,
-                entryRows: entryRows,
-                activeEntries: activeEntries,
-                now: now
-            )
-            return
+            return update(existing, from: draft, activeEntries: activeEntries, now: now)
         }
         try insert(draft, taskID: taskID, now: now)
     }
@@ -88,27 +75,20 @@ nonisolated extension TaskDraftProgressMutationService {
     private func update(
         _ goal: TaskQuantityGoal,
         from draft: TaskQuantityGoalDraft,
-        goalRows: [TaskQuantityGoal],
-        entryRows: [TaskQuantityEntry],
         activeEntries: [TaskQuantityEntry],
         now: Date
-    ) throws {
+    ) {
         let isUnchanged = goal.deletedAt == nil &&
             goal.targetAmount == draft.targetAmount &&
             goal.unitLabel == draft.unitLabel
         guard isUnchanged == false else { return }
-        let date = mutationDate(
-            preferred: now,
-            goalRows: goalRows,
-            entryRows: entryRows
-        )
         if goal.deletedAt != nil {
-            activeEntries.forEach { tombstone($0, at: date) }
+            activeEntries.forEach { $0.markDeleted(at: now, deviceID: deviceID) }
         }
         goal.targetAmount = draft.targetAmount
         goal.unitLabel = draft.unitLabel
         goal.deletedAt = nil
-        goal.markMutated(at: date, deviceID: deviceID)
+        goal.markMutated(at: now, deviceID: deviceID)
     }
 
     private func insert(
@@ -137,27 +117,5 @@ nonisolated extension TaskDraftProgressMutationService {
         return existing.unitLabel.trimmingCharacters(
             in: .whitespacesAndNewlines
         ) != draft.unitLabel && activeEntries.isEmpty == false
-    }
-
-    private func mutationDate(
-        preferred: Date,
-        goalRows: [TaskQuantityGoal],
-        entryRows: [TaskQuantityEntry]
-    ) -> Date {
-        PersistentLWWMutationDate.strictlyDominating(
-            preferred: preferred,
-            observed: goalRows.map(\.updatedAt) +
-                entryRows.map(\.updatedAt)
-        )
-    }
-
-    private func tombstone<Model>(
-        _ model: Model,
-        at date: Date
-    ) where Model: SoftDeletablePersistentUUIDModel &
-        ClientMutationTrackedModel
-    {
-        model.deletedAt = date
-        model.markMutated(at: date, deviceID: deviceID)
     }
 }

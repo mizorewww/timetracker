@@ -124,11 +124,17 @@ nonisolated extension PersistentUUIDModel {
 }
 
 nonisolated extension SoftDeletablePersistentUUIDModel {
-    /// Stamps a local write so it wins LWW against the previous value.
-    func markMutated(at mutationDate: Date, deviceID: String) {
-        updatedAt = mutationDate
+    /// Stamps a local write so that it wins LWW against the previous value, even
+    /// one from a device whose clock runs ahead.
+    func markMutated(at date: Date, deviceID: String) {
+        updatedAt = PersistentLWWMutationDate.strictlyDominating(preferred: date, observed: updatedAt)
         self.deviceID = deviceID
         (self as? ClientMutationTrackedModel)?.clientMutationID = UUID()
+    }
+
+    func markDeleted(at date: Date, deviceID: String) {
+        markMutated(at: date, deviceID: deviceID)
+        deletedAt = updatedAt
     }
 }
 

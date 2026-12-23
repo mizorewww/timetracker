@@ -7,7 +7,9 @@ final class TaskNode {
     var title: String = ""
     var parentID: UUID?
     var sortOrder: Double = 0
+    /// Unused: the hierarchy follows from `parentID`.
     var path: String = ""
+    /// Unused, like `path`.
     var depth: Int = 0
     var colorHex: String?
     var iconName: String?
@@ -33,8 +35,6 @@ final class TaskNode {
         self.title = title
         self.parentID = parentID
         self.sortOrder = sortOrder
-        path = ""
-        depth = 0
         self.colorHex = colorHex
         self.iconName = iconName
         createdAt = Date()

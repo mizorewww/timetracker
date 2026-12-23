@@ -17,6 +17,9 @@ nonisolated extension SwiftDataTaskRepository {
     ) throws -> TaskNode {
         let title = try UserText.name(title, of: .task)
         let nodes = try existingNodes ?? allNodes()
+        guard parentID.map({ canReceiveSubtasks($0, in: nodes) }) ?? true else {
+            throw TaskRepositoryError.invalidMove
+        }
         let siblings = nodes.filter { $0.parentID == parentID }
         let node = TaskNode(
             title: title,
@@ -31,7 +34,6 @@ nonisolated extension SwiftDataTaskRepository {
         node.estimatedSeconds = TaskEstimatePolicy.normalized(seconds: estimatedSeconds)
         node.dueAt = dueAt
 
-        try applyHierarchy(to: node, parentID: parentID, nodes: nodes)
         context.insert(node)
         try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id)
         try context.saveAfterMutationStep()
@@ -53,12 +55,10 @@ nonisolated extension SwiftDataTaskRepository {
         let title = try UserText.name(title, of: .task)
         let nodes = try existingNodes ?? allNodes()
         guard let node = nodes.first(where: { $0.id == taskID }) else { return }
-        let isChangingParent = node.parentID != parentID
         guard canMove(nodeID: taskID, to: parentID, nodes: nodes) else {
             throw TaskRepositoryError.invalidMove
         }
 
-        let now = Date()
         node.title = title
         node.parentID = parentID
         node.colorHex = colorHex
@@ -66,60 +66,23 @@ nonisolated extension SwiftDataTaskRepository {
         node.notes = notes
         node.estimatedSeconds = TaskEstimatePolicy.normalized(seconds: estimatedSeconds)
         node.dueAt = dueAt
-        node.markMutated(at: now, deviceID: deviceID)
-        if isChangingParent {
-            try applyHierarchy(to: node, parentID: parentID, nodes: nodes)
-        }
-        updateDescendantHierarchy(of: node, nodes: nodes, now: now)
+        node.markMutated(at: Date(), deviceID: deviceID)
         try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id)
         try context.saveAfterMutationStep()
     }
 
     func archiveTask(taskID: UUID) throws {
-        guard let target = try lifecycleMutationTarget(taskID: taskID) else {
-            return
-        }
+        guard let node = try task(id: taskID) else { return }
         let now = Date()
-        let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
-            observed: target.observedUpdatedDates
-        )
-        let node = target.node
-        node.archivedAt = node.archivedAt ?? mutationDate
-        node.markMutated(at: mutationDate, deviceID: deviceID)
+        node.archivedAt = node.archivedAt ?? now
+        node.markMutated(at: now, deviceID: deviceID)
         try context.saveAfterMutationStep()
     }
 
     func unarchiveTask(taskID: UUID) throws {
-        guard let target = try lifecycleMutationTarget(taskID: taskID),
-              target.node.isArchivedForLifecycle
-        else {
-            return
-        }
-        let now = Date()
-        let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
-            observed: target.observedUpdatedDates
-        )
-        let node = target.node
+        guard let node = try task(id: taskID), node.isArchivedForLifecycle else { return }
         node.archivedAt = nil
-        node.markMutated(at: mutationDate, deviceID: deviceID)
+        node.markMutated(at: Date(), deviceID: deviceID)
         try context.saveAfterMutationStep()
-    }
-
-    private func lifecycleMutationTarget(
-        taskID: UUID
-    ) throws -> (node: TaskNode, observedUpdatedDates: [Date])? {
-        let requestedTaskID = taskID
-        let descriptor = FetchDescriptor<TaskNode>(
-            predicate: #Predicate { $0.id == requestedTaskID }
-        )
-        let candidates = try context.fetch(descriptor)
-        guard let node = candidates.deduplicatedByID().first,
-              node.deletedAt == nil
-        else {
-            return nil
-        }
-        return (node, candidates.map(\.updatedAt))
     }
 }

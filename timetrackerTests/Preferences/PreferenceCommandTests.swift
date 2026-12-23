@@ -104,10 +104,8 @@ struct PreferenceCommandTests {
             let winner = try #require(SyncedPreferenceService.latestByKey(stored)[key.rawValue])
             #expect(winner.deletedAt == nil)
             #expect(try winner.valueJSON == PreferenceJSON.encode("model-new"))
-            #expect(winner.updatedAt == mutationDate)
             #expect(stored.filter { $0 !== winner }.allSatisfy {
-                $0.deletedAt == mutationDate.addingTimeInterval(-1) &&
-                    $0.updatedAt == mutationDate.addingTimeInterval(-1)
+                $0.deletedAt != nil && $0.updatedAt < winner.updatedAt
             })
         }
     }

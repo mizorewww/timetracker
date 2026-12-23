@@ -41,6 +41,9 @@ struct TaskRowContent: Hashable {
     var isRunning = false
     /// Shows a checkmark: the row is the picker's current choice.
     var isChosen = false
+    /// The task is open beside the list. The list highlights the row; this
+    /// tells VoiceOver.
+    var isOpen = false
     var isEnabled = true
     /// Facts on a last line, such as recurrence and quantity progress.
     var note: Note?
@@ -228,7 +231,7 @@ final class TaskRowView: UIView {
         summary.accessibilityValue = content.accessibilityValue ?? visibleFacts(content, path: text.secondary)
         summary.accessibilityHint = content.accessibilityHint
         summary.accessibilityTraits = content.isEnabled ? .button : [.button, .notEnabled]
-        if content.isChosen { summary.accessibilityTraits.insert(.selected) }
+        if content.isChosen || content.isOpen { summary.accessibilityTraits.insert(.selected) }
     }
 
     /// Stack views miscount repeated `isHidden` writes made while animating.

@@ -116,6 +116,7 @@ final class SidebarViewController: ListViewController {
         content.disclosureIdentifier = "sidebar.disclosure.\(taskID.uuidString)"
         content.checklist = progress.totalCount > 0 ? progress : nil
         content.isRunning = store.activeSegment(for: taskID) != nil
+        content.isOpen = taskID == selectedTaskID
         content.accessibilityValue = ListFormatter.localizedString(byJoining: [
             content.isRunning ? AppStrings.running : nil,
             content.checklist?.label,
@@ -139,7 +140,7 @@ final class SidebarViewController: ListViewController {
                 store.openTaskDetail(taskID)
             }
         )
-        row.isSelected = taskID == selectedTaskID
+        row.isSelected = content.isOpen
         return row
     }
 

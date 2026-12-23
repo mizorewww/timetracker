@@ -254,6 +254,9 @@ nonisolated extension LLMTaskWorkspacePlanningService {
         } catch let error as LLMTaskWorkspacePlanningError {
             guard case .invalidToolArguments = error else { throw error }
             return try encodeToolResult(AITaskWorkspaceToolFailureResult(error: error.localizedDescription))
+        } catch let error as AITaskWorkspaceOverlayError {
+            // The case name and its IDs tell the model what to correct.
+            return try encodeToolResult(AITaskWorkspaceToolFailureResult(error: String(describing: error)))
         } catch {
             return try encodeToolResult(AITaskWorkspaceToolFailureResult(error: error.localizedDescription))
         }

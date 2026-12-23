@@ -10,8 +10,7 @@ struct TodayHomeContent {
     @MainActor
     init(
         store: TimeTrackerStore,
-        quickStartLimit: Int = 4,
-        forecastLimit: Int = 3
+        quickStartLimit: Int
     ) {
         activeSegments = store.activeSegments
 
@@ -29,18 +28,7 @@ struct TodayHomeContent {
                 .prefix(max(0, quickStartLimit))
         )
 
-        let candidates = store.forecastDisplayItems()
-        if let selectedTaskID = store.selectedTaskID.map(store.latestTaskID),
-           let selected = store.forecastDisplayItem(for: selectedTaskID)
-        {
-            forecasts = Array(
-                ([selected] + candidates.filter { $0.taskID != selected.taskID })
-                    .prefix(max(0, forecastLimit))
-            )
-        } else {
-            forecasts = Array(candidates.prefix(max(0, forecastLimit)))
-        }
-
+        forecasts = store.forecastDisplayItems(limit: 3)
         countdownEvents = Self.sortedCountdownEvents(store.countdownEvents)
     }
 

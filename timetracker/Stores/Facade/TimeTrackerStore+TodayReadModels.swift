@@ -26,11 +26,9 @@ struct TodayReadModelCache {
     fileprivate struct ContentKey: Equatable {
         let analyticsRevision: UInt
         let taskReadModelRevision: UInt64
-        let selectedTaskID: UUID?
         let quickStartTaskIDs: [UUID]
         let countdownEventIDs: [UUID]
         let quickStartLimit: Int
-        let forecastLimit: Int
     }
 
     fileprivate struct LiveKey: Equatable {
@@ -63,33 +61,26 @@ extension TimeTrackerStore {
     func todaySnapshot(
         now: Date,
         quickStartLimit: Int = 4,
-        forecastLimit: Int = 3,
         calendar: Calendar = .current
     ) -> TodaySnapshot {
         TodaySnapshot(
-            content: todayContent(quickStartLimit: quickStartLimit, forecastLimit: forecastLimit),
+            content: todayContent(quickStartLimit: quickStartLimit),
             live: todayLive(now: now, calendar: calendar)
         )
     }
 
-    private func todayContent(quickStartLimit: Int, forecastLimit: Int) -> TodayHomeContent {
+    private func todayContent(quickStartLimit: Int) -> TodayHomeContent {
         let key = TodayReadModelCache.ContentKey(
             analyticsRevision: analyticsRevision,
             taskReadModelRevision: taskReadModelRevision,
-            selectedTaskID: selectedTaskID,
             quickStartTaskIDs: preferences.quickStartTaskIDs,
             countdownEventIDs: countdownEvents.map(\.id),
-            quickStartLimit: quickStartLimit,
-            forecastLimit: forecastLimit
+            quickStartLimit: quickStartLimit
         )
         if let cached = todayReadModelCache.content, cached.key == key {
             return cached.value
         }
-        let content = TodayHomeContent(
-            store: self,
-            quickStartLimit: quickStartLimit,
-            forecastLimit: forecastLimit
-        )
+        let content = TodayHomeContent(store: self, quickStartLimit: quickStartLimit)
         todayReadModelCache.content = (key, content)
         return content
     }

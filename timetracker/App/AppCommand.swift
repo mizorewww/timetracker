@@ -93,7 +93,8 @@ extension AppCommand {
         case .stopSelectedTask:
             task.flatMap { store.activeSegment(for: $0.id) } != nil
         case .startPomodoro:
-            task.map(store.isTaskAvailableForTracking) ?? false
+            // Starting over would cancel the running one.
+            store.activePomodoroRun == nil && focusTask(in: store) != nil
         case .addSubtask:
             canPresent && task.map(store.isTaskVisible) ?? false
         case .sortTaskCategories:
@@ -106,6 +107,12 @@ extension AppCommand {
         case .refreshData:
             true
         }
+    }
+
+    /// What Start Pomodoro starts with: the task on screen.
+    private func focusTask(in store: TimeTrackerStore) -> TaskNode? {
+        let task = store.desktopDestination == .pomodoro ? store.focusTask : store.openTask
+        return task.flatMap { store.isTaskAvailableForTracking($0) ? $0 : nil }
     }
 
     /// Runs the command; a failure is reported in the same scene.
@@ -128,7 +135,7 @@ extension AppCommand {
             guard let segment = store.openTask.flatMap({ store.activeSegment(for: $0.id) }) else { return }
             context.stop(segment)
         case .startPomodoro:
-            guard let task = store.openTask else { return }
+            guard let task = focusTask(in: store) else { return }
             context.feedbackRouter.perform { try store.startPomodoro(taskID: task.id) }
         case .addSubtask:
             guard let task = store.openTask else { return }

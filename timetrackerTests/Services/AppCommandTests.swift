@@ -34,6 +34,27 @@ struct AppCommandTests {
     }
 
     @Test
+    func startPomodoroUsesTheFocusPagesPlanAndNeverReplacesARunningOne() throws {
+        let (scene, task) = try makeScene()
+        let store = scene.store
+        store.showDestination(.pomodoro)
+        let plan = try #require(store.focusPlans.last)
+        #expect(plan != store.focusPlan)
+        store.chosenFocusPlanID = plan.id
+
+        #expect(AppCommand.startPomodoro.isEnabled(in: scene))
+        AppCommand.startPomodoro.perform(in: scene)
+
+        let run = try #require(store.activePomodoroRun)
+        #expect(run.taskID == task)
+        #expect(run.focusSecondsPlanned == plan.focusSeconds)
+        #expect(run.targetRounds == plan.rounds)
+        #expect(AppCommand.startPomodoro.isEnabled(in: scene) == false)
+        store.openTaskDetail(task)
+        #expect(AppCommand.startPomodoro.isEnabled(in: scene) == false)
+    }
+
+    @Test
     func anOpenSheetBlocksOnlyCommandsThatPresent() throws {
         let (scene, task) = try makeScene()
         scene.store.openTaskDetail(task)

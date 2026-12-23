@@ -2,20 +2,18 @@ import Foundation
 import SwiftData
 
 extension TimeTrackerStore {
-    func startPomodoro(
-        taskID: UUID,
-        focusSeconds: Int = 25 * 60,
-        breakSeconds: Int = 5 * 60,
-        longBreakSeconds: Int? = nil,
-        targetRounds: Int = 1
-    ) throws {
+    /// Starts with the plan chosen on the Focus page. The task stays the choice
+    /// there after the session, whatever is opened meanwhile.
+    func startPomodoro(taskID: UUID) throws {
+        let plan = focusPlan
+        chooseFocusTask(taskID)
         try performLedgerCommand {
             try StoreScopedPomodoroCommandCoordinator(session: $0).start(
                 taskID: taskID,
-                focusSeconds: focusSeconds,
-                breakSeconds: breakSeconds,
-                longBreakSeconds: longBreakSeconds,
-                targetRounds: targetRounds
+                focusSeconds: plan.focusSeconds,
+                breakSeconds: plan.shortBreakSeconds,
+                longBreakSeconds: plan.longBreakSeconds,
+                targetRounds: plan.rounds
             )
         }
     }

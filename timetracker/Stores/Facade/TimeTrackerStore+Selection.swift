@@ -18,6 +18,25 @@ extension TimeTrackerStore {
         return suggestedTasks.first
     }
 
+    /// The task the Focus page offers.
+    var focusTask: TaskNode? {
+        let chosen = chosenFocusTask
+            .map { $0.isEarlierDay ? $0.taskID : latestTaskID(for: $0.taskID) }
+            .flatMap(task(for:))
+        if let chosen, isTaskAvailableForTracking(chosen) { return chosen }
+        return defaultTask
+    }
+
+    var focusPlans: [PomodoroPlan] {
+        let plans = preferences.pomodoroPlans.map { $0.normalized() }
+        return plans.isEmpty ? PomodoroPlan.defaultPlans : plans
+    }
+
+    var focusPlan: PomodoroPlan {
+        let plans = focusPlans
+        return plans.first { $0.id == chosenFocusPlanID } ?? plans[0]
+    }
+
     func chooseFocusTask(_ taskID: UUID) {
         chosenFocusTask = (taskID, isEarlierDay: latestTaskID(for: taskID) != taskID)
     }

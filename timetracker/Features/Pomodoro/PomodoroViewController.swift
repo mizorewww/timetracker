@@ -4,7 +4,6 @@ import UIKit
 /// with, above the latest runs.
 final class PomodoroViewController: ListViewController {
     private let context: SceneContext
-    private var chosenPlanID: UUID?
     /// The run on screen, to notice a round being completed.
     private var shownRounds: (runID: UUID, completed: Int)?
 
@@ -122,24 +121,10 @@ final class PomodoroViewController: ListViewController {
 
     // MARK: - Setup
 
-    private var plans: [PomodoroPlan] {
-        let plans = store.preferences.pomodoroPlans.map { $0.normalized() }
-        return plans.isEmpty ? PomodoroPlan.defaultPlans : plans
-    }
-
-    private var focusTask: TaskNode? {
-        let chosen = store.chosenFocusTask
-            .map { $0.isEarlierDay ? $0.taskID : store.latestTaskID(for: $0.taskID) }
-            .flatMap(store.task(for:))
-        if let chosen, store.isTaskAvailableForTracking(chosen) { return chosen }
-        return store.defaultTask
-    }
-
     private func setup() -> ListSection {
-        guard let task = focusTask else { return withoutTasks() }
+        guard let task = store.focusTask else { return withoutTasks() }
         let store = store
-        let plans = plans
-        let plan = plans.first { $0.id == chosenPlanID } ?? plans[0]
+        let plan = store.focusPlan
         let tint = UIColor(hex: task.colorHex) ?? .tintColor
         let dial = PomodoroDialView.Content(
             title: task.title,
@@ -155,13 +140,10 @@ final class PomodoroViewController: ListViewController {
             .picker(
                 id: "plan",
                 title: AppStrings.localized("pomodoro.choosePlan"),
-                options: plans.map { ($0.id, $0.displayName) },
+                options: store.focusPlans.map { ($0.id, $0.displayName) },
                 selection: plan.id,
                 identifier: "pomodoro.planPicker"
-            ) { [weak self] id in
-                self?.chosenPlanID = id
-                self?.reload()
-            },
+            ) { store.chosenFocusPlanID = $0 },
             .text(
                 id: "task",
                 title: AppStrings.localized("pomodoro.chooseTask"),
@@ -175,17 +157,7 @@ final class PomodoroViewController: ListViewController {
                 symbol: "play.fill",
                 identifier: "pomodoro.startFocus"
             ) { [context] in
-                // Stays the choice after the session, whatever is opened meanwhile.
-                store.chooseFocusTask(task.id)
-                context.feedbackRouter.perform {
-                    try store.startPomodoro(
-                        taskID: task.id,
-                        focusSeconds: plan.focusSeconds,
-                        breakSeconds: plan.shortBreakSeconds,
-                        longBreakSeconds: plan.longBreakSeconds,
-                        targetRounds: plan.rounds
-                    )
-                }
+                context.feedbackRouter.perform { try store.startPomodoro(taskID: task.id) }
             },
         ])
     }

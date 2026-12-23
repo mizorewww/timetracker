@@ -26,11 +26,17 @@ protocol LLMCredentialStoring {
 struct KeychainLLMCredentialStore: LLMCredentialStoring {
     static let credentialAccessibility = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 
+    /// A test host runs with the identity of the installed app and must not
+    /// reach the user's key.
+    static let defaultService = AppRuntimeEnvironment.isTestHost
+        ? "me.mezorewww.timetracker.credentials.testhost"
+        : "me.mezorewww.timetracker.credentials"
+
     private let service: String
     private let account: String
 
     init(
-        service: String = "me.mezorewww.timetracker.credentials",
+        service: String = defaultService,
         account: String = "llm-api-key"
     ) {
         self.service = service

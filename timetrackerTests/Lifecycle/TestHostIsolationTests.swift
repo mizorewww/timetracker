@@ -24,6 +24,11 @@ struct TestHostIsolationTests {
     }
 
     @Test
+    func theCredentialStoreDoesNotReachTheKeyOfTheInstalledApp() {
+        #expect(KeychainLLMCredentialStore.defaultService != "me.mezorewww.timetracker.credentials")
+    }
+
+    @Test
     func sharedDefaultsResolveToTheIsolatedSuiteNotTheInstalledAppDomain() {
         #expect(AppDefaults.shared !== UserDefaults.standard)
 

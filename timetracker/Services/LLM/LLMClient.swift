@@ -9,11 +9,11 @@ typealias LLMChatSender = @Sendable (ChatQuery, LLMRequestConfiguration) async t
 /// `OpenAI` client. Requests carry the API key, so the endpoint must be HTTPS
 /// (plain HTTP only for loopback) and redirects are refused.
 nonisolated enum LLMClient {
-    /// Longest silence tolerated while waiting for the server.
-    static let timeoutInterval: TimeInterval = 90
-    /// Longest a whole request may take; reasoning models can think for
-    /// minutes before answering one tool round.
-    static let resourceTimeoutInterval: TimeInterval = 600
+    /// Longest wait for an answer. It arrives in one piece, and reasoning
+    /// models can think for minutes before sending anything.
+    static let answerTimeout: TimeInterval = 600
+    /// Longest wait for the model list, which also tests the connection.
+    static let modelListTimeout: TimeInterval = 90
 
     static func isValidEndpoint(_ endpoint: String) -> Bool {
         configuration(endpoint: endpoint, apiKey: "") != nil
@@ -23,23 +23,25 @@ nonisolated enum LLMClient {
         _ query: ChatQuery,
         configuration: LLMRequestConfiguration
     ) async throws -> ChatResult {
-        let client = try client(endpoint: configuration.endpoint, apiKey: configuration.apiKey)
+        let client = try client(
+            endpoint: configuration.endpoint, apiKey: configuration.apiKey, timeout: answerTimeout
+        )
         return try await mappingErrors { try await client.chats(query: query) }
     }
 
     static func modelIDs(endpoint: String, apiKey: String) async throws -> [String] {
-        let client = try client(endpoint: endpoint, apiKey: apiKey)
+        let client = try client(endpoint: endpoint, apiKey: apiKey, timeout: modelListTimeout)
         let result = try await mappingErrors { try await client.models() }
         return AppPreferenceValueSanitizer.llmModelIDs(result.data.map(\.id))
     }
 
-    private static func client(endpoint: String, apiKey: String) throws -> OpenAI {
+    private static func client(endpoint: String, apiKey: String, timeout: TimeInterval) throws -> OpenAI {
         let trimmedAPIKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard endpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
             throw LLMClientError.missingEndpoint
         }
         guard trimmedAPIKey.isEmpty == false else { throw LLMClientError.missingAPIKey }
-        guard let configuration = configuration(endpoint: endpoint, apiKey: trimmedAPIKey) else {
+        guard let configuration = configuration(endpoint: endpoint, apiKey: trimmedAPIKey, timeout: timeout) else {
             throw LLMClientError.invalidEndpoint
         }
         return OpenAI(configuration: configuration, session: session)
@@ -47,7 +49,11 @@ nonisolated enum LLMClient {
 
     /// Accepts a base URL with or without a trailing `/models` or
     /// `/chat/completions`, since users paste either.
-    static func configuration(endpoint: String, apiKey: String) -> OpenAI.Configuration? {
+    static func configuration(
+        endpoint: String,
+        apiKey: String,
+        timeout: TimeInterval = answerTimeout
+    ) -> OpenAI.Configuration? {
         guard let components = URLComponents(
                   string: endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
               ),
@@ -76,19 +82,18 @@ nonisolated enum LLMClient {
             port: components.port ?? (scheme == "https" ? 443 : 80),
             scheme: scheme,
             basePath: basePath,
-            timeoutInterval: timeoutInterval,
+            timeoutInterval: timeout,
             parsingOptions: .relaxed
         )
     }
 
     private static let loopbackHosts: Set<String> = ["localhost", "127.0.0.1", "::1", "[::1]"]
 
-    /// The request timeout only covers idle gaps; the resource timeout caps a
-    /// server that keeps the connection open without finishing.
+    /// A request's own timeout only covers silence; this one caps a server that
+    /// keeps the connection open without finishing.
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = timeoutInterval
-        configuration.timeoutIntervalForResource = resourceTimeoutInterval
+        configuration.timeoutIntervalForResource = answerTimeout
         return URLSession(configuration: configuration, delegate: RedirectRefusingDelegate(), delegateQueue: nil)
     }()
 

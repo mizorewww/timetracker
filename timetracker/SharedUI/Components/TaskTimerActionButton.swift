@@ -5,39 +5,6 @@ enum TaskTimerActionLabelStyle {
     case titleAndIcon
 }
 
-enum TaskTimerActionKind: CaseIterable, Equatable {
-    case start
-    case switchTimer
-    case alreadyRunning
-    case stop
-
-    var compactSystemImage: String {
-        switch self {
-        case .start:
-            "play.circle.fill"
-        case .switchTimer:
-            "arrow.left.arrow.right.circle.fill"
-        case .alreadyRunning:
-            "checkmark.circle.fill"
-        case .stop:
-            "stop.circle.fill"
-        }
-    }
-
-    var labeledSystemImage: String {
-        switch self {
-        case .start:
-            "play.fill"
-        case .switchTimer:
-            "arrow.left.arrow.right"
-        case .alreadyRunning:
-            "checkmark"
-        case .stop:
-            "stop.fill"
-        }
-    }
-}
-
 enum TaskPickerIndicatorMetrics {
     static var actionControlDimension: CGFloat {
         #if os(iOS)

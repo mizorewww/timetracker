@@ -43,6 +43,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         setContentScrollView(collectionView)
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Follows the keyboard: the guide rests on the safe area without one.
+        let covered = view.bounds.maxY - view.keyboardLayoutGuide.layoutFrame.minY - view.safeAreaInsets.bottom
+        let inset = max(0, covered)
+        guard collectionView.contentInset.bottom != inset else { return }
+        collectionView.contentInset.bottom = inset
+        collectionView.verticalScrollIndicatorInsets.bottom = inset
+    }
+
     override func updateProperties() {
         super.updateProperties()
         apply(makeSections())
@@ -217,7 +227,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         let configuration = UISwipeActionsConfiguration(actions: actions.map { action in
             let contextual = UIContextualAction(
                 style: action.isDestructive ? .destructive : .normal,
-                title: action.title
+                title: action.swipeTitle ?? action.title
             ) { _, _, done in
                 action.handler()
                 // The row leaves through the next snapshot, not the swipe.
@@ -227,7 +237,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             if let tint = action.tint { contextual.backgroundColor = tint }
             return contextual
         })
-        configuration.performsFirstActionWithFullSwipe = first.isDestructive == false
+        configuration.performsFirstActionWithFullSwipe = first.allowsFullSwipe && first.isDestructive == false
         return configuration
     }
 

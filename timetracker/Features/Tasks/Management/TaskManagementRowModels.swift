@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 enum TaskManagementRecurrenceRole: Equatable {
     case template
@@ -122,7 +122,6 @@ struct TaskManagementRowSupplementProjection {
 
 struct TaskManagementRowPresentation {
     let identity: TaskIdentityPresentation
-    let identityContext: TaskIdentityPresentation.Context
     let progress: ChecklistProgress
     let rollup: TaskRollup?
     let workedSeconds: Int
@@ -139,63 +138,5 @@ struct TaskManagementRowPresentation {
             Int64(quantityProgress.targetAmount),
             quantityProgress.unitLabel
         )
-    }
-}
-
-struct TaskManagementRowContent: View {
-    let presentation: TaskManagementRowPresentation
-    let showsNavigationChevron: Bool
-    @Environment(\.layoutShell) private var layoutShell
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            TaskSummaryRow(
-                presentation: presentation.identity,
-                context: presentation.identityContext,
-                iconSize: AppLayout.taskRowIconSize(layoutShell),
-                metadata: TaskSummaryRowMetadata(
-                    checklistProgress: presentation.progress.totalCount > 0
-                        ? presentation.progress
-                        : nil,
-                    workedSeconds: presentation.workedSeconds,
-                    isRunning: presentation.isRunning,
-                    showsNavigationChevron: showsNavigationChevron
-                )
-            )
-            TaskManagementProgressContextLine(
-                presentation: presentation
-            )
-            .padding(.leading, 42)
-        }
-        .padding(.vertical, 6)
-    }
-}
-
-private struct TaskManagementProgressContextLine: View {
-    let presentation: TaskManagementRowPresentation
-
-    var body: some View {
-        if presentation.recurrenceRole != nil ||
-            presentation.quantityProgressText != nil
-        {
-            HStack(spacing: 10) {
-                if let role = presentation.recurrenceRole {
-                    Label(role.title, systemImage: role.systemImage)
-                        .accessibilityIdentifier(
-                            "tasks.row.recurrence.\(role.identifierComponent).\(presentation.identity.id.uuidString)"
-                        )
-                }
-                if let quantity = presentation.quantityProgressText {
-                    Text(quantity)
-                        .monospacedDigit()
-                        .accessibilityIdentifier(
-                            "tasks.row.quantity.\(presentation.identity.id.uuidString)"
-                        )
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-        }
     }
 }

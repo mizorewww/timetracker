@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 enum TimerPickerMode: Equatable {
     case start
@@ -57,14 +57,14 @@ extension TimerPickerMode {
         }
     }
 
-    var footer: LocalizedStringKey {
+    var footer: String {
         switch self {
         case .start:
-            .app("timer.picker.startFooter")
+            AppStrings.localized("timer.picker.startFooter")
         case .startAnother:
-            .app("timer.picker.parallelFooter")
+            AppStrings.localized("timer.picker.parallelFooter")
         case .switchTimer:
-            .app("timer.picker.switchFooter")
+            AppStrings.localized("timer.picker.switchFooter")
         }
     }
 }

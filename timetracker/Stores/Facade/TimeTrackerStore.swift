@@ -69,12 +69,7 @@ final class TimeTrackerStore {
         }
     }
 
-    var todaySegments: [TimeSegment] = [] {
-        didSet {
-            sortedTodaySegments = todaySegments.sorted { $0.startedAt > $1.startedAt }
-        }
-    }
-
+    var todaySegments: [TimeSegment] = []
     var allSegments: [TimeSegment] = []
     var sessions: [TimeSession] = []
     var pomodoroRuns: [PomodoroRun] = []
@@ -232,7 +227,6 @@ final class TimeTrackerStore {
     var parentEligibleTaskIDs: Set<UUID> = []
     var trackableTaskIDs: Set<UUID> = []
     var activeSegmentByTaskID: [UUID: TimeSegment] = [:]
-    var sortedTodaySegments: [TimeSegment] = []
     @ObservationIgnored var readableLedgerSegmentIDs: Set<UUID> = []
     /// Task set `readableLedgerSegmentIDs` was last fully derived from.
     @ObservationIgnored var ledgerVisibilityExistingTaskIDs: Set<UUID>?

@@ -107,7 +107,7 @@ extension TimeTrackerStore {
             return cached.value
         }
 
-        let segments = timelineSegments
+        let segments = visibleSegments(overlapping: dayInterval, now: now)
         let service = AnalyticsTimelineSnapshotService()
         let timeline = service.snapshot(
             seeds: service.presentationSeeds(

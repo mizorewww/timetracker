@@ -91,6 +91,35 @@ struct TodayTimelineSnapshotTests {
         #expect(secondEntry.endedAt > firstEntry.endedAt)
     }
 
+    /// After a flight, yesterday evening can be part of today.
+    @Test
+    func theTimelineCoversTheSameDayAsTheTotals() throws {
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Evening", parentID: nil, deviceID: "test")
+        let session = TimeSession(taskID: task.id, source: .manual, deviceID: "test", startedAt: midnight - 3600)
+        session.endedAt = midnight - 1800
+        let segment = TimeSegment(
+            sessionID: session.id, taskID: task.id, source: .manual, deviceID: "test", startedAt: session.startedAt
+        )
+        segment.endedAt = session.endedAt
+        context.insert(task)
+        context.insert(session)
+        context.insert(segment)
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        var elsewhere = Calendar.current
+        elsewhere.timeZone = try #require(TimeZone(
+            secondsFromGMT: TimeZone.current.secondsFromGMT(for: midnight) + 2 * 3600
+        ))
+
+        let today = store.todaySnapshot(now: midnight + 12 * 3600, calendar: elsewhere).live
+
+        #expect(today.metrics.grossSeconds == 1800)
+        #expect(today.timeline.entries.map(\.taskID) == [task.id])
+    }
+
     @Test
     func startedTimerRefreshesCachedContentAndMarksTodayLive() throws {
         let now = Date()

@@ -1,10 +1,6 @@
 import Foundation
 
 extension TimeTrackerStore {
-    var timelineSegments: [TimeSegment] {
-        sortedTodaySegments
-    }
-
     func activeSegment(for taskID: UUID) -> TimeSegment? {
         activeSegmentByTaskID[taskID]
     }

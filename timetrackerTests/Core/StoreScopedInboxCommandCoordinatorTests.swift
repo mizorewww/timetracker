@@ -7,36 +7,6 @@ import Testing
 @MainActor
 struct StoreScopedInboxCommandCoordinatorTests {
     @Test
-    func retriedExternalCaptureCreatesOneItem() throws {
-        let context = try makeTestContext()
-        let inbox = coordinator(context.container)
-        let key = try ExternalCommandKey(origin: "shortcuts", id: UUID())
-        let command = InboxCaptureCommand(title: "Call the bank", externalCommandKey: key)
-
-        let first = try inbox.add(command: command)
-        let retry = try inbox.add(command: command)
-
-        #expect(first.didMutate)
-        #expect(retry.didMutate == false)
-        #expect(retry.affectedItemIDs == first.affectedItemIDs)
-        #expect(try openItems(context.container).map(\.title) == ["Call the bank"])
-        #expect(try ModelContext(context.container).fetch(FetchDescriptor<InboxCaptureReceipt>()).count == 1)
-    }
-
-    @Test
-    func reusedExternalKeyWithDifferentTextIsRejected() throws {
-        let context = try makeTestContext()
-        let inbox = coordinator(context.container)
-        let key = try ExternalCommandKey(origin: "shortcuts", id: UUID())
-        _ = try inbox.add(command: InboxCaptureCommand(title: "First", externalCommandKey: key))
-
-        #expect(throws: StoreScopedInboxMutationError.externalCommandPayloadChanged) {
-            try inbox.add(command: InboxCaptureCommand(title: "Second", externalCommandKey: key))
-        }
-        #expect(try openItems(context.container).map(\.title) == ["First"])
-    }
-
-    @Test
     func routingToChecklistCreatesTheItemAndRemovesTheInboxRow() throws {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")

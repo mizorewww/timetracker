@@ -14,7 +14,7 @@ struct AddInboxItemIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let outcome = try StoreScopedInboxCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).add(command: InboxCaptureCommand(title: titleText))
+        ).add(title: titleText)
         if outcome.didMutate {
             SystemActionPostCommitEffects().apply(
                 container: SystemActionContextProvider.container,

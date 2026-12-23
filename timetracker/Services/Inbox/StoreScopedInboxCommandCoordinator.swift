@@ -5,8 +5,6 @@ enum StoreScopedInboxMutationError: LocalizedError, Equatable {
     case inboxChanged
     case taskUnavailable
     case categoryUnavailable
-    case externalCommandPayloadChanged
-    case externalCommandKeyConflict
 
     var errorDescription: String? {
         switch self {
@@ -16,10 +14,6 @@ enum StoreScopedInboxMutationError: LocalizedError, Equatable {
             AppStrings.localized("inbox.route.error.taskUnavailable")
         case .categoryUnavailable:
             AppStrings.localized("taskCategory.error.unavailable")
-        case .externalCommandPayloadChanged:
-            AppStrings.localized("inbox.error.externalCommandPayloadChanged")
-        case .externalCommandKeyConflict:
-            AppStrings.localized("inbox.error.externalCommandKeyConflict")
         }
     }
 }

@@ -96,7 +96,7 @@ nonisolated struct AITaskWorkspaceOverlay: Sendable {
         guard let before = category(id: id) else {
             throw AITaskWorkspaceOverlayError.categoryUnavailable(id)
         }
-        let values = try checked(values)
+        let values = try checked(values, replacing: before)
         if values.title != before.title {
             try requireUnusedCategoryName(values.title, except: id)
         }
@@ -144,7 +144,7 @@ nonisolated struct AITaskWorkspaceOverlay: Sendable {
         if before.dailyRecurrence != nil, values.dailyRecurrence == nil {
             throw TaskProgressDraftMutationError.existingRecurrenceMustBePreserved
         }
-        var after = try AITaskWorkspaceTask(id: id, values: checked(values, for: id), sortOrder: before.sortOrder)
+        var after = try AITaskWorkspaceTask(id: id, values: checked(values, for: id, replacing: before), sortOrder: before.sortOrder)
         if before.hasQuantityProgress, let goal = before.quantityGoal, let newGoal = after.quantityGoal,
            goal.unitLabel.trimmingCharacters(in: .whitespacesAndNewlines) != newGoal.unitLabel
         {
@@ -204,7 +204,7 @@ nonisolated struct AITaskWorkspaceOverlay: Sendable {
         let after = try AITaskWorkspaceChecklistItem(
             id: id,
             taskID: before.taskID,
-            values: checked(values),
+            values: checked(values, replacing: before),
             sortOrder: before.sortOrder
         )
         guard after != before else { return before }
@@ -242,15 +242,22 @@ private nonisolated extension AITaskWorkspaceOverlay {
         }
     }
 
-    func checked(_ values: AITaskWorkspaceCategory.Values) throws -> AITaskWorkspaceCategory.Values {
-        try requireCatalogVisual(iconName: values.iconName, colorHex: values.colorHex)
+    func checked(
+        _ values: AITaskWorkspaceCategory.Values,
+        replacing before: AITaskWorkspaceCategory? = nil
+    ) throws -> AITaskWorkspaceCategory.Values {
+        try requireVisual(icon: (values.iconName, before?.iconName), color: (values.colorHex, before?.colorHex))
         var values = values
         values.title = try UserText.name(values.title, of: .category)
         return values
     }
 
-    func checked(_ values: AITaskWorkspaceTask.Values, for taskID: UUID) throws -> AITaskWorkspaceTask.Values {
-        try requireCatalogVisual(iconName: values.iconName, colorHex: values.colorHex)
+    func checked(
+        _ values: AITaskWorkspaceTask.Values,
+        for taskID: UUID,
+        replacing before: AITaskWorkspaceTask? = nil
+    ) throws -> AITaskWorkspaceTask.Values {
+        try requireVisual(icon: (values.iconName, before?.iconName), color: (values.colorHex, before?.colorHex))
         try requirePlace(for: taskID, parentID: values.parentID, categoryID: values.categoryID)
         if let minutes = values.estimatedMinutes, TaskEstimatePolicy.minuteRange.contains(minutes) == false {
             throw AITaskWorkspaceOverlayError.invalidEstimate(minutes)
@@ -266,15 +273,24 @@ private nonisolated extension AITaskWorkspaceOverlay {
         return values
     }
 
-    func checked(_ values: AITaskWorkspaceChecklistItem.Values) throws -> AITaskWorkspaceChecklistItem.Values {
-        try requireCatalogVisual(iconName: values.iconName, colorHex: values.colorHex)
+    func checked(
+        _ values: AITaskWorkspaceChecklistItem.Values,
+        replacing before: AITaskWorkspaceChecklistItem? = nil
+    ) throws -> AITaskWorkspaceChecklistItem.Values {
+        try requireVisual(icon: (values.iconName, before?.iconName), color: (values.colorHex, before?.colorHex))
         var values = values
         values.title = try UserText.name(values.title, of: .checklistItem(1))
         return values
     }
 
-    func requireCatalogVisual(iconName: String, colorHex: String) throws {
-        guard SymbolCatalog.symbolNameSet.contains(iconName), TaskColorPalette.hexValues.contains(colorHex) else {
+    /// The model picks from the catalog, or keeps what the user chose freely.
+    func requireVisual(
+        icon: (new: String, current: String?),
+        color: (new: String, current: String?)
+    ) throws {
+        guard icon.new == icon.current || SymbolCatalog.symbolNameSet.contains(icon.new),
+              color.new == color.current || TaskColorPalette.hexValues.contains(color.new)
+        else {
             throw AITaskWorkspaceOverlayError.invalidVisual
         }
     }

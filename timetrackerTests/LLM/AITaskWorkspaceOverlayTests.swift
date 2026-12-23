@@ -49,6 +49,24 @@ struct AITaskWorkspaceOverlayTests {
         #expect(try overlay.updateTask(id: before.id, changed).quantityGoal?.targetAmount == 120)
     }
 
+    /// The editor allows any colour, the model only those it was offered.
+    @Test
+    func anUpdateKeepsAColorTheModelCannotChoose() throws {
+        var chosen = try values(parentID: nil)
+        chosen.colorHex = "ABCDEF"
+        let before = AITaskWorkspaceTask(id: UUID(), values: chosen, sortOrder: 0)
+        var overlay = AITaskWorkspaceOverlay(
+            snapshot: AITaskWorkspaceSnapshot(categories: [], tasks: [before], checklistItems: [])
+        )
+        chosen.estimatedMinutes = 120
+        #expect(try overlay.updateTask(id: before.id, chosen).colorHex == "ABCDEF")
+
+        chosen.colorHex = "FEDCBA"
+        #expect(throws: AITaskWorkspaceOverlayError.invalidVisual) {
+            try overlay.updateTask(id: before.id, chosen)
+        }
+    }
+
     @discardableResult
     private func createTask(in overlay: inout AITaskWorkspaceOverlay, parentID: UUID?) throws -> UUID {
         try overlay.createTask(values(parentID: parentID)).id

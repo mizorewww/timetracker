@@ -116,7 +116,7 @@ private final class DailyTimeSeriesPlotView: UIView {
     }
 
     private func geometry() -> Geometry {
-        let font = UIFont.preferredFont(forTextStyle: .caption2)
+        let font = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traitCollection)
         let maximum = points.map { mode == .grossBars ? $0.grossSeconds : max($0.grossSeconds, $0.wallSeconds) }.max() ?? 0
         let ticks = DailyTimeSeriesYAxisPolicy.tickSeconds(maximumSeconds: maximum).map { seconds in
             (seconds, ChartText(DurationFormatter.chartAxis(seconds), font: font, color: .secondaryLabel))
@@ -250,7 +250,7 @@ private final class DailyTimeSeriesPlotView: UIView {
     }
 
     private func dayLabels(_ geometry: Geometry) -> [(Int, ChartText)] {
-        let font = UIFont.preferredFont(forTextStyle: .caption2)
+        let font = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traitCollection)
         func text(_ string: String) -> ChartText {
             ChartText(string, font: font, color: .secondaryLabel)
         }

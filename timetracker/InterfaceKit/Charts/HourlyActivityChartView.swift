@@ -73,7 +73,7 @@ private final class HourlyActivityPlotView: UIView {
     }
 
     private var axisHeight: CGFloat {
-        UIFont.preferredFont(forTextStyle: .caption1).lineHeight + 6
+        UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traitCollection).lineHeight + 6
     }
 
     private func column(_ hour: Int) -> CGRect {

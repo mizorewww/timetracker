@@ -51,6 +51,10 @@ enum SheetFactory {
             sheet(SegmentEditorViewController(context: context, draft: draft))
         case let .quickStartEditor(selectedIDs):
             sheet(QuickStartEditorViewController(context: context, selectedIDs: selectedIDs))
+        case .aiTaskPlanGenerator:
+            sheet(AITaskPlanViewController(context: context, model: AITaskPlanGenerationModel(store: store)) {
+                router.replace(presentationID: presentation.id, with: .settings)
+            })
         default:
             hostedSheet(for: presentation, context: context)
         }
@@ -92,7 +96,6 @@ enum SheetFactory {
     ) -> any RoutedSheet {
         let content = HostedSheetContent(
             store: context.store,
-            router: context.presentationRouter,
             presentation: presentation
         )
         return HostedSheetController(rootView: AnyView(content
@@ -114,7 +117,6 @@ private final class HostedSheetController: UIHostingController<AnyView>, RoutedS
 /// The contents of sheets still written in SwiftUI.
 private struct HostedSheetContent: View {
     let store: TimeTrackerStore
-    let router: AppPresentationRouter
     let presentation: AppPresentation
 
     var body: some View {
@@ -125,26 +127,9 @@ private struct HostedSheetContent: View {
                 initialDraft: draft,
                 returnDestination: returnDestination
             )
-        case .aiTaskPlanGenerator:
-            AITaskPlanGeneratorSheet(
-                store: store,
-                onConfigureAI: {
-                    router.replace(
-                        presentationID: presentation.id,
-                        with: .settings
-                    )
-                },
-                onApply: { draft in
-                    let result = await store.applyAITaskWorkspaceReview(draft)
-                    if case let .applied(firstRootTaskID) = result, let firstRootTaskID {
-                        store.openTaskDetail(firstRootTaskID)
-                    }
-                    return result
-                }
-            )
         case .taskCategoryEditor, .taskCategoryOrdering, .startTaskPicker, .singleTaskPicker,
              .singleTaskCategoryPicker, .manualTime, .segmentEditor, .quickStartEditor, .settings,
-             .llmConfiguration, .llmPrompt:
+             .llmConfiguration, .llmPrompt, .aiTaskPlanGenerator:
             EmptyView() // Built in UIKit above.
         }
     }

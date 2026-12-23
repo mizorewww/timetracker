@@ -134,16 +134,6 @@ extension View {
         #endif
     }
 
-    /// Native list style for a sheet/pushed surface: inset-grouped on iOS,
-    /// plain inset elsewhere.
-    func appSheetListStyle() -> some View {
-        #if os(iOS)
-        listStyle(.insetGrouped)
-        #else
-        listStyle(.inset)
-        #endif
-    }
-
     /// Inline navigation title on platforms that support it; no-op on macOS.
     func appInlineNavigationTitle() -> some View {
         #if os(iOS)

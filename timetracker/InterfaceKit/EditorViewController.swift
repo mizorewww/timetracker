@@ -35,6 +35,8 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
         }
         navigationItem.leftBarButtonItem = cancelItem
         navigationItem.rightBarButtonItem = saveItem
+        // Save stays in reach while a long form scrolls.
+        if #available(iOS 27, *) { navigationItem.navigationBarMinimization.minimizationBehavior = .never }
     }
 
     override func viewWillAppear(_ animated: Bool) {

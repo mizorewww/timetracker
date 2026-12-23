@@ -122,6 +122,44 @@ struct TodayTimelineSnapshotTests {
         #expect(today.timeline.entries.map(\.taskID) == [task.id])
     }
 
+    /// Tracked time adds parallel records up, wall time counts them once.
+    /// Nothing counts beyond midnight, before it starts or once it is deleted.
+    @Test
+    func theDaysTotalsAddUpWhatWasTracked() throws {
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let noon = midnight + 12 * 3600
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Work", parentID: nil, deviceID: "test")
+        context.insert(task)
+        func record(from start: Date, to end: Date?, isDeleted: Bool = false) {
+            let session = TimeSession(taskID: task.id, source: .timer, deviceID: "test", startedAt: start)
+            let segment = TimeSegment(
+                sessionID: session.id, taskID: task.id, source: .timer, deviceID: "test",
+                startedAt: start, endedAt: end
+            )
+            session.endedAt = end
+            if isDeleted { segment.deletedAt = noon }
+            context.insert(session)
+            context.insert(segment)
+        }
+        record(from: midnight - 7200, to: midnight - 3600)
+        record(from: midnight - 5400, to: midnight + 1800)
+        record(from: noon - 3600, to: noon - 1800)
+        record(from: noon - 2700, to: nil)
+        record(from: noon - 1200, to: noon - 600, isDeleted: true)
+        record(from: noon + 600, to: noon + 1200)
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+
+        let metrics = store.todaySnapshot(now: noon).live.metrics
+
+        #expect(metrics.grossSeconds == 1800 + 1800 + 2700)
+        #expect(metrics.wallSeconds == 1800 + 3600)
+        #expect(metrics.previousGrossSeconds == 3600 + 5400)
+        #expect(metrics.previousWallSeconds == 7200)
+    }
+
     @Test
     func startedTimerRefreshesCachedContentAndMarksTodayLive() throws {
         let now = Date()

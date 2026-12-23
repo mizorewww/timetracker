@@ -11,15 +11,6 @@ nonisolated enum TimeSessionSource: String, Codable, CaseIterable, Sendable {
     case liveActivity
 }
 
-nonisolated enum AggregationMode: String, CaseIterable, Identifiable {
-    case gross
-    case wallClock
-
-    var id: String {
-        rawValue
-    }
-}
-
 /// The single boundary policy for persisted tracked time.
 ///
 /// Local write paths reject future records, but CloudKit, imports, and legacy

@@ -118,7 +118,7 @@ final class TasksViewController: SearchableListViewController {
             identity: store.taskIdentityPresentation(for: task),
             progress: store.checklistProgress(for: taskID),
             rollup: rollup,
-            workedSeconds: rollup?.workedSeconds ?? store.secondsForTaskTotalRollup(task),
+            workedSeconds: rollup?.workedSeconds ?? 0,
             childCount: childCount,
             isRunning: store.activeSegment(for: taskID) != nil,
             recurrenceRole: supplement.recurrenceRole,

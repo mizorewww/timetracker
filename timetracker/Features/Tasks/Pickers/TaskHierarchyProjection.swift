@@ -195,8 +195,7 @@ struct TaskHierarchyProjection: Equatable {
             checklistProgress: checklistProgress.totalCount > 0
                 ? checklistProgress
                 : nil,
-            workedSeconds: rollup?.workedSeconds
-                ?? store.secondsForTaskTotalRollup(task),
+            workedSeconds: rollup?.workedSeconds ?? 0,
             unavailableReason: isAvailable
                 ? nil
                 : AppStrings.localized(

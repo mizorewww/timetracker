@@ -17,11 +17,7 @@ extension TimeTrackerStore {
     }
 
     func segmentEditorDraft(for segment: TimeSegment) -> SegmentEditorDraft? {
-        guard let session = ledgerDomainStore.session(for: segment.sessionID) ??
-            sessions.first(where: { $0.id == segment.sessionID })
-        else {
-            return nil
-        }
+        guard let session = ledgerDomainStore.session(for: segment.sessionID) else { return nil }
         let linkedRuns = pomodoroRuns.filter { run in
             run.sessionID == segment.sessionID &&
                 run.deletedAt == nil &&
@@ -53,43 +49,25 @@ extension TimeTrackerStore {
         return segmentEditorDraft(for: segment)
     }
 
-    func secondsForTaskTotalRollup(_ task: TaskNode, mode: AggregationMode = .gross, now: Date = Date()) -> Int {
-        let ids = taskAndDescendantIDs(for: task.id)
-        return LedgerSummaryService.totalSeconds(taskIDs: ids, segments: allSegments, mode: mode, now: now)
-    }
-
-    func visibleSegments(overlapping interval: DateInterval, now: Date) -> [TimeSegment] {
-        ledgerDomainStore.segments(overlapping: interval, now: now)
-            .filter(isReadableLedgerSegment)
+    func visibleSegments(
+        overlapping interval: DateInterval,
+        taskIDs: Set<UUID>? = nil,
+        now: Date
+    ) -> [TimeSegment] {
+        ledgerDomainStore.segments(overlapping: interval, taskIDs: taskIDs, now: now)
     }
 
     func visibleSessions(for segments: [TimeSegment]) -> [TimeSession] {
         ledgerDomainStore.sessions(for: Set(segments.map(\.sessionID)))
     }
 
-    func visibleSegments(
-        overlapping interval: DateInterval,
-        taskIDs: Set<UUID>,
-        now: Date
-    ) -> [TimeSegment] {
-        ledgerDomainStore.segments(overlapping: interval, taskIDs: taskIDs, now: now)
-            .filter(isReadableLedgerSegment)
-    }
-
     func visibleRecentSegments(
         forTaskIDs taskIDs: Set<UUID>,
         limit: Int = LedgerStore.maximumRecentSegmentsPerTask
     ) -> [TimeSegment] {
-        guard limit > 0 else { return [] }
-        return ledgerDomainStore.segments(forTaskIDs: taskIDs)
-            .filter(isReadableLedgerSegment)
-            .sorted {
-                if $0.startedAt != $1.startedAt {
-                    return $0.startedAt > $1.startedAt
-                }
-                return $0.id < $1.id
-            }
+        ledgerDomainStore.segments(forTaskIDs: taskIDs)
+            .sorted(byKey: \.startOrderKey, by: DatedIdentityOrder.newestFirst)
             .prefix(limit)
-            .map { $0 }
+            .map(\.self)
     }
 }

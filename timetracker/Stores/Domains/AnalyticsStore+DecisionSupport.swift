@@ -17,32 +17,14 @@ nonisolated extension AnalyticsStore {
             return emptyComparison(at: cutoff)
         }
 
+        let current = overview(items: boundedSegments(segments, in: window.current, now: window.current.end))
+        let previous = overview(items: boundedSegments(segments, in: window.previous, now: window.previous.end))
         return AnalyticsComparison(
             window: window,
-            currentGrossSeconds: seconds(
-                in: window.current,
-                segments: segments,
-                mode: .gross,
-                now: window.current.end
-            ),
-            previousGrossSeconds: seconds(
-                in: window.previous,
-                segments: segments,
-                mode: .gross,
-                now: window.previous.end
-            ),
-            currentWallSeconds: seconds(
-                in: window.current,
-                segments: segments,
-                mode: .wallClock,
-                now: window.current.end
-            ),
-            previousWallSeconds: seconds(
-                in: window.previous,
-                segments: segments,
-                mode: .wallClock,
-                now: window.previous.end
-            )
+            currentGrossSeconds: current.grossSeconds,
+            previousGrossSeconds: previous.grossSeconds,
+            currentWallSeconds: current.wallSeconds,
+            previousWallSeconds: previous.wallSeconds
         )
     }
 

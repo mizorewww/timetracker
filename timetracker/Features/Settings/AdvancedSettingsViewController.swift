@@ -13,7 +13,7 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
                     value(
                         "timeRecords",
                         AppStrings.localized("settings.timeRecords"),
-                        store.allSegments.count.formatted()
+                        store.ledgerDomainStore.readableSnapshots.count.formatted()
                     )
                     .icon("clock", .systemOrange),
                     value("pomodoros", AppStrings.pomodoro, store.pomodoroRuns.count.formatted())

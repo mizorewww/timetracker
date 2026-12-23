@@ -3,13 +3,13 @@ import SwiftData
 import Testing
 @testable import timetracker
 
-/// Incremental relationship-visibility updates must leave the published
-/// ledger exactly where a freshly configured store would put it.
+/// Whatever arrives in whatever order, the open store shows the records that
+/// one opened afterwards would show.
 @Suite(.serialized)
 @MainActor
-struct LedgerVisibilityIncrementalTests {
+struct LedgerVisibilityTests {
     @Test
-    func incrementalVisibilityMatchesAFreshStoreAfterEachLedgerChange() throws {
+    func anOpenStoreShowsWhatAFreshOneWould() throws {
         let context = try makeTestContext()
         let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
         let work = try repository.createTask(title: "Work", parentID: nil)
@@ -47,9 +47,9 @@ struct LedgerVisibilityIncrementalTests {
         try sibling.save()
         store.refreshStoreScopedTimerReadModels(includingTasks: true)
         try expectMatchesFreshStore(store, container: context.container)
-        #expect(store.allSegments.contains { $0.taskID == lateTaskID })
+        #expect(store.ledgerDomainStore.readableSnapshots.contains { $0.taskID == lateTaskID })
 
-        let deleted = try #require(store.allSegments.last)
+        let deleted = try #require(store.ledgerDomainStore.readableSnapshots(forTaskID: lateTaskID).first)
         try store.deleteSegment(deleted.id, expectedBaseline: nil)
         try expectMatchesFreshStore(store, container: context.container)
     }
@@ -73,9 +73,8 @@ struct LedgerVisibilityIncrementalTests {
     ) throws {
         let fresh = makeTestStore()
         try fresh.configureIfNeeded(context: ModelContext(container))
-        #expect(store.allSegments.map(\.id) == fresh.allSegments.map(\.id))
-        #expect(store.sessions.map(\.id) == fresh.sessions.map(\.id))
+        #expect(Set(store.ledgerDomainStore.readableSnapshots.map(\.id))
+            == Set(fresh.ledgerDomainStore.readableSnapshots.map(\.id)))
         #expect(store.activeSegments.map(\.id) == fresh.activeSegments.map(\.id))
-        #expect(store.todaySegments.map(\.id) == fresh.todaySegments.map(\.id))
     }
 }

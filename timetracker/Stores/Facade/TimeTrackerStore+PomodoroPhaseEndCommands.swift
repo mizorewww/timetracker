@@ -32,22 +32,16 @@ extension TimeTrackerStore {
         guard let timeRepository else { return }
         let previousRuns = pomodoroRuns
         let previousActiveSegments = activeSegments
-        let previousTodaySegments = todaySegments
-        let previousSessions = sessions
         try refreshPomodoroDomain()
         let recordsChanged = try ledgerDomainStore.refreshVisible(repository: timeRepository)
-        try refreshLedgerRelationshipVisibility()
+        try refreshActiveSegments()
         if recordsChanged || activeSegments.isEmpty == false {
             refreshRollupDomain()
         }
         if recordsChanged {
             // Bumps analyticsRevision, which keys the Today read model.
             refreshAnalyticsDomain()
-        } else if pomodoroRuns != previousRuns ||
-            activeSegments != previousActiveSegments ||
-            todaySegments != previousTodaySegments ||
-            sessions != previousSessions
-        {
+        } else if pomodoroRuns != previousRuns || activeSegments != previousActiveSegments {
             // A model identity changed without a segment value change, so
             // analyticsRevision stays put; drop the revision-keyed Today cache.
             todayReadModelCache = TodayReadModelCache()

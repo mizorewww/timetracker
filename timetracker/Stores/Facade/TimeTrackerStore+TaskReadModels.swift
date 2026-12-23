@@ -35,8 +35,7 @@ extension TimeTrackerStore {
         for availableTasks: [TaskNode]
     ) -> [UUID: TaskLedgerActivitySummary] {
         availableTasks.reduce(into: [:]) { activityByTaskID, task in
-            let snapshots = ledgerDomainStore.snapshots(forTaskID: task.id)
-                .filter { readableLedgerSegmentIDs.contains($0.id) }
+            let snapshots = ledgerDomainStore.readableSnapshots(forTaskID: task.id)
             if let lastStartedAt = snapshots.lazy.map(\.startedAt).max() {
                 activityByTaskID[task.id] = TaskLedgerActivitySummary(
                     segmentCount: snapshots.count,

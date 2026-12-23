@@ -126,8 +126,7 @@ extension TimeTrackerStore {
             return (.checklistCompletions, days.reduce(into: [:]) { $0[$1, default: 0] += 1 }, [:])
         }
 
-        let intervals = taskIDs.flatMap(ledgerDomainStore.snapshots(forTaskID:))
-            .filter { readableLedgerSegmentIDs.contains($0.id) }
+        let intervals = taskIDs.flatMap(ledgerDomainStore.readableSnapshots(forTaskID:))
             .compactMap {
                 TrackedTimePolicy.interval(startedAt: $0.startedAt, endedAt: $0.endedAt, now: now, clippedTo: interval)
             }

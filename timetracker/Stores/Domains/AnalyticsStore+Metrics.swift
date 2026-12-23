@@ -50,23 +50,6 @@ nonisolated extension AnalyticsStore {
         )
     }
 
-    func seconds(
-        in interval: DateInterval,
-        segments: [AnalyticsSegmentRecord],
-        mode: AggregationMode,
-        now: Date
-    ) -> Int {
-        let items = boundedSegments(segments, in: interval, now: now)
-        switch mode {
-        case .gross:
-            return items.reduce(0) { $0 + $1.durationSeconds }
-        case .wallClock:
-            return TimeAggregationService.mergeOverlappingIntervals(items.map(\.interval)).reduce(0) {
-                $0 + Int($1.end.timeIntervalSince($1.start))
-            }
-        }
-    }
-
     func hourlySeconds(items: [AnalyticsBoundedSegment], calendar: Calendar) -> [Int: Int] {
         items.reduce(into: [Int: Int]()) { result, item in
             var cursor = item.interval.start

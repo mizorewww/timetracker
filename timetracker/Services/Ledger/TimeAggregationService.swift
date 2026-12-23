@@ -1,41 +1,6 @@
 import Foundation
 
 nonisolated enum TimeAggregationService {
-    static func totalSeconds(segments: [TimeSegment], mode: AggregationMode, now: Date = Date()) -> Int {
-        switch mode {
-        case .gross:
-            grossSeconds(segments, now: now)
-        case .wallClock:
-            wallClockSeconds(segments, now: now)
-        }
-    }
-
-    static func grossSeconds(_ segments: [TimeSegment], now: Date = Date()) -> Int {
-        segments.reduce(0) { result, segment in
-            guard segment.deletedAt == nil else { return result }
-            return result + TrackedTimePolicy.elapsedSeconds(
-                startedAt: segment.startedAt,
-                endedAt: segment.endedAt,
-                now: now
-            )
-        }
-    }
-
-    static func wallClockSeconds(_ segments: [TimeSegment], now: Date = Date()) -> Int {
-        let intervals = segments.compactMap { segment -> DateInterval? in
-            guard segment.deletedAt == nil else { return nil }
-            return TrackedTimePolicy.interval(
-                startedAt: segment.startedAt,
-                endedAt: segment.endedAt,
-                now: now
-            )
-        }
-
-        return mergeOverlappingIntervals(intervals).reduce(0) { result, interval in
-            result + Int(interval.end.timeIntervalSince(interval.start))
-        }
-    }
-
     static func mergeOverlappingIntervals(_ intervals: [DateInterval]) -> [DateInterval] {
         let sorted = intervals.sorted { $0.start < $1.start }
         var merged: [DateInterval] = []

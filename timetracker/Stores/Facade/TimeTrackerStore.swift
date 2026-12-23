@@ -54,9 +54,6 @@ final class TimeTrackerStore {
     }
 
     var activeSegments: [TimeSegment] = []
-    var todaySegments: [TimeSegment] = []
-    var allSegments: [TimeSegment] = []
-    var sessions: [TimeSession] = []
     var pomodoroRuns: [PomodoroRun] = []
     @ObservationIgnored var pomodoroReconciliationTask: Task<Void, Never>?
     var countdownEvents: [CountdownEvent] = []
@@ -182,10 +179,6 @@ final class TimeTrackerStore {
     var trackableTaskIDs: Set<UUID> = []
     /// The earlier days of daily tasks, each with the latest one.
     var latestDailyTaskIDByEarlierID: [UUID: UUID] = [:]
-    @ObservationIgnored var readableLedgerSegmentIDs: Set<UUID> = []
-    /// Task set `readableLedgerSegmentIDs` was last fully derived from.
-    @ObservationIgnored var ledgerVisibilityExistingTaskIDs: Set<UUID>?
-    @ObservationIgnored var existingTaskIDs: Set<UUID> = []
     @ObservationIgnored var trackableTasksCache: (revision: UInt64, tasks: [TaskNode])?
     @ObservationIgnored var scheduledSyncRefreshTask: Task<Void, Never>?
     @ObservationIgnored var pendingSyncActivityReason: SyncRefreshReason?

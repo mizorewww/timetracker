@@ -54,6 +54,7 @@ struct LedgerStoreRefreshEquivalenceTests {
         try context.save()
 
         var incremental = LedgerStore()
+        incremental.existingTaskIDs = [taskA.id, taskB.id]
         try incremental.refresh(repository: repository, now: now, calendar: calendar)
 
         let movedRange = StoreInvalidationRange(start: moved.startedAt, end: moved.endedAt ?? now)
@@ -78,6 +79,7 @@ struct LedgerStoreRefreshEquivalenceTests {
         try incremental.refreshVisible(repository: repository, now: later, calendar: calendar)
 
         var rebuilt = LedgerStore()
+        rebuilt.existingTaskIDs = [taskA.id, taskB.id]
         try rebuilt.refresh(repository: repository, now: later, calendar: calendar)
 
         let intervals = [
@@ -101,8 +103,7 @@ struct LedgerStoreRefreshEquivalenceTests {
         #expect(history.contains(deleted.id) == false)
         #expect(incremental.segment(for: closedYesterday.id)?.endedAt == closedYesterday.endedAt)
         #expect(incremental.activeSegments.map(\.id) == rebuilt.activeSegments.map(\.id))
-        #expect(incremental.todaySegments.map(\.id) == rebuilt.todaySegments.map(\.id))
-        #expect(Set(incremental.sessions.map(\.id)) == Set(rebuilt.sessions.map(\.id)))
+        #expect(incremental.taskIDBySessionID == rebuilt.taskIDBySessionID)
         #expect(incremental.segmentSnapshotByID == rebuilt.segmentSnapshotByID)
     }
 

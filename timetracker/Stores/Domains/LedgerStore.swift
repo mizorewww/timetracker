@@ -1,33 +1,20 @@
 import Foundation
 
-/// Segment and session identities whose relationship visibility may
-/// have changed since the facade last derived it.
-struct LedgerRelationshipChanges {
-    var requiresFullRebuild = true
-    var segmentIDs = Set<UUID>()
-    var sessionIDs = Set<UUID>()
-}
-
 /// In-memory ledger read model: every visible segment keyed by ID plus a
 /// per-task bucket. Range reads scan the immutable value snapshots, which keeps
 /// open and future-ended records correct without any day-bucket bookkeeping.
 struct LedgerStore {
     private(set) var activeSegments: [TimeSegment] = []
-    private(set) var todaySegments: [TimeSegment] = []
-
-    var sessions: [TimeSession] {
-        sessionIndex.sessions
-    }
-
+    /// Every stored task, deleted ones too. A record waits for its task to sync.
+    var existingTaskIDs: Set<UUID> = []
     private(set) var segmentByID: [UUID: TimeSegment] = [:]
     /// Value copies of `segmentByID`: SwiftData edits models in place, so the
     /// snapshot tells what changed, and it is much cheaper to read.
     private(set) var segmentSnapshotByID: [UUID: LedgerSegmentSnapshot] = [:]
     private(set) var segmentIDsByTaskID: [UUID: Set<UUID>] = [:]
-    private var segmentIDsBySessionID: [UUID: Set<UUID>] = [:]
-    private var relationshipChanges = LedgerRelationshipChanges()
+    private var sessionByID: [UUID: TimeSession] = [:]
+    private(set) var taskIDBySessionID: [UUID: UUID] = [:]
     private(set) var hasLoadedHistory = false
-    private var sessionIndex = LedgerSessionIndex()
     /// Segments that are open or ended after `recentWindowStart` (the start of
     /// the last visible day), so a visible refresh re-reads only this small
     /// set instead of scanning the whole history for leavers.
@@ -37,7 +24,6 @@ struct LedgerStore {
     mutating func refresh(repository: SwiftDataTimeTrackingRepository, now: Date = Date(), calendar: Calendar = .current) throws {
         activeSegments = try repository.activeSegments()
         let today = calendar.dateInterval(of: .day, for: now) ?? DateInterval(start: now, duration: 24 * 60 * 60)
-        todaySegments = try repository.segments(from: today.start, to: today.end, now: now)
         recentWindowStart = today.start
         try refreshHistory(repository: repository)
     }
@@ -66,20 +52,15 @@ struct LedgerStore {
 
         let didChange = replaceSegments(ids: impactedIDs, with: fetched)
         if impactedSessionIDs.isEmpty == false {
-            try relationshipChanges.sessionIDs.formUnion(sessionIndex.replace(
-                ids: impactedSessionIDs,
-                with: repository.sessions(ids: impactedSessionIDs)
-            ))
+            try replaceSessions(ids: impactedSessionIDs, with: repository.sessions(ids: impactedSessionIDs))
         }
         activeSegments = refreshedActive
-        todaySegments = refreshedToday
         return didChange
     }
 
     private mutating func refreshHistory(repository: SwiftDataTimeTrackingRepository) throws {
         try rebuildSegmentIndexes(segments: repository.allSegments())
-        try sessionIndex.rebuild(repository.sessions())
-        relationshipChanges = LedgerRelationshipChanges()
+        try replaceSessions(ids: Set(sessionByID.keys), with: repository.sessions())
         hasLoadedHistory = true
     }
 
@@ -114,10 +95,7 @@ struct LedgerStore {
         )
 
         if impactedSessionIDs.isEmpty == false {
-            let refreshedSessions = try repository.sessions(ids: impactedSessionIDs)
-            relationshipChanges.sessionIDs.formUnion(
-                sessionIndex.replace(ids: impactedSessionIDs, with: refreshedSessions)
-            )
+            try replaceSessions(ids: impactedSessionIDs, with: repository.sessions(ids: impactedSessionIDs))
         }
     }
 
@@ -126,26 +104,22 @@ struct LedgerStore {
     }
 
     func session(for id: UUID) -> TimeSession? {
-        sessionIndex.session(for: id)
+        sessionByID[id]
     }
 
     func sessions(for ids: Set<UUID>) -> [TimeSession] {
-        sessionIndex.sessions(for: ids)
+        ids.compactMap { sessionByID[$0] }
     }
 
-    func segmentIDs(forSessionIDs sessionIDs: Set<UUID>) -> Set<UUID> {
-        sessionIDs.reduce(into: Set<UUID>()) { result, sessionID in
-            result.formUnion(segmentIDsBySessionID[sessionID] ?? [])
+    private mutating func replaceSessions(ids: Set<UUID>, with sessions: [TimeSession]) {
+        for id in ids {
+            sessionByID[id] = nil
+            taskIDBySessionID[id] = nil
         }
-    }
-
-    /// Returns the relationship changes since the previous call and starts a
-    /// new accumulation window.
-    mutating func takeRelationshipChanges() -> LedgerRelationshipChanges {
-        defer {
-            relationshipChanges = LedgerRelationshipChanges(requiresFullRebuild: false)
+        for session in sessions {
+            sessionByID[session.id] = session
+            taskIDBySessionID[session.id] = session.taskID
         }
-        return relationshipChanges
     }
 
     private static func isRecent(_ snapshot: LedgerSegmentSnapshot, windowStart: Date) -> Bool {
@@ -172,8 +146,6 @@ struct LedgerStore {
         segmentSnapshotByID = segmentByID.mapValues { LedgerSegmentSnapshot($0) }
         segmentIDsByTaskID = Dictionary(grouping: segmentSnapshotByID.values, by: \.taskID)
             .mapValues { Set($0.map(\.id)) }
-        segmentIDsBySessionID = Dictionary(grouping: segmentSnapshotByID.values, by: \.sessionID)
-            .mapValues { Set($0.map(\.id)) }
         let windowStart = recentWindowStart
         recentSegmentIDs = Set(
             segmentSnapshotByID.values
@@ -194,9 +166,6 @@ struct LedgerStore {
             let afterModel = fetchedByID[id]
             let after = afterModel.map { LedgerSegmentSnapshot($0) }
             didChange = didChange || before != after
-            if before != after || segmentByID[id] !== afterModel {
-                relationshipChanges.segmentIDs.insert(id)
-            }
 
             if let before, before.taskID != after?.taskID {
                 segmentIDsByTaskID[before.taskID]?.remove(id)
@@ -204,17 +173,10 @@ struct LedgerStore {
                     segmentIDsByTaskID.removeValue(forKey: before.taskID)
                 }
             }
-            if let before, before.sessionID != after?.sessionID {
-                segmentIDsBySessionID[before.sessionID]?.remove(id)
-                if segmentIDsBySessionID[before.sessionID]?.isEmpty == true {
-                    segmentIDsBySessionID.removeValue(forKey: before.sessionID)
-                }
-            }
             if let afterModel, let after {
                 segmentByID[id] = afterModel
                 segmentSnapshotByID[id] = after
                 segmentIDsByTaskID[after.taskID, default: []].insert(id)
-                segmentIDsBySessionID[after.sessionID, default: []].insert(id)
             } else {
                 segmentByID.removeValue(forKey: id)
                 segmentSnapshotByID.removeValue(forKey: id)

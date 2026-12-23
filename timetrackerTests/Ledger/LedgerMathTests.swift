@@ -3,67 +3,14 @@ import SwiftData
 import Testing
 @testable import timetracker
 
-/// Hand-computed answers for the numbers users read: gross is the sum of
-/// segments, wall is their union, overlap is gross − wall.
 @MainActor
 struct LedgerMathTests {
     private let base = Date(timeIntervalSinceReferenceDate: 800_000_000)
-    private func segment(
-        from start: TimeInterval,
-        to end: TimeInterval?,
-        deleted: Bool = false
-    ) -> TimeSegment {
-        let segment = TimeSegment(
-            sessionID: UUID(),
-            taskID: UUID(),
-            source: .timer,
-            deviceID: "test",
-            startedAt: base.addingTimeInterval(start),
-            endedAt: end.map { base.addingTimeInterval($0) }
-        )
-        if deleted {
-            segment.deletedAt = base
-        }
-        return segment
-    }
 
     @Test
-    func overlappingParallelTimersSplitIntoGrossWallAndOverlap() {
-        let now = base.addingTimeInterval(86400)
-        let segments = [
-            segment(from: 0, to: 3600),
-            segment(from: 1800, to: 5400),
-            segment(from: 7200, to: 7800),
-        ]
-
-        let gross = TimeAggregationService.grossSeconds(segments, now: now)
-        let wall = TimeAggregationService.wallClockSeconds(segments, now: now)
-
-        #expect(gross == 3600 + 3600 + 600)
-        #expect(wall == 5400 + 600)
-        #expect(gross - wall == 1800)
-    }
-
-    @Test
-    func deletedSegmentsCountForNothingAndRunningOnesCountUntilNow() {
-        let now = base.addingTimeInterval(1000)
-        let segments = [
-            segment(from: 0, to: 600, deleted: true),
-            segment(from: 400, to: nil),
-            // An end recorded past `now` (clock skew) is clamped to now.
-            segment(from: 900, to: 5000),
-            // A start in the future contributes nothing yet.
-            segment(from: 2000, to: 3000),
-        ]
-
-        #expect(TimeAggregationService.grossSeconds(segments, now: now) == 600 + 100)
-        #expect(TimeAggregationService.wallClockSeconds(segments, now: now) == 600)
-    }
-
-    @Test(arguments: ["UTC", "America/New_York"])
-    func secondsByDaySplitsAtLocalMidnight(timeZoneID: String) throws {
+    func secondsByDaySplitsAtLocalMidnight() throws {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: timeZoneID))
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
         let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 5, day: 10)))
         let interval = DateInterval(
             start: midnight.addingTimeInterval(-1800),

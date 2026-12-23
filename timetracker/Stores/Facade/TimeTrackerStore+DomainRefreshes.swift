@@ -8,7 +8,7 @@ extension TimeTrackerStore {
         // passthroughs, so only the derived facade indexes need rebuilding.
         rebuildTaskIndexes()
         try refreshExistingTaskIDs()
-        try refreshLedgerRelationshipVisibility()
+        try refreshActiveSegments()
         cancelInvalidChecklistVisualSuggestionRequests()
     }
 
@@ -25,7 +25,7 @@ extension TimeTrackerStore {
         } else {
             try ledgerDomainStore.refreshVisible(repository: timeRepository)
         }
-        try refreshLedgerRelationshipVisibility()
+        try refreshActiveSegments()
     }
 
     func refreshPomodoroDomain(schedulesReconciliation: Bool = true) throws {
@@ -91,7 +91,7 @@ extension TimeTrackerStore {
     func refreshRollupDomain() {
         rollupDomainStore.refresh(
             tasks: tasks,
-            records: ledgerDomainStore.segmentSnapshotByID.values.filter { readableLedgerSegmentIDs.contains($0.id) },
+            records: ledgerDomainStore.readableSnapshots,
             checklistItems: checklistItems,
             forecastEligibleTaskIDs: forecastEligibleTaskIDs(),
             now: Date()

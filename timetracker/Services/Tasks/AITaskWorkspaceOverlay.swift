@@ -1,7 +1,7 @@
 import Foundation
 
+/// Why a tool call was refused. The model reads the case name and its IDs.
 nonisolated enum AITaskWorkspaceOverlayError: Error, Equatable, Sendable {
-    case identityConflict(UUID)
     case categoryUnavailable(UUID)
     case categoryNameUnavailable(String)
     case categoryAlreadyExists(UUID)
@@ -13,7 +13,6 @@ nonisolated enum AITaskWorkspaceOverlayError: Error, Equatable, Sendable {
     case hierarchyCycle
     case depthExceeded
     case invalidEstimate(Int)
-    case invalidSortOrder
     /// The icon or color is outside the catalog offered to the model.
     case invalidVisual
 }
@@ -21,663 +20,332 @@ nonisolated enum AITaskWorkspaceOverlayError: Error, Equatable, Sendable {
 nonisolated enum AITaskWorkspaceOperation: Equatable, Sendable {
     case useExistingCategory(categoryID: UUID)
     case createCategory(AITaskWorkspaceCategory)
-    case updateCategory(
-        before: AITaskWorkspaceCategory,
-        after: AITaskWorkspaceCategory
-    )
-    case deleteCategory(
-        category: AITaskWorkspaceCategory,
-        affectedRootTaskIDs: [UUID]
-    )
+    case updateCategory(before: AITaskWorkspaceCategory, after: AITaskWorkspaceCategory)
+    case deleteCategory(category: AITaskWorkspaceCategory, affectedRootTaskIDs: [UUID])
     case createTask(AITaskWorkspaceTask)
-    case updateTask(
-        before: AITaskWorkspaceTask,
-        after: AITaskWorkspaceTask
-    )
-    case archiveTask(
-        before: AITaskWorkspaceTask,
-        after: AITaskWorkspaceTask,
-        affectedDescendantIDs: [UUID]
-    )
+    case updateTask(before: AITaskWorkspaceTask, after: AITaskWorkspaceTask)
+    case archiveTask(before: AITaskWorkspaceTask, after: AITaskWorkspaceTask, affectedDescendantIDs: [UUID])
     case createChecklistItem(AITaskWorkspaceChecklistItem)
-    case updateChecklistItem(
-        before: AITaskWorkspaceChecklistItem,
-        after: AITaskWorkspaceChecklistItem
-    )
+    case updateChecklistItem(before: AITaskWorkspaceChecklistItem, after: AITaskWorkspaceChecklistItem)
     case deleteChecklistItem(AITaskWorkspaceChecklistItem)
 }
 
-/// A provider-session workspace. CRUD calls mutate only this in-memory value;
-/// durable writes are intentionally left to a later preview/confirmation and
-/// store-scoped coordinator boundary.
-nonisolated struct AITaskWorkspaceOverlay: Equatable, Sendable {
+/// The workspace as the model has changed it so far. Nothing here is saved:
+/// the user reviews `operations` first.
+nonisolated struct AITaskWorkspaceOverlay: Sendable {
     /// Deepest ancestor chain a proposed task may have; matches the number of
     /// path components the task tree displays.
     static let maximumAncestorDepth = TaskTreeService.maximumDisplayedPathComponents
 
     private(set) var snapshot: AITaskWorkspaceSnapshot {
-        didSet { indexes = Indexes(snapshot) }
+        didSet { index = Index(snapshot) }
     }
 
     private(set) var operations: [AITaskWorkspaceOperation] = []
-    private var indexes: Indexes
+    private var index: Index
 
     init(snapshot: AITaskWorkspaceSnapshot) {
         self.snapshot = snapshot
-        indexes = Indexes(snapshot)
+        index = Index(snapshot)
     }
 
     func category(id: UUID) -> AITaskWorkspaceCategory? {
-        indexes.categoryByID[id]
+        index.categories[id]
     }
 
     func task(id: UUID) -> AITaskWorkspaceTask? {
-        indexes.taskByID[id]
+        index.tasks[id]
     }
 
     func checklistItem(id: UUID) -> AITaskWorkspaceChecklistItem? {
-        indexes.checklistItemByID[id]
+        index.checklistItems[id]
     }
 
-    func checklistItems(taskID: UUID) -> [AITaskWorkspaceChecklistItem] {
-        snapshot.checklistItems.filter { $0.taskID == taskID }
-    }
+    // MARK: - Categories
 
-    @discardableResult
-    mutating func useExistingCategory(
-        named title: String
-    ) throws -> AITaskWorkspaceCategory {
+    mutating func useExistingCategory(named title: String) throws -> AITaskWorkspaceCategory {
         let title = try UserText.name(title, of: .category)
         let matches = categories(named: title)
-        guard !matches.isEmpty else {
-            throw AITaskWorkspaceOverlayError.categoryNameUnavailable(
-                title
-            )
+        guard let category = matches.first else {
+            throw AITaskWorkspaceOverlayError.categoryNameUnavailable(title)
         }
-        guard matches.count == 1, let category = matches.first else {
-            throw ambiguousCategoryError(matches)
+        guard matches.count == 1 else {
+            throw AITaskWorkspaceOverlayError.ambiguousCategoryName(categoryIDs: matches.map(\.id))
         }
         operations.append(.useExistingCategory(categoryID: category.id))
         return category
     }
 
-    @discardableResult
-    mutating func createCategory(
-        id: UUID,
-        title: String,
-        iconName: String,
-        colorHex: String,
-        includesInForecast: Bool = true,
-        sortOrder: Double? = nil
-    ) throws -> AITaskWorkspaceCategory {
-        try requireUnusedIdentity(id)
-        try requireCatalogVisual(iconName: iconName, colorHex: colorHex)
-        let title = try UserText.name(title, of: .category)
-        try requireCategoryNameAvailable(title, excluding: nil)
-        let resolvedSortOrder = try preparedSortOrder(
-            sortOrder,
-            fallback: nextCategorySortOrder
-        )
+    mutating func createCategory(_ values: AITaskWorkspaceCategory.Values) throws -> AITaskWorkspaceCategory {
+        let values = try checked(values)
+        try requireUnusedCategoryName(values.title)
         let category = AITaskWorkspaceCategory(
-            id: id,
-            title: title,
-            iconName: iconName,
-            colorHex: colorHex,
-            includesInForecast: includesInForecast,
-            sortOrder: resolvedSortOrder
+            id: UUID(),
+            values: values,
+            sortOrder: SortOrderPolicy.after(snapshot.categories.map(\.sortOrder).max())
         )
         replaceSnapshot(categories: snapshot.categories + [category])
         operations.append(.createCategory(category))
         return category
     }
 
-    @discardableResult
     mutating func updateCategory(
         id: UUID,
-        title: String,
-        iconName: String,
-        colorHex: String,
-        includesInForecast: Bool
+        _ values: AITaskWorkspaceCategory.Values
     ) throws -> AITaskWorkspaceCategory {
         guard let before = category(id: id) else {
             throw AITaskWorkspaceOverlayError.categoryUnavailable(id)
         }
-        try requireCatalogVisual(iconName: iconName, colorHex: colorHex)
-        let title = try UserText.name(title, of: .category)
-        if title != before.title {
-            try requireCategoryNameAvailable(title, excluding: id)
+        let values = try checked(values)
+        if values.title != before.title {
+            try requireUnusedCategoryName(values.title, except: id)
         }
-        var proposed = before
-        proposed.title = title
-        proposed.iconName = iconName
-        proposed.colorHex = colorHex
-        proposed.includesInForecast = includesInForecast
-        guard proposed != before else { return before }
-
-        replaceSnapshot(
-            categories: replacing(snapshot.categories, id: id, with: proposed)
-        )
-        operations.append(.updateCategory(before: before, after: proposed))
-        return proposed
+        let after = AITaskWorkspaceCategory(id: id, values: values, sortOrder: before.sortOrder)
+        guard after != before else { return before }
+        replaceSnapshot(categories: snapshot.categories.replacing(after))
+        operations.append(.updateCategory(before: before, after: after))
+        return after
     }
 
-    @discardableResult
-    mutating func deleteCategory(
-        id: UUID
-    ) throws -> AITaskWorkspaceCategory {
-        guard let deleted = category(id: id) else {
+    mutating func deleteCategory(id: UUID) throws -> AITaskWorkspaceCategory {
+        guard let category = category(id: id) else {
             throw AITaskWorkspaceOverlayError.categoryUnavailable(id)
         }
-        let affectedTaskIDs = snapshot.tasks
-            .filter { $0.parentID == nil && $0.categoryID == id }
-            .map(\.id)
-            .sorted()
-        let updatedTasks = snapshot.tasks.map { task -> AITaskWorkspaceTask in
-            guard task.categoryID == id else { return task }
-            var updated = task
-            updated.categoryID = nil
-            return updated
+        var tasks = snapshot.tasks
+        for index in tasks.indices where tasks[index].categoryID == id {
+            tasks[index].categoryID = nil
         }
-        replaceSnapshot(
-            categories: snapshot.categories.filter { $0.id != id },
-            tasks: updatedTasks
-        )
-        operations.append(
-            .deleteCategory(
-                category: deleted,
-                affectedRootTaskIDs: affectedTaskIDs
-            )
-        )
-        return deleted
+        operations.append(.deleteCategory(
+            category: category,
+            affectedRootTaskIDs: snapshot.tasks.filter { $0.categoryID == id }.map(\.id).sorted()
+        ))
+        replaceSnapshot(categories: snapshot.categories.filter { $0.id != id }, tasks: tasks)
+        return category
     }
 
-    @discardableResult
-    mutating func createTask(
-        id: UUID,
-        title: String,
-        parentID: UUID?,
-        categoryID: UUID?,
-        notes: String,
-        estimatedMinutes: Int?,
-        dueAt: Date?,
-        iconName: String,
-        colorHex: String,
-        quantityGoal: TaskQuantityGoalDraft? = nil,
-        dailyRecurrence: TaskDailyRecurrenceDraft? = nil,
-        sortOrder: Double? = nil
-    ) throws -> AITaskWorkspaceTask {
-        try requireUnusedIdentity(id)
-        try validateTaskPlacement(
-            taskID: id,
-            parentID: parentID,
-            categoryID: categoryID
-        )
-        let prepared = try preparedTaskValues(
-            title: title,
-            notes: notes,
-            estimatedMinutes: estimatedMinutes,
-            dueAt: dueAt,
-            iconName: iconName,
-            colorHex: colorHex,
-            quantityGoal: quantityGoal,
-            dailyRecurrence: dailyRecurrence
-        )
-        let resolvedSortOrder = try preparedSortOrder(
-            sortOrder,
-            fallback: nextTaskSortOrder(parentID: parentID)
-        )
-        let task = AITaskWorkspaceTask(
+    // MARK: - Tasks
+
+    mutating func createTask(_ values: AITaskWorkspaceTask.Values) throws -> AITaskWorkspaceTask {
+        let id = UUID()
+        let siblings = snapshot.tasks.filter { $0.parentID == values.parentID }
+        var task = try AITaskWorkspaceTask(
             id: id,
-            title: title,
-            parentID: parentID,
-            categoryID: categoryID,
-            path: title,
-            notes: prepared.notes,
-            estimatedMinutes: estimatedMinutes,
-            dueAt: dueAt,
-            iconName: prepared.iconName,
-            colorHex: prepared.colorHex,
-            sortOrder: resolvedSortOrder,
-            isArchived: false,
-            quantityGoal: prepared.quantityGoal,
-            dailyRecurrence: prepared.dailyRecurrence
+            values: checked(values, for: id),
+            sortOrder: SortOrderPolicy.after(siblings.map(\.sortOrder).max())
         )
         replaceSnapshot(tasks: snapshot.tasks + [task])
+        task.path = index.tasks[id]?.path ?? task.path
         operations.append(.createTask(task))
         return task
     }
 
-    @discardableResult
-    mutating func updateTask(
-        id: UUID,
-        title: String,
-        parentID: UUID?,
-        categoryID: UUID?,
-        notes: String,
-        estimatedMinutes: Int?,
-        dueAt: Date?,
-        iconName: String,
-        colorHex: String,
-        quantityGoal: TaskQuantityGoalDraft? = nil,
-        dailyRecurrence: TaskDailyRecurrenceDraft? = nil
-    ) throws -> AITaskWorkspaceTask {
+    mutating func updateTask(id: UUID, _ values: AITaskWorkspaceTask.Values) throws -> AITaskWorkspaceTask {
+        let before = try availableTask(id)
+        if before.dailyRecurrence != nil, values.dailyRecurrence == nil {
+            throw TaskProgressDraftMutationError.existingRecurrenceMustBePreserved
+        }
+        var after = try AITaskWorkspaceTask(id: id, values: checked(values, for: id), sortOrder: before.sortOrder)
+        after.path = before.path
+        guard after != before else { return before }
+        replaceSnapshot(tasks: snapshot.tasks.replacing(after))
+        after.path = index.tasks[id]?.path ?? after.path
+        operations.append(.updateTask(before: before, after: after))
+        return after
+    }
+
+    /// The only way to remove a task. It stays in the workspace, so the review
+    /// can describe it and its subtasks.
+    mutating func archiveTask(id: UUID) throws -> AITaskWorkspaceTask {
         guard let before = task(id: id) else {
             throw AITaskWorkspaceOverlayError.taskUnavailable(id)
         }
-        guard !before.isArchived, isTaskAvailable(id) else {
-            throw AITaskWorkspaceOverlayError.taskArchived(id)
-        }
-        if before.dailyRecurrence != nil, dailyRecurrence == nil {
-            throw TaskProgressDraftMutationError
-                .existingRecurrenceMustBePreserved
-        }
-        try validateTaskPlacement(
-            taskID: id,
-            parentID: parentID,
-            categoryID: categoryID
-        )
-        let prepared = try preparedTaskValues(
-            title: title,
-            notes: notes,
-            estimatedMinutes: estimatedMinutes,
-            dueAt: dueAt,
-            iconName: iconName,
-            colorHex: colorHex,
-            quantityGoal: quantityGoal,
-            dailyRecurrence: dailyRecurrence
-        )
-        var proposed = before
-        proposed.title = title
-        proposed.parentID = parentID
-        proposed.categoryID = categoryID
-        proposed.notes = prepared.notes
-        proposed.estimatedMinutes = estimatedMinutes
-        proposed.dueAt = dueAt
-        proposed.iconName = prepared.iconName
-        proposed.colorHex = prepared.colorHex
-        proposed.quantityGoal = prepared.quantityGoal
-        proposed.dailyRecurrence = prepared.dailyRecurrence
-        guard proposed != before else { return before }
-
-        replaceSnapshot(
-            tasks: replacing(snapshot.tasks, id: id, with: proposed)
-        )
-        operations.append(.updateTask(before: before, after: proposed))
-        return proposed
+        guard before.isArchived == false else { return before }
+        var after = before
+        after.isArchived = true
+        operations.append(.archiveTask(
+            before: before,
+            after: after,
+            affectedDescendantIDs: subtreeLevels(of: id).dropFirst().joined().sorted()
+        ))
+        replaceSnapshot(tasks: snapshot.tasks.replacing(after))
+        return after
     }
 
-    /// Product-facing task deletion is archive-only. The task and its stable ID
-    /// remain readable in the overlay so preview and conflict validation can
-    /// describe the affected branch.
-    @discardableResult
-    mutating func deleteTask(id: UUID) throws -> AITaskWorkspaceTask {
-        guard let before = task(id: id) else {
-            throw AITaskWorkspaceOverlayError.taskUnavailable(id)
-        }
-        guard !before.isArchived else { return before }
+    // MARK: - Checklists
 
-        var proposed = before
-        proposed.isArchived = true
-        let affectedDescendantIDs = descendantIDs(of: id)
-            .sorted()
-        replaceSnapshot(
-            tasks: replacing(snapshot.tasks, id: id, with: proposed)
-        )
-        operations.append(
-            .archiveTask(
-                before: before,
-                after: proposed,
-                affectedDescendantIDs: affectedDescendantIDs
-            )
-        )
-        return proposed
-    }
-
-    @discardableResult
     mutating func createChecklistItem(
-        id: UUID,
         taskID: UUID,
-        title: String,
-        isCompleted: Bool,
-        iconName: String,
-        colorHex: String,
-        sortOrder: Double? = nil
+        _ values: AITaskWorkspaceChecklistItem.Values
     ) throws -> AITaskWorkspaceChecklistItem {
-        try requireUnusedIdentity(id)
-        try requireAvailableTask(taskID)
-        let prepared = try preparedChecklistItem(
-            title: title,
-            isCompleted: isCompleted,
-            iconName: iconName,
-            colorHex: colorHex
-        )
-        let resolvedSortOrder = try preparedSortOrder(
-            sortOrder,
-            fallback: nextChecklistSortOrder(taskID: taskID)
-        )
-        let item = AITaskWorkspaceChecklistItem(
-            id: id,
+        _ = try availableTask(taskID)
+        let siblings = snapshot.checklistItems.filter { $0.taskID == taskID }
+        let item = try AITaskWorkspaceChecklistItem(
+            id: UUID(),
             taskID: taskID,
-            title: title,
-            isCompleted: prepared.isCompleted,
-            iconName: prepared.iconName,
-            colorHex: prepared.colorHex,
-            sortOrder: resolvedSortOrder
+            values: checked(values),
+            sortOrder: SortOrderPolicy.after(siblings.map(\.sortOrder).max())
         )
         replaceSnapshot(checklistItems: snapshot.checklistItems + [item])
         operations.append(.createChecklistItem(item))
         return item
     }
 
-    @discardableResult
     mutating func updateChecklistItem(
         id: UUID,
-        title: String,
-        isCompleted: Bool,
-        iconName: String,
-        colorHex: String
+        _ values: AITaskWorkspaceChecklistItem.Values
     ) throws -> AITaskWorkspaceChecklistItem {
-        guard let before = checklistItem(id: id) else {
-            throw AITaskWorkspaceOverlayError.checklistItemUnavailable(id)
-        }
-        try requireAvailableTask(before.taskID)
-        let prepared = try preparedChecklistItem(
-            title: title,
-            isCompleted: isCompleted,
-            iconName: iconName,
-            colorHex: colorHex
+        let before = try availableChecklistItem(id)
+        let after = try AITaskWorkspaceChecklistItem(
+            id: id,
+            taskID: before.taskID,
+            values: checked(values),
+            sortOrder: before.sortOrder
         )
-        var proposed = before
-        proposed.title = title
-        proposed.isCompleted = prepared.isCompleted
-        proposed.iconName = prepared.iconName
-        proposed.colorHex = prepared.colorHex
-        guard proposed != before else { return before }
-
-        replaceSnapshot(
-            checklistItems: replacing(
-                snapshot.checklistItems,
-                id: id,
-                with: proposed
-            )
-        )
-        operations.append(.updateChecklistItem(before: before, after: proposed))
-        return proposed
+        guard after != before else { return before }
+        replaceSnapshot(checklistItems: snapshot.checklistItems.replacing(after))
+        operations.append(.updateChecklistItem(before: before, after: after))
+        return after
     }
 
-    @discardableResult
-    mutating func deleteChecklistItem(
-        id: UUID
-    ) throws -> AITaskWorkspaceChecklistItem {
-        guard let deleted = checklistItem(id: id) else {
-            throw AITaskWorkspaceOverlayError.checklistItemUnavailable(id)
-        }
-        try requireAvailableTask(deleted.taskID)
-        replaceSnapshot(
-            checklistItems: snapshot.checklistItems.filter { $0.id != id }
-        )
-        operations.append(.deleteChecklistItem(deleted))
-        return deleted
+    mutating func deleteChecklistItem(id: UUID) throws -> AITaskWorkspaceChecklistItem {
+        let item = try availableChecklistItem(id)
+        replaceSnapshot(checklistItems: snapshot.checklistItems.filter { $0.id != id })
+        operations.append(.deleteChecklistItem(item))
+        return item
     }
 }
 
+// MARK: - Checks
+
 private nonisolated extension AITaskWorkspaceOverlay {
-    /// Lookups rebuilt once per snapshot change so validation does not rescan
-    /// or regroup the workspace per check.
-    struct Indexes: Equatable {
-        let categoryByID: [UUID: AITaskWorkspaceCategory]
-        let taskByID: [UUID: AITaskWorkspaceTask]
-        let checklistItemByID: [UUID: AITaskWorkspaceChecklistItem]
-        let childIDsByParentID: [UUID: [UUID]]
+    /// Lookups, rebuilt once per change.
+    struct Index {
+        let categories: [UUID: AITaskWorkspaceCategory]
+        let tasks: [UUID: AITaskWorkspaceTask]
+        let checklistItems: [UUID: AITaskWorkspaceChecklistItem]
+        let childIDs: [UUID: [UUID]]
 
         init(_ snapshot: AITaskWorkspaceSnapshot) {
-            categoryByID = Dictionary(
-                snapshot.categories.map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            taskByID = Dictionary(
-                snapshot.tasks.map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            checklistItemByID = Dictionary(
-                snapshot.checklistItems.map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            childIDsByParentID = snapshot.tasks.reduce(into: [:]) { result, task in
-                if let parentID = task.parentID {
-                    result[parentID, default: []].append(task.id)
-                }
+            categories = snapshot.categories.reduce(into: [:]) { $0[$1.id] = $1 }
+            tasks = snapshot.tasks.reduce(into: [:]) { $0[$1.id] = $1 }
+            checklistItems = snapshot.checklistItems.reduce(into: [:]) { $0[$1.id] = $1 }
+            childIDs = snapshot.tasks.reduce(into: [:]) { result, task in
+                guard let parentID = task.parentID else { return }
+                result[parentID, default: []].append(task.id)
             }
         }
     }
 
-    struct PreparedTaskValues {
-        let title: String
-        let notes: String
-        let iconName: String
-        let colorHex: String
-        let quantityGoal: TaskQuantityGoalDraft?
-        let dailyRecurrence: TaskDailyRecurrenceDraft?
+    func checked(_ values: AITaskWorkspaceCategory.Values) throws -> AITaskWorkspaceCategory.Values {
+        try requireCatalogVisual(iconName: values.iconName, colorHex: values.colorHex)
+        var values = values
+        values.title = try UserText.name(values.title, of: .category)
+        return values
     }
 
-    static let categoryNameLocale = Locale(identifier: "en_US_POSIX")
-
-    var nextCategorySortOrder: Double {
-        SortOrderPolicy.after(snapshot.categories.map(\.sortOrder).max())
-    }
-
-    func nextTaskSortOrder(parentID: UUID?) -> Double {
-        SortOrderPolicy.after(
-            snapshot.tasks.filter { $0.parentID == parentID }.map(\.sortOrder).max()
-        )
-    }
-
-    func nextChecklistSortOrder(taskID: UUID) -> Double {
-        SortOrderPolicy.after(
-            snapshot.checklistItems.filter { $0.taskID == taskID }.map(\.sortOrder).max()
-        )
-    }
-
-    func categories(named title: String) -> [AITaskWorkspaceCategory] {
-        let key = Self.normalizedCategoryName(title)
-        return snapshot.categories
-            .filter { Self.normalizedCategoryName($0.title) == key }
-            .sorted { $0.id < $1.id }
-    }
-
-    func ambiguousCategoryError(
-        _ categories: [AITaskWorkspaceCategory]
-    ) -> AITaskWorkspaceOverlayError {
-        .ambiguousCategoryName(
-            categoryIDs: categories.map(\.id).sorted()
-        )
-    }
-
-    func requireCategoryNameAvailable(
-        _ title: String,
-        excluding excludedID: UUID?
-    ) throws {
-        let matches = categories(named: title).filter { $0.id != excludedID }
-        if matches.count == 1, let existing = matches.first {
-            throw AITaskWorkspaceOverlayError.categoryAlreadyExists(existing.id)
+    func checked(_ values: AITaskWorkspaceTask.Values, for taskID: UUID) throws -> AITaskWorkspaceTask.Values {
+        try requireCatalogVisual(iconName: values.iconName, colorHex: values.colorHex)
+        try requirePlace(for: taskID, parentID: values.parentID, categoryID: values.categoryID)
+        if let minutes = values.estimatedMinutes, TaskEstimatePolicy.minuteRange.contains(minutes) == false {
+            throw AITaskWorkspaceOverlayError.invalidEstimate(minutes)
         }
-        if matches.count > 1 {
-            throw ambiguousCategoryError(matches)
-        }
+        let progress = try TaskProgressDraftPersistencePolicy.prepare(
+            quantityGoal: values.quantityGoal,
+            dailyRecurrence: values.dailyRecurrence
+        )
+        var values = values
+        values.title = try UserText.name(values.title, of: .task)
+        values.notes = UserText.note(values.notes) ?? ""
+        values.quantityGoal = progress.quantityGoal
+        return values
+    }
+
+    func checked(_ values: AITaskWorkspaceChecklistItem.Values) throws -> AITaskWorkspaceChecklistItem.Values {
+        try requireCatalogVisual(iconName: values.iconName, colorHex: values.colorHex)
+        var values = values
+        values.title = try UserText.name(values.title, of: .checklistItem(1))
+        return values
     }
 
     func requireCatalogVisual(iconName: String, colorHex: String) throws {
-        guard SymbolCatalog.symbolNameSet.contains(iconName),
-              TaskColorPalette.hexValues.contains(colorHex)
-        else {
+        guard SymbolCatalog.symbolNameSet.contains(iconName), TaskColorPalette.hexValues.contains(colorHex) else {
             throw AITaskWorkspaceOverlayError.invalidVisual
         }
     }
 
-    func requireUnusedIdentity(_ id: UUID) throws {
-        let isUsed = indexes.categoryByID[id] != nil ||
-            indexes.taskByID[id] != nil ||
-            indexes.checklistItemByID[id] != nil
-        guard !isUsed else {
-            throw AITaskWorkspaceOverlayError.identityConflict(id)
-        }
-    }
-
-    func validateTaskPlacement(
-        taskID: UUID,
-        parentID: UUID?,
-        categoryID: UUID?
-    ) throws {
-        if parentID != nil, categoryID != nil {
-            throw AITaskWorkspaceOverlayError.childTaskCannotHaveCategory
-        }
+    func requirePlace(for taskID: UUID, parentID: UUID?, categoryID: UUID?) throws {
         if let categoryID, category(id: categoryID) == nil {
             throw AITaskWorkspaceOverlayError.categoryUnavailable(categoryID)
         }
-        if let parentID {
-            guard task(id: parentID) != nil else {
-                throw AITaskWorkspaceOverlayError.taskUnavailable(parentID)
-            }
-            try requireAvailableTask(parentID)
-            if parentID == taskID || descendantIDs(of: taskID).contains(parentID) {
-                throw AITaskWorkspaceOverlayError.hierarchyCycle
-            }
+        guard let parentID else { return }
+        guard categoryID == nil else {
+            throw AITaskWorkspaceOverlayError.childTaskCannotHaveCategory
         }
-        try validateMaximumTaskDepth(
-            taskID: taskID,
-            parentID: parentID
-        )
-    }
-
-    /// The moved task's new depth plus the height of its subtree must fit
-    /// within `maximumAncestorDepth`.
-    func validateMaximumTaskDepth(
-        taskID: UUID,
-        parentID: UUID?
-    ) throws {
-        var depth = 0
-        var visited: Set<UUID> = [taskID]
-        var cursor = parentID
-        while let current = cursor {
-            guard visited.insert(current).inserted else {
-                throw AITaskWorkspaceOverlayError.hierarchyCycle
-            }
-            depth += 1
-            cursor = indexes.taskByID[current]?.parentID
+        _ = try availableTask(parentID)
+        let ancestors = path(to: parentID)
+        guard ancestors.contains(where: { $0.id == taskID }) == false else {
+            throw AITaskWorkspaceOverlayError.hierarchyCycle
         }
-
-        var level = indexes.childIDsByParentID[taskID] ?? []
-        while !level.isEmpty {
-            depth += 1
-            level = level
-                .filter { visited.insert($0).inserted }
-                .flatMap { indexes.childIDsByParentID[$0] ?? [] }
-        }
-        guard depth <= Self.maximumAncestorDepth else {
+        guard ancestors.count + subtreeLevels(of: taskID).count - 1 <= Self.maximumAncestorDepth else {
             throw AITaskWorkspaceOverlayError.depthExceeded
         }
     }
 
-    func requireAvailableTask(_ taskID: UUID) throws {
-        guard task(id: taskID) != nil else {
-            throw AITaskWorkspaceOverlayError.taskUnavailable(taskID)
+    /// A task that is neither archived itself nor inside an archived one.
+    func availableTask(_ id: UUID) throws -> AITaskWorkspaceTask {
+        guard let task = task(id: id) else {
+            throw AITaskWorkspaceOverlayError.taskUnavailable(id)
         }
-        guard isTaskAvailable(taskID) else {
-            throw AITaskWorkspaceOverlayError.taskArchived(taskID)
+        guard path(to: id).contains(where: \.isArchived) == false else {
+            throw AITaskWorkspaceOverlayError.taskArchived(id)
+        }
+        return task
+    }
+
+    func availableChecklistItem(_ id: UUID) throws -> AITaskWorkspaceChecklistItem {
+        guard let item = checklistItem(id: id) else {
+            throw AITaskWorkspaceOverlayError.checklistItemUnavailable(id)
+        }
+        _ = try availableTask(item.taskID)
+        return item
+    }
+
+    func categories(named title: String) -> [AITaskWorkspaceCategory] {
+        snapshot.categories.filter {
+            $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) == .orderedSame
         }
     }
 
-    func isTaskAvailable(_ taskID: UUID) -> Bool {
-        let taskByID = indexes.taskByID
-        var visited = Set<UUID>()
-        var cursor = taskByID[taskID]
-        while let current = cursor {
-            guard visited.insert(current.id).inserted,
-                  !current.isArchived
-            else {
-                return false
-            }
-            cursor = current.parentID.flatMap { taskByID[$0] }
+    func requireUnusedCategoryName(_ title: String, except id: UUID? = nil) throws {
+        if let existing = categories(named: title).first(where: { $0.id != id }) {
+            throw AITaskWorkspaceOverlayError.categoryAlreadyExists(existing.id)
         }
-        return true
     }
 
-    func descendantIDs(of taskID: UUID) -> [UUID] {
-        var result: [UUID] = []
-        var pending = indexes.childIDsByParentID[taskID] ?? []
+    // MARK: Tree
+
+    /// The task and its ancestors, nearest first. Synced data may hold a cycle.
+    func path(to taskID: UUID) -> [AITaskWorkspaceTask] {
+        var result: [AITaskWorkspaceTask] = []
         var visited = Set<UUID>()
-        while let currentID = pending.popLast() {
-            guard currentID != taskID, visited.insert(currentID).inserted else {
-                continue
-            }
-            result.append(currentID)
-            pending.append(contentsOf: indexes.childIDsByParentID[currentID] ?? [])
+        var next = task(id: taskID)
+        while let task = next, visited.insert(task.id).inserted {
+            result.append(task)
+            next = task.parentID.flatMap(self.task(id:))
         }
         return result
     }
 
-    func preparedTaskValues(
-        title: String,
-        notes: String,
-        estimatedMinutes: Int?,
-        dueAt _: Date?,
-        iconName: String,
-        colorHex: String,
-        quantityGoal: TaskQuantityGoalDraft?,
-        dailyRecurrence: TaskDailyRecurrenceDraft?
-    ) throws -> PreparedTaskValues {
-        if let estimatedMinutes,
-           !TaskEstimatePolicy.minuteRange.contains(estimatedMinutes)
-        {
-            throw AITaskWorkspaceOverlayError.invalidEstimate(estimatedMinutes)
+    /// The task, then its children, then theirs.
+    func subtreeLevels(of taskID: UUID) -> [[UUID]] {
+        var levels: [[UUID]] = []
+        var visited: Set<UUID> = [taskID]
+        var level = [taskID]
+        while level.isEmpty == false {
+            levels.append(level)
+            level = level.flatMap { index.childIDs[$0] ?? [] }.filter { visited.insert($0).inserted }
         }
-        try requireCatalogVisual(iconName: iconName, colorHex: colorHex)
-        let title = try UserText.name(title, of: .task)
-        let preparedProgress = try TaskProgressDraftPersistencePolicy.prepare(
-            quantityGoal: quantityGoal,
-            dailyRecurrence: dailyRecurrence
-        )
-        return PreparedTaskValues(
-            title: title,
-            notes: notes ?? "",
-            iconName: iconName,
-            colorHex: colorHex,
-            quantityGoal: preparedProgress.quantityGoal.map {
-                TaskQuantityGoalDraft(
-                    targetAmount: $0.targetAmount,
-                    unitLabel: $0.unitLabel
-                )
-            },
-            dailyRecurrence: preparedProgress.dailyRecurrence
-        )
-    }
-
-    func preparedChecklistItem(
-        title: String,
-        isCompleted: Bool,
-        iconName: String,
-        colorHex: String
-    ) throws -> PreparedChecklistDraft {
-        try requireCatalogVisual(iconName: iconName, colorHex: colorHex)
-        return try ChecklistDraftPersistencePolicy.prepare([
-            ChecklistEditorDraft(
-                title: title,
-                isCompleted: isCompleted,
-                iconName: iconName,
-                colorHex: colorHex
-            ),
-        ])[0]
-    }
-
-    func preparedSortOrder(
-        _ requested: Double?,
-        fallback: Double
-    ) throws -> Double {
-        let value = requested ?? fallback
-        guard value.isFinite else {
-            throw AITaskWorkspaceOverlayError.invalidSortOrder
-        }
-        return value
+        return levels
     }
 
     mutating func replaceSnapshot(
@@ -686,31 +354,15 @@ private nonisolated extension AITaskWorkspaceOverlay {
         checklistItems: [AITaskWorkspaceChecklistItem]? = nil
     ) {
         snapshot = AITaskWorkspaceSnapshot(
-            schemaVersion: snapshot.schemaVersion,
             categories: categories ?? snapshot.categories,
             tasks: tasks ?? snapshot.tasks,
             checklistItems: checklistItems ?? snapshot.checklistItems
         )
     }
+}
 
-    func replacing<Element: Identifiable>(
-        _ values: [Element],
-        id: Element.ID,
-        with replacement: Element
-    ) -> [Element] where Element.ID: Equatable {
-        values.map { $0.id == id ? replacement : $0 }
-    }
-
-    static func normalizedCategoryName(_ value: String) -> String {
-        value
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(
-                options: [
-                    .caseInsensitive,
-                    .diacriticInsensitive,
-                    .widthInsensitive,
-                ],
-                locale: categoryNameLocale
-            )
+private nonisolated extension Array where Element: Identifiable {
+    func replacing(_ replacement: Element) -> [Element] {
+        map { $0.id == replacement.id ? replacement : $0 }
     }
 }

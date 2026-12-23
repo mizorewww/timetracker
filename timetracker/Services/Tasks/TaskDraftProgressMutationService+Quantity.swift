@@ -3,7 +3,7 @@ import SwiftData
 
 nonisolated extension TaskDraftProgressMutationService {
     func saveQuantityGoal(
-        _ draft: PreparedTaskQuantityGoalDraft?,
+        _ draft: TaskQuantityGoalDraft?,
         confirmsProgressReset: Bool,
         taskID: UUID,
         now: Date
@@ -87,7 +87,7 @@ nonisolated extension TaskDraftProgressMutationService {
 
     private func update(
         _ goal: TaskQuantityGoal,
-        from draft: PreparedTaskQuantityGoalDraft,
+        from draft: TaskQuantityGoalDraft,
         goalRows: [TaskQuantityGoal],
         entryRows: [TaskQuantityEntry],
         activeEntries: [TaskQuantityEntry],
@@ -112,7 +112,7 @@ nonisolated extension TaskDraftProgressMutationService {
     }
 
     private func insert(
-        _ draft: PreparedTaskQuantityGoalDraft,
+        _ draft: TaskQuantityGoalDraft,
         taskID: UUID,
         now: Date
     ) throws {
@@ -130,7 +130,7 @@ nonisolated extension TaskDraftProgressMutationService {
 
     private func unitChangeWouldReinterpretProgress(
         existing: TaskQuantityGoal?,
-        draft: PreparedTaskQuantityGoalDraft,
+        draft: TaskQuantityGoalDraft,
         activeEntries: [TaskQuantityEntry]
     ) -> Bool {
         guard let existing, existing.deletedAt == nil else { return false }

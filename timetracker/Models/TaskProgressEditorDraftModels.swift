@@ -15,11 +15,7 @@ nonisolated struct TaskQuantityGoalDraft: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated struct TaskDailyRecurrenceDraft:
-    Codable,
-    Equatable,
-    Sendable
-{
+nonisolated struct TaskDailyRecurrenceDraft: Codable, Equatable, Sendable {
     var isEnabled: Bool
     var startDayKey: String
     var timeZoneIdentifier: String

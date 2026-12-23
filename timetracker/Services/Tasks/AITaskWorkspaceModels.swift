@@ -1,12 +1,15 @@
 import Foundation
 import SwiftData
 
-nonisolated struct AITaskWorkspaceCategory:
-    Codable,
-    Equatable,
-    Identifiable,
-    Sendable
-{
+/// `Values` are the fields the model may set. A tool call decodes into them.
+nonisolated struct AITaskWorkspaceCategory: Encodable, Equatable, Identifiable, Sendable {
+    struct Values: Decodable {
+        var title: String
+        var iconName: String
+        var colorHex: String
+        var includesInForecast: Bool
+    }
+
     let id: UUID
     var title: String
     var iconName: String
@@ -15,17 +18,26 @@ nonisolated struct AITaskWorkspaceCategory:
     var sortOrder: Double
 }
 
-nonisolated struct AITaskWorkspaceTask:
-    Codable,
-    Equatable,
-    Identifiable,
-    Sendable
-{
+nonisolated struct AITaskWorkspaceTask: Encodable, Equatable, Identifiable, Sendable {
+    struct Values: Decodable {
+        var title: String
+        var parentID: UUID?
+        var categoryID: UUID?
+        var notes: String
+        var estimatedMinutes: Int?
+        var dueAt: Date?
+        var iconName: String
+        var colorHex: String
+        var quantityGoal: TaskQuantityGoalDraft?
+        var dailyRecurrence: TaskDailyRecurrenceDraft?
+    }
+
     let id: UUID
     var title: String
     var parentID: UUID?
     var categoryID: UUID?
-    var path: String
+    /// Set by the snapshot from the titles of the ancestors.
+    var path = ""
     var notes: String
     var estimatedMinutes: Int?
     var dueAt: Date?
@@ -33,16 +45,18 @@ nonisolated struct AITaskWorkspaceTask:
     var colorHex: String
     var sortOrder: Double
     var isArchived: Bool
-    var quantityGoal: TaskQuantityGoalDraft? = nil
-    var dailyRecurrence: TaskDailyRecurrenceDraft? = nil
+    var quantityGoal: TaskQuantityGoalDraft?
+    var dailyRecurrence: TaskDailyRecurrenceDraft?
 }
 
-nonisolated struct AITaskWorkspaceChecklistItem:
-    Codable,
-    Equatable,
-    Identifiable,
-    Sendable
-{
+nonisolated struct AITaskWorkspaceChecklistItem: Encodable, Equatable, Identifiable, Sendable {
+    struct Values: Decodable {
+        var title: String
+        var isCompleted: Bool
+        var iconName: String
+        var colorHex: String
+    }
+
     let id: UUID
     let taskID: UUID
     var title: String
@@ -52,30 +66,91 @@ nonisolated struct AITaskWorkspaceChecklistItem:
     var sortOrder: Double
 }
 
-/// The complete, provider-facing task workspace. Arrays are canonically sorted
-/// and task paths are always rebuilt from every available ancestor. No item
-/// count or path-depth window is applied here.
-nonisolated struct AITaskWorkspaceSnapshot: Encodable, Equatable, Sendable {
-    static let currentSchemaVersion = 1
+nonisolated extension AITaskWorkspaceCategory {
+    init(id: UUID, values: Values, sortOrder: Double) {
+        self.init(
+            id: id,
+            title: values.title,
+            iconName: values.iconName,
+            colorHex: values.colorHex,
+            includesInForecast: values.includesInForecast,
+            sortOrder: sortOrder
+        )
+    }
+}
 
-    let schemaVersion: Int
+nonisolated extension AITaskWorkspaceTask {
+    init(id: UUID, values: Values, sortOrder: Double) {
+        self.init(
+            id: id,
+            title: values.title,
+            parentID: values.parentID,
+            categoryID: values.categoryID,
+            notes: values.notes,
+            estimatedMinutes: values.estimatedMinutes,
+            dueAt: values.dueAt,
+            iconName: values.iconName,
+            colorHex: values.colorHex,
+            sortOrder: sortOrder,
+            isArchived: false,
+            quantityGoal: values.quantityGoal,
+            dailyRecurrence: values.dailyRecurrence
+        )
+    }
+}
+
+nonisolated extension AITaskWorkspaceChecklistItem {
+    init(id: UUID, taskID: UUID, values: Values, sortOrder: Double) {
+        self.init(
+            id: id,
+            taskID: taskID,
+            title: values.title,
+            isCompleted: values.isCompleted,
+            iconName: values.iconName,
+            colorHex: values.colorHex,
+            sortOrder: sortOrder
+        )
+    }
+}
+
+/// Every category, task and checklist item, as the model sees them. Always in
+/// the same order, so two snapshots of the same data are equal.
+nonisolated struct AITaskWorkspaceSnapshot: Encodable, Equatable, Sendable {
     let categories: [AITaskWorkspaceCategory]
     let tasks: [AITaskWorkspaceTask]
     let checklistItems: [AITaskWorkspaceChecklistItem]
 
     init(
-        schemaVersion: Int = currentSchemaVersion,
         categories: [AITaskWorkspaceCategory],
         tasks: [AITaskWorkspaceTask],
         checklistItems: [AITaskWorkspaceChecklistItem]
     ) {
-        self.schemaVersion = schemaVersion
-        self.categories = Self.canonicalCategories(categories)
-        self.tasks = Self.canonicalTasks(tasks)
-        self.checklistItems = Self.canonicalChecklistItems(
-            checklistItems,
-            tasks: self.tasks
-        )
+        self.categories = categories.sorted { ($0.sortOrder, $0.id) < ($1.sortOrder, $1.id) }
+        let paths = Self.paths(of: tasks)
+        self.tasks = tasks.map { task in
+            var task = task
+            task.path = paths[task.id] ?? task.title
+            return task
+        }
+        .sorted { ($0.path, $0.sortOrder, $0.id) < ($1.path, $1.sortOrder, $1.id) }
+        self.checklistItems = checklistItems.sorted {
+            ($0.taskID, $0.sortOrder, $0.id) < ($1.taskID, $1.sortOrder, $1.id)
+        }
+    }
+
+    /// "Grandparent / Parent / Task" for each task. Synced data may hold a cycle.
+    private static func paths(of tasks: [AITaskWorkspaceTask]) -> [UUID: String] {
+        let taskByID = tasks.reduce(into: [UUID: AITaskWorkspaceTask]()) { $0[$1.id] = $1 }
+        return taskByID.mapValues { task in
+            var titles: [String] = []
+            var visited = Set<UUID>()
+            var next: AITaskWorkspaceTask? = task
+            while let current = next, visited.insert(current.id).inserted {
+                titles.append(current.title)
+                next = current.parentID.flatMap { taskByID[$0] }
+            }
+            return titles.reversed().joined(separator: " / ")
+        }
     }
 }
 
@@ -125,7 +200,6 @@ nonisolated extension AITaskWorkspaceSnapshot {
                     categoryID: assignment.flatMap {
                         $0.deletedAt == nil && categoryIDs.contains($0.categoryID) ? $0.categoryID : nil
                     },
-                    path: task.title,
                     notes: task.notes ?? "",
                     estimatedMinutes: TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map { $0 / 60 },
                     dueAt: task.dueAt,
@@ -148,131 +222,6 @@ nonisolated extension AITaskWorkspaceSnapshot {
                     sortOrder: item.sortOrder
                 )
             }
-        )
-    }
-}
-
-private nonisolated extension AITaskWorkspaceSnapshot {
-    static let comparisonLocale = Locale(identifier: "en_US_POSIX")
-
-    static func canonicalCategories(
-        _ categories: [AITaskWorkspaceCategory]
-    ) -> [AITaskWorkspaceCategory] {
-        categories.sorted { lhs, rhs in
-            if lhs.sortOrder != rhs.sortOrder {
-                return lhs.sortOrder < rhs.sortOrder
-            }
-            return stableTextAndIDOrder(
-                lhs: lhs.title,
-                lhsID: lhs.id,
-                rhs: rhs.title,
-                rhsID: rhs.id
-            )
-        }
-    }
-
-    static func canonicalTasks(
-        _ tasks: [AITaskWorkspaceTask]
-    ) -> [AITaskWorkspaceTask] {
-        let deterministicallySeeded = tasks.sorted { lhs, rhs in
-            stableTextAndIDOrder(
-                lhs: lhs.title,
-                lhsID: lhs.id,
-                rhs: rhs.title,
-                rhsID: rhs.id
-            )
-        }
-        let taskByID = deterministicallySeeded.reduce(
-            into: [UUID: AITaskWorkspaceTask]()
-        ) { result, task in
-            if result[task.id] == nil {
-                result[task.id] = task
-            }
-        }
-        let withPaths = deterministicallySeeded.map { task -> AITaskWorkspaceTask in
-            var updated = task
-            updated.path = fullPath(for: task, taskByID: taskByID)
-            return updated
-        }
-        return withPaths.sorted { lhs, rhs in
-            let lhsKey = normalizedComparisonKey(lhs.path)
-            let rhsKey = normalizedComparisonKey(rhs.path)
-            if lhsKey != rhsKey {
-                return lhsKey < rhsKey
-            }
-            if lhs.path != rhs.path {
-                return lhs.path < rhs.path
-            }
-            if lhs.sortOrder != rhs.sortOrder {
-                return lhs.sortOrder < rhs.sortOrder
-            }
-            return lhs.id < rhs.id
-        }
-    }
-
-    static func canonicalChecklistItems(
-        _ checklistItems: [AITaskWorkspaceChecklistItem],
-        tasks: [AITaskWorkspaceTask]
-    ) -> [AITaskWorkspaceChecklistItem] {
-        let taskRank = tasks.enumerated().reduce(into: [UUID: Int]()) {
-            if $0[$1.element.id] == nil {
-                $0[$1.element.id] = $1.offset
-            }
-        }
-        return checklistItems.sorted { lhs, rhs in
-            let lhsRank = taskRank[lhs.taskID] ?? .max
-            let rhsRank = taskRank[rhs.taskID] ?? .max
-            if lhsRank != rhsRank {
-                return lhsRank < rhsRank
-            }
-            if lhs.sortOrder != rhs.sortOrder {
-                return lhs.sortOrder < rhs.sortOrder
-            }
-            return stableTextAndIDOrder(
-                lhs: lhs.title,
-                lhsID: lhs.id,
-                rhs: rhs.title,
-                rhsID: rhs.id
-            )
-        }
-    }
-
-    static func fullPath(
-        for task: AITaskWorkspaceTask,
-        taskByID: [UUID: AITaskWorkspaceTask]
-    ) -> String {
-        var components: [String] = []
-        var visited = Set<UUID>()
-        var cursor: AITaskWorkspaceTask? = task
-
-        while let current = cursor, visited.insert(current.id).inserted {
-            components.append(current.title)
-            cursor = current.parentID.flatMap { taskByID[$0] }
-        }
-        return components.reversed().joined(separator: " / ")
-    }
-
-    static func stableTextAndIDOrder(
-        lhs: String,
-        lhsID: UUID,
-        rhs: String,
-        rhsID: UUID
-    ) -> Bool {
-        let lhsKey = normalizedComparisonKey(lhs)
-        let rhsKey = normalizedComparisonKey(rhs)
-        if lhsKey != rhsKey {
-            return lhsKey < rhsKey
-        }
-        if lhs != rhs {
-            return lhs < rhs
-        }
-        return lhsID < rhsID
-    }
-
-    static func normalizedComparisonKey(_ value: String) -> String {
-        value.folding(
-            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
-            locale: comparisonLocale
         )
     }
 }

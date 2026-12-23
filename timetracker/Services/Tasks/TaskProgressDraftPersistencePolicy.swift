@@ -30,13 +30,8 @@ nonisolated enum TaskProgressDraftMutationError: LocalizedError, Equatable {
     }
 }
 
-nonisolated struct PreparedTaskQuantityGoalDraft: Equatable {
-    let targetAmount: Int
-    let unitLabel: String
-}
-
 nonisolated struct PreparedTaskProgressDraft: Equatable {
-    let quantityGoal: PreparedTaskQuantityGoalDraft?
+    let quantityGoal: TaskQuantityGoalDraft?
     let confirmsQuantityProgressReset: Bool
     let dailyRecurrence: TaskDailyRecurrenceDraft?
 }
@@ -47,11 +42,6 @@ nonisolated enum TaskProgressDraftPersistencePolicy {
         dailyRecurrence: TaskDailyRecurrenceDraft?,
         confirmsQuantityProgressReset: Bool = false
     ) throws -> PreparedTaskProgressDraft {
-        let preparedGoal: PreparedTaskQuantityGoalDraft? = if let quantityGoal {
-            try prepareQuantityGoal(quantityGoal)
-        } else {
-            nil
-        }
         if let dailyRecurrence {
             guard TaskRecurrenceDayKey.isCanonical(dailyRecurrence.startDayKey) else {
                 throw TaskRecurrenceMutationError.invalidStartDay
@@ -60,48 +50,29 @@ nonisolated enum TaskProgressDraftPersistencePolicy {
                 throw TaskRecurrenceMutationError.invalidTimeZone
             }
         }
-        return PreparedTaskProgressDraft(
-            quantityGoal: preparedGoal,
+        return try PreparedTaskProgressDraft(
+            quantityGoal: prepare(quantityGoal),
             confirmsQuantityProgressReset: confirmsQuantityProgressReset,
             dailyRecurrence: dailyRecurrence
         )
     }
 
-    static func quantityValidationError(
-        for draft: TaskQuantityGoalDraft?
-    ) -> TaskProgressDraftMutationError? {
+    static func quantityValidationError(for draft: TaskQuantityGoalDraft?) -> TaskProgressDraftMutationError? {
         do {
-            if let draft {
-                _ = try prepareQuantityGoal(draft)
-            }
+            _ = try prepare(draft)
             return nil
-        } catch let error as TaskProgressDraftMutationError {
-            return error
         } catch {
-            assertionFailure(
-                "Quantity validation threw an unexpected error: \(error)"
-            )
-            return nil
+            return error
         }
     }
 
-    private static func prepareQuantityGoal(
-        _ draft: TaskQuantityGoalDraft
-    ) throws -> PreparedTaskQuantityGoalDraft {
-        guard TaskQuantityPolicy.valueRange.contains(
-            draft.targetAmount
-        ) else {
-            throw TaskProgressDraftMutationError.invalidTargetAmount
-        }
-        let unit = draft.unitLabel.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-        guard unit.isEmpty == false else {
-            throw TaskProgressDraftMutationError.unitRequired
-        }
-        return PreparedTaskQuantityGoalDraft(
-            targetAmount: draft.targetAmount,
-            unitLabel: unit
-        )
+    private static func prepare(
+        _ draft: TaskQuantityGoalDraft?
+    ) throws(TaskProgressDraftMutationError) -> TaskQuantityGoalDraft? {
+        guard var draft else { return nil }
+        guard TaskQuantityPolicy.valueRange.contains(draft.targetAmount) else { throw .invalidTargetAmount }
+        draft.unitLabel = UserText.singleLine(draft.unitLabel)
+        guard draft.unitLabel.isEmpty == false else { throw .unitRequired }
+        return draft
     }
 }

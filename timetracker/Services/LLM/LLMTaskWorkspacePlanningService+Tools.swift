@@ -30,9 +30,8 @@ private nonisolated struct AITaskWorkspaceToolFailureResult: Encodable {
     let error: String
 }
 
-/// Tool schemas are strict, but decoding is lenient so a model that drops an
-/// optional key (missing means `null`) or adds an unknown one still gets a
-/// usable call; value validation belongs to `AITaskWorkspaceOverlay`.
+/// Tool schemas are strict, but decoding is lenient: a model that drops an
+/// optional key or adds an unknown one still gets a usable call.
 private nonisolated struct AITaskWorkspaceIDArguments: Decodable {
     let id: UUID
 }
@@ -41,85 +40,29 @@ private nonisolated struct AITaskWorkspaceCategoryNameArguments: Decodable {
     let title: String
 }
 
-private nonisolated struct AITaskWorkspaceCreateCategoryArguments: Decodable {
-    let title: String
-    let iconName: String
-    let colorHex: String
-    let includesInForecast: Bool
-}
-
-private nonisolated struct AITaskWorkspaceUpdateCategoryArguments: Decodable {
+/// `id` beside the fields of `Values`.
+private nonisolated struct AITaskWorkspaceUpdateArguments<Values: Decodable>: Decodable {
     let id: UUID
-    let title: String
-    let iconName: String
-    let colorHex: String
-    let includesInForecast: Bool
-}
+    let values: Values
 
-private nonisolated struct AITaskWorkspaceQuantityGoalArguments: Decodable {
-    let targetAmount: Int
-    let unitLabel: String
-
-    var draft: TaskQuantityGoalDraft {
-        TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unitLabel)
+    init(from decoder: any Decoder) throws {
+        id = try AITaskWorkspaceIDArguments(from: decoder).id
+        values = try Values(from: decoder)
     }
-}
-
-private nonisolated struct AITaskWorkspaceDailyRecurrenceArguments: Decodable {
-    let isEnabled: Bool
-    let startDayKey: String
-    let timeZoneIdentifier: String
-
-    var draft: TaskDailyRecurrenceDraft {
-        TaskDailyRecurrenceDraft(
-            isEnabled: isEnabled,
-            startDayKey: startDayKey,
-            timeZoneIdentifier: timeZoneIdentifier
-        )
-    }
-}
-
-private nonisolated struct AITaskWorkspaceCreateTaskArguments: Decodable {
-    let title: String
-    let parentID: UUID?
-    let categoryID: UUID?
-    let notes: String
-    let estimatedMinutes: Int?
-    let dueAt: String?
-    let iconName: String
-    let colorHex: String
-    let quantityGoal: AITaskWorkspaceQuantityGoalArguments?
-    let dailyRecurrence: AITaskWorkspaceDailyRecurrenceArguments?
-}
-
-private nonisolated struct AITaskWorkspaceUpdateTaskArguments: Decodable {
-    let id: UUID
-    let title: String
-    let parentID: UUID?
-    let categoryID: UUID?
-    let notes: String
-    let estimatedMinutes: Int?
-    let dueAt: String?
-    let iconName: String
-    let colorHex: String
-    let quantityGoal: AITaskWorkspaceQuantityGoalArguments?
-    let dailyRecurrence: AITaskWorkspaceDailyRecurrenceArguments?
 }
 
 private nonisolated struct AITaskWorkspaceCreateChecklistArguments: Decodable {
     let taskID: UUID
-    let title: String
-    let isCompleted: Bool
-    let iconName: String
-    let colorHex: String
-}
+    let values: AITaskWorkspaceChecklistItem.Values
 
-private nonisolated struct AITaskWorkspaceUpdateChecklistArguments: Decodable {
-    let id: UUID
-    let title: String
-    let isCompleted: Bool
-    let iconName: String
-    let colorHex: String
+    private enum CodingKeys: CodingKey {
+        case taskID
+    }
+
+    init(from decoder: any Decoder) throws {
+        taskID = try decoder.container(keyedBy: CodingKeys.self).decode(UUID.self, forKey: .taskID)
+        values = try AITaskWorkspaceChecklistItem.Values(from: decoder)
+    }
 }
 
 /// Explains to the model what was wrong with a call, so it can retry.
@@ -161,7 +104,9 @@ nonisolated extension LLMTaskWorkspacePlanningService {
         func respond<Arguments: Decodable>(_ body: (Arguments) throws -> some Encodable) throws -> String {
             let decoded: Arguments
             do {
-                decoded = try JSONDecoder().decode(Arguments.self, from: Data(arguments.utf8))
+                let decoder = JSONDecoder()
+                decoder.dateDecodingStrategy = .iso8601
+                decoded = try decoder.decode(Arguments.self, from: Data(arguments.utf8))
             } catch {
                 throw AITaskWorkspaceToolArgumentError(message: "Invalid arguments: \(error)")
             }
@@ -188,85 +133,32 @@ nonisolated extension LLMTaskWorkspacePlanningService {
                 try overlay.useExistingCategory(named: input.title)
             }
         case .createCategory:
-            return try respond { (input: AITaskWorkspaceCreateCategoryArguments) in
-                try overlay.createCategory(
-                    id: UUID(),
-                    title: input.title,
-                    iconName: input.iconName,
-                    colorHex: input.colorHex,
-                    includesInForecast: input.includesInForecast
-                )
-            }
+            return try respond { try overlay.createCategory($0) }
         case .updateCategory:
-            return try respond { (input: AITaskWorkspaceUpdateCategoryArguments) in
-                try overlay.updateCategory(
-                    id: input.id,
-                    title: input.title,
-                    iconName: input.iconName,
-                    colorHex: input.colorHex,
-                    includesInForecast: input.includesInForecast
-                )
+            return try respond { (input: AITaskWorkspaceUpdateArguments) in
+                try overlay.updateCategory(id: input.id, input.values)
             }
         case .deleteCategory:
             return try respond { (input: AITaskWorkspaceIDArguments) in
                 try overlay.deleteCategory(id: input.id)
             }
         case .createTask:
-            return try respond { (input: AITaskWorkspaceCreateTaskArguments) in
-                try overlay.createTask(
-                    id: UUID(),
-                    title: input.title,
-                    parentID: input.parentID,
-                    categoryID: input.categoryID,
-                    notes: input.notes,
-                    estimatedMinutes: input.estimatedMinutes,
-                    dueAt: date(input.dueAt),
-                    iconName: input.iconName,
-                    colorHex: input.colorHex,
-                    quantityGoal: input.quantityGoal?.draft,
-                    dailyRecurrence: input.dailyRecurrence?.draft
-                )
-            }
+            return try respond { try overlay.createTask($0) }
         case .updateTask:
-            return try respond { (input: AITaskWorkspaceUpdateTaskArguments) in
-                try overlay.updateTask(
-                    id: input.id,
-                    title: input.title,
-                    parentID: input.parentID,
-                    categoryID: input.categoryID,
-                    notes: input.notes,
-                    estimatedMinutes: input.estimatedMinutes,
-                    dueAt: date(input.dueAt),
-                    iconName: input.iconName,
-                    colorHex: input.colorHex,
-                    quantityGoal: input.quantityGoal?.draft,
-                    dailyRecurrence: input.dailyRecurrence?.draft
-                )
+            return try respond { (input: AITaskWorkspaceUpdateArguments) in
+                try overlay.updateTask(id: input.id, input.values)
             }
         case .archiveTask:
             return try respond { (input: AITaskWorkspaceIDArguments) in
-                try overlay.deleteTask(id: input.id)
+                try overlay.archiveTask(id: input.id)
             }
         case .createChecklistItem:
             return try respond { (input: AITaskWorkspaceCreateChecklistArguments) in
-                try overlay.createChecklistItem(
-                    id: UUID(),
-                    taskID: input.taskID,
-                    title: input.title,
-                    isCompleted: input.isCompleted,
-                    iconName: input.iconName,
-                    colorHex: input.colorHex
-                )
+                try overlay.createChecklistItem(taskID: input.taskID, input.values)
             }
         case .updateChecklistItem:
-            return try respond { (input: AITaskWorkspaceUpdateChecklistArguments) in
-                try overlay.updateChecklistItem(
-                    id: input.id,
-                    title: input.title,
-                    isCompleted: input.isCompleted,
-                    iconName: input.iconName,
-                    colorHex: input.colorHex
-                )
+            return try respond { (input: AITaskWorkspaceUpdateArguments) in
+                try overlay.updateChecklistItem(id: input.id, input.values)
             }
         case .deleteChecklistItem:
             return try respond { (input: AITaskWorkspaceIDArguments) in
@@ -292,13 +184,5 @@ nonisolated extension LLMTaskWorkspacePlanningService {
             return arguments
         }
         return String(decoding: completed, as: UTF8.self)
-    }
-
-    private static func date(_ value: String?) throws -> Date? {
-        guard let value else { return nil }
-        guard let date = try? Date(value, strategy: .iso8601) else {
-            throw AITaskWorkspaceToolArgumentError(message: "dueAt must be an ISO 8601 date")
-        }
-        return date
     }
 }

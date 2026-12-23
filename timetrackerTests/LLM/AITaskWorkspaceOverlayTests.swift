@@ -31,31 +31,20 @@ struct AITaskWorkspaceOverlayTests {
 
     @discardableResult
     private func createTask(in overlay: inout AITaskWorkspaceOverlay, parentID: UUID?) throws -> UUID {
-        try overlay.createTask(
-            id: UUID(),
-            title: "Task",
-            parentID: parentID,
-            categoryID: nil,
-            notes: "",
-            estimatedMinutes: nil,
-            dueAt: nil,
-            iconName: #require(SymbolCatalog.symbolNameSet.first),
-            colorHex: #require(TaskColorPalette.hexValues.first)
-        ).id
+        try overlay.createTask(values(parentID: parentID)).id
     }
 
     private func move(_ id: UUID, under parentID: UUID, in overlay: inout AITaskWorkspaceOverlay) throws {
-        let task = try #require(overlay.task(id: id))
-        try overlay.updateTask(
-            id: id,
-            title: task.title,
+        _ = try overlay.updateTask(id: id, values(parentID: parentID))
+    }
+
+    private func values(parentID: UUID?) throws -> AITaskWorkspaceTask.Values {
+        try AITaskWorkspaceTask.Values(
+            title: "Task",
             parentID: parentID,
-            categoryID: nil,
-            notes: task.notes,
-            estimatedMinutes: task.estimatedMinutes,
-            dueAt: task.dueAt,
-            iconName: task.iconName,
-            colorHex: task.colorHex
+            notes: "",
+            iconName: #require(SymbolCatalog.symbolNameSet.first),
+            colorHex: #require(TaskColorPalette.hexValues.first)
         )
     }
 }

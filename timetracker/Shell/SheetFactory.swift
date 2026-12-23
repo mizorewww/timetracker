@@ -33,13 +33,11 @@ enum SheetFactory {
                 onDismiss: close,
                 onSelect: { if isOpen(), picked.selectTask($0) { close() } }
             ))
-        case let .singleTaskCategoryPicker(picked):
+        case let .taskCategoryPicker(select):
             picker(TaskCategoryPickerViewController(
                 store: store,
-                selectedCategoryID: picked.selectedCategoryID,
-                context: picked.context,
                 onCancel: close,
-                onSelect: { if isOpen(), picked.selectCategory($0) { close() } }
+                onSelect: { if isOpen(), select($0) { close() } }
             ))
         case .settings:
             settingsSheet(context: context)

@@ -293,13 +293,11 @@ final class InboxViewController: ListViewController {
 
     private func chooseCategory(for item: InboxItem) {
         guard let baseline = routeBaseline(for: item) else { return }
-        context.presentationRouter.presentSingleTaskCategoryPicker(
-            selectedCategoryID: nil, context: .inboxTaskDestination
-        ) { [weak self, context] in
+        context.presentationRouter.present(.taskCategoryPicker { [weak self, context] in
             let outcome = Self.route(baseline, to: .category(categoryID: $0), in: context)
             self?.show(outcome)
             return outcome != nil
-        }
+        })
     }
 
     /// Without the page, which a new window size replaces below the picker.

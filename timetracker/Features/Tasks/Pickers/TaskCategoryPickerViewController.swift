@@ -1,64 +1,19 @@
 import UIKit
 
-enum TaskCategoryPickerSelectionContext: Equatable {
-    case inboxTaskDestination
-
-    var navigationTitle: String {
-        switch self {
-        case .inboxTaskDestination:
-            AppStrings.localized("inbox.route.categoryTask.title")
-        }
-    }
-
-    var accessibilityIdentifier: String {
-        switch self {
-        case .inboxTaskDestination:
-            "inbox.categoryTask.categoryPicker"
-        }
-    }
-
-    var selectionHint: String {
-        switch self {
-        case .inboxTaskDestination:
-            AppStrings.localized("inbox.route.categoryTask.selectionHint")
-        }
-    }
-
-    var emptyStateTitle: String {
-        switch self {
-        case .inboxTaskDestination:
-            AppStrings.localized("inbox.route.categoryTask.empty")
-        }
-    }
-
-    var emptyStateDescription: String {
-        switch self {
-        case .inboxTaskDestination:
-            AppStrings.localized("inbox.route.categoryTask.emptyDescription")
-        }
-    }
-}
-
-/// Chooses one task category.
+/// Chooses the category for a task made from an inbox item.
 final class TaskCategoryPickerViewController: SearchableListViewController {
     private let store: TimeTrackerStore
-    private let selectedCategoryID: UUID?
-    private let pickerContext: TaskCategoryPickerSelectionContext
     private let onSelect: (UUID) -> Void
 
     init(
         store: TimeTrackerStore,
-        selectedCategoryID: UUID?,
-        context: TaskCategoryPickerSelectionContext,
         onCancel: @escaping () -> Void,
         onSelect: @escaping (UUID) -> Void
     ) {
         self.store = store
-        self.selectedCategoryID = selectedCategoryID
-        pickerContext = context
         self.onSelect = onSelect
         super.init()
-        title = context.navigationTitle
+        title = AppStrings.localized("inbox.route.categoryTask.title")
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             systemItem: .cancel,
@@ -69,7 +24,7 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        collectionView.accessibilityIdentifier = pickerContext.accessibilityIdentifier
+        collectionView.accessibilityIdentifier = "inbox.categoryTask.categoryPicker"
     }
 
     override func makeSections() -> [ListSection] {
@@ -87,7 +42,6 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
         let title = category.title
         let symbol = category.iconName ?? "square.grid.2x2"
         let color = UIColor(hex: category.colorHex) ?? .secondaryLabel
-        let isSelected = id == selectedCategoryID
         var row = ListRow(
             id: id.uuidString,
             content: [title, symbol, category.colorHex] as [String?],
@@ -99,14 +53,13 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
                 content.imageProperties.reservedLayoutSize.width = 28
                 return content.updated(for: state)
             },
-            identifier: "\(pickerContext.accessibilityIdentifier).select.\(id.uuidString)",
+            identifier: "inbox.categoryTask.categoryPicker.select.\(id.uuidString)",
             onSelect: { [onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
                 onSelect(id)
             }
         )
-        row.accessories = isSelected ? [.checkmark()] : []
-        row.accessibilityHint = pickerContext.selectionHint
+        row.accessibilityHint = AppStrings.localized("inbox.route.categoryTask.selectionHint")
         return row
     }
 
@@ -114,8 +67,8 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
         var configuration = UIContentUnavailableConfiguration.empty()
         if query.isEmpty {
             configuration.image = UIImage(systemName: "square.grid.2x2")
-            configuration.text = pickerContext.emptyStateTitle
-            configuration.secondaryText = pickerContext.emptyStateDescription
+            configuration.text = AppStrings.localized("inbox.route.categoryTask.empty")
+            configuration.secondaryText = AppStrings.localized("inbox.route.categoryTask.emptyDescription")
         } else {
             configuration.image = UIImage(systemName: "magnifyingglass")
             configuration.text = AppStrings.localized("taskCategory.search.empty")

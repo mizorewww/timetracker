@@ -234,8 +234,7 @@ nonisolated extension StoreScopedTaskRecurrenceCommandCoordinator {
         var outcome = TaskRecurrenceMutationOutcome.noChanges
         outcome.markRuleChanged(
             templateTaskID: rule.templateTaskID,
-            affectedAncestorTaskIDs:
-            state.ancestors(of: rule.templateTaskID)
+            affectedAncestorTaskIDs: state.ancestors(of: rule.templateTaskID)
         )
 
         if isEnabled {
@@ -453,8 +452,7 @@ nonisolated extension StoreScopedTaskRecurrenceCommandCoordinator {
                 occurrenceID: occurrence.id,
                 generatedTaskID: generatedTaskID,
                 generatedQuantityGoalID: copiedGoalID,
-                affectedAncestorTaskIDs:
-                state.ancestors(of: template.id)
+                affectedAncestorTaskIDs: state.ancestors(of: template.id)
                     .union([template.id])
             )
         )

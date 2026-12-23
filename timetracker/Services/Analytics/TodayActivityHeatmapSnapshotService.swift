@@ -22,8 +22,7 @@ nonisolated struct TodayActivityHeatmapSnapshotService: Sendable {
             selectedTaskIDs: selectedTaskIDs,
             taskByID: taskByID,
             childrenByParentID: childrenByParentID,
-            additionalContributingTaskIDsBySelectedTaskID:
-            additionalContributingTaskIDsBySelectedTaskID,
+            additionalContributingTaskIDsBySelectedTaskID: additionalContributingTaskIDsBySelectedTaskID,
             segments: segments,
             checklistItems: checklistItems,
             quantityGoals: quantityGoals,

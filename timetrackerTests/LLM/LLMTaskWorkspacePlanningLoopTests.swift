@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct LLMTaskWorkspacePlanningLoopTests {
     @Test
-    func modelThatNeverFinalizesStopsAtTheRoundLimit() async throws {
+    func modelThatNeverFinalizesStopsAtTheRoundLimit() async {
         let requests = Mutex(0)
         let service = LLMTaskWorkspacePlanningService { _, _ in
             let requestCount = requests.withLock { count in

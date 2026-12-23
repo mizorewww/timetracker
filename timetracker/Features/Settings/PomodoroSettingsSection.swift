@@ -119,8 +119,7 @@ private struct PomodoroPlanSettingsRows: View {
             SymbolColorPickerButton(
                 symbolName: $plan.iconName,
                 colorHex: $plan.colorHex,
-                pickerAccessibilityIdentifier:
-                "symbol.picker.open.pomodoro.\(plan.id.uuidString)"
+                pickerAccessibilityIdentifier: "symbol.picker.open.pomodoro.\(plan.id.uuidString)"
             )
         }
         .settingsRowSeparatorAligned()

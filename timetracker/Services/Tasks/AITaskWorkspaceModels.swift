@@ -245,15 +245,13 @@ nonisolated struct AITaskWorkspaceCapture: Equatable, Sendable {
             taskMutationIDs: canonicalTasks.reduce(into: [:]) {
                 $0[$1.id] = $1.clientMutationID
             },
-            categoryAssignmentMutationIDsByTaskID:
-            activeAssignmentByTaskID.reduce(into: [:]) {
+            categoryAssignmentMutationIDsByTaskID: activeAssignmentByTaskID.reduce(into: [:]) {
                 $0[$1.key] = $1.value.clientMutationID
             },
             checklistItemMutationIDs: canonicalChecklistItems.reduce(into: [:]) {
                 $0[$1.id] = $1.clientMutationID
             },
-            checklistVisualMutationIDsByItemID:
-            activeVisualByItemID.reduce(into: [:]) {
+            checklistVisualMutationIDsByItemID: activeVisualByItemID.reduce(into: [:]) {
                 $0[$1.key] = $1.value.clientMutationID
             }
         )

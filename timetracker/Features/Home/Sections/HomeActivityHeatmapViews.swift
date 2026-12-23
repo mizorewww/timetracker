@@ -115,8 +115,7 @@ struct HomeActivityHeatmapSection: View {
                         Section {
                             TaskActivityHeatmapCard(snapshot: snapshot)
                                 .homeVisualizationListCard(
-                                    accessibilityIdentifier:
-                                    "home.heatmap.card.\(snapshot.taskID.uuidString)"
+                                    accessibilityIdentifier: "home.heatmap.card.\(snapshot.taskID.uuidString)"
                                 )
                         } header: {
                             if snapshot.id == snapshots.first?.id {

@@ -105,10 +105,8 @@ struct TaskManagementRowSupplementProjection {
         recurrenceRolesByTaskID = TaskManagementRecurrenceRole.index(
             rules: store.taskRecurrenceRules,
             occurrences: store.taskRecurrenceOccurrences,
-            incompleteTemplateTaskIDs:
-            store.incompleteRecurrenceTemplateTaskIDs,
-            incompleteGeneratedTaskIDs:
-            store.incompleteRecurrenceGeneratedTaskIDs
+            incompleteTemplateTaskIDs: store.incompleteRecurrenceTemplateTaskIDs,
+            incompleteGeneratedTaskIDs: store.incompleteRecurrenceGeneratedTaskIDs
         )
         quantityProgressByTaskID =
             store.visibleTaskQuantityProgressByTaskID()
@@ -156,8 +154,7 @@ struct TaskManagementRowContent: View {
                 context: presentation.identityContext,
                 iconSize: AppLayout.taskRowIconSize(layoutShell),
                 metadata: TaskSummaryRowMetadata(
-                    checklistProgress:
-                    presentation.progress.totalCount > 0
+                    checklistProgress: presentation.progress.totalCount > 0
                         ? presentation.progress
                         : nil,
                     workedSeconds: presentation.workedSeconds,

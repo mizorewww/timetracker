@@ -194,8 +194,7 @@ struct TasksView: View {
                     toggleExpansion: {
                         categoryExpansionState.toggle(section.id)
                     },
-                    disclosureAccessibilityIdentifier:
-                    "tasks.category.disclosure.\(section.id)"
+                    disclosureAccessibilityIdentifier: "tasks.category.disclosure.\(section.id)"
                 )
             }
         }

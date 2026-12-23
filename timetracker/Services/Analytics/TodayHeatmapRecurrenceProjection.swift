@@ -188,8 +188,7 @@ nonisolated struct TodayHeatmapRecurrenceProjection: Equatable, Sendable {
 
         self.init(
             ownerTaskIDByGeneratedTaskID: ownerTaskIDByGeneratedTaskID,
-            generatedTaskIDsByTemplateTaskID:
-            generatedTaskIDsByTemplateTaskID,
+            generatedTaskIDsByTemplateTaskID: generatedTaskIDsByTemplateTaskID,
             renderableTaskIDSet: validTaskIDs
                 .subtracting(blockedTaskIDs)
                 .subtracting(invalidTaskIDs),

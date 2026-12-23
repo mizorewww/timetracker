@@ -24,8 +24,7 @@ struct TaskQuantityEditorSection: View {
                 {
                     TaskEditorInlineErrorMessage(
                         message: error.localizedDescription,
-                        accessibilityIdentifier:
-                        "task.editor.quantity.error"
+                        accessibilityIdentifier: "task.editor.quantity.error"
                     )
                 }
             }
@@ -34,8 +33,7 @@ struct TaskQuantityEditorSection: View {
                 TaskEditorInlineErrorMessage(
                     message: TaskProgressDraftMutationError
                         .incompleteQuantityGraph.localizedDescription,
-                    accessibilityIdentifier:
-                    "task.editor.quantity.sync.error"
+                    accessibilityIdentifier: "task.editor.quantity.sync.error"
                 )
             }
         } header: {
@@ -125,8 +123,7 @@ struct TaskQuantityEditorSection: View {
         guard let taskID = draft.taskID else { return .none }
         return store.taskQuantityProgressReadState(
             for: taskID,
-            expectedGoalMutationID:
-            draft.baseline?.quantityGoalMutationID
+            expectedGoalMutationID: draft.baseline?.quantityGoalMutationID
         )
     }
 

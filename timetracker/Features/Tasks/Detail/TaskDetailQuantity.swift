@@ -18,8 +18,7 @@ struct TaskDetailQuantitySections: View {
                 TaskEditorInlineErrorMessage(
                     message: TaskProgressDraftMutationError
                         .incompleteQuantityGraph.localizedDescription,
-                    accessibilityIdentifier:
-                    "task.detail.quantity.sync.error"
+                    accessibilityIdentifier: "task.detail.quantity.sync.error"
                 )
             }
         case let .available(detail):

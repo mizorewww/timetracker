@@ -44,14 +44,12 @@ extension StoreScopedTaskQuantityEntryCommandCoordinator {
             taskID: taskID,
             entryID: entryID,
             didMutate: didMutate,
-            affectedAncestorTaskIDs:
-            state.affectedAncestorTaskIDs(for: taskID),
+            affectedAncestorTaskIDs: state.affectedAncestorTaskIDs(for: taskID),
             progressSnapshot: TaskQuantityProgressService.snapshot(
                 taskID: taskID,
                 goals: state.quantityGoals,
                 entries: entries ?? state.quantityEntries,
-                isRecordingAllowed:
-                state.directWorkTaskIDs.contains(taskID)
+                isRecordingAllowed: state.directWorkTaskIDs.contains(taskID)
             )
         )
     }

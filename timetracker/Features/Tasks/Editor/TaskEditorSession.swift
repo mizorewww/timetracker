@@ -36,8 +36,7 @@ final class TaskEditorSession {
         guard validation.isValid, (try? TaskProgressDraftPersistencePolicy.prepare(
             quantityGoal: draft.quantityGoal,
             dailyRecurrence: draft.dailyRecurrence,
-            confirmsQuantityProgressReset:
-            draft.confirmsQuantityProgressReset
+            confirmsQuantityProgressReset: draft.confirmsQuantityProgressReset
         )) != nil else {
             return false
         }
@@ -50,8 +49,7 @@ final class TaskEditorSession {
         if let taskID = draft.taskID {
             if case .incomplete = store.taskQuantityProgressReadState(
                 for: taskID,
-                expectedGoalMutationID:
-                draft.baseline?.quantityGoalMutationID
+                expectedGoalMutationID: draft.baseline?.quantityGoalMutationID
             ) {
                 return false
             }

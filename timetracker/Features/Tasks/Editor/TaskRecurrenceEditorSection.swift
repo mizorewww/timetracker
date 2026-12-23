@@ -47,8 +47,7 @@ struct TaskRecurrenceEditorSection: View {
                 TaskEditorInlineErrorMessage(
                     message: TaskRecurrenceMutationError
                         .templateHasActiveWork.localizedDescription,
-                    accessibilityIdentifier:
-                    "task.editor.recurrence.activeWork.error"
+                    accessibilityIdentifier: "task.editor.recurrence.activeWork.error"
                 )
             }
         } header: {
@@ -61,8 +60,7 @@ struct TaskRecurrenceEditorSection: View {
     private var footerText: String {
         switch TaskRecurrenceEditorFooterPolicy.state(
             isGeneratedTask: isGeneratedTask,
-            isCreationBlockedByActiveWork:
-            isCreationBlockedByActiveWork,
+            isCreationBlockedByActiveWork: isCreationBlockedByActiveWork,
             dailyRecurrence: draft.dailyRecurrence,
             quantityGoal: draft.quantityGoal
         ) {

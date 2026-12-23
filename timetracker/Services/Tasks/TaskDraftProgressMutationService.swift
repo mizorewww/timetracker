@@ -13,8 +13,7 @@ nonisolated struct TaskDraftProgressMutationService {
     ) throws -> TaskRecurrenceMutationOutcome {
         try saveQuantityGoal(
             draft.quantityGoal,
-            confirmsProgressReset:
-            draft.confirmsQuantityProgressReset,
+            confirmsProgressReset: draft.confirmsQuantityProgressReset,
             taskID: taskID,
             now: now
         )

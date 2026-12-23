@@ -319,10 +319,8 @@ extension TimeTrackerStore {
             taskByID: taskByID,
             recurrenceRules: taskRecurrenceRules,
             recurrenceOccurrences: taskRecurrenceOccurrences,
-            incompleteTemplateTaskIDs:
-            incompleteRecurrenceTemplateTaskIDs,
-            incompleteGeneratedTaskIDs:
-            incompleteRecurrenceGeneratedTaskIDs
+            incompleteTemplateTaskIDs: incompleteRecurrenceTemplateTaskIDs,
+            incompleteGeneratedTaskIDs: incompleteRecurrenceGeneratedTaskIDs
         )
         rebuildTaskCategoryIndexes()
         rebuildTaskTreeReadIndex()

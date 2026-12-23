@@ -27,8 +27,7 @@ struct ChecklistEditorRow: View {
                 symbolName: $item.iconName,
                 colorHex: $item.colorHex,
                 showsTitle: false,
-                pickerAccessibilityIdentifier:
-                "symbol.picker.open.checklist.\(item.id.uuidString)",
+                pickerAccessibilityIdentifier: "symbol.picker.open.checklist.\(item.id.uuidString)",
                 onOpen: {
                     focus.wrappedValue = nil
                 }
@@ -43,8 +42,7 @@ struct ChecklistEditorRow: View {
                 title: $item.title,
                 isCompleted: item.isCompleted,
                 boundedLineLimit: nil,
-                accessibilityIdentifier:
-                "task.editor.checklist.title.\(item.id.uuidString)",
+                accessibilityIdentifier: "task.editor.checklist.title.\(item.id.uuidString)",
                 submit: submit
             )
             .focused(focus, equals: item.id)

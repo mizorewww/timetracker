@@ -96,8 +96,7 @@ struct TaskHierarchyProjection: Equatable {
                         childCount: row.childCount,
                         isExpanded: row.isExpanded,
                         availableTaskIDs: availableTaskIDs,
-                        availableAncestorTaskIDs:
-                        availableAncestorTaskIDs
+                        availableAncestorTaskIDs: availableAncestorTaskIDs
                     )
                 }
                 guard items.isEmpty == false else { return nil }
@@ -121,8 +120,7 @@ struct TaskHierarchyProjection: Equatable {
                     childCount: store.visibleChildCount(for: task.id),
                     isExpanded: false,
                     availableTaskIDs: availableTaskIDs,
-                    availableAncestorTaskIDs:
-                    availableAncestorTaskIDs
+                    availableAncestorTaskIDs: availableAncestorTaskIDs
                 )
             }
             sections = items.isEmpty
@@ -194,8 +192,7 @@ struct TaskHierarchyProjection: Equatable {
             childCount: childCount,
             isExpanded: isExpanded,
             isAvailable: isAvailable,
-            hasAvailableDescendant:
-            availableAncestorTaskIDs.contains(taskID),
+            hasAvailableDescendant: availableAncestorTaskIDs.contains(taskID),
             isRunning: store.activeSegment(for: task.id) != nil,
             checklistProgress: checklistProgress.totalCount > 0
                 ? checklistProgress

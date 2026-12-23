@@ -144,8 +144,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
             .prepare(
                 quantityGoal: draft.quantityGoal,
                 dailyRecurrence: draft.dailyRecurrence,
-                confirmsQuantityProgressReset:
-                draft.confirmsQuantityProgressReset
+                confirmsQuantityProgressReset: draft.confirmsQuantityProgressReset
             )
         return try session.withFreshMutationContext { context in
             let resolvedDeviceID = deviceID ?? DeviceIdentity.current
@@ -333,8 +332,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                       baseline,
                       taskID: existingTask.id,
                       quantityGoalDraft: draft.quantityGoal,
-                      confirmsQuantityProgressReset:
-                      draft.confirmsQuantityProgressReset,
+                      confirmsQuantityProgressReset: draft.confirmsQuantityProgressReset,
                       taskRepository: taskRepository,
                       context: context
                   )

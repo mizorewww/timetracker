@@ -41,8 +41,7 @@ extension TimeTrackerStore {
             selectedTaskIDs: todayHeatmapRenderableTaskIDs,
             taskByID: taskByID,
             childrenByParentID: childrenByParentID,
-            additionalContributingTaskIDsBySelectedTaskID:
-            todayHeatmapRecurrenceProjection
+            additionalContributingTaskIDsBySelectedTaskID: todayHeatmapRecurrenceProjection
                 .generatedTaskIDsByTemplateTaskID,
             segments: allSegments,
             checklistItems: checklistItems,

@@ -101,8 +101,7 @@ private struct TodayHeatmapTaskSelectionView: View {
             mode: .multipleSelection(
                 selectedTaskIDs: Set(selectedTaskIDs),
                 context: .todayHeatmap,
-                maximumSelectionCount:
-                AppPreferenceValueSanitizer.maximumTodayHeatmapTaskCount
+                maximumSelectionCount: AppPreferenceValueSanitizer.maximumTodayHeatmapTaskCount
             ),
             onDismiss: {},
             onSelect: toggleSelection

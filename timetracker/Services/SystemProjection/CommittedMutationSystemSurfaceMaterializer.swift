@@ -185,8 +185,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             let activity = activityByTaskID[segment.taskID]
             activityByTaskID[segment.taskID] =
                 TaskLedgerActivitySummary(
-                    segmentCount:
-                    (activity?.segmentCount ?? 0) + 1,
+                    segmentCount: (activity?.segmentCount ?? 0) + 1,
                     lastStartedAt: max(
                         activity?.lastStartedAt ?? .distantPast,
                         segment.startedAt

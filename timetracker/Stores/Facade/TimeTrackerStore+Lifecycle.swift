@@ -177,8 +177,7 @@ extension TimeTrackerStore {
     /// events represent a canonical no-op and do not enqueue a generation.
     func finishStoreScopedMutation(
         events: Set<StoreDomainEvent>,
-        forcedSystemSinks:
-        Set<CommittedMutationSystemProjectionSink> = []
+        forcedSystemSinks: Set<CommittedMutationSystemProjectionSink> = []
     ) {
         guard events.isEmpty == false else { return }
         finishCommittedMutation(
@@ -208,8 +207,7 @@ extension TimeTrackerStore {
 
     private func finishCommittedMutation(
         events: Set<StoreDomainEvent>,
-        forcedSystemSinks:
-        Set<CommittedMutationSystemProjectionSink> = []
+        forcedSystemSinks: Set<CommittedMutationSystemProjectionSink> = []
     ) {
         var postCommitError: Error?
         let plan = PerformanceSignpost.interval("Store refresh planning") {
@@ -239,8 +237,7 @@ extension TimeTrackerStore {
 
     func enqueueCommittedMutationSystemProjections(
         events: Set<StoreDomainEvent>,
-        forcedSystemSinks:
-        Set<CommittedMutationSystemProjectionSink> = []
+        forcedSystemSinks: Set<CommittedMutationSystemProjectionSink> = []
     ) {
         let scheduler: CommittedMutationSystemProjectionScheduler
         if let committedMutationSystemProjectionScheduler {

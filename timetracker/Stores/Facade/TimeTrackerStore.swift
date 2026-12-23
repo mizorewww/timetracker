@@ -19,8 +19,7 @@ final class TimeTrackerStore {
         inboxSuggestionService: LLMInboxSuggestionService? = nil,
         checklistVisualSuggestionService: LLMChecklistVisualSuggestionService? = nil,
         writeAuthorization: StoreWriteAuthorization = .applicationState,
-        committedMutationSystemProjectionScheduler:
-        CommittedMutationSystemProjectionScheduler? = nil
+        committedMutationSystemProjectionScheduler: CommittedMutationSystemProjectionScheduler? = nil
     ) {
         self.llmCredentialStore =
             llmCredentialStore ?? Self.defaultLLMCredentialStore()

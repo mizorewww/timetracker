@@ -70,8 +70,7 @@ nonisolated struct TaskRecurrenceMutationOutcome: Equatable {
             changedRuleTemplateTaskIDs.map {
                 StoreDomainEvent.taskChanged(
                     taskID: $0,
-                    affectedAncestorIDs:
-                    changedRuleAncestorTaskIDsByTemplateID[$0] ?? []
+                    affectedAncestorIDs: changedRuleAncestorTaskIDsByTemplateID[$0] ?? []
                 )
             }
         )
@@ -79,8 +78,7 @@ nonisolated struct TaskRecurrenceMutationOutcome: Equatable {
             result.insert(
                 .taskChanged(
                     taskID: materialization.generatedTaskID,
-                    affectedAncestorIDs:
-                    materialization.affectedAncestorTaskIDs
+                    affectedAncestorIDs: materialization.affectedAncestorTaskIDs
                 )
             )
         }

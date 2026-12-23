@@ -30,8 +30,7 @@ struct InboxItemRow: View {
                     completionVisualSize: InboxItemLayout.completionVisualSize,
                     textStyle: .body,
                     contentAlignment: .center,
-                    completionAccessibilityIdentifier:
-                    "inbox.item.completion.\(item.id.uuidString)",
+                    completionAccessibilityIdentifier: "inbox.item.completion.\(item.id.uuidString)",
                     textFieldAccessibilityIdentifier: "inbox.item.\(item.id.uuidString)",
                     persistedTitle: item.title,
                     toggle: {

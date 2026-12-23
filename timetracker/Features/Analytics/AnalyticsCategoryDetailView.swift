@@ -30,8 +30,7 @@ struct AnalyticsCategoryDetailView: View {
                 categoryContent(
                     snapshot: displayedPresentation.snapshot,
                     displayedRange: displayedPresentation.request.range,
-                    displayedReferenceDate:
-                    displayedPresentation.request.evaluationKey.interval.start,
+                    displayedReferenceDate: displayedPresentation.request.evaluationKey.interval.start,
                     isPlaceholder: presentation.phase.obscuresLoadedMetrics
                 )
             } else {

@@ -162,8 +162,7 @@ nonisolated struct LLMTaskWorkspacePlanningService: Sendable {
                 LLMGenerationProgress(
                     contentCharacterCount: contentCharacterCount,
                     reasoningCharacterCount: reasoningCharacterCount,
-                    reportedCompletionTokens:
-                    hasReportedCompletionTokens
+                    reportedCompletionTokens: hasReportedCompletionTokens
                         ? reportedCompletionTokens
                         : nil
                 )

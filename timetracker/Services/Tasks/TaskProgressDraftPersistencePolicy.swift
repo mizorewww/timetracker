@@ -70,8 +70,7 @@ nonisolated enum TaskProgressDraftPersistencePolicy {
         }
         return PreparedTaskProgressDraft(
             quantityGoal: preparedGoal,
-            confirmsQuantityProgressReset:
-            confirmsQuantityProgressReset,
+            confirmsQuantityProgressReset: confirmsQuantityProgressReset,
             dailyRecurrence: dailyRecurrence
         )
     }

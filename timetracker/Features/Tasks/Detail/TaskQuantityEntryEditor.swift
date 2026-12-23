@@ -152,8 +152,7 @@ struct TaskQuantityEntryEditorSheet: View {
                     if draft.isValid == false {
                         TaskEditorInlineErrorMessage(
                             message: draft.validationMessage,
-                            accessibilityIdentifier:
-                            "task.detail.quantity.validation"
+                            accessibilityIdentifier: "task.detail.quantity.validation"
                         )
                     }
                 } header: {

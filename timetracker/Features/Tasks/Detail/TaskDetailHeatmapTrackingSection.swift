@@ -78,7 +78,7 @@ struct TaskDetailHeatmapTrackingSection: View {
         if isHeatmapAvailable == false {
             return "task.detail.heatmap.unavailable"
         }
-        if isAtSelectionLimit && isTracking == false {
+        if isAtSelectionLimit, isTracking == false {
             return "task.detail.heatmap.limitReached"
         }
         return isRecurringOccurrence

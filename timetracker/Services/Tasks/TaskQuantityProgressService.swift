@@ -141,8 +141,7 @@ enum TaskQuantityProgressService {
                 taskID: taskID,
                 goals: scopedGoals,
                 entries: scopedEntries,
-                isRecordingAllowed:
-                recordingAllowedTaskIDs.contains(taskID)
+                isRecordingAllowed: recordingAllowedTaskIDs.contains(taskID)
             )
         }
     }

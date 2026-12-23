@@ -85,8 +85,7 @@ struct TaskEditorSections: View {
         TaskRecurrenceEditorSection(
             draft: $draft,
             isGeneratedTask: isGeneratedRecurrenceTask,
-            isCreationBlockedByActiveWork:
-            isRecurrenceCreationBlockedByActiveWork
+            isCreationBlockedByActiveWork: isRecurrenceCreationBlockedByActiveWork
         )
         TaskChecklistEditorSection(
             checklistItems: $draft.checklistItems,

@@ -187,6 +187,39 @@ struct StoreScopedSegmentPomodoroMutationTests {
         #expect(run.endedAt == nil)
     }
 
+    @Test
+    func anEditorOpenedBeforeAnotherChangeCannotOverwriteIt() throws {
+        let context = try makeTestContext()
+        let container = context.container
+        let task = try makeTask("Read", repository: SwiftDataTaskRepository(context: context, deviceID: "fixture"))
+        let startedAt = Date(timeIntervalSinceReferenceDate: 8_000_000)
+        let fixture = try insertFixture(
+            context: context,
+            task: task,
+            sessionStartedAt: startedAt,
+            activeSegmentStartedAt: startedAt
+        )
+        let coordinator = makeCoordinator(container: container, now: startedAt.addingTimeInterval(180))
+        var first = try makeDraft(segmentID: fixture.activeSegmentID, container: container)
+        var second = first
+        first.startedAt = startedAt.addingTimeInterval(30)
+        second.startedAt = startedAt.addingTimeInterval(60)
+
+        _ = try coordinator.update(draft: first, taskID: task.id)
+
+        #expect(throws: SegmentMutationError.staleDraft) {
+            try coordinator.update(draft: second, taskID: task.id)
+        }
+        #expect(throws: SegmentMutationError.staleDraft) {
+            try coordinator.delete(segmentID: fixture.activeSegmentID, expectedBaseline: second.baseline)
+        }
+        let stored = try #require(
+            timeRepository(ModelContext(container)).segments(ids: [fixture.activeSegmentID]).first
+        )
+        #expect(stored.startedAt == first.startedAt)
+        #expect(stored.deletedAt == nil)
+    }
+
     private struct Fixture {
         let sessionID: UUID
         let activeSegmentID: UUID

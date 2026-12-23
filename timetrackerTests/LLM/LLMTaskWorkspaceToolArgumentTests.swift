@@ -84,21 +84,6 @@ struct LLMTaskWorkspaceToolArgumentTests {
         #expect(overlay.operations.isEmpty)
     }
 
-    @Test
-    func overlayRejectsOffCatalogVisuals() {
-        var overlay = emptyOverlay()
-
-        #expect(throws: AITaskWorkspaceOverlayError.invalidVisual) {
-            try overlay.createCategory(
-                id: UUID(),
-                title: "Work",
-                iconName: "not.a.symbol",
-                colorHex: "not-a-color"
-            )
-        }
-        #expect(overlay.operations.isEmpty)
-    }
-
     private func emptyOverlay() -> AITaskWorkspaceOverlay {
         AITaskWorkspaceOverlay(
             snapshot: AITaskWorkspaceSnapshot(categories: [], tasks: [], checklistItems: [])

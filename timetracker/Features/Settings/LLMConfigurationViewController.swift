@@ -192,8 +192,6 @@ final class LLMConfigurationViewController: EditorViewController {
                 ? (AppStrings.localized("settings.llm.noModels"), false)
                 : (String(format: AppStrings.localized("settings.llm.fetchSuccess"), models.count), true)
         case let .failure(error):
-            draft.availableModels = []
-            draft.selectedModel = ""
             testResult = (
                 String(format: AppStrings.localized("settings.llm.fetchFailed"), error.localizedDescription),
                 false

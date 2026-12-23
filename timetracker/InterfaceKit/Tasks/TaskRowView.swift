@@ -242,7 +242,7 @@ final class TaskRowView: UIView {
         ListFormatter.localizedString(byJoining: [
             path,
             content.isRunning ? AppStrings.running : nil,
-            content.checklist.map(Self.progressText),
+            content.checklist.map { Self.progressText($0) },
             content.workedSeconds.map {
                 String(format: AppStrings.localized("tasks.workedFormat"), DurationFormatter.compact($0))
             },
@@ -328,6 +328,7 @@ final class TaskRowView: UIView {
         let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         titleLabel.numberOfLines = isLarge ? 0 : (style == .list ? 2 : 1)
         pathLabel.numberOfLines = isLarge ? 0 : 2
+        for label in [progressLabel, workedLabel] { label.numberOfLines = isLarge ? 0 : 1 }
         metadataStack.axis = isLarge ? .vertical : .horizontal
         metadataStack.alignment = isLarge ? .leading : .center
         // Left to right: progress, then state and time at the trailing edge.

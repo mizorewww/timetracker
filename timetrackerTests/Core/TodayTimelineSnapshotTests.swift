@@ -87,7 +87,7 @@ struct TodayTimelineSnapshotTests {
         let secondEntry = try #require(
             second.entries.first { $0.taskID == task.id && $0.usesCurrentEndLabel }
         )
-        #expect(secondEntry.durationSeconds > firstEntry.durationSeconds)
+        // Not its duration, which starts over at midnight.
         #expect(secondEntry.endedAt > firstEntry.endedAt)
     }
 

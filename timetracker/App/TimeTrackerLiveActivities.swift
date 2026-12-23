@@ -38,6 +38,11 @@ final class LiveActivityCoordinator {
     /// it while the segment still runs, it is not re-requested until `retry()`
     /// or a different timer; an activity the system ended is re-requested.
     @ObservationIgnored private var requestedSegmentID: String?
+    /// From here on that activity may be gone because the system ended it.
+    /// Nil once the user removed it.
+    @ObservationIgnored private var systemEndDate: Date?
+    /// How long the system keeps an activity running.
+    private static let maximumActivityDuration: TimeInterval = 8 * 60 * 60
     /// Set by `retry()` for the next reconcile only.
     @ObservationIgnored private var ignoresRemoval = false
 
@@ -128,24 +133,33 @@ final class LiveActivityCoordinator {
         let current = timerActivities.first {
             [.pending, .active, .stale].contains($0.activityState)
         }
+        // Ending one below dismisses it too.
+        let wasDismissed = timerActivities.contains { $0.activityState == .dismissed }
         for activity in activities where activity.id != current?.id {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
         if let current {
             await current.update(content)
+            if requestedSegmentID != timer.segmentID {
+                // Requested before this launch, at the earliest with the timer.
+                systemEndDate = timer.startedAt.addingTimeInterval(Self.maximumActivityDuration)
+            }
             requestedSegmentID = timer.segmentID
             status = .active
             return
         }
-        let wasRemoved = timerActivities.contains { $0.activityState == .dismissed }
-            || (requestedSegmentID == timer.segmentID && timerActivities.isEmpty)
-        guard wasRemoved == false || ignoresRemoval else {
-            requestedSegmentID = timer.segmentID
-            status = .removed
-            return
-        }
+        // Before asking who removed it: turning the feature off removes it too.
         guard authorizationInfo.areActivitiesEnabled else {
             status = .denied
+            return
+        }
+        let wasRequested = requestedSegmentID == timer.segmentID
+        let mayHaveExpired = wasRequested && systemEndDate.map { $0 <= Date() } == true
+        let wasRemoved = mayHaveExpired == false && (wasDismissed || (wasRequested && timerActivities.isEmpty))
+        guard wasRemoved == false || ignoresRemoval else {
+            requestedSegmentID = timer.segmentID
+            systemEndDate = nil
+            status = .removed
             return
         }
         do {
@@ -158,6 +172,7 @@ final class LiveActivityCoordinator {
                 pushType: nil
             )
             requestedSegmentID = timer.segmentID
+            systemEndDate = Date().addingTimeInterval(Self.maximumActivityDuration)
             status = .active
         } catch {
             status = .failed

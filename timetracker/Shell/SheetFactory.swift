@@ -8,6 +8,8 @@ enum SheetFactory {
         // Pickers close through the router: `dismiss(animated:)` would only
         // close their active search.
         let close = { router.dismiss(presentationID: presentation.id) }
+        // A second tap while the sheet leaves would choose again.
+        let isOpen = { router.sheet?.id == presentation.id }
         return switch presentation.content {
         case let .taskEditor(draft, returnDestination):
             sheet(TaskEditorViewController(context: context, draft: draft, returnDestination: returnDestination))
@@ -29,7 +31,7 @@ enum SheetFactory {
                 context: context,
                 mode: .singleSelection(selectedTaskID: picked.selectedTaskID, context: picked.context),
                 onDismiss: close,
-                onSelect: { if picked.selectTask($0) { close() } }
+                onSelect: { if isOpen(), picked.selectTask($0) { close() } }
             ))
         case let .singleTaskCategoryPicker(picked):
             picker(TaskCategoryPickerViewController(
@@ -37,7 +39,7 @@ enum SheetFactory {
                 selectedCategoryID: picked.selectedCategoryID,
                 context: picked.context,
                 onCancel: close,
-                onSelect: { if picked.selectCategory($0) { close() } }
+                onSelect: { if isOpen(), picked.selectCategory($0) { close() } }
             ))
         case .settings:
             settingsSheet(context: context)

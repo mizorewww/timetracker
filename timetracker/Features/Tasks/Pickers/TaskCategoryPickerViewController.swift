@@ -106,6 +106,7 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
             }
         )
         row.accessories = isSelected ? [.checkmark()] : []
+        row.accessibilityHint = pickerContext.selectionHint
         return row
     }
 

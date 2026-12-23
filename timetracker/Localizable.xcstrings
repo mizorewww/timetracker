@@ -14836,75 +14836,6 @@
         }
       }
     },
-    "preference.error.encodingFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This setting could not be encoded safely. No changes were made."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法安全编码此设置，未保存任何更改。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法安全編碼此設定，未儲存任何變更。"
-          }
-        }
-      }
-    },
-    "preference.error.invalidValue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A saved setting has an invalid value. No changes were made."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置值无效，未保存任何更改。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定值無效，未儲存任何變更。"
-          }
-        }
-      }
-    },
-    "preference.error.payloadTooLarge": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This setting contains too much data. No changes were made."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置包含的数据过多，未保存任何更改。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定包含的資料過多，未儲存任何變更。"
-          }
-        }
-      }
-    },
     "progress.month": {
       "extractionState": "manual",
       "localizations": {
@@ -18493,29 +18424,6 @@
         }
       }
     },
-    "settings.llm.prompt.byteCountFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld of %lld bytes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld / %lld 字节"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld / %lld 位元組"
-          }
-        }
-      }
-    },
     "settings.llm.prompt.checklistVisual.edit": {
       "extractionState": "manual",
       "localizations": {
@@ -18650,52 +18558,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "實際傳送給服務商的請求"
-          }
-        }
-      }
-    },
-    "settings.llm.prompt.error.controlCharacter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove unsupported control characters. Tabs and line breaks are allowed."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请移除不支持的控制字符。允许使用制表符和换行。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請移除不支援的控制字元。允許使用定位字元和換行。"
-          }
-        }
-      }
-    },
-    "settings.llm.prompt.error.tooLongFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The instructions use %lld bytes; the maximum is %lld bytes."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指令占用 %lld 字节，最多允许 %lld 字节。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指令佔用 %lld 位元組，最多允許 %lld 位元組。"
           }
         }
       }

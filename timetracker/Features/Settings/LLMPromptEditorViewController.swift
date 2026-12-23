@@ -27,16 +27,15 @@ final class LLMPromptEditorViewController: EditorViewController {
         self.context = context
         self.kind = kind
         self.reasoningEffort = reasoningEffort
-        initialInstructions = (try? AppPreferenceValueSanitizer.llmPromptInstructions(instructions, for: kind))
-            ?? kind.defaultInstructions
+        initialInstructions = AppPreferenceValueSanitizer.llmPromptInstructions(instructions, for: kind)
         draft = initialInstructions
         super.init()
         title = AppStrings.localized(kind.settingsEditorTitleKey)
     }
 
-    /// The draft as it would be saved, or why it cannot be.
-    private var normalizedDraft: Result<String, any Error> {
-        Result { try AppPreferenceValueSanitizer.llmPromptInstructions(draft, for: kind) }
+    /// The draft as it would be saved.
+    private var normalizedDraft: String {
+        AppPreferenceValueSanitizer.llmPromptInstructions(draft, for: kind)
     }
 
     override var identifierPrefix: String? {
@@ -44,18 +43,16 @@ final class LLMPromptEditorViewController: EditorViewController {
     }
 
     override var hasUnsavedChanges: Bool {
-        (try? normalizedDraft.get()) != initialInstructions
+        normalizedDraft != initialInstructions
     }
 
     override var canSave: Bool {
-        guard let normalized = try? normalizedDraft.get() else { return false }
-        return normalized != initialInstructions
+        hasUnsavedChanges
     }
 
     override func save() {
-        guard let instructions = try? normalizedDraft.get() else { return }
         let saved: Void? = context.feedbackRouter.perform {
-            try context.store.setLLMPromptInstructions(instructions, for: kind)
+            try context.store.setLLMPromptInstructions(normalizedDraft, for: kind)
         }
         if saved != nil { dismiss(animated: true) }
     }
@@ -103,33 +100,6 @@ final class LLMPromptEditorViewController: EditorViewController {
                 self?.reload()
             })
         }
-        var byteCount = draft.utf8.count
-        var isValid = false
-        switch normalizedDraft {
-        case let .success(normalized):
-            byteCount = AppPreferenceValueSanitizer.llmPromptInstructionsStoredByteCount(normalized)
-            isValid = true
-        case let .failure(error):
-            if case let .byteLimitExceeded(actual, _)? = error as? LLMPromptInstructionsValidationError {
-                byteCount = actual
-            }
-            rows.append(.message(
-                id: "error",
-                text: error.localizedDescription,
-                identifier: "\(identifier).error"
-            ))
-        }
-        rows.append(.message(
-            id: "byteCount",
-            text: String.localizedStringWithFormat(
-                AppStrings.localized("settings.llm.prompt.byteCountFormat"),
-                Int64(byteCount),
-                Int64(AppPreferenceValueSanitizer.maximumLLMPromptInstructionsByteCount)
-            ),
-            symbol: nil,
-            color: isValid ? .secondaryLabel : .systemRed,
-            identifier: "\(identifier).byteCount"
-        ))
         rows.append(.button(
             id: "restoreDefault",
             title: AppStrings.localized("settings.llm.prompt.restoreDefault"),

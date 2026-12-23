@@ -3,27 +3,26 @@ import SwiftData
 
 extension TimeTrackerStore {
     func setAllowParallelTimers(_ value: Bool) throws {
-        try setPreference(.allowParallelTimers, valueJSON: PreferenceJSON.encode(value))
+        try setPreference(.allowParallelTimers, to: value)
     }
 
     func setShowGrossAndWallTogether(_ value: Bool) throws {
-        try setPreference(.showGrossAndWallTogether, valueJSON: PreferenceJSON.encode(value))
+        try setPreference(.showGrossAndWallTogether, to: value)
     }
 
     func setPomodoroPlans(_ plans: [PomodoroPlan]) throws {
         try setPreference(
-            .pomodoroPlans,
-            valueJSON: PreferenceJSON.encode(AppPreferenceValueSanitizer.pomodoroPlans(plans))
+            .pomodoroPlans, to: AppPreferenceValueSanitizer.pomodoroPlans(plans)
         )
     }
 
-    func setPreference(_ key: AppPreferenceKey, valueJSON: String) throws {
+    func setPreference(_ key: AppPreferenceKey, to value: any Encodable) throws {
         try performStoreCommand(
             eventsForOutcome: { _ in [.preferenceChanged(key: key.rawValue)] }
         ) { session in
             try StoreScopedPreferenceCommandCoordinator(
                 session: session
-            ).set(key: key, valueJSON: valueJSON)
+            ).set([(key, value)])
         }
     }
 

@@ -38,7 +38,7 @@ struct PomodoroPlan: Identifiable, Codable, Equatable {
         rounds: Int = 4
     ) {
         self.id = id
-        self.name = AppPreferenceValueSanitizer.pomodoroPlanName(name)
+        self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         self.iconName = ChecklistVisualSanitizer.sanitizedIcon(iconName)
         self.colorHex = ChecklistVisualSanitizer.sanitizedColor(colorHex, fallback: "FF2D55")
         self.focusMinutes = Self.normalizedMinute(focusMinutes)
@@ -50,10 +50,7 @@ struct PomodoroPlan: Identifiable, Codable, Equatable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
-        name = try AppPreferenceValueSanitizer.pomodoroPlanName(
-            container.decodeIfPresent(String.self, forKey: .name)
-                ?? AppStrings.localized("pomodoro.untitledPlan")
-        )
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? AppStrings.localized("pomodoro.untitledPlan")
         iconName = try ChecklistVisualSanitizer.sanitizedIcon(container.decodeIfPresent(String.self, forKey: .iconName))
         colorHex = try ChecklistVisualSanitizer.sanitizedColor(
             container.decodeIfPresent(String.self, forKey: .colorHex),

@@ -13,7 +13,7 @@ extension TimeTrackerStore {
         let normalized = AppPreferenceValueSanitizer.quickStartTaskIDs(ids)
         try setPreference(
             .quickStartTaskIDs,
-            valueJSON: PreferenceJSON.encode(normalized.map(\.uuidString))
+            to: normalized
         )
     }
 
@@ -23,14 +23,14 @@ extension TimeTrackerStore {
         )
         try setPreference(
             .todayHeatmapTaskIDs,
-            valueJSON: PreferenceJSON.encode(normalized.map(\.uuidString))
+            to: normalized
         )
     }
 
     func setTodayHeatmapPeriod(_ period: ActivityHeatmapPeriod) throws {
         try setPreference(
             .todayHeatmapPeriod,
-            valueJSON: PreferenceJSON.encode(period.rawValue)
+            to: period.rawValue
         )
     }
 

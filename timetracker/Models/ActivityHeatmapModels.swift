@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated enum ActivityHeatmapPeriod: String, CaseIterable, Identifiable, Equatable, Hashable, Sendable {
+nonisolated enum ActivityHeatmapPeriod: String, CaseIterable, Codable, Identifiable, Equatable, Hashable, Sendable {
     case oneMonth
     case threeMonths
     case sixMonths

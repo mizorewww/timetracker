@@ -27,6 +27,8 @@ final class PomodoroViewController: ListViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         store.reconcileActivePomodoro()
+        // A break may have ended while the page was away.
+        reload()
     }
 
     override func makeSections() -> [ListSection] {

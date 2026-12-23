@@ -16,6 +16,10 @@ enum SheetFactory {
                 instructions: instructions,
                 reasoningEffort: reasoningEffort
             ))
+        case let .manualTime(draft):
+            sheet(ManualTimeViewController(context: context, draft: draft))
+        case let .segmentEditor(draft):
+            sheet(SegmentEditorViewController(context: context, draft: draft))
         default:
             hostedSheet(for: presentation, context: context)
         }
@@ -145,10 +149,6 @@ private struct HostedSheetContent: View {
                     return result
                 }
             )
-        case let .manualTime(draft):
-            ManualTimeSheet(store: store, initialDraft: draft)
-        case let .segmentEditor(draft):
-            SegmentEditorSheet(store: store, initialDraft: draft)
         case let .quickStartEditor(selectedIDs):
             QuickStartEditorSheet(
                 store: store,
@@ -157,7 +157,7 @@ private struct HostedSheetContent: View {
                     router.feedbackRouter.perform { try store.setQuickStartTaskIDs(ids) } != nil
                 }
             )
-        case .settings, .llmConfiguration, .llmPrompt:
+        case .manualTime, .segmentEditor, .settings, .llmConfiguration, .llmPrompt:
             EmptyView() // Built in UIKit above.
         }
     }

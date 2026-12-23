@@ -1,21 +1,26 @@
+import SnapKit
 import UIKit
 
 /// Shares of a whole as one horizontal bar. Decorative: the rows or legend
 /// beside it carry the values.
 final class StackedBarView: UIView {
     struct Segment: Equatable {
+        /// Follows the segment from one configuration to the next.
+        let id: String
         let color: UIColor
         let value: Int
     }
 
     private var segments: [Segment] = []
     private var total = 0
+    private lazy var marks = ChartMarks<String, UIView>(in: self)
 
     init(height: CGFloat = 16) {
         super.init(frame: .zero)
-        isOpaque = false
-        contentMode = .redraw
-        heightAnchor.constraint(equalToConstant: height).isActive = true
+        backgroundColor = UIColor.secondaryLabel.withAlphaComponent(0.12)
+        layer.cornerRadius = 3
+        clipsToBounds = true
+        snp.makeConstraints { $0.height.equalTo(height) }
     }
 
     @available(*, unavailable)
@@ -25,26 +30,36 @@ final class StackedBarView: UIView {
 
     /// `total` may exceed the sum of the segments.
     func configure(_ segments: [Segment], total: Int = 0) {
-        self.segments = segments
-        self.total = total
-        setNeedsDisplay()
+        guard segments != self.segments || total != self.total else { return }
+        Motion.animate(self) {
+            self.segments = segments
+            self.total = total
+            self.setNeedsLayout()
+        }
     }
 
-    override func draw(_: CGRect) {
-        guard let context = UIGraphicsGetCurrentContext() else { return }
-        context.fillRounded(bounds, radius: 3, color: UIColor.secondaryLabel.withAlphaComponent(0.12))
+    override func layoutSubviews() {
+        super.layoutSubviews()
         let spacing: CGFloat = 3
         let widths = StackedBarLayout.widths(
             values: segments.map(\.value), total: total, availableWidth: bounds.width, spacing: spacing
         )
         let isRightToLeft = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        var places: [String: (color: UIColor, frame: CGRect)] = [:]
         var offset: CGFloat = 0
         for (segment, width) in zip(segments, widths) {
-            context.fillRounded(CGRect(
-                x: isRightToLeft ? bounds.width - offset - width : offset, y: 0,
-                width: width, height: bounds.height
-            ), radius: 3, color: segment.color)
+            places[segment.id] = (segment.color, CGRect(
+                x: isRightToLeft ? bounds.width - offset - width : offset, y: 0, width: width, height: bounds.height
+            ))
             offset += width + spacing
+        }
+        marks.update(segments.map(\.id)) { id, mark in
+            guard let place = places[id] else { return }
+            mark.backgroundColor = place.color
+            mark.layer.cornerRadius = min(3, place.frame.width / 2)
+            mark.frame = place.frame
+        } collapse: { mark in
+            mark.frame = CGRect(x: mark.frame.midX, y: 0, width: 0, height: mark.frame.height)
         }
     }
 }

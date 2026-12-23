@@ -27,9 +27,11 @@ final class TimelineChartView: WidthSizedView {
     /// `verticalHeight` is the least height of the narrow form.
     func configure(_ timeline: AnalyticsTimelineSnapshot, verticalHeight: CGFloat = 360) {
         guard timeline != content.timeline || verticalHeight != self.verticalHeight else { return }
-        content = Content(timeline)
-        self.verticalHeight = verticalHeight
-        sizeDidChange()
+        Motion.animate(self) {
+            self.content = Content(timeline)
+            self.verticalHeight = verticalHeight
+            self.sizeDidChange()
+        }
     }
 
     override func sizeDidChange() {
@@ -282,28 +284,44 @@ private struct TimelineChartGeometry {
     }
 }
 
-private final class TimelineCanvasView: UIView, UIToolTipInteractionDelegate {
+/// Draws the axis and labels; the bars are views above them so they can move.
+private final class TimelineCanvasView: UIView {
     var geometry: TimelineChartGeometry? {
         didSet {
-            elements = nil
+            setNeedsLayout()
             setNeedsDisplay()
         }
     }
 
-    private var elements: [Any]?
+    private lazy var bars = ChartMarks<TimelineEntryID, TimelineBarView>(in: self)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isOpaque = false
         contentMode = .redraw
-        let toolTip = UIToolTipInteraction()
-        toolTip.delegate = self
-        addInteraction(toolTip)
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let geometry else { return }
+        let places = Dictionary(uniqueKeysWithValues: geometry.bars.map { ($0.entry.id, $0) })
+        bars.update(geometry.bars.map(\.entry.id)) { id, view in
+            guard let bar = places[id] else { return }
+            view.show(bar)
+            view.alpha = 1
+        } collapse: { view in
+            view.alpha = 0
+        }
+        accessibilityElements = geometry.bars.compactMap { bars[$0.entry.id] } + geometry.gapLabels.map { gap in
+            chartElement(
+                label: gap.text.string.string, value: "", frame: gap.frame, identifier: "timeline.gap.\(gap.id)"
+            )
+        }
     }
 
     override func draw(_: CGRect) {
@@ -316,63 +334,50 @@ private final class TimelineCanvasView: UIView, UIToolTipInteractionDelegate {
         context.setStrokeColor(UIColor.secondaryLabel.withAlphaComponent(0.42).cgColor)
         context.setLineDash(phase: 0, lengths: [4, 4])
         geometry.gapLines.forEach { context.strokeLineSegments(between: [$0.0, $0.1]) }
-
-        for bar in geometry.bars {
-            context.fillRounded(bar.frame, radius: 6, color: UIColor(hex: bar.entry.colorHex) ?? .systemBlue)
-            drawIcon(bar)
-        }
         for label in geometry.gapLabels {
             context.fillRounded(label.frame, radius: label.frame.height / 2, color: .tertiarySystemFill)
             label.text.draw(centeredIn: label.frame)
         }
         for label in geometry.tickLabels { label.text.string.draw(at: label.origin) }
     }
+}
 
-    private func drawIcon(_ bar: TimelineChartGeometry.Bar) {
-        let configuration = UIImage.SymbolConfiguration(pointSize: TimelineChartLayout.barIconExtent)
-        guard let image = UIImage(systemName: bar.entry.iconName, withConfiguration: configuration)?
-            .withTintColor(.contrasting(withHex: bar.entry.colorHex), renderingMode: .alwaysOriginal)
-        else { return }
-        let scale = min(bar.iconFrame.width / image.size.width, bar.iconFrame.height / image.size.height)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        image.draw(in: CGRect(
-            x: bar.iconFrame.midX - size.width / 2, y: bar.iconFrame.midY - size.height / 2,
-            width: size.width, height: size.height
-        ))
+private final class TimelineBarView: UIView {
+    private let icon = UIImageView()
+    private let toolTip = UIToolTipInteraction()
+    private var entry: AnalyticsTimelineEntry?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        layer.cornerRadius = 6
+        icon.contentMode = .scaleAspectFit
+        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: TimelineChartLayout.barIconExtent)
+        addSubview(icon)
+        addInteraction(toolTip)
+        isAccessibilityElement = true
+        accessibilityTraits = .staticText
     }
 
-    override var accessibilityElements: [Any]? {
-        get {
-            if let elements { return elements }
-            guard let geometry else { return nil }
-            let bars = geometry.bars.map { bar in
-                chartElement(
-                    label: bar.entry.title,
-                    value: Self.range(bar.entry),
-                    frame: bar.frame,
-                    identifier: "timeline.bar.\(bar.entry.id.stableSortKey)"
-                )
-            }
-            let gaps = geometry.gapLabels.map { gap in
-                chartElement(
-                    label: gap.text.string.string, value: "", frame: gap.frame, identifier: "timeline.gap.\(gap.id)"
-                )
-            }
-            elements = bars + gaps
-            return elements
-        }
-        set { elements = newValue }
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
     }
 
-    func toolTipInteraction(
-        _: UIToolTipInteraction,
-        configurationAt point: CGPoint
-    ) -> UIToolTipConfiguration? {
-        guard let bar = geometry?.bars.first(where: { $0.frame.contains(point) }) else { return nil }
-        return UIToolTipConfiguration(toolTip: "\(bar.entry.title) \(Self.range(bar.entry))", in: bar.frame)
-    }
-
-    private static func range(_ entry: AnalyticsTimelineEntry) -> String {
-        "\(TimeDisplayFormatter.hourMinute(entry.startedAt))–\(TimeDisplayFormatter.hourMinute(entry.endedAt))"
+    func show(_ bar: TimelineChartGeometry.Bar) {
+        frame = bar.frame
+        layer.cornerRadius = min(6, bar.frame.width / 2, bar.frame.height / 2)
+        icon.frame = bar.iconFrame.offsetBy(dx: -bar.frame.minX, dy: -bar.frame.minY)
+        let entry = bar.entry
+        guard entry != self.entry else { return }
+        self.entry = entry
+        backgroundColor = UIColor(hex: entry.colorHex) ?? .systemBlue
+        icon.image = UIImage(systemName: entry.iconName)
+        icon.tintColor = .contrasting(withHex: entry.colorHex)
+        accessibilityLabel = entry.title
+        let start = TimeDisplayFormatter.hourMinute(entry.startedAt)
+        let end = TimeDisplayFormatter.hourMinute(entry.endedAt)
+        accessibilityValue = "\(start)–\(end)"
+        accessibilityIdentifier = "timeline.bar.\(entry.id.stableSortKey)"
+        toolTip.defaultToolTip = "\(entry.title) \(start)–\(end)"
     }
 }

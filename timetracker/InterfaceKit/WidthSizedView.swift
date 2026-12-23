@@ -64,9 +64,14 @@ final class AdaptiveGridView: WidthSizedView {
         super.layoutSubviews()
         let isRightToLeft = effectiveUserInterfaceLayoutDirection == .rightToLeft
         for (item, frame) in zip(items, frames(width: bounds.width)) {
-            item.frame = isRightToLeft
-                ? CGRect(origin: CGPoint(x: bounds.width - frame.maxX, y: frame.minY), size: frame.size)
-                : frame
+            let place = {
+                item.frame = isRightToLeft
+                    ? CGRect(origin: CGPoint(x: self.bounds.width - frame.maxX, y: frame.minY), size: frame.size)
+                    : frame
+                item.layoutIfNeeded()
+            }
+            // A new item appears in place instead of growing out of a corner.
+            item.bounds.isEmpty ? UIView.performWithoutAnimation(place) : place()
         }
     }
 

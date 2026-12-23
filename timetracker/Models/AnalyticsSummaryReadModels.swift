@@ -60,7 +60,7 @@ nonisolated struct AnalyticsInsight: Identifiable, Sendable {
     let taskID: UUID?
 }
 
-nonisolated struct DailyAnalyticsPoint: Identifiable, Sendable {
+nonisolated struct DailyAnalyticsPoint: Identifiable, Equatable, Sendable {
     let date: Date
     let grossSeconds: Int
     let wallSeconds: Int

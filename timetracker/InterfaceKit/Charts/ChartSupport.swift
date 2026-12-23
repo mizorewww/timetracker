@@ -38,6 +38,116 @@ extension UIView {
     }
 }
 
+/// Subviews that stand for data, one per key. Placed from `layoutSubviews`, a
+/// change made through `Motion.animate` moves each mark from where it is.
+final class ChartMarks<Key: Hashable, Mark: UIView> {
+    private var marks: [Key: Mark] = [:]
+    private let container: UIView
+
+    init(in container: UIView) {
+        self.container = container
+    }
+
+    subscript(key: Key) -> Mark? {
+        marks[key]
+    }
+
+    /// Under an animation new marks grow out of their collapsed state and those
+    /// without a key shrink back into it.
+    func update(_ keys: [Key], place: (Key, Mark) -> Void, collapse: @escaping (Mark) -> Void) {
+        let isAnimating = UIView.inheritedAnimationDuration > 0
+        var leaving = marks
+        marks = [:]
+        for key in keys where marks[key] == nil {
+            let mark = leaving.removeValue(forKey: key) ?? UIView.withoutAnimation {
+                let mark = Mark()
+                container.addSubview(mark)
+                place(key, mark)
+                if isAnimating { collapse(mark) }
+                return mark
+            }
+            place(key, mark)
+            marks[key] = mark
+        }
+        for mark in leaving.values {
+            guard isAnimating else {
+                mark.removeFromSuperview()
+                continue
+            }
+            Motion.animate(mark) { collapse(mark) } completion: { mark.removeFromSuperview() }
+        }
+    }
+}
+
+extension UIView {
+    static func withoutAnimation<Result>(_ changes: () -> Result) -> Result {
+        var result: Result?
+        performWithoutAnimation { result = changes() }
+        return result!
+    }
+}
+
+/// A stroked shape whose path and extent follow view animations.
+final class ChartStrokeView: UIView {
+    override static var layerClass: AnyClass {
+        CAShapeLayer.self
+    }
+
+    private var shape: CAShapeLayer {
+        layer as! CAShapeLayer
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        shape.fillColor = nil
+        shape.lineJoin = .round
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Self, _) in view.applyColor() }
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    var color: UIColor? {
+        didSet { applyColor() }
+    }
+
+    /// `extent` is the part of the path drawn, from 0 to 1.
+    func stroke(_ path: CGPath, width: CGFloat, extent: ClosedRange<CGFloat> = 0 ... 1) {
+        shape.path = path
+        shape.lineWidth = width
+        self.extent = extent
+    }
+
+    var extent: ClosedRange<CGFloat> = 0 ... 1 {
+        didSet {
+            shape.strokeStart = extent.lowerBound
+            shape.strokeEnd = extent.upperBound
+        }
+    }
+
+    private func applyColor() {
+        shape.strokeColor = color?.resolvedColor(with: traitCollection).cgColor
+    }
+
+    /// UIKit animates only view properties; the shape's own borrow the timing
+    /// it gives the background color.
+    override func action(for layer: CALayer, forKey event: String) -> (any CAAction)? {
+        guard ["path", "strokeStart", "strokeEnd", "strokeColor"].contains(event) else {
+            return super.action(for: layer, forKey: event)
+        }
+        guard UIView.inheritedAnimationDuration > 0,
+              let timing = super.action(for: layer, forKey: "backgroundColor") as? CABasicAnimation,
+              let animation = timing.copy() as? CABasicAnimation
+        else { return NSNull() }
+        animation.keyPath = event
+        animation.fromValue = (layer.presentation() ?? layer).value(forKey: event)
+        animation.toValue = nil
+        return animation
+    }
+}
+
 /// A color key: swatch and series name.
 final class ChartLegendItemView: UIStackView {
     init(color: UIColor, title: String) {

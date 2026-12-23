@@ -57,7 +57,6 @@ final class ActivityHeatmapGridView: WidthSizedView {
     private let weekdays = ActivityHeatmapWeekdaysView()
     private var snapshot: TaskActivityHeatmapSnapshot?
     private var showsNewestOnLayout = true
-    private var hasRevealed = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -84,7 +83,7 @@ final class ActivityHeatmapGridView: WidthSizedView {
             AppStrings.localized("home.heatmap.chart.accessibilityLabel"), snapshot.title
         )
         canvas.accessibilityIdentifier = "home.heatmap.chart.\(snapshot.taskID.uuidString)"
-        canvas.snapshot = snapshot
+        Motion.crossfade(canvas) { self.canvas.snapshot = snapshot }
         weekdays.dates = snapshot.weeks.first?.days.map(\.date) ?? []
         sizeDidChange()
     }
@@ -114,27 +113,6 @@ final class ActivityHeatmapGridView: WidthSizedView {
             scrollView.contentOffset.x = max(0, size.width - scrollView.bounds.width)
             showsNewestOnLayout = false
         }
-        revealIfNeeded()
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        setNeedsLayout()
-    }
-
-    /// Cells warm up from empty the first time the grid appears.
-    private func revealIfNeeded() {
-        guard hasRevealed == false, window != nil, snapshot != nil else { return }
-        hasRevealed = true
-        guard UIAccessibility.isReduceMotionEnabled == false else {
-            canvas.isRevealed = true
-            return
-        }
-        canvas.layer.displayIfNeeded()
-        UIView.transition(with: canvas, duration: 0.6, options: [.transitionCrossDissolve, .allowUserInteraction]) {
-            self.canvas.isRevealed = true
-            self.canvas.layer.displayIfNeeded()
-        }
     }
 }
 
@@ -145,10 +123,6 @@ private final class ActivityHeatmapCanvasView: UIView {
 
     var policy = ActivityHeatmapLayoutPolicy(availableWidth: 0, weekCount: 1) {
         didSet { if policy != oldValue { setNeedsDisplay() } }
-    }
-
-    var isRevealed = false {
-        didSet { setNeedsDisplay() }
     }
 
     override init(frame: CGRect) {
@@ -171,7 +145,7 @@ private final class ActivityHeatmapCanvasView: UIView {
         for (column, week) in snapshot.weeks.enumerated() {
             for (row, day) in week.days.enumerated() where day.isFuture == false {
                 let cell = CGRect(x: CGFloat(column) * step, y: top + CGFloat(row) * step, width: size, height: size)
-                context.fillRounded(cell, radius: 2, color: colors[isRevealed ? day.intensity.rawValue : 0])
+                context.fillRounded(cell, radius: 2, color: colors[day.intensity.rawValue])
                 guard day.isToday else { continue }
                 context.setStrokeColor(UIColor.label.withAlphaComponent(0.72).cgColor)
                 context.setLineWidth(1)

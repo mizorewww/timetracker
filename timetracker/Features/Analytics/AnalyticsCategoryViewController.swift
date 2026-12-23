@@ -6,6 +6,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
     private static let maximumForecasts = 6
 
     private let category: AnalyticsCategory
+    private let dailyReveal = ChartReveal()
 
     init(_ category: AnalyticsCategory, context: SceneContext, session: AnalyticsSession) {
         self.category = category
@@ -25,24 +26,28 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     override func contentSections(for loaded: AnalyticsLoadedSnapshot) -> [ListSection] {
         let snapshot = loaded.snapshot
+        let request = loaded.request
         switch category {
         case .overview:
             return [metrics(snapshot), glossary]
         case .time:
-            return loaded.request.range == .today
-                ? [hourDistribution(snapshot.todayActivity), timeline(snapshot.timeline)]
-                : [dailyTrend(snapshot.daily)]
+            return request.range == .today
+                ? [hourDistribution(snapshot.todayActivity, request), timeline(snapshot.timeline, request)]
+                : [dailyTrend(snapshot.daily, request)]
         case .tasks:
             return [
-                group(snapshot.categoryBreakdown, name: "categoryUsage", identifier: "analytics.categoryUsage.header"),
-                taskUsage(snapshot),
-                group(snapshot.rootBreakdown, name: "rootUsage"),
+                group(
+                    snapshot.categoryBreakdown, request, name: "categoryUsage",
+                    identifier: "analytics.categoryUsage.header"
+                ),
+                taskUsage(snapshot, request),
+                group(snapshot.rootBreakdown, request, name: "rootUsage"),
             ]
         case .pomodoro:
             return [focusRounds(snapshot.completedFocusRoundSegmentIDs)]
         case .decisions:
-            let isCurrent = loaded.request.range.isCurrentPeriod(
-                loaded.request.evaluationKey.interval.start, liveNow: session.now
+            let isCurrent = request.range.isCurrentPeriod(
+                request.evaluationKey.interval.start, liveNow: session.now
             )
             return [insights(snapshot.insights)] + (isCurrent ? [forecasts] : [])
         case .quality:
@@ -74,7 +79,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     private func metrics(_ snapshot: AnalyticsSnapshot) -> ListSection {
         func metric(
-            _ name: String, title: String, value: String, footnote: String, symbol: String, tint: UIColor
+            _ name: String, title: String, value: String, amount: Int, footnote: String, symbol: String, tint: UIColor
         ) -> ListRow {
             .detail(
                 id: "metric.\(name)",
@@ -83,6 +88,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     title: title,
                     lines: [.caption(footnote)],
                     value: value,
+                    amount: amount,
                     isValueProminent: true
                 ),
                 identifier: "analytics.metric.\(name)"
@@ -106,27 +112,32 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             rows: [
                 metric(
                     "wall", title: AppStrings.wallTime, value: DurationFormatter.compact(overview.wallSeconds),
+                    amount: overview.wallSeconds,
                     footnote: delta(comparison.wallDeltaSeconds), symbol: "clock", tint: Theme.wallTime
                 ),
                 metric(
                     "gross", title: AppStrings.grossTime, value: DurationFormatter.compact(overview.grossSeconds),
+                    amount: overview.grossSeconds,
                     footnote: delta(comparison.grossDeltaSeconds), symbol: "sum", tint: Theme.grossTime
                 ),
                 metric(
                     "overlap", title: AppStrings.localized("analytics.metric.overlap"),
                     value: DurationFormatter.compact(overview.overlapSeconds),
+                    amount: overview.overlapSeconds,
                     footnote: AppStrings.localized("analytics.overlap.footnote"),
                     symbol: "rectangle.2.swap", tint: .systemOrange
                 ),
                 metric(
                     "pomodoros", title: AppStrings.localized("analytics.metric.pomodoros"),
                     value: "\(overview.pomodoroCount)",
+                    amount: overview.pomodoroCount,
                     footnote: AppStrings.localized("analytics.pomodoros.footnote"),
                     symbol: "timer", tint: .systemRed
                 ),
                 metric(
                     "dailyPace", title: AppStrings.localized("analytics.metric.dailyPace"),
                     value: DurationFormatter.compact(snapshot.rhythm.dailyAverageGrossSeconds),
+                    amount: snapshot.rhythm.dailyAverageGrossSeconds,
                     footnote: String(
                         format: AppStrings.localized("analytics.metric.activeDaysFormat"),
                         snapshot.rhythm.activeDayCount
@@ -171,7 +182,10 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     // MARK: - Time
 
-    private func hourDistribution(_ activity: [HourTaskActivity]) -> ListSection {
+    private func hourDistribution(
+        _ activity: [HourTaskActivity],
+        _ request: AnalyticsSnapshotRequest
+    ) -> ListSection {
         let totalSeconds = activity.reduce(0) { $0 + $1.totalSeconds }
         guard totalSeconds > 0 else {
             return section("hourDistribution", rows: [
@@ -183,10 +197,12 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 title: AppStrings.todayTracked,
                 lines: [.caption(AppStrings.localized("analytics.hourDistribution.taskColorHint"))],
                 value: DurationFormatter.compact(totalSeconds),
+                amount: totalSeconds,
                 isValueProminent: true
             )),
             ListRow(
                 id: "hours.chart",
+                content: request,
                 configuration: { _ in
                     ViewConfiguration<HourlyActivityChartView>(make: { HourlyActivityChartView() }) {
                         $0.configure(activity)
@@ -197,13 +213,16 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         ])
     }
 
-    private func timeline(_ timeline: AnalyticsTimelineSnapshot) -> ListSection {
+    private func timeline(
+        _ timeline: AnalyticsTimelineSnapshot,
+        _ request: AnalyticsSnapshotRequest
+    ) -> ListSection {
         guard timeline.entries.isEmpty == false else {
             return section("timeline", identifier: "analytics.timeline.section", rows: [
                 .empty(id: "timeline.empty", key: "analytics.timeline.empty", symbol: "timeline.selection"),
             ])
         }
-        let chart = ListRow(id: "timeline.chart", configuration: { _ in
+        let chart = ListRow(id: "timeline.chart", content: request, configuration: { _ in
             ViewConfiguration<TimelineChartView> { $0.configure(timeline, verticalHeight: 520) }
         })
         let context = context
@@ -237,7 +256,8 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         return section("timeline", identifier: "analytics.timeline.section", rows: [chart] + entries)
     }
 
-    private func dailyTrend(_ daily: [DailyAnalyticsPoint]) -> ListSection {
+    private func dailyTrend(_ daily: [DailyAnalyticsPoint], _ request: AnalyticsSnapshotRequest) -> ListSection {
+        let reveal = dailyReveal
         guard daily.contains(where: { $0.wallSeconds > 0 || $0.grossSeconds > 0 }) else {
             return section("dailyTrend", rows: [
                 .empty(id: "daily.empty", key: "analytics.empty.rangeTaskTime", symbol: "chart.xyaxis.line"),
@@ -245,13 +265,15 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         }
         return section("dailyTrend", rows: [ListRow(
             id: "daily.chart",
+            content: request,
             configuration: { _ in
                 ViewConfiguration<DailyTimeSeriesChartView>(make: { DailyTimeSeriesChartView() }) {
                     $0.configure(
                         points: daily,
                         mode: .wallBarsAndGrossLine,
                         height: 230,
-                        accessibilityTitle: AppStrings.localized("analytics.dailyTrend.title")
+                        accessibilityTitle: AppStrings.localized("analytics.dailyTrend.title"),
+                        reveal: reveal
                     )
                 }
             },
@@ -263,6 +285,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     private func group(
         _ points: [AnalyticsGroupBreakdownPoint],
+        _ request: AnalyticsSnapshotRequest,
         name: String,
         identifier: String? = nil
     ) -> ListSection {
@@ -283,17 +306,17 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 .empty(id: "\(name).empty", key: "analytics.empty.rangeTaskTime", symbol: "chart.pie"),
             ])
         }
-        let bar = ListRow(id: "\(name).bar", configuration: { _ in
+        let bar = ListRow(id: "\(name).bar", content: request, configuration: { _ in
             ViewConfiguration<StackedBarView>(make: { StackedBarView() }) { bar in
                 bar.configure(distribution.items.map { item in
-                    .init(color: UIColor(hex: item.colorHex) ?? .systemBlue, value: item.grossSeconds)
+                    .init(id: item.id, color: UIColor(hex: item.colorHex) ?? .systemBlue, value: item.grossSeconds)
                 })
             }
         })
         return section(name, identifier: identifier, rows: [bar] + rows(for: distribution, prefix: name))
     }
 
-    private func taskUsage(_ snapshot: AnalyticsSnapshot) -> ListSection {
+    private func taskUsage(_ snapshot: AnalyticsSnapshot, _ request: AnalyticsSnapshotRequest) -> ListSection {
         let distribution = AnalyticsDistribution(
             items: snapshot.taskBreakdown.map { task in
                 let visual = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
@@ -311,11 +334,12 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 .empty(id: "taskUsage.empty", key: "analytics.empty.rangeTaskTime", symbol: "chart.pie"),
             ])
         }
-        let donut = ListRow(id: "taskUsage.donut", configuration: { _ in
+        let donut = ListRow(id: "taskUsage.donut", content: request, configuration: { _ in
             ViewConfiguration<DonutChartView>(make: { DonutChartView() }) { donut in
                 donut.configure(
                     slices: distribution.items.map { item in
                         .init(
+                            id: item.id,
                             title: item.title,
                             color: UIColor(hex: item.colorHex) ?? .systemBlue,
                             value: item.grossSeconds,
@@ -338,6 +362,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 title: item.title,
                 lines: item.subtitle.isEmpty ? [] : [.caption(item.subtitle)],
                 value: DurationFormatter.compact(item.grossSeconds),
+                amount: item.grossSeconds,
                 valueCaption: distribution.percentage(of: item)
             ))
         }

@@ -42,7 +42,8 @@ extension UIView {
 /// change made through `Motion.animate` moves each mark from where it is.
 final class ChartMarks<Key: Hashable, Mark: UIView> {
     private var marks: [Key: Mark] = [:]
-    private let container: UIView
+    /// The container usually owns the marks.
+    private unowned let container: UIView
 
     init(in container: UIView) {
         self.container = container

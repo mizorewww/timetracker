@@ -23,28 +23,14 @@ nonisolated enum AppRuntimeEnvironment {
     /// Seeds a long-running timer so Live Activity UI tests have content.
     static let uiTestingLongTimerArgument = "--uitesting-live-activity-long-timer"
 
-    /// True when this process is an XCTest host or a UI-test run of the app.
-    static let isTestHost: Bool = isTestHost(
-        environment: ProcessInfo.processInfo.environment,
-        arguments: CommandLine.arguments
-    )
-
-    /// Pure form, so the decision itself is testable without a live process.
-    static func isTestHost(
-        environment: [String: String],
-        arguments: [String]
-    ) -> Bool {
-        isUnitTestHost(environment: environment)
-            || arguments.contains(uiTestingArgument)
-    }
-
     /// Xcode sets one of these for every unit- and UI-test host process.
-    static func isUnitTestHost(
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> Bool {
-        environment["XCTestConfigurationFilePath"] != nil
-            || environment["XCTestBundlePath"] != nil
-    }
+    static let isUnitTestHost: Bool = {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["XCTestConfigurationFilePath"] != nil || environment["XCTestBundlePath"] != nil
+    }()
+
+    /// True when this process is an XCTest host or a UI-test run of the app.
+    static let isTestHost = isUnitTestHost || isUITesting
 }
 
 /// The single entry point for app-level `UserDefaults` access.
@@ -57,19 +43,14 @@ nonisolated enum AppDefaults {
 
     /// Foundation documents UserDefaults reads and writes as thread-safe even
     /// though the reference type does not yet conform to Sendable.
-    nonisolated(unsafe) static let shared: UserDefaults =
-        resolveShared()
-
-    private static func resolveShared() -> UserDefaults {
-        guard AppRuntimeEnvironment.isTestHost else { return .standard }
-        guard let suite = UserDefaults(suiteName: testSuiteName) else {
-            // A volatile in-memory fallback is still better than handing a test
-            // host the installed app's domain.
-            return UserDefaults()
+    nonisolated(unsafe) static let shared: UserDefaults = {
+        // The suite cannot be missing: its name is no bundle identifier.
+        guard AppRuntimeEnvironment.isTestHost, let suite = UserDefaults(suiteName: testSuiteName) else {
+            return .standard
         }
         // Start every test host from a clean slate. A previous run that was
         // interrupted must not leak flags into this one either.
         suite.removePersistentDomain(forName: testSuiteName)
         return suite
-    }
+    }()
 }

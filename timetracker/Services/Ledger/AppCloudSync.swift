@@ -69,7 +69,7 @@ enum AppCloudSync {
     /// Whether to check the iCloud account automatically: every launch except
     /// unit-test, UI-test and demo ones, whose stores never sync.
     static var checksCloudAccountAutomatically: Bool {
-        AppRuntimeEnvironment.isUnitTestHost() == false &&
+        AppRuntimeEnvironment.isUnitTestHost == false &&
             persistenceMode != modeUITest &&
             persistenceMode != modeDemoData
     }

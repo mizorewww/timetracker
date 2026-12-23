@@ -18,7 +18,7 @@ enum AppModelContainerFactory {
             }
         }
         #endif
-        if AppRuntimeEnvironment.isUnitTestHost() {
+        if AppRuntimeEnvironment.isUnitTestHost {
             do {
                 return try makeUnitTestHostModelContainer()
             } catch {

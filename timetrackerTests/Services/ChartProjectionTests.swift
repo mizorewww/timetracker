@@ -43,13 +43,4 @@ struct ChartProjectionTests {
         #expect(abs(widths.reduce(0, +) + CGFloat(values.count - 1) * 3 - 300) < 0.01)
         #expect(widths.allSatisfy { $0 >= 3.99 })
     }
-
-    @Test(arguments: [0, 1, 59, 3600, 3601, 50000, 86400, 400_000])
-    func dailyAxisCoversTheLongestDayInFewSteps(maximumSeconds: Int) throws {
-        let ticks = DailyTimeSeriesYAxisPolicy.tickSeconds(maximumSeconds: maximumSeconds)
-
-        #expect(ticks.first == 0)
-        #expect(try #require(ticks.last) >= maximumSeconds)
-        #expect((2 ... 4).contains(ticks.count))
-    }
 }

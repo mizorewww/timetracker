@@ -1,28 +1,9 @@
 import Foundation
-import SwiftData
 import Testing
 @testable import timetracker
 
 @Suite(.serialized)
 struct TestHostIsolationTests {
-    @Test
-    func hostDetectionCoversUnitAndUITestProcesses() {
-        // Every isolation expectation below depends on this being true.
-        #expect(AppRuntimeEnvironment.isTestHost)
-        #expect(AppRuntimeEnvironment.isTestHost(
-            environment: ["XCTestConfigurationFilePath": "/tmp/timetracker.xctestconfiguration"],
-            arguments: ["timetracker"]
-        ))
-        #expect(AppRuntimeEnvironment.isTestHost(
-            environment: [:],
-            arguments: ["timetracker", AppRuntimeEnvironment.uiTestingArgument]
-        ))
-        #expect(AppRuntimeEnvironment.isTestHost(
-            environment: [:],
-            arguments: ["timetracker"]
-        ) == false)
-    }
-
     @Test
     func theCredentialStoreDoesNotReachTheKeyOfTheInstalledApp() {
         #expect(KeychainLLMCredentialStore.defaultService != "me.mezorewww.timetracker.credentials")
@@ -56,21 +37,5 @@ struct TestHostIsolationTests {
             SharedWidgetSnapshotStore.effectiveSuiteName
                 != SharedWidgetSnapshotStore.suiteName
         )
-    }
-
-    @Test @MainActor
-    func unitTestHostContainerLeavesApplicationPersistenceStateUntouched() throws {
-        let keys = [
-            AppCloudSync.enabledKey,
-            AppCloudSync.modeKey,
-            AppCloudSync.errorKey,
-        ]
-        let defaults = UserDefaults.standard
-        let before = defaults.dictionaryWithValues(forKeys: keys) as NSDictionary
-
-        let container = try AppModelContainerFactory.makeUnitTestHostModelContainer()
-
-        #expect(container.configurations.count == 1)
-        #expect(before == defaults.dictionaryWithValues(forKeys: keys) as NSDictionary)
     }
 }

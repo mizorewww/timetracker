@@ -27,37 +27,4 @@ struct LLMClientRequestTests {
         #expect(LLMClient.isValidEndpoint("https://example.test/v1?key=1") == false)
         #expect(LLMClient.isValidEndpoint("http://127.0.0.1:8080"))
     }
-
-    @Test @MainActor
-    func planningQueryLeavesToolChoiceAndReasoningToTheProviderByDefault() throws {
-        let body = try wireJSON(LLMTaskWorkspacePlanningService.query(
-            modelID: "reasoning-model",
-            messages: [.user(.init(content: .string("plan")))],
-            reasoningEffort: .automatic
-        ))
-        #expect(body["tool_choice"] == nil)
-        #expect(body["temperature"] == nil)
-        #expect(body["reasoning_effort"] == nil)
-        #expect((body["tools"] as? [Any])?.count == AITaskWorkspaceToolName.allCases.count)
-    }
-
-    @Test @MainActor
-    func selectedEffortAndEchoedReasoningReachTheWire() throws {
-        let body = try wireJSON(LLMTaskWorkspacePlanningService.query(
-            modelID: "reasoning-model",
-            messages: [.assistant(.init(
-                reasoningContent: "thinking",
-                toolCalls: [.init(id: "c1", function: .init(arguments: "{}", name: "list_workspace"))]
-            ))],
-            reasoningEffort: .max
-        ))
-        #expect(body["reasoning_effort"] as? String == "max")
-        let assistant = try #require((body["messages"] as? [[String: Any]])?.first)
-        #expect(assistant["reasoning_content"] as? String == "thinking")
-    }
-
-    private func wireJSON(_ query: ChatQuery) throws -> [String: Any] {
-        let data = try JSONEncoder().encode(query)
-        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-    }
 }

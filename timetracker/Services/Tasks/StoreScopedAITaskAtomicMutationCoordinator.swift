@@ -306,7 +306,6 @@ private extension StoreScopedAITaskAtomicMutationCoordinator {
         )
         _ = try TaskDraftProgressMutationService(
             context: context,
-            session: session,
             deviceID: deviceID
         ).apply(
             prepared,

@@ -10,9 +10,9 @@ extension TimeTrackerStore {
         now: Date = Date()
     ) {
         do {
-            try performTaskRecurrenceMutation {
-                try $0.materializeCurrentDay(now: now)
-            }
+            try finishStoreScopedMutation(events: requireMutationSession().withFreshMutationContext {
+                try TaskRecurrenceService(context: $0, deviceID: DeviceIdentity.current, now: now).generateToday()
+            })
         } catch {
             logUnpresentedFailure("Daily recurrence materialization", error)
         }
@@ -44,31 +44,5 @@ extension TimeTrackerStore {
             }
             return deadline
         }.min()
-    }
-}
-
-private extension TimeTrackerStore {
-    func performTaskRecurrenceMutation(
-        _ operation: (
-            StoreScopedTaskRecurrenceCommandCoordinator
-        ) throws -> TaskRecurrenceMutationOutcome
-    ) throws {
-        try performStoreCommand(
-            eventsForOutcome: { $0.events },
-            onError: { error in
-                if error is TaskRecurrenceMutationError {
-                    self.refreshLoggingFailure(
-                        plan: StoreRefreshPlan(scopes: [.tasks])
-                    )
-                }
-            },
-            command: { session in
-                try operation(
-                    StoreScopedTaskRecurrenceCommandCoordinator(
-                        session: session
-                    )
-                )
-            }
-        )
     }
 }

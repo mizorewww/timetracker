@@ -166,7 +166,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                         for: savedTask,
                         tasks: tasksBeforeSave
                     ),
-                    recurrenceOutcome: .noChanges
+                    recurrenceEvents: []
                 )
             }
             let existingTask: TaskNode?
@@ -231,9 +231,8 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 context: context,
                 deviceID: resolvedDeviceID
             )
-            let recurrenceOutcome = try TaskDraftProgressMutationService(
+            let recurrenceEvents = try TaskDraftProgressMutationService(
                 context: context,
-                session: session,
                 deviceID: resolvedDeviceID
             ).apply(
                 preparedProgress,
@@ -255,7 +254,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                     .union(ancestorsAfterSave)
                     .union([savedTaskID]),
                 checklistAncestorIDs: ancestorsBeforeSave.union(ancestorsAfterSave),
-                recurrenceOutcome: recurrenceOutcome
+                recurrenceEvents: recurrenceEvents
             )
         }
     }

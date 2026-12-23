@@ -256,6 +256,39 @@ struct StoreScopedInboxCommandCoordinatorTests {
         #expect(row.firstDescendant(FormTextView.self)?.text == "Renamed elsewhere")
     }
 
+    /// Queued as well, it would be asked about twice, or without end.
+    @Test
+    func aRetryDoesNotWaitOnceItsRequestRuns() throws {
+        let context = try makeTestContext()
+        context.insert(TaskNode(title: "Destination", parentID: nil, deviceID: "seed"))
+        try context.save()
+        let store = TimeTrackerStore(
+            llmCredentialStore: InMemoryCredentialStore(nil),
+            inboxSuggestionService: LLMInboxSuggestionService { _, _ in
+                try await Task.sleep(for: .seconds(3600))
+                throw LLMClientError.timeout
+            },
+            writeAuthorization: .isolatedTestHarness
+        )
+        try store.configureIfNeeded(context: context)
+        for title in ["One", "Two", "Three", "Four"] {
+            try store.addInboxItem(title: title)
+        }
+        store.enableTestSuggestions()
+        store.autoSuggestInboxItemsIfNeeded()
+        defer { store.cancelAllInboxSuggestionRequests() }
+        let lifecycle = store.inboxSuggestionLifecycle
+        let waiting = try #require(store.openInboxItems.first { lifecycle.inFlightIDs.contains($0.id) == false })
+        let running = try #require(store.openInboxItems.first { lifecycle.inFlightIDs.contains($0.id) })
+
+        store.retryInboxSuggestion(waiting)
+        #expect(lifecycle.pendingIDs == [waiting.id])
+        try store.toggleInboxItem(running)
+
+        #expect(lifecycle.inFlightIDs.contains(waiting.id))
+        #expect(lifecycle.pendingIDs.isEmpty)
+    }
+
     /// Each request is paid for.
     @Test
     func aRenamedItemAsksForOneSuggestion() async throws {

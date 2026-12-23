@@ -23,13 +23,6 @@ extension TimeTrackerStore {
             return
         }
 
-        guard !inboxSuggestionLifecycle.inFlightIDs.contains(item.id),
-              inboxSuggestionLifecycle.availableSlots > 0
-        else {
-            inboxSuggestionLifecycle.enqueue(itemID: item.id, showsErrors: showsErrors)
-            return
-        }
-
         startInboxSuggestion(
             item,
             candidates: llmInboxSuggestionCandidates(),
@@ -42,12 +35,13 @@ extension TimeTrackerStore {
         candidates: LLMInboxSuggestionCandidates,
         showsErrors: Bool
     ) {
-        guard !inboxSuggestionLifecycle.inFlightIDs.contains(item.id),
-              inboxSuggestionLifecycle.availableSlots > 0
-        else {
+        guard inboxSuggestionLifecycle.inFlightIDs.contains(item.id) == false else { return }
+        guard inboxSuggestionLifecycle.availableSlots > 0 else {
             inboxSuggestionLifecycle.enqueue(itemID: item.id, showsErrors: showsErrors)
             return
         }
+        // Left in the queue, it would be asked about twice.
+        inboxSuggestionLifecycle.removePending(itemID: item.id)
         let request = InboxSuggestionRequest(
             itemID: item.id,
             requestedTitle: item.title,
@@ -118,6 +112,7 @@ extension TimeTrackerStore {
         guard !itemIDs.isEmpty else { return }
         inboxSuggestionLifecycle.removePending(for: itemIDs)
         inboxSuggestionLifecycle.cancelInFlight(for: itemIDs)
+        startPendingInboxSuggestionsIfNeeded()
     }
 
     func cancelInvalidInboxSuggestionRequests() {

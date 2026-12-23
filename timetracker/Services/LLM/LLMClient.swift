@@ -44,7 +44,7 @@ nonisolated enum LLMClient {
         guard let configuration = configuration(endpoint: endpoint, apiKey: trimmedAPIKey, timeout: timeout) else {
             throw LLMClientError.invalidEndpoint
         }
-        return OpenAI(configuration: configuration, session: session)
+        return OpenAI(configuration: configuration, session: session, middlewares: [LLMErrorMiddleware()])
     }
 
     /// Accepts a base URL with or without a trailing `/models` or
@@ -123,6 +123,29 @@ private final class RedirectRefusingDelegate: NSObject, URLSessionTaskDelegate, 
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
         completionHandler(nil)
+    }
+}
+
+/// The client understands a failed answer only in OpenAI's exact form and calls
+/// any other one unreadable. This puts the status and what the server says
+/// about it into that form.
+nonisolated struct LLMErrorMiddleware: OpenAIMiddleware {
+    func intercept(
+        response: URLResponse?,
+        request _: URLRequest,
+        data: Data?
+    ) -> (response: URLResponse?, data: Data?) {
+        guard let status = (response as? HTTPURLResponse)?.statusCode, status >= 300 else {
+            return (response, data)
+        }
+        var body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+        if let list = body as? [Any] { body = list.first }
+        let error = (body as? [String: Any])?["error"]
+        let detail = (error as? [String: Any])?["message"] as? String
+            ?? error as? String
+            ?? HTTPURLResponse.localizedString(forStatusCode: status)
+        let readable = ["error": ["message": "HTTP \(status): \(detail)", "type": "http"]]
+        return (response, try? JSONEncoder().encode(readable))
     }
 }
 

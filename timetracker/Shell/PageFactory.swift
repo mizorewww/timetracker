@@ -1,7 +1,6 @@
-import SwiftUI
 import UIKit
 
-/// Builds each destination's page. Pages still written in SwiftUI are hosted.
+/// Builds each destination's page.
 enum PageFactory {
     static func page(
         for destination: TimeTrackerStore.DesktopDestination,
@@ -48,45 +47,15 @@ enum PageFactory {
         shell: RootLayoutPolicy.Shell
     ) -> UIViewController {
         TaskNavigationController(rootViewController: root, store: context.store, route: route) { taskID in
-            taskDetail(taskID, route: route, returnDestination: destination, context: context, shell: shell)
+            context.store.task(for: taskID).map {
+                TaskDetailViewController(context: context, task: $0, returnDestination: destination, shell: shell)
+            }
         }
-    }
-
-    /// The task detail page, pushed for the task `route` names.
-    private static func taskDetail(
-        _ taskID: UUID,
-        route: TaskNavigationController.Route,
-        returnDestination: TimeTrackerStore.DesktopDestination,
-        context: SceneContext,
-        shell: RootLayoutPolicy.Shell
-    ) -> UIViewController {
-        let store = context.store
-        return host(TaskDetailView(
-            store: store,
-            taskID: taskID,
-            returnDestination: returnDestination,
-            dismissDetail: {
-                guard store[keyPath: route]?.taskID == taskID else { return }
-                store[keyPath: route] = nil
-            },
-            replaceDetail: { store[keyPath: route] = store.prepareTaskDetailRoute($0) }
-        ), context: context, shell: shell)
     }
 
     private static func navigation(_ root: UIViewController, shell: RootLayoutPolicy.Shell) -> UIViewController {
         let navigation = UINavigationController(rootViewController: root)
         navigation.navigationBar.prefersLargeTitles = shell == .compact
         return navigation
-    }
-
-    private static func host(
-        _ page: some View,
-        context: SceneContext,
-        shell: RootLayoutPolicy.Shell
-    ) -> UIViewController {
-        UIHostingController(rootView: page
-            .environment(context.presentationRouter)
-            .environment(context.feedbackRouter)
-            .environment(\.layoutShell, shell))
     }
 }

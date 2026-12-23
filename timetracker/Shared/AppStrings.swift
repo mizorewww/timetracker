@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 
 nonisolated enum AppStrings {
     static let appName = localized("app.name")
@@ -33,11 +32,5 @@ nonisolated enum AppStrings {
 
     nonisolated static func localized(_ key: String) -> String {
         NSLocalizedString(key, comment: "")
-    }
-}
-
-extension LocalizedStringKey {
-    static func app(_ key: String) -> LocalizedStringKey {
-        LocalizedStringKey(key)
     }
 }

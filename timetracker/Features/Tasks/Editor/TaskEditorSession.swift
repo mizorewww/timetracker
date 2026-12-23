@@ -10,7 +10,6 @@ final class TaskEditorSession {
     private(set) var sessionBaseline: TaskEditorDraft
     private(set) var parentCandidates: [TaskNode]
     var pendingReloadDraft: TaskEditorDraft?
-    var isDiscardConfirmationPresented = false
 
     init(store: TimeTrackerStore, initialDraft: TaskEditorDraft) {
         self.store = store
@@ -19,8 +18,8 @@ final class TaskEditorSession {
         parentCandidates = Self.parentCandidates(for: initialDraft, store: store)
     }
 
-    var validation: TaskEditorValidation {
-        TaskEditorValidation(title: draft.title)
+    var titleError: MissingNameError? {
+        UserText.singleLine(draft.title).isEmpty ? .task : nil
     }
 
     var hasUnsavedChanges: Bool {
@@ -28,7 +27,17 @@ final class TaskEditorSession {
     }
 
     var isPersistenceValid: Bool {
-        guard validation.isValid, (try? TaskProgressDraftPersistencePolicy.prepare(
+        isValid(checklistItems: draft.checklistItems)
+    }
+
+    /// Whether the draft can be saved once editing ends, which takes new
+    /// checklist items without a title away.
+    var isPersistenceValidAfterEditing: Bool {
+        isValid(checklistItems: draft.checklistItems.filter { $0.existingID != nil || $0.isBlank == false })
+    }
+
+    private func isValid(checklistItems: [ChecklistEditorDraft]) -> Bool {
+        guard titleError == nil, (try? TaskProgressDraftPersistencePolicy.prepare(
             quantityGoal: draft.quantityGoal,
             dailyRecurrence: draft.dailyRecurrence,
             confirmsQuantityProgressReset: draft.confirmsQuantityProgressReset
@@ -60,33 +69,7 @@ final class TaskEditorSession {
                 return false
             }
         }
-        return (try? ChecklistDraftPersistencePolicy.prepare(
-            draft.checklistItems
-        )) != nil
-    }
-
-    func requestCancel(whenClean: () -> Void) {
-        if hasUnsavedChanges {
-            isDiscardConfirmationPresented = true
-        } else {
-            whenClean()
-        }
-    }
-
-    /// Saves the draft; returns the failure message for the caller to present.
-    func save(
-        using saveDraft: (TaskEditorDraft) -> TaskDraftSaveResult,
-        onSaved: (UUID) -> Void
-    ) -> String? {
-        switch saveDraft(draft) {
-        case let .saved(taskID):
-            onSaved(taskID)
-        case .stale:
-            prepareLatestDraft()
-        case let .failed(message):
-            return message
-        }
-        return nil
+        return (try? ChecklistDraftPersistencePolicy.prepare(checklistItems)) != nil
     }
 
     func acceptLatestDraft(for taskID: UUID) {
@@ -94,10 +77,13 @@ final class TaskEditorSession {
         replace(with: store.editorDraft(for: task))
     }
 
+    /// Takes over a change made elsewhere. While a field is being edited its
+    /// text stays, so only new checklist symbols are merged in.
     func synchronizeWithStoreIfClean(
         taskID: UUID,
         sourceBaseline: TaskEditorDraftBaseline?,
-        parentCandidateIDs: [UUID]
+        parentCandidateIDs: [UUID],
+        isEditing: Bool = false
     ) {
         if sourceBaseline != sessionBaseline.baseline,
            let task = store.task(for: taskID)
@@ -110,7 +96,7 @@ final class TaskEditorSession {
                 return
             }
         }
-        guard hasUnsavedChanges == false else { return }
+        guard hasUnsavedChanges == false, isEditing == false else { return }
         guard sourceBaseline != sessionBaseline.baseline else {
             guard parentCandidateIDs != parentCandidates.map(\.id) else {
                 return
@@ -222,20 +208,15 @@ final class TaskEditorSession {
             newBaseline.quantityEntryRevision
     }
 
-    /// Surfaces the Keep/Reload alert for a draft that autosave could not commit
-    /// because the persisted task moved on.
-    func presentStaleDraftReload() {
-        prepareLatestDraft()
-    }
-
     func reloadLatestDraft() {
         guard let latestDraft = pendingReloadDraft else { return }
         replace(with: latestDraft)
     }
 
-    /// A task that no longer exists has no latest draft to offer; its detail
-    /// closes when the route becomes invalid.
-    private func prepareLatestDraft() {
+    /// Loads what replaces a draft that autosave could not commit because the
+    /// stored task moved on. A task that no longer exists has no latest draft
+    /// to offer; its detail closes when the route becomes invalid.
+    func prepareLatestDraft() {
         guard let taskID = draft.taskID,
               let latestTask = store.task(for: taskID)
         else {

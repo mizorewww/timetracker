@@ -1,4 +1,3 @@
-import SwiftUI
 import UIKit
 
 /// Builds the controller for each presentation the router can hold.
@@ -10,6 +9,10 @@ enum SheetFactory {
         // close their active search.
         let close = { router.dismiss(presentationID: presentation.id) }
         return switch presentation.content {
+        case let .taskEditor(draft, returnDestination):
+            sheet(TaskEditorViewController(context: context, draft: draft, returnDestination: returnDestination))
+        case let .quantityEntryEditor(progress, entry):
+            sheet(TaskQuantityEntryViewController(context: context, progress: progress, entry: entry))
         case let .taskCategoryEditor(draft):
             SheetNavigationController(
                 rootViewController: TaskCategoryEditorViewController(context: context, draft: draft)
@@ -55,8 +58,6 @@ enum SheetFactory {
             sheet(AITaskPlanViewController(context: context, model: AITaskPlanGenerationModel(store: store)) {
                 router.replace(presentationID: presentation.id, with: .settings)
             })
-        default:
-            hostedSheet(for: presentation, context: context)
         }
     }
 
@@ -88,49 +89,5 @@ enum SheetFactory {
         presenter.start()
         sheet.nestedPresenter = presenter
         return sheet
-    }
-
-    private static func hostedSheet(
-        for presentation: AppPresentation,
-        context: SceneContext
-    ) -> any RoutedSheet {
-        let content = HostedSheetContent(
-            store: context.store,
-            presentation: presentation
-        )
-        return HostedSheetController(rootView: AnyView(content
-                .environment(context.presentationRouter)
-                .environment(context.feedbackRouter)))
-    }
-}
-
-/// A sheet still written in SwiftUI.
-private final class HostedSheetController: UIHostingController<AnyView>, RoutedSheet {
-    var onDismissed: (() -> Void)?
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        if isBeingDismissed { onDismissed?() }
-    }
-}
-
-/// The contents of sheets still written in SwiftUI.
-private struct HostedSheetContent: View {
-    let store: TimeTrackerStore
-    let presentation: AppPresentation
-
-    var body: some View {
-        switch presentation.content {
-        case let .taskEditor(draft, returnDestination):
-            TaskEditorSheet(
-                store: store,
-                initialDraft: draft,
-                returnDestination: returnDestination
-            )
-        case .taskCategoryEditor, .taskCategoryOrdering, .startTaskPicker, .singleTaskPicker,
-             .singleTaskCategoryPicker, .manualTime, .segmentEditor, .quickStartEditor, .settings,
-             .llmConfiguration, .llmPrompt, .aiTaskPlanGenerator:
-            EmptyView() // Built in UIKit above.
-        }
     }
 }

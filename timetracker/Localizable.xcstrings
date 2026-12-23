@@ -2899,52 +2899,6 @@
         }
       }
     },
-    "analytics.chart.day": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Day"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日期"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日期"
-          }
-        }
-      }
-    },
-    "analytics.chart.metric": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Metric"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指标"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指標"
-          }
-        }
-      }
-    },
     "analytics.controls.title": {
       "extractionState": "manual",
       "localizations": {
@@ -7246,29 +7200,6 @@
         }
       }
     },
-    "common.choose": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選擇"
-          }
-        }
-      }
-    },
     "common.custom": {
       "extractionState": "manual",
       "localizations": {
@@ -7472,29 +7403,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "重置"
-          }
-        }
-      }
-    },
-    "common.save": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "儲存"
           }
         }
       }
@@ -7817,29 +7725,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "清單完成狀態"
-          }
-        }
-      }
-    },
-    "editor.checklist.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Break this task into checklist items to track progress and estimate remaining time."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把任务拆成清单项后，App 可以跟踪进度并估算剩余时间。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把任務拆成清單項後，App 可以追蹤進度並估算剩餘時間。"
           }
         }
       }
@@ -8208,29 +8093,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "截止日"
-          }
-        }
-      }
-    },
-    "editor.task.editTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit Task"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编辑任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "編輯任務"
           }
         }
       }
@@ -19528,29 +19390,6 @@
         }
       }
     },
-    "status.archived": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archived"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已归档"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已封存"
-          }
-        }
-      }
-    },
     "status.running": {
       "extractionState": "manual",
       "localizations": {
@@ -20862,29 +20701,6 @@
         }
       }
     },
-    "task.detail.childrenFootnote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Included in rollup"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已计入汇总"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已計入彙總"
-          }
-        }
-      }
-    },
     "task.detail.direct": {
       "extractionState": "manual",
       "localizations": {
@@ -20908,29 +20724,6 @@
         }
       }
     },
-    "task.detail.directFootnote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Direct records only"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅直接记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "僅直接記錄"
-          }
-        }
-      }
-    },
     "task.detail.directTime": {
       "extractionState": "manual",
       "localizations": {
@@ -20950,75 +20743,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "直接時間"
-          }
-        }
-      }
-    },
-    "task.detail.editor": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Task Info"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任务信息"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任務資訊"
-          }
-        }
-      }
-    },
-    "task.detail.editor.expand": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编辑"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "編輯"
-          }
-        }
-      }
-    },
-    "task.detail.emptyAnalysis": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No time has been recorded for this task or its subtasks yet."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这个任务及其子任务还没有时间记录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這個任務及其子任務還沒有時間記錄。"
           }
         }
       }
@@ -21276,29 +21000,6 @@
         }
       }
     },
-    "task.detail.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Task Detail"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任务详情"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任務詳情"
-          }
-        }
-      }
-    },
     "task.editor.stale.keepEditing": {
       "extractionState": "manual",
       "localizations": {
@@ -21410,29 +21111,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此任務已在其他位置發生變更。請查看最新版本後重試。"
-          }
-        }
-      }
-    },
-    "task.empty.selectTask": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select a task"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择一个任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選擇一個任務"
           }
         }
       }
@@ -22886,29 +22564,6 @@
         }
       }
     },
-    "task.recurrence.editor.frequency": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frequency"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "频率"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "頻率"
-          }
-        }
-      }
-    },
     "task.recurrence.editor.generatedFooter": {
       "extractionState": "manual",
       "localizations": {
@@ -23526,52 +23181,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "子任務"
-          }
-        }
-      }
-    },
-    "task.tree.collapse": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collapse task"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收起任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收起任務"
-          }
-        }
-      }
-    },
-    "task.tree.expand": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Expand task"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "展开任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "展開任務"
           }
         }
       }

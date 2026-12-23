@@ -55,9 +55,36 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         apply(makeSections())
     }
 
-    func scrollToRow(_ id: String, at position: UICollectionView.ScrollPosition = .centeredVertically) {
+    func scrollToRow(
+        _ id: String,
+        at position: UICollectionView.ScrollPosition = .centeredVertically,
+        animated: Bool = true
+    ) {
         guard let indexPath = dataSource.indexPath(for: id) else { return }
-        collectionView.scrollToItem(at: indexPath, at: position, animated: view.window != nil)
+        collectionView.scrollToItem(at: indexPath, at: position, animated: animated && view.window != nil)
+    }
+
+    /// Puts the caret into the text of a row that may just have been added.
+    func beginEditing(row id: String) {
+        reload()
+        updatePropertiesIfNeeded()
+        if cell(forRow: id) == nil {
+            scrollToRow(id, animated: false)
+            collectionView.layoutIfNeeded()
+        }
+        let cell = cell(forRow: id)
+        if let item = cell?.firstDescendant(ChecklistRowView.self) {
+            item.beginEditing()
+        } else if let text = cell?.firstDescendant(FormTextView.self) {
+            text.becomeFirstResponder()
+        } else {
+            cell?.firstDescendant(FormTextField.self)?.becomeFirstResponder()
+        }
+    }
+
+    /// Whether the caret is in one of the rows.
+    var isEditingText: Bool {
+        collectionView.containsFirstResponder
     }
 
     func cell(forRow id: String) -> UICollectionViewCell? {
@@ -160,7 +187,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             )
         }
         source.reorderingHandlers.canReorderItem = { [weak self] id in
-            self?.section(ofRow: id)?.onReorder != nil
+            guard let self else { return false }
+            return rows[id]?.isReorderable == true && section(ofRow: id)?.onReorder != nil
         }
         source.reorderingHandlers.didReorder = { [weak self] transaction in
             for change in transaction.sectionTransactions where change.difference.isEmpty == false {

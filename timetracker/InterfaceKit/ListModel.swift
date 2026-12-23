@@ -4,7 +4,7 @@ import UIKit
 /// actions and VoiceOver, so they cannot drift apart.
 struct RowAction {
     let title: String
-    /// A shorter title for the narrow swipe button.
+    /// A shorter title where space is tight, such as on a swipe button.
     var swipeTitle: String?
     var symbol: String?
     var isDestructive = false
@@ -54,6 +54,8 @@ struct ListRow {
     var indentationLevel = 0
     /// Selected rows are highlighted, as in a sidebar.
     var isSelected = false
+    /// Whether the row can be dragged in a section with `onReorder`.
+    var isReorderable = true
     /// Dims the row and takes it out of reach while its content belongs to
     /// something no longer selected. The next content replaces it in place.
     var isStale = false

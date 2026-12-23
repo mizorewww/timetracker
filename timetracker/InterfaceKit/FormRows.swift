@@ -112,12 +112,14 @@ extension ListRow {
         options: [(value: Value, title: String)],
         selection: Value,
         isEnabled: Bool = true,
+        isOptionEnabled: @escaping (Value) -> Bool = { _ in true },
+        optionSubtitle: @escaping (Value) -> String? = { _ in nil },
         identifier: String? = nil,
         onChange: @escaping (Value) -> Void
     ) -> ListRow {
         control(id: id, title: title, make: {
             var configuration = UIButton.Configuration.plain()
-            configuration.contentInsets = .init(top: 6, leading: 8, bottom: 6, trailing: 0)
+            configuration.contentInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
             let button = UIButton(configuration: configuration)
             button.showsMenuAsPrimaryAction = true
             button.changesSelectionAsPrimaryAction = true
@@ -128,9 +130,12 @@ extension ListRow {
             button.accessibilityValue = options.first { $0.value == selection }?.title
             button.accessibilityIdentifier = identifier
             button.menu = UIMenu(options: .singleSelection, children: options.map { option in
-                UIAction(title: option.title, state: option.value == selection ? .on : .off) { _ in
-                    onChange(option.value)
-                }
+                UIAction(
+                    title: option.title,
+                    subtitle: optionSubtitle(option.value),
+                    attributes: isOptionEnabled(option.value) ? [] : .disabled,
+                    state: option.value == selection ? .on : .off
+                ) { _ in onChange(option.value) }
             })
         })
     }
@@ -220,6 +225,69 @@ extension ListRow {
             })
         }
         return control(id: id, title: title, fillsRow: true, make: { FormTextField() }, update: update)
+    }
+
+    /// A positive whole number. An empty field reports 0.
+    static func numberField(
+        id: String,
+        title: String,
+        value: Int,
+        identifier: String? = nil,
+        onChange: @escaping (Int) -> Void,
+        onEndEditing: (() -> Void)? = nil
+    ) -> ListRow {
+        textField(
+            id: id,
+            title: title,
+            text: value == 0 ? "" : "\(value)",
+            placeholder: "0",
+            identifier: identifier,
+            configure: { field in
+                field.keyboardType = .numberPad
+                field.textAlignment = .right
+                field.clearButtonMode = .never
+                if field.inputAccessoryView == nil { field.inputAccessoryView = doneBar(for: field) }
+            },
+            onChange: { text in
+                onChange(text.compactMap(\.wholeNumberValue).prefix(9).reduce(0) { $0 * 10 + $1 })
+            },
+            onEndEditing: onEndEditing
+        )
+    }
+
+    /// The number pad has no key that closes it.
+    private static func doneBar(for field: UITextField) -> UIView {
+        let bar = UIToolbar()
+        bar.items = [.flexibleSpace(), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in
+            field?.resignFirstResponder()
+        })]
+        bar.sizeToFit()
+        return bar
+    }
+
+    /// A few choices side by side.
+    static func segments<Value: Equatable>(
+        id: String,
+        title: String,
+        options: [(value: Value, title: String)],
+        selection: Value,
+        identifier: String? = nil,
+        onChange: @escaping (Value) -> Void
+    ) -> ListRow {
+        ListRow(id: id, configuration: { _ in
+            ViewConfiguration<UISegmentedControl>(minimumHeight: Theme.minimumTarget, make: {
+                UISegmentedControl(items: options.map(\.title))
+            }, update: { control in
+                control.accessibilityLabel = title
+                control.accessibilityIdentifier = identifier
+                control.selectedSegmentIndex = options.firstIndex { $0.value == selection } ?? 0
+                control.onlyAction(for: .valueChanged) { [weak control] in
+                    guard let control else { return }
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    onChange(options[control.selectedSegmentIndex].value)
+                }
+            })
+        })
     }
 
     static func textView(
@@ -319,7 +387,10 @@ final class TitledControlView<Control: UIView>: UIStackView {
         addArrangedSubview(labels)
         addArrangedSubview(control)
         control.setContentHuggingPriority(fillsRow ? .fittingSizeLevel : .required, for: .horizontal)
-        control.setContentCompressionResistancePriority(fillsRow ? .defaultLow : .required, for: .horizontal)
+        // The title of a pop-up button wraps, other controls have one width.
+        control.setContentCompressionResistancePriority(
+            fillsRow || control is UIButton ? .defaultLow : .required, for: .horizontal
+        )
         spacing = 12
         updateAxis()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.updateAxis() }
@@ -423,10 +494,12 @@ final class FormTextView: UITextView, UITextViewDelegate {
     private var echo = TypingEcho()
     var onChange: ((String) -> Void)?
     var onEndEditing: (() -> Void)?
-    /// Return ends editing instead of starting a new line.
+    /// Return ends editing, or runs `onReturn`, instead of starting a new line.
     var isSingleParagraph = false {
         didSet { returnKeyType = isSingleParagraph ? .done : .default }
     }
+
+    var onReturn: (() -> Void)?
 
     init() {
         super.init(frame: .zero, textContainer: nil)
@@ -462,7 +535,7 @@ final class FormTextView: UITextView, UITextViewDelegate {
     func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText: String) -> Bool {
         guard isSingleParagraph, replacementText.contains(where: \.isNewline) else { return true }
         if replacementText == "\n" {
-            resignFirstResponder()
+            if let onReturn { onReturn() } else { resignFirstResponder() }
         } else if let start = position(from: beginningOfDocument, offset: range.location),
                   let end = position(from: start, offset: range.length),
                   let target = textRange(from: start, to: end)

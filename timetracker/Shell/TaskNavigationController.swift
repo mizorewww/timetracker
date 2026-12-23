@@ -7,7 +7,7 @@ final class TaskNavigationController: UINavigationController, UINavigationContro
 
     private let store: TimeTrackerStore
     private let route: Route
-    private let makeDetail: (UUID) -> UIViewController
+    private let makeDetail: (UUID) -> UIViewController?
     private var shown: (taskID: UUID, controller: UIViewController)?
     private var isOnScreen = false
 
@@ -15,7 +15,7 @@ final class TaskNavigationController: UINavigationController, UINavigationContro
         rootViewController: UIViewController,
         store: TimeTrackerStore,
         route: Route,
-        makeDetail: @escaping (UUID) -> UIViewController
+        makeDetail: @escaping (UUID) -> UIViewController?
     ) {
         self.store = store
         self.route = route
@@ -49,7 +49,7 @@ final class TaskNavigationController: UINavigationController, UINavigationContro
         let taskID = store[keyPath: route]?.taskID
         guard taskID != shown?.taskID else { return }
         let wasShowingDetail = shown != nil
-        shown = taskID.map { ($0, makeDetail($0)) }
+        shown = taskID.flatMap { id in makeDetail(id).map { (id, $0) } }
         // Moving between two details swaps them in place.
         let animated = isOnScreen && (wasShowingDetail && shown != nil) == false
         setViewControllers([viewControllers[0]] + [shown?.controller].compactMap(\.self), animated: animated)

@@ -59,7 +59,11 @@ final class PageClock {
 
     private func schedule() {
         deadline?.cancel()
-        guard let next = LiveClockDeadline.next(after: now, isLive: isLive) else { return }
+        let next = isLive
+            // The next whole minute.
+            ? Date(timeIntervalSinceReferenceDate: ((now.timeIntervalSinceReferenceDate / 60).rounded(.down) + 1) * 60)
+            : Calendar.current.dateInterval(of: .day, for: now)?.end
+        guard let next else { return }
         deadline = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
             guard Task.isCancelled == false else { return }

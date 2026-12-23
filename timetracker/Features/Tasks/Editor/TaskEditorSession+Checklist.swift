@@ -1,11 +1,29 @@
 import Foundation
 
 extension TaskEditorSession {
-    var orderedChecklistIndices: [Int] {
-        ChecklistOrderingService.completionGrouped(
-            Array(draft.checklistItems.indices),
-            isCompleted: { draft.checklistItems[$0].isCompleted }
-        )
+    /// Open items above the completed ones.
+    var orderedChecklistItems: [ChecklistEditorDraft] {
+        Self.openFirst(draft.checklistItems)
+    }
+
+    private static func openFirst(_ items: [ChecklistEditorDraft]) -> [ChecklistEditorDraft] {
+        items.filter { $0.isCompleted == false } + items.filter(\.isCompleted)
+    }
+
+    func updateChecklistItem(id: UUID, _ change: (inout ChecklistEditorDraft) -> Void) {
+        guard let index = draft.checklistItems.firstIndex(where: { $0.id == id }) else { return }
+        change(&draft.checklistItems[index])
+    }
+
+    /// An item left without a title gets its saved one back, or goes away when
+    /// it was never saved.
+    func finishEditingChecklistItem(id: UUID) {
+        guard draft.checklistItems.first(where: { $0.id == id })?.isBlank == true else { return }
+        if let saved = sessionBaseline.checklistItems.first(where: { $0.id == id }), saved.isBlank == false {
+            updateChecklistItem(id: id) { $0.title = saved.title }
+        } else {
+            deleteChecklistItem(id: id)
+        }
     }
 
     func toggleChecklistItem(id: UUID) {
@@ -34,30 +52,13 @@ extension TaskEditorSession {
         }
     }
 
-    func moveChecklistItems(
-        fromOffsets sourceOffsets: IndexSet,
-        toOffset destination: Int
-    ) {
-        let orderedDrafts = orderedChecklistIndices.map {
-            draft.checklistItems[$0]
-        }
-        let elements = orderedDrafts.map {
-            ChecklistOrderingElement(id: $0.id, isCompleted: $0.isCompleted)
-        }
-        guard let reorderedIDs = ChecklistOrderingService.reorderedIDs(
-            elements: elements,
-            sourceOffsets: sourceOffsets,
-            destination: destination
-        ) else {
-            return
-        }
-
-        let draftByID = draft.checklistItems.reduce(
-            into: [UUID: ChecklistEditorDraft]()
-        ) { result, item in
-            result[item.id] = item
-        }
-        draft.checklistItems = reorderedIDs.compactMap { draftByID[$0] }
+    /// Takes over a dragged order. Completed items stay below the open ones
+    /// wherever they were dropped.
+    func reorderChecklistItems(_ ids: [UUID]) {
+        let reordered = ids.compactMap { id in draft.checklistItems.first { $0.id == id } }
+        // An item that arrived during the drag must not get lost.
+        guard reordered.count == draft.checklistItems.count else { return }
+        draft.checklistItems = Self.openFirst(reordered)
     }
 
     func deleteChecklistItem(id: UUID) {
@@ -70,23 +71,20 @@ extension TaskEditorSession {
         preCompletionChecklistIndices.removeValue(forKey: id)
     }
 
-    func addChecklistItem(afterVisualIndex visualIndex: Int? = nil) -> UUID {
+    /// Adds an item below the given one, or as the last open item.
+    func addChecklistItem(after id: UUID? = nil) -> UUID {
         let newItem = ChecklistEditorDraft()
-        var orderedDrafts = orderedChecklistIndices.map {
-            draft.checklistItems[$0]
-        }
-        if let visualIndex,
-           orderedDrafts.indices.contains(visualIndex),
-           orderedDrafts[visualIndex].isCompleted == false
-        {
-            orderedDrafts.insert(newItem, at: visualIndex + 1)
-        } else {
-            let insertionIndex = orderedDrafts.firstIndex {
-                $0.isCompleted
-            } ?? orderedDrafts.count
-            orderedDrafts.insert(newItem, at: insertionIndex)
-        }
-        draft.checklistItems = orderedDrafts
+        var items = orderedChecklistItems
+        let openCount = items.firstIndex(where: \.isCompleted) ?? items.count
+        let index = items.firstIndex { $0.id == id }.map { $0 + 1 } ?? openCount
+        items.insert(newItem, at: min(index, openCount))
+        draft.checklistItems = items
         return newItem.id
+    }
+}
+
+extension ChecklistEditorDraft {
+    nonisolated var isBlank: Bool {
+        UserText.singleLine(title).isEmpty
     }
 }

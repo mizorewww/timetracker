@@ -95,7 +95,6 @@ nonisolated extension SwiftDataTaskRepository {
             observed: target.observedUpdatedDates
         )
         let node = target.node
-        node.statusRaw = LegacyTaskStatusRaw.archived
         node.archivedAt = node.archivedAt ?? mutationDate
         node.markMutated(at: mutationDate, deviceID: deviceID)
         try context.saveAfterMutationStep()
@@ -114,9 +113,6 @@ nonisolated extension SwiftDataTaskRepository {
         )
         let node = target.node
         node.archivedAt = nil
-        if node.statusRaw == LegacyTaskStatusRaw.archived {
-            node.statusRaw = LegacyTaskStatusRaw.active
-        }
         node.markMutated(at: mutationDate, deviceID: deviceID)
         try context.saveAfterMutationStep()
     }

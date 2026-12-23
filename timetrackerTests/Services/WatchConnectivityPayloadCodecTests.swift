@@ -19,8 +19,7 @@ struct WatchConnectivityPayloadCodecTests {
             commandID: UUID(),
             status: .missingTask,
             completedAt: now,
-            relatedID: UUID(),
-            failureCode: "missing"
+            relatedID: UUID()
         )
 
         #expect(WatchConnectivityPayloadCodec.decodeCommand(
@@ -61,43 +60,5 @@ struct WatchConnectivityPayloadCodecTests {
         #expect(WatchConnectivityPayloadCodec.decodeState(
             from: WatchConnectivityPayloadCodec.encode(state: state)
         ) == state)
-    }
-
-    @Test
-    func decoderRejectsInvalidCommandsAndOversizedSnapshots() {
-        let invalidCommand = WatchTimerCommand(
-            id: UUID(),
-            type: .startTask,
-            taskID: nil,
-            segmentID: nil,
-            issuedAt: now,
-            deviceID: "watch"
-        )
-        let recentTasks = [
-            WatchRecentTaskSnapshot(
-                taskID: UUID(),
-                title: String(
-                    repeating: "a",
-                    count: SystemSurfaceLimits.maximumEncodedBytes
-                ),
-                path: "",
-                colorHex: nil,
-                iconName: nil
-            ),
-        ]
-        let oversized = WatchStateSnapshot(
-            generatedAt: now,
-            todayGrossSeconds: 0,
-            todayWallSeconds: 0,
-            activeTimers: [],
-            recentTasks: recentTasks
-        )
-
-        #expect(WatchConnectivityPayloadCodec.decodeCommand(
-            from: WatchConnectivityPayloadCodec.encode(command: invalidCommand)
-        ) == nil)
-        #expect(WatchConnectivityPayloadCodec.decodeState(
-            from: WatchConnectivityPayloadCodec.encode(state: oversized)
-        ) == nil)
     }
 }

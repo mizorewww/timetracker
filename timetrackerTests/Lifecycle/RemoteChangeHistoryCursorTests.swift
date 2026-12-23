@@ -14,13 +14,13 @@ struct RemoteChangeHistoryCursorTests {
         let writerContext = ModelContext(container)
         writerContext.insert(CountdownEvent(title: "Launch", date: Date(), deviceID: "remote"))
         try writerContext.save()
-        #expect(cursor.scopesSinceLastCatchUp(in: readerContext) == [.countdown])
+        #expect(cursor.refreshPlanSinceLastCatchUp(in: readerContext).scopes == [.countdown])
 
-        #expect(cursor.scopesSinceLastCatchUp(in: readerContext).isEmpty)
+        #expect(cursor.refreshPlanSinceLastCatchUp(in: readerContext).scopes.isEmpty)
 
         writerContext.insert(SyncedPreference(key: "Example", valueJSON: "1", deviceID: "remote"))
         try writerContext.save()
-        #expect(cursor.scopesSinceLastCatchUp(in: readerContext) == [.preferences])
+        #expect(cursor.refreshPlanSinceLastCatchUp(in: readerContext).scopes == [.preferences])
     }
 
     @Test
@@ -33,13 +33,13 @@ struct RemoteChangeHistoryCursorTests {
         try localContext.performAtomicMutation(author: .localMutation) {
             localContext.insert(CountdownEvent(title: "Local", date: Date(), deviceID: "local"))
         }
-        #expect(cursor.scopesSinceLastCatchUp(in: readerContext).isEmpty)
+        #expect(cursor.refreshPlanSinceLastCatchUp(in: readerContext).scopes.isEmpty)
 
         let otherProcessContext = ModelContext(container)
         otherProcessContext.author = "me.mezorewww.timetracker.local-mutation.v1.other-process"
         otherProcessContext.insert(SyncedPreference(key: "Example", valueJSON: "1", deviceID: "widget"))
         try otherProcessContext.save()
-        #expect(cursor.scopesSinceLastCatchUp(in: readerContext) == [.preferences])
+        #expect(cursor.refreshPlanSinceLastCatchUp(in: readerContext).scopes == [.preferences])
     }
 
     @Test
@@ -78,7 +78,6 @@ struct RemoteChangeHistoryCursorTests {
         )
         return try ModelContainer(
             for: schema,
-            migrationPlan: TimeTrackerMigrationPlan.self,
             configurations: [configuration]
         )
     }

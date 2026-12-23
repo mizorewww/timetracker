@@ -203,31 +203,3 @@ extension TaskHierarchyPicker {
         }
     }
 }
-
-extension TaskHierarchyPickerMode {
-    func selectionEligibleTaskIDs(
-        in store: TimeTrackerStore
-    ) -> Set<UUID> {
-        switch self {
-        case .timer:
-            store.trackableTaskIDs
-        case let .singleSelection(_, context):
-            context.selectionEligibleTaskIDs(in: store)
-        case let .multipleSelection(_, context, _):
-            context.selectionEligibleTaskIDs(in: store)
-        }
-    }
-}
-
-private extension TaskHierarchyPickerSelectionContext {
-    func selectionEligibleTaskIDs(in store: TimeTrackerStore) -> Set<UUID> {
-        switch self {
-        case .pomodoro:
-            store.trackableTaskIDs
-        case .todayHeatmap:
-            store.todayHeatmapSelectableTaskIDs
-        case .inboxChildTaskParent, .inboxChecklistTarget:
-            store.parentEligibleTaskIDs
-        }
-    }
-}

@@ -2,52 +2,24 @@ import Foundation
 import SwiftData
 
 extension TimeTrackerStore {
+    /// Finishes every focus phase whose deadline has passed. Runs from
+    /// lifecycle and timer paths with no initiating view, so a failure is
+    /// logged and retried on the next reconciliation.
     @discardableResult
-    func cancelActivePomodoro(
-        phase: PomodoroPhaseToken
-    ) throws -> Bool {
-        try performStoreScopedPomodoroPhaseMutation { coordinator in
-            try coordinator.cancel(phase: phase)
-        }
-    }
-
-    /// Reconciles every expired focus phase from canonical store state.
-    /// Break completion remains a user action so returning from suspension
-    /// never backdates a new focus segment. Runs from lifecycle and timer
-    /// paths with no initiating view, so a failure is logged and retried on
-    /// the next reconciliation.
-    @discardableResult
-    func reconcileActivePomodoro(now: Date = Date()) -> Bool {
+    func reconcileActivePomodoro() -> Bool {
         do {
-            return try reconcileActivePomodoroThrowing(now: now)
+            let events = try StoreScopedPomodoroCommandCoordinator(session: requireMutationSession())
+                .completeExpiredFocuses().events
+            guard events.isEmpty == false else {
+                try convergeLiveTimerReadModels()
+                return false
+            }
+            finishStoreScopedMutation(events: events)
+            return true
         } catch {
             logUnpresentedFailure("Pomodoro reconciliation", error)
             return false
         }
-    }
-
-    private func reconcileActivePomodoroThrowing(now: Date) throws -> Bool {
-        try performStoreCommand(
-            command: { session in
-                try StoreScopedPomodoroCommandCoordinator(
-                    session: session
-                ).reconcileExpiredFocuses(observedAt: now)
-            },
-            finish: { outcome in
-                if outcome.didMutate {
-                    finishStoreScopedPomodoroMutation(
-                        events: outcome.events,
-                        referencedTaskIDs: outcome.referencedTaskIDs
-                    )
-                } else {
-                    // No expired focus needed fixing: converge only the live
-                    // timer read models instead of running the full refresh
-                    // pipeline, which invalidates analytics caches and
-                    // re-projects rollups on every Pomodoro page appear.
-                    try convergeLiveTimerReadModels()
-                }
-            }
-        ).didMutate
     }
 
     /// Lightweight convergence for page-appear paths: re-fetches pomodoro
@@ -109,7 +81,7 @@ extension TimeTrackerStore {
                 return
             }
             guard !Task.isCancelled else { return }
-            self?.reconcileActivePomodoro(now: Date())
+            self?.reconcileActivePomodoro()
         }
     }
 
@@ -119,34 +91,5 @@ extension TimeTrackerStore {
                 run.endedAt == nil &&
                 (run.state == .focusing || run.state == .interrupted)
         }
-    }
-
-    private func performStoreScopedPomodoroPhaseMutation(
-        _ mutation: (
-            StoreScopedPomodoroCommandCoordinator
-        ) throws -> StoreScopedPomodoroPhaseMutationOutcome
-    ) throws -> Bool {
-        try performStoreCommand(
-            command: { session in
-                try mutation(
-                    StoreScopedPomodoroCommandCoordinator(
-                        session: session
-                    )
-                )
-            },
-            finishResult: { outcome in
-                switch outcome {
-                case let .mutated(snapshot):
-                    finishStoreScopedPomodoroMutation(
-                        events: snapshot.events,
-                        referencedTaskIDs: snapshot.referencedTaskIDs
-                    )
-                    return true
-                case .rejected:
-                    refreshStoreScopedTimerReadModels()
-                    return false
-                }
-            }
-        )
     }
 }

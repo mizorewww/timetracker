@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-extension SwiftDataTimeTrackingRepository {
+nonisolated extension SwiftDataTimeTrackingRepository {
     @discardableResult
     func startTask(taskID: UUID, source: TimeSessionSource) throws -> TimeSegment {
         let now = nowProvider()

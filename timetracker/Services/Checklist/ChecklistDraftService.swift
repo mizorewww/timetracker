@@ -133,143 +133,43 @@ nonisolated struct PreparedChecklistDraft {
     let colorHex: String
 }
 
-@MainActor
-struct ChecklistDraftService {
+nonisolated struct ChecklistDraftService {
+    /// Makes the checklist of a task match the editor: its order becomes the
+    /// saved order, and items missing from the drafts are deleted.
     func save(
         drafts: [ChecklistEditorDraft],
         taskID: UUID,
         context: ModelContext,
-        deviceID: String = DeviceIdentity.current
+        deviceID: String
     ) throws {
         let preparedDrafts = try ChecklistDraftPersistencePolicy.prepare(drafts)
-        try context.performAtomicMutation {
-            let targetTaskID = taskID
-            let existing = try context.fetch(
-                FetchDescriptor<ChecklistItem>(
-                    predicate: #Predicate { $0.taskID == targetTaskID },
-                    sortBy: [SortDescriptor(\.sortOrder), SortDescriptor(\.createdAt)]
-                )
-            )
-            let existingByID = existing.latestByID()
-            let existingIDs = Set(existing.map(\.id))
-            let requestedItemIDs = Array(existingIDs)
-            let visuals = try context.fetch(
-                FetchDescriptor<ChecklistItemVisual>(
-                    predicate: #Predicate { requestedItemIDs.contains($0.checklistItemID) }
-                )
-            )
-            let visualByItemID = visuals.deduplicatedByID()
-                .logicalWinnersByChecklistItemID()
-            var keptIDs = Set<UUID>()
-            let now = Date()
+        let items = try context.fetch(
+            FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID })
+        ).latestByID()
+        let itemIDs = Array(items.keys)
+        let visuals = try context.fetch(
+            FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { itemIDs.contains($0.checklistItemID) })
+        ).deduplicatedByID().logicalWinnersByChecklistItemID()
+        let writer = ChecklistItemWriter(context: context, deviceID: deviceID, now: Date())
 
-            for (index, draft) in preparedDrafts.enumerated() {
-                let sortOrder = SortOrderPolicy.position(index)
-                if let existingID = draft.existingID, let item = existingByID[existingID] {
-                    let completionChanged = item.isCompleted != draft.isCompleted
-                    let itemChanged = item.title != draft.title ||
-                        completionChanged ||
-                        item.sortOrder != sortOrder ||
-                        item.deletedAt != nil ||
-                        (draft.isCompleted == false &&
-                            item.sortOrderBeforeCompletion != nil)
-                    if completionChanged {
-                        item.completedAt = draft.isCompleted ? now : nil
-                    }
-                    if itemChanged {
-                        item.title = draft.title
-                        item.isCompleted = draft.isCompleted
-                        item.sortOrder = sortOrder
-                        if draft.isCompleted == false {
-                            item.sortOrderBeforeCompletion = nil
-                        }
-                        item.deletedAt = nil
-                        item.markMutated(at: now, deviceID: deviceID)
-                    }
-                    upsertVisual(
-                        for: item.id,
-                        draft: draft,
-                        existing: visualByItemID[item.id],
-                        context: context,
-                        now: now,
-                        deviceID: deviceID
-                    )
-                    keptIDs.insert(item.id)
-                } else {
-                    let item = ChecklistItem(
-                        taskID: taskID,
-                        title: draft.title,
-                        isCompleted: draft.isCompleted,
-                        sortOrder: sortOrder,
-                        deviceID: deviceID
-                    )
-                    context.insert(item)
-                    context.insert(
-                        ChecklistItemVisual(
-                            checklistItemID: item.id,
-                            iconName: draft.iconName,
-                            colorHex: draft.colorHex,
-                            userEditedAt: isManualVisual(
-                                iconName: draft.iconName,
-                                colorHex: draft.colorHex
-                            ) ? now : nil,
-                            deviceID: deviceID
-                        )
-                    )
-                    keptIDs.insert(item.id)
-                }
-            }
-
-            for item in existing where item.deletedAt == nil && !keptIDs.contains(item.id) {
-                item.deletedAt = now
-                item.markMutated(at: now, deviceID: deviceID)
-                if let visual = visualByItemID[item.id] {
-                    visual.deletedAt = now
-                    visual.markMutated(at: now, deviceID: deviceID)
-                }
+        for (index, draft) in preparedDrafts.enumerated() {
+            let values = ChecklistItemWriter.Values(
+                title: draft.title,
+                isCompleted: draft.isCompleted,
+                iconName: draft.iconName,
+                colorHex: draft.colorHex,
+                sortOrder: SortOrderPolicy.position(index)
+            )
+            if let item = draft.existingID.flatMap({ items[$0] }) {
+                writer.update(item, visual: visuals[item.id], to: values)
+            } else {
+                writer.insert(values, taskID: taskID)
             }
         }
-    }
 
-    private func upsertVisual(
-        for checklistItemID: UUID,
-        draft: PreparedChecklistDraft,
-        existing: ChecklistItemVisual?,
-        context: ModelContext,
-        now: Date,
-        deviceID: String
-    ) {
-        if let existing {
-            let visualChanged = ChecklistVisualSanitizer.sanitizedIcon(existing.iconName) != draft.iconName ||
-                ChecklistVisualSanitizer.sanitizedColor(existing.colorHex) != draft.colorHex
-            guard visualChanged || existing.deletedAt != nil else { return }
-            existing.iconName = draft.iconName
-            existing.colorHex = draft.colorHex
-            if visualChanged {
-                existing.userEditedAt = now
-                existing.suggestionTitleSnapshot = draft.title
-                existing.suggestionModelID = "manual"
-                existing.suggestionGeneratedAt = nil
-            }
-            existing.deletedAt = nil
-            existing.markMutated(at: now, deviceID: deviceID)
-        } else {
-            context.insert(
-                ChecklistItemVisual(
-                    checklistItemID: checklistItemID,
-                    iconName: draft.iconName,
-                    colorHex: draft.colorHex,
-                    userEditedAt: isManualVisual(
-                        iconName: draft.iconName,
-                        colorHex: draft.colorHex
-                    ) ? now : nil,
-                    deviceID: deviceID
-                )
-            )
+        let keptIDs = Set(preparedDrafts.compactMap(\.existingID))
+        for item in items.values where item.deletedAt == nil && keptIDs.contains(item.id) == false {
+            writer.delete(item, visual: visuals[item.id])
         }
-    }
-
-    private func isManualVisual(iconName: String?, colorHex: String?) -> Bool {
-        !ChecklistVisualSanitizer.isDefault(iconName: iconName, colorHex: colorHex)
     }
 }

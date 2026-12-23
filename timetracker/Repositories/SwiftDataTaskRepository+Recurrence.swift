@@ -5,7 +5,7 @@ nonisolated extension SwiftDataTaskRepository {
         id: UUID,
         template: TaskNode,
         occurrenceDayKey: String,
-        now: Date
+        createdAt: Date
     ) throws -> TaskNode {
         let task = try createTask(
             proposedID: id,
@@ -14,15 +14,14 @@ nonisolated extension SwiftDataTaskRepository {
             colorHex: template.colorHex,
             iconName: template.iconName
         )
-        task.kindRaw = "task"
         task.notes = template.notes
         task.estimatedSeconds = template.estimatedSeconds
         task.dueAt = nil
         task.sortOrder = TaskRecurrenceDayKey.generatedTaskSortOrder(
             for: occurrenceDayKey
         )
-        task.createdAt = now
-        task.updatedAt = now
+        task.createdAt = createdAt
+        task.updatedAt = createdAt
         task.deviceID = deviceID
         task.clientMutationID = id
         return task

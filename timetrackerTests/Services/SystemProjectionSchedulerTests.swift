@@ -49,20 +49,6 @@ struct SystemProjectionSchedulerTests {
     }
 
     @Test
-    func forcedSinkProjectsWithoutEvents() async {
-        var published: [CommittedMutationSystemProjectionSink] = []
-        let scheduler = CommittedMutationSystemProjectionScheduler(
-            materialize: { _ in Self.materialization() },
-            publish: { sink, _ in published.append(sink) }
-        )
-
-        scheduler.enqueue(events: [.inboxChanged(itemIDs: [])])
-        scheduler.enqueue(events: [], forcedSinks: [.watch])
-
-        #expect(await eventually { published == [.watch] })
-    }
-
-    @Test
     func failedSinkRetriesWithTheNextRequest() async {
         var attempts: [CommittedMutationSystemProjectionSink: Int] = [:]
         let scheduler = CommittedMutationSystemProjectionScheduler(

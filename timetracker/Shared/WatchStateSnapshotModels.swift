@@ -4,10 +4,6 @@ nonisolated enum WatchTransportLimits {
     /// Watch commands are immediate controls; an older one is rejected so the
     /// user retries instead of the iPhone acting on a stale tap.
     static let maximumCommandAge: TimeInterval = 30
-    static let maximumDeviceIDBytes = 256
-    static let maximumFailureCodeBytes = 256
-    static let maximumPendingCommands = 64
-    static let maximumFailedCommands = 64
 }
 
 typealias WatchActiveTimerSnapshot = SystemSurfaceTimerSnapshot

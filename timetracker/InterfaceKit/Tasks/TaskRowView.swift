@@ -1,0 +1,360 @@
+import UIKit
+
+/// Everything a task row shows. Only `identity` is required.
+struct TaskRowContent: Hashable {
+    enum Disclosure: Hashable {
+        /// No chevron and no space for one.
+        case none
+        /// A childless row, aligned with its expandable siblings.
+        case leaf
+        case collapsed
+        case expanded
+
+        init(depth: Int, hasChildren: Bool, isExpanded: Bool) {
+            if hasChildren {
+                self = isExpanded ? .expanded : .collapsed
+            } else {
+                self = depth > 0 ? .leaf : .none
+            }
+        }
+    }
+
+    struct Timer: Hashable {
+        let kind: TaskTimerActionKind
+        let identifier: String
+        var isEnabled = true
+    }
+
+    struct Note: Hashable {
+        let symbol: String
+        let text: String
+    }
+
+    let identity: TaskIdentityPresentation
+    /// `.standard` adds the parent path below the title.
+    var context = TaskIdentityPresentation.Context.standard
+    var depth = 0
+    var disclosure = Disclosure.none
+    var disclosureIdentifier: String?
+    var checklist: ChecklistProgress?
+    var workedSeconds: Int?
+    var isRunning = false
+    /// Shows a checkmark: the row is the picker's current choice.
+    var isChosen = false
+    var isEnabled = true
+    /// Facts on a last line, such as recurrence and quantity progress.
+    var note: Note?
+    var quantity: String?
+    var timer: Timer?
+    var summaryIdentifier: String?
+    /// Read after the title. Defaults to the visible facts.
+    var accessibilityValue: String?
+    var accessibilityHint: String?
+}
+
+extension ListRow {
+    /// A task row. `actions` feeds its context menu, swipes and VoiceOver.
+    static func task(
+        _ content: TaskRowContent,
+        id: String? = nil,
+        style: TaskRowView.Style = .list,
+        identifier: String? = nil,
+        actions: TaskActions? = nil,
+        onToggleExpansion: (() -> Void)? = nil,
+        onTimer: (() -> Void)? = nil,
+        onSelect: (() -> Void)? = nil
+    ) -> ListRow {
+        let swipes = (actions?.leadingSwipe ?? []) + (actions?.trailingSwipe ?? [])
+        var row = ListRow(
+            id: id ?? content.identity.id.uuidString,
+            content: [AnyHashable(content), swipes.map(\.title)],
+            configuration: { _ in
+                ViewConfiguration<TaskRowView>(
+                    insets: .init(
+                        top: style == .list ? 9 : 4,
+                        leading: content.disclosure == .none ? 16 : 2,
+                        bottom: style == .list ? 9 : 4,
+                        trailing: content.timer == nil ? 16 : 8
+                    ),
+                    minimumHeight: Theme.minimumTarget,
+                    make: { TaskRowView(style: style) },
+                    update: { view in
+                        view.configure(content)
+                        view.onToggleExpansion = onToggleExpansion
+                        view.onTimer = onTimer
+                    }
+                )
+            },
+            identifier: identifier,
+            indentationLevel: min(content.depth, 6),
+            onSelect: content.isEnabled ? onSelect : nil
+        )
+        row.menu = actions?.menu ?? []
+        row.leadingSwipe = actions?.leadingSwipe ?? []
+        row.trailingSwipe = actions?.trailingSwipe ?? []
+        return row
+    }
+}
+
+/// Icon, title, path, progress, worked time and state of a task, with an
+/// optional tree chevron before it and timer button after it.
+final class TaskRowView: UIView {
+    enum Style {
+        /// Progress and time sit on their own line below the title.
+        case list
+        /// One line, for the sidebar.
+        case sidebar
+    }
+
+    var onToggleExpansion: (() -> Void)?
+    var onTimer: (() -> Void)?
+
+    private let style: Style
+    private let disclosure = TreeDisclosureButton()
+    private let disclosureSlot = UIView()
+    private let icon: IconTileView
+    private let titleLabel = UILabel()
+    private let pathLabel = UILabel()
+    private let progressBar = UIProgressView(progressViewStyle: .default)
+    private let progressLabel = UILabel()
+    private let runningIcon = TaskRowView.statusIcon("timer.circle.fill", tint: .systemGreen)
+    private let chosenIcon = TaskRowView.statusIcon("checkmark.circle.fill", tint: .tintColor)
+    private let workedLabel = UILabel()
+    private let factsLabel = UILabel()
+    private let timerButton = TaskTimerButton()
+    private let progressStack = UIStackView()
+    private let statusStack = UIStackView()
+    private let metadataStack = UIStackView()
+    private let summary = UIStackView()
+    private let row = UIStackView()
+    private var shown: TaskRowContent?
+
+    init(style: Style) {
+        self.style = style
+        icon = IconTileView(size: style == .list ? 34 : 26)
+        super.init(frame: .zero)
+        setUpLabels()
+        setUpStacks()
+        disclosure.addAction(UIAction { [weak self] _ in self?.onToggleExpansion?() }, for: .primaryActionTriggered)
+        timerButton.onTap = { [weak self] in self?.onTimer?() }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateForContentSize()
+        }
+        updateForContentSize()
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// A change to the task already shown moves within the row; another task's
+    /// content replaces it at once.
+    func configure(_ content: TaskRowContent) {
+        let previous = shown
+        guard content != previous else { return }
+        shown = content
+        if previous?.identity.id == content.identity.id {
+            Motion.animate(self) { self.show(content, previous: previous) }
+        } else {
+            UIView.performWithoutAnimation { show(content, previous: nil) }
+        }
+    }
+
+    private func show(_ content: TaskRowContent, previous: TaskRowContent?) {
+        let text = content.identity.text(for: content.context)
+        let hasChildren = content.disclosure == .collapsed || content.disclosure == .expanded
+        disclosureSlot.isHidden = content.disclosure == .none
+        disclosure.isHidden = hasChildren == false
+        disclosure.accessibilityIdentifier = content.disclosureIdentifier
+        disclosure.configure(
+            isExpanded: content.disclosure == .expanded,
+            taskTitle: content.identity.title,
+            animated: previous != nil
+        )
+
+        icon.configure(content.identity.visual)
+        titleLabel.text = text.primary
+        pathLabel.text = text.secondary
+        pathLabel.isHidden = text.secondary == nil
+
+        if let checklist = content.checklist {
+            progressBar.setProgress(Float(checklist.fraction), animated: previous != nil)
+            progressBar.progressTintColor = UIColor(hex: content.identity.visual.colorHex)
+            progressLabel.setText(
+                style == .sidebar ? checklist.label : Self.progressText(checklist),
+                isIncrease: checklist.completedCount >= previous?.checklist?.completedCount ?? 0,
+                animated: previous != nil
+            )
+        }
+        if let workedSeconds = content.workedSeconds {
+            workedLabel.setText(
+                DurationFormatter.compact(workedSeconds),
+                isIncrease: workedSeconds >= previous?.workedSeconds ?? 0,
+                animated: previous != nil
+            )
+        }
+        reveal(progressStack, content.checklist != nil)
+        reveal(runningIcon, content.isRunning)
+        reveal(chosenIcon, content.isChosen)
+        reveal(workedLabel, content.workedSeconds != nil)
+        reveal(statusStack, content.isRunning || content.isChosen || content.workedSeconds != nil)
+        reveal(metadataStack, progressStack.isHidden == false || statusStack.isHidden == false)
+        updateFacts()
+
+        if let timer = content.timer {
+            timerButton.configure(kind: timer.kind, taskTitle: content.identity.title)
+            timerButton.accessibilityIdentifier = timer.identifier
+            timerButton.isEnabled = timer.isEnabled
+        }
+        timerButton.isHidden = content.timer == nil
+        summary.alpha = content.isEnabled ? 1 : 0.45
+
+        summary.accessibilityIdentifier = content.summaryIdentifier
+        summary.accessibilityLabel = content.identity.title
+        summary.accessibilityValue = content.accessibilityValue ?? visibleFacts(content, path: text.secondary)
+        summary.accessibilityHint = content.accessibilityHint
+        summary.accessibilityTraits = content.isEnabled ? .button : [.button, .notEnabled]
+        if content.isChosen { summary.accessibilityTraits.insert(.selected) }
+    }
+
+    /// Stack views miscount repeated `isHidden` writes made while animating.
+    private func reveal(_ view: UIView, _ isVisible: Bool) {
+        if view.isHidden == isVisible { view.isHidden = isVisible == false }
+        view.alpha = isVisible ? 1 : 0
+        if view is UIImageView { view.transform = isVisible ? .identity : CGAffineTransform(scaleX: 0.3, y: 0.3) }
+    }
+
+    private func visibleFacts(_ content: TaskRowContent, path: String?) -> String {
+        ListFormatter.localizedString(byJoining: [
+            path,
+            content.isRunning ? AppStrings.running : nil,
+            content.checklist.map(Self.progressText),
+            content.workedSeconds.map {
+                String(format: AppStrings.localized("tasks.workedFormat"), DurationFormatter.compact($0))
+            },
+        ].compactMap(\.self))
+    }
+
+    private static func progressText(_ progress: ChecklistProgress) -> String {
+        String(
+            format: AppStrings.localized("checklist.progressFormat"),
+            progress.completedCount,
+            progress.totalCount
+        )
+    }
+
+    // MARK: - Views
+
+    private static func statusIcon(_ symbol: String, tint: UIColor) -> UIImageView {
+        let view = UIImageView(image: UIImage(systemName: symbol))
+        view.preferredSymbolConfiguration = .init(font: Theme.font(.subheadline, weight: .semibold))
+        view.adjustsImageSizeForAccessibilityContentSizeCategory = true
+        view.tintColor = tint
+        view.setContentHuggingPriority(.required, for: .horizontal)
+        return view
+    }
+
+    private func setUpLabels() {
+        titleLabel.font = Theme.font(.body, weight: .medium)
+        pathLabel.font = .preferredFont(forTextStyle: .caption1)
+        pathLabel.numberOfLines = 2
+        progressLabel.font = Theme.font(.caption1, monospacedDigits: true)
+        workedLabel.font = Theme.font(.caption1, monospacedDigits: true)
+        for label in [titleLabel, pathLabel, progressLabel, workedLabel] {
+            label.adjustsFontForContentSizeCategory = true
+        }
+        for label in [pathLabel, progressLabel, workedLabel] {
+            label.textColor = .secondaryLabel
+        }
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    }
+
+    private func setUpStacks() {
+        progressBar.widthAnchor.constraint(equalToConstant: 76).isActive = true
+        progressBar.isHidden = style == .sidebar
+        progressStack.addArrangedSubviews([progressBar, progressLabel])
+        progressStack.spacing = 7
+        progressStack.alignment = .center
+        statusStack.addArrangedSubviews([runningIcon, chosenIcon, workedLabel])
+        statusStack.spacing = 6
+        statusStack.alignment = .center
+        statusStack.setContentHuggingPriority(.required, for: .horizontal)
+        metadataStack.addArrangedSubviews([progressStack, statusStack])
+        metadataStack.spacing = 8
+
+        let texts = UIStackView(arrangedSubviews: [titleLabel, pathLabel])
+        texts.axis = .vertical
+        texts.spacing = 4
+        if style == .list { texts.addArrangedSubviews([metadataStack, factsLabel]) }
+
+        summary.addArrangedSubviews([icon, texts])
+        if style == .sidebar {
+            summary.addArrangedSubview(metadataStack)
+            metadataStack.setContentHuggingPriority(.required, for: .horizontal)
+        }
+        summary.spacing = 12
+        summary.isAccessibilityElement = true
+
+        disclosureSlot.widthAnchor.constraint(equalToConstant: Theme.minimumTarget).isActive = true
+        disclosure.translatesAutoresizingMaskIntoConstraints = false
+        disclosureSlot.addSubview(disclosure)
+        NSLayoutConstraint.activate([
+            disclosure.centerXAnchor.constraint(equalTo: disclosureSlot.centerXAnchor),
+            disclosure.topAnchor.constraint(equalTo: disclosureSlot.topAnchor),
+            disclosure.bottomAnchor.constraint(equalTo: disclosureSlot.bottomAnchor),
+        ])
+
+        row.addArrangedSubviews([disclosureSlot, summary, timerButton])
+        row.setCustomSpacing(8, after: summary)
+        row.pin(to: self)
+    }
+
+    private func updateForContentSize() {
+        let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        titleLabel.numberOfLines = isLarge ? 0 : (style == .list ? 2 : 1)
+        pathLabel.numberOfLines = isLarge ? 0 : 2
+        metadataStack.axis = isLarge ? .vertical : .horizontal
+        metadataStack.alignment = isLarge ? .leading : .center
+        // Left to right: progress, then state and time at the trailing edge.
+        metadataStack.distribution = isLarge ? .fill : .equalSpacing
+        summary.alignment = isLarge ? .top : .center
+        row.alignment = isLarge ? .top : .center
+        updateFacts()
+    }
+
+    private func updateFacts() {
+        let line = NSMutableAttributedString()
+        if let note = shown?.note {
+            let symbol = UIImage(
+                systemName: note.symbol,
+                withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption1)
+            )?.withTintColor(.secondaryLabel)
+            if let symbol { line.append(NSAttributedString(attachment: NSTextAttachment(image: symbol))) }
+            line.append(NSAttributedString(string: " " + note.text))
+        }
+        if let quantity = shown?.quantity {
+            if line.length > 0 { line.append(NSAttributedString(string: "   ")) }
+            line.append(NSAttributedString(string: quantity))
+        }
+        factsLabel.isHidden = line.length == 0
+        line.addAttributes(
+            [.font: Theme.font(.caption1, monospacedDigits: true), .foregroundColor: UIColor.secondaryLabel],
+            range: NSRange(location: 0, length: line.length)
+        )
+        factsLabel.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 0 : 1
+        factsLabel.attributedText = line
+    }
+}
+
+private extension UIStackView {
+    func addArrangedSubviews(_ views: [UIView]) {
+        views.forEach(addArrangedSubview)
+    }
+}
+
+private extension UILabel {
+    func setText(_ newText: String, isIncrease: Bool, animated: Bool) {
+        if animated { setText(newText, isIncrease: isIncrease) } else { text = newText }
+    }
+}

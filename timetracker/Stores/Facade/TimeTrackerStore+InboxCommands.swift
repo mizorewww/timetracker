@@ -52,15 +52,9 @@ extension TimeTrackerStore {
         }
     }
 
-    func reorderInboxItems(sourceOffsets: IndexSet, destination: Int) throws {
-        let currentItems = openInboxItems
-        let orderedIDs = StoreScopedInboxCommandCoordinator.reorderedOpenItemIDs(
-            items: currentItems,
-            sourceOffsets: sourceOffsets,
-            destination: destination
-        )
+    func reorderInboxItems(_ orderedItemIDs: [UUID]) throws {
         try performStoreScopedInboxMutation { coordinator in
-            try coordinator.reorder(orderedItemIDs: orderedIDs)
+            try coordinator.reorder(orderedItemIDs: orderedItemIDs)
         }
     }
 
@@ -104,9 +98,8 @@ extension TimeTrackerStore {
     }
 
     func applyInboxSuggestion(baseline: InboxSuggestionApplyBaseline) throws {
-        let outcome: InboxManualRouteOutcome
         do {
-            outcome = try performStoreScopedInboxMutation(
+            _ = try performStoreScopedInboxMutation(
                 refreshScopes: [.inbox, .tasks, .checklist],
                 eventsForOutcome: { (outcome: InboxManualRouteOutcome) in outcome.events }
             ) { coordinator in
@@ -116,8 +109,6 @@ extension TimeTrackerStore {
             inboxSuggestionFailureByItemID[baseline.itemID] = error.localizedDescription
             throw error
         }
-        if outcome.didMutate {
-            inboxSuggestionFailureByItemID[baseline.itemID] = nil
-        }
+        inboxSuggestionFailureByItemID[baseline.itemID] = nil
     }
 }

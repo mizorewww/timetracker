@@ -123,10 +123,7 @@ struct TaskDetailList: View {
                     )
                     return
                 }
-                quantityEditorRoute = .edit(
-                    detail: detail,
-                    entry: entry
-                )
+                quantityEditorRoute = TaskQuantityEntryEditorRoute(detail: detail, entry: entry)
                 return
             }
             guard detail.progress.isRecordingAllowed else {
@@ -135,7 +132,7 @@ struct TaskDetailList: View {
                 )
                 return
             }
-            quantityEditorRoute = .add(detail: detail)
+            quantityEditorRoute = TaskQuantityEntryEditorRoute(detail: detail)
         }
     }
 

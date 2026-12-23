@@ -10,7 +10,7 @@ struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
     let update: (Content) -> Void
 
     init(
-        insets: NSDirectionalEdgeInsets = NSDirectionalEdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20),
+        insets: NSDirectionalEdgeInsets = NSDirectionalEdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16),
         minimumHeight: CGFloat = 0,
         make: @escaping () -> Content = { Content() },
         update: @escaping (Content) -> Void
@@ -33,6 +33,8 @@ struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
 private final class ViewConfigurationContentView<Content: UIView>: UIView, UIContentView {
     private let content: Content
     private var applied: ViewConfiguration<Content>
+    private lazy var top = content.topAnchor.constraint(equalTo: topAnchor)
+    private lazy var bottom = content.bottomAnchor.constraint(equalTo: bottomAnchor)
     private lazy var minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
 
     init(_ configuration: ViewConfiguration<Content>) {
@@ -41,12 +43,14 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
         super.init(frame: .zero)
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
+        // Lines the content up with system content, whose margins follow the
+        // cell's horizontally.
+        preservesSuperviewLayoutMargins = true
         let guide = layoutMarginsGuide
         // The self-sizing pass may briefly impose an estimated height.
-        let bottom = content.bottomAnchor.constraint(equalTo: guide.bottomAnchor)
         bottom.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: guide.topAnchor),
+            top,
             content.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
             bottom,
@@ -94,6 +98,8 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
     private func apply(_ configuration: ViewConfiguration<Content>) {
         applied = configuration
         directionalLayoutMargins = configuration.insets
+        top.constant = configuration.insets.top
+        bottom.constant = -configuration.insets.bottom
         minimumHeight.constant = configuration.minimumHeight
         configuration.update(content)
     }

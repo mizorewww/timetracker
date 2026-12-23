@@ -11,15 +11,25 @@ enum PageFactory {
         let store = context.store
         return switch destination {
         case .today:
-            if shell == .compact {
-                host(HostedCompactToday(context: context), context: context, shell: shell)
-            } else {
-                host(NavigationStack { DesktopMainView(store: store) }, context: context, shell: shell)
-            }
+            taskNavigation(
+                root: shell == .compact
+                    ? host(HostedCompactToday(context: context), context: context, shell: shell)
+                    : host(DesktopMainView(store: store), context: context, shell: shell),
+                route: \.todayTaskRoute,
+                destination: .today,
+                context: context,
+                shell: shell
+            )
         case .inbox:
             host(NavigationStack { InboxView(store: store) }, context: context, shell: shell)
         case .tasks:
-            host(TasksNavigationView(store: store), context: context, shell: shell)
+            taskNavigation(
+                root: TasksViewController(context: context),
+                route: \.tasksRoute,
+                destination: .tasks,
+                context: context,
+                shell: shell
+            )
         case .pomodoro:
             host(NavigationStack { PomodoroView(store: store) }, context: context, shell: shell)
         case .analytics:
@@ -28,7 +38,42 @@ enum PageFactory {
     }
 
     static func sidebar(context: SceneContext) -> UIViewController {
-        host(SidebarView(store: context.store), context: context, shell: .regular)
+        let navigation = UINavigationController(rootViewController: SidebarViewController(context: context))
+        navigation.navigationBar.prefersLargeTitles = true
+        return navigation
+    }
+
+    private static func taskNavigation(
+        root: UIViewController,
+        route: TaskNavigationController.Route,
+        destination: TimeTrackerStore.DesktopDestination,
+        context: SceneContext,
+        shell: RootLayoutPolicy.Shell
+    ) -> UIViewController {
+        TaskNavigationController(rootViewController: root, store: context.store, route: route) { taskID in
+            taskDetail(taskID, route: route, returnDestination: destination, context: context, shell: shell)
+        }
+    }
+
+    /// The task detail page, pushed for the task `route` names.
+    private static func taskDetail(
+        _ taskID: UUID,
+        route: TaskNavigationController.Route,
+        returnDestination: TimeTrackerStore.DesktopDestination,
+        context: SceneContext,
+        shell: RootLayoutPolicy.Shell
+    ) -> UIViewController {
+        let store = context.store
+        return host(TaskDetailView(
+            store: store,
+            taskID: taskID,
+            returnDestination: returnDestination,
+            dismissDetail: {
+                guard store[keyPath: route]?.taskID == taskID else { return }
+                store[keyPath: route] = nil
+            },
+            replaceDetail: { store[keyPath: route] = store.prepareTaskDetailRoute($0) }
+        ), context: context, shell: shell)
     }
 
     private static func navigation(_ root: UIViewController, shell: RootLayoutPolicy.Shell) -> UIViewController {
@@ -54,17 +99,11 @@ private struct HostedCompactToday: View {
 
     var body: some View {
         let store = context.store
-        NavigationStack {
-            CompactHomeView(
-                store: store,
-                openSettings: { context.presentationRouter.present(.settings) },
-                openTask: store.openTodayTaskDetail
-            )
-            .todayTaskNavigationDestination(
-                store: store,
-                route: Binding(get: { store.todayTaskRoute }, set: { store.todayTaskRoute = $0 })
-            )
-        }
+        CompactHomeView(
+            store: store,
+            openSettings: { context.presentationRouter.present(.settings) },
+            openTask: store.openTodayTaskDetail
+        )
         .environment(\.pageLiveClocksActive, store.desktopDestination == .today)
     }
 }

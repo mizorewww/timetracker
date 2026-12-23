@@ -1,152 +1,63 @@
 import Foundation
 import SwiftData
 
-@MainActor
-struct TimerRapidRestartMutation {
-    let replacement: TimeSegment
-    let tombstonedSegment: LedgerSegmentMutationSnapshot
-}
-
-extension SwiftDataTimeTrackingRepository {
-    /// Replaces a recently closed ordinary timer with a new active segment in
-    /// the same session. The new identity keeps stale exact-stop commands from
-    /// closing the restarted timer, while the tombstone prevents iCloud from
-    /// reviving the superseded segment.
-    func startByCoalescingRapidRestart(
+nonisolated extension SwiftDataTimeTrackingRepository {
+    /// Continues a timer that was stopped moments ago. A new segment replaces it
+    /// in the same session: its new identity keeps a late stop command or a
+    /// dismissed Live Activity of the old one from affecting it, and the
+    /// tombstone keeps iCloud from reviving the old one.
+    func restartRecentTimer(
         taskID: UUID,
-        source: TimeSessionSource,
-        hasActiveSegmentForTask: Bool
-    ) throws -> TimerRapidRestartMutation? {
-        guard TimerRapidRestartPolicy.supportsCoalescing(source),
-              hasActiveSegmentForTask == false
+        source: TimeSessionSource
+    ) throws -> (segment: TimeSegment, replaced: TimeSegment)? {
+        let now = nowProvider()
+        let recent = try segments(from: now.addingTimeInterval(-TimerRapidRestartPolicy.maximumGap), to: now)
+        guard let previous = recent.filter({ $0.taskID == taskID })
+            .max(by: { ($0.endedAt ?? .distantFuture) < ($1.endedAt ?? .distantFuture) }),
+            let previousEnd = previous.endedAt,
+            // Nothing else was tracked in between.
+            recent.allSatisfy({ ($0.endedAt ?? .distantFuture) <= previousEnd }),
+            TimerRapidRestartPolicy.shouldCoalesce(
+                previousTaskID: previous.taskID,
+                previousSource: previous.source,
+                previousStartedAt: previous.startedAt,
+                previousEndedAt: previousEnd,
+                nextTaskID: taskID,
+                nextSource: source,
+                nextStartedAt: now
+            ),
+            let session = try canonicalSessions(ids: [previous.sessionID]).first,
+            try segments(sessionIDs: [session.id]).count == 1
         else {
             return nil
         }
-
-        let resumedAt = nowProvider()
-        let cutoff = resumedAt.addingTimeInterval(-TimerRapidRestartPolicy.maximumGap)
-        let targetTaskID = taskID
-        let descriptor = FetchDescriptor<TimeSegment>(
-            predicate: #Predicate {
-                $0.taskID == targetTaskID &&
-                    $0.startedAt < resumedAt &&
-                    ($0.endedAt ?? cutoff) > cutoff &&
-                    ($0.endedAt ?? resumedAt) <= resumedAt
-            }
-        )
-        let candidateIDs = try Set(context.fetch(descriptor).map(\.id))
-        let candidates = try canonicalSegments(ids: candidateIDs)
-            .filter { $0.taskID == taskID }
-            .sorted(by: rapidRestartCandidateOrder)
-        guard let predecessor = candidates.first,
-              let predecessorSource = TimeSessionSource(rawValue: predecessor.sourceRaw),
-              TimerRapidRestartPolicy.shouldCoalesce(
-                  previousTaskID: predecessor.taskID,
-                  previousSource: predecessorSource,
-                  previousStartedAt: predecessor.startedAt,
-                  previousEndedAt: predecessor.endedAt,
-                  nextTaskID: taskID,
-                  nextSource: source,
-                  nextStartedAt: resumedAt
-              ),
-              let predecessorEnd = predecessor.endedAt
-        else {
-            return nil
-        }
-        let replacementID = TimerRapidRestartPolicy.replacementSegmentID(
-            predecessorSegmentID: predecessor.id
-        )
-        let replacementDescriptor = FetchDescriptor<TimeSegment>(
-            predicate: #Predicate { $0.id == replacementID }
-        )
-        // A stable identity may already exist after partial CloudKit delivery
-        // or an older restart generation. Never overwrite that independent LWW
-        // history; fall back to a new ordinary session instead.
-        guard try context.fetch(replacementDescriptor).isEmpty else {
+        // The same restart can already have arrived from another device.
+        let replacementID = TimerRapidRestartPolicy.replacementSegmentID(predecessorSegmentID: previous.id)
+        guard try context.fetchCount(
+            FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.id == replacementID })
+        ) == 0 else {
             return nil
         }
 
-        let interveningSegments = try segments(
-            from: predecessorEnd,
-            to: resumedAt,
-            now: resumedAt
-        )
-        let sessionSegments = try segments(sessionIDs: [predecessor.sessionID])
-        let hasLinkedPomodoro = try hasVisiblePomodoroRun(
-            sessionID: predecessor.sessionID
-        )
-        guard interveningSegments.isEmpty,
-              sessionSegments.map(\.id) == [predecessor.id],
-              let session = try sessions(ids: [predecessor.sessionID]).first,
-              session.taskID == taskID,
-              session.startedAt == predecessor.startedAt,
-              session.endedAt == predecessorEnd,
-              session.sourceRaw == predecessor.sourceRaw,
-              hasLinkedPomodoro == false
-        else {
-            return nil
-        }
-
-        let predecessorSnapshot = LedgerSegmentMutationSnapshot(
-            segment: predecessor
-        )
         let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: resumedAt,
-            observed: predecessor.updatedAt,
-            session.updatedAt
+            preferred: now,
+            observed: previous.updatedAt, session.updatedAt
         )
-        return try context.performAtomicMutation {
-            let replacement = TimeSegment(
-                sessionID: session.id,
-                taskID: taskID,
-                source: predecessorSource,
-                deviceID: deviceID,
-                startedAt: predecessor.startedAt
-            )
-            replacement.id = replacementID
-            replacement.createdAt = mutationDate
-            replacement.updatedAt = mutationDate
-
-            predecessor.deletedAt = mutationDate
-            predecessor.updatedAt = mutationDate
-            predecessor.deviceID = deviceID
-
-            session.endedAt = nil
-            session.markMutated(at: mutationDate, deviceID: deviceID)
-
-            context.insert(replacement)
-            return TimerRapidRestartMutation(
-                replacement: replacement,
-                tombstonedSegment: predecessorSnapshot
-            )
-        }
-    }
-
-    private func hasVisiblePomodoroRun(sessionID: UUID) throws -> Bool {
-        let targetSessionID = sessionID
-        let descriptor = FetchDescriptor<PomodoroRun>(
-            predicate: #Predicate { $0.sessionID == targetSessionID }
+        let segment = TimeSegment(
+            sessionID: session.id,
+            taskID: taskID,
+            source: previous.source,
+            deviceID: deviceID,
+            startedAt: previous.startedAt
         )
-        let candidateIDs = try Set(context.fetch(descriptor).map(\.id))
-        guard candidateIDs.isEmpty == false else { return false }
-        let requestedIDs = Array(candidateIDs)
-        let duplicateDescriptor = FetchDescriptor<PomodoroRun>(
-            predicate: #Predicate { requestedIDs.contains($0.id) }
-        )
-        return try context.fetch(duplicateDescriptor)
-            .visibleDeduplicatedByID()
-            .contains { $0.sessionID == targetSessionID }
-    }
-
-    private func rapidRestartCandidateOrder(
-        _ lhs: TimeSegment,
-        _ rhs: TimeSegment
-    ) -> Bool {
-        let lhsEnd = lhs.endedAt ?? .distantPast
-        let rhsEnd = rhs.endedAt ?? .distantPast
-        if lhsEnd != rhsEnd {
-            return lhsEnd > rhsEnd
-        }
-        return lhs.id < rhs.id
+        segment.id = replacementID
+        segment.createdAt = mutationDate
+        segment.updatedAt = mutationDate
+        context.insert(segment)
+        previous.markMutated(at: mutationDate, deviceID: deviceID)
+        previous.deletedAt = mutationDate
+        session.endedAt = nil
+        session.markMutated(at: mutationDate, deviceID: deviceID)
+        return (segment, previous)
     }
 }

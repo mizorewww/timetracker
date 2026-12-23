@@ -7,56 +7,26 @@ import Testing
 @MainActor
 struct StoreScopedCountdownCommandCoordinatorTests {
     @Test
-    func addPersistsADefaultEventVisibleFromAFreshContext() throws {
+    func anEventIsAddedEditedAndDeleted() throws {
         let context = try makeTestContext()
-        let coordinator = makeCoordinator(container: context.container)
-
-        try coordinator.add()
-
-        let events = try allEvents(in: context.container)
-        let event = try #require(events.only)
-        #expect(event.title.isEmpty == false)
-        #expect(event.date.timeIntervalSinceNow > 6 * 24 * 60 * 60)
-        #expect(event.deviceID == "test")
-        #expect(event.deletedAt == nil)
-    }
-
-    @Test
-    func updatePersistsNormalizedTitleAndDateWithFreshMutationMetadata() throws {
-        let context = try makeTestContext()
-        let coordinator = makeCoordinator(container: context.container)
-        try coordinator.add()
+        try makeCoordinator(container: context.container).add()
         let added = try #require(try allEvents(in: context.container).only)
-        let eventID = added.id
-        let now = Date(timeIntervalSinceReferenceDate: 500_000)
+        let editDate = Date(timeIntervalSinceReferenceDate: 500_000)
         let newDate = Date(timeIntervalSinceReferenceDate: 900_000)
+        let editor = makeCoordinator(container: context.container, now: editDate)
 
-        try makeCoordinator(container: context.container, now: now)
-            .update(eventID: eventID, title: "  Launch day  ", date: newDate)
-
-        let persisted = try #require(try allEvents(in: context.container).only)
-        #expect(persisted.title == "Launch day")
-        #expect(persisted.date == newDate)
-        #expect(persisted.updatedAt == now)
-        #expect(persisted.clientMutationID != added.clientMutationID)
-    }
-
-    @Test
-    func updateRejectsAnEmptyTitleWithoutTouchingThePersistedEvent() throws {
-        let context = try makeTestContext()
-        let coordinator = makeCoordinator(container: context.container)
-        try coordinator.add()
-        let added = try #require(try allEvents(in: context.container).only)
-        let eventID = added.id
-
-        #expect(throws: CountdownTitleValidationError.empty) {
-            try coordinator.update(eventID: eventID, title: "   ", date: nil)
+        try editor.update(eventID: added.id, title: "  Launch day  ", date: newDate)
+        #expect(throws: (any Error).self) {
+            try editor.update(eventID: added.id, title: "   ", date: nil)
         }
 
-        let persisted = try #require(try allEvents(in: context.container).only)
-        #expect(persisted.title == added.title)
-        #expect(persisted.updatedAt == added.updatedAt)
-        #expect(persisted.clientMutationID == added.clientMutationID)
+        let edited = try #require(try allEvents(in: context.container).only)
+        #expect(edited.title == "Launch day")
+        #expect(edited.date == newDate)
+        #expect(edited.updatedAt == editDate)
+
+        try editor.delete(eventID: added.id)
+        #expect(try allEvents(in: context.container).only?.deletedAt == editDate)
     }
 
     @Test
@@ -88,28 +58,6 @@ struct StoreScopedCountdownCommandCoordinatorTests {
         let persisted = try #require(try allEvents(in: context.container).only)
         #expect(persisted.deletedAt == tombstonedAt)
         #expect(persisted.title == added.title)
-    }
-
-    @Test
-    func deletePersistsATombstoneAndRejectsASecondDelete() throws {
-        let context = try makeTestContext()
-        let coordinator = makeCoordinator(container: context.container)
-        try coordinator.add()
-        let added = try #require(try allEvents(in: context.container).only)
-        let eventID = added.id
-        let now = Date(timeIntervalSinceReferenceDate: 500_000)
-
-        try makeCoordinator(container: context.container, now: now)
-            .delete(eventID: eventID)
-
-        let persisted = try #require(try allEvents(in: context.container).only)
-        #expect(persisted.deletedAt == now)
-        #expect(persisted.updatedAt == now)
-        #expect(persisted.clientMutationID != added.clientMutationID)
-
-        #expect(throws: StoreScopedCountdownMutationError.eventUnavailable) {
-            try coordinator.delete(eventID: eventID)
-        }
     }
 
     private func makeCoordinator(

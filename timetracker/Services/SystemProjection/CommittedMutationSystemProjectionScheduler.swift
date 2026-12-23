@@ -220,31 +220,20 @@ final class CommittedMutationSystemProjectionScheduler {
     }
 }
 
-/// One scheduler per physical store, shared by every scene facade and system
-/// action that writes to it.
+/// One scheduler per container, shared by every scene and system action.
 @MainActor
 final class CommittedMutationSystemProjectionSchedulerRegistry {
     static let shared = CommittedMutationSystemProjectionSchedulerRegistry()
 
-    private var schedulersByScope: [
-        StoreScope: CommittedMutationSystemProjectionScheduler
-    ] = [:]
+    private var schedulers: [CommittedMutationSystemProjectionScheduler] = []
 
-    func scheduler(
-        for container: ModelContainer
-    ) throws -> CommittedMutationSystemProjectionScheduler {
-        schedulersByScope = schedulersByScope.filter {
-            $0.value.container != nil
-        }
-        let scope = try StoreScope(container: container)
-        if let scheduler = schedulersByScope[scope] {
-            scheduler.container = container
+    func scheduler(for container: ModelContainer) -> CommittedMutationSystemProjectionScheduler {
+        schedulers.removeAll { $0.container == nil }
+        if let scheduler = schedulers.first(where: { $0.container === container }) {
             return scheduler
         }
-        let scheduler = CommittedMutationSystemProjectionScheduler(
-            container: container
-        )
-        schedulersByScope[scope] = scheduler
+        let scheduler = CommittedMutationSystemProjectionScheduler(container: container)
+        schedulers.append(scheduler)
         return scheduler
     }
 }

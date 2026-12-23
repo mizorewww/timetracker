@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 nonisolated struct AITaskWorkspaceCategory:
     Codable,
@@ -78,181 +79,74 @@ nonisolated struct AITaskWorkspaceSnapshot: Encodable, Equatable, Sendable {
     }
 }
 
-nonisolated struct AITaskWorkspaceMutationBaselines: Equatable, Sendable {
-    let categoryMutationIDs: [UUID: UUID]
-    let taskMutationIDs: [UUID: UUID]
-    let categoryAssignmentMutationIDsByTaskID: [UUID: UUID]
-    let checklistItemMutationIDs: [UUID: UUID]
-    let checklistVisualMutationIDsByItemID: [UUID: UUID]
-}
-
-/// Keeps optimistic-concurrency revisions beside, but deliberately outside,
-/// the Codable provider-facing snapshot. Tool adapters and models never choose
-/// or rewrite these baselines.
-nonisolated struct AITaskWorkspaceCapture: Equatable, Sendable {
-    let snapshot: AITaskWorkspaceSnapshot
-    let baselines: AITaskWorkspaceMutationBaselines
-
-    nonisolated init(
-        taskCategories: [TaskCategory],
-        tasks: [TaskNode],
-        taskCategoryAssignments: [TaskCategoryAssignment],
-        checklistItems: [ChecklistItem],
-        checklistVisuals: [ChecklistItemVisual],
-        quantityGoals: [TaskQuantityGoal] = [],
-        recurrenceRules: [TaskRecurrenceRule] = []
-    ) {
-        let canonicalCategories = taskCategories.visibleDeduplicatedByID()
-        let canonicalTasks = tasks.visibleDeduplicatedByID()
-        let categoryIDs = Set(canonicalCategories.map(\.id))
-        let taskIDs = Set(canonicalTasks.map(\.id))
-        let repairPlan = TaskHierarchyRepairPlan(canonicalTasks: canonicalTasks)
-        let effectiveParentIDByTaskID = canonicalTasks.reduce(
-            into: [UUID: UUID?]()
-        ) { result, task in
-            result[task.id] = repairPlan.taskIDsToDisplayAsRoots.contains(task.id)
-                ? nil
-                : task.parentID
-        }
-
-        let assignmentWinners = taskCategoryAssignments
+nonisolated extension AITaskWorkspaceSnapshot {
+    /// Reads every visible category, task and checklist item in the store.
+    init(context: ModelContext) throws {
+        let categories = try context.fetch(FetchDescriptor<TaskCategory>()).visibleDeduplicatedByID()
+        let categoryIDs = Set(categories.map(\.id))
+        let tasks = try context.fetch(FetchDescriptor<TaskNode>()).visibleDeduplicatedByID()
+        let taskIDs = Set(tasks.map(\.id))
+        let rootTaskIDs = TaskHierarchyRepairPlan(canonicalTasks: tasks).taskIDsToDisplayAsRoots
+        let categoryAssignments = try context.fetch(FetchDescriptor<TaskCategoryAssignment>())
             .deduplicatedByID()
             .logicalWinnersByTaskID()
-        let activeAssignmentByTaskID = assignmentWinners.reduce(
-            into: [UUID: TaskCategoryAssignment]()
-        ) { result, pair in
-            let assignment = pair.value
-            guard assignment.deletedAt == nil,
-                  taskIDs.contains(pair.key),
-                  categoryIDs.contains(assignment.categoryID)
-            else {
-                return
-            }
-            result[pair.key] = assignment
-        }
-
-        let visualWinners = checklistVisuals
+        let quantityGoals = try context.fetch(FetchDescriptor<TaskQuantityGoal>())
+            .visibleDeduplicatedByID()
+            .reduce(into: [:]) { $0[$1.taskID] = TaskQuantityGoalDraft(goal: $1) }
+        let recurrenceRules = try context.fetch(FetchDescriptor<TaskRecurrenceRule>())
+            .visibleDeduplicatedByID()
+            .reduce(into: [:]) { $0[$1.templateTaskID] = TaskDailyRecurrenceDraft(rule: $1) }
+        let checklistVisuals = try context.fetch(FetchDescriptor<ChecklistItemVisual>())
             .deduplicatedByID()
             .logicalWinnersByChecklistItemID()
-        let canonicalChecklistItems = checklistItems
+            .filter { $0.value.deletedAt == nil }
+        let checklistItems = try context.fetch(FetchDescriptor<ChecklistItem>())
             .visibleDeduplicatedByID()
             .filter { taskIDs.contains($0.taskID) }
-        let checklistItemIDs = Set(canonicalChecklistItems.map(\.id))
-        let activeVisualByItemID = visualWinners.reduce(
-            into: [UUID: ChecklistItemVisual]()
-        ) { result, pair in
-            guard pair.value.deletedAt == nil,
-                  checklistItemIDs.contains(pair.key)
-            else {
-                return
-            }
-            result[pair.key] = pair.value
-        }
-        let quantityGoalByTaskID = quantityGoals
-            .visibleDeduplicatedByID()
-            .reduce(into: [UUID: TaskQuantityGoal]()) { result, goal in
-                guard taskIDs.contains(goal.taskID),
-                      goal.id == TaskProgressIdentity.quantityGoalID(
-                          taskID: goal.taskID
-                      )
-                else {
-                    return
-                }
-                result[goal.taskID] = goal
-            }
-        let recurrenceRuleByTaskID = recurrenceRules
-            .visibleDeduplicatedByID()
-            .reduce(into: [UUID: TaskRecurrenceRule]()) { result, rule in
-                guard taskIDs.contains(rule.templateTaskID),
-                      rule.id == TaskProgressIdentity.recurrenceRuleID(
-                          templateTaskID: rule.templateTaskID
-                      ),
-                      rule.cadenceRaw == TaskRecurrenceCadence.daily.rawValue
-                else {
-                    return
-                }
-                result[rule.templateTaskID] = rule
-            }
 
-        snapshot = AITaskWorkspaceSnapshot(
-            categories: canonicalCategories.map { category in
+        self.init(
+            categories: categories.map { category in
                 AITaskWorkspaceCategory(
                     id: category.id,
                     title: category.title,
-                    iconName: ChecklistVisualSanitizer.sanitizedIcon(
-                        category.iconName
-                    ),
-                    colorHex: ChecklistVisualSanitizer.sanitizedColor(
-                        category.colorHex
-                    ),
+                    iconName: ChecklistVisualSanitizer.sanitizedIcon(category.iconName),
+                    colorHex: ChecklistVisualSanitizer.sanitizedColor(category.colorHex),
                     includesInForecast: category.includesInForecast,
                     sortOrder: category.sortOrder
                 )
             },
-            tasks: canonicalTasks.map { task in
-                let effectiveParentID = effectiveParentIDByTaskID[task.id] ?? nil
+            tasks: tasks.map { task in
+                let parentID = rootTaskIDs.contains(task.id) ? nil : task.parentID
+                let assignment = parentID == nil ? categoryAssignments[task.id] : nil
                 return AITaskWorkspaceTask(
                     id: task.id,
                     title: task.title,
-                    parentID: effectiveParentID,
-                    categoryID: effectiveParentID == nil
-                        ? activeAssignmentByTaskID[task.id]?.categoryID
-                        : nil,
+                    parentID: parentID,
+                    categoryID: assignment.flatMap {
+                        $0.deletedAt == nil && categoryIDs.contains($0.categoryID) ? $0.categoryID : nil
+                    },
                     path: task.title,
                     notes: task.notes ?? "",
-                    estimatedMinutes: TaskEstimatePolicy
-                        .normalized(seconds: task.estimatedSeconds)
-                        .map { $0 / 60 },
+                    estimatedMinutes: TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map { $0 / 60 },
                     dueAt: task.dueAt,
-                    iconName: ChecklistVisualSanitizer.sanitizedIcon(
-                        task.iconName
-                    ),
-                    colorHex: ChecklistVisualSanitizer.sanitizedColor(
-                        task.colorHex
-                    ),
+                    iconName: ChecklistVisualSanitizer.sanitizedIcon(task.iconName),
+                    colorHex: ChecklistVisualSanitizer.sanitizedColor(task.colorHex),
                     sortOrder: task.sortOrder,
                     isArchived: task.isArchivedForLifecycle,
-                    quantityGoal: quantityGoalByTaskID[task.id].map(
-                        TaskQuantityGoalDraft.init
-                    ),
-                    dailyRecurrence: recurrenceRuleByTaskID[task.id].map(
-                        TaskDailyRecurrenceDraft.init
-                    )
+                    quantityGoal: quantityGoals[task.id],
+                    dailyRecurrence: recurrenceRules[task.id]
                 )
             },
-            checklistItems: canonicalChecklistItems.map { item in
-                let visual = activeVisualByItemID[item.id]
-                return AITaskWorkspaceChecklistItem(
+            checklistItems: checklistItems.map { item in
+                AITaskWorkspaceChecklistItem(
                     id: item.id,
                     taskID: item.taskID,
                     title: item.title,
                     isCompleted: item.isCompleted,
-                    iconName: ChecklistVisualSanitizer.sanitizedIcon(
-                        visual?.iconName
-                    ),
-                    colorHex: ChecklistVisualSanitizer.sanitizedColor(
-                        visual?.colorHex
-                    ),
+                    iconName: ChecklistVisualSanitizer.sanitizedIcon(checklistVisuals[item.id]?.iconName),
+                    colorHex: ChecklistVisualSanitizer.sanitizedColor(checklistVisuals[item.id]?.colorHex),
                     sortOrder: item.sortOrder
                 )
-            }
-        )
-
-        baselines = AITaskWorkspaceMutationBaselines(
-            categoryMutationIDs: canonicalCategories.reduce(into: [:]) {
-                $0[$1.id] = $1.clientMutationID
-            },
-            taskMutationIDs: canonicalTasks.reduce(into: [:]) {
-                $0[$1.id] = $1.clientMutationID
-            },
-            categoryAssignmentMutationIDsByTaskID: activeAssignmentByTaskID.reduce(into: [:]) {
-                $0[$1.key] = $1.value.clientMutationID
-            },
-            checklistItemMutationIDs: canonicalChecklistItems.reduce(into: [:]) {
-                $0[$1.id] = $1.clientMutationID
-            },
-            checklistVisualMutationIDsByItemID: activeVisualByItemID.reduce(into: [:]) {
-                $0[$1.key] = $1.value.clientMutationID
             }
         )
     }

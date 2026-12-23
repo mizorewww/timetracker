@@ -2,13 +2,6 @@ import Foundation
 import OSLog
 import SwiftData
 
-private enum CommittedMutationProjectionDiagnostics {
-    static let logger = Logger(
-        subsystem: AppIdentity.loggingSubsystem,
-        category: "CommittedMutationProjection"
-    )
-}
-
 private enum UnpresentedFailureDiagnostics {
     static let logger = Logger(
         subsystem: AppIdentity.loggingSubsystem,
@@ -137,52 +130,42 @@ extension TimeTrackerStore {
         }
     }
 
-    /// Applies the result of a timer transaction that already committed in a
-    /// fresh sibling context under the store-scoped timer lock.
-    ///
-    /// A pure reuse or rejected stale target has no durable mutation to record,
-    /// but still refreshes timer read models so a scene with an older context
-    /// converges on the canonical active set.
+    /// Runs a timer, Pomodoro or record command and refreshes this scene from
+    /// what it changed. When it changed nothing or was refused, the scene was
+    /// showing something outdated, so it re-reads its tasks and timers.
     @discardableResult
-    func finishStoreScopedTimerCommand(
-        _ outcome: StoreScopedTimerCommandOutcome
-    ) -> Bool {
-        refreshTasksIfAnyAreMissing(outcome.referencedTaskIDs)
-        if outcome.didMutate {
-            finishCommittedMutation(events: outcome.events)
-        } else {
-            let refreshEvents: Set<StoreDomainEvent> = [
-                .ledgerChanged(taskID: nil, dateInterval: nil, isVisible: true),
-                .pomodoroChanged(runID: nil, sessionID: nil, taskID: nil),
-            ]
-            do {
-                try refresh(plan: StoreRefreshPlanner.plan(after: refreshEvents))
-            } catch {
-                logReadModelRefreshFailure(error)
-            }
+    func performLedgerCommand(
+        _ command: (StoreMutationSession) throws -> LedgerCommandResult
+    ) throws -> LedgerCommandResult {
+        let result: LedgerCommandResult
+        do {
+            result = try command(requireMutationSession())
+        } catch {
+            refreshStoreScopedTimerReadModels(includingTasks: true)
+            throw error
         }
-        return outcome.subjectSegmentID != nil
-    }
-
-    /// A command that committed in a fresh context can reference a task this
-    /// scene has not loaded yet (for example one created by another writer).
-    /// Load tasks before the mutation refresh so its read models resolve them.
-    func refreshTasksIfAnyAreMissing(_ taskIDs: Set<UUID>) {
-        guard taskIDs.contains(where: { taskByID[$0] == nil }) else { return }
-        refreshLoggingFailure(plan: StoreRefreshPlan(scopes: [.tasks]))
+        guard result.events.isEmpty == false else {
+            refreshStoreScopedTimerReadModels(includingTasks: true)
+            return result
+        }
+        // The command may have used a task that this scene has not loaded yet.
+        let taskIDs = StoreRefreshPlanner.plan(after: result.events).directlyAffectedTaskIDs
+        if taskIDs.contains(where: { taskByID[$0] == nil }) {
+            refreshLoggingFailure(plan: StoreRefreshPlan(scopes: [.tasks]))
+        }
+        finishStoreScopedMutation(events: result.events)
+        return result
     }
 
     /// Refreshes the scene and schedules projection work for a mutation that
     /// committed in a sibling context under the store-scoped lock. Empty
     /// events represent a canonical no-op and do not enqueue a generation.
     func finishStoreScopedMutation(
-        events: Set<StoreDomainEvent>,
-        forcedSystemSinks: Set<CommittedMutationSystemProjectionSink> = []
+        events: Set<StoreDomainEvent>
     ) {
         guard events.isEmpty == false else { return }
         finishCommittedMutation(
-            events: events,
-            forcedSystemSinks: forcedSystemSinks
+            events: events
         )
     }
 
@@ -206,8 +189,7 @@ extension TimeTrackerStore {
     }
 
     private func finishCommittedMutation(
-        events: Set<StoreDomainEvent>,
-        forcedSystemSinks: Set<CommittedMutationSystemProjectionSink> = []
+        events: Set<StoreDomainEvent>
     ) {
         var postCommitError: Error?
         let plan = PerformanceSignpost.interval("Store refresh planning") {
@@ -226,8 +208,7 @@ extension TimeTrackerStore {
             source: self
         )
         enqueueCommittedMutationSystemProjections(
-            events: events,
-            forcedSystemSinks: forcedSystemSinks
+            events: events
         )
 
         if let postCommitError {
@@ -236,28 +217,18 @@ extension TimeTrackerStore {
     }
 
     func enqueueCommittedMutationSystemProjections(
-        events: Set<StoreDomainEvent>,
-        forcedSystemSinks: Set<CommittedMutationSystemProjectionSink> = []
+        events: Set<StoreDomainEvent>
     ) {
         let scheduler: CommittedMutationSystemProjectionScheduler
         if let committedMutationSystemProjectionScheduler {
             scheduler = committedMutationSystemProjectionScheduler
         } else {
             guard writeAuthorization.usesApplicationState, let modelContext else { return }
-            do {
-                scheduler = try
-                    CommittedMutationSystemProjectionSchedulerRegistry.shared
-                    .scheduler(for: modelContext.container)
-            } catch {
-                CommittedMutationProjectionDiagnostics.logger.error(
-                    "Could not schedule committed system projections: \(error.localizedDescription, privacy: .public)"
-                )
-                return
-            }
+            scheduler = CommittedMutationSystemProjectionSchedulerRegistry.shared
+                .scheduler(for: modelContext.container)
         }
         scheduler.enqueue(
-            events: events,
-            forcedSinks: forcedSystemSinks
+            events: events
         )
     }
 }

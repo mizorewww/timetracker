@@ -70,11 +70,7 @@ struct InboxCaptureRow: View {
     private var validationMessage: String? {
         guard title.isEmpty == false else { return nil }
         do {
-            _ = try InboxPersistencePolicy.prepareItem(
-                title: title,
-                notes: nil,
-                suggestionReason: nil
-            )
+            _ = try PersistedFieldValidator.requiredSingleLine(title, field: .inboxTitle)
             return nil
         } catch {
             return error.localizedDescription

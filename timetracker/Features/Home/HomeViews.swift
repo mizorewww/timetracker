@@ -35,10 +35,6 @@ struct DesktopMainView: View {
         .accessibilityIdentifier("home.view")
         .liveClock($clockNow, until: LiveClockDeadline.next(after: now, isLive: today.live.isLive))
         .navigationTitle(AppStrings.today)
-        .todayTaskNavigationDestination(
-            store: store,
-            route: todayTaskRoute
-        )
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
         #endif
@@ -46,13 +42,6 @@ struct DesktopMainView: View {
 
     private func openTask(_ taskID: UUID) {
         store.openTodayTaskDetail(taskID)
-    }
-
-    private var todayTaskRoute: Binding<TasksRoute?> {
-        Binding(
-            get: { store.todayTaskRoute },
-            set: { store.todayTaskRoute = $0 }
-        )
     }
 }
 

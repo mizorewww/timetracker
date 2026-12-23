@@ -123,11 +123,11 @@ struct InboxItemRow: View {
             context: .inboxChildTaskParent
         ) { parentTaskID in
             feedbackRouter.perform {
-                try store.routeInboxItemAsChildTask(
+                try store.routeInboxItem(
                     baseline: baseline,
-                    parentTaskID: parentTaskID
+                    destination: .childTask(parentTaskID: parentTaskID)
                 )
-            } ?? false
+            } != nil
         }
     }
 
@@ -138,11 +138,11 @@ struct InboxItemRow: View {
             context: .inboxTaskDestination
         ) { categoryID in
             feedbackRouter.perform {
-                try store.routeInboxItemToCategory(
+                try store.routeInboxItem(
                     baseline: baseline,
-                    categoryID: categoryID
+                    destination: .category(categoryID: categoryID)
                 )
-            } ?? false
+            } != nil
         }
     }
 
@@ -153,11 +153,11 @@ struct InboxItemRow: View {
             context: .inboxChecklistTarget
         ) { taskID in
             feedbackRouter.perform {
-                try store.routeInboxItemAsChecklist(
+                try store.routeInboxItem(
                     baseline: baseline,
-                    taskID: taskID
+                    destination: .checklist(taskID: taskID)
                 )
-            } ?? false
+            } != nil
         }
     }
 

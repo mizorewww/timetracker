@@ -25,9 +25,11 @@ enum AppCloudSync {
     nonisolated static let modeUITest = "UI Test"
     nonisolated static let modeDemoData = "Demo data"
 
+    /// Named apart from the pre-UIKit "TimeTracker" store, which stays on disk
+    /// unopened because its schema is no longer readable.
     static var persistentStoreURL: URL {
         ModelConfiguration(
-            "TimeTracker",
+            "TimeTrackerLedger",
             schema: nil,
             isStoredInMemoryOnly: false,
             cloudKitDatabase: .none

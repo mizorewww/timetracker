@@ -1,9 +1,8 @@
 import Foundation
 
-/// Builds the bounded Watch transport value from already loaded facts. The
-/// wire array is in usage order; `quickStartRank` orders the Quick Start page.
-/// Selection priority under the byte budget is active timers, then Quick Start
-/// tasks, then the remaining tasks by usage.
+/// Builds the Watch state from already loaded facts. The tasks are in usage
+/// order; `quickStartRank` orders the Quick Start page. When there are too many
+/// tasks, running and Quick Start ones are kept first.
 nonisolated struct WatchStateProjectionService {
     func snapshot(
         widgetSnapshot: WidgetSnapshot,
@@ -12,10 +11,6 @@ nonisolated struct WatchStateProjectionService {
         taskParentPathByID: [UUID: String]
     ) -> WatchStateSnapshot {
         let activeTimers = widgetSnapshot.activeTimers
-        var remainingTextBytes = SystemSurfaceLimits.maximumSnapshotTextBytes
-        for timer in activeTimers {
-            remainingTextBytes -= timer.textByteCount
-        }
 
         let usageRankByTaskID = Dictionary(
             rankedTasks.enumerated().map { ($0.element.id, $0.offset) },
@@ -37,16 +32,7 @@ nonisolated struct WatchStateProjectionService {
             else {
                 continue
             }
-            let snapshot = WatchRecentTaskSnapshot(
-                taskID: task.id,
-                title: SystemSurfaceLimits.boundedTitle(task.title),
-                path: SystemSurfaceLimits.boundedPath(taskParentPathByID[task.id] ?? ""),
-                colorHex: SystemSurfaceLimits.boundedStyleValue(task.colorHex),
-                iconName: SystemSurfaceLimits.boundedStyleValue(task.iconName)
-            )
-            guard snapshot.textByteCount <= remainingTextBytes else { continue }
-            selected[task.id] = snapshot
-            remainingTextBytes -= snapshot.textByteCount
+            selected[task.id] = WatchRecentTaskSnapshot(task: task, parentPath: taskParentPathByID[task.id])
         }
 
         var quickStartRank = 0

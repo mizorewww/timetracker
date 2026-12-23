@@ -43,7 +43,9 @@ struct StoreScopedSegmentPomodoroMutationTests {
         #expect(session.note == "Rebound session")
         #expect(run.taskID == target.id)
         #expect(run.clientMutationID != fixture.originalRunMutationID)
-        #expect(outcome.referencedTaskIDs == [source.id, target.id])
+        #expect(
+            StoreRefreshPlanner.plan(after: outcome.events).directlyAffectedTaskIDs == [source.id, target.id]
+        )
     }
 
     @Test
@@ -117,8 +119,9 @@ struct StoreScopedSegmentPomodoroMutationTests {
         #expect(session.deletedAt != nil)
         #expect(run.state == .cancelled)
         #expect(run.deletedAt != nil)
-        #expect(outcome.segmentChanges.count == 2)
-        #expect(outcome.pomodoroChanges.count == 1)
+        #expect(StoreRefreshPlanner.plan(after: outcome.events).scopes.isSuperset(of: [
+            .ledgerVisible, .ledgerHistory, .pomodoro,
+        ]))
     }
 
     /// Stopping a later round early must not take the finished rounds with it.
@@ -185,44 +188,36 @@ struct StoreScopedSegmentPomodoroMutationTests {
     }
 
     @Test
-    func duplicateRunsInAdmissionSessionRejectWholeEdit() throws {
+    func anEditorOpenedBeforeAnotherChangeCannotOverwriteIt() throws {
         let context = try makeTestContext()
         let container = context.container
-        let taskRepository = SwiftDataTaskRepository(context: context, deviceID: "fixture")
-        let subjectTask = try makeTask("Subject", repository: taskRepository)
-        let otherTask = try makeTask("Other focus", repository: taskRepository)
-        let startedAt = Date(timeIntervalSinceReferenceDate: 9_000_000)
-        let subject = try SwiftDataTimeTrackingRepository(
-            context: context,
-            deviceID: "fixture",
-            nowProvider: { startedAt }
-        ).startTask(taskID: subjectTask.id, source: .timer)
+        let task = try makeTask("Read", repository: SwiftDataTaskRepository(context: context, deviceID: "fixture"))
+        let startedAt = Date(timeIntervalSinceReferenceDate: 8_000_000)
         let fixture = try insertFixture(
             context: context,
-            task: otherTask,
+            task: task,
             sessionStartedAt: startedAt,
             activeSegmentStartedAt: startedAt
         )
-        let duplicateRun = PomodoroRun(
-            taskID: otherTask.id,
-            focus: 25 * 60,
-            breakSeconds: 5 * 60,
-            targetRounds: 1,
-            deviceID: "duplicate"
-        )
-        duplicateRun.sessionID = fixture.sessionID
-        duplicateRun.startedAt = startedAt
-        duplicateRun.state = .interrupted
-        context.insert(duplicateRun)
-        try context.save()
-        try setTestAllowParallelTimers(false, context: context)
-        var draft = try makeDraft(segmentID: subject.id, container: container)
-        draft.note = "Must roll back"
+        let coordinator = makeCoordinator(container: container, now: startedAt.addingTimeInterval(180))
+        var first = try makeDraft(segmentID: fixture.activeSegmentID, container: container)
+        var second = first
+        first.startedAt = startedAt.addingTimeInterval(30)
+        second.startedAt = startedAt.addingTimeInterval(60)
 
-        #expect(throws: SegmentMutationError.inconsistentSession) {
-            _ = try makeCoordinator(container: container, now: startedAt.addingTimeInterval(60))
-                .update(draft: draft, taskID: subjectTask.id)
+        _ = try coordinator.update(draft: first, taskID: task.id)
+
+        #expect(throws: SegmentMutationError.staleDraft) {
+            try coordinator.update(draft: second, taskID: task.id)
         }
+        #expect(throws: SegmentMutationError.staleDraft) {
+            try coordinator.delete(segmentID: fixture.activeSegmentID, expectedBaseline: second.baseline)
+        }
+        let stored = try #require(
+            timeRepository(ModelContext(container)).segments(ids: [fixture.activeSegmentID]).first
+        )
+        #expect(stored.startedAt == first.startedAt)
+        #expect(stored.deletedAt == nil)
     }
 
     private struct Fixture {

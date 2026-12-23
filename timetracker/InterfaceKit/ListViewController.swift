@@ -37,10 +37,29 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         super.viewDidLoad()
         collectionView.delegate = self
         collectionView.keyboardDismissMode = .interactive
-        collectionView.frame = view.bounds
-        collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        collectionView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(collectionView)
+        // The list ends above the keyboard, which makes UIKit scroll the edited
+        // row into view.
+        if listAppearance == .grouped || listAppearance == .insetGrouped { view.backgroundColor = Theme.background }
+        view.keyboardLayoutGuide.usesBottomSafeArea = false
+        NSLayoutConstraint.activate([
+            collectionView.topAnchor.constraint(equalTo: view.topAnchor),
+            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+        ])
         setContentScrollView(collectionView)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Follows the keyboard: the guide rests on the safe area without one.
+        let covered = view.bounds.maxY - view.keyboardLayoutGuide.layoutFrame.minY - view.safeAreaInsets.bottom
+        let inset = max(0, covered)
+        guard collectionView.contentInset.bottom != inset else { return }
+        collectionView.contentInset.bottom = inset
+        collectionView.verticalScrollIndicatorInsets.bottom = inset
     }
 
     override func updateProperties() {
@@ -62,27 +81,32 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     private func apply(_ newSections: [ListSection]) {
         guard isMenuOpen == false else { return }
         let oldRows = rows
-        sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
-        rows = Dictionary(uniqueKeysWithValues: newSections.flatMap(\.rows).map { ($0.id, $0) })
+        let newRows = Dictionary(uniqueKeysWithValues: newSections.flatMap(\.rows).map { ($0.id, $0) })
 
         var snapshot = Snapshot()
         for section in newSections {
             snapshot.appendSections([section.id])
             snapshot.appendItems(section.rows.map(\.id), toSection: section.id)
         }
-        var hasChange = Self.structure(snapshot) != Self.structure(dataSource.snapshot())
+        let structureChanged = Self.structure(snapshot) != Self.structure(dataSource.snapshot())
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { id in
-            guard let old = oldRows[id], let new = rows[id] else { return false }
-            guard new.content != nil else { return true }
-            guard new.content != old.content || new.isStale != old.isStale else { return false }
-            hasChange = true
-            return true
+            guard let old = oldRows[id], let new = newRows[id] else { return false }
+            return new.content == nil || new.content != old.content || new.isStale != old.isStale
         })
-        let animates = hasChange && oldRows.isEmpty == false
-            && view.window != nil && UIAccessibility.isReduceMotionEnabled == false
-        dataSource.apply(snapshot, animatingDifferences: animates)
-        refreshVisibleSupplements()
-        synchronizeSelection()
+        // Rows without a `content` value refresh every time, so they say
+        // nothing about whether the list looks different.
+        let contentChanged = snapshot.reconfiguredItemIdentifiers.contains { newRows[$0]?.content != nil }
+        let selectionChanged = newRows.values.contains { $0.isSelected != (oldRows[$0.id]?.isSelected ?? false) }
+        let animates = oldRows.isEmpty == false && view.window != nil
+            && (structureChanged || contentChanged || selectionChanged)
+        let update = { [self] in
+            sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
+            rows = newRows
+            dataSource.apply(snapshot, animatingDifferences: animates && UIAccessibility.isReduceMotionEnabled == false)
+            refreshVisibleSupplements()
+            synchronizeSelection()
+        }
+        if animates { Motion.animate(collectionView, update) } else { update() }
     }
 
     private static func structure(_ snapshot: Snapshot) -> [[String]] {
@@ -133,7 +157,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     }
 
     private func makeDataSource() -> DataSource {
-        let cell = UICollectionView.CellRegistration<RowCell, String> { [weak self] cell, _, id in
+        let cell = UICollectionView.CellRegistration<ListCell, String> { [weak self] cell, _, id in
             self?.configure(cell, rowID: id)
         }
         let header = makeSupplementRegistration(UICollectionView.elementKindSectionHeader)
@@ -152,6 +176,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         }
         source.reorderingHandlers.didReorder = { [weak self] transaction in
             for change in transaction.sectionTransactions where change.difference.isEmpty == false {
+                UISelectionFeedbackGenerator().selectionChanged()
                 self?.sections[change.sectionIdentifier]?.onReorder?(change.finalSnapshot.items)
             }
         }
@@ -170,11 +195,25 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         dataSource.snapshot().sectionIdentifier(containingItem: id).flatMap { sections[$0] }
     }
 
-    private func configure(_ cell: RowCell, rowID: String) {
+    private func configure(_ cell: ListCell, rowID: String) {
         guard let row = rows[rowID] else { return }
-        cell.accessories = row.accessories
+        let tile = row.icon.map { icon in
+            let tile = IconTileView(size: 30)
+            // An accessory view has to be positioned by its frame.
+            tile.translatesAutoresizingMaskIntoConstraints = true
+            tile.frame.size = CGSize(width: 30, height: 30)
+            tile.configure(symbol: icon.symbol, tint: icon.tint, style: icon.style)
+            return UICellAccessory.customView(configuration: .init(customView: tile, placement: .leading()))
+        }
+        cell.accessories = [tile].compactMap(\.self) + row.accessories
         cell.indentationLevel = row.indentationLevel
         cell.accessibilityIdentifier = row.identifier
+        cell.accessibilityHint = row.accessibilityHint
+        if row.onSelect == nil {
+            cell.accessibilityTraits.remove(.button)
+        } else {
+            cell.accessibilityTraits.insert(.button)
+        }
         let swipes = (row.leadingSwipe + row.trailingSwipe).filter(\.isEnabled)
         cell.accessibilityCustomActions = swipes.map { action in
             UIAccessibilityCustomAction(name: action.title) { _ in
@@ -183,15 +222,13 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             }
         }
         cell.configurationUpdateHandler = { [weak self] cell, state in
-            guard let cell = cell as? RowCell, let row = self?.rows[rowID] else { return }
+            guard let cell = cell as? ListCell, let row = self?.rows[rowID] else { return }
             let update = {
                 cell.contentConfiguration = row.configuration(state)
+                cell.alignSeparator()
                 cell.backgroundConfiguration = row.background?(state)
                     ?? cell.defaultBackgroundConfiguration().updated(for: state)
-                let alpha: CGFloat = row.isStale ? 0.35 : 1
-                if cell.contentView.alpha != alpha {
-                    Motion.animate(cell.contentView) { cell.contentView.alpha = alpha }
-                }
+                cell.contentView.alpha = row.isStale ? 0.35 : 1
             }
             // A reused cell takes on its new row at once; only the same row
             // moves from old content to new.
@@ -232,7 +269,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         let configuration = UISwipeActionsConfiguration(actions: actions.map { action in
             let contextual = UIContextualAction(
                 style: action.isDestructive ? .destructive : .normal,
-                title: action.title
+                title: action.swipeTitle ?? action.title
             ) { _, _, done in
                 action.handler()
                 // The row leaves through the next snapshot, not the swipe.
@@ -242,7 +279,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             if let tint = action.tint { contextual.backgroundColor = tint }
             return contextual
         })
-        configuration.performsFirstActionWithFullSwipe = first.isDestructive == false
+        configuration.performsFirstActionWithFullSwipe = first.allowsFullSwipe && first.isDestructive == false
         return configuration
     }
 
@@ -298,6 +335,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     }
 }
 
-private final class RowCell: UICollectionViewListCell {
+private final class ListCell: UICollectionViewListCell {
     var shownRowID: String?
+    private var separatorLeading: NSLayoutConstraint?
+
+    /// System content starts the separator below its text; custom content does
+    /// the same here instead of starting it below the icon.
+    func alignSeparator() {
+        separatorLeading?.isActive = false
+        separatorLeading = contentView is UIListContentView ? nil : separatorLayoutGuide.leadingAnchor
+            .constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor)
+        separatorLeading?.isActive = true
+    }
 }

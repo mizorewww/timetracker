@@ -11,21 +11,19 @@ struct WatchAndQuantityCommandTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Walk", parentID: nil)
-        let processor = WatchCommandProcessor(writeAuthorization: .isolatedTestHarness)
+        let processor = WatchCommandProcessor(session: .testHarness(context.container))
         let now = Date()
 
-        let first = try processor.processWithMutationOutcome(
-            command(.startTask, taskID: task.id, issuedAt: now), context: context, now: now
+        let first = try processor.process(
+            command(.startTask, taskID: task.id, issuedAt: now), now: now
         )
-        let retry = try processor.processWithMutationOutcome(
-            command(.startTask, taskID: task.id, issuedAt: now), context: context, now: now
+        let retry = try processor.process(
+            command(.startTask, taskID: task.id, issuedAt: now), now: now
         )
 
-        guard case let .started(segmentID) = first.result else {
-            Issue.record("Expected a started result, got \(first.result)")
-            return
-        }
-        #expect(retry.result == .started(segmentID))
+        #expect(first.result.status == .success)
+        let segmentID = try #require(first.result.relatedID)
+        #expect(retry.result.relatedID == segmentID)
         let active = try SwiftDataTimeTrackingRepository(context: ModelContext(context.container))
             .activeSegments()
         #expect(active.map(\.id) == [segmentID])
@@ -36,21 +34,19 @@ struct WatchAndQuantityCommandTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read", parentID: nil)
-        let processor = WatchCommandProcessor(writeAuthorization: .isolatedTestHarness)
+        let processor = WatchCommandProcessor(session: .testHarness(context.container))
         let now = Date()
-        let started = try processor.processWithMutationOutcome(
-            command(.startTask, taskID: task.id, issuedAt: now), context: context, now: now
+        let started = try processor.process(
+            command(.startTask, taskID: task.id, issuedAt: now), now: now
         )
-        guard case let .started(segmentID) = started.result else {
-            Issue.record("Expected a started result, got \(started.result)")
-            return
-        }
+        #expect(started.result.status == .success)
+        let segmentID = try #require(started.result.relatedID)
 
         let stop = command(.stopSegment, segmentID: segmentID, issuedAt: now)
-        let stopped = try processor.processWithMutationOutcome(stop, context: context, now: now)
-        let repeated = try processor.processWithMutationOutcome(stop, context: context, now: now)
+        let stopped = try processor.process(stop, now: now)
+        let repeated = try processor.process(stop, now: now)
 
-        #expect(stopped.result == .stopped(segmentID))
+        #expect(stopped.result.status == .success)
         #expect(repeated.events.isEmpty)
         #expect(try SwiftDataTimeTrackingRepository(context: ModelContext(context.container))
             .activeSegments().isEmpty)
@@ -59,32 +55,31 @@ struct WatchAndQuantityCommandTests {
     @Test
     func staleOrUnknownWatchCommandsDoNotWrite() throws {
         let context = try makeTestContext()
-        let processor = WatchCommandProcessor(writeAuthorization: .isolatedTestHarness)
+        let processor = WatchCommandProcessor(session: .testHarness(context.container))
         let now = Date()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Old tap", parentID: nil)
         let missingTaskID = UUID()
 
-        let stale = try processor.processWithMutationOutcome(
+        let stale = try processor.process(
             command(
                 .startTask,
                 taskID: task.id,
                 issuedAt: now.addingTimeInterval(-WatchTransportLimits.maximumCommandAge - 1)
             ),
-            context: context,
             now: now
         )
-        let missing = try processor.processWithMutationOutcome(
-            command(.startTask, taskID: missingTaskID, issuedAt: now), context: context, now: now
+        let missing = try processor.process(
+            command(.startTask, taskID: missingTaskID, issuedAt: now), now: now
         )
 
-        #expect(stale.result == .invalid)
-        #expect(missing.result == .missingTask(missingTaskID))
+        #expect(stale.result.status == .invalid)
+        #expect(missing.result.status == .missingTask)
         #expect(try ModelContext(context.container).fetch(FetchDescriptor<TimeSegment>()).isEmpty)
     }
 
     @Test
-    func quantityEntriesRejectInvalidAmountsAndReplayByEntryID() throws {
+    func quantityEntriesAreRecordedEditedAndDeleted() throws {
         let context = try makeTestContext()
         let store = makeTestStore()
         try store.configureIfNeeded(context: context)
@@ -96,63 +91,34 @@ struct WatchAndQuantityCommandTests {
             Issue.record("Goal save failed")
             return
         }
-        let entryID = UUID()
-
-        #expect(throws: (any Error).self) {
-            try store.recordTaskQuantity(taskID: taskID, amount: 0, entryID: UUID())
+        func shownEntries() -> [TaskQuantityEntrySnapshot] {
+            guard case let .available(detail) = store.taskQuantityDetail(for: taskID) else { return [] }
+            return detail.entries
         }
-        try store.recordTaskQuantity(taskID: taskID, amount: 2, entryID: entryID)
-        try? store.recordTaskQuantity(taskID: taskID, amount: 2, entryID: entryID)
 
-        let entries = try ModelContext(context.container)
-            .fetch(FetchDescriptor<TaskQuantityEntry>())
-            .filter { $0.deletedAt == nil }
-        #expect(entries.map(\.amount) == [2])
+        #expect(throws: TaskQuantityEntryMutationError.invalidAmount) {
+            try store.recordTaskQuantity(taskID: taskID, amount: 0)
+        }
+        try store.recordTaskQuantity(taskID: taskID, amount: 2)
+        let recorded = try #require(shownEntries().first)
+        #expect(shownEntries().map(\.amount) == [2])
 
-        let entry = try #require(entries.first)
-        let updateBaseline = TaskQuantityEntryMutationBaseline(entry: entry)
-        let updateOpID = UUID()
-        let updatedDate = entry.recordedAt.addingTimeInterval(60)
-        try store.updateTaskQuantityEntry(
-            baseline: updateBaseline,
-            amount: 5,
-            recordedAt: updatedDate,
-            operationID: updateOpID
-        )
-        // Replaying the same operationID with the same baseline is idempotent.
-        try store.updateTaskQuantityEntry(
-            baseline: updateBaseline,
-            amount: 5,
-            recordedAt: updatedDate,
-            operationID: updateOpID
-        )
+        let movedTo = recorded.recordedAt.addingTimeInterval(-60)
+        try store.updateTaskQuantityEntry(recorded, amount: 5, recordedAt: movedTo)
+        let updated = try #require(shownEntries().first)
+        #expect(updated.amount == 5)
+        #expect(updated.recordedAt == movedTo)
 
-        let updatedEntry = try #require(
-            try ModelContext(context.container)
-                .fetch(FetchDescriptor<TaskQuantityEntry>())
-                .first { $0.id == entryID }
-        )
-        #expect(updatedEntry.amount == 5)
-        #expect(updatedEntry.recordedAt == updatedDate)
+        // An editor opened before that change must not undo it.
+        #expect(throws: TaskQuantityEntryMutationError.entryChanged) {
+            try store.updateTaskQuantityEntry(recorded, amount: 9, recordedAt: movedTo)
+        }
 
-        let deleteBaseline = TaskQuantityEntryMutationBaseline(entry: updatedEntry)
-        let deleteOpID = UUID()
-        try store.deleteTaskQuantityEntry(
-            baseline: deleteBaseline,
-            operationID: deleteOpID
-        )
-        // Replaying the same delete operationID is idempotent.
-        try store.deleteTaskQuantityEntry(
-            baseline: deleteBaseline,
-            operationID: deleteOpID
-        )
-
-        let deletedEntry = try #require(
-            try ModelContext(context.container)
-                .fetch(FetchDescriptor<TaskQuantityEntry>())
-                .first { $0.id == entryID }
-        )
-        #expect(deletedEntry.deletedAt != nil)
+        try store.deleteTaskQuantityEntry(updated)
+        #expect(shownEntries().isEmpty)
+        #expect(throws: TaskQuantityEntryMutationError.entryUnavailable) {
+            try store.deleteTaskQuantityEntry(updated)
+        }
     }
 
     private func command(

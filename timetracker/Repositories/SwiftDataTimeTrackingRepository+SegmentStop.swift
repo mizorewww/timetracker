@@ -1,6 +1,6 @@
 import Foundation
 
-extension SwiftDataTimeTrackingRepository {
+nonisolated extension SwiftDataTimeTrackingRepository {
     func stopSegment(segmentID: UUID) throws {
         guard let segment = try canonicalSegments(ids: [segmentID]).first,
               segment.endedAt == nil

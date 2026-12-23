@@ -45,9 +45,7 @@ nonisolated struct TodayHeatmapRecurrenceProjection: Equatable, Sendable {
             let hasValidConfiguration =
                 TaskRecurrenceCadence(rawValue: rule.cadenceRaw) != nil &&
                 TaskRecurrenceDayKey.isCanonical(rule.startDayKey) &&
-                TimeZone(identifier: rule.timeZoneIdentifier) != nil &&
-                rule.timeZoneIdentifier.utf8.count <=
-                TaskRecurrencePolicy.maximumTimeZoneIdentifierByteCount
+                TimeZone(identifier: rule.timeZoneIdentifier) != nil
             let hasValidTemplate =
                 validTaskIDs.contains(rule.templateTaskID) &&
                 blockedTaskIDs.contains(rule.templateTaskID) == false

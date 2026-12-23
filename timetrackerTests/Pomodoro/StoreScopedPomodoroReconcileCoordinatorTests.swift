@@ -74,10 +74,9 @@ struct StoreScopedPomodoroReconcileCoordinatorTests {
             session: .testHarness(context.container),
             deviceID: "test",
             nowProvider: { now }
-        ).reconcileExpiredFocuses(observedAt: now)
+        ).completeExpiredFocuses()
 
-        #expect(outcome.mutations.count == 2)
-        #expect(outcome.events.count == 4)
+        #expect(outcome.events.count == 2)
         let freshContext = ModelContext(context.container)
         let timeRepository = SwiftDataTimeTrackingRepository(
             context: freshContext,

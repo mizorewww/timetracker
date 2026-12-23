@@ -7,255 +7,136 @@ import Testing
 @MainActor
 struct StoreScopedPomodoroPhaseEndCoordinatorTests {
     @Test
-    func oldFocusTokenCannotCompleteTheNextFocusRound() throws {
+    func aStaleFocusButtonCannotEndTheNextRound() throws {
         let context = try makeTestContext()
-        let task = try makeTask("ABA", context: context)
-        let coordinator = makeCoordinator(context.container)
-        let started = try coordinator.start(
-            taskID: task.id,
-            focusSeconds: 1500,
-            breakSeconds: 300,
-            longBreakSeconds: nil,
-            targetRounds: 3
-        )
-        let firstFocus = started.startedFocus.phaseToken
-        guard case .mutated = try coordinator.complete(phase: firstFocus) else {
-            Issue.record("The current focus phase should complete")
-            return
-        }
-        let firstBreak = try phaseToken(runID: firstFocus.runID, container: context.container)
-        guard case let .resumed(resumed) = try coordinator.resume(
-            phase: firstBreak
-        ) else {
-            Issue.record("The current break phase should resume")
-            return
-        }
-        let secondFocus = resumed.resumedFocus.phaseToken
+        let task = try makeTask("Second round", context: context)
+        let firstFocus = try startFocus(task, rounds: 3, context: context)
+        try finishFocus(context.container)
+        let resumed = try makeCoordinator(context.container, now: afterFocus)
+            .resume(phase: currentPhase(context.container))
+        let secondFocus = try currentPhase(context.container)
         #expect(secondFocus.stateRaw == firstFocus.stateRaw)
-        #expect(secondFocus.mutationID != firstFocus.mutationID)
 
-        #expect(try coordinator.complete(phase: firstFocus) == .rejected(.stalePhase))
-        let run = try requiredRun(firstFocus.runID, container: context.container)
-        #expect(run.state == .focusing)
-        #expect(run.completedFocusRounds == 1)
-        #expect(
-            try timeRepository(context.container).activeSegments().map(\.id) ==
-                [resumed.resumedFocus.segmentID]
-        )
+        let stale = try makeCoordinator(context.container, now: afterFocus).cancel(phase: firstFocus)
+
+        #expect(stale.events.isEmpty)
+        #expect(try currentPhase(context.container) == secondFocus)
+        #expect(try timeRepository(context.container).activeSegments().map(\.id) == [resumed.segmentID])
     }
 
     @Test
     func staleCancelCannotDowngradeACompletedRun() throws {
         let context = try makeTestContext()
         let task = try makeTask("Complete", context: context)
-        let coordinator = makeCoordinator(context.container)
-        let started = try coordinator.start(
-            taskID: task.id,
-            focusSeconds: 60,
-            breakSeconds: 30,
-            longBreakSeconds: nil,
-            targetRounds: 1
-        )
-        let focus = started.startedFocus.phaseToken
-        guard case .mutated = try coordinator.complete(phase: focus) else {
-            Issue.record("The current focus phase should complete")
-            return
-        }
-        let completed = try requiredRun(focus.runID, container: context.container)
-        let completedMutationID = completed.clientMutationID
-        let completedEnd = completed.endedAt
+        let focus = try startFocus(task, rounds: 1, context: context)
+        try finishFocus(context.container)
 
-        #expect(try coordinator.cancel(phase: focus) == .rejected(.stalePhase))
-        let repository = pomodoroRepository(ModelContext(context.container))
-        try repository.cancel(runID: focus.runID)
-        let preserved = try #require(try repository.run(id: focus.runID))
-        #expect(preserved.state == .completed)
-        #expect(preserved.clientMutationID == completedMutationID)
-        #expect(preserved.endedAt == completedEnd)
+        #expect(try makeCoordinator(context.container, now: afterFocus).cancel(phase: focus).events.isEmpty)
+
+        let run = try requiredRun(focus.runID, container: context.container)
+        #expect(run.state == .completed)
+        #expect(run.endedAt == start.addingTimeInterval(focusLength))
         #expect(try timeRepository(context.container).activeSegments().isEmpty)
     }
 
     @Test
-    func cancellingCurrentBreakPreservesFocusHistoryWithoutLedgerEvent() throws {
+    func cancellingABreakKeepsTheFinishedFocus() throws {
         let context = try makeTestContext()
         let task = try makeTask("Break", context: context)
-        let coordinator = makeCoordinator(context.container)
-        let started = try coordinator.start(
-            taskID: task.id,
-            focusSeconds: 600,
-            breakSeconds: 60,
-            longBreakSeconds: nil,
-            targetRounds: 2
-        )
-        let focusSessionID = started.startedFocus.sessionID
-        _ = try coordinator.complete(phase: started.startedFocus.phaseToken)
-        let breakPhase = try phaseToken(
-            runID: started.startedFocus.runID,
-            container: context.container
-        )
+        let focus = try startFocus(task, rounds: 2, context: context)
+        try finishFocus(context.container)
 
-        guard case let .mutated(mutation) = try coordinator.cancel(phase: breakPhase) else {
-            Issue.record("The current break phase should cancel")
-            return
-        }
-        #expect(mutation.sessionIDBefore == nil)
-        #expect(mutation.events == [
-            .pomodoroChanged(runID: breakPhase.runID, sessionID: nil, taskID: task.id),
-        ])
-        let cancelled = try requiredRun(breakPhase.runID, container: context.container)
-        #expect(cancelled.state == .cancelled)
-        #expect(cancelled.completedFocusRounds == 1)
-        #expect(
-            try timeRepository(context.container).allSegments().contains {
-                $0.sessionID == focusSessionID && $0.deletedAt == nil
-            }
-        )
+        let outcome = try makeCoordinator(context.container, now: afterFocus)
+            .cancel(phase: currentPhase(context.container))
+
+        #expect(outcome.events == [.pomodoroChanged(taskID: task.id)])
+        let run = try requiredRun(focus.runID, container: context.container)
+        #expect(run.state == .cancelled)
+        #expect(run.completedFocusRounds == 1)
+        #expect(try timeRepository(context.container).allSegments().count == 1)
     }
 
     @Test(arguments: [4 * 60, 6 * 60])
-    func cancellationUsesFreshElapsedTimeForDiscardPolicy(elapsedSeconds: Int) throws {
+    func onlyAnEarlyCancelDiscardsTheRecord(elapsedSeconds: Int) throws {
         let context = try makeTestContext()
         let task = try makeTask("Threshold", context: context)
-        let now = Date(timeIntervalSinceReferenceDate: 800_000)
-        let coordinator = makeCoordinator(context.container, now: now)
-        let started = try coordinator.start(
-            taskID: task.id,
-            focusSeconds: 25 * 60,
-            breakSeconds: 5 * 60,
-            longBreakSeconds: nil,
-            targetRounds: 2
-        )
-        let siblingContext = ModelContext(context.container)
-        let siblingRun = try #require(
-            try pomodoroRepository(siblingContext).run(id: started.startedFocus.runID)
-        )
-        let siblingSegment = try #require(
-            try SwiftDataTimeTrackingRepository(
-                context: siblingContext,
-                deviceID: "sibling"
-            ).activeSegments().first { $0.id == started.startedFocus.segmentID }
-        )
-        siblingRun.startedAt = now.addingTimeInterval(-Double(elapsedSeconds))
-        siblingSegment.startedAt = siblingRun.startedAt ?? now
-        try siblingContext.save()
+        let focus = try startFocus(task, rounds: 2, context: context)
 
-        guard case let .mutated(mutation) = try coordinator.cancel(
-            phase: started.startedFocus.phaseToken
-        ) else {
-            Issue.record("The current focus phase should cancel")
-            return
-        }
-        let shouldDiscard = elapsedSeconds < 5 * 60
-        #expect(mutation.discardedRecord == shouldDiscard)
-        let persistedRun = try pomodoroRepository(ModelContext(context.container))
-            .run(id: started.startedFocus.runID)
-        #expect((persistedRun == nil) == shouldDiscard)
-        #expect(
-            try timeRepository(context.container).allSegments().contains {
-                $0.id == started.startedFocus.segmentID
-            } == !shouldDiscard
-        )
+        _ = try makeCoordinator(context.container, now: start.addingTimeInterval(Double(elapsedSeconds)))
+            .cancel(phase: focus)
+
+        let isKept = elapsedSeconds >= 5 * 60
+        let run = try pomodoroRepository(ModelContext(context.container)).run(id: focus.runID)
+        #expect((run != nil) == isKept)
+        #expect(try timeRepository(context.container).allSegments().isEmpty != isKept)
     }
 
     @Test
-    func cancellingExpiredFinalFocusCompletesInsteadOfDowngrading() throws {
+    func cancellingAnExpiredFinalFocusCompletesItAtItsDeadline() throws {
         let context = try makeTestContext()
         let task = try makeTask("Deadline", context: context)
-        let startedAt = Date(timeIntervalSinceReferenceDate: 900_000)
-        let started = try makeCoordinator(context.container, now: startedAt).start(
-            taskID: task.id,
-            focusSeconds: 60,
-            breakSeconds: 30,
-            longBreakSeconds: nil,
-            targetRounds: 1
-        )
+        let focus = try startFocus(task, rounds: 1, context: context)
 
-        guard case let .mutated(mutation) = try makeCoordinator(
-            context.container,
-            now: startedAt.addingTimeInterval(120)
-        ).cancel(phase: started.startedFocus.phaseToken) else {
-            Issue.record("The expired current phase should settle")
-            return
-        }
-        #expect(mutation.resultingStateRaw == PomodoroState.completed.rawValue)
-        #expect(mutation.discardedRecord == false)
-        let completed = try requiredRun(started.startedFocus.runID, container: context.container)
-        #expect(completed.state == .completed)
-        #expect(completed.endedAt == startedAt.addingTimeInterval(60))
-        let segment = try #require(
-            try timeRepository(context.container).allSegments().first {
-                $0.id == started.startedFocus.segmentID
-            }
-        )
-        #expect(segment.endedAt == startedAt.addingTimeInterval(60))
+        _ = try makeCoordinator(context.container, now: afterFocus).cancel(phase: focus)
+
+        let deadline = start.addingTimeInterval(focusLength)
+        let run = try requiredRun(focus.runID, container: context.container)
+        #expect(run.state == .completed)
+        #expect(run.endedAt == deadline)
+        #expect(try timeRepository(context.container).allSegments().map(\.endedAt) == [deadline])
     }
 
     @Test(arguments: [false, true])
-    func breakResumeReplacesSameTaskTimerAndHonorsParallelPreference(
-        allowParallelTimers: Bool
-    ) throws {
+    func resumingReplacesSameTaskTimerAndHonorsParallelPreference(allowParallelTimers: Bool) throws {
         let context = try makeTestContext()
         let task = try makeTask("Pomodoro", context: context)
         let otherTask = try makeTask("Other", context: context)
-        let coordinator = makeCoordinator(context.container)
-        let started = try coordinator.start(
+        _ = try startFocus(task, rounds: 2, context: context)
+        try finishFocus(context.container)
+        let timers = SwiftDataTimeTrackingRepository(
+            context: ModelContext(context.container),
+            deviceID: "test",
+            nowProvider: { afterFocus }
+        )
+        _ = try timers.startTask(taskID: task.id, source: .timer)
+        let otherTimer = try timers.startTask(taskID: otherTask.id, source: .timer)
+        try setTestAllowParallelTimers(allowParallelTimers, context: timers.context)
+
+        let resumed = try makeCoordinator(context.container, now: afterFocus)
+            .resume(phase: currentPhase(context.container))
+
+        let activeIDs = try Set(timeRepository(context.container).activeSegments().map(\.id))
+        #expect(try activeIDs == Set([#require(resumed.segmentID)] + (allowParallelTimers ? [otherTimer.id] : [])))
+    }
+
+    private let start = Date(timeIntervalSinceReferenceDate: 800_000)
+    private let focusLength: TimeInterval = 25 * 60
+    private var afterFocus: Date {
+        start.addingTimeInterval(focusLength + 60)
+    }
+
+    private func startFocus(_ task: TaskNode, rounds: Int, context: ModelContext) throws -> PomodoroPhaseToken {
+        _ = try makeCoordinator(context.container, now: start).start(
             taskID: task.id,
-            focusSeconds: 600,
-            breakSeconds: 60,
+            focusSeconds: Int(focusLength),
+            breakSeconds: 5 * 60,
             longBreakSeconds: nil,
-            targetRounds: 2
+            targetRounds: rounds
         )
-        _ = try coordinator.complete(phase: started.startedFocus.phaseToken)
-        let breakPhase = try phaseToken(
-            runID: started.startedFocus.runID,
-            container: context.container
-        )
+        return try currentPhase(context.container)
+    }
 
-        let mutationContext = ModelContext(context.container)
-        let repository = SwiftDataTimeTrackingRepository(
-            context: mutationContext,
-            deviceID: "test"
-        )
-        let sameTaskSegment = try repository.startTask(
-            taskID: task.id,
-            source: .timer
-        )
-        let otherTaskSegment = try repository.startTask(
-            taskID: otherTask.id,
-            source: .timer
-        )
-        try PreferenceCommandHandler().set(
-            key: .allowParallelTimers,
-            valueJSON: PreferenceJSON.encode(allowParallelTimers),
-            context: mutationContext
-        )
+    private func finishFocus(_ container: ModelContainer) throws {
+        _ = try makeCoordinator(container, now: afterFocus).completeExpiredFocuses()
+    }
 
-        guard case let .resumed(resumed) = try coordinator.resume(phase: breakPhase) else {
-            Issue.record("The current break phase should resume")
-            return
-        }
-
-        let stoppedIDs = Set(resumed.stoppedSegments.map(\.segmentID))
-        var expectedStoppedIDs: Set<UUID> = [sameTaskSegment.id]
-        if !allowParallelTimers {
-            expectedStoppedIDs.insert(otherTaskSegment.id)
-        }
-        #expect(stoppedIDs == expectedStoppedIDs)
-
-        let activeIDs = try Set(
-            timeRepository(context.container).activeSegments().map(\.id)
-        )
-        var expectedActiveIDs: Set<UUID> = [resumed.resumedFocus.segmentID]
-        if allowParallelTimers {
-            expectedActiveIDs.insert(otherTaskSegment.id)
-        }
-        #expect(activeIDs == expectedActiveIDs)
-        #expect(activeIDs.contains(sameTaskSegment.id) == false)
+    private func currentPhase(_ container: ModelContainer) throws -> PomodoroPhaseToken {
+        try PomodoroPhaseToken(run: #require(try pomodoroRepository(ModelContext(container)).activeRuns().first))
     }
 
     private func makeCoordinator(
         _ container: ModelContainer,
-        now: Date = Date()
+        now: Date
     ) -> StoreScopedPomodoroCommandCoordinator {
         StoreScopedPomodoroCommandCoordinator(
             session: .testHarness(container),
@@ -271,13 +152,6 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
             colorHex: nil,
             iconName: nil
         )
-    }
-
-    private func phaseToken(
-        runID: UUID,
-        container: ModelContainer
-    ) throws -> PomodoroPhaseToken {
-        try PomodoroPhaseToken(run: requiredRun(runID, container: container))
     }
 
     private func requiredRun(

@@ -20,8 +20,8 @@ struct AITaskPlanGenerationModelTests {
 
         await model.generate(request: "Plan my week").value
 
-        #expect(model.reviewDraft?.plan == Self.plan(for: Self.baseline.snapshot))
-        #expect(model.disclosedCounts == AITaskWorkspaceCounts(snapshot: Self.baseline.snapshot))
+        #expect(model.reviewDraft?.plan == Self.plan(for: Self.baseline))
+        #expect(model.disclosedCounts == AITaskWorkspaceCounts(snapshot: Self.baseline))
         #expect(model.progress != nil)
         #expect(model.phase == .idle)
         #expect(model.errorMessage == nil)
@@ -63,33 +63,15 @@ struct AITaskPlanGenerationModelTests {
         #expect(model.reviewDraft == draft)
     }
 
-    private static let baseline = AITaskAtomicMutationBaseline(
-        snapshot: AITaskWorkspaceSnapshot(
-            categories: [],
-            tasks: [],
-            checklistItems: []
-        ),
-        workspace: AITaskWorkspaceMutationBaselines(
-            categoryMutationIDs: [:],
-            taskMutationIDs: [:],
-            categoryAssignmentMutationIDsByTaskID: [:],
-            checklistItemMutationIDs: [:],
-            checklistVisualMutationIDsByItemID: [:]
-        ),
-        quantityGoalMutationIDs: [:],
-        recurrenceRuleMutationIDs: [:]
-    )
+    private static let baseline = AITaskWorkspaceSnapshot(categories: [], tasks: [], checklistItems: [])
 
     private static func plan(for workspace: AITaskWorkspaceSnapshot) -> LLMTaskWorkspacePlan {
         LLMTaskWorkspacePlan(
             originalSnapshot: workspace,
             resultingSnapshot: workspace,
             operations: [],
-            modelID: "model",
             reasoningContent: nil,
-            rawResponseContent: nil,
-            toolRoundCount: 1,
-            toolCallCount: 1
+            rawResponseContent: nil
         )
     }
 }

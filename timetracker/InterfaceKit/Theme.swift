@@ -41,12 +41,18 @@ extension UIColor {
         }
     }
 
+    /// A palette color exactly as stored, for swatches.
+    convenience init(swatchHex hex: String) {
+        let rgb = TaskColorPalette.sRGBComponents(for: hex)
+            ?? TaskColorPalette.sRGBComponents(for: ChecklistVisualSanitizer.defaultColor)!
+        self.init(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+    }
+
     /// Black or white, whichever reads better on `UIColor(hex:)`.
     static func contrasting(withHex hex: String) -> UIColor {
-        let rgb = TaskColorPalette.sRGBComponents(for: hex)
+        guard let rgb = TaskColorPalette.sRGBComponents(for: hex) else { return .white }
         return UIColor { traits in
-            rgb?.adapted(forDarkBackground: traits.userInterfaceStyle == .dark)
-                .prefersDarkForeground == true ? .black : .white
+            rgb.adapted(forDarkBackground: traits.userInterfaceStyle == .dark).prefersDarkForeground ? .black : .white
         }
     }
 }

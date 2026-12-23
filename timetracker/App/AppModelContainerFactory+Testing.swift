@@ -11,7 +11,6 @@ extension AppModelContainerFactory {
         )
         return try ModelContainer(
             for: schema,
-            migrationPlan: TimeTrackerMigrationPlan.self,
             configurations: [configuration]
         )
     }
@@ -27,7 +26,6 @@ extension AppModelContainerFactory {
         AppCloudSync.recordMode(AppCloudSync.modeUITest)
         return try ModelContainer(
             for: schema,
-            migrationPlan: TimeTrackerMigrationPlan.self,
             configurations: [configuration]
         )
     }

@@ -15,6 +15,7 @@ extension ListRow {
         let store = context.store
         let task = store.task(for: segment.taskID)
         let taskID = segment.taskID
+        let hasPage = store.isTaskDetailRouteValid(taskID)
         let visual = TaskVisualPresentation(
             iconName: entry?.iconName ?? task?.iconName,
             colorHex: entry?.colorHex ?? task?.colorHex
@@ -38,7 +39,7 @@ extension ListRow {
         // Left alone while nothing it shows changes, so an open menu stays open.
         var row = ListRow(
             id: id,
-            content: [record, record.timeRange, taskID] as [AnyHashable],
+            content: [record, record.timeRange, taskID, hasPage] as [AnyHashable],
             configuration: { _ in
                 ViewConfiguration<SegmentRecordView>(minimumHeight: Theme.minimumTarget) { view in
                     view.configure(record)
@@ -46,7 +47,7 @@ extension ListRow {
                 }
             },
             identifier: "home.timeline.entry.\(record.id.namespacedKey)",
-            onSelect: { openTask(taskID) }
+            onSelect: hasPage ? { openTask(taskID) } : nil
         )
         let more = UIButton(configuration: .plain())
         more.configuration?.image = UIImage(systemName: "ellipsis")

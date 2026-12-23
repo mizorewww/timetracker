@@ -47,6 +47,25 @@ struct AppCommandTests {
     }
 
     @Test
+    func addingTimeForATaskThatTakesNoneLeavesTheChoiceOpen() throws {
+        let (scene, task) = try makeScene()
+        let other = try SwiftDataTaskRepository(context: #require(scene.store.modelContext), deviceID: "seed")
+            .createTask(title: "Writing", parentID: nil).id
+        try scene.store.refresh()
+        try scene.store.archiveSelectedTask(taskID: task)
+
+        func offeredTask(for taskID: UUID?) -> UUID? {
+            scene.presentationRouter.presentManualTime(taskID: taskID, using: scene.store)
+            guard case let .manualTime(draft)? = scene.presentationRouter.sheet?.content else { return nil }
+            scene.presentationRouter.sheet = nil
+            return draft.taskID
+        }
+        #expect(offeredTask(for: task) == nil)
+        #expect(offeredTask(for: other) == other)
+        #expect(offeredTask(for: nil) == other)
+    }
+
+    @Test
     func destinationCommandsLeaveTheOpenTask() throws {
         let (scene, task) = try makeScene()
         let store = scene.store

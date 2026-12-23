@@ -8,12 +8,12 @@ struct PreferenceStore {
 
     mutating func refresh(
         syncedPreferences: [SyncedPreference],
-        localLLMAPIKey: String,
+        localLLMCredential: LLMCredential?,
         localLLMAutomaticSuggestionsEnabled: Bool
     ) {
         self.syncedPreferences = syncedPreferences
         preferences = AppPreferences(syncedPreferences: syncedPreferences)
-        preferences.llmAPIKey = localLLMAPIKey
+        preferences.llmAPIKey = localLLMCredential?.apiKey(for: preferences.llmEndpoint) ?? ""
         preferences.llmAutomaticSuggestionsEnabled = localLLMAutomaticSuggestionsEnabled
     }
 }

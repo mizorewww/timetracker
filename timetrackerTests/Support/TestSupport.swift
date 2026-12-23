@@ -118,3 +118,19 @@ func eventually(
     }
     return condition()
 }
+
+final class InMemoryCredentialStore: LLMCredentialStoring {
+    private var credential: LLMCredential?
+
+    init(_ credential: LLMCredential?) {
+        self.credential = credential
+    }
+
+    func readCredential() throws -> LLMCredential? {
+        credential
+    }
+
+    func writeCredential(_ credential: LLMCredential?) throws {
+        self.credential = credential
+    }
+}

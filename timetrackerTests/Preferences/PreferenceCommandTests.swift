@@ -22,6 +22,28 @@ struct PreferenceCommandTests {
         #expect(preferences.llmTaskPlanInstructions == "Plan small steps")
     }
 
+    /// The endpoint syncs, the key stays on its device.
+    @Test @MainActor
+    func theAPIKeyIsNotUsedForAServerChosenOnAnotherDevice() throws {
+        let context = try makeTestContext()
+        let store = TimeTrackerStore(
+            llmCredentialStore: InMemoryCredentialStore(
+                LLMCredential(apiKey: "secret", endpoint: "https://api.example.com/v1")
+            ),
+            writeAuthorization: .isolatedTestHarness
+        )
+        try store.configureIfNeeded(context: context)
+        let otherDevice = StoreScopedPreferenceCommandCoordinator(session: .testHarness(context.container))
+
+        try otherDevice.set([(.llmEndpoint, "https://api.example.com/v2")])
+        try store.refreshPreferenceDomain()
+        #expect(store.preferences.llmAPIKey == "secret")
+
+        try otherDevice.set([(.llmEndpoint, "https://other.example.com/v1")])
+        try store.refreshPreferenceDomain()
+        #expect(store.preferences.llmAPIKey.isEmpty)
+    }
+
     /// Another device may run a newer app that knows more values.
     @Test @MainActor
     func unknownStoredValuesFallBackToTheDefaults() {

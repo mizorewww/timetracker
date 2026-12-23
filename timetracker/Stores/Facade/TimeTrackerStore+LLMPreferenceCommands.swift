@@ -78,7 +78,7 @@ extension TimeTrackerStore {
         )
         let taskSnapshot = llmSuggestionTaskSnapshot()
 
-        var previousAPIKey: String?
+        var previousCredential: LLMCredential?
         var credentialWasWritten = false
         do {
             try StoreScopedPreferenceCommandCoordinator(
@@ -91,8 +91,10 @@ extension TimeTrackerStore {
                     (.llmReasoningEffort, reasoningEffort),
                 ],
                 applyingLocalMutation: {
-                    previousAPIKey = try llmCredentialStore.readAPIKey()
-                    try llmCredentialStore.writeAPIKey(normalizedAPIKey)
+                    previousCredential = try llmCredentialStore.readCredential()
+                    try llmCredentialStore.writeCredential(
+                        LLMCredential(apiKey: normalizedAPIKey, endpoint: normalizedEndpoint)
+                    )
                     credentialWasWritten = true
                 }
             )
@@ -101,7 +103,7 @@ extension TimeTrackerStore {
             if credentialWasWritten {
                 // Report the save failure; a failed key restore only leaves the
                 // new key in place, which the user is re-entering anyway.
-                try? llmCredentialStore.writeAPIKey(previousAPIKey ?? "")
+                try? llmCredentialStore.writeCredential(previousCredential)
             }
             throw error
         }

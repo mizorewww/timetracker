@@ -6,6 +6,7 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct ClearAllDataCommandTests {
+    private static let credential = LLMCredential(apiKey: "secret", endpoint: "https://api.example.com/v1")
     private static let localDefaultsKeys = [
         AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled,
         "TimeTrackerAutomaticDemoSeedingDisabled",
@@ -20,7 +21,7 @@ struct ClearAllDataCommandTests {
         for model in TimeTrackerModelRegistry.currentModels {
             #expect(try rows(of: model, in: context).isEmpty == false, "\(model) has no seeded row")
         }
-        let credentialStore = InMemoryCredentialStore(apiKey: "secret")
+        let credentialStore = InMemoryCredentialStore(Self.credential)
         AppDefaults.shared.set(false, forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled)
         let store = TimeTrackerStore(
             llmCredentialStore: credentialStore,
@@ -36,7 +37,7 @@ struct ClearAllDataCommandTests {
             #expect(remaining.isEmpty == false)
             #expect(remaining.allSatisfy { $0.deletedAt != nil }, "\(model) still has a visible row")
         }
-        #expect(try credentialStore.readAPIKey() == nil)
+        #expect(try credentialStore.readCredential() == nil)
         #expect(AppDefaults.shared.object(forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled) == nil)
     }
 
@@ -54,7 +55,7 @@ struct ClearAllDataCommandTests {
         context.insert(TaskNode(title: "Live", parentID: nil, deviceID: "seed"))
         try context.save()
         let store = TimeTrackerStore(
-            llmCredentialStore: InMemoryCredentialStore(apiKey: nil),
+            llmCredentialStore: InMemoryCredentialStore(nil),
             writeAuthorization: .isolatedTestHarness
         )
         store.configureRepositoriesIfNeeded(context: context)
@@ -83,7 +84,7 @@ struct ClearAllDataCommandTests {
             context.insert(task)
         }
         let context = try ModelContext(makeReadOnlyContainer(at: storeURL, schema: schema))
-        let credentialStore = InMemoryCredentialStore(apiKey: "secret")
+        let credentialStore = InMemoryCredentialStore(Self.credential)
         AppDefaults.shared.set(false, forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled)
         let store = TimeTrackerStore(
             llmCredentialStore: credentialStore,
@@ -95,7 +96,7 @@ struct ClearAllDataCommandTests {
             try store.clearAllData()
         }
 
-        #expect(try credentialStore.readAPIKey() == "secret")
+        #expect(try credentialStore.readCredential() == Self.credential)
         #expect(AppDefaults.shared.object(forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled) as? Bool == false)
         let task = try #require(
             ModelContext(context.container).fetch(FetchDescriptor<TaskNode>()).first { $0.id == taskID }
@@ -187,21 +188,5 @@ struct ClearAllDataCommandTests {
                 AppDefaults.shared.removeObject(forKey: key)
             }
         }
-    }
-}
-
-private final class InMemoryCredentialStore: LLMCredentialStoring {
-    private var apiKey: String?
-
-    init(apiKey: String?) {
-        self.apiKey = apiKey
-    }
-
-    func readAPIKey() throws -> String? {
-        apiKey
-    }
-
-    func writeAPIKey(_ apiKey: String) throws {
-        self.apiKey = apiKey.isEmpty ? nil : apiKey
     }
 }

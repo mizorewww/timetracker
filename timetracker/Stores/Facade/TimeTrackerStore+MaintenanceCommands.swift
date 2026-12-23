@@ -4,7 +4,7 @@ import SwiftData
 extension TimeTrackerStore {
     func clearAllData() throws {
         let session = try requireMutationSession()
-        let previousAPIKey = try llmCredentialStore.readAPIKey()
+        let previousCredential = try llmCredentialStore.readCredential()
         let defaults = AppDefaults.shared
         let previousAutomaticSuggestions = defaults.object(
             forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled
@@ -12,7 +12,7 @@ extension TimeTrackerStore {
         var localSettingsWereCleared = false
         do {
             try session.withFreshMutationContext { context in
-                try llmCredentialStore.writeAPIKey("")
+                try llmCredentialStore.writeCredential(nil)
                 defaults.removeObject(forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled)
                 localSettingsWereCleared = true
                 try SeedData.clearAll(context: context, includesPreferences: true)
@@ -21,7 +21,7 @@ extension TimeTrackerStore {
             if localSettingsWereCleared {
                 // The clear failure is the one to report; a failed key restore
                 // leaves the key empty, which the user can re-enter.
-                try? llmCredentialStore.writeAPIKey(previousAPIKey ?? "")
+                try? llmCredentialStore.writeCredential(previousCredential)
                 if let previousAutomaticSuggestions {
                     defaults.set(
                         previousAutomaticSuggestions,

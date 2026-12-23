@@ -55,7 +55,7 @@ extension TimeTrackerStore {
         let automaticSuggestionsWereEnabled = preferences.llmAutomaticSuggestionsEnabled
         try preferenceDomainStore.refresh(
             syncedPreferences: fetchSyncedPreferences(),
-            localLLMAPIKey: llmCredentialStore.readAPIKey() ?? "",
+            localLLMCredential: llmCredentialStore.readCredential(),
             localLLMAutomaticSuggestionsEnabled: AppDefaults.shared.bool(
                 forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled
             )

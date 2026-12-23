@@ -1,9 +1,26 @@
 import Foundation
 import Security
 
+/// The API key of this device with the endpoint it was entered for.
+struct LLMCredential: Equatable {
+    let apiKey: String
+    let endpoint: String
+
+    /// The endpoint syncs and the key does not. After another device switches
+    /// to a different server, this key must not be sent there.
+    func apiKey(for endpoint: String) -> String? {
+        let servers = [self.endpoint, endpoint].map { endpoint in
+            let url = URLComponents(string: endpoint.trimmingCharacters(in: .whitespacesAndNewlines))
+            return [url?.scheme?.lowercased(), url?.host?.lowercased(), url?.port?.description]
+        }
+        return servers[0] == servers[1] ? apiKey : nil
+    }
+}
+
 protocol LLMCredentialStoring {
-    func readAPIKey() throws -> String?
-    func writeAPIKey(_ apiKey: String) throws
+    func readCredential() throws -> LLMCredential?
+    /// Nil deletes the stored one.
+    func writeCredential(_ credential: LLMCredential?) throws
 }
 
 struct KeychainLLMCredentialStore: LLMCredentialStoring {
@@ -20,9 +37,10 @@ struct KeychainLLMCredentialStore: LLMCredentialStoring {
         self.account = account
     }
 
-    func readAPIKey() throws -> String? {
+    func readCredential() throws -> LLMCredential? {
         var query = baseQuery
         query[kSecReturnData as String] = true
+        query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
         var result: CFTypeRef?
@@ -33,18 +51,18 @@ struct KeychainLLMCredentialStore: LLMCredentialStoring {
         guard status == errSecSuccess else {
             throw KeychainCredentialError(status: status)
         }
-        guard let data = result as? Data,
-              let value = String(data: data, encoding: .utf8)
+        guard let item = result as? [String: Any],
+              let data = item[kSecValueData as String] as? Data,
+              let apiKey = String(data: data, encoding: .utf8)
         else {
             throw KeychainCredentialError.invalidData
         }
-        let normalized = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        return normalized.isEmpty ? nil : normalized
+        let endpoint = (item[kSecAttrGeneric as String] as? Data).flatMap { String(data: $0, encoding: .utf8) }
+        return LLMCredential(apiKey: apiKey, endpoint: endpoint ?? "")
     }
 
-    func writeAPIKey(_ apiKey: String) throws {
-        let normalized = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty else {
+    func writeCredential(_ credential: LLMCredential?) throws {
+        guard let credential else {
             let status = SecItemDelete(baseQuery as CFDictionary)
             guard status == errSecSuccess || status == errSecItemNotFound else {
                 throw KeychainCredentialError(status: status)
@@ -52,14 +70,12 @@ struct KeychainLLMCredentialStore: LLMCredentialStoring {
             return
         }
 
-        let data = Data(normalized.utf8)
-        let updateStatus = SecItemUpdate(
-            baseQuery as CFDictionary,
-            [
-                kSecValueData as String: data,
-                kSecAttrAccessible as String: Self.credentialAccessibility,
-            ] as CFDictionary
-        )
+        let values: [String: Any] = [
+            kSecValueData as String: Data(credential.apiKey.utf8),
+            kSecAttrGeneric as String: Data(credential.endpoint.utf8),
+            kSecAttrAccessible as String: Self.credentialAccessibility,
+        ]
+        let updateStatus = SecItemUpdate(baseQuery as CFDictionary, values as CFDictionary)
         if updateStatus == errSecSuccess {
             return
         }
@@ -67,9 +83,7 @@ struct KeychainLLMCredentialStore: LLMCredentialStoring {
             throw KeychainCredentialError(status: updateStatus)
         }
 
-        var item = baseQuery
-        item[kSecValueData as String] = data
-        item[kSecAttrAccessible as String] = Self.credentialAccessibility
+        let item = baseQuery.merging(values) { $1 }
         let addStatus = SecItemAdd(item as CFDictionary, nil)
         guard addStatus == errSecSuccess else {
             throw KeychainCredentialError(status: addStatus)

@@ -100,7 +100,10 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
                 return content.updated(for: state)
             },
             identifier: "\(pickerContext.accessibilityIdentifier).select.\(id.uuidString)",
-            onSelect: { [onSelect] in onSelect(id) }
+            onSelect: { [onSelect] in
+                UISelectionFeedbackGenerator().selectionChanged()
+                onSelect(id)
+            }
         )
         row.accessories = isSelected ? [.checkmark()] : []
         return row

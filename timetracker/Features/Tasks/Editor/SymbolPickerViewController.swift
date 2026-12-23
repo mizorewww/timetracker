@@ -103,7 +103,16 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         snapshot.appendSections([0])
         snapshot.appendItems(symbols)
         guard snapshot.itemIdentifiers != dataSource.snapshot().itemIdentifiers else { return }
-        dataSource.applySnapshotUsingReloadData(snapshot)
+        if view.window == nil {
+            dataSource.applySnapshotUsingReloadData(snapshot)
+        } else {
+            Motion.animate(collectionView) { [self] in
+                dataSource.apply(snapshot, animatingDifferences: UIAccessibility.isReduceMotionEnabled == false)
+                collectionView.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader)
+                    .compactMap { $0 as? UICollectionViewListCell }
+                    .forEach(configureHeader)
+            }
+        }
         contentUnavailableConfiguration = symbols.isEmpty ? UIContentUnavailableConfiguration.search() : nil
         guard let indexPath = dataSource.indexPath(for: symbolName) else { return }
         collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
@@ -141,34 +150,20 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
                 AppStrings.localized("editor.symbol.symbolValue"),
                 symbol
             )
+            var wasSelected: Bool?
             cell.configurationUpdateHandler = { cell, state in
                 guard let hex = self?.colorHex else { return }
-                let color = UIColor(hex: hex) ?? .systemBlue
-                cell.accessibilityTraits = state.isSelected ? [.button, .selected] : .button
-                cell.contentConfiguration = ViewConfiguration<UIImageView>(insets: .zero) { view in
-                    view.contentMode = .center
-                    view.preferredSymbolConfiguration = .init(pointSize: 20)
-                    view.image = UIImage(systemName: symbol)
-                    view.tintColor = state.isSelected ? .contrasting(withHex: hex) : color
+                if let wasSelected, wasSelected != state.isSelected {
+                    Motion.animate(cell) { Self.style(cell, symbol: symbol, hex: hex, state: state) }
+                } else {
+                    Self.style(cell, symbol: symbol, hex: hex, state: state)
                 }
-                var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isSelected
-                    ? color
-                    : .secondaryLabel.withAlphaComponent(state.isHighlighted ? 0.2 : 0.1)
-                background.cornerRadius = 10
-                background.backgroundInsets = .init(top: 4, leading: 4, bottom: 4, trailing: 4)
-                cell.backgroundConfiguration = background
+                wasSelected = state.isSelected
             }
         }
         let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
             elementKind: UICollectionView.elementKindSectionHeader
-        ) { [weak self] header, _, _ in
-            var content = UIListContentConfiguration.header()
-            content.text = AppStrings.localized("editor.symbol.sfSymbols")
-            content.secondaryText = "\(self?.dataSource.snapshot().numberOfItems ?? 0) / \(SymbolCatalog.symbolNames.count)"
-            content.prefersSideBySideTextAndSecondaryText = true
-            header.contentConfiguration = content
-        }
+        ) { [weak self] header, _, _ in self?.configureHeader(header) }
         let source = UICollectionViewDiffableDataSource<Int, String>(collectionView: collectionView) {
             $0.dequeueConfiguredReusableCell(using: cell, for: $1, item: $2)
         }
@@ -178,9 +173,42 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         return source
     }
 
+    private func configureHeader(_ header: UICollectionViewListCell) {
+        var content = UIListContentConfiguration.header()
+        content.text = AppStrings.localized("editor.symbol.sfSymbols")
+        content.secondaryText = "\(dataSource.snapshot().numberOfItems) / \(SymbolCatalog.symbolNames.count)"
+        content.prefersSideBySideTextAndSecondaryText = true
+        header.contentConfiguration = content
+    }
+
+    private static func style(
+        _ cell: UICollectionViewCell,
+        symbol: String,
+        hex: String,
+        state: UICellConfigurationState
+    ) {
+        let color = UIColor(hex: hex) ?? .systemBlue
+        cell.accessibilityTraits = state.isSelected ? [.button, .selected] : .button
+        cell.contentConfiguration = ViewConfiguration<UIImageView>(insets: .zero) { view in
+            view.contentMode = .center
+            view.preferredSymbolConfiguration = .init(pointSize: 20)
+            view.image = UIImage(systemName: symbol)
+            view.tintColor = state.isSelected ? .contrasting(withHex: hex) : color
+            view.transform = state.isSelected ? CGAffineTransform(scaleX: 1.15, y: 1.15) : .identity
+        }
+        var background = UIBackgroundConfiguration.clear()
+        background.backgroundColor = state.isSelected
+            ? color
+            : .secondaryLabel.withAlphaComponent(state.isHighlighted ? 0.2 : 0.1)
+        background.cornerRadius = 10
+        background.backgroundInsets = .init(top: 4, leading: 4, bottom: 4, trailing: 4)
+        cell.backgroundConfiguration = background
+    }
+
     func collectionView(_: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard let symbol = dataSource.itemIdentifier(for: indexPath) else { return }
         symbolName = symbol
+        UISelectionFeedbackGenerator().selectionChanged()
         search.searchBar.resignFirstResponder()
         onChange(symbolName, colorHex)
     }
@@ -198,7 +226,10 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
             guard let self else { return }
             colorHex = hex
             updateColorButton()
-            for cell in collectionView.visibleCells { cell.setNeedsUpdateConfiguration() }
+            Motion.crossfade(collectionView) {
+                self.collectionView.visibleCells.forEach { $0.setNeedsUpdateConfiguration() }
+                self.collectionView.layoutIfNeeded()
+            }
             onChange(symbolName, hex)
         }
         palette.modalPresentationStyle = .popover

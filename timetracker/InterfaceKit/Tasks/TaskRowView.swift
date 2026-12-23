@@ -148,9 +148,20 @@ final class TaskRowView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
+    /// A change to the task already shown moves within the row; another task's
+    /// content replaces it at once.
     func configure(_ content: TaskRowContent) {
         let previous = shown
+        guard content != previous else { return }
         shown = content
+        if previous?.identity.id == content.identity.id {
+            Motion.animate(self) { self.show(content, previous: previous) }
+        } else {
+            UIView.performWithoutAnimation { show(content, previous: nil) }
+        }
+    }
+
+    private func show(_ content: TaskRowContent, previous: TaskRowContent?) {
         let text = content.identity.text(for: content.context)
         let hasChildren = content.disclosure == .collapsed || content.disclosure == .expanded
         disclosureSlot.isHidden = content.disclosure == .none
@@ -159,7 +170,7 @@ final class TaskRowView: UIView {
         disclosure.configure(
             isExpanded: content.disclosure == .expanded,
             taskTitle: content.identity.title,
-            animated: window != nil && previous?.identity.id == content.identity.id
+            animated: previous != nil
         )
 
         icon.configure(content.identity.visual)
@@ -167,18 +178,28 @@ final class TaskRowView: UIView {
         pathLabel.text = text.secondary
         pathLabel.isHidden = text.secondary == nil
 
-        progressStack.isHidden = content.checklist == nil
         if let checklist = content.checklist {
-            progressBar.progress = Float(checklist.fraction)
+            progressBar.setProgress(Float(checklist.fraction), animated: previous != nil)
             progressBar.progressTintColor = UIColor(hex: content.identity.visual.colorHex)
-            progressLabel.text = style == .sidebar ? checklist.label : Self.progressText(checklist)
+            progressLabel.setText(
+                style == .sidebar ? checklist.label : Self.progressText(checklist),
+                isIncrease: checklist.completedCount >= previous?.checklist?.completedCount ?? 0,
+                animated: previous != nil
+            )
         }
-        runningIcon.isHidden = content.isRunning == false
-        chosenIcon.isHidden = content.isChosen == false
-        workedLabel.text = content.workedSeconds.map { DurationFormatter.compact($0) }
-        workedLabel.isHidden = content.workedSeconds == nil
-        statusStack.isHidden = statusStack.arrangedSubviews.allSatisfy(\.isHidden)
-        metadataStack.isHidden = progressStack.isHidden && statusStack.isHidden
+        if let workedSeconds = content.workedSeconds {
+            workedLabel.setText(
+                DurationFormatter.compact(workedSeconds),
+                isIncrease: workedSeconds >= previous?.workedSeconds ?? 0,
+                animated: previous != nil
+            )
+        }
+        reveal(progressStack, content.checklist != nil)
+        reveal(runningIcon, content.isRunning)
+        reveal(chosenIcon, content.isChosen)
+        reveal(workedLabel, content.workedSeconds != nil)
+        reveal(statusStack, content.isRunning || content.isChosen || content.workedSeconds != nil)
+        reveal(metadataStack, progressStack.isHidden == false || statusStack.isHidden == false)
         updateFacts()
 
         if let timer = content.timer {
@@ -195,6 +216,13 @@ final class TaskRowView: UIView {
         summary.accessibilityHint = content.accessibilityHint
         summary.accessibilityTraits = content.isEnabled ? .button : [.button, .notEnabled]
         if content.isChosen { summary.accessibilityTraits.insert(.selected) }
+    }
+
+    /// Stack views miscount repeated `isHidden` writes made while animating.
+    private func reveal(_ view: UIView, _ isVisible: Bool) {
+        if view.isHidden == isVisible { view.isHidden = isVisible == false }
+        view.alpha = isVisible ? 1 : 0
+        if view is UIImageView { view.transform = isVisible ? .identity : CGAffineTransform(scaleX: 0.3, y: 0.3) }
     }
 
     private func visibleFacts(_ content: TaskRowContent, path: String?) -> String {
@@ -322,5 +350,11 @@ final class TaskRowView: UIView {
 private extension UIStackView {
     func addArrangedSubviews(_ views: [UIView]) {
         views.forEach(addArrangedSubview)
+    }
+}
+
+private extension UILabel {
+    func setText(_ newText: String, isIncrease: Bool, animated: Bool) {
+        if animated { setText(newText, isIncrease: isIncrease) } else { text = newText }
     }
 }

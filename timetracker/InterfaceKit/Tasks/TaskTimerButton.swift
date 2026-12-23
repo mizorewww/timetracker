@@ -72,7 +72,7 @@ extension TimeTrackerStore {
 }
 
 /// Starts, switches to or stops a task's timer.
-final class TaskTimerButton: UIButton {
+final class TaskTimerButton: PressableButton {
     enum Style {
         case iconOnly
         /// A capsule with a title, tinted with the task's color.
@@ -89,12 +89,21 @@ final class TaskTimerButton: UIButton {
             widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget),
             heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget),
         ])
-        addAction(UIAction { [weak self] _ in self?.onTap?() }, for: .primaryActionTriggered)
+        addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            Self.playFeedback()
+            onTap?()
+        }, for: .primaryActionTriggered)
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    /// The tap felt whenever a timer starts or stops, from any control.
+    static func playFeedback() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
     func configure(kind: TaskTimerActionKind, taskTitle: String, style: Style = .iconOnly) {

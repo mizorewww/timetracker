@@ -47,6 +47,10 @@ final class DisclosureChevronView: UIImageView {
         let quarterTurn: CGFloat = effectiveUserInterfaceLayoutDirection == .rightToLeft ? -.pi / 2 : .pi / 2
         let rotation = isExpanded ? CGAffineTransform(rotationAngle: quarterTurn) : .identity
         guard transform != rotation else { return }
-        if animated { Theme.animate { self.transform = rotation } } else { transform = rotation }
+        if animated {
+            Motion.animate(self) { self.transform = rotation }
+        } else {
+            UIView.performWithoutAnimation { transform = rotation }
+        }
     }
 }

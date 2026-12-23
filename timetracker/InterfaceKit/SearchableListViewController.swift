@@ -26,7 +26,11 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
     func showEmptyState(_ configuration: UIContentUnavailableConfiguration?) {
         var configuration = configuration
         configuration?.background.backgroundColor = Theme.background
-        contentUnavailableConfiguration = configuration
+        if (contentUnavailableConfiguration == nil) == (configuration == nil) {
+            contentUnavailableConfiguration = configuration
+        } else {
+            Motion.crossfade(view) { self.contentUnavailableConfiguration = configuration }
+        }
     }
 
     func updateSearchResults(for searchController: UISearchController) {

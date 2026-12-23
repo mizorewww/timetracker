@@ -45,14 +45,20 @@ struct TaskActions {
                 title: AppStrings.localized("timer.action.stop"),
                 symbol: "stop.fill",
                 tint: .systemRed
-            ) { feedback.perform { try store.stop(segment: segment) } }
+            ) {
+                TaskTimerButton.playFeedback()
+                feedback.perform { try store.stop(segment: segment) }
+            }
         } else if eligibility.isAvailableForTracking {
             timer = RowAction(
                 title: AppStrings.localized("task.action.startTimer"),
                 swipeTitle: AppStrings.localized("task.swipe.start"),
                 symbol: "play.fill",
                 tint: .tintColor
-            ) { feedback.perform { try store.startTask(task) } }
+            ) {
+                TaskTimerButton.playFeedback()
+                feedback.perform { try store.startTask(task) }
+            }
         }
 
         let subtask = eligibility.isEligibleAsParent ? RowAction(

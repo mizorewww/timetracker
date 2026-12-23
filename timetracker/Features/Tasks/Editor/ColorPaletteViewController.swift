@@ -57,6 +57,7 @@ final class ColorPaletteViewController: UIViewController {
         configuration.preferredSymbolConfigurationForImage = .init(pointSize: 13, weight: .bold)
         configuration.baseForegroundColor = .contrasting(withHex: hex)
         let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+            UISelectionFeedbackGenerator().selectionChanged()
             self?.onSelect(hex)
             self?.dismiss(animated: true)
         })

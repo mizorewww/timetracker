@@ -137,7 +137,10 @@ final class TaskPickerViewController: SearchableListViewController {
                 ? mode.limitReachedHint
                 : (isEnabled ? selection.selectionHint : item.unavailableReason)
             identifier = "\(selection.accessibilityIdentifier).select.\(taskID.uuidString)"
-            select = { [onSelect] in onSelect(taskID) }
+            select = { [onSelect] in
+                UISelectionFeedbackGenerator().selectionChanged()
+                onSelect(taskID)
+            }
         } else {
             let kind: TaskTimerActionKind = item.isRunning ? .stop : item.timerCommand == .switchTimer
                 ? .switchTimer
@@ -161,7 +164,10 @@ final class TaskPickerViewController: SearchableListViewController {
             },
             onTimer: select,
             // Only the button stops a timer; a tap on the row starts one.
-            onSelect: mode == .timer && item.isRunning ? nil : select
+            onSelect: mode == .timer ? (item.isRunning ? nil : {
+                TaskTimerButton.playFeedback()
+                select()
+            }) : select
         )
     }
 

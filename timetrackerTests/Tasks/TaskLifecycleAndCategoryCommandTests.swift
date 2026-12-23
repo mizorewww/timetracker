@@ -93,6 +93,13 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(store.forecastDisplayItems().isEmpty == false)
         #expect(store.forecastDisplayItem(for: first.id)?.taskID == first.id)
         #expect(store.forecastDisplayItem(for: second.id)?.taskID == second.id)
+
+        // A single change adds up to the same as counting everything anew.
+        try store.startTask(first)
+        try store.stop(segment: #require(store.activeSegment(for: first.id)))
+        let updated = [first, second].map { store.rollup(for: $0.id)?.workedSeconds }
+        try store.refresh()
+        #expect(updated == [first, second].map { store.rollup(for: $0.id)?.workedSeconds })
     }
 
     /// The running section has no tree.

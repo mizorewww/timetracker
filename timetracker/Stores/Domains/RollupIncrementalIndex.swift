@@ -49,12 +49,12 @@ struct RollupIncrementalIndex {
     ) {
         let canonicalTasks = tasks.visibleDeduplicatedByID()
         taskByID = canonicalTasks.latestByID()
-        childrenByParent = Dictionary(grouping: canonicalTasks, by: \.parentID)
+        // As in the task tree, so that no task of a cycle counts itself.
+        let rootTaskIDs = TaskHierarchyRepairPlan(canonicalTasks: canonicalTasks).taskIDsToDisplayAsRoots
         parentByTaskID = canonicalTasks.reduce(into: [:]) { result, task in
-            if let parentID = task.parentID, taskByID[parentID] != nil {
-                result[task.id] = parentID
-            }
+            if rootTaskIDs.contains(task.id) == false { result[task.id] = task.parentID }
         }
+        childrenByParent = Dictionary(grouping: canonicalTasks) { parentByTaskID[$0.id] }
         postorderTaskIDs = makePostorderTaskIDs(taskIDs: Set(taskByID.keys))
         depthByTaskID = makeDepths()
 

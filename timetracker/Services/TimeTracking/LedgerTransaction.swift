@@ -77,32 +77,31 @@ final class LedgerTransaction {
         try time.stopSegment(segmentID: segment.id)
     }
 
-    /// The running segment of a task. One whose record another device moved to
-    /// another task follows it there; one whose record is deleted counts no more.
-    func runningSegment(of taskID: UUID) throws -> TimeSegment? {
-        var running: TimeSegment?
-        for segment in try time.activeSegments() where segment.taskID == taskID {
-            let recordedTaskID = try time.recordedTaskID(of: segment)
-            if recordedTaskID == taskID {
-                running = running ?? segment
-            } else if let recordedTaskID {
-                note(segment)
-                segment.taskID = recordedTaskID
-                segment.markMutated(
-                    at: PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: segment.updatedAt),
-                    deviceID: time.deviceID
-                )
-                note(segment)
-            }
+    /// The running segments. One whose record another device moved to another
+    /// task, before it knew of this segment, follows it there first; nothing
+    /// would show its time otherwise.
+    func activeSegments() throws -> [TimeSegment] {
+        let segments = try time.activeSegments()
+        for segment in segments {
+            guard let recordedTaskID = try time.recordedTaskID(of: segment),
+                  recordedTaskID != segment.taskID
+            else { continue }
+            note(segment)
+            segment.taskID = recordedTaskID
+            segment.markMutated(
+                at: PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: segment.updatedAt),
+                deviceID: time.deviceID
+            )
+            note(segment)
         }
-        return running
+        return segments
     }
 
     /// Makes room for a timer on `taskID`: a task runs at most once, and other
     /// tasks only keep running when parallel timers are allowed.
     func stopOthers(than kept: TimeSegment?, for taskID: UUID) throws {
         let allowsParallelTimers = try allowsParallelTimers()
-        for segment in try time.activeSegments()
+        for segment in try activeSegments()
             where segment.id != kept?.id && (segment.taskID == taskID || allowsParallelTimers == false)
         {
             try stop(segment)

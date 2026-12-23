@@ -210,7 +210,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         try context.save()
 
         // Nor does it block what a running timer blocks.
-        #expect(try context.taskIDsWithActiveWork() == (movesRecord ? [other.id] : []))
+        #expect(try context.taskIDsWithActiveWork().isEmpty)
 
         let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
             .start(taskID: task.id)
@@ -220,6 +220,27 @@ struct StoreScopedTimerCommandCoordinatorTests {
         #expect(active.first { $0.taskID == task.id }?.id == outcome.segmentID)
         // One that was moved runs on where its record is.
         #expect(active.first { $0.id == lost.id }?.taskID == (movesRecord ? other.id : nil))
+    }
+
+    @Test
+    func stoppingAllCountsAMovedTimerWhereItsRecordIs() throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Task", parentID: nil, deviceID: "test")
+        let other = TaskNode(title: "Other", parentID: nil, deviceID: "test")
+        context.insert(task)
+        context.insert(other)
+        let moved = try SwiftDataTimeTrackingRepository(context: context, deviceID: "test")
+            .startTask(taskID: task.id, source: .timer)
+        try context.save()
+        let session = try #require(context.fetch(FetchDescriptor<TimeSession>()).first)
+        session.taskID = other.id
+        session.markMutated(at: Date(), deviceID: "other")
+        try context.save()
+
+        _ = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).stopAll()
+
+        let stored = try #require(freshTimeRepository(context.container).allSegments().first { $0.id == moved.id })
+        #expect(stored.endedAt != nil && stored.taskID == other.id)
     }
 
     /// Its session may still be on the way from iCloud.

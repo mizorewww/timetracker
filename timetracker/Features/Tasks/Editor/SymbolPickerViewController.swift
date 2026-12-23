@@ -227,7 +227,8 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
 
     private func openPalette() {
         search.searchBar.resignFirstResponder()
-        let palette = ColorPaletteViewController(colorHex: colorHex) { [weak self] hex in
+        let previousHex = colorHex
+        let palette = ColorPaletteViewController(colorHex: colorHex, onSelect: { [weak self] hex in
             guard let self else { return }
             colorHex = hex
             updateColorButton()
@@ -235,8 +236,10 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
                 self.collectionView.visibleCells.forEach { $0.setNeedsUpdateConfiguration() }
                 self.collectionView.layoutIfNeeded()
             }
-            onChange(symbolName, hex)
-        }
+        }, onClose: { [weak self] in
+            guard let self, colorHex != previousHex else { return }
+            onChange(symbolName, colorHex)
+        })
         palette.modalPresentationStyle = .popover
         palette.popoverPresentationController?.sourceItem = colorButton
         palette.popoverPresentationController?.delegate = self

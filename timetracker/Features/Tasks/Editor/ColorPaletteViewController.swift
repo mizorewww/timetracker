@@ -4,11 +4,14 @@ import UIKit
 final class ColorPaletteViewController: UIViewController {
     private let colorHex: String
     private let onSelect: (String) -> Void
+    private let onClose: () -> Void
     private static let columns = 6
 
-    init(colorHex: String, onSelect: @escaping (String) -> Void) {
+    /// `onSelect` runs for every step of a drag in the system's picker.
+    init(colorHex: String, onSelect: @escaping (String) -> Void, onClose: @escaping () -> Void) {
         self.colorHex = colorHex
         self.onSelect = onSelect
+        self.onClose = onClose
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -41,6 +44,11 @@ final class ColorPaletteViewController: UIViewController {
         ])
         let size = content.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
         preferredContentSize = CGSize(width: size.width + 28, height: size.height + 28)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed { onClose() }
     }
 
     private func swatch(_ hex: String) -> UIButton {

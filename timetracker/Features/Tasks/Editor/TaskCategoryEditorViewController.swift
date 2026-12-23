@@ -1,16 +1,12 @@
 import UIKit
 
 /// Creates, edits or deletes a task category.
-final class TaskCategoryEditorViewController: ListViewController {
+final class TaskCategoryEditorViewController: EditorViewController {
     private let context: SceneContext
     private let initialDraft: TaskCategoryEditorDraft
     private var draft: TaskCategoryEditorDraft
     private weak var titleField: UITextField?
     private var hasFocusedTitle = false
-    private lazy var saveButton = UIBarButtonItem(
-        systemItem: .save,
-        primaryAction: UIAction { [weak self] _ in self?.save() }
-    )
 
     init(context: SceneContext, draft: TaskCategoryEditorDraft) {
         self.context = context
@@ -19,14 +15,14 @@ final class TaskCategoryEditorViewController: ListViewController {
         super.init()
         title = AppStrings.localized(draft.categoryID == nil ? "taskCategory.new" : "taskCategory.edit")
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            systemItem: .cancel,
-            primaryAction: UIAction { [weak self] _ in
-                guard let self else { return }
-                dismissEditor(hasUnsavedChanges: self.draft != initialDraft)
-            }
-        )
-        navigationItem.rightBarButtonItem = saveButton
+    }
+
+    override var hasUnsavedChanges: Bool {
+        draft != initialDraft
+    }
+
+    override var canSave: Bool {
+        UserText.singleLine(draft.title).isEmpty == false
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -34,12 +30,6 @@ final class TaskCategoryEditorViewController: ListViewController {
         guard draft.categoryID == nil, hasFocusedTitle == false else { return }
         hasFocusedTitle = true
         titleField?.becomeFirstResponder()
-    }
-
-    override func updateProperties() {
-        super.updateProperties()
-        navigationController?.isModalInPresentation = draft != initialDraft
-        saveButton.isEnabled = UserText.singleLine(draft.title).isEmpty == false
     }
 
     override func makeSections() -> [ListSection] {
@@ -96,7 +86,7 @@ final class TaskCategoryEditorViewController: ListViewController {
         }, sender: self)
     }
 
-    private func save() {
+    override func save() {
         view.endEditing(true)
         if context.feedbackRouter.perform({ try context.store.saveTaskCategoryDraft(draft) }) != nil {
             dismiss(animated: true)

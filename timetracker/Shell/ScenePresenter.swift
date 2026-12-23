@@ -89,7 +89,9 @@ final class ScenePresenter {
             let sheet = SheetFactory.sheet(for: wanted, context: context)
             sheet.onDismissed = { [weak self] in self?.sheetDidDisappear(wanted.id) }
             shown = (wanted.id, sheet)
-            transition { host.present(sheet, animated: true, completion: $0) }
+            // A popover or question a page opened stays below the sheet; UIKit
+            // would refuse to present beside it.
+            transition { host.topmostPresented.present(sheet, animated: true, completion: $0) }
         } else {
             presentFeedbackIfNeeded(from: host)
         }

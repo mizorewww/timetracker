@@ -17,7 +17,7 @@ extension UIViewController {
         cancel.accessibilityIdentifier = cancelIdentifier
         alert.addAction(confirm)
         alert.addAction(cancel)
-        present(alert, animated: true)
+        topmostPresented.present(alert, animated: true)
     }
 
     /// Closes an editor sheet, asking first when edits would be lost. Keep

@@ -235,7 +235,8 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         palette.modalPresentationStyle = .popover
         palette.popoverPresentationController?.sourceItem = colorButton
         palette.popoverPresentationController?.delegate = self
-        present(palette, animated: true)
+        // From the search while it is open; UIKit refuses to present beside it.
+        topmostPresented.present(palette, animated: true)
     }
 
     func adaptivePresentationStyle(

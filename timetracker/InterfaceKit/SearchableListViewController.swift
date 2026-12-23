@@ -6,14 +6,14 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
     private(set) var query = ""
     private let search = UISearchController()
 
-    func installSearch(prompt: String, identifier: String? = nil, isAlwaysVisible: Bool = false) {
+    func installSearch(prompt: String, identifier: String? = nil) {
         search.searchResultsUpdater = self
         search.obscuresBackgroundDuringPresentation = false
         search.searchBar.placeholder = prompt
         search.searchBar.searchTextField.accessibilityIdentifier = identifier
         navigationItem.searchController = search
         navigationItem.preferredSearchBarPlacement = .stacked
-        navigationItem.hidesSearchBarWhenScrolling = isAlwaysVisible == false
+        navigationItem.hidesSearchBarWhenScrolling = false
         definesPresentationContext = true
     }
 

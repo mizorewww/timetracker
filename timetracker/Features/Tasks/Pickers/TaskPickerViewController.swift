@@ -38,7 +38,7 @@ final class TaskPickerViewController: SearchableListViewController {
                 primaryAction: UIAction(title: AppStrings.cancel) { _ in onDismiss() }
             )
         }
-        installSearch(prompt: AppStrings.localized("tasks.searchPrompt"), isAlwaysVisible: true)
+        installSearch(prompt: AppStrings.localized("tasks.searchPrompt"))
     }
 
     override func viewDidLoad() {

@@ -53,16 +53,7 @@ final class TimeTrackerStore {
         taskDomainStore.categoryAssignments
     }
 
-    var activeSegments: [TimeSegment] = [] {
-        didSet {
-            activeSegmentByTaskID = activeSegments.reduce(into: [:]) { result, segment in
-                if result[segment.taskID] == nil {
-                    result[segment.taskID] = segment
-                }
-            }
-        }
-    }
-
+    var activeSegments: [TimeSegment] = []
     var todaySegments: [TimeSegment] = []
     var allSegments: [TimeSegment] = []
     var sessions: [TimeSession] = []
@@ -196,7 +187,6 @@ final class TimeTrackerStore {
     var trackableTaskIDs: Set<UUID> = []
     /// The earlier days of daily tasks, each with the latest one.
     var latestDailyTaskIDByEarlierID: [UUID: UUID] = [:]
-    var activeSegmentByTaskID: [UUID: TimeSegment] = [:]
     @ObservationIgnored var readableLedgerSegmentIDs: Set<UUID> = []
     /// Task set `readableLedgerSegmentIDs` was last fully derived from.
     @ObservationIgnored var ledgerVisibilityExistingTaskIDs: Set<UUID>?

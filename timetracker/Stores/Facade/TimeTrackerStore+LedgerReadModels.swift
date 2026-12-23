@@ -2,7 +2,7 @@ import Foundation
 
 extension TimeTrackerStore {
     func activeSegment(for taskID: UUID) -> TimeSegment? {
-        activeSegmentByTaskID[taskID]
+        activeSegments.first { $0.taskID == taskID }
     }
 
     func displayTitle(for segment: TimeSegment) -> String {

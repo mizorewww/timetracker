@@ -87,15 +87,11 @@ nonisolated struct AITaskWorkspaceOverlay: Equatable, Sendable {
     mutating func useExistingCategory(
         named title: String
     ) throws -> AITaskWorkspaceCategory {
-        let prepared = try TaskPersistencePolicy.prepareCategory(
-            title: title,
-            colorHex: nil,
-            iconName: nil
-        )
-        let matches = categories(named: prepared.title)
+        let title = try UserText.name(title, of: .category)
+        let matches = categories(named: title)
         guard !matches.isEmpty else {
             throw AITaskWorkspaceOverlayError.categoryNameUnavailable(
-                prepared.title
+                title
             )
         }
         guard matches.count == 1, let category = matches.first else {
@@ -116,19 +112,15 @@ nonisolated struct AITaskWorkspaceOverlay: Equatable, Sendable {
     ) throws -> AITaskWorkspaceCategory {
         try requireUnusedIdentity(id)
         try requireCatalogVisual(iconName: iconName, colorHex: colorHex)
-        let prepared = try TaskPersistencePolicy.prepareCategory(
-            title: title,
-            colorHex: colorHex,
-            iconName: iconName
-        )
-        try requireCategoryNameAvailable(prepared.title, excluding: nil)
+        let title = try UserText.name(title, of: .category)
+        try requireCategoryNameAvailable(title, excluding: nil)
         let resolvedSortOrder = try preparedSortOrder(
             sortOrder,
             fallback: nextCategorySortOrder
         )
         let category = AITaskWorkspaceCategory(
             id: id,
-            title: prepared.title,
+            title: title,
             iconName: iconName,
             colorHex: colorHex,
             includesInForecast: includesInForecast,
@@ -151,16 +143,12 @@ nonisolated struct AITaskWorkspaceOverlay: Equatable, Sendable {
             throw AITaskWorkspaceOverlayError.categoryUnavailable(id)
         }
         try requireCatalogVisual(iconName: iconName, colorHex: colorHex)
-        let prepared = try TaskPersistencePolicy.prepareCategory(
-            title: title,
-            colorHex: colorHex,
-            iconName: iconName
-        )
-        if prepared.title != before.title {
-            try requireCategoryNameAvailable(prepared.title, excluding: id)
+        let title = try UserText.name(title, of: .category)
+        if title != before.title {
+            try requireCategoryNameAvailable(title, excluding: id)
         }
         var proposed = before
-        proposed.title = prepared.title
+        proposed.title = title
         proposed.iconName = iconName
         proposed.colorHex = colorHex
         proposed.includesInForecast = includesInForecast
@@ -240,10 +228,10 @@ nonisolated struct AITaskWorkspaceOverlay: Equatable, Sendable {
         )
         let task = AITaskWorkspaceTask(
             id: id,
-            title: prepared.title,
+            title: title,
             parentID: parentID,
             categoryID: categoryID,
-            path: prepared.title,
+            path: title,
             notes: prepared.notes,
             estimatedMinutes: estimatedMinutes,
             dueAt: dueAt,
@@ -299,7 +287,7 @@ nonisolated struct AITaskWorkspaceOverlay: Equatable, Sendable {
             dailyRecurrence: dailyRecurrence
         )
         var proposed = before
-        proposed.title = prepared.title
+        proposed.title = title
         proposed.parentID = parentID
         proposed.categoryID = categoryID
         proposed.notes = prepared.notes
@@ -370,7 +358,7 @@ nonisolated struct AITaskWorkspaceOverlay: Equatable, Sendable {
         let item = AITaskWorkspaceChecklistItem(
             id: id,
             taskID: taskID,
-            title: prepared.title,
+            title: title,
             isCompleted: prepared.isCompleted,
             iconName: prepared.iconName,
             colorHex: prepared.colorHex,
@@ -400,7 +388,7 @@ nonisolated struct AITaskWorkspaceOverlay: Equatable, Sendable {
             colorHex: colorHex
         )
         var proposed = before
-        proposed.title = prepared.title
+        proposed.title = title
         proposed.isCompleted = prepared.isCompleted
         proposed.iconName = prepared.iconName
         proposed.colorHex = prepared.colorHex
@@ -644,19 +632,14 @@ private nonisolated extension AITaskWorkspaceOverlay {
             throw AITaskWorkspaceOverlayError.invalidEstimate(estimatedMinutes)
         }
         try requireCatalogVisual(iconName: iconName, colorHex: colorHex)
-        let prepared = try TaskPersistencePolicy.prepareTask(
-            title: title,
-            colorHex: colorHex,
-            iconName: iconName,
-            notes: notes
-        )
+        let title = try UserText.name(title, of: .task)
         let preparedProgress = try TaskProgressDraftPersistencePolicy.prepare(
             quantityGoal: quantityGoal,
             dailyRecurrence: dailyRecurrence
         )
         return PreparedTaskValues(
-            title: prepared.title,
-            notes: prepared.notes ?? "",
+            title: title,
+            notes: notes ?? "",
             iconName: iconName,
             colorHex: colorHex,
             quantityGoal: preparedProgress.quantityGoal.map {

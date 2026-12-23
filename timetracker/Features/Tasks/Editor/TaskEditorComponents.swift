@@ -98,7 +98,6 @@ struct TaskEditorSections: View {
         )
         TaskNotesEditorSection(
             notes: $draft.notes,
-            validationError: validation.notesError,
             interactionStyle: notesInteractionStyle,
             focusedTextField: focusedTextField
         )
@@ -120,30 +119,19 @@ struct TaskEditorSections: View {
 }
 
 struct TaskEditorValidation: Equatable {
-    let titleError: PersistedFieldValidationError?
-    let notesError: PersistedFieldValidationError?
-    let iconNameError: PersistedFieldValidationError?
-    let colorHexError: PersistedFieldValidationError?
+    let titleError: MissingNameError?
 
-    init(title: String, notes: String, iconName: String, colorHex: String) {
-        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        let persistedNotes = trimmedNotes.isEmpty ? nil : trimmedNotes
-        titleError = TaskPersistencePolicy.taskTitleValidationError(for: title)
-        notesError = TaskPersistencePolicy.taskNotesValidationError(for: persistedNotes)
-        iconNameError = TaskPersistencePolicy.taskIconNameValidationError(for: iconName)
-        colorHexError = TaskPersistencePolicy.taskColorHexValidationError(for: colorHex)
+    init(title: String) {
+        titleError = UserText.singleLine(title).isEmpty ? .task : nil
     }
 
     var isValid: Bool {
-        titleError == nil &&
-            notesError == nil &&
-            iconNameError == nil &&
-            colorHexError == nil
+        titleError == nil
     }
 }
 
 struct TaskEditorInlineValidationMessage: View {
-    let error: PersistedFieldValidationError
+    let error: MissingNameError
     let accessibilityIdentifier: String
 
     var body: some View {

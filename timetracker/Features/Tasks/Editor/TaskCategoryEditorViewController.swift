@@ -39,8 +39,7 @@ final class TaskCategoryEditorViewController: ListViewController {
     override func updateProperties() {
         super.updateProperties()
         navigationController?.isModalInPresentation = draft != initialDraft
-        let isBlank = draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        saveButton.isEnabled = isBlank == false && validationMessage == nil
+        saveButton.isEnabled = UserText.singleLine(draft.title).isEmpty == false
     }
 
     override func makeSections() -> [ListSection] {
@@ -54,15 +53,6 @@ final class TaskCategoryEditorViewController: ListViewController {
                 self?.reload()
             }
         )]
-        if let validationMessage {
-            info.append(.text(
-                id: "validation",
-                title: validationMessage,
-                symbol: "exclamationmark.triangle.fill",
-                titleColor: .systemRed,
-                identifier: "taskCategory.validation"
-            ))
-        }
         info.append(.symbolPicker(
             id: "symbol",
             symbolName: draft.iconName,
@@ -94,20 +84,6 @@ final class TaskCategoryEditorViewController: ListViewController {
             ) { [weak self] in self?.confirmDeletion() }]))
         }
         return sections
-    }
-
-    private var validationMessage: String? {
-        guard draft.title.isEmpty == false else { return nil }
-        do {
-            _ = try TaskPersistencePolicy.prepareCategory(
-                title: draft.title,
-                colorHex: draft.colorHex,
-                iconName: draft.iconName
-            )
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
     }
 
     private func openSymbolPicker() {

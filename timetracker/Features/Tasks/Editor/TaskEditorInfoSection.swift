@@ -54,18 +54,6 @@ struct TaskInfoEditorSection: View {
                     symbolName: $draft.iconName,
                     colorHex: $draft.colorHex
                 )
-                if let iconNameError = validation.iconNameError {
-                    TaskEditorInlineValidationMessage(
-                        error: iconNameError,
-                        accessibilityIdentifier: "task.editor.symbol.error"
-                    )
-                }
-                if let colorHexError = validation.colorHexError {
-                    TaskEditorInlineValidationMessage(
-                        error: colorHexError,
-                        accessibilityIdentifier: "task.editor.color.error"
-                    )
-                }
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(AppStrings.localized("editor.task.symbolColor"))
@@ -91,15 +79,8 @@ struct TaskInfoEditorSection: View {
         }
     }
 
-    private var visibleTitleError: PersistedFieldValidationError? {
-        guard let error = validation.titleError else { return nil }
-        if case .required = error,
-           draft.taskID == nil,
-           hasEditedTitle == false
-        {
-            return nil
-        }
-        return error
+    private var visibleTitleError: MissingNameError? {
+        draft.taskID == nil && hasEditedTitle == false ? nil : validation.titleError
     }
 
     private var inheritedCategoryHint: TaskInheritedCategoryHint? {

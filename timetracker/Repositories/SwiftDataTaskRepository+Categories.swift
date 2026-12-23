@@ -90,17 +90,13 @@ nonisolated extension SwiftDataTaskRepository {
         iconName: String? = nil,
         includesInForecast: Bool = true
     ) throws -> TaskCategory {
-        let values = try TaskPersistencePolicy.prepareCategory(
-            title: title,
-            colorHex: colorHex,
-            iconName: iconName
-        )
+        let title = try UserText.name(title, of: .category)
         let existing = try categories()
         let category = TaskCategory(
-            title: values.title,
+            title: title,
             deviceID: deviceID,
-            colorHex: values.colorHex,
-            iconName: values.iconName,
+            colorHex: colorHex,
+            iconName: iconName,
             includesInForecast: includesInForecast,
             sortOrder: SortOrderPolicy.after(existing.last?.sortOrder)
         )
@@ -117,17 +113,13 @@ nonisolated extension SwiftDataTaskRepository {
         iconName: String?,
         includesInForecast: Bool
     ) throws {
-        let values = try TaskPersistencePolicy.prepareCategory(
-            title: title,
-            colorHex: colorHex,
-            iconName: iconName
-        )
+        let title = try UserText.name(title, of: .category)
         guard let category = try category(id: categoryID) else {
             throw TaskRepositoryError.categoryUnavailable
         }
-        category.title = values.title
-        category.colorHex = values.colorHex
-        category.iconName = values.iconName
+        category.title = title
+        category.colorHex = colorHex
+        category.iconName = iconName
         category.includesInForecast = includesInForecast
         category.markMutated(at: Date(), deviceID: deviceID)
         try context.saveAfterMutationStep()

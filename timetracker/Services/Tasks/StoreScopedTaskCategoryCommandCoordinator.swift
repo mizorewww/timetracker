@@ -79,14 +79,10 @@ struct StoreScopedTaskCategoryCommandCoordinator {
                     baseline: baseline,
                     repository: repository
                 )
-                let prepared = try TaskPersistencePolicy.prepareCategory(
-                    title: draft.title,
-                    colorHex: draft.colorHex,
-                    iconName: draft.iconName
-                )
-                let didMutate = category.title != prepared.title ||
-                    category.colorHex != prepared.colorHex ||
-                    category.iconName != prepared.iconName ||
+                let title = try UserText.name(draft.title, of: .category)
+                let didMutate = category.title != title ||
+                    category.colorHex != draft.colorHex ||
+                    category.iconName != draft.iconName ||
                     category.includesInForecast != draft.includesInForecast
                 guard didMutate else {
                     return TaskCategoryMutationOutcome(
@@ -96,9 +92,9 @@ struct StoreScopedTaskCategoryCommandCoordinator {
                 }
                 try repository.updateCategory(
                     categoryID: categoryID,
-                    title: prepared.title,
-                    colorHex: prepared.colorHex,
-                    iconName: prepared.iconName,
+                    title: title,
+                    colorHex: draft.colorHex,
+                    iconName: draft.iconName,
                     includesInForecast: draft.includesInForecast
                 )
                 return TaskCategoryMutationOutcome(

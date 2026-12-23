@@ -1,16 +1,5 @@
 import SwiftUI
 
-enum ChecklistInputTextNormalizer {
-    static func collapsingNewlines(in text: String) -> String {
-        text
-            .split(whereSeparator: \.isNewline)
-            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-
 struct ChecklistCompletionButton: View {
     let isCompleted: Bool
     var colorHex: String = ChecklistVisualSanitizer.defaultColor
@@ -137,9 +126,7 @@ struct ChecklistTitleTextField: View {
             .accessibilityIdentifier(optional: accessibilityIdentifier)
             .onChange(of: title) { _, newValue in
                 guard newValue.contains(where: \.isNewline) else { return }
-                title = ChecklistInputTextNormalizer.collapsingNewlines(
-                    in: newValue
-                )
+                title = UserText.singleLine(newValue)
                 submit()
             }
     }

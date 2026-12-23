@@ -15,24 +15,19 @@ nonisolated extension SwiftDataTaskRepository {
         dueAt: Date? = nil,
         existingNodes: [TaskNode]? = nil
     ) throws -> TaskNode {
-        let values = try TaskPersistencePolicy.prepareTask(
-            title: title,
-            colorHex: colorHex,
-            iconName: iconName,
-            notes: notes
-        )
+        let title = try UserText.name(title, of: .task)
         let nodes = try existingNodes ?? allNodes()
         let siblings = nodes.filter { $0.parentID == parentID }
         let node = TaskNode(
-            title: values.title,
+            title: title,
             parentID: parentID,
             deviceID: deviceID,
-            colorHex: values.colorHex,
-            iconName: values.iconName,
+            colorHex: colorHex,
+            iconName: iconName,
             sortOrder: SortOrderPolicy.after(siblings.map(\.sortOrder).max())
         )
         node.id = proposedID
-        node.notes = values.notes
+        node.notes = notes
         node.estimatedSeconds = TaskEstimatePolicy.normalized(seconds: estimatedSeconds)
         node.dueAt = dueAt
 
@@ -55,12 +50,7 @@ nonisolated extension SwiftDataTaskRepository {
         dueAt: Date?,
         existingNodes: [TaskNode]? = nil
     ) throws {
-        let values = try TaskPersistencePolicy.prepareTask(
-            title: title,
-            colorHex: colorHex,
-            iconName: iconName,
-            notes: notes
-        )
+        let title = try UserText.name(title, of: .task)
         let nodes = try existingNodes ?? allNodes()
         guard let node = nodes.first(where: { $0.id == taskID }) else { return }
         let isChangingParent = node.parentID != parentID
@@ -69,11 +59,11 @@ nonisolated extension SwiftDataTaskRepository {
         }
 
         let now = Date()
-        node.title = values.title
+        node.title = title
         node.parentID = parentID
-        node.colorHex = values.colorHex
-        node.iconName = values.iconName
-        node.notes = values.notes
+        node.colorHex = colorHex
+        node.iconName = iconName
+        node.notes = notes
         node.estimatedSeconds = TaskEstimatePolicy.normalized(seconds: estimatedSeconds)
         node.dueAt = dueAt
         node.markMutated(at: now, deviceID: deviceID)

@@ -6464,29 +6464,6 @@
         }
       }
     },
-    "checklist.draft.error.controlCharacterFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checklist item %d contains unsupported characters in its %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清单第 %d 项的%@包含不支持的字符。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清單第 %d 項的%@包含不支援的字元。"
-          }
-        }
-      }
-    },
     "checklist.draft.error.titleRequiredFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -6506,98 +6483,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "清單第 %d 項需要填寫標題。"
-          }
-        }
-      }
-    },
-    "checklist.draft.error.tooLongFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checklist item %d has too much text in its %@. Shorten it and try again."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清单第 %d 项的%@内容过长，请缩短后重试。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清單第 %d 項的%@內容過長，請縮短後再試。"
-          }
-        }
-      }
-    },
-    "checklist.draft.field.color": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "color"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "颜色"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顏色"
-          }
-        }
-      }
-    },
-    "checklist.draft.field.icon": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "symbol"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "符号"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "符號"
-          }
-        }
-      }
-    },
-    "checklist.draft.field.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "title"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标题"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "標題"
           }
         }
       }
@@ -11731,121 +11616,6 @@
         }
       }
     },
-    "inbox.persistence.field.color": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "suggestion color"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推荐颜色"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推薦顏色"
-          }
-        }
-      }
-    },
-    "inbox.persistence.field.model": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "suggestion model"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推荐模型"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推薦模型"
-          }
-        }
-      }
-    },
-    "inbox.persistence.field.notes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inbox notes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收件箱备注"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收件匣備註"
-          }
-        }
-      }
-    },
-    "inbox.persistence.field.reason": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "suggestion reason"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推荐理由"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推薦理由"
-          }
-        }
-      }
-    },
-    "inbox.persistence.field.symbol": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "suggestion symbol"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推荐符号"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推薦符號"
-          }
-        }
-      }
-    },
     "inbox.persistence.field.title": {
       "extractionState": "manual",
       "localizations": {
@@ -11865,29 +11635,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "收件匣項目標題"
-          }
-        }
-      }
-    },
-    "inbox.persistence.field.titleSnapshot": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "suggestion title"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推荐标题"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推薦標題"
           }
         }
       }
@@ -12835,52 +12582,6 @@
         }
       }
     },
-    "ledger.persistence.field.note": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "note"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "备注"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "備註"
-          }
-        }
-      }
-    },
-    "ledger.persistence.field.titleSnapshot": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "saved task name"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存的任务名称"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "儲存的任務名稱"
-          }
-        }
-      }
-    },
     "live.timer.defaultPath": {
       "extractionState": "manual",
       "localizations": {
@@ -13824,29 +13525,6 @@
         }
       }
     },
-    "persistence.error.controlCharacterFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The %@ contains unsupported characters."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@包含不支持的字符。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@包含不支援的字元。"
-          }
-        }
-      }
-    },
     "persistence.error.noDetails": {
       "extractionState": "manual",
       "localizations": {
@@ -13893,29 +13571,6 @@
         }
       }
     },
-    "persistence.error.tooLongFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The %@ is too long (%lld of %lld bytes). Shorten it and try again."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@内容过长（%lld / %lld 字节），请缩短后重试。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@內容過長（%lld / %lld 位元組），請縮短後再試。"
-          }
-        }
-      }
-    },
     "persistence.field.categoryName": {
       "extractionState": "manual",
       "localizations": {
@@ -13935,75 +13590,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "分類名稱"
-          }
-        }
-      }
-    },
-    "persistence.field.color": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "color"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "颜色"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顏色"
-          }
-        }
-      }
-    },
-    "persistence.field.notes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "notes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "备注"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "備註"
-          }
-        }
-      }
-    },
-    "persistence.field.symbol": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "symbol"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "符号"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "符號"
           }
         }
       }
@@ -17872,29 +17458,6 @@
         }
       }
     },
-    "settings.countdown.title.error.controlCharacters": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove line breaks and control characters."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请移除换行符和控制字符。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請移除換行符號和控制字元。"
-          }
-        }
-      }
-    },
     "settings.countdown.title.error.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -17914,29 +17477,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "請輸入事件名稱。"
-          }
-        }
-      }
-    },
-    "settings.countdown.title.error.tooLong": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use an event name no larger than 4 KB."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "事件名称不能超过 4 KB。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "事件名稱不可超過 4 KB。"
           }
         }
       }
@@ -23553,29 +23093,6 @@
         }
       }
     },
-    "task.quantity.error.unitControlCharacter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The quantity unit cannot contain control characters."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任务量单位不能包含控制字符。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任務量單位不能包含控制字元。"
-          }
-        }
-      }
-    },
     "task.quantity.error.unitRequired": {
       "extractionState": "manual",
       "localizations": {
@@ -23595,29 +23112,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "請輸入任務量單位。"
-          }
-        }
-      }
-    },
-    "task.quantity.error.unitTooLong": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The quantity unit uses %1$lld bytes; the limit is %2$lld bytes."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任务量单位占用 %1$lld 字节，最多允许 %2$lld 字节。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任務量單位佔用 %1$lld 位元組，最多允許 %2$lld 位元組。"
           }
         }
       }

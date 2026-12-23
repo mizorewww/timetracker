@@ -116,30 +116,6 @@ struct StoreScopedChecklistCommandCoordinatorTests {
     }
 
     @Test
-    func quickAddUsesTheSamePersistenceValidationAsTaskEditorDrafts() throws {
-        let context = try makeTestContext()
-        let task = try makeTask(in: context, title: "Validated")
-        let coordinator = coordinator(container: context.container, deviceID: "test")
-
-        #expect(throws: ChecklistDraftValidationError.controlCharacter(index: 0, field: .title)) {
-            try coordinator.add(taskID: task.id, title: "Bad\u{0007}title")
-        }
-        let oversized = String(
-            repeating: "x",
-            count: ChecklistDraftPersistencePolicy.maximumTitleByteCount + 1
-        )
-        #expect(throws: ChecklistDraftValidationError.byteLimitExceeded(
-            index: 0,
-            field: .title,
-            actual: oversized.utf8.count,
-            maximum: ChecklistDraftPersistencePolicy.maximumTitleByteCount
-        )) {
-            try coordinator.add(taskID: task.id, title: oversized)
-        }
-        #expect(try visibleItems(in: context.container).isEmpty)
-    }
-
-    @Test
     func staleVisualSuggestionCannotOverwriteAManualVisualFromAnotherScene() throws {
         let context = try makeTestContext()
         let task = try makeTask(in: context, title: "Visual owner")

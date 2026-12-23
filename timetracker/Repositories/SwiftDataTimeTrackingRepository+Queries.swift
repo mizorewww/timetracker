@@ -104,7 +104,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         return try context.fetch(descriptor).visibleDeduplicatedByID()
     }
 
-    func preparedTrackableTitleSnapshot(for taskID: UUID) throws -> String? {
+    func trackableTaskTitle(_ taskID: UUID) throws -> String {
         let taskRepository = SwiftDataTaskRepository(
             context: context,
             deviceID: deviceID
@@ -112,6 +112,6 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         guard let task = try taskRepository.directWorkTask(id: taskID) else {
             throw TimeTrackingRepositoryError.taskUnavailable
         }
-        return try LedgerPersistencePolicy.prepareTitleSnapshot(task.title)
+        return task.title
     }
 }

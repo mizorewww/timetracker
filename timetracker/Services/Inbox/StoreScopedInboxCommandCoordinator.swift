@@ -39,7 +39,7 @@ struct StoreScopedInboxCommandCoordinator {
 
     func add(title: String) throws -> InboxMutationOutcome {
         guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return .unchanged }
-        let title = try PersistedFieldValidator.requiredSingleLine(title, field: .inboxTitle)
+        let title = try UserText.name(title, of: .inboxItem)
         return try session.withFreshMutationContext { context in
             let item = try InboxItem(
                 title: title,
@@ -65,7 +65,7 @@ struct StoreScopedInboxCommandCoordinator {
         guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
             return try delete(itemID: itemID)
         }
-        let title = try PersistedFieldValidator.requiredSingleLine(title, field: .inboxTitle)
+        let title = try UserText.name(title, of: .inboxItem)
         return try mutate(itemID: itemID) { item, context, now in
             guard item.title != title else { return false }
             item.title = title

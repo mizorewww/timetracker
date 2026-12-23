@@ -7,19 +7,16 @@ enum TaskNotesInteractionStyle: Hashable {
 
 struct TaskNotesEditorSection: View {
     @Binding var notes: String
-    let validationError: PersistedFieldValidationError?
     let interactionStyle: TaskNotesInteractionStyle
     let focusedTextField: FocusState<TaskEditorTextField?>.Binding
     @State private var mode: TaskNotesEditorMode
 
     init(
         notes: Binding<String>,
-        validationError: PersistedFieldValidationError?,
         interactionStyle: TaskNotesInteractionStyle = .editor,
         focusedTextField: FocusState<TaskEditorTextField?>.Binding
     ) {
         _notes = notes
-        self.validationError = validationError
         self.interactionStyle = interactionStyle
         self.focusedTextField = focusedTextField
         _mode = State(
@@ -31,15 +28,7 @@ struct TaskNotesEditorSection: View {
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 6) {
-                notesContent
-                if let validationError {
-                    TaskEditorInlineValidationMessage(
-                        error: validationError,
-                        accessibilityIdentifier: "task.editor.notes.error"
-                    )
-                }
-            }
+            notesContent
         } header: {
             HStack {
                 Text(.app("editor.task.notes"))
@@ -96,7 +85,6 @@ struct TaskNotesEditorSection: View {
                 .frame(minHeight: 88)
                 .focused(focusedTextField, equals: .notes)
                 .accessibilityLabel(AppStrings.localized("editor.task.notes"))
-                .accessibilityHint(validationError?.localizedDescription ?? "")
                 .accessibilityIdentifier("task.editor.notes.field")
                 .task {
                     guard interactionStyle == .expandablePreview else { return }

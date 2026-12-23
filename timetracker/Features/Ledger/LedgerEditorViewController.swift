@@ -91,7 +91,7 @@ class LedgerEditorViewController: EditorViewController {
     }
 
     func noteSection(_ note: String, identifier: String, onChange: @escaping (String) -> Void) -> ListSection {
-        var rows = [ListRow.textView(
+        let rows = [ListRow.textView(
             id: "note",
             text: note,
             minimumHeight: 88,
@@ -101,24 +101,11 @@ class LedgerEditorViewController: EditorViewController {
             onChange(text)
             self?.reload()
         }]
-        if let problem = noteProblem(note) {
-            rows.append(.message(id: "noteProblem", text: problem))
-        }
         return ListSection(id: "notes", header: AppStrings.localized("segment.notes"), rows: rows)
     }
 
-    func isValid(taskID: UUID?, start: Date, end: Date?, note: String) -> Bool {
+    func isValid(taskID: UUID?, start: Date, end: Date?, note _: String) -> Bool {
         taskID != nil
             && TrackedTimePolicy.validateWrite(startedAt: start, endedAt: end, now: now) == .valid
-            && noteProblem(note) == nil
-    }
-
-    private func noteProblem(_ note: String) -> String? {
-        do {
-            _ = try LedgerPersistencePolicy.prepareNote(note)
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
     }
 }

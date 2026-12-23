@@ -52,13 +52,11 @@ struct StoreScopedChecklistCommandCoordinator {
     }
 
     func add(taskID: UUID, title: String) throws -> ChecklistMutationOutcome {
-        let preparedTitle = try ChecklistDraftPersistencePolicy.prepare([
-            ChecklistEditorDraft(title: title),
-        ])[0].title
+        let title = try UserText.name(title, of: .checklistItem(1))
         return try withCanonicalTask(taskID: taskID) { context, _ in
             let existingItems = try visibleItems(taskID: taskID, context: context)
             let item = ChecklistItemWriter(context: context, deviceID: deviceID, now: nowProvider()).insert(
-                .init(title: preparedTitle, sortOrder: SortOrderPolicy.after(existingItems.map(\.sortOrder).max())),
+                .init(title: title, sortOrder: SortOrderPolicy.after(existingItems.map(\.sortOrder).max())),
                 taskID: taskID
             )
             return (item.id, true)

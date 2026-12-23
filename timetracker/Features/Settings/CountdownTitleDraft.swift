@@ -11,7 +11,7 @@ struct CountdownTitleDraft: Equatable {
 
     /// Why the edit was not saved. A failed save keeps the edit and is reported
     /// by the caller, so only validation problems are shown in place.
-    private(set) var error: CountdownTitleValidationError?
+    private(set) var error: MissingNameError?
     private var persistedTitle: String
 
     init(persistedTitle: String) {
@@ -36,9 +36,9 @@ struct CountdownTitleDraft: Equatable {
     mutating func commit(using save: (String) -> Bool) -> Bool {
         let normalizedTitle: String
         do {
-            normalizedTitle = try CountdownTitlePolicy.normalized(text)
+            normalizedTitle = try UserText.name(text, of: .countdownEvent)
         } catch {
-            self.error = error as? CountdownTitleValidationError ?? .empty
+            self.error = .countdownEvent
             return false
         }
 

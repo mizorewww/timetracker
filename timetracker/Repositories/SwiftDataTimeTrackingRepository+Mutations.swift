@@ -12,7 +12,6 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         case .futureTime:
             throw TimeTrackingRepositoryError.futureTime
         }
-        let preparedNote = try LedgerPersistencePolicy.prepareNote(note)
         guard let segment = try segment(id: segmentID) else { return }
         guard segment.endedAt == nil || endedAt != nil else {
             throw TimeTrackingRepositoryError.closedSegmentCannotReopen
@@ -24,7 +23,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         let isRebindingTask = liveSessionSegments.contains { $0.taskID != taskID } ||
             linkedSession.map { $0.taskID != taskID } == true
         let reboundTitleSnapshot: String? = if isRebindingTask {
-            try preparedTrackableTitleSnapshot(for: taskID)
+            try trackableTaskTitle(taskID)
         } else {
             nil
         }
@@ -57,7 +56,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                         linkedSession.startedAt,
                         liveSessionSegments.compactMap(\.endedAt).max() ?? linkedSession.startedAt
                     )
-                linkedSession.note = preparedNote
+                linkedSession.note = UserText.note(note)
                 linkedSession.markMutated(
                     at: mutationDate,
                     deviceID: deviceID

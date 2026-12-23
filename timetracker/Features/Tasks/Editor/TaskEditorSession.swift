@@ -20,12 +20,7 @@ final class TaskEditorSession {
     }
 
     var validation: TaskEditorValidation {
-        TaskEditorValidation(
-            title: draft.title,
-            notes: draft.notes,
-            iconName: draft.iconName,
-            colorHex: draft.colorHex
-        )
+        TaskEditorValidation(title: draft.title)
     }
 
     var hasUnsavedChanges: Bool {

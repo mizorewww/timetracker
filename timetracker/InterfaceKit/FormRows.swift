@@ -463,7 +463,7 @@ final class FormTextView: UITextView, UITextViewDelegate {
                   let end = position(from: start, offset: range.length),
                   let target = textRange(from: start, to: end)
         {
-            replace(target, withText: ChecklistInputTextNormalizer.collapsingNewlines(in: replacementText))
+            replace(target, withText: UserText.singleLine(replacementText))
         }
         return false
     }

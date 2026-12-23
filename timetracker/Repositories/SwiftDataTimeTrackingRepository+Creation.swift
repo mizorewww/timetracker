@@ -5,7 +5,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     @discardableResult
     func startTask(taskID: UUID, source: TimeSessionSource) throws -> TimeSegment {
         let now = nowProvider()
-        let titleSnapshot = try preparedTrackableTitleSnapshot(for: taskID)
+        let titleSnapshot = try trackableTaskTitle(taskID)
         return try context.performAtomicMutation {
             let session = TimeSession(
                 taskID: taskID,
@@ -38,8 +38,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         case .futureTime:
             throw TimeTrackingRepositoryError.futureTime
         }
-        let preparedNote = try LedgerPersistencePolicy.prepareNote(note)
-        let titleSnapshot = try preparedTrackableTitleSnapshot(for: taskID)
+        let titleSnapshot = try trackableTaskTitle(taskID)
         return try context.performAtomicMutation {
             let session = TimeSession(
                 taskID: taskID,
@@ -49,7 +48,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                 titleSnapshot: titleSnapshot
             )
             session.endedAt = endedAt
-            session.note = preparedNote
+            session.note = UserText.note(note)
             let segment = TimeSegment(
                 sessionID: session.id,
                 taskID: taskID,

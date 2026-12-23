@@ -1,43 +1,6 @@
 import Foundation
 import SwiftData
 
-enum CountdownTitleValidationError: LocalizedError, Equatable {
-    case empty
-    case exceedsByteLimit
-    case containsControlCharacters
-
-    var errorDescription: String? {
-        switch self {
-        case .empty:
-            AppStrings.localized("settings.countdown.title.error.empty")
-        case .exceedsByteLimit:
-            AppStrings.localized("settings.countdown.title.error.tooLong")
-        case .containsControlCharacters:
-            AppStrings.localized("settings.countdown.title.error.controlCharacters")
-        }
-    }
-}
-
-enum CountdownTitlePolicy {
-    static let maximumUTF8ByteCount = PersistedFieldLimits.maximumTitleByteCount
-
-    static func normalized(_ title: String) throws -> String {
-        let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalizedTitle.isEmpty else {
-            throw CountdownTitleValidationError.empty
-        }
-        guard !normalizedTitle.unicodeScalars.contains(where: invalidScalarSet.contains) else {
-            throw CountdownTitleValidationError.containsControlCharacters
-        }
-        guard normalizedTitle.utf8.count <= maximumUTF8ByteCount else {
-            throw CountdownTitleValidationError.exceedsByteLimit
-        }
-        return normalizedTitle
-    }
-
-    private static let invalidScalarSet = CharacterSet.controlCharacters.union(.newlines)
-}
-
 enum StoreScopedCountdownMutationError: LocalizedError, Equatable {
     case eventUnavailable
 
@@ -69,7 +32,7 @@ struct StoreScopedCountdownCommandCoordinator {
     }
 
     func add() throws {
-        let title = try CountdownTitlePolicy.normalized(AppStrings.localized("task.newEvent"))
+        let title = AppStrings.localized("task.newEvent")
         try session.withFreshMutationContext { context in
             context.insert(CountdownEvent(
                 title: title,
@@ -84,7 +47,7 @@ struct StoreScopedCountdownCommandCoordinator {
         title: String?,
         date: Date?
     ) throws {
-        let normalizedTitle = try title.map(CountdownTitlePolicy.normalized)
+        let normalizedTitle = try title.map { try UserText.name($0, of: .countdownEvent) }
         try mutate(eventID: eventID) { event, _ in
             if let normalizedTitle {
                 event.title = normalizedTitle

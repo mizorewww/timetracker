@@ -3,8 +3,6 @@ import Foundation
 nonisolated enum TaskProgressDraftMutationError: LocalizedError, Equatable {
     case invalidTargetAmount
     case unitRequired
-    case unitContainsControlCharacter
-    case unitByteLimitExceeded(actual: Int, maximum: Int)
     case unitChangeRequiresProgressReset
     case quantityGoalRemovalRequiresConfirmation
     case incompleteQuantityGraph
@@ -16,14 +14,6 @@ nonisolated enum TaskProgressDraftMutationError: LocalizedError, Equatable {
             AppStrings.localized("task.quantity.error.invalidTarget")
         case .unitRequired:
             AppStrings.localized("task.quantity.error.unitRequired")
-        case .unitContainsControlCharacter:
-            AppStrings.localized("task.quantity.error.unitControlCharacter")
-        case let .unitByteLimitExceeded(actual, maximum):
-            String.localizedStringWithFormat(
-                AppStrings.localized("task.quantity.error.unitTooLong"),
-                Int64(actual),
-                Int64(maximum)
-            )
         case .unitChangeRequiresProgressReset:
             AppStrings.localized("task.quantity.error.unitChangeRequiresReset")
         case .quantityGoalRemovalRequiresConfirmation:
@@ -108,19 +98,6 @@ nonisolated enum TaskProgressDraftPersistencePolicy {
         )
         guard unit.isEmpty == false else {
             throw TaskProgressDraftMutationError.unitRequired
-        }
-        guard unit.unicodeScalars.contains(
-            where: CharacterSet.controlCharacters.contains
-        ) == false else {
-            throw TaskProgressDraftMutationError
-                .unitContainsControlCharacter
-        }
-        let byteCount = unit.utf8.count
-        guard byteCount <= TaskQuantityPolicy.maximumUnitLabelByteCount else {
-            throw TaskProgressDraftMutationError.unitByteLimitExceeded(
-                actual: byteCount,
-                maximum: TaskQuantityPolicy.maximumUnitLabelByteCount
-            )
         }
         return PreparedTaskQuantityGoalDraft(
             targetAmount: draft.targetAmount,

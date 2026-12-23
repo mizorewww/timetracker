@@ -82,6 +82,8 @@ final class InboxViewController: ListViewController {
         let baseline = ready.map { InboxSuggestionApplyBaseline(item: item, suggestion: $0) }
         let apply = { [weak self] in
             guard let self, let baseline else { return }
+            // Saves a title still being typed, which the suggestion is not for.
+            view.endEditing(true)
             context.feedbackRouter.perform { try self.store.applyInboxSuggestion(baseline: baseline) }
         }
         let dismiss = { [weak self] in
@@ -223,19 +225,25 @@ final class InboxViewController: ListViewController {
 
     /// The baseline is taken before the picker opens, so an item changed
     /// meanwhile is not moved.
+    private func routeBaseline(for item: InboxItem) -> InboxManualRouteBaseline? {
+        // Saves a title still being typed first.
+        view.endEditing(true)
+        return store.openInboxItems.first { $0.id == item.id }.map(InboxManualRouteBaseline.init)
+    }
+
     private func chooseTask(
         for item: InboxItem,
         context pickerContext: TaskHierarchyPickerSelectionContext,
         destination: @escaping (UUID) -> InboxManualRouteDestination
     ) {
-        let baseline = InboxManualRouteBaseline(item: item)
+        guard let baseline = routeBaseline(for: item) else { return }
         context.presentationRouter.presentSingleTaskPicker(
             selectedTaskID: nil, context: pickerContext
         ) { [weak self] in self?.route(baseline, to: destination($0)) ?? false }
     }
 
     private func chooseCategory(for item: InboxItem) {
-        let baseline = InboxManualRouteBaseline(item: item)
+        guard let baseline = routeBaseline(for: item) else { return }
         context.presentationRouter.presentSingleTaskCategoryPicker(
             selectedCategoryID: nil, context: .inboxTaskDestination
         ) { [weak self] in self?.route(baseline, to: .category(categoryID: $0)) ?? false }

@@ -95,6 +95,34 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(store.forecastDisplayItem(for: second.id)?.taskID == second.id)
     }
 
+    /// The running section has no tree.
+    @Test
+    func aRunningParentStaysInTheTimerPickersTree() throws {
+        let context = try makeTestContext()
+        let parent = TaskNode(title: "Parent", parentID: nil, deviceID: "test")
+        let child = TaskNode(title: "Child", parentID: parent.id, deviceID: "test")
+        let single = TaskNode(title: "Single", parentID: nil, deviceID: "test")
+        for task in [parent, child, single] { context.insert(task) }
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        try store.startTask(parent)
+        try store.startTask(single)
+        let feedback = AppSceneFeedbackRouter()
+        let picker = TaskPickerViewController(
+            context: SceneContext(
+                store: store,
+                presentationRouter: AppPresentationRouter(feedbackRouter: feedback),
+                feedbackRouter: feedback
+            ),
+            mode: .timer
+        )
+
+        let sections = picker.makeSections()
+        #expect(sections.first?.rows.count == 2)
+        #expect(sections.dropFirst().flatMap(\.rows).map(\.id) == [parent.id.uuidString])
+    }
+
     /// Another device recorded it before it saw the goal go.
     @Test
     func anAmountThatOutlivesItsGoalDoesNotBlockTheTask() throws {

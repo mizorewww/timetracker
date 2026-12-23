@@ -66,12 +66,19 @@ final class TaskPickerViewController: SearchableListViewController {
             sections.append(ListSection(
                 id: "running",
                 header: AppStrings.localized("timer.picker.runningHeader"),
-                rows: projection.runningItems.map { row(for: $0, mode: mode, isInTree: false) }
+                rows: projection.runningItems.map { item in
+                    var row = row(for: item, mode: mode, isInTree: false)
+                    row.id = "running.\(item.id)"
+                    return row
+                }
             ))
         }
         for section in projection.sections {
             let items = section.items.filter { item in
-                if mode == .timer, item.isRunning { return false }
+                // Shown above. A parent is also needed here for its subtasks.
+                if mode == .timer, item.isRunning {
+                    return section.kind == .hierarchy && item.hasAvailableDescendant
+                }
                 return item.isAvailable || selected.contains(item.id)
                     || (section.kind == .hierarchy && item.hasAvailableDescendant)
             }

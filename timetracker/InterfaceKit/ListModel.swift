@@ -41,7 +41,7 @@ struct RowAction {
 /// One row of a `ListViewController`.
 struct ListRow {
     /// Unique across the whole list.
-    let id: String
+    var id: String
     /// Everything the row shows. While it stays equal the visible cell is left
     /// alone; nil refreshes the cell on every update.
     var content: AnyHashable?

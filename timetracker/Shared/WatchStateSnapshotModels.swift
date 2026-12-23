@@ -8,7 +8,6 @@ nonisolated enum WatchTransportLimits {
 
 typealias WatchActiveTimerSnapshot = SystemSurfaceTimerSnapshot
 typealias WatchRecentTaskSnapshot = SystemSurfaceRecentTaskSnapshot
-typealias WatchTimerElapsedPresentation = SystemSurfaceTimerElapsedPresentation
 
 nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
     static let staleAfter: TimeInterval = 15 * 60

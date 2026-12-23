@@ -46,7 +46,6 @@ struct WatchDashboardView: View {
             TabView(selection: $selectedPage) {
                 WatchActiveTimersPage(
                     timers: snapshot.activeTimers,
-                    snapshotFreshness: snapshotFreshness,
                     generatedAt: snapshot.generatedAt,
                     hasReceivedSnapshot: hasReceivedSnapshot,
                     status: status,
@@ -101,10 +100,6 @@ struct WatchDashboardView: View {
                 selectInitialPageIfNeeded()
             }
         }
-    }
-
-    private var snapshotFreshness: WatchSnapshotFreshness {
-        isSnapshotStale ? .stale : snapshot.freshness(at: Date())
     }
 
     private func quickStartTasks(activeTaskIDs: Set<UUID>) -> [WatchRecentTaskSnapshot] {

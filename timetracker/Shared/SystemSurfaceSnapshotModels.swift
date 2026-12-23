@@ -20,11 +20,6 @@ nonisolated enum SystemSurfaceLimits {
 
 /// Shared DTO home for the widget and watch snapshot payloads, so both
 /// surfaces decode and encode identical wire shapes.
-nonisolated enum SystemSurfaceTimerElapsedPresentation: Equatable, Sendable {
-    case live(startedAt: Date)
-    case frozen(seconds: Int)
-}
-
 nonisolated struct SystemSurfaceTimerSnapshot: Codable, Equatable, Identifiable, Sendable {
     var id: UUID
     var taskID: UUID
@@ -33,16 +28,6 @@ nonisolated struct SystemSurfaceTimerSnapshot: Codable, Equatable, Identifiable,
     var startedAt: Date
     var colorHex: String?
     var iconName: String?
-
-    nonisolated func elapsedPresentation(
-        isCurrent: Bool,
-        generatedAt: Date
-    ) -> SystemSurfaceTimerElapsedPresentation {
-        if isCurrent {
-            return .live(startedAt: startedAt)
-        }
-        return .frozen(seconds: max(0, Int(generatedAt.timeIntervalSince(startedAt))))
-    }
 }
 
 nonisolated struct SystemSurfaceRecentTaskSnapshot: Codable, Equatable, Identifiable, Sendable {

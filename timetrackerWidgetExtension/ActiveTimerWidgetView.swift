@@ -152,19 +152,9 @@ struct ActiveTimerContent: View {
         }
     }
 
+    /// Counts on in a stale snapshot too: a record that still runs is the
+    /// usual reason why nothing newer came. The label below says how old it is.
     private var elapsedText: Text {
-        switch elapsedPresentation {
-        case let .live(startedAt):
-            Text(startedAt, style: .timer)
-        case let .frozen(seconds):
-            Text(ElapsedClockFormatter.compact(seconds))
-        }
-    }
-
-    private var elapsedPresentation: WidgetTimerElapsedPresentation {
-        timer.elapsedPresentation(
-            isCurrent: freshness == .current,
-            generatedAt: generatedAt
-        )
+        Text(timer.startedAt, style: .timer)
     }
 }

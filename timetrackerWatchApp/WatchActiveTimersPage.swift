@@ -4,7 +4,6 @@ struct WatchActiveTimersPage: View {
     private static let failurePreviewLimit = 1
 
     let timers: [WatchActiveTimerSnapshot]
-    let snapshotFreshness: WatchSnapshotFreshness
     let generatedAt: Date
     let hasReceivedSnapshot: Bool
     let status: WatchSyncStatus?
@@ -90,8 +89,6 @@ struct WatchActiveTimersPage: View {
                     let command = commandIndex.stopTimer(timer.id)
                     WatchActiveTimerRow(
                         timer: timer,
-                        snapshotFreshness: snapshotFreshness,
-                        generatedAt: generatedAt,
                         commandState: command.state,
                         action: {
                             if let retryCommandID = command.retryCommandID {

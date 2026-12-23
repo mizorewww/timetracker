@@ -2,7 +2,6 @@ import Foundation
 
 typealias WidgetTimerSnapshot = SystemSurfaceTimerSnapshot
 typealias WidgetRecentTaskSnapshot = SystemSurfaceRecentTaskSnapshot
-typealias WidgetTimerElapsedPresentation = SystemSurfaceTimerElapsedPresentation
 
 nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     nonisolated static let staleAfter: TimeInterval = 15 * 60

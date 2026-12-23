@@ -16,38 +16,6 @@ nonisolated enum ElapsedClockFormatter {
         }
         return String(format: "%02d:%02d", minutes, second)
     }
-
-    static func compact(
-        _ seconds: Int,
-        locale: Locale = .autoupdatingCurrent
-    ) -> String {
-        let safeSeconds = max(0, seconds)
-        let pattern: Duration.TimeFormatStyle.Pattern = safeSeconds >= 3600
-            ? .hourMinuteSecond
-            : .minuteSecond
-        return formatted(safeSeconds, pattern: pattern, locale: locale)
-    }
-
-    static func full(
-        _ seconds: Int,
-        locale: Locale = .autoupdatingCurrent
-    ) -> String {
-        formatted(
-            max(0, seconds),
-            pattern: .hourMinuteSecond,
-            locale: locale
-        )
-    }
-
-    private static func formatted(
-        _ seconds: Int,
-        pattern: Duration.TimeFormatStyle.Pattern,
-        locale: Locale
-    ) -> String {
-        Duration.seconds(seconds).formatted(
-            .time(pattern: pattern).locale(locale)
-        )
-    }
 }
 
 nonisolated struct HexColorComponents: Equatable, Sendable {

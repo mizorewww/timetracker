@@ -11,8 +11,6 @@ struct WatchActiveTimerRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     let timer: WatchActiveTimerSnapshot
-    let snapshotFreshness: WatchSnapshotFreshness
-    let generatedAt: Date
     let commandState: WatchRowCommandState
     let action: () -> Void
 
@@ -90,19 +88,7 @@ struct WatchActiveTimerRow: View {
     }
 
     private var elapsedText: Text {
-        switch elapsedPresentation {
-        case let .live(startedAt):
-            Text(startedAt, style: .timer)
-        case let .frozen(seconds):
-            Text(ElapsedClockFormatter.full(seconds))
-        }
-    }
-
-    private var elapsedPresentation: WatchTimerElapsedPresentation {
-        timer.elapsedPresentation(
-            isCurrent: snapshotFreshness == .current,
-            generatedAt: generatedAt
-        )
+        Text(timer.startedAt, style: .timer)
     }
 
     private var accessibilityLabel: String {

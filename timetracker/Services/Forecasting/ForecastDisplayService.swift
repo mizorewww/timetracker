@@ -10,10 +10,19 @@ struct ForecastDisplayItem: Identifiable, Equatable {
 }
 
 enum ForecastDisplayService {
-    static func displayItems(tasks: [TaskNode], rollups: [UUID: TaskRollup], limit: Int? = nil) -> [ForecastDisplayItem] {
+    /// `rootTaskIDs` are the tasks shown as roots although their parent is
+    /// missing or part of a cycle.
+    static func displayItems(
+        tasks: [TaskNode],
+        rootTaskIDs: Set<UUID>,
+        rollups: [UUID: TaskRollup],
+        limit: Int? = nil
+    ) -> [ForecastDisplayItem] {
         let tasks = tasks.deduplicatedByID()
         let taskByID = tasks.latestByID()
-        let childrenByParent = Dictionary(grouping: visibleTasks(tasks), by: \.parentID)
+        let childrenByParent = Dictionary(grouping: visibleTasks(tasks)) {
+            rootTaskIDs.contains($0.id) ? nil : $0.parentID
+        }
         let roots = (childrenByParent[nil] ?? []).sorted { taskSort($0, $1) }
         var emitted = Set<UUID>()
         var items: [ForecastDisplayItem] = []
@@ -40,7 +49,7 @@ enum ForecastDisplayService {
                 }
 
                 let sourceIDs = rollup.forecastSourceTaskIDs.filter { sourceID in
-                    isHierarchyVisible(sourceID, taskByID: taskByID)
+                    isHierarchyVisible(sourceID, taskByID: taskByID, rootTaskIDs: rootTaskIDs)
                 }
                 if rollup.forecastSourceTaskCount == 1,
                    let sourceID = sourceIDs.first,
@@ -73,9 +82,14 @@ enum ForecastDisplayService {
         return Array(sorted.prefix(limit))
     }
 
-    static func displayItem(for taskID: UUID, tasks: [TaskNode], rollups: [UUID: TaskRollup]) -> ForecastDisplayItem? {
+    static func displayItem(
+        for taskID: UUID,
+        tasks: [TaskNode],
+        rootTaskIDs: Set<UUID>,
+        rollups: [UUID: TaskRollup]
+    ) -> ForecastDisplayItem? {
         let taskByID = tasks.latestByID()
-        guard isHierarchyVisible(taskID, taskByID: taskByID),
+        guard isHierarchyVisible(taskID, taskByID: taskByID, rootTaskIDs: rootTaskIDs),
               let rollup = rollups[taskID]
         else {
             return nil
@@ -92,7 +106,7 @@ enum ForecastDisplayService {
             return ForecastDisplayItem(taskID: taskID, rollup: rollup)
         }
         if let sourceID = rollup.forecastSourceTaskIDs.first,
-           isHierarchyVisible(sourceID, taskByID: taskByID),
+           isHierarchyVisible(sourceID, taskByID: taskByID, rootTaskIDs: rootTaskIDs),
            let sourceRollup = rollups[sourceID],
            sourceRollup.isDisplayableForecast
         {
@@ -109,7 +123,11 @@ enum ForecastDisplayService {
         task.deletedAt == nil && !task.isArchivedForLifecycle
     }
 
-    private static func isHierarchyVisible(_ taskID: UUID, taskByID: [UUID: TaskNode]) -> Bool {
+    private static func isHierarchyVisible(
+        _ taskID: UUID,
+        taskByID: [UUID: TaskNode],
+        rootTaskIDs: Set<UUID>
+    ) -> Bool {
         var currentID: UUID? = taskID
         var visited = Set<UUID>()
         while let candidateID = currentID {
@@ -119,7 +137,7 @@ enum ForecastDisplayService {
             else {
                 return false
             }
-            currentID = task.parentID
+            currentID = rootTaskIDs.contains(candidateID) ? nil : task.parentID
         }
         return true
     }

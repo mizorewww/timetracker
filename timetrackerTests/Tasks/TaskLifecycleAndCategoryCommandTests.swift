@@ -64,6 +64,37 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(store.hasActiveTimer(inTaskSubtree: second.id))
     }
 
+    /// Two devices each moved one task under the other.
+    @Test
+    func tasksInAParentCycleKeepTheirForecasts() throws {
+        let context = try makeTestContext()
+        let first = TaskNode(title: "First", parentID: nil, deviceID: "test")
+        let second = TaskNode(title: "Second", parentID: first.id, deviceID: "other")
+        first.parentID = second.id
+        for task in [first, second] {
+            context.insert(task)
+            for index in 0 ..< 2 {
+                let item = ChecklistItem(taskID: task.id, title: "Item", isCompleted: index == 0, deviceID: "test")
+                context.insert(item)
+            }
+            let session = TimeSession(taskID: task.id, source: .manual, deviceID: "test", startedAt: Date() - 7200)
+            session.endedAt = Date() - 3600
+            let segment = TimeSegment(
+                sessionID: session.id, taskID: task.id, source: .manual, deviceID: "test", startedAt: session.startedAt
+            )
+            segment.endedAt = session.endedAt
+            context.insert(session)
+            context.insert(segment)
+        }
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+
+        #expect(store.forecastDisplayItems().isEmpty == false)
+        #expect(store.forecastDisplayItem(for: first.id)?.taskID == first.id)
+        #expect(store.forecastDisplayItem(for: second.id)?.taskID == second.id)
+    }
+
     /// Another device recorded it before it saw the goal go.
     @Test
     func anAmountThatOutlivesItsGoalDoesNotBlockTheTask() throws {

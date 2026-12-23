@@ -98,12 +98,15 @@ final class TaskForm {
         let available = Set(candidates.filter(store.isTaskEligibleAsParent).map(\.id))
         var options: [(value: UUID?, title: String)] = [(nil, AppStrings.localized("editor.task.rootLevel"))]
         for task in candidates {
-            let path = store.path(for: task)
             let format = task.id == parentID ? "task.parent.currentUnavailableFormat" : "task.parent.unavailableFormat"
             options.append((task.id, available.contains(task.id)
-                    ? path
-                    : String.localizedStringWithFormat(AppStrings.localized(format), path)))
+                    ? task.title
+                    : String.localizedStringWithFormat(AppStrings.localized(format), task.title)))
         }
+        // Where each candidate is itself, which tells tasks of one name apart.
+        let locations = Dictionary(uniqueKeysWithValues: candidates.map { task in
+            (task.id, task.parentID.flatMap(store.task(for:)).map(store.path(for:)))
+        })
         if let parentID, candidates.contains(where: { $0.id == parentID }) == false {
             // The parent has not synced yet.
             options.append((parentID, AppStrings.localized("task.parent.currentMissing")))
@@ -115,9 +118,10 @@ final class TaskForm {
             selection: parentID,
             isEnabled: isEnabled,
             isOptionEnabled: { $0 == nil || $0 == parentID || $0.map(available.contains) == true },
+            optionSubtitle: { $0.flatMap { locations[$0] ?? nil } },
             identifier: "task.editor.parent"
         ) { [self] in draft.parentID = $0 }
-        row.content = [parentID, isEnabled, options.map(\.title)] as [AnyHashable?]
+        row.content = [parentID, isEnabled, options.map(\.title), locations] as [AnyHashable?]
         return row
     }
 
@@ -354,7 +358,7 @@ final class TaskForm {
         )
         var row = ListRow(id: rowID, configuration: { [weak self] _ in
             ViewConfiguration<ChecklistRowView>(
-                insets: .init(top: 2, leading: 6, bottom: 2, trailing: 6),
+                insets: .init(top: 2, leading: 16, bottom: 2, trailing: 16),
                 make: {
                     let row = ChecklistRowView()
                     row.trailing.addArrangedSubview(ChecklistSymbolButton())
@@ -462,6 +466,7 @@ private final class ChecklistSymbolButton: PressableButton {
         configuration = .plain()
         configuration?.contentInsets = .zero
         configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .body)
+        contentHorizontalAlignment = .trailing
         accessibilityLabel = AppStrings.localized("editor.task.symbolColor")
         snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }
     }

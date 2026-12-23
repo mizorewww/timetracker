@@ -71,6 +71,51 @@ struct TaskDetailAutosaveTests {
         #expect(try fixture.storedTitle() == "From another device")
     }
 
+    @Test
+    func aFieldInUseKeepsItsTextWhenTheTaskChangesElsewhere() throws {
+        let fixture = try Fixture()
+        try fixture.changeElsewhere { $0.title = "From elsewhere" }
+
+        try fixture.synchronize(isEditing: true)
+        #expect(fixture.session.draft.title == "Original")
+
+        try fixture.synchronize(isEditing: false)
+        #expect(fixture.session.draft.title == "From elsewhere")
+    }
+
+    @Test
+    func checklistItemsNeverStayWithoutATitle() throws {
+        let fixture = try Fixture()
+        let session = fixture.session
+        let saved = session.addChecklistItem()
+        session.updateChecklistItem(id: saved) { $0.title = "Step" }
+        #expect(fixture.autosave.flush(session: session, isEnabled: true))
+
+        session.updateChecklistItem(id: saved) { $0.title = " " }
+        session.finishEditingChecklistItem(id: saved)
+        #expect(session.draft.checklistItems.map(\.title) == ["Step"])
+
+        session.finishEditingChecklistItem(id: session.addChecklistItem(after: saved))
+        #expect(session.draft.checklistItems.map(\.title) == ["Step"])
+        #expect(session.hasUnsavedChanges == false)
+    }
+
+    @Test
+    func draggedChecklistItemsKeepCompletedOnesLast() throws {
+        let session = try Fixture().session
+        session.draft.checklistItems = ["One", "Two", "Done"].map {
+            ChecklistEditorDraft(title: $0, isCompleted: $0 == "Done")
+        }
+        let ids = session.draft.checklistItems.map(\.id)
+
+        session.reorderChecklistItems([ids[2], ids[1], ids[0]])
+        #expect(session.draft.checklistItems.map(\.title) == ["Two", "One", "Done"])
+
+        // An order that misses an item is out of date.
+        session.reorderChecklistItems([ids[0]])
+        #expect(session.draft.checklistItems.count == 3)
+    }
+
     @MainActor
     private struct Fixture {
         let container: ModelContainer
@@ -101,6 +146,22 @@ struct TaskDetailAutosaveTests {
                 hasUnsavedChanges: session.hasUnsavedChanges,
                 isValid: session.isPersistenceValid
             ))
+        }
+
+        func changeElsewhere(_ change: (inout TaskEditorDraft) -> Void) throws {
+            var draft = try store.editorDraft(for: #require(store.task(for: taskID)))
+            change(&draft)
+            _ = store.saveTaskDraftResult(draft, selectsSavedTask: false)
+        }
+
+        func synchronize(isEditing: Bool) throws {
+            let task = try #require(store.task(for: taskID))
+            session.synchronizeWithStoreIfClean(
+                taskID: taskID,
+                sourceBaseline: store.editorDraft(for: task).baseline,
+                parentCandidateIDs: store.validParentTasks(for: taskID).map(\.id),
+                isEditing: isEditing
+            )
         }
 
         func storedTitle() throws -> String? {

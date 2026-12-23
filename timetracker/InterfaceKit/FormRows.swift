@@ -113,12 +113,13 @@ extension ListRow {
         selection: Value,
         isEnabled: Bool = true,
         isOptionEnabled: @escaping (Value) -> Bool = { _ in true },
+        optionSubtitle: @escaping (Value) -> String? = { _ in nil },
         identifier: String? = nil,
         onChange: @escaping (Value) -> Void
     ) -> ListRow {
         control(id: id, title: title, make: {
             var configuration = UIButton.Configuration.plain()
-            configuration.contentInsets = .init(top: 6, leading: 8, bottom: 6, trailing: 0)
+            configuration.contentInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
             let button = UIButton(configuration: configuration)
             button.showsMenuAsPrimaryAction = true
             button.changesSelectionAsPrimaryAction = true
@@ -131,6 +132,7 @@ extension ListRow {
             button.menu = UIMenu(options: .singleSelection, children: options.map { option in
                 UIAction(
                     title: option.title,
+                    subtitle: optionSubtitle(option.value),
                     attributes: isOptionEnabled(option.value) ? [] : .disabled,
                     state: option.value == selection ? .on : .off
                 ) { _ in onChange(option.value) }
@@ -383,7 +385,10 @@ final class TitledControlView<Control: UIView>: UIStackView {
         addArrangedSubview(labels)
         addArrangedSubview(control)
         control.setContentHuggingPriority(fillsRow ? .fittingSizeLevel : .required, for: .horizontal)
-        control.setContentCompressionResistancePriority(fillsRow ? .defaultLow : .required, for: .horizontal)
+        // The title of a pop-up button wraps, other controls have one width.
+        control.setContentCompressionResistancePriority(
+            fillsRow || control is UIButton ? .defaultLow : .required, for: .horizontal
+        )
         spacing = 12
         updateAxis()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.updateAxis() }

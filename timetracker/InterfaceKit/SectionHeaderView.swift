@@ -26,6 +26,7 @@ final class SectionHeaderView: UIView {
         texts.pin(to: labels)
 
         button.setContentHuggingPriority(.required, for: .horizontal)
+        button.contentHorizontalAlignment = .trailing
         let stack = UIStackView(arrangedSubviews: [labels, button])
         stack.spacing = 8
         stack.pin(to: self)
@@ -48,7 +49,7 @@ final class SectionHeaderView: UIView {
         info: InformationPage? = nil,
         presenter: UIViewController? = nil
     ) -> ViewConfiguration<SectionHeaderView> {
-        ViewConfiguration(insets: .init(top: 8, leading: 16, bottom: 8, trailing: 8)) { [weak presenter] header in
+        ViewConfiguration(insets: .init(top: 8, leading: 16, bottom: 8, trailing: 16)) { [weak presenter] header in
             header.show(title: title, subtitle: subtitle, identifier: identifier)
             header.button.isHidden = info == nil
             guard let info else { return }
@@ -70,11 +71,11 @@ final class SectionHeaderView: UIView {
 
     /// A header whose button acts on the section, such as Edit.
     static func configuration(title: String, button: RowAction) -> ViewConfiguration<SectionHeaderView> {
-        ViewConfiguration(insets: .init(top: 0, leading: 16, bottom: 0, trailing: 8)) { header in
+        ViewConfiguration(insets: .init(top: 0, leading: 16, bottom: 0, trailing: 16)) { header in
             header.show(title: title, subtitle: nil, identifier: nil)
             var configuration = UIButton.Configuration.plain()
             configuration.title = button.swipeTitle ?? button.title
-            configuration.contentInsets = .init(top: 0, leading: 8, bottom: 0, trailing: 8)
+            configuration.contentInsets = .zero
             header.button.configuration = configuration
             header.button.isHidden = false
             header.button.accessibilityLabel = button.title

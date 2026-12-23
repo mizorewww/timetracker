@@ -193,11 +193,13 @@ extension TaskDetailViewController {
             rows.append(empty)
         } else {
             let direct = snapshot.directSeconds, children = snapshot.descendantSeconds
-            rows.append(ListRow(id: "analysis.contribution", content: [direct, children], configuration: { _ in
-                ViewConfiguration<TaskContributionView>(make: { TaskContributionView() }) {
-                    $0.configure(direct: direct, children: children)
-                }
-            }))
+            if children > 0 {
+                rows.append(ListRow(id: "analysis.contribution", content: [direct, children], configuration: { _ in
+                    ViewConfiguration<TaskContributionView>(make: { TaskContributionView() }) {
+                        $0.configure(direct: direct, children: children)
+                    }
+                }))
+            }
             rows += [
                 timeRow(
                     "analysis.average", AppStrings.localized("analytics.rhythm.averageSegment"),
@@ -218,7 +220,7 @@ extension TaskDetailViewController {
                     identifier: "task.detail.analysis.switches"
                 ),
             ]
-            rows += snapshot.childBreakdown.map { item in
+            rows += (children > 0 ? snapshot.childBreakdown : []).map { item in
                 .detail(id: "analysis.child.\(item.id)", DetailRow(
                     icon: .init(symbol: item.iconName, tint: UIColor(hex: item.colorHex) ?? .systemBlue, style: .soft),
                     title: item.title,
@@ -277,7 +279,7 @@ extension TaskDetailViewController {
             id: "history.\(record.id.namespacedKey)",
             DetailRow(
                 title: "\(TimeDisplayFormatter.monthDayHourMinute(record.startedAt)) - \(end)",
-                lines: [.caption(record.path)],
+                lines: record.taskID == taskID ? [] : [.caption(record.path)],
                 value: DurationFormatter.compact(seconds),
                 amount: seconds
             ),
@@ -301,6 +303,7 @@ private final class TaskContributionView: UIStackView {
     init() {
         super.init(frame: .zero)
         axis = .vertical
+        alignment = .leading
         spacing = 8
         for (id, color) in Self.series {
             legend.addArrangedSubview(
@@ -309,6 +312,7 @@ private final class TaskContributionView: UIStackView {
         }
         legend.alignment = .leading
         for view in [bar, legend] { addArrangedSubview(view) }
+        bar.snp.makeConstraints { $0.width.equalToSuperview() }
         isAccessibilityElement = true
         accessibilityLabel = AppStrings.localized("task.detail.analysis")
         updateAxis()
@@ -335,6 +339,5 @@ private final class TaskContributionView: UIStackView {
         let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         legend.axis = stacks ? .vertical : .horizontal
         legend.spacing = stacks ? 6 : 16
-        legend.distribution = .fill
     }
 }

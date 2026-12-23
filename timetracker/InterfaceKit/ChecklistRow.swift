@@ -7,6 +7,8 @@ final class CompletionButton: PressableButton {
         super.init(frame: .zero)
         configuration = .plain()
         configuration?.contentInsets = .zero
+        // The circle lines up with the content of other rows.
+        contentHorizontalAlignment = .leading
         snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }
         accessibilityLabel = AppStrings.localized("editor.checklist.completionControl")
     }
@@ -63,7 +65,6 @@ final class ChecklistRowView: UIStackView {
 
     init() {
         super.init(frame: .zero)
-        spacing = 4
         alignment = .top
         titleView.isSingleParagraph = true
         // A tap reaches the row, so a long press can still drag it.

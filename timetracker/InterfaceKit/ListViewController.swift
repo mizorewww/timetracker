@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// A page or form drawn as a list. Subclasses describe the list in
@@ -37,29 +38,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         super.viewDidLoad()
         collectionView.delegate = self
         collectionView.keyboardDismissMode = .interactive
-        collectionView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(collectionView)
         // The list ends above the keyboard, which makes UIKit scroll the edited
         // row into view.
         if listAppearance == .grouped || listAppearance == .insetGrouped { view.backgroundColor = Theme.background }
         view.keyboardLayoutGuide.usesBottomSafeArea = false
-        NSLayoutConstraint.activate([
-            collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
-        ])
+        collectionView.snp.makeConstraints { make in
+            make.top.horizontalEdges.equalToSuperview()
+            make.bottom.equalTo(view.keyboardLayoutGuide.snp.top)
+        }
         setContentScrollView(collectionView)
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        // Follows the keyboard: the guide rests on the safe area without one.
-        let covered = view.bounds.maxY - view.keyboardLayoutGuide.layoutFrame.minY - view.safeAreaInsets.bottom
-        let inset = max(0, covered)
-        guard collectionView.contentInset.bottom != inset else { return }
-        collectionView.contentInset.bottom = inset
-        collectionView.verticalScrollIndicatorInsets.bottom = inset
     }
 
     override func updateProperties() {
@@ -157,7 +145,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     }
 
     private func makeDataSource() -> DataSource {
-        let cell = UICollectionView.CellRegistration<ListCell, String> { [weak self] cell, _, id in
+        let cell = UICollectionView.CellRegistration<RowCell, String> { [weak self] cell, _, id in
             self?.configure(cell, rowID: id)
         }
         let header = makeSupplementRegistration(UICollectionView.elementKindSectionHeader)
@@ -195,17 +183,23 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         dataSource.snapshot().sectionIdentifier(containingItem: id).flatMap { sections[$0] }
     }
 
-    private func configure(_ cell: ListCell, rowID: String) {
+    private func configure(_ cell: RowCell, rowID: String) {
         guard let row = rows[rowID] else { return }
-        let tile = row.icon.map { icon in
-            let tile = IconTileView(size: 30)
-            // An accessory view has to be positioned by its frame.
-            tile.translatesAutoresizingMaskIntoConstraints = true
-            tile.frame.size = CGSize(width: 30, height: 30)
-            tile.configure(symbol: icon.symbol, tint: icon.tint, style: icon.style)
-            return UICellAccessory.customView(configuration: .init(customView: tile, placement: .leading()))
+        // Set once: taking the tile out and back in would make it slide in again.
+        var accessories = row.accessories
+        if let icon = row.icon {
+            cell.tile.configure(
+                symbol: icon.symbol,
+                tint: icon.tint,
+                style: icon.style,
+                animated: cell.shownRowID == rowID
+            )
+            accessories.insert(
+                .customView(configuration: .init(customView: cell.tile, placement: .leading())),
+                at: 0
+            )
         }
-        cell.accessories = [tile].compactMap(\.self) + row.accessories
+        cell.accessories = accessories
         cell.indentationLevel = row.indentationLevel
         cell.accessibilityIdentifier = row.identifier
         cell.accessibilityHint = row.accessibilityHint
@@ -222,7 +216,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             }
         }
         cell.configurationUpdateHandler = { [weak self] cell, state in
-            guard let cell = cell as? ListCell, let row = self?.rows[rowID] else { return }
+            guard let cell = cell as? RowCell, let row = self?.rows[rowID] else { return }
             let update = {
                 cell.contentConfiguration = row.configuration(state)
                 cell.alignSeparator()
@@ -335,7 +329,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     }
 }
 
-private final class ListCell: UICollectionViewListCell {
+private final class RowCell: UICollectionViewListCell {
+    private(set) lazy var tile: IconTileView = {
+        let tile = IconTileView(size: 30)
+        // An accessory view has to be positioned by its frame.
+        tile.translatesAutoresizingMaskIntoConstraints = true
+        tile.frame.size = CGSize(width: 30, height: 30)
+        return tile
+    }()
+
     var shownRowID: String?
     private var separatorLeading: NSLayoutConstraint?
 

@@ -10,6 +10,7 @@ final class IconTileView: UIView {
 
     private let imageView = UIImageView()
     private let size: CGFloat
+    private var symbol: String?
 
     init(size: CGFloat = 34) {
         self.size = size
@@ -32,8 +33,15 @@ final class IconTileView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(symbol: String, tint: UIColor, style: Style = .soft) {
-        imageView.image = UIImage(systemName: symbol)
+    func configure(symbol: String, tint: UIColor, style: Style = .soft, animated: Bool = false) {
+        if self.symbol != symbol, let image = UIImage(systemName: symbol) {
+            if animated {
+                imageView.setSymbolImage(image, contentTransition: .replace)
+            } else {
+                imageView.image = image
+            }
+        }
+        self.symbol = symbol
         imageView.tintColor = style == .solid ? .white : tint
         backgroundColor = style == .solid ? tint : tint.withAlphaComponent(0.16)
     }

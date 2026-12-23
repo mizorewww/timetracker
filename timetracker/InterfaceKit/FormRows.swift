@@ -226,6 +226,7 @@ extension ListRow {
         id: String,
         text: String,
         minimumHeight: CGFloat = 120,
+        isEnabled: Bool = true,
         identifier: String? = nil,
         accessibilityLabel: String? = nil,
         onChange: @escaping (String) -> Void,
@@ -233,6 +234,7 @@ extension ListRow {
     ) -> ListRow {
         ListRow(id: id, configuration: { _ in
             ViewConfiguration<FormTextView>(minimumHeight: minimumHeight) { view in
+                if view.isEditable != isEnabled { view.isEditable = isEnabled }
                 view.accessibilityIdentifier = identifier
                 view.accessibilityLabel = accessibilityLabel
                 view.onChange = onChange

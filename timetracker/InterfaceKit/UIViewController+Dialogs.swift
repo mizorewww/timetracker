@@ -28,14 +28,18 @@ extension UIViewController {
             dismiss(animated: true)
             return
         }
+        confirmDiscard { [weak self] in self?.dismiss(animated: true) }
+    }
+
+    /// Asks before unsaved edits are thrown away.
+    func confirmDiscard(action: @escaping () -> Void) {
         confirm(
             title: AppStrings.localized("editor.discard.title"),
             message: AppStrings.localized("editor.discard.message"),
             actionTitle: AppStrings.localized("editor.discard.confirm"),
             actionIdentifier: "editor.discard.confirm",
-            cancelIdentifier: "editor.discard.cancel"
-        ) { [weak self] in
-            self?.dismiss(animated: true)
-        }
+            cancelIdentifier: "editor.discard.cancel",
+            action: action
+        )
     }
 }

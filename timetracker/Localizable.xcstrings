@@ -8120,6 +8120,29 @@
         }
       }
     },
+    "forecast.reason.dailyTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A daily task is forecast on the page of today’s task."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日任务的预测显示在今天那一项的页面中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日任務的預測顯示在今天那一項的頁面中。"
+          }
+        }
+      }
+    },
     "forecast.reason.explicitEstimate": {
       "extractionState": "manual",
       "localizations": {

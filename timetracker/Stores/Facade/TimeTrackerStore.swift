@@ -226,6 +226,7 @@ final class TimeTrackerStore {
     var visibleTaskIDs: Set<UUID> = []
     var parentEligibleTaskIDs: Set<UUID> = []
     var trackableTaskIDs: Set<UUID> = []
+    var pastOccurrenceTaskIDs: Set<UUID> = []
     var activeSegmentByTaskID: [UUID: TimeSegment] = [:]
     @ObservationIgnored var readableLedgerSegmentIDs: Set<UUID> = []
     /// Task set `readableLedgerSegmentIDs` was last fully derived from.

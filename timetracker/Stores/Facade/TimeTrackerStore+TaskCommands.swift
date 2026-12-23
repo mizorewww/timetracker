@@ -66,7 +66,7 @@ extension TimeTrackerStore {
         let wasSelected = selectedTaskID == targetID
         try performStoreScopedTaskArchive(taskID: targetID)
         if wasSelected {
-            selectedTaskID = tasks.first(where: { $0.id != targetID && isTaskAvailableForTracking($0) })?.id
+            selectedTaskID = suggestedTasks.first { $0.id != targetID }?.id
         }
     }
 

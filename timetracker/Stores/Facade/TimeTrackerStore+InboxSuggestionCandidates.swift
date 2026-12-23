@@ -1,10 +1,10 @@
 import Foundation
 
 extension TimeTrackerStore {
-    /// Every task and category an inbox item can be moved to.
+    /// The categories and tasks to suggest for an inbox item.
     func llmInboxSuggestionCandidates() -> LLMInboxSuggestionCandidates {
         LLMInboxSuggestionCandidates(
-            tasks: tasks.filter(isTaskEligibleAsParent)
+            tasks: tasks.filter { isTaskEligibleAsParent($0) && pastOccurrenceTaskIDs.contains($0.id) == false }
                 .map { task in
                     LLMTaskCandidate(
                         id: task.id,

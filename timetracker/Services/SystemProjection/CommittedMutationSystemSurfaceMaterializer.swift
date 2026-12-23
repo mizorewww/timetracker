@@ -79,7 +79,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         now: Date = Date(),
         calendar: Calendar = .current
     ) throws -> CommittedMutationSystemProjectionMaterialization {
-        let catalog = try TrackableTaskCatalog(context: modelContext)
+        let catalog = try TrackableTaskCatalog(context: modelContext, now: now)
         let segments = try activitySegments(now: now, calendar: calendar)
         let sessionIDs = Array(Set(segments.map(\.sessionID)))
         let sessions = try modelContext
@@ -97,14 +97,20 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let activityByTaskID = taskActivityByTaskID(
             segments: readableSegments
         )
-        let availableTasks = catalog.trackableTasks
+        let activeSegments = readableSegments
+            .filter { $0.endedAt == nil }
+        let activeTaskIDs = Set(activeSegments.map(\.taskID))
+        let quickStartTaskIDs = quickStartTaskIDs(
+            preferences: preferences
+        )
+        let hiddenTaskIDs = catalog.pastOccurrenceTaskIDs
+            .subtracting(activeTaskIDs)
+            .subtracting(quickStartTaskIDs)
+        let availableTasks = catalog.trackableTasks.filter { hiddenTaskIDs.contains($0.id) == false }
         let rankedTasks = TaskUsageRankingService.rankedTasks(
             availableTasks: availableTasks,
             activityByTaskID: activityByTaskID
         )
-        let activeSegments = readableSegments
-            .filter { $0.endedAt == nil }
-        let activeTaskIDs = Set(activeSegments.map(\.taskID))
         let recentTasks = TaskUsageRankingService.frequentRecentTasks(
             availableTasks: availableTasks,
             rankedTasks: rankedTasks,
@@ -125,9 +131,6 @@ actor CommittedMutationSystemSurfaceMaterializer {
             todayGrossSeconds: totals.gross,
             todayWallSeconds: totals.wall,
             generatedAt: now
-        )
-        let quickStartTaskIDs = quickStartTaskIDs(
-            preferences: preferences
         )
         let watchSnapshot = watchSnapshot(
             availableTasks: availableTasks,

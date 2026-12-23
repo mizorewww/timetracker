@@ -257,7 +257,7 @@ struct TaskNodeEntityQuery: EntityStringQuery {
         guard query.isEmpty == false else {
             return try await suggestedEntities()
         }
-        return try fetchTaskEntities().filter {
+        return try fetchTaskEntities(suggestedOnly: true).filter {
             $0.title.localizedStandardContains(query) ||
                 $0.path.localizedStandardContains(query)
         }
@@ -265,15 +265,16 @@ struct TaskNodeEntityQuery: EntityStringQuery {
 
     @MainActor
     func suggestedEntities() async throws -> [TaskNodeAppEntity] {
-        try Array(fetchTaskEntities().prefix(12))
+        try Array(fetchTaskEntities(suggestedOnly: true).prefix(12))
     }
 
     @MainActor
-    private func fetchTaskEntities() throws -> [TaskNodeAppEntity] {
+    private func fetchTaskEntities(suggestedOnly: Bool = false) throws -> [TaskNodeAppEntity] {
         let catalog = try TrackableTaskCatalog(
             context: SystemActionContextProvider.makeContext()
         )
-        return catalog.trackableTasks.map { task in
+        let hiddenTaskIDs = suggestedOnly ? catalog.pastOccurrenceTaskIDs : []
+        return catalog.trackableTasks.filter { hiddenTaskIDs.contains($0.id) == false }.map { task in
             TaskNodeAppEntity(
                 id: task.id.uuidString,
                 title: task.title,

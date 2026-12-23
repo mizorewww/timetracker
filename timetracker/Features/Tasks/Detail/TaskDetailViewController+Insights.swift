@@ -135,7 +135,9 @@ extension TaskDetailViewController {
                 info: .forecast,
                 presenter: self
             ),
-            footer: rollup.reason,
+            footer: store.task(for: taskID).map(store.isForecastOnTodaysTask) == true
+                ? AppStrings.localized("forecast.reason.dailyTask")
+                : rollup.reason,
             rows: rows
         )
     }

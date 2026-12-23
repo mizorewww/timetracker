@@ -137,9 +137,10 @@ final class PomodoroViewController: ListViewController {
     }
 
     private var focusTask: TaskNode? {
-        let tasks = store.trackableTasks
-        return [chosenTaskID, store.selectedTaskID].lazy
-            .compactMap { id in tasks.first { $0.id == id } }.first ?? tasks.first
+        let chosen = chosenTaskID.flatMap(store.task(for:))
+        if let chosen, store.isTaskAvailableForTracking(chosen) { return chosen }
+        let tasks = store.suggestedTasks
+        return tasks.first { $0.id == store.selectedTaskID } ?? tasks.first ?? store.trackableTasks.first
     }
 
     private func setup() -> ListSection {

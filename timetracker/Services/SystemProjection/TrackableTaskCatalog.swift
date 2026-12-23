@@ -10,8 +10,10 @@ nonisolated struct TrackableTaskCatalog {
     let tree: TaskTreeIndexes
     /// Visible, directly trackable tasks in hierarchy order.
     let trackableTasks: [TaskNode]
+    /// Trackable, but only offered when running or pinned.
+    let pastOccurrenceTaskIDs: Set<UUID>
 
-    init(context: ModelContext) throws {
+    init(context: ModelContext, now: Date = Date()) throws {
         canonicalTaskRows = try context
             .fetch(FetchDescriptor<TaskNode>())
             .deduplicatedByID()
@@ -36,6 +38,7 @@ nonisolated struct TrackableTaskCatalog {
             .subtracting(recurrence.incompleteTaskIDs)
         tree = TaskTreeService.indexes(tasks: tasks)
         trackableTasks = tasks.filter { trackableTaskIDs.contains($0.id) }
+        pastOccurrenceTaskIDs = TaskTrackingAvailabilityService.pastOccurrenceTaskIDs(recurrence.occurrences, now: now)
     }
 
     /// Segments whose task row and owning session have arrived, in

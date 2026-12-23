@@ -159,8 +159,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                 title: AppStrings.localized("settings.countdown.add"),
                 symbol: "calendar.badge.plus"
             ) { [weak self] in
-                guard let self else { return }
-                perform(title) { try self.store.addCountdownEvent() }
+                self?.addEvent()
             },
         ])
         return [introduction] + events.map(section(for:)) + [add]
@@ -216,6 +215,14 @@ final class GeneralSettingsViewController: SettingsPageViewController {
             self?.confirmDeletion(of: event)
         })
         return ListSection(id: id, header: event.title, rows: rows)
+    }
+
+    private func addEvent() {
+        let known = Set(store.countdownEvents.map(\.id))
+        perform(AppStrings.localized("settings.countdown")) { try store.addCountdownEvent() }
+        guard let added = store.countdownEvents.first(where: { known.contains($0.id) == false }) else { return }
+        updatePropertiesIfNeeded()
+        scrollToRow("\(added.id.uuidString).date")
     }
 
     private func commitTitle(of event: CountdownEvent) {

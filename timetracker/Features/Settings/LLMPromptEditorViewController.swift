@@ -16,6 +16,7 @@ final class LLMPromptEditorViewController: EditorViewController {
     private var draft: String
     private var isPreviewing = false
     private var expanded: Set<Reference> = []
+    private var chevrons: [Reference: UIImageView] = [:]
 
     init(
         context: SceneContext,
@@ -168,17 +169,34 @@ final class LLMPromptEditorViewController: EditorViewController {
             title: AppStrings.localized("settings.llm.prompt.\(reference.rawValue)"),
             identifier: "\(kind.settingsAccessibilityID).\(reference.rawValue)"
         ) { [weak self] in
-            self?.expanded.formSymmetricDifference([reference])
-            self?.reload()
+            self?.toggle(reference)
         }
+        row.accessories = [
+            .customView(configuration: .init(customView: chevron(for: reference), placement: .trailing())),
+        ]
+        return isExpanded ? [row, content("\(reference.rawValue).content")] : [row]
+    }
+
+    /// Kept across updates, so that it turns instead of being replaced.
+    private func chevron(for reference: Reference) -> UIImageView {
+        if let chevron = chevrons[reference] { return chevron }
         let chevron = UIImageView(image: UIImage(
-            systemName: isExpanded ? "chevron.down" : "chevron.forward",
+            systemName: "chevron.forward",
             withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
         ))
         chevron.tintColor = .tertiaryLabel
-        row.accessories = [.customView(configuration: .init(customView: chevron, placement: .trailing()))]
-        row.content = isExpanded
-        return isExpanded ? [row, content("\(reference.rawValue).content")] : [row]
+        chevrons[reference] = chevron
+        return chevron
+    }
+
+    private func toggle(_ reference: Reference) {
+        expanded.formSymmetricDifference([reference])
+        let chevron = chevron(for: reference)
+        let quarterTurn: CGFloat = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? -.pi / 2 : .pi / 2
+        Motion.animate(chevron) { [self] in
+            chevron.transform = expanded.contains(reference) ? CGAffineTransform(rotationAngle: quarterTurn) : .identity
+        }
+        reload()
     }
 
     private func allowedVisualsRow(id: String) -> ListRow {

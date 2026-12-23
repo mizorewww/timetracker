@@ -20,7 +20,7 @@ final class FocusPlansViewController: SettingsPageViewController {
                 title: AppStrings.localized("pomodoro.addPlan"),
                 symbol: "plus.circle.fill"
             ) { [weak self] in
-                self?.updatePlans { $0.append(.newPlan) }
+                self?.addPlan()
             },
         ])
         return (plans.isEmpty ? [empty] : plans.map(section(for:))) + [add]
@@ -51,9 +51,9 @@ final class FocusPlansViewController: SettingsPageViewController {
                 self?.chooseSymbol(for: plan)
             }
             .icon(plan.iconName, UIColor(hex: plan.colorHex) ?? .systemPink),
-            minutesRow("pomodoro.focus", plan, \.focusMinutes).icon("brain.head.profile", .systemIndigo),
-            minutesRow("pomodoro.shortBreak", plan, \.shortBreakMinutes).icon("cup.and.saucer", .systemMint),
-            minutesRow("pomodoro.longBreak", plan, \.longBreakMinutes).icon("moon.zzz", .systemOrange),
+            minutesRow("focusMinutes", "pomodoro.focus", plan, \.focusMinutes).icon("brain.head.profile", .systemIndigo),
+            minutesRow("shortBreakMinutes", "pomodoro.shortBreak", plan, \.shortBreakMinutes).icon("cup.and.saucer", .systemMint),
+            minutesRow("longBreakMinutes", "pomodoro.longBreak", plan, \.longBreakMinutes).icon("moon.zzz", .systemOrange),
             .stepper(
                 id: "\(id).rounds",
                 title: AppStrings.localized("pomodoro.rounds"),
@@ -76,12 +76,13 @@ final class FocusPlansViewController: SettingsPageViewController {
     }
 
     private func minutesRow(
+        _ id: String,
         _ titleKey: String,
         _ plan: PomodoroPlan,
         _ minutes: WritableKeyPath<PomodoroPlan, Int>
     ) -> ListRow {
         .picker(
-            id: "\(plan.id.uuidString).\(titleKey)",
+            id: "\(plan.id.uuidString).\(id)",
             title: AppStrings.localized(titleKey),
             options: PomodoroPlan.minuteOptions.map {
                 ($0, String(format: AppStrings.localized("common.minutes"), $0))
@@ -90,6 +91,13 @@ final class FocusPlansViewController: SettingsPageViewController {
         ) { [weak self] value in
             self?.update(plan.id) { $0[keyPath: minutes] = value }
         }
+    }
+
+    private func addPlan() {
+        let plan = PomodoroPlan.newPlan
+        updatePlans { $0.append(plan) }
+        updatePropertiesIfNeeded()
+        scrollToRow("\(plan.id.uuidString).focusMinutes")
     }
 
     private func chooseSymbol(for plan: PomodoroPlan) {

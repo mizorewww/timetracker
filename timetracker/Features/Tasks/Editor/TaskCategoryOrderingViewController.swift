@@ -1,24 +1,30 @@
 import UIKit
 
 /// Drags the task categories into a new order.
-final class TaskCategoryOrderingViewController: ListViewController {
+final class TaskCategoryOrderingViewController: EditorViewController {
     private let context: SceneContext
     private var categories: [TaskCategory]
+    private let initialOrder: [UUID]
 
     init(context: SceneContext) {
         self.context = context
         categories = context.store.taskCategories
+        initialOrder = categories.map(\.id)
         super.init()
         title = AppStrings.localized("taskCategory.sort")
         navigationItem.largeTitleDisplayMode = .never
-        let cancel = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
-            self?.dismiss(animated: true)
-        })
-        cancel.accessibilityIdentifier = "taskCategory.sort.cancel"
-        navigationItem.leftBarButtonItem = cancel
-        let done = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.save() })
-        done.accessibilityIdentifier = "taskCategory.sort.done"
-        navigationItem.rightBarButtonItem = done
+    }
+
+    override var identifierPrefix: String? {
+        "taskCategory.sort"
+    }
+
+    override var hasUnsavedChanges: Bool {
+        categories.map(\.id) != initialOrder
+    }
+
+    override var canSave: Bool {
+        hasUnsavedChanges
     }
 
     override func viewDidLoad() {
@@ -52,7 +58,7 @@ final class TaskCategoryOrderingViewController: ListViewController {
         return [section]
     }
 
-    private func save() {
+    override func save() {
         let ids = categories.map(\.id)
         let saved: Void? = context.feedbackRouter.perform {
             try context.store.reorderTaskCategories(orderedCategoryIDs: ids)

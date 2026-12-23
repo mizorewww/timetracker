@@ -50,6 +50,24 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
         navigationController?.isModalInPresentation = hasUnsavedChanges
     }
 
+    // MARK: - Return
+
+    /// Without priority, so a text view still gets its new line.
+    override var keyCommands: [UIKeyCommand]? {
+        (super.keyCommands ?? []) + [UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(saveWithReturn))]
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(saveWithReturn) { return canSave && presentedViewController == nil }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    @objc private func saveWithReturn() {
+        save()
+    }
+
+    // MARK: - Closing
+
     private func cancel() {
         dismissEditor(hasUnsavedChanges: hasUnsavedChanges)
     }

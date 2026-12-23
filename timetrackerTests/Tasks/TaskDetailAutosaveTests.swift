@@ -185,6 +185,32 @@ struct TaskDetailAutosaveTests {
         #expect(page.session.draft.checklistItems.first?.iconName == "book")
     }
 
+    @Test
+    func completingAnItemWhoseTitleIsEditedKeepsAChangeFromElsewhere() async throws {
+        let (page, store, container, items) = try makePageWithChecklist(["First", "Second"])
+        let window = try show(page)
+        defer { window.isHidden = true }
+        #expect(await eventually { page.viewIfLoaded?.window != nil })
+        let rowID = try #require(
+            page.session.draft.checklistItems.first { $0.existingID == items[0] }
+        ).id.uuidString
+        page.beginEditing(row: rowID)
+        #expect(page.isEditingText)
+
+        let other = ModelContext(container)
+        let second = try #require(other.fetch(FetchDescriptor<ChecklistItem>()).first { $0.id == items[1] })
+        second.title = "Renamed elsewhere"
+        second.markMutated(at: Date(), deviceID: "other")
+        try other.save()
+        try store.refresh()
+        page.cell(forRow: rowID)?.firstDescendant(CompletionButton.self)?.sendActions(for: .primaryActionTriggered)
+
+        #expect(page.saveNow())
+        let saved = try ModelContext(container).fetch(FetchDescriptor<ChecklistItem>())
+        #expect(saved.first { $0.id == items[0] }?.isCompleted == true)
+        #expect(saved.first { $0.id == items[1] }?.title == "Renamed elsewhere")
+    }
+
     /// The page holds a change back while a field is in use, and the caret
     /// moving on to the changed item must not end that.
     @Test(arguments: [false, true])

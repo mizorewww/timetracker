@@ -346,7 +346,12 @@ final class TaskForm {
             placeholder: AppStrings.localized("editor.checklist.itemPlaceholder"),
             identifierPrefix: "task.editor.checklist",
             onRename: { [session] title in session.updateChecklistItem(id: id) { $0.title = title } },
-            onToggle: { [session] in session.toggleChecklistItem(id: id) },
+            onToggle: { [self] in
+                // The title was just left. What changed elsewhere meanwhile comes
+                // first, or this would be an edit of an outdated task.
+                page.updatePropertiesIfNeeded()
+                session.toggleChecklistItem(id: id)
+            },
             onType: { [session] text in session.updateChecklistItem(id: id) { $0.title = text } },
             onReturn: { [self] in addChecklistItem(after: id) },
             onEndEditing: { [self] in

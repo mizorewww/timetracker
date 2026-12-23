@@ -16,11 +16,9 @@ extension TimeTrackerStore {
 
         if presentationRouter.canPresent == false {
             switch action {
-            // Settings decides for itself: a native Settings window opens
-            // over a sheet, a Settings sheet waits for it.
-            case .startTimer, .stopTimer, .openSettings:
+            case .startTimer, .stopTimer:
                 break
-            case .open, .startTimerPicker, .newTask, .openTask:
+            case .open, .openSettings, .startTimerPicker, .newTask, .openTask:
                 return .deferred
             }
         }

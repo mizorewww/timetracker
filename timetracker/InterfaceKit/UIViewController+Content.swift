@@ -1,0 +1,26 @@
+import UIKit
+
+extension UIViewController {
+    /// Makes `content` the only child, filling this controller's view.
+    func setContent(_ content: UIViewController) {
+        for child in children {
+            child.willMove(toParent: nil)
+            child.view.removeFromSuperview()
+            child.removeFromParent()
+        }
+        addChild(content)
+        content.view.frame = view.bounds
+        content.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(content.view)
+        content.didMove(toParent: self)
+    }
+
+    /// The controller a new alert or sheet has to be presented from.
+    var topmostPresented: UIViewController {
+        var top = self
+        while let presented = top.presentedViewController, presented.isBeingDismissed == false {
+            top = presented
+        }
+        return top
+    }
+}

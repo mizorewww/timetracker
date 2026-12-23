@@ -1,27 +1,64 @@
 import SwiftUI
+import UIKit
 
-private struct AppPresentationHostModifier: ViewModifier {
-    let store: TimeTrackerStore
-    let router: AppPresentationRouter
-    let feedbackRouter: AppSceneFeedbackRouter
-
-    func body(content: Content) -> some View {
-        @Bindable var bindableRouter = router
-        content.sheet(item: $bindableRouter.sheet) { presentation in
-            AppPresentationSheet(
-                store: store,
-                router: router,
-                feedbackRouter: feedbackRouter,
-                presentation: presentation
-            )
-            .environment(router)
-            .environment(feedbackRouter)
-            .appSceneFeedbackHost(router: feedbackRouter)
+/// Builds the controller for each presentation the router can hold.
+enum SheetFactory {
+    static func sheet(for presentation: AppPresentation, context: SceneContext) -> any RoutedSheet {
+        switch presentation.content {
+        case .settings:
+            hostedSheet(for: presentation, context: context, childRouter: AppPresentationRouter(
+                feedbackRouter: context.feedbackRouter
+            ))
+        default:
+            hostedSheet(for: presentation, context: context, childRouter: nil)
         }
+    }
+
+    /// `childRouter` is what the content presents its own sheets with; Settings
+    /// opens editors on top of itself.
+    private static func hostedSheet(
+        for presentation: AppPresentation,
+        context: SceneContext,
+        childRouter: AppPresentationRouter?
+    ) -> any RoutedSheet {
+        let content = HostedSheetContent(
+            store: context.store,
+            router: context.presentationRouter,
+            feedbackRouter: context.feedbackRouter,
+            presentation: presentation
+        )
+        let sheet = HostedSheetController(rootView: AnyView(content
+                .environment(childRouter ?? context.presentationRouter)
+                .environment(context.feedbackRouter)))
+        if let childRouter {
+            sheet.nestedPresenter = ScenePresenter(
+                context: SceneContext(
+                    store: context.store,
+                    presentationRouter: childRouter,
+                    feedbackRouter: context.feedbackRouter
+                ),
+                host: sheet,
+                showsFeedback: false
+            )
+            sheet.nestedPresenter?.start()
+        }
+        return sheet
     }
 }
 
-private struct AppPresentationSheet: View {
+/// A sheet still written in SwiftUI.
+private final class HostedSheetController: UIHostingController<AnyView>, RoutedSheet {
+    var onDismissed: (() -> Void)?
+    var nestedPresenter: ScenePresenter?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed { onDismissed?() }
+    }
+}
+
+/// The contents of sheets still written in SwiftUI.
+private struct HostedSheetContent: View {
     let store: TimeTrackerStore
     let router: AppPresentationRouter
     let feedbackRouter: AppSceneFeedbackRouter
@@ -95,12 +132,16 @@ private struct AppPresentationSheet: View {
                 }
             )
         case .settings:
-            AppSettingsSheet(
-                store: store,
-                parentRouter: router,
-                feedbackRouter: feedbackRouter,
-                presentationID: presentation.id
-            )
+            NavigationStack {
+                SettingsView(store: store)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(AppStrings.done) {
+                                router.dismiss(presentationID: presentation.id)
+                            }
+                        }
+                    }
+            }
         case let .llmConfiguration(draft):
             LLMConfigurationEditor(
                 endpoint: draft.endpoint,
@@ -147,62 +188,5 @@ private struct AppPresentationSheet: View {
                 }
             )
         }
-    }
-}
-
-private struct AppSettingsSheet: View {
-    let store: TimeTrackerStore
-    let parentRouter: AppPresentationRouter
-    let feedbackRouter: AppSceneFeedbackRouter
-    let presentationID: UUID
-    @State private var childRouter: AppPresentationRouter
-
-    init(
-        store: TimeTrackerStore,
-        parentRouter: AppPresentationRouter,
-        feedbackRouter: AppSceneFeedbackRouter,
-        presentationID: UUID
-    ) {
-        self.store = store
-        self.parentRouter = parentRouter
-        self.feedbackRouter = feedbackRouter
-        self.presentationID = presentationID
-        _childRouter = State(
-            initialValue: AppPresentationRouter(feedbackRouter: feedbackRouter)
-        )
-    }
-
-    var body: some View {
-        NavigationStack {
-            SettingsView(store: store)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(AppStrings.done) {
-                            parentRouter.dismiss(presentationID: presentationID)
-                        }
-                    }
-                }
-        }
-        .environment(childRouter)
-        .environment(feedbackRouter)
-        .appPresentationHost(
-            store: store,
-            router: childRouter,
-            feedbackRouter: feedbackRouter
-        )
-    }
-}
-
-extension View {
-    func appPresentationHost(
-        store: TimeTrackerStore,
-        router: AppPresentationRouter,
-        feedbackRouter: AppSceneFeedbackRouter
-    ) -> some View {
-        modifier(AppPresentationHostModifier(
-            store: store,
-            router: router,
-            feedbackRouter: feedbackRouter
-        ))
     }
 }

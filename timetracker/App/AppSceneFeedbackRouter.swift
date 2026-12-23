@@ -21,28 +21,7 @@ struct AppSceneFeedback: Identifiable, Equatable {
 @Observable
 final class AppSceneFeedbackRouter {
     private(set) var current: AppSceneFeedback?
-    /// Hosts in presentation order: the scene root first, then each sheet
-    /// over it. Only the topmost can show an alert the user sees; an alert
-    /// attached under an open sheet stays hidden behind it. A host appears
-    /// once per view it is attached to, so swapping a `Group`'s child keeps
-    /// it registered whichever of appear and disappear runs first.
-    private var hostIDs: [UUID] = []
     @ObservationIgnored private var pending: [AppSceneFeedback] = []
-
-    func registerHost(_ id: UUID) {
-        hostIDs.append(id)
-    }
-
-    func unregisterHost(_ id: UUID) {
-        guard let index = hostIDs.lastIndex(of: id) else { return }
-        hostIDs.remove(at: index)
-    }
-
-    /// The feedback the host shows: the current one while it is the topmost
-    /// host, else nil.
-    func feedback(forHost hostID: UUID) -> AppSceneFeedback? {
-        hostIDs.last == hostID ? current : nil
-    }
 
     func present(_ feedback: AppSceneFeedback) {
         guard current == nil else {

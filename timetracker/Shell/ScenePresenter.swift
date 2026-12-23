@@ -1,0 +1,101 @@
+import UIKit
+
+/// A sheet the router can track: it reports when it leaves the screen, however
+/// it was dismissed.
+protocol RoutedSheet: UIViewController {
+    var onDismissed: (() -> Void)? { get set }
+}
+
+/// The navigation controller every UIKit sheet is wrapped in.
+final class SheetNavigationController: UINavigationController, RoutedSheet {
+    var onDismissed: (() -> Void)?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed { onDismissed?() }
+    }
+}
+
+/// Turns a router's sheet and the scene's feedback into presented controllers.
+final class ScenePresenter {
+    private let context: SceneContext
+    private weak var host: UIViewController?
+    private let showsFeedback: Bool
+    private var observation: Task<Void, Never>?
+    private var shown: (id: UUID, controller: UIViewController)?
+    private weak var alert: UIAlertController?
+    private var isTransitioning = false
+
+    /// Only the scene's root presenter shows feedback; it always presents over
+    /// the topmost sheet, including one a nested presenter opened.
+    init(context: SceneContext, host: UIViewController, showsFeedback: Bool) {
+        self.context = context
+        self.host = host
+        self.showsFeedback = showsFeedback
+    }
+
+    deinit {
+        observation?.cancel()
+    }
+
+    func start() {
+        guard observation == nil else { return }
+        let router = context.presentationRouter
+        let feedback = context.feedbackRouter
+        observation = Task { [weak self] in
+            for await _ in Observations({ (router.sheet?.id, feedback.current?.id) }) {
+                self?.synchronize()
+            }
+        }
+    }
+
+    func stop() {
+        observation?.cancel()
+        observation = nil
+    }
+
+    private func synchronize() {
+        guard isTransitioning == false, let host else { return }
+        let wanted = context.presentationRouter.sheet
+        if let shown, shown.id != wanted?.id {
+            self.shown = nil
+            guard shown.controller.presentingViewController != nil else { return synchronize() }
+            transition { shown.controller.presentingViewController?.dismiss(animated: true, completion: $0) }
+        } else if let wanted, shown == nil {
+            let sheet = SheetFactory.sheet(for: wanted, context: context)
+            sheet.onDismissed = { [weak self] in self?.sheetDidDisappear(wanted.id) }
+            shown = (wanted.id, sheet)
+            transition { host.present(sheet, animated: true, completion: $0) }
+        } else {
+            presentFeedbackIfNeeded(from: host)
+        }
+    }
+
+    private func transition(_ body: (@escaping () -> Void) -> Void) {
+        isTransitioning = true
+        body { [weak self] in
+            self?.isTransitioning = false
+            self?.synchronize()
+        }
+    }
+
+    private func sheetDidDisappear(_ id: UUID) {
+        if shown?.id == id { shown = nil }
+        context.presentationRouter.dismiss(presentationID: id)
+        // An alert over that sheet went with it; show it again if unanswered.
+        synchronize()
+    }
+
+    private func presentFeedbackIfNeeded(from host: UIViewController) {
+        guard showsFeedback, let feedback = context.feedbackRouter.current,
+              alert?.presentingViewController == nil
+        else { return }
+        let alert = UIAlertController(title: feedback.title, message: feedback.message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: AppStrings.localized("common.ok"), style: .cancel) { [weak self] _ in
+            self?.alert = nil
+            self?.context.feedbackRouter.dismiss(feedbackID: feedback.id)
+        })
+        self.alert = alert
+        host.topmostPresented.present(alert, animated: true)
+    }
+}

@@ -148,6 +148,7 @@ final class DetailRowView: UIView {
             }
         }
         titleLabel.text = detail.title
+        leading.alignment = detail.lines.isEmpty && detail.progress == nil ? .center : .top
         texts.arrangedSubviews.forEach { $0.removeFromSuperview() }
         texts.addArrangedSubview(titleLabel)
         for line in detail.lines { texts.addArrangedSubview(Self.label(for: line)) }

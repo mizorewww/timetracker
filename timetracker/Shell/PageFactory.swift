@@ -29,7 +29,7 @@ enum PageFactory {
                 shell: shell
             )
         case .pomodoro:
-            host(NavigationStack { PomodoroView(store: store) }, context: context, shell: shell)
+            navigation(PomodoroViewController(context: context), shell: shell)
         case .analytics:
             navigation(AnalyticsViewController(context: context), shell: shell)
         }

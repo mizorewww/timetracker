@@ -130,7 +130,10 @@ nonisolated extension SwiftDataTaskRepository {
             throw TaskRepositoryError.categoryUnavailable
         }
         let now = Date()
+        // Only rows that count. Deleting a row that lost to another category
+        // would make it the newest and take the task out of that one.
         let assignments = try categoryAssignments()
+            .logicalWinnersByTaskID().values
             .filter { $0.categoryID == categoryID && $0.deletedAt == nil }
         // The winners carry the newest stamps, so dominating them keeps a
         // device whose clock runs ahead from resurrecting the category.

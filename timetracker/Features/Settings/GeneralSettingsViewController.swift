@@ -228,7 +228,10 @@ final class GeneralSettingsViewController: SettingsPageViewController {
     override func saveDrafts() {
         // The field keeps what was typed, a space at the end included.
         for event in store.countdownEvents {
-            guard let text = titleDrafts[event.id]?.text, let title = try? UserText.name(text, of: .countdownEvent),
+            // Only an edited one: another device may have changed the others
+            // while this page was covered.
+            guard let draft = titleDrafts[event.id], draft.isDirty,
+                  let title = try? UserText.name(draft.text, of: .countdownEvent),
                   title != event.title else { continue }
             perform(AppStrings.localized("settings.countdown")) {
                 try store.updateCountdownEvent(event, title: title)

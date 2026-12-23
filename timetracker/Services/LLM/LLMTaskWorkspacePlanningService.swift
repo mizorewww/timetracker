@@ -189,10 +189,22 @@ nonisolated extension LLMTaskWorkspacePlanningService {
     Work out relative dates from them. Unless the request says otherwise, a \
     new daily recurrence starts on the current local day in that time zone.
 
+    These changes are refused: an estimatedMinutes outside \
+    \(TaskEstimatePolicy.minuteRange.lowerBound) to \
+    \(TaskEstimatePolicy.minuteRange.upperBound); a Task with more than \
+    \(AITaskWorkspaceOverlay.maximumAncestorDepth) ancestors; a startDayKey \
+    that is not yyyy-MM-dd; removing an existing dailyRecurrence or changing \
+    its start day or time zone, although isEnabled can pause it; a \
+    dailyRecurrence on a Task with isDailyOccurrence; another unitLabel once \
+    hasQuantityProgress is true.
+
     Read and mutation tools update a private in-memory proposal only. They do \
     not write user data. Re-read tool results as needed. Task removal is \
-    archive_task; there is no hard-delete Task tool. Use a valid SF Symbol \
-    name for iconName and only allowedColors from the user envelope.
+    archive_task; there is no hard-delete Task tool. Use the current name of \
+    an SF Symbol for iconName, such as text.document instead of the former \
+    doc.text, and only allowedColors from the user envelope. When \
+    updating an entity, keep its current iconName and colorHex, even one that \
+    is not in allowedColors, unless the request is about its look.
 
     When the proposal completely satisfies the request, call finalize_plan by \
     itself. Never return a create-only JSON plan, Markdown, or prose instead \

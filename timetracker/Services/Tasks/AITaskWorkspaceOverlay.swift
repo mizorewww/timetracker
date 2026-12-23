@@ -13,8 +13,9 @@ nonisolated enum AITaskWorkspaceOverlayError: Error, Equatable, Sendable {
     case hierarchyCycle
     case depthExceeded
     case invalidEstimate(Int)
-    /// The icon or color is outside the catalog offered to the model.
-    case invalidVisual
+    case unknownIcon(String)
+    /// The color is not one of those offered to the model.
+    case unknownColor(String)
 }
 
 nonisolated enum AITaskWorkspaceOperation: Equatable, Sendable {
@@ -297,10 +298,11 @@ private nonisolated extension AITaskWorkspaceOverlay {
         icon: (new: String, current: String?),
         color: (new: String, current: String?)
     ) throws {
-        guard icon.new == icon.current || SymbolCatalog.symbolNameSet.contains(icon.new),
-              color.new == color.current || TaskColorPalette.hexValues.contains(color.new)
-        else {
-            throw AITaskWorkspaceOverlayError.invalidVisual
+        guard icon.new == icon.current || SymbolCatalog.symbolNameSet.contains(icon.new) else {
+            throw AITaskWorkspaceOverlayError.unknownIcon(icon.new)
+        }
+        guard color.new == color.current || TaskColorPalette.hexValues.contains(color.new) else {
+            throw AITaskWorkspaceOverlayError.unknownColor(color.new)
         }
     }
 

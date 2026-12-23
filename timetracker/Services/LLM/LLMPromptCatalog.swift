@@ -136,7 +136,7 @@ nonisolated enum LLMPromptKind: String, CaseIterable, Identifiable, Sendable {
             First call `create_task` with the exact existing parent ID:
 
             ```json
-            {"title":"Draft report","parentID":"33333333-3333-3333-3333-333333333333","categoryID":null,"notes":"","estimatedMinutes":120,"dueAt":null,"iconName":"doc.text","colorHex":"1677FF","quantityGoal":null,"dailyRecurrence":null}
+            {"title":"Draft report","parentID":"33333333-3333-3333-3333-333333333333","categoryID":null,"notes":"","estimatedMinutes":120,"dueAt":null,"iconName":"text.document","colorHex":"1677FF","quantityGoal":null,"dailyRecurrence":null}
             ```
 
             Suppose that tool call returns Task UUID \

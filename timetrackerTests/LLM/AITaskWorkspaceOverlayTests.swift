@@ -89,7 +89,7 @@ struct AITaskWorkspaceOverlayTests {
         #expect(try overlay.updateTask(id: before.id, chosen).colorHex == "ABCDEF")
 
         chosen.colorHex = "FEDCBA"
-        #expect(throws: AITaskWorkspaceOverlayError.invalidVisual) {
+        #expect(throws: AITaskWorkspaceOverlayError.unknownColor("FEDCBA")) {
             try overlay.updateTask(id: before.id, chosen)
         }
     }

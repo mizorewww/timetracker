@@ -8,30 +8,6 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct StoreScopedChecklistCommandCoordinatorTests {
-    @Test
-    func staleSceneCannotResurrectADeletedChecklistItem() throws {
-        let context = try makeTestContext()
-        let task = try makeTask(in: context, title: "Checklist owner")
-        let store = makeTestStore()
-        try store.configureIfNeeded(context: context)
-        try store.addChecklistItem(taskID: task.id, title: "Delete elsewhere")
-        let staleItem = try #require(store.checklistItems(for: task.id).first)
-
-        try StoreMutationSession.testHarness(context.container).withFreshMutationContext {
-            try ChecklistDraftService().save(drafts: [], taskID: task.id, context: $0, deviceID: "sibling")
-        }
-
-        let error = #expect(throws: (any Error).self) {
-            try store.toggleChecklistItem(staleItem)
-        }
-        #expect(error?.localizedDescription == AppStrings.localized("checklist.error.unavailable"))
-        #expect(store.checklistItems(for: task.id).isEmpty)
-        let persisted = try ModelContext(context.container)
-            .fetch(FetchDescriptor<ChecklistItem>())
-        #expect(persisted.count == 1)
-        #expect(persisted.first?.deletedAt != nil)
-    }
-
     /// Saving a default in its place would outrank the icon once it syncs.
     @Test
     func savingATaskLeavesAnUnsyncedIconAlone() throws {
@@ -54,96 +30,13 @@ struct StoreScopedChecklistCommandCoordinatorTests {
     }
 
     @Test
-    func siblingTaskTombstonePreventsQuickAddFromCreatingOrphans() throws {
-        let context = try makeTestContext()
-        let task = try makeTask(in: context, title: "Delete before add")
-        let store = makeTestStore()
-        try store.configureIfNeeded(context: context)
-
-        let siblingContext = ModelContext(context.container)
-        let siblingTask = try #require(
-            try siblingContext.fetch(FetchDescriptor<TaskNode>())
-                .first { $0.id == task.id }
-        )
-        let tombstonedAt = siblingTask.updatedAt.addingTimeInterval(1)
-        siblingTask.deletedAt = tombstonedAt
-        siblingTask.updatedAt = tombstonedAt
-        siblingTask.deviceID = "sibling"
-        siblingTask.clientMutationID = UUID()
-        try siblingContext.save()
-
-        let error = #expect(throws: (any Error).self) {
-            try store.addChecklistItem(taskID: task.id, title: "Must not orphan")
-        }
-        #expect(error?.localizedDescription == AppStrings.localized("systemAction.error.taskNotFound"))
-        let freshContext = ModelContext(context.container)
-        #expect(try freshContext.fetch(FetchDescriptor<ChecklistItem>()).isEmpty)
-        #expect(try freshContext.fetch(FetchDescriptor<ChecklistItemVisual>()).isEmpty)
-    }
-
-    @Test
-    func consecutiveSceneAddsUseFreshCanonicalOrdering() throws {
-        let context = try makeTestContext()
-        let task = try makeTask(in: context, title: "Ordered")
-        let firstScene = coordinator(container: context.container, deviceID: "first")
-        let secondScene = coordinator(container: context.container, deviceID: "second")
-
-        _ = try firstScene.add(taskID: task.id, title: "First")
-        _ = try secondScene.add(taskID: task.id, title: "Second")
-
-        let items = try visibleItems(in: context.container)
-            .sorted { $0.sortOrder < $1.sortOrder }
-        #expect(items.map(\.title) == ["First", "Second"])
-        #expect(Set(items.map(\.sortOrder)).count == 2)
-        #expect(items[1].sortOrder > items[0].sortOrder)
-    }
-
-    @Test
-    func mutationOutcomeUsesTheCanonicalParentChain() throws {
-        let context = try makeTestContext()
-        let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
-        let oldParent = try repository.createTask(
-            title: "Old parent",
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
-        )
-        let newParent = try repository.createTask(
-            title: "New parent",
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
-        )
-        let child = try repository.createTask(
-            title: "Child",
-            parentID: oldParent.id,
-            colorHex: nil,
-            iconName: nil
-        )
-        let store = makeTestStore()
-        try store.configureIfNeeded(context: context)
-        var draft = try store.editorDraft(for: #require(store.task(for: child.id)))
-        draft.parentID = newParent.id
-        _ = try StoreScopedTaskLifecycleCommandCoordinator(
-            session: .testHarness(context.container),
-            deviceID: "sibling"
-        ).save(draft: draft, sanitizedTitle: draft.title)
-
-        let outcome = try coordinator(
-            container: context.container,
-            deviceID: "checklist"
-        ).add(taskID: child.id, title: "Fresh hierarchy")
-
-        #expect(outcome.affectedAncestorIDs == [newParent.id])
-        #expect(outcome.affectedAncestorIDs.contains(oldParent.id) == false)
-    }
-
-    @Test
     func staleVisualSuggestionCannotOverwriteAManualVisualFromAnotherScene() throws {
         let context = try makeTestContext()
         let task = try makeTask(in: context, title: "Visual owner")
         let writer = coordinator(container: context.container, deviceID: "writer")
-        _ = try writer.add(taskID: task.id, title: "Prepare deck")
+        ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
+            .insert(.init(title: "Prepare deck", sortOrder: 0), taskID: task.id)
+        try context.save()
 
         let item = try #require(try visibleItems(in: context.container).first)
         let visual = try #require(
@@ -197,7 +90,9 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         let context = try makeTestContext()
         let task = try makeTask(in: context, title: "Visual owner")
         let writer = coordinator(container: context.container, deviceID: "writer")
-        _ = try writer.add(taskID: task.id, title: "Prepare deck")
+        ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
+            .insert(.init(title: "Prepare deck", sortOrder: 0), taskID: task.id)
+        try context.save()
 
         let item = try #require(try visibleItems(in: context.container).first)
         let visual = try #require(

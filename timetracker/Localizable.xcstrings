@@ -5636,29 +5636,6 @@
         }
       }
     },
-    "checklist.error.unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This checklist item is no longer available."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此清单项已不可用。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此清單項目已無法使用。"
-          }
-        }
-      }
-    },
     "checklist.progressFormat": {
       "extractionState": "manual",
       "localizations": {

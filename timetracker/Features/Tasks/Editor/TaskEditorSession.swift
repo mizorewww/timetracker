@@ -33,7 +33,8 @@ final class TaskEditorSession {
     /// Whether the draft can be saved once editing ends, which takes new
     /// checklist items without a title away.
     var isPersistenceValidAfterEditing: Bool {
-        isValid(checklistItems: draft.checklistItems.filter { $0.existingID != nil || $0.isBlank == false })
+        let savedIDs = Set(sessionBaseline.checklistItems.map(\.id))
+        return isValid(checklistItems: draft.checklistItems.filter { savedIDs.contains($0.id) || $0.isBlank == false })
     }
 
     private func isValid(checklistItems: [ChecklistEditorDraft]) -> Bool {
@@ -109,78 +110,28 @@ final class TaskEditorSession {
         acceptLatestDraft(for: taskID)
     }
 
-    private func mergeChecklistVisualChanges(
-        from latestDraft: TaskEditorDraft
-    ) -> Bool {
-        let latestByExistingID = latestDraft.checklistItems.reduce(
-            into: [UUID: ChecklistEditorDraft]()
-        ) { result, item in
-            guard let existingID = item.existingID else { return }
-            result[existingID] = item
-        }
-        let baselineByExistingID = sessionBaseline.checklistItems.reduce(
-            into: [UUID: ChecklistEditorDraft]()
-        ) { result, item in
-            guard let existingID = item.existingID else { return }
-            result[existingID] = item
-        }
-        guard latestByExistingID.count == latestDraft.checklistItems.count,
-              baselineByExistingID.count ==
-              sessionBaseline.checklistItems.count,
-              Set(latestByExistingID.keys) ==
-              Set(baselineByExistingID.keys),
-              draft.checklistItems.allSatisfy({
-                  // One typed just now has nothing to merge yet.
-                  guard let existingID = $0.existingID else { return true }
-                  return latestByExistingID[existingID] != nil &&
-                      baselineByExistingID[existingID] != nil
-              })
-        else {
-            return false
-        }
+    private func mergeChecklistVisualChanges(from latestDraft: TaskEditorDraft) -> Bool {
+        let latest = Dictionary(uniqueKeysWithValues: latestDraft.checklistItems.map { ($0.id, $0) })
+        let old = Dictionary(uniqueKeysWithValues: sessionBaseline.checklistItems.map { ($0.id, $0) })
+        guard Set(latest.keys) == Set(old.keys) else { return false }
 
-        var rebasedDraft = draft
-        for index in rebasedDraft.checklistItems.indices {
-            let visibleItem = rebasedDraft.checklistItems[index]
-            guard let existingID = visibleItem.existingID else { continue }
-            guard let oldItem = baselineByExistingID[existingID],
-                  let latestItem = latestByExistingID[existingID]
-            else {
-                return false
-            }
-            let userEditedVisual =
-                visibleItem.iconName != oldItem.iconName ||
-                visibleItem.colorHex != oldItem.colorHex
-            if userEditedVisual == false {
-                rebasedDraft.checklistItems[index].iconName =
-                    latestItem.iconName
-                rebasedDraft.checklistItems[index].colorHex =
-                    latestItem.colorHex
-            }
+        for index in draft.checklistItems.indices {
+            let item = draft.checklistItems[index]
+            // One added just now has nothing to merge, and a symbol chosen here stays.
+            guard let latestItem = latest[item.id], let oldItem = old[item.id],
+                  item.iconName == oldItem.iconName, item.colorHex == oldItem.colorHex
+            else { continue }
+            draft.checklistItems[index].iconName = latestItem.iconName
+            draft.checklistItems[index].colorHex = latestItem.colorHex
         }
-        rebasedDraft.baseline = latestDraft.baseline
-
-        var rebasedSessionBaseline = sessionBaseline
-        for index in rebasedSessionBaseline.checklistItems.indices {
-            guard let existingID =
-                rebasedSessionBaseline.checklistItems[index].existingID,
-                let latestItem = latestByExistingID[existingID]
-            else {
-                return false
-            }
-            rebasedSessionBaseline.checklistItems[index].iconName =
-                latestItem.iconName
-            rebasedSessionBaseline.checklistItems[index].colorHex =
-                latestItem.colorHex
+        for index in sessionBaseline.checklistItems.indices {
+            guard let latestItem = latest[sessionBaseline.checklistItems[index].id] else { continue }
+            sessionBaseline.checklistItems[index].iconName = latestItem.iconName
+            sessionBaseline.checklistItems[index].colorHex = latestItem.colorHex
         }
-        rebasedSessionBaseline.baseline = latestDraft.baseline
-
-        draft = rebasedDraft
-        sessionBaseline = rebasedSessionBaseline
-        parentCandidates = Self.parentCandidates(
-            for: rebasedDraft,
-            store: store
-        )
+        draft.baseline = latestDraft.baseline
+        sessionBaseline.baseline = latestDraft.baseline
+        parentCandidates = Self.parentCandidates(for: draft, store: store)
         pendingReloadDraft = nil
         return true
     }
@@ -230,15 +181,6 @@ final class TaskEditorSession {
     var preCompletionChecklistIndices: [UUID: Int] = [:]
 
     func replace(with latestDraft: TaskEditorDraft) {
-        // An item added on this page keeps the ID its row and its buttons use.
-        let rowIDs = draft.checklistItems.reduce(into: [UUID: UUID]()) { result, item in
-            if let existingID = item.existingID { result[existingID] = item.id }
-        }
-        var latestDraft = latestDraft
-        for index in latestDraft.checklistItems.indices {
-            let id = latestDraft.checklistItems[index].id
-            latestDraft.checklistItems[index].id = rowIDs[id] ?? id
-        }
         draft = latestDraft
         sessionBaseline = latestDraft
         parentCandidates = Self.parentCandidates(for: latestDraft, store: store)
@@ -246,12 +188,9 @@ final class TaskEditorSession {
         preCompletionChecklistIndices.removeAll()
     }
 
-    func finishAutosaveRebase(
-        visibleDraft: TaskEditorDraft,
-        savedBaseline: TaskEditorDraft
-    ) {
+    func finishAutosaveRebase(savedBaseline: TaskEditorDraft) {
         sessionBaseline = savedBaseline
-        parentCandidates = Self.parentCandidates(for: visibleDraft, store: store)
+        parentCandidates = Self.parentCandidates(for: draft, store: store)
         pendingReloadDraft = nil
     }
 

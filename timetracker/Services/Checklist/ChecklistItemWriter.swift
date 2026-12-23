@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// Writes a checklist item together with its icon, inside a store transaction.
-/// The task editor, quick commands and AI plans all save items through here.
+/// The task editor, the inbox and AI plans all save items through here.
 nonisolated struct ChecklistItemWriter {
     struct Values {
         var title: String
@@ -43,7 +43,6 @@ nonisolated struct ChecklistItemWriter {
         {
             if changesCompletion {
                 item.completedAt = values.isCompleted ? now : nil
-                item.sortOrderBeforeCompletion = values.isCompleted ? values.sortOrder : nil
             }
             item.title = values.title
             item.isCompleted = values.isCompleted

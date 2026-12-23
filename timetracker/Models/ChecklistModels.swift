@@ -10,6 +10,7 @@ final class ChecklistItem {
     var sortOrder: Double = 0
     /// Position before the item was last marked complete, so uncompleting
     /// can restore its original place instead of appending to the group.
+    /// Unused: the order alone says where an item belongs.
     var sortOrderBeforeCompletion: Double?
     var completedAt: Date?
     var createdAt: Date = Date()

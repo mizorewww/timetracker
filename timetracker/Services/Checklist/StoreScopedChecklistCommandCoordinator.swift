@@ -3,15 +3,9 @@ import SwiftData
 
 enum StoreScopedChecklistMutationError: LocalizedError, Equatable {
     case taskUnavailable
-    case itemUnavailable
 
     var errorDescription: String? {
-        switch self {
-        case .taskUnavailable:
-            AppStrings.localized("systemAction.error.taskNotFound")
-        case .itemUnavailable:
-            AppStrings.localized("checklist.error.unavailable")
-        }
+        AppStrings.localized("systemAction.error.taskNotFound")
     }
 }
 
@@ -32,9 +26,8 @@ struct ChecklistMutationOutcome: Equatable {
     }
 }
 
-/// Serializes quick checklist commands with task-editor replacement and task
-/// lifecycle writes. Every command resolves its task, item, ordering, and
-/// hierarchy only after the shared store lock is held.
+/// Applies suggested checklist icons one at a time with the task editor's
+/// writes. The task and item are read again once the store lock is held.
 @MainActor
 struct StoreScopedChecklistCommandCoordinator {
     let session: StoreMutationSession
@@ -49,52 +42,6 @@ struct StoreScopedChecklistCommandCoordinator {
         self.session = session
         self.deviceID = deviceID
         self.nowProvider = nowProvider
-    }
-
-    func add(taskID: UUID, title: String) throws -> ChecklistMutationOutcome {
-        let title = try UserText.name(title, of: .checklistItem(1))
-        return try withCanonicalTask(taskID: taskID) { context, _ in
-            let existingItems = try visibleItems(taskID: taskID, context: context)
-            let item = ChecklistItemWriter(context: context, deviceID: deviceID, now: nowProvider()).insert(
-                .init(title: title, sortOrder: SortOrderPolicy.after(existingItems.map(\.sortOrder).max())),
-                taskID: taskID
-            )
-            return (item.id, true)
-        }
-    }
-
-    func setCompletion(
-        taskID: UUID,
-        itemID: UUID,
-        isCompleted: Bool
-    ) throws -> ChecklistMutationOutcome {
-        try withCanonicalTask(taskID: taskID) { context, _ in
-            let items = try visibleItems(taskID: taskID, context: context)
-            guard let item = items.first(where: { $0.id == itemID }) else {
-                throw StoreScopedChecklistMutationError.itemUnavailable
-            }
-            guard item.isCompleted != isCompleted else {
-                return (item.id, false)
-            }
-            let now = nowProvider()
-            if isCompleted {
-                item.sortOrderBeforeCompletion = item.sortOrder
-            }
-            if let restoredOrder = isCompleted ? nil : item.sortOrderBeforeCompletion {
-                item.sortOrder = restoredOrder
-                item.sortOrderBeforeCompletion = nil
-            } else if let lastSiblingSortOrder = items.lazy
-                .filter({ $0.id != item.id })
-                .map(\.sortOrder)
-                .max()
-            {
-                item.sortOrder = SortOrderPolicy.after(lastSiblingSortOrder)
-            }
-            item.isCompleted = isCompleted
-            item.completedAt = isCompleted ? now : nil
-            item.markMutated(at: now, deviceID: deviceID)
-            return (item.id, true)
-        }
     }
 
     /// Resolves the task and its parent chain by ID after the lock is held.

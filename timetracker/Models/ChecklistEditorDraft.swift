@@ -1,8 +1,8 @@
 import Foundation
 
 nonisolated struct ChecklistEditorDraft: Identifiable, Equatable, Sendable {
-    var id: UUID
-    var existingID: UUID?
+    /// The stored item's ID, also for one that is not stored yet.
+    let id: UUID
     var title: String
     var isCompleted: Bool
     var iconName: String
@@ -15,23 +15,6 @@ nonisolated struct ChecklistEditorDraft: Identifiable, Equatable, Sendable {
         colorHex: String = "1677FF"
     ) {
         id = UUID()
-        existingID = nil
-        self.title = title
-        self.isCompleted = isCompleted
-        self.iconName = iconName
-        self.colorHex = colorHex
-    }
-
-    nonisolated init(
-        id: UUID,
-        existingID: UUID?,
-        title: String,
-        isCompleted: Bool,
-        iconName: String,
-        colorHex: String
-    ) {
-        self.id = id
-        self.existingID = existingID
         self.title = title
         self.isCompleted = isCompleted
         self.iconName = iconName
@@ -43,7 +26,6 @@ nonisolated struct ChecklistEditorDraft: Identifiable, Equatable, Sendable {
         visual: ChecklistItemVisual? = nil
     ) {
         id = item.id
-        existingID = item.id
         title = item.title
         isCompleted = item.isCompleted
         iconName = visual?.iconName ?? "checkmark.circle"

@@ -231,18 +231,15 @@ struct TaskDetailAutosaveTests {
         let window = try show(page)
         defer { window.isHidden = true }
         #expect(await eventually { page.viewIfLoaded?.window != nil })
-        func row(_ item: ChecklistItem) throws -> String {
-            try #require(page.session.draft.checklistItems.first { $0.existingID == item.id }).id.uuidString
-        }
 
-        try page.beginEditing(row: row(first))
+        page.beginEditing(row: first.id.uuidString)
         #expect(page.isEditingText)
         second.title = "Renamed elsewhere"
         second.markMutated(at: Date(), deviceID: "other")
         try context.save()
         try store.refresh()
-        try page.beginEditing(row: row(second))
-        let field = try #require(page.cell(forRow: row(second))?.firstDescendant(FormTextView.self))
+        page.beginEditing(row: second.id.uuidString)
+        let field = try #require(page.cell(forRow: second.id.uuidString)?.firstDescendant(FormTextView.self))
         #expect(field.isFirstResponder)
         page.reload()
         page.updatePropertiesIfNeeded()

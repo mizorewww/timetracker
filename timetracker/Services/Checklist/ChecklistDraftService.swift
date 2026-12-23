@@ -5,7 +5,7 @@ nonisolated enum ChecklistDraftPersistencePolicy {
     static func prepare(_ drafts: [ChecklistEditorDraft]) throws -> [PreparedChecklistDraft] {
         try drafts.enumerated().map { index, draft in
             try PreparedChecklistDraft(
-                existingID: draft.existingID,
+                id: draft.id,
                 title: UserText.name(draft.title, of: .checklistItem(index + 1)),
                 isCompleted: draft.isCompleted,
                 iconName: ChecklistVisualSanitizer.sanitizedIcon(draft.iconName),
@@ -16,7 +16,7 @@ nonisolated enum ChecklistDraftPersistencePolicy {
 }
 
 nonisolated struct PreparedChecklistDraft {
-    let existingID: UUID?
+    let id: UUID
     let title: String
     let isCompleted: Bool
     let iconName: String
@@ -50,14 +50,14 @@ nonisolated struct ChecklistDraftService {
                 colorHex: draft.colorHex,
                 sortOrder: SortOrderPolicy.position(index)
             )
-            if let item = draft.existingID.flatMap({ items[$0] }) {
+            if let item = items[draft.id] {
                 writer.update(item, visual: visuals[item.id], to: values)
             } else {
-                writer.insert(values, taskID: taskID)
+                writer.insert(values, id: draft.id, taskID: taskID)
             }
         }
 
-        let keptIDs = Set(preparedDrafts.compactMap(\.existingID))
+        let keptIDs = Set(preparedDrafts.map(\.id))
         for item in items.values where item.deletedAt == nil && keptIDs.contains(item.id) == false {
             writer.delete(item, visual: visuals[item.id])
         }

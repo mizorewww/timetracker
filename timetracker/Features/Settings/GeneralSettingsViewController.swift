@@ -225,6 +225,10 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         scrollToRow("\(added.id.uuidString).date")
     }
 
+    override func saveDrafts() {
+        for event in store.countdownEvents { commitTitle(of: event) }
+    }
+
     private func commitTitle(of event: CountdownEvent) {
         titleDrafts[event.id]?.commit { title in
             context.feedbackRouter.perform(title: AppStrings.localized("settings.countdown")) {

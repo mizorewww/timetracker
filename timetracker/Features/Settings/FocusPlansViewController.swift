@@ -26,6 +26,10 @@ final class FocusPlansViewController: SettingsPageViewController {
         return (plans.isEmpty ? [empty] : plans.map(section(for:))) + [add]
     }
 
+    override func saveDrafts() {
+        for (planID, name) in nameDrafts { update(planID) { $0.name = name } }
+    }
+
     private func section(for plan: PomodoroPlan) -> ListSection {
         let id = plan.id.uuidString
         return ListSection(id: id, header: plan.displayName, rows: [

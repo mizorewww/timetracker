@@ -92,7 +92,13 @@ class SettingsPageViewController: ListViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.accessibilityIdentifier = "settings.view"
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(saveDrafts), name: UIApplication.willResignActiveNotification, object: nil
+        )
     }
+
+    /// Saves names still being typed. The app may not come back to end them.
+    @objc func saveDrafts() {}
 
     /// Runs a command. A control whose change was refused goes back to the
     /// stored value.

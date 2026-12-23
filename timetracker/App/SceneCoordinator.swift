@@ -30,6 +30,14 @@ final class SceneCoordinator {
         rootViewController = RootViewController(context: context)
         presenter = ScenePresenter(context: context, host: rootViewController, showsFeedback: true)
         recurrenceScheduler = TaskRecurrenceScheduler(store: context.store)
+        // Quitting on the Mac need not deactivate the scene first.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(saveBeforeTermination), name: UIApplication.willTerminateNotification, object: nil
+        )
+    }
+
+    @objc private func saveBeforeTermination() {
+        context.presentationRouter.saveOpenTaskDetail()
     }
 
     func start() {

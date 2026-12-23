@@ -219,7 +219,7 @@ final class TasksViewController: SearchableListViewController {
             actionTitle: AppStrings.localized("taskCategory.delete")
         ) { [context] in
             guard let category = context.store.taskCategory(for: categoryID) else { return }
-            context.feedbackRouter.perform { try context.store.deleteTaskCategory(category) }
+            context.feedbackRouter.perform { try context.store.deleteTaskCategory(baseline: .init(category: category)) }
         }
     }
 }

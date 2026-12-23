@@ -13,7 +13,7 @@ final class TaskCategoryEditorViewController: EditorViewController {
         initialDraft = draft
         self.draft = draft
         super.init()
-        title = AppStrings.localized(draft.categoryID == nil ? "taskCategory.new" : "taskCategory.edit")
+        title = AppStrings.localized(draft.baseline == nil ? "taskCategory.new" : "taskCategory.edit")
         navigationItem.largeTitleDisplayMode = .never
     }
 
@@ -27,7 +27,7 @@ final class TaskCategoryEditorViewController: EditorViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        guard draft.categoryID == nil, hasFocusedTitle == false else { return }
+        guard draft.baseline == nil, hasFocusedTitle == false else { return }
         hasFocusedTitle = true
         titleField?.becomeFirstResponder()
     }

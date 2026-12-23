@@ -42,11 +42,9 @@ nonisolated extension SwiftDataTaskRepository {
         return winner?.deletedAt == nil ? winner?.categoryID : nil
     }
 
-    @discardableResult
-    func reorderCategories(
-        orderedCategoryIDs: [UUID],
-        now: Date
-    ) throws -> Bool {
+    /// Refuses an order of other categories than there are: one was added or
+    /// deleted elsewhere.
+    func reorderCategories(orderedCategoryIDs: [UUID]) throws -> Bool {
         let categories = try categories()
         let categoryByID = Dictionary(
             uniqueKeysWithValues: categories.map { ($0.id, $0) }
@@ -54,14 +52,14 @@ nonisolated extension SwiftDataTaskRepository {
         guard orderedCategoryIDs.count == categories.count,
               Set(orderedCategoryIDs) == Set(categoryByID.keys)
         else {
-            throw TaskRepositoryError.categoryUnavailable
+            throw StoreScopedTaskCategoryMutationError.categoryChanged
         }
         guard categories.map(\.id) != orderedCategoryIDs else {
             return false
         }
 
         let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
+            preferred: Date(),
             observed: categories.map(\.updatedAt)
         )
         // Keep the whole order mutation on one LWW revision. If two devices
@@ -69,13 +67,11 @@ nonisolated extension SwiftDataTaskRepository {
         // prevents the winning order from being selected independently by row.
         let batchMutationID = UUID()
         for (index, categoryID) in orderedCategoryIDs.enumerated() {
-            guard let category = categoryByID[categoryID] else {
-                throw TaskRepositoryError.categoryUnavailable
-            }
-            category.sortOrder = SortOrderPolicy.position(index)
-            category.updatedAt = mutationDate
-            category.deviceID = deviceID
-            category.clientMutationID = batchMutationID
+            let category = categoryByID[categoryID]
+            category?.sortOrder = SortOrderPolicy.position(index)
+            category?.updatedAt = mutationDate
+            category?.deviceID = deviceID
+            category?.clientMutationID = batchMutationID
         }
         return true
     }

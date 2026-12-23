@@ -20264,29 +20264,6 @@
         }
       }
     },
-    "taskCategory.nameRequired": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Category name is required."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请填写分类名称。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請填寫分類名稱。"
-          }
-        }
-      }
-    },
     "taskCategory.new": {
       "extractionState": "manual",
       "localizations": {

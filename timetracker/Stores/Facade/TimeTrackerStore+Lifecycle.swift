@@ -14,7 +14,6 @@ extension TimeTrackerStore {
         case notConfigured
         case taskSelectionRequired
         case invalidTimeRange
-        case taskCategoryNameRequired
         case taskTrackingUnavailable
         case llmConfigurationIncomplete
 
@@ -26,8 +25,6 @@ extension TimeTrackerStore {
                 Self.localized("task.selectRequired")
             case .invalidTimeRange:
                 Self.localized("time.endAfterStart")
-            case .taskCategoryNameRequired:
-                Self.localized("taskCategory.nameRequired")
             case .taskTrackingUnavailable:
                 Self.localized("task.archived.trackingUnavailable")
             case .llmConfigurationIncomplete:

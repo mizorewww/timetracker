@@ -300,13 +300,11 @@ struct TaskLifecycleAndCategoryCommandTests {
         let categories = StoreScopedTaskCategoryCommandCoordinator(session: .testHarness(context.container))
         var draft = TaskCategoryEditorDraft()
         draft.title = "Career"
-        let categoryID = try categories.save(draft: draft).categoryID
-        try repository.setCategoryAssignment(categoryID: categoryID, forRootTaskID: root.id)
+        _ = try categories.save(draft: draft)
+        let category = try #require(try repository.categories().first)
+        try repository.setCategoryAssignment(categoryID: category.id, forRootTaskID: root.id)
         try context.save()
 
-        let category = try #require(
-            try ModelContext(context.container).fetch(FetchDescriptor<TaskCategory>()).first
-        )
         _ = try categories.delete(baseline: TaskCategoryMutationBaseline(category: category))
 
         let fresh = ModelContext(context.container)
@@ -321,9 +319,11 @@ struct TaskLifecycleAndCategoryCommandTests {
         let categories = StoreScopedTaskCategoryCommandCoordinator(session: .testHarness(context.container))
         var draft = TaskCategoryEditorDraft()
         draft.title = "A"
-        let first = try categories.save(draft: draft).categoryID
+        _ = try categories.save(draft: draft)
         draft.title = "B"
-        let second = try categories.save(draft: draft).categoryID
+        _ = try categories.save(draft: draft)
+        let repository = SwiftDataTaskRepository(context: context, deviceID: "test")
+        let (first, second) = try (repository.categories()[0].id, repository.categories()[1].id)
 
         _ = try categories.reorder(orderedCategoryIDs: [second, first])
         #expect(throws: StoreScopedTaskCategoryMutationError.categoryChanged) {

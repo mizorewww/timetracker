@@ -13,7 +13,6 @@ struct TaskCategoryMutationBaseline: Equatable, Sendable {
 struct TaskCategoryEditorDraft: Identifiable, Equatable {
     let id = UUID()
     let baseline: TaskCategoryMutationBaseline?
-    var categoryID: UUID?
     var title: String
     var colorHex: String
     var iconName: String
@@ -21,7 +20,6 @@ struct TaskCategoryEditorDraft: Identifiable, Equatable {
 
     init() {
         baseline = nil
-        categoryID = nil
         title = ""
         colorHex = "1677FF"
         iconName = "square.grid.2x2"
@@ -30,7 +28,6 @@ struct TaskCategoryEditorDraft: Identifiable, Equatable {
 
     init(category: TaskCategory) {
         baseline = TaskCategoryMutationBaseline(category: category)
-        categoryID = category.id
         title = category.title
         colorHex = category.colorHex ?? "1677FF"
         iconName = category.iconName ?? "square.grid.2x2"

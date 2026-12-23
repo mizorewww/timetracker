@@ -1,153 +1,72 @@
 import Foundation
 import SwiftData
 
-enum StoreScopedTaskCategoryMutationError: LocalizedError, Equatable {
-    case categoryUnavailable
+enum StoreScopedTaskCategoryMutationError: LocalizedError {
     case categoryChanged
 
     var errorDescription: String? {
-        switch self {
-        case .categoryUnavailable:
-            AppStrings.localized("taskCategory.error.unavailable")
-        case .categoryChanged:
-            AppStrings.localized("taskCategory.error.changed")
-        }
+        AppStrings.localized("taskCategory.error.changed")
     }
 }
 
-struct TaskCategoryMutationOutcome: Equatable {
-    let categoryID: UUID
-    let didMutate: Bool
-
-    var events: Set<StoreDomainEvent> {
-        guard didMutate else { return [] }
-        return [.tasksChanged]
-    }
-}
-
-/// Coordinates category metadata and assignment deletion with task drafts in
-/// the shared store mutation domain. Category identity is resolved only after
-/// the lock is held; scene-owned SwiftData objects never cross this boundary.
+/// The category commands. Each reads the category again once it holds the
+/// store lock, and returns whether anything changed.
 @MainActor
 struct StoreScopedTaskCategoryCommandCoordinator {
     let session: StoreMutationSession
-    let deviceID: String
-    let nowProvider: () -> Date
 
-    init(
-        session: StoreMutationSession,
-        deviceID: String = DeviceIdentity.current,
-        nowProvider: @escaping () -> Date = Date.init
-    ) {
-        self.session = session
-        self.deviceID = deviceID
-        self.nowProvider = nowProvider
+    func reorder(orderedCategoryIDs: [UUID]) throws -> Bool {
+        try withRepository { try $0.reorderCategories(orderedCategoryIDs: orderedCategoryIDs) }
     }
 
-    /// Rejects an ordering whose category set no longer matches the store
-    /// (a category was added or deleted elsewhere); concurrent writers are
-    /// already serialized by the store lock.
-    func reorder(
-        orderedCategoryIDs: [UUID]
-    ) throws -> TaskCategoryOrderMutationOutcome {
-        try withFreshRepository { repository in
-            let didMutate: Bool
-            do {
-                didMutate = try repository.reorderCategories(
-                    orderedCategoryIDs: orderedCategoryIDs,
-                    now: nowProvider()
-                )
-            } catch TaskRepositoryError.categoryUnavailable {
-                throw StoreScopedTaskCategoryMutationError.categoryChanged
-            }
-            return TaskCategoryOrderMutationOutcome(
-                affectedCategoryIDs: Set(orderedCategoryIDs),
-                didMutate: didMutate
-            )
-        }
-    }
-
-    func save(draft: TaskCategoryEditorDraft) throws -> TaskCategoryMutationOutcome {
-        try withFreshRepository { repository in
-            if let categoryID = draft.categoryID {
-                guard let baseline = draft.baseline,
-                      baseline.categoryID == categoryID
-                else {
-                    throw StoreScopedTaskCategoryMutationError.categoryChanged
-                }
-                let category = try requireCategory(
-                    baseline: baseline,
-                    repository: repository
-                )
-                let title = try UserText.name(draft.title, of: .category)
-                let didMutate = category.title != title ||
-                    category.colorHex != draft.colorHex ||
-                    category.iconName != draft.iconName ||
-                    category.includesInForecast != draft.includesInForecast
-                guard didMutate else {
-                    return TaskCategoryMutationOutcome(
-                        categoryID: categoryID,
-                        didMutate: false
-                    )
-                }
-                try repository.updateCategory(
-                    categoryID: categoryID,
-                    title: title,
+    func save(draft: TaskCategoryEditorDraft) throws -> Bool {
+        try withRepository { repository in
+            guard let baseline = draft.baseline else {
+                try repository.createCategory(
+                    title: draft.title,
                     colorHex: draft.colorHex,
                     iconName: draft.iconName,
                     includesInForecast: draft.includesInForecast
                 )
-                return TaskCategoryMutationOutcome(
-                    categoryID: categoryID,
-                    didMutate: true
-                )
+                return true
             }
-
-            guard draft.baseline == nil else {
-                throw StoreScopedTaskCategoryMutationError.categoryChanged
+            let category = try unchangedCategory(baseline, in: repository)
+            guard try category.title != UserText.name(draft.title, of: .category) ||
+                category.colorHex != draft.colorHex ||
+                category.iconName != draft.iconName ||
+                category.includesInForecast != draft.includesInForecast
+            else {
+                return false
             }
-            let category = try repository.createCategory(
+            try repository.updateCategory(
+                categoryID: category.id,
                 title: draft.title,
                 colorHex: draft.colorHex,
                 iconName: draft.iconName,
                 includesInForecast: draft.includesInForecast
             )
-            return TaskCategoryMutationOutcome(
-                categoryID: category.id,
-                didMutate: true
-            )
+            return true
         }
     }
 
-    func delete(
-        baseline: TaskCategoryMutationBaseline
-    ) throws -> TaskCategoryMutationOutcome {
-        try withFreshRepository { repository in
-            _ = try requireCategory(baseline: baseline, repository: repository)
-            try repository.softDeleteCategory(categoryID: baseline.categoryID)
-            return TaskCategoryMutationOutcome(
-                categoryID: baseline.categoryID,
-                didMutate: true
-            )
+    func delete(baseline: TaskCategoryMutationBaseline) throws -> Bool {
+        try withRepository { repository in
+            try repository.softDeleteCategory(categoryID: unchangedCategory(baseline, in: repository).id)
+            return true
         }
     }
 
-    private func withFreshRepository<Result>(
-        _ operation: (SwiftDataTaskRepository) throws -> Result
-    ) throws -> Result {
-        try session.withFreshMutationContext { context in
-            try operation(
-                SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            )
+    private func withRepository(_ operation: (SwiftDataTaskRepository) throws -> Bool) throws -> Bool {
+        try session.withFreshMutationContext {
+            try operation(SwiftDataTaskRepository(context: $0, deviceID: DeviceIdentity.current))
         }
     }
 
-    private func requireCategory(
-        baseline: TaskCategoryMutationBaseline,
-        repository: SwiftDataTaskRepository
+    private func unchangedCategory(
+        _ baseline: TaskCategoryMutationBaseline, in repository: SwiftDataTaskRepository
     ) throws -> TaskCategory {
         guard let category = try repository.category(id: baseline.categoryID) else {
-            throw StoreScopedTaskCategoryMutationError.categoryUnavailable
+            throw TaskRepositoryError.categoryUnavailable
         }
         guard category.clientMutationID == baseline.clientMutationID else {
             throw StoreScopedTaskCategoryMutationError.categoryChanged

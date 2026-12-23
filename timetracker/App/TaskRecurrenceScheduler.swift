@@ -1,7 +1,7 @@
 import Foundation
 
-/// Creates today's instances of daily tasks at each rule's day boundary, and
-/// again when rules, tasks or the system clock change.
+/// Creates today's instances of daily tasks at each rule's day boundary and when
+/// the system clock changes. Changed rules and tasks only move the boundary.
 final class TaskRecurrenceScheduler {
     private struct Inputs: Equatable {
         let isWritable: Bool

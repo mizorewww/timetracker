@@ -81,6 +81,8 @@ extension TimeTrackerStore {
             finish: { outcome in
                 if outcome.didMutate {
                     finishStoreScopedMutation(events: outcome.events)
+                    // A daily task missed today's while it was archived.
+                    materializeCurrentDailyTaskRecurrences()
                 } else {
                     try refresh(plan: StoreRefreshPlan(scopes: [.tasks]))
                 }

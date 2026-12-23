@@ -85,6 +85,28 @@ struct TaskRecurrenceWorkEligibilityTests {
         #expect(try repository.directWorkTask(id: fixture.generatedTaskID)?.id == fixture.generatedTaskID)
     }
 
+    @Test
+    func restoringADailyTaskCreatesTodaysTask() throws {
+        let context = try makeTestContext()
+        let template = TaskNode(title: "Daily", parentID: nil, deviceID: "seed")
+        template.archivedAt = Date() - 86400
+        context.insert(template)
+        context.insert(TaskRecurrenceRule(
+            templateTaskID: template.id,
+            startDayKey: "2026-01-01",
+            timeZoneIdentifier: TimeZone.current.identifier,
+            deviceID: "seed"
+        ))
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        #expect(store.tasks.contains { $0.parentID == template.id } == false)
+
+        try store.unarchiveTask(taskID: template.id)
+
+        #expect(store.tasks.filter { $0.parentID == template.id }.count == 1)
+    }
+
     /// The rule may sync after the tasks it made.
     @Test
     func aTemplateWithoutItsRuleStaysBlockedWhenAnotherTaskChanges() throws {

@@ -126,8 +126,9 @@ final class TaskDetailViewController: ListViewController {
 
     func commitField() {
         let knownMessage = autosave.unsavedChangesMessage
-        // Below a symbol picker the page does not follow the store by itself.
-        synchronizeSession()
+        // Below a symbol picker the page does not follow the store by itself. In
+        // sight it does, but not while the caret moves from one field to the next.
+        if view.window == nil { synchronizeSession() }
         autosave.flush(session: session, isEnabled: store.isTaskDetailRouteValid(taskID))
         // It may also never be seen again.
         if view.window == nil, let message = autosave.unsavedChangesMessage, message != knownMessage {

@@ -144,6 +144,47 @@ struct TaskDetailAutosaveTests {
         #expect((feedback.current == nil) == onlyAnIconChanged)
     }
 
+    /// The page holds a change back while a field is in use, and the caret
+    /// moving on to the changed item must not end that.
+    @Test(arguments: [false, true])
+    func movingTheCaretToAnItemRenamedElsewhereKeepsTheNewTitle(types: Bool) async throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Original", parentID: nil, deviceID: "seed")
+        context.insert(task)
+        let writer = ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
+        let first = writer.insert(.init(title: "First", sortOrder: 0), taskID: task.id)
+        let second = writer.insert(.init(title: "Second", sortOrder: 1), taskID: task.id)
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        let page = try makePage(for: task.id, store: store, feedback: AppSceneFeedbackRouter())
+        let window = try show(page)
+        defer { window.isHidden = true }
+        #expect(await eventually { page.viewIfLoaded?.window != nil })
+        func row(_ item: ChecklistItem) throws -> String {
+            try #require(page.session.draft.checklistItems.first { $0.existingID == item.id }).id.uuidString
+        }
+
+        try page.beginEditing(row: row(first))
+        #expect(page.isEditingText)
+        second.title = "Renamed elsewhere"
+        second.markMutated(at: Date(), deviceID: "other")
+        try context.save()
+        try store.refresh()
+        try page.beginEditing(row: row(second))
+        let field = try #require(page.cell(forRow: row(second))?.firstDescendant(FormTextView.self))
+        #expect(field.isFirstResponder)
+        page.reload()
+        page.updatePropertiesIfNeeded()
+        if types { field.insertText("!") }
+        page.view.endEditing(true)
+        page.saveNow()
+
+        let itemID = second.id
+        let saved = try ModelContext(context.container).fetch(FetchDescriptor<ChecklistItem>()).first { $0.id == itemID }
+        #expect(saved?.title == "Renamed elsewhere")
+    }
+
     @Test
     func editNeverOverwritesAChangeMadeElsewhere() throws {
         let fixture = try Fixture()

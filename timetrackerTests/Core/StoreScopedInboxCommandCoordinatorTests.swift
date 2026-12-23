@@ -3,6 +3,7 @@ import SwiftData
 import Synchronization
 import Testing
 @testable import timetracker
+import UIKit
 
 @Suite(.serialized)
 @MainActor
@@ -224,6 +225,35 @@ struct StoreScopedInboxCommandCoordinatorTests {
         let row = try #require(try ModelContext(context.container).fetch(FetchDescriptor<InboxItem>()).first)
         #expect(row.isCompleted)
         #expect(row.updatedAt > future)
+    }
+
+    /// A caret in the title is not an edit.
+    @Test
+    func leavingAnUntouchedTitleKeepsARenameFromElsewhere() throws {
+        var renames: [String] = []
+        let id = UUID()
+        func content(_ title: String) -> ChecklistRowView.Content {
+            ChecklistRowView.Content(
+                id: id, title: title, isCompleted: false, placeholder: "", identifierPrefix: "test",
+                onRename: { renames.append($0) }, onToggle: {}
+            )
+        }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let row = ChecklistRowView()
+        window.rootViewController?.view.addSubview(row)
+        row.configure(content("Before"))
+        row.beginEditing()
+        #expect(row.firstDescendant(FormTextView.self)?.isFirstResponder == true)
+
+        row.configure(content("Renamed elsewhere"))
+        window.endEditing(true)
+
+        #expect(renames.isEmpty)
+        #expect(row.firstDescendant(FormTextView.self)?.text == "Renamed elsewhere")
     }
 
     /// Each request is paid for.

@@ -62,6 +62,8 @@ final class ChecklistRowView: UIStackView {
     /// Extra controls after the title.
     let trailing = UIStackView()
     private var content: Content?
+    /// What the field showed before anything was typed.
+    private var shownTitle: String?
 
     init() {
         super.init(frame: .zero)
@@ -109,17 +111,19 @@ final class ChecklistRowView: UIStackView {
     /// Saves a title still being typed without ending the editing.
     func saveTypedTitle() {
         guard titleView.isFirstResponder, let content, let title = typedTitle else { return }
+        shownTitle = title
         content.onRename(title)
     }
 
-    /// The trimmed title, unless it is empty or unchanged.
+    /// The trimmed title, unless it is empty, unchanged or was never edited.
     private var typedTitle: String? {
         let title = titleView.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return title.isEmpty || title == content?.title ? nil : title
+        return title.isEmpty || title == content?.title || title == shownTitle ? nil : title
     }
 
     private func showTitle() {
         guard let content else { return }
+        shownTitle = content.title
         titleView.replaceText(content.title, isStruckThrough: content.isCompleted)
     }
 

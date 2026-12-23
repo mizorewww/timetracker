@@ -91,6 +91,7 @@ final class ChecklistRowView: UIStackView {
 
     func configure(_ content: Content) {
         let isSameItem = self.content?.id == content.id
+        let changesState = isSameItem && self.content?.isCompleted != content.isCompleted
         self.content = content
         completionButton.configure(
             isCompleted: content.isCompleted, colorHex: content.colorHex, animated: isSameItem && window != nil
@@ -103,7 +104,7 @@ final class ChecklistRowView: UIStackView {
         titleView.returnKeyType = content.onReturn == nil ? .done : .next
         // A change from another device never replaces a title being typed.
         guard titleView.isFirstResponder == false else { return }
-        showTitle()
+        if changesState { Motion.crossfade(titleView, showTitle) } else { showTitle() }
     }
 
     func beginEditing() {

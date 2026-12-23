@@ -58,14 +58,18 @@ final class InboxItemView: UIStackView {
         menuButton.accessibilityIdentifier = "inbox.item.menu.\(content.id.uuidString)"
         self.actions = actions
         guard shown.map({ $0 != (content.id, suggestion) }) ?? true else { return }
+        let replacesDetails = shown?.0 == content.id && shown?.1 != nil && suggestion != nil
         shown = (content.id, suggestion)
-        details.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        details.isHidden = suggestion == nil
-        guard let suggestion else { return }
-        let views = views(
-            for: suggestion, itemID: content.id.uuidString, applyIdentifier: actions.applyIdentifier
-        )
-        for (index, view) in views.enumerated() { details.insertInPlace(view, at: index) }
+        let show = { [self] in
+            details.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            details.isHidden = suggestion == nil
+            guard let suggestion else { return }
+            let views = views(
+                for: suggestion, itemID: content.id.uuidString, applyIdentifier: actions.applyIdentifier
+            )
+            for (index, view) in views.enumerated() { details.insertInPlace(view, at: index) }
+        }
+        if replacesDetails { Motion.crossfade(details, show) } else { show() }
     }
 
     private func views(for suggestion: Suggestion, itemID: String, applyIdentifier: String) -> [UIView] {

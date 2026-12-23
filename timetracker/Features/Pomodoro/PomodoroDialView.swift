@@ -71,9 +71,15 @@ final class PomodoroDialView: UIStackView {
 
     func configure(_ content: Content) {
         self.content = content
-        titleLabel.text = content.title
-        titleLabel.textColor = content.tint
-        subtitleLabel.text = content.subtitle
+        if titleLabel.text != content.title || titleLabel.textColor != content.tint {
+            Motion.crossfade(titleLabel) { [titleLabel] in
+                titleLabel.text = content.title
+                titleLabel.textColor = content.tint
+            }
+        }
+        if subtitleLabel.text != content.subtitle {
+            Motion.crossfade(subtitleLabel) { [subtitleLabel] in subtitleLabel.text = content.subtitle }
+        }
         subtitleLabel.isHidden = content.subtitle == nil
         ring.tintColor = content.tint
         accessibilityLabel = content.spokenLabel
@@ -108,7 +114,12 @@ final class PomodoroDialView: UIStackView {
     private func refresh(isTick: Bool) {
         guard let content else { return }
         let remaining = content.remaining(Date())
-        timeLabel.text = DurationFormatter.clock(remaining.seconds)
+        let time = DurationFormatter.clock(remaining.seconds)
+        if isTick {
+            timeLabel.text = time
+        } else if timeLabel.text != time {
+            Motion.crossfade(timeLabel) { [timeLabel] in timeLabel.text = time }
+        }
         ring.setFraction(remaining.fraction, isTick: isTick)
         accessibilityValue = String(format: content.spokenValueFormat, DurationFormatter.spoken(remaining.seconds))
     }

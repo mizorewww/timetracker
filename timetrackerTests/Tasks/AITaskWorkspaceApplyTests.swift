@@ -93,6 +93,33 @@ struct AITaskWorkspaceApplyTests {
         #expect(try saved.categoryID(forRootTaskID: root.id) == missingID)
     }
 
+    /// Tasks moved under each other on two devices are shown as root tasks.
+    @Test
+    func aTaskInAParentCycleCanBePutInACategory() async throws {
+        let context = try makeTestContext()
+        let first = TaskNode(title: "First", parentID: nil, deviceID: "seed", sortOrder: 0)
+        let second = TaskNode(title: "Second", parentID: first.id, deviceID: "seed", sortOrder: 1)
+        first.parentID = second.id
+        let category = TaskCategory(title: "Work", deviceID: "seed")
+        context.insert(first)
+        context.insert(second)
+        context.insert(category)
+        try context.save()
+        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+            session: .testHarness(context.container),
+            deviceID: "ai-cycle-test"
+        )
+        let baseline = try await coordinator.captureSnapshot()
+        let before = try #require(baseline.tasks.first { $0.parentID == nil })
+        var after = before
+        after.categoryID = category.id
+
+        try await coordinator.apply([.updateTask(before: before, after: after)], to: baseline)
+
+        let saved = SwiftDataTaskRepository(context: ModelContext(context.container), deviceID: "test")
+        #expect(try saved.categoryID(forRootTaskID: before.id) == category.id)
+    }
+
     @Test
     func applyRejectsAnArchivePlanWithActiveWorkOnTheArchivedBranch() async throws {
         let context = try makeTestContext()

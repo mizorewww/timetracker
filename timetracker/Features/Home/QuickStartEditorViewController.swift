@@ -23,15 +23,16 @@ final class QuickStartEditorViewController: EditorViewController {
         selectedIDs != initialIDs
     }
 
-    /// Pinned tasks that can still be tracked; others are dropped on save.
+    /// Pinned tasks that can still be tracked.
     private var pinnedTasks: [TaskNode] {
         selectedIDs.compactMap(context.store.task(for:)).filter(context.store.isTaskAvailableForTracking)
     }
 
     override func save() {
-        let saved: Void? = context.feedbackRouter.perform {
-            try context.store.setQuickStartTaskIDs(pinnedTasks.map(\.id))
-        }
+        let store = context.store
+        // A task this device has not received yet stays pinned.
+        let taskIDs = selectedIDs.filter { store.task(for: $0).map(store.isTaskAvailableForTracking) ?? true }
+        let saved: Void? = context.feedbackRouter.perform { try store.setQuickStartTaskIDs(taskIDs) }
         if saved != nil { dismiss(animated: true) }
     }
 

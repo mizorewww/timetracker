@@ -163,11 +163,17 @@ nonisolated extension SwiftDataTaskRepository {
         }
 
         if let winner = existing.first {
-            winner.categoryID = categoryID
-            winner.markMutated(at: mutationDate, deviceID: deviceID)
             for duplicate in existing.dropFirst() {
                 duplicate.markDeleted(at: mutationDate, deviceID: deviceID)
             }
+            winner.categoryID = categoryID
+            // A tombstone wins an exact tie, so this row comes after the others.
+            winner.markMutated(
+                at: PersistentLWWMutationDate.strictlyDominating(
+                    preferred: mutationDate, observed: rows.map(\.updatedAt)
+                ),
+                deviceID: deviceID
+            )
         } else {
             let assignment = TaskCategoryAssignment(taskID: taskID, categoryID: categoryID, deviceID: deviceID)
             assignment.updatedAt = mutationDate

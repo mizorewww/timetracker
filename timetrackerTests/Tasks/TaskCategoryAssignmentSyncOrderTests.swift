@@ -112,6 +112,23 @@ struct TaskCategoryAssignmentSyncOrderTests {
     }
 
     @Test
+    func changingTheCategoryOfATaskThatEndedUpInTwoKeepsTheNewOne() throws {
+        let context = try makeTestContext()
+        let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
+        let career = try repository.createCategory(title: "Career")
+        let health = try repository.createCategory(title: "Health")
+        let home = try repository.createCategory(title: "Home")
+        let root = try repository.createTask(title: "Work", parentID: nil, categoryID: career.id)
+        context.insert(TaskCategoryAssignment(taskID: root.id, categoryID: health.id, deviceID: "other"))
+        try context.save()
+
+        try repository.setCategoryAssignment(categoryID: home.id, forRootTaskID: root.id)
+        try context.save()
+
+        #expect(try repository.categoryID(forRootTaskID: root.id) == home.id)
+    }
+
+    @Test
     func deletingACategoryBeatsDuplicateAssignmentRowsStampedAhead() throws {
         let context = try makeTestContext()
         let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")

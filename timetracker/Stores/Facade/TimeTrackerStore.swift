@@ -224,10 +224,9 @@ final class TimeTrackerStore {
     @ObservationIgnored var taskTreeReadIndexRevision: UInt64 = 0
     var taskReadModelRevision: UInt64 = 0
     @ObservationIgnored var todayHeatmapRecurrenceProjection =
-        TodayHeatmapRecurrenceProjection.empty
+        TodayHeatmapRecurrenceProjection()
     @ObservationIgnored var taskTreeProjectionCache = TaskTreeProjectionCache()
     var visibleTaskIDs: Set<UUID> = []
-    var parentEligibleTaskIDs: Set<UUID> = []
     var trackableTaskIDs: Set<UUID> = []
     /// The earlier days of daily tasks, each with the latest one.
     var latestDailyTaskIDByEarlierID: [UUID: UUID] = [:]

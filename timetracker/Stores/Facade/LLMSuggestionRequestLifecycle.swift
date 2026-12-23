@@ -18,11 +18,6 @@ struct ChecklistVisualSuggestionFailure {
     let retryAfter: Date
 }
 
-struct LLMSuggestionTaskSnapshot {
-    let inboxRequestIDsByItemID: [UUID: UUID]
-    let checklistRequestIDsByItemID: [UUID: UUID]
-}
-
 /// Shared bounded-concurrency request lifecycle for LLM suggestion features.
 /// Holds in-flight request identity, an optional per-item debounce stage, a
 /// pending FIFO queue, and the per-item failure payload. Feature-specific
@@ -65,10 +60,6 @@ final class LLMSuggestionRequestLifecycle<ItemID: Hashable, Failure> {
 
     func isCurrentRequest(itemID: ItemID, requestID: UUID) -> Bool {
         tasksByItemID[itemID]?.requestID == requestID
-    }
-
-    func requestSnapshot() -> [ItemID: UUID] {
-        tasksByItemID.mapValues(\.requestID)
     }
 
     // MARK: Pending queue
@@ -118,7 +109,7 @@ final class LLMSuggestionRequestLifecycle<ItemID: Hashable, Failure> {
         isAutomatic: Bool,
         perform: @escaping () async throws -> Success,
         onSuccess: @escaping @MainActor (Success, UUID) -> Void,
-        onFailure: @escaping @MainActor (Error, UUID, Bool) -> Void
+        onFailure: @escaping @MainActor (Error, UUID) -> Void
     ) -> UUID {
         let requestID = UUID()
         inFlightIDs.insert(itemID)
@@ -128,11 +119,7 @@ final class LLMSuggestionRequestLifecycle<ItemID: Hashable, Failure> {
                 try Task.checkCancellation()
                 onSuccess(result, requestID)
             } catch {
-                onFailure(
-                    error,
-                    requestID,
-                    Task.isCancelled || error is CancellationError
-                )
+                onFailure(error, requestID)
             }
         }
         tasksByItemID[itemID] = StoreLLMSuggestionTask(
@@ -171,13 +158,6 @@ final class LLMSuggestionRequestLifecycle<ItemID: Hashable, Failure> {
             inFlightIDs.remove(itemID)
             onCancel(itemID)
             request.task.cancel()
-        }
-    }
-
-    func cancelInFlight(matching requestIDsByItemID: [ItemID: UUID]) {
-        guard requestIDsByItemID.isEmpty == false else { return }
-        cancelInFlight { itemID, request in
-            requestIDsByItemID[itemID] == request.requestID
         }
     }
 

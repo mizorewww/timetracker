@@ -95,7 +95,7 @@ final class TaskForm {
     private func parentRow(isEnabled: Bool) -> ListRow {
         let parentID = draft.parentID
         let candidates = session.parentCandidates
-        let available = Set(candidates.filter(store.isTaskEligibleAsParent).map(\.id))
+        let available = Set(candidates.filter(store.isTaskVisible).map(\.id))
         var options: [(value: UUID?, title: String)] = [(nil, AppStrings.localized("editor.task.rootLevel"))]
         for task in candidates {
             let format = task.id == parentID ? "task.parent.currentUnavailableFormat" : "task.parent.unavailableFormat"

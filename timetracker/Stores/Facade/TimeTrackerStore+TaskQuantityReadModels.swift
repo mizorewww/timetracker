@@ -1,111 +1,51 @@
 import Foundation
 
 extension TimeTrackerStore {
-    func taskQuantityProgressReadState(
-        for taskID: UUID
-    ) -> TaskQuantityProgressReadState {
+    func taskQuantityProgressReadState(for taskID: UUID) -> TaskQuantityProgressReadState {
         _ = taskReadModelRevision
-        guard taskIDsWithIncompleteQuantityProgress.contains(taskID) == false
-        else {
-            return .incomplete
-        }
-        if let snapshot = TaskQuantityProgressService.snapshot(
-            taskID: taskID,
-            goals: taskQuantityGoals,
-            entries: taskQuantityEntries,
+        guard taskIDsWithIncompleteQuantityProgress.contains(taskID) == false else { return .incomplete }
+        guard let goal = taskQuantityGoals.first(where: { $0.taskID == taskID }) else { return .none }
+        return .available(TaskQuantityProgressService.snapshot(
+            goal: goal,
+            entries: taskQuantityEntries.filter { $0.taskID == taskID },
             isRecordingAllowed: trackableTaskIDs.contains(taskID)
-        ) {
-            return .available(snapshot)
-        }
-
-        return hasVisibleQuantityClaim(taskID: taskID)
-            ? .incomplete
-            : .none
+        ))
     }
 
-    func visibleTaskQuantityProgressByTaskID()
-        -> [UUID: TaskQuantityProgressSnapshot]
-    {
+    func visibleTaskQuantityProgressByTaskID() -> [UUID: TaskQuantityProgressSnapshot] {
         _ = taskReadModelRevision
-        return TaskQuantityProgressService.snapshotIndex(
-            taskIDs: visibleTaskIDs,
-            goals: taskQuantityGoals,
-            entries: taskQuantityEntries,
-            recordingAllowedTaskIDs: trackableTaskIDs,
-            incompleteTaskIDs: taskIDsWithIncompleteQuantityProgress
-        )
-    }
-
-    func taskQuantityDetail(
-        for taskID: UUID
-    ) -> TaskQuantityDetailReadModel {
-        _ = taskReadModelRevision
-        guard taskIDsWithIncompleteQuantityProgress.contains(taskID) == false
-        else {
-            return .incomplete
-        }
-        guard let validated = TaskQuantityProgressService
-            .validatedSnapshot(
-                taskID: taskID,
-                goals: taskQuantityGoals,
-                entries: taskQuantityEntries,
-                isRecordingAllowed: trackableTaskIDs.contains(taskID)
+        let entriesByTaskID = Dictionary(grouping: taskQuantityEntries, by: \.taskID)
+        return taskQuantityGoals.reduce(into: [:]) { result, goal in
+            guard visibleTaskIDs.contains(goal.taskID),
+                  taskIDsWithIncompleteQuantityProgress.contains(goal.taskID) == false else { return }
+            result[goal.taskID] = TaskQuantityProgressService.snapshot(
+                goal: goal,
+                entries: entriesByTaskID[goal.taskID] ?? [],
+                isRecordingAllowed: trackableTaskIDs.contains(goal.taskID)
             )
-        else {
-            return hasVisibleQuantityClaim(taskID: taskID)
-                ? .incomplete
-                : .none
-        }
-        guard taskIDsWithIncompleteRecurrence.contains(taskID) == false, let role = taskQuantityRecurrenceRole(taskID: taskID) else {
-            return .incomplete
-        }
-        return .available(
-            TaskQuantityDetailSnapshot(
-                progress: validated.progress,
-                entries: validated.entries,
-                recurrenceRole: role
-            )
-        )
-    }
-
-    private func hasVisibleQuantityClaim(taskID: UUID) -> Bool {
-        let expectedGoalID = TaskProgressIdentity.quantityGoalID(
-            taskID: taskID
-        )
-        return taskQuantityGoals.contains {
-            $0.deletedAt == nil &&
-                ($0.taskID == taskID || $0.id == expectedGoalID)
-        } || taskQuantityEntries.contains {
-            $0.deletedAt == nil &&
-                ($0.taskID == taskID ||
-                    $0.quantityGoalID == expectedGoalID)
         }
     }
 
-    private func taskQuantityRecurrenceRole(
-        taskID: UUID
-    ) -> TaskQuantityRecurrenceRole? {
-        let occurrences = taskRecurrenceOccurrences.filter {
-            $0.deletedAt == nil && $0.generatedTaskID == taskID
+    func taskQuantityDetail(for taskID: UUID) -> TaskQuantityDetailReadModel {
+        switch taskQuantityProgressReadState(for: taskID) {
+        case .none: return .none
+        case .incomplete: return .incomplete
+        case let .available(progress):
+            guard taskIDsWithIncompleteRecurrence.contains(taskID) == false else { return .incomplete }
+            return .available(TaskQuantityDetailSnapshot(
+                progress: progress,
+                entries: taskQuantityEntries.reversed()
+                    .filter { $0.taskID == taskID }
+                    .map(TaskQuantityEntrySnapshot.init),
+                recurrenceRole: taskQuantityRecurrenceRole(taskID: taskID)
+            ))
         }
-        let isTemplate = taskRecurrenceRules.contains {
-            $0.deletedAt == nil && $0.templateTaskID == taskID
-        } || taskRecurrenceOccurrences.contains {
-            $0.deletedAt == nil && $0.templateTaskID == taskID
+    }
+
+    private func taskQuantityRecurrenceRole(taskID: UUID) -> TaskQuantityRecurrenceRole {
+        if let occurrence = taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == taskID }) {
+            return .generated(TaskRecurrenceOccurrenceSnapshot(occurrence: occurrence))
         }
-        guard occurrences.count <= 1,
-              occurrences.isEmpty || isTemplate == false
-        else {
-            return nil
-        }
-        guard let occurrence = occurrences.first else {
-            return isTemplate ? .template : .ordinary
-        }
-        guard let snapshot = TaskRecurrenceOccurrenceSnapshot(
-            occurrence: occurrence
-        ) else {
-            return nil
-        }
-        return .generated(snapshot)
+        return taskRecurrenceRules.contains { $0.templateTaskID == taskID } ? .template : .ordinary
     }
 }

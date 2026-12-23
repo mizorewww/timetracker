@@ -52,21 +52,12 @@ extension TimeTrackerStore {
         _ error: Error,
         request: ChecklistVisualSuggestionRequest,
         requestID: UUID,
-        showsErrors: Bool,
-        wasCancelled: Bool
+        showsErrors: Bool
     ) {
         guard checklistVisualSuggestionLifecycle.isCurrentRequest(
             itemID: request.itemID,
             requestID: requestID
         ) else { return }
-        if wasCancelled {
-            finishChecklistVisualSuggestionRequest(
-                itemID: request.itemID,
-                requestID: requestID,
-                shouldAutoSuggest: false
-            )
-            return
-        }
         defer {
             finishChecklistVisualSuggestionRequest(
                 itemID: request.itemID,
@@ -104,17 +95,14 @@ extension TimeTrackerStore {
 
     private func finishChecklistVisualSuggestionRequest(
         itemID: UUID,
-        requestID: UUID,
-        shouldAutoSuggest: Bool = true
+        requestID: UUID
     ) {
         guard checklistVisualSuggestionLifecycle.finish(itemID: itemID, requestID: requestID)
         else { return }
         checklistVisualSuggestionSchedulingFingerprintByItemID.removeValue(
             forKey: itemID
         )
-        if shouldAutoSuggest {
-            autoSuggestChecklistVisualsIfNeeded()
-        }
+        autoSuggestChecklistVisualsIfNeeded()
     }
 }
 

@@ -18,7 +18,7 @@ extension TimeTrackerStore {
     var todayHeatmapSelectableTaskIDs: Set<UUID> {
         _ = taskReadModelRevision
         return todayHeatmapRecurrenceProjection.selectableTaskIDs(
-            from: parentEligibleTaskIDs
+            from: visibleTaskIDs
         )
     }
 

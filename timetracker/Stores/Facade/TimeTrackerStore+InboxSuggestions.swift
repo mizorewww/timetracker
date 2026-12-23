@@ -71,12 +71,11 @@ extension TimeTrackerStore {
                     requestID: requestID
                 )
             },
-            onFailure: { [weak self] error, requestID, wasCancelled in
+            onFailure: { [weak self] error, requestID in
                 self?.completeInboxSuggestionFailure(
                     error,
                     request: request,
-                    requestID: requestID,
-                    wasCancelled: wasCancelled
+                    requestID: requestID
                 )
             }
         )
@@ -94,12 +93,6 @@ extension TimeTrackerStore {
     func cancelAllInboxSuggestionRequests() {
         inboxSuggestionLifecycle.clearPending()
         inboxSuggestionLifecycle.cancelInFlight { _, _ in true }
-    }
-
-    func cancelInboxSuggestionRequests(matching requestIDsByItemID: [UUID: UUID]) {
-        guard !requestIDsByItemID.isEmpty else { return }
-        inboxSuggestionLifecycle.clearPending()
-        inboxSuggestionLifecycle.cancelInFlight(matching: requestIDsByItemID)
     }
 
     func cancelAutomaticInboxSuggestionRequests() {

@@ -169,32 +169,10 @@ nonisolated enum TaskTreeService {
         return descendants
     }
 
-    static func canMove(taskID: UUID, to newParentID: UUID?, tasks: [TaskNode]) -> Bool {
-        let canonicalTasks = tasks.deduplicatedByID()
-        let eligibility = TaskTrackingAvailabilityService.eligibility(tasks: canonicalTasks)
-        guard eligibility.visibleTaskIDs.contains(taskID),
-              let task = canonicalTasks.first(where: { $0.id == taskID }) else { return false }
-        let isChangingParent = task.parentID != newParentID
-        guard isChangingParent else { return true }
-        if TaskTrackingAvailabilityService.parentChangeBlocker(for: task) != nil {
-            return false
-        }
-        guard let newParentID else { return true }
-        guard taskID != newParentID, eligibility.visibleTaskIDs.contains(newParentID),
-              eligibility.trackableTaskIDs.contains(newParentID)
-        else {
-            return false
-        }
-        return !descendantIDs(of: taskID, tasks: canonicalTasks).contains(newParentID)
-    }
-
     static func validParentTasks(for taskID: UUID?, tasks: [TaskNode]) -> [TaskNode] {
         let canonicalTasks = tasks.deduplicatedByID()
-        let eligibility = TaskTrackingAvailabilityService.eligibility(tasks: canonicalTasks)
-        let eligibleParents = canonicalTasks.filter {
-            eligibility.visibleTaskIDs.contains($0.id) &&
-                eligibility.trackableTaskIDs.contains($0.id)
-        }
+        let visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: canonicalTasks)
+        let eligibleParents = canonicalTasks.filter { visibleTaskIDs.contains($0.id) }
         guard let taskID else {
             return eligibleParents
         }

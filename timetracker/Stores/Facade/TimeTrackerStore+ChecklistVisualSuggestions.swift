@@ -90,13 +90,12 @@ extension TimeTrackerStore {
                     requestID: requestID
                 )
             },
-            onFailure: { [weak self] error, requestID, wasCancelled in
+            onFailure: { [weak self] error, requestID in
                 self?.completeChecklistVisualSuggestionFailure(
                     error,
                     request: request,
                     requestID: requestID,
-                    showsErrors: showsErrors,
-                    wasCancelled: wasCancelled
+                    showsErrors: showsErrors
                 )
             }
         )
@@ -104,7 +103,7 @@ extension TimeTrackerStore {
 
     private func checklistVisualSuggestionRequest(for item: ChecklistItem) -> ChecklistVisualSuggestionRequest? {
         guard let task = taskByID[item.taskID],
-              isTaskEligibleAsParent(task), ChecklistVisualSuggestionPolicy.shouldSuggest(item: item, visual: checklistVisual(for: item)) else { return nil }
+              isTaskVisible(task), ChecklistVisualSuggestionPolicy.shouldSuggest(item: item, visual: checklistVisual(for: item)) else { return nil }
 
         return ChecklistVisualSuggestionRequest(
             itemID: item.id,
@@ -138,16 +137,6 @@ extension TimeTrackerStore {
         )
     }
 
-    func cancelChecklistVisualSuggestionRequests(matching requestIDsByItemID: [UUID: UUID]) {
-        guard !requestIDsByItemID.isEmpty else { return }
-        let matchingItemIDs = Set(
-            checklistVisualSuggestionLifecycle.tasksByItemID.compactMap { itemID, request in
-                requestIDsByItemID[itemID] == request.requestID ? itemID : nil
-            }
-        )
-        cancelChecklistVisualSuggestionRequests(for: matchingItemIDs)
-    }
-
     func cancelChecklistVisualSuggestionRequests(for itemIDs: Set<UUID>) {
         guard !itemIDs.isEmpty else { return }
         checklistVisualSuggestionLifecycle.cancelInFlight(for: itemIDs) { itemID in
@@ -167,7 +156,7 @@ extension TimeTrackerStore {
                     else {
                         return false
                     }
-                    return self.isTaskEligibleAsParent(task)
+                    return self.isTaskVisible(task)
                 }
                 .map(\.id)
         )

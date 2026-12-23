@@ -10,10 +10,6 @@ extension TimeTrackerStore {
         trackableTaskIDs.contains(task.id)
     }
 
-    func isTaskEligibleAsParent(_ task: TaskNode) -> Bool {
-        parentEligibleTaskIDs.contains(task.id)
-    }
-
     func isTaskVisible(_ task: TaskNode) -> Bool {
         visibleTaskIDs.contains(task.id)
     }
@@ -311,9 +307,7 @@ extension TimeTrackerStore {
     /// that depend on both tasks and categories.
     func rebuildTaskIndexes() {
         taskTreeIndexes = TaskTreeService.indexes(tasks: tasks)
-        let eligibility = TaskTrackingAvailabilityService.eligibility(tasks: tasks)
-        visibleTaskIDs = eligibility.visibleTaskIDs
-        parentEligibleTaskIDs = eligibility.trackableTaskIDs
+        visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
         trackableTaskIDs = TaskTrackingAvailabilityService.directWorkTaskIDs(
             tasks: tasks,
             recurrenceRules: taskRecurrenceRules,
@@ -322,9 +316,11 @@ extension TimeTrackerStore {
         latestDailyTaskIDByEarlierID = TaskTrackingAvailabilityService
             .latestDailyTaskIDByEarlierID(taskRecurrenceOccurrences)
         todayHeatmapRecurrenceProjection = TodayHeatmapRecurrenceProjection(
-            taskByID: taskByID,
-            recurrenceRules: taskRecurrenceRules,
-            recurrenceOccurrences: taskRecurrenceOccurrences,
+            taskIDs: Set(taskByID.keys),
+            ownerByGeneratedID: Dictionary(
+                taskRecurrenceOccurrences.map { ($0.generatedTaskID, $0.templateTaskID) },
+                uniquingKeysWith: { first, _ in first }
+            ),
             incompleteTemplateTaskIDs: incompleteRecurrenceTemplateTaskIDs,
             incompleteGeneratedTaskIDs: incompleteRecurrenceGeneratedTaskIDs
         )

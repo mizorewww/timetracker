@@ -44,7 +44,7 @@ private extension TaskHierarchyPickerSelectionContext {
         case .todayHeatmap:
             store.todayHeatmapSelectableTaskIDs
         case .inboxChildTaskParent, .inboxChecklistTarget:
-            store.parentEligibleTaskIDs
+            store.visibleTaskIDs
         }
     }
 }

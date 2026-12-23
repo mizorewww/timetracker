@@ -42,74 +42,27 @@ nonisolated struct TaskQuantityEntrySnapshot: Identifiable, Hashable, Sendable {
     }
 }
 
-nonisolated struct TaskRecurrenceOccurrenceSnapshot:
-    Equatable,
-    Sendable
-{
-    let id: UUID
-    let templateTaskID: UUID
+nonisolated struct TaskRecurrenceOccurrenceSnapshot: Equatable, Sendable {
     let dayKey: String
     let timeZoneIdentifier: String
-    let localDate: Date
 
     @MainActor
-    init?(occurrence: TaskRecurrenceOccurrence) {
-        let expectedOccurrenceID = TaskProgressIdentity
-            .recurrenceOccurrenceID(
-                ruleID: occurrence.ruleID,
-                dayKey: occurrence.occurrenceDayKey
-            )
-        let expectedGeneratedTaskID = TaskProgressIdentity.generatedTaskID(
-            ruleID: occurrence.ruleID,
-            dayKey: occurrence.occurrenceDayKey
-        )
-        guard occurrence.id == expectedOccurrenceID,
-              occurrence.generatedTaskID == expectedGeneratedTaskID,
-              let localDate = TaskRecurrenceDayKey.date(
-                  from: occurrence.occurrenceDayKey,
-                  timeZoneIdentifier: occurrence.timeZoneIdentifier
-              )
-        else {
-            return nil
-        }
-        id = occurrence.id
-        templateTaskID = occurrence.templateTaskID
+    init(occurrence: TaskRecurrenceOccurrence) {
         dayKey = occurrence.occurrenceDayKey
         timeZoneIdentifier = occurrence.timeZoneIdentifier
-        self.localDate = localDate
     }
 
-    init(
-        id: UUID,
-        templateTaskID: UUID,
-        dayKey: String,
-        timeZoneIdentifier: String,
-        localDate: Date
-    ) {
-        self.id = id
-        self.templateTaskID = templateTaskID
-        self.dayKey = dayKey
-        self.timeZoneIdentifier = timeZoneIdentifier
-        self.localDate = localDate
-    }
-
-    func formattedDateText(
-        locale: Locale = .autoupdatingCurrent
-    ) -> String {
-        guard let timeZone = TimeZone(identifier: timeZoneIdentifier) else {
+    func formattedDateText(locale: Locale = .autoupdatingCurrent) -> String {
+        guard let timeZone = TimeZone(identifier: timeZoneIdentifier),
+              let date = TaskRecurrenceDayKey.date(from: dayKey, timeZone: timeZone)
+        else {
             return dayKey
         }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        return localDate.formatted(
-            Date.FormatStyle(
-                locale: locale,
-                calendar: calendar,
-                timeZone: timeZone
-            )
-            .year()
-            .month(.abbreviated)
-            .day()
+        return date.formatted(
+            Date.FormatStyle(locale: locale, calendar: calendar, timeZone: timeZone)
+                .year().month(.abbreviated).day()
         )
     }
 }

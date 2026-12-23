@@ -92,7 +92,7 @@ extension StoreScopedInboxCommandCoordinator {
         context: ModelContext
     ) throws -> (trackableIDs: Set<UUID>, byID: [UUID: TaskNode]) {
         let tasks = try SwiftDataTaskRepository(context: context, deviceID: deviceID).allNodes()
-        return (TaskTrackingAvailabilityService.trackableTaskIDs(tasks: tasks), tasks.latestByID())
+        return (TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks), tasks.latestByID())
     }
 
     /// Returns the task's ancestors.

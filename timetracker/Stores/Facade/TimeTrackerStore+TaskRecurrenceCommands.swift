@@ -24,7 +24,7 @@ extension TimeTrackerStore {
         taskRecurrenceRules.compactMap { rule in
             guard rule.isEnabled,
                   rule.deletedAt == nil,
-                  parentEligibleTaskIDs.contains(rule.templateTaskID),
+                  visibleTaskIDs.contains(rule.templateTaskID),
                   let timeZone = TimeZone(
                       identifier: rule.timeZoneIdentifier
                   )

@@ -10,7 +10,7 @@ struct TaskRowActionEligibility {
     init(store: TimeTrackerStore, task: TaskNode) {
         activeSegment = store.activeSegment(for: task.id)
         isAvailableForTracking = store.isTaskAvailableForTracking(task)
-        isEligibleAsParent = store.isTaskEligibleAsParent(task)
+        isEligibleAsParent = store.isTaskVisible(task)
         hasActiveTimerInSubtree = store.hasActiveTimer(inTaskSubtree: task.id)
     }
 }

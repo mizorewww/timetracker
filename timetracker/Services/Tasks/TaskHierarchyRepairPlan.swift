@@ -1,7 +1,6 @@
 import Foundation
 
 nonisolated struct TaskHierarchyRepairPlan: Equatable {
-    let cycleBreakerTaskIDs: Set<UUID>
     let taskIDsToDisplayAsRoots: Set<UUID>
 
     init(tasks: [TaskNode]) {
@@ -45,7 +44,6 @@ nonisolated struct TaskHierarchyRepairPlan: Equatable {
             processed.formUnion(path)
         }
 
-        cycleBreakerTaskIDs = cycleBreakers
         taskIDsToDisplayAsRoots = missingParentTaskIDs.union(cycleBreakers)
     }
 }

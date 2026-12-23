@@ -95,7 +95,7 @@ extension AppCommand {
         case .startPomodoro:
             task.map(store.isTaskAvailableForTracking) ?? false
         case .addSubtask:
-            canPresent && task.map(store.isTaskEligibleAsParent) ?? false
+            canPresent && task.map(store.isTaskVisible) ?? false
         case .sortTaskCategories:
             canPresent && store.taskCategories.count >= 2
         case .archiveSelectedTask:

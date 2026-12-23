@@ -50,22 +50,12 @@ extension TimeTrackerStore {
     func completeInboxSuggestionFailure(
         _ error: Error,
         request: InboxSuggestionRequest,
-        requestID: UUID,
-        wasCancelled: Bool
+        requestID: UUID
     ) {
         guard inboxSuggestionLifecycle.isCurrentRequest(
             itemID: request.itemID,
             requestID: requestID
         ) else { return }
-        if wasCancelled {
-            inboxSuggestionLifecycle.removePending(itemID: request.itemID)
-            finishInboxSuggestionRequest(
-                itemID: request.itemID,
-                requestID: requestID,
-                shouldAutoSuggest: false
-            )
-            return
-        }
         defer {
             finishInboxSuggestionRequest(
                 itemID: request.itemID,
@@ -88,15 +78,12 @@ extension TimeTrackerStore {
 
     private func finishInboxSuggestionRequest(
         itemID: UUID,
-        requestID: UUID,
-        shouldAutoSuggest: Bool = true
+        requestID: UUID
     ) {
         guard inboxSuggestionLifecycle.finish(itemID: itemID, requestID: requestID)
         else { return }
         startPendingInboxSuggestionsIfNeeded()
-        if shouldAutoSuggest {
-            autoSuggestInboxItemsIfNeeded()
-        }
+        autoSuggestInboxItemsIfNeeded()
     }
 }
 

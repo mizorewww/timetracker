@@ -232,7 +232,7 @@ extension AppPresentationRouter {
         categoryID: UUID? = nil
     ) -> AppPresentation.Content? {
         if let parentID,
-           store.parentEligibleTaskIDs.contains(parentID) == false
+           store.visibleTaskIDs.contains(parentID) == false
         {
             feedbackRouter.present(
                 title: AppStrings.localized("error.title"),

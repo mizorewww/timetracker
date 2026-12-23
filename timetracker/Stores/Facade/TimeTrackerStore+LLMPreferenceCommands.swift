@@ -22,10 +22,6 @@ extension TimeTrackerStore {
             value,
             for: kind
         )
-        let changed = normalized != preferences.llmInstructions(for: kind)
-        let inboxRequestSnapshot = inboxSuggestionLifecycle.requestSnapshot()
-        let checklistRequestSnapshot = checklistVisualSuggestionLifecycle
-            .requestSnapshot()
         let preferenceKey: AppPreferenceKey = switch kind {
         case .inboxRouting:
             .llmInboxSuggestionInstructions
@@ -38,17 +34,6 @@ extension TimeTrackerStore {
             preferenceKey,
             to: normalized
         )
-        guard changed else { return }
-        switch kind {
-        case .inboxRouting:
-            cancelInboxSuggestionRequests(matching: inboxRequestSnapshot)
-        case .checklistVisual:
-            cancelChecklistVisualSuggestionRequests(
-                matching: checklistRequestSnapshot
-            )
-        case .taskPlan:
-            break
-        }
     }
 
     func setLLMConfiguration(
@@ -68,16 +53,6 @@ extension TimeTrackerStore {
         else {
             throw StoreError.llmConfigurationIncomplete
         }
-        let configurationChanged = !matchesCurrentLLMConfiguration(
-            LLMRequestConfiguration(
-                endpoint: normalizedEndpoint,
-                apiKey: normalizedAPIKey,
-                modelID: normalizedSelectedModel,
-                reasoningEffort: reasoningEffort
-            )
-        )
-        let taskSnapshot = llmSuggestionTaskSnapshot()
-
         var previousCredential: LLMCredential?
         var credentialWasWritten = false
         do {
@@ -98,7 +73,6 @@ extension TimeTrackerStore {
                     credentialWasWritten = true
                 }
             )
-            finishStoreScopedMutation(events: [.preferenceChanged(key: nil)])
         } catch {
             if credentialWasWritten {
                 // Report the save failure; a failed key restore only leaves the
@@ -108,32 +82,8 @@ extension TimeTrackerStore {
             throw error
         }
 
-        if configurationChanged {
-            cancelLLMSuggestionTasks(matching: taskSnapshot)
-        }
-        inboxSuggestionFailureByItemID.removeAll(keepingCapacity: true)
-        if matchesCurrentLLMConfiguration(
-            LLMRequestConfiguration(
-                endpoint: normalizedEndpoint,
-                apiKey: normalizedAPIKey,
-                modelID: normalizedSelectedModel,
-                reasoningEffort: reasoningEffort
-            )
-        ) {
-            autoSuggestInboxItemsIfNeeded()
-            autoSuggestChecklistVisualsIfNeeded()
-        }
-    }
-
-    private func llmSuggestionTaskSnapshot() -> LLMSuggestionTaskSnapshot {
-        LLMSuggestionTaskSnapshot(
-            inboxRequestIDsByItemID: inboxSuggestionLifecycle.requestSnapshot(),
-            checklistRequestIDsByItemID: checklistVisualSuggestionLifecycle.requestSnapshot()
-        )
-    }
-
-    private func cancelLLMSuggestionTasks(matching snapshot: LLMSuggestionTaskSnapshot) {
-        cancelInboxSuggestionRequests(matching: snapshot.inboxRequestIDsByItemID)
-        cancelChecklistVisualSuggestionRequests(matching: snapshot.checklistRequestIDsByItemID)
+        // The refresh drops requests made with the old settings and asks again.
+        inboxSuggestionFailureByItemID.removeAll()
+        finishStoreScopedMutation(events: [.preferenceChanged(key: nil)])
     }
 }

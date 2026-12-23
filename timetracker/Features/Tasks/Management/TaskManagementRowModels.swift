@@ -49,32 +49,15 @@ enum TaskManagementRecurrenceRole: Equatable {
         incompleteTemplateTaskIDs: Set<UUID>,
         incompleteGeneratedTaskIDs: Set<UUID>
     ) -> [UUID: Self] {
-        var result = incompleteGeneratedTaskIDs.reduce(
-            into: [UUID: Self]()
-        ) { $0[$1] = .generated(nil) }
-        for taskID in incompleteTemplateTaskIDs {
+        var result: [UUID: Self] = [:]
+        for occurrence in occurrences {
+            result[occurrence.generatedTaskID] = .generated(TaskRecurrenceOccurrenceSnapshot(occurrence: occurrence))
+        }
+        for taskID in incompleteGeneratedTaskIDs {
+            result[taskID] = .generated(nil)
+        }
+        for taskID in incompleteTemplateTaskIDs.union(rules.map(\.templateTaskID)) {
             result[taskID] = .template
-        }
-        for rule in rules.visibleDeduplicatedByID() {
-            result[rule.templateTaskID] = .template
-        }
-        var occurrencesByGeneratedTaskID: [
-            UUID: [TaskRecurrenceOccurrence]
-        ] = [:]
-        for occurrence in occurrences.visibleDeduplicatedByID() {
-            result[occurrence.templateTaskID] = .template
-            occurrencesByGeneratedTaskID[
-                occurrence.generatedTaskID,
-                default: []
-            ].append(occurrence)
-        }
-        for (taskID, rows) in occurrencesByGeneratedTaskID
-            where result[taskID] == nil
-        {
-            let snapshot = rows.count == 1
-                ? TaskRecurrenceOccurrenceSnapshot(occurrence: rows[0])
-                : nil
-            result[taskID] = .generated(snapshot)
         }
         return result
     }

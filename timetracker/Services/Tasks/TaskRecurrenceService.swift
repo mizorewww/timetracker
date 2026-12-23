@@ -90,7 +90,7 @@ nonisolated struct TaskRecurrenceService {
 
         init(context: ModelContext) throws {
             tasks = try context.fetch(FetchDescriptor<TaskNode>()).deduplicatedByID()
-            eligibleTaskIDs = try TaskTrackingAvailabilityService.trackableTaskIDs(tasks: tasks)
+            eligibleTaskIDs = try TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
                 .subtracting(context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>()).map(\.generatedTaskID))
         }
     }

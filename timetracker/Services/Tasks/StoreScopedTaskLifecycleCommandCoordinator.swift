@@ -308,7 +308,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
         if let parentID = draft.parentID,
            parentIsChanging,
            TaskTrackingAvailabilityService
-               .trackableTaskIDs(tasks: tasks)
+               .visibleTaskIDs(tasks: tasks)
                .contains(parentID) == false
         {
             throw TaskLifecycleMutationError.parentUnavailable

@@ -1,48 +1,25 @@
 import Foundation
 
-nonisolated struct TaskWorkEligibility: Equatable {
-    let visibleTaskIDs: Set<UUID>
-    let trackableTaskIDs: Set<UUID>
-}
-
 nonisolated enum TaskParentChangeBlocker: Equatable {
     case archived
     case unavailable
 }
 
-/// Resolves visibility and work eligibility for an entire hierarchy in linear
-/// time.
-///
-/// Archived or deleted branches are hidden and cannot receive new work. Legacy
-/// planned/active/completed raw values are inert compatibility bytes.
+/// Which tasks take part. An archived or deleted task hides everything below
+/// it, and hidden tasks receive neither time nor subtasks.
 nonisolated enum TaskTrackingAvailabilityService {
-    static func eligibility(tasks: [TaskNode]) -> TaskWorkEligibility {
+    static func visibleTaskIDs(tasks: [TaskNode]) -> Set<UUID> {
         let canonicalTasks = tasks.deduplicatedByID()
-        let allTaskIDs = Set(canonicalTasks.map(\.id))
-        let childIDsByParentID = Dictionary(grouping: canonicalTasks, by: \TaskNode.parentID)
-            .mapValues { children in children.map(\.id) }
-
         let hiddenTaskIDs = descendantClosure(
             startingWith: Set(
                 canonicalTasks.lazy
                     .filter { $0.deletedAt != nil || $0.isArchivedForLifecycle }
                     .map(\.id)
             ),
-            childIDsByParentID: childIDsByParentID
+            childIDsByParentID: Dictionary(grouping: canonicalTasks, by: \TaskNode.parentID)
+                .mapValues { $0.map(\.id) }
         )
-        let visibleTaskIDs = allTaskIDs.subtracting(hiddenTaskIDs)
-        return TaskWorkEligibility(
-            visibleTaskIDs: visibleTaskIDs,
-            trackableTaskIDs: visibleTaskIDs
-        )
-    }
-
-    static func visibleTaskIDs(tasks: [TaskNode]) -> Set<UUID> {
-        eligibility(tasks: tasks).visibleTaskIDs
-    }
-
-    static func trackableTaskIDs(tasks: [TaskNode]) -> Set<UUID> {
-        eligibility(tasks: tasks).trackableTaskIDs
+        return Set(canonicalTasks.map(\.id)).subtracting(hiddenTaskIDs)
     }
 
     /// Tasks that can receive newly recorded time. A recurrence template is a
@@ -62,7 +39,7 @@ nonisolated enum TaskTrackingAvailabilityService {
             recurrenceOccurrences.visibleDeduplicatedByID()
                 .map(\.templateTaskID)
         )
-        return trackableTaskIDs(tasks: tasks)
+        return visibleTaskIDs(tasks: tasks)
             .subtracting(
                 ruleTemplateTaskIDs.union(occurrenceTemplateTaskIDs)
             )

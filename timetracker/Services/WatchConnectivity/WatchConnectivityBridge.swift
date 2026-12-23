@@ -29,6 +29,13 @@ final class WatchConnectivityBridge: NSObject {
         super.init()
     }
 
+    /// What changed before the session was active could not be sent.
+    private func sendCurrentState() {
+        let container = AppModelContainerFactory.shared
+        guard AppCloudSync.allowsUserWrites else { return }
+        SystemActionEffects.apply(container: container, events: [], forcedSinks: [.watch])
+    }
+
     func activateIfSupported() {
         guard let session else { return }
         session.delegate = self
@@ -103,12 +110,15 @@ final class WatchConnectivityBridge: NSObject {
 extension WatchConnectivityBridge: WCSessionDelegate {
     nonisolated func session(
         _: WCSession,
-        activationDidCompleteWith _: WCSessionActivationState,
+        activationDidCompleteWith state: WCSessionActivationState,
         error: Error?
     ) {
-        guard let error else { return }
         Task { @MainActor [weak self] in
-            self?.recordFailure(operation: "activation", error: error)
+            if let error {
+                self?.recordFailure(operation: "activation", error: error)
+            } else if state == .activated {
+                self?.sendCurrentState()
+            }
         }
     }
 

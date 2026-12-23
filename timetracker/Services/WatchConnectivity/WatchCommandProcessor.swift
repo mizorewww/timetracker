@@ -21,7 +21,10 @@ struct WatchCommandProcessor {
             return outcome.result
         } catch {
             logger.error("Watch command failed: \(error.localizedDescription, privacy: .public)")
-            SystemActionEffects.apply(container: container, events: [], forcedSinks: [.watch])
+            // The emergency store is empty and must not replace what the Watch shows.
+            if AppCloudSync.allowsUserWrites {
+                SystemActionEffects.apply(container: container, events: [], forcedSinks: [.watch])
+            }
             return WatchCommandResult(commandID: command.id, status: .failed)
         }
     }

@@ -1,99 +1,65 @@
 import SwiftUI
+import UIKit
 
-struct TodayHeatmapSettingsSection: View {
-    let store: TimeTrackerStore
-    let onChangePeriod: (ActivityHeatmapPeriod) -> Void
-    let onChangeSelection: ([UUID]) -> Void
-
-    var body: some View {
-        Section {
-            Picker(selection: periodBinding) {
-                ForEach(ActivityHeatmapPeriod.allCases) { period in
-                    Text(.app(period.settingsLocalizationKey))
-                        .tag(period)
-                        .accessibilityIdentifier(
-                            "settings.todayHeatmap.period.\(period.rawValue)"
-                        )
-                }
-            } label: {
-                SettingsRowLabel(
-                    title: AppStrings.localized("heatmap.settings.period"),
-                    systemImage: "calendar",
-                    tint: .green
-                )
-            }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("settings.todayHeatmap.period")
-
-            NavigationLink {
-                TodayHeatmapTaskSelectionView(
-                    store: store,
-                    onChangeSelection: onChangeSelection
-                )
-            } label: {
-                SettingsValueRow(
-                    title: AppStrings.localized("heatmap.settings.tasks"),
-                    value: selectionSummary,
-                    systemImage: "square.grid.3x3.fill",
-                    tint: .green
-                )
-            }
-            .accessibilityIdentifier("settings.todayHeatmap.tasks")
-        } header: {
-            SettingsHeader(
-                symbol: "square.grid.3x3.fill",
-                title: AppStrings.localized("heatmap.settings.title")
-            )
-        } footer: {
-            Text(.app("heatmap.settings.footer"))
-        }
-    }
-
-    private var selectedTaskIDs: [UUID] {
-        store.todayHeatmapSelectedTaskIDs
-    }
-
-    private var periodBinding: Binding<ActivityHeatmapPeriod> {
-        Binding(
-            get: { store.preferences.todayHeatmapPeriod },
-            set: { period in
-                guard period != store.preferences.todayHeatmapPeriod else {
-                    return
-                }
-                onChangePeriod(period)
-            }
+/// Pickers still written in SwiftUI, for pushing onto a UIKit page. Each
+/// function is replaced by its UIKit picker once that exists.
+enum HostedPickers {
+    static func taskPicker(
+        context: SceneContext,
+        selectedTaskID: UUID?,
+        onSelect: @escaping (UUID) -> Void
+    ) -> UIViewController {
+        UIHostingController(rootView: TaskHierarchyPicker(
+            store: context.store,
+            mode: .singleSelection(selectedTaskID: selectedTaskID),
+            onDismiss: {},
+            onSelect: onSelect
         )
+        .environment(context.feedbackRouter))
     }
 
-    private var selectionSummary: String {
-        guard selectedTaskIDs.isEmpty == false else {
-            return AppStrings.localized("heatmap.settings.off")
-        }
-        return String.localizedStringWithFormat(
-            AppStrings.localized("heatmap.settings.taskCount"),
-            selectedTaskIDs.count
+    static func heatmapTaskPicker(context: SceneContext) -> UIViewController {
+        UIHostingController(rootView: TodayHeatmapTaskSelectionView(
+            store: context.store,
+            feedbackRouter: context.feedbackRouter
         )
+        .environment(context.feedbackRouter))
+    }
+
+    static func symbolPicker(
+        symbol: String,
+        colorHex: String,
+        onChange: @escaping (_ symbol: String, _ colorHex: String) -> Void
+    ) -> UIViewController {
+        let controller = UIHostingController(rootView: HostedSymbolPicker(
+            symbol: symbol,
+            colorHex: colorHex,
+            onChange: onChange
+        ))
+        controller.title = AppStrings.localized("editor.symbol.title")
+        return controller
     }
 }
 
-private extension ActivityHeatmapPeriod {
-    var settingsLocalizationKey: String {
-        switch self {
-        case .oneMonth:
-            "heatmap.settings.period.oneMonth"
-        case .threeMonths:
-            "heatmap.settings.period.threeMonths"
-        case .sixMonths:
-            "heatmap.settings.period.sixMonths"
-        case .oneYear:
-            "heatmap.settings.period.oneYear"
-        }
+private struct HostedSymbolPicker: View {
+    @State var symbol: String
+    @State var colorHex: String
+    let onChange: (String, String) -> Void
+
+    var body: some View {
+        SymbolAndColorPicker(
+            symbols: SymbolCatalog.symbolNames,
+            searchKeywords: SymbolCatalog.searchKeywords,
+            symbolName: $symbol,
+            colorHex: $colorHex
+        )
+        .onChange(of: [symbol, colorHex]) { onChange(symbol, colorHex) }
     }
 }
 
 private struct TodayHeatmapTaskSelectionView: View {
     let store: TimeTrackerStore
-    let onChangeSelection: ([UUID]) -> Void
+    let feedbackRouter: AppSceneFeedbackRouter
 
     var body: some View {
         TaskHierarchyPicker(
@@ -117,6 +83,12 @@ private struct TodayHeatmapTaskSelectionView: View {
                 .disabled(selectedTaskIDs.isEmpty)
                 .accessibilityIdentifier("settings.todayHeatmap.taskPicker.clear")
             }
+        }
+    }
+
+    private func onChangeSelection(_ taskIDs: [UUID]) {
+        feedbackRouter.perform(title: AppStrings.localized("heatmap.settings.title")) {
+            try store.setTodayHeatmapTaskIDs(taskIDs)
         }
     }
 

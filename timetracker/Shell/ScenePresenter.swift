@@ -9,6 +9,8 @@ protocol RoutedSheet: UIViewController {
 /// The navigation controller every UIKit sheet is wrapped in.
 final class SheetNavigationController: UINavigationController, RoutedSheet {
     var onDismissed: (() -> Void)?
+    /// Presents the sheets this one opens on top of itself.
+    var nestedPresenter: ScenePresenter?
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)

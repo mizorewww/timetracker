@@ -130,7 +130,8 @@ final class TaskEditorSession {
               Set(latestByExistingID.keys) ==
               Set(baselineByExistingID.keys),
               draft.checklistItems.allSatisfy({
-                  guard let existingID = $0.existingID else { return false }
+                  // One typed just now has nothing to merge yet.
+                  guard let existingID = $0.existingID else { return true }
                   return latestByExistingID[existingID] != nil &&
                       baselineByExistingID[existingID] != nil
               })
@@ -141,8 +142,8 @@ final class TaskEditorSession {
         var rebasedDraft = draft
         for index in rebasedDraft.checklistItems.indices {
             let visibleItem = rebasedDraft.checklistItems[index]
-            guard let existingID = visibleItem.existingID,
-                  let oldItem = baselineByExistingID[existingID],
+            guard let existingID = visibleItem.existingID else { continue }
+            guard let oldItem = baselineByExistingID[existingID],
                   let latestItem = latestByExistingID[existingID]
             else {
                 return false

@@ -54,6 +54,23 @@ struct TaskDetailAutosaveTests {
         #expect(fixture.autosave.unsavedChangesMessage != nil)
     }
 
+    private func makePageWithChecklist(
+        _ titles: [String]
+    ) throws -> (page: TaskDetailViewController, store: TimeTrackerStore, container: ModelContainer, items: [UUID]) {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Original", parentID: nil, deviceID: "seed")
+        context.insert(task)
+        let writer = ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
+        let items = titles.enumerated().map { index, title in
+            writer.insert(.init(title: title, sortOrder: Double(index)), taskID: task.id).id
+        }
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        let page = try makePage(for: task.id, store: store, feedback: AppSceneFeedbackRouter())
+        return (page, store, context.container, items)
+    }
+
     private func makePage(
         for taskID: UUID,
         store: TimeTrackerStore,
@@ -142,6 +159,30 @@ struct TaskDetailAutosaveTests {
         let saved = try #require(ModelContext(context.container).fetch(FetchDescriptor<TaskNode>()).first)
         #expect((saved.iconName == "paintbrush") == onlyAnIconChanged)
         #expect((feedback.current == nil) == onlyAnIconChanged)
+    }
+
+    /// The icon of the item before arrives while the next one is typed.
+    @Test
+    func anAutomaticIconDoesNotBlockANewItem() async throws {
+        let (page, store, container, _) = try makePageWithChecklist(["First"])
+        let window = try show(page)
+        defer { window.isHidden = true }
+        #expect(await eventually { page.viewIfLoaded?.window != nil })
+        page.session.draft.checklistItems.append(ChecklistEditorDraft(title: "Typed"))
+
+        let other = ModelContext(container)
+        let visual = try #require(other.fetch(FetchDescriptor<ChecklistItemVisual>()).first)
+        visual.iconName = "book"
+        visual.markMutated(at: Date(), deviceID: "other")
+        try other.save()
+        try store.refresh()
+        page.reload()
+        page.updatePropertiesIfNeeded()
+
+        #expect(page.saveNow())
+        let saved = try ModelContext(container).fetch(FetchDescriptor<ChecklistItem>())
+        #expect(Set(saved.map(\.title)) == ["First", "Typed"])
+        #expect(page.session.draft.checklistItems.first?.iconName == "book")
     }
 
     /// The page holds a change back while a field is in use, and the caret

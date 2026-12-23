@@ -15,6 +15,12 @@ struct StoreScopedTimerCommandCoordinator {
             guard try ledger.tasks.directWorkTask(id: taskID) != nil else {
                 throw SystemActionCommandError.taskNotFound
             }
+            // A focus that ran out while the app was away runs no more.
+            for run in try ledger.pomodoro.activeRuns()
+                where try run.taskID == taskID && ledger.pomodoro.completeExpiredFocus(run)
+            {
+                ledger.note(run)
+            }
             let running = try ledger.time.activeSegments().first {
                 try $0.taskID == taskID && ledger.time.hasLostItsSession($0) == false
             }

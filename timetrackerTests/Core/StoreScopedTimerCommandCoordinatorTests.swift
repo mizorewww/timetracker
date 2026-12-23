@@ -170,6 +170,28 @@ struct StoreScopedTimerCommandCoordinatorTests {
         #expect(try freshTimeRepository(context.container).activeSegments().isEmpty)
     }
 
+    /// Closed later at its deadline, it would take the new timer with it.
+    @Test
+    func startingTheTaskOfAnExpiredFocusStartsANewTimer() throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Task", parentID: nil, deviceID: "test")
+        context.insert(task)
+        try context.save()
+        let now = Date()
+        let focus = try StoreScopedPomodoroCommandCoordinator(
+            session: .testHarness(context.container), nowProvider: { now - 3600 }
+        ).start(taskID: task.id, focusSeconds: 1500, breakSeconds: 300, longBreakSeconds: nil, targetRounds: 2)
+
+        let outcome = try StoreScopedTimerCommandCoordinator(
+            session: .testHarness(context.container), nowProvider: { now }
+        ).start(taskID: task.id)
+
+        #expect(outcome.segmentID != nil && outcome.segmentID != focus.segmentID)
+        let segments = try freshTimeRepository(context.container).allSegments()
+        #expect(segments.first { $0.id == focus.segmentID }?.endedAt == now - 3600 + 1500)
+        #expect(segments.filter { $0.endedAt == nil }.map(\.id) == [outcome.segmentID])
+    }
+
     /// Another device deleted the record, or moved it to another task, while
     /// this one restarted its timer. Nothing shows the timer any more.
     @Test(arguments: [false, true])

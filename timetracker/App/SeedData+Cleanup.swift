@@ -4,13 +4,6 @@ import SwiftData
 
 extension SeedData {
     static func clearDemoData(context: ModelContext) throws {
-        try context.performAtomicMutation {
-            try clearDemoDataChanges(context: context)
-        }
-        setAutomaticDemoSeedingDisabled(true)
-    }
-
-    private static func clearDemoDataChanges(context: ModelContext) throws {
         let now = Date()
         let deviceID = DeviceIdentity.current
         let allTasks = try context.fetch(FetchDescriptor<TaskNode>())
@@ -112,7 +105,7 @@ extension SeedData {
             now: now,
             deviceID: deviceID
         )
-        try context.saveAfterMutationStep()
+        setAutomaticDemoSeedingDisabled(true)
     }
 }
 #endif

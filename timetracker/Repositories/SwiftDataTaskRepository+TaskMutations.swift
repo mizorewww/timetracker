@@ -36,7 +36,6 @@ nonisolated extension SwiftDataTaskRepository {
 
         context.insert(node)
         try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id)
-        try context.saveAfterMutationStep()
         return node
     }
 
@@ -68,7 +67,6 @@ nonisolated extension SwiftDataTaskRepository {
         node.dueAt = dueAt
         node.markMutated(at: Date(), deviceID: deviceID)
         try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id)
-        try context.saveAfterMutationStep()
     }
 
     func archiveTask(taskID: UUID) throws {
@@ -76,13 +74,11 @@ nonisolated extension SwiftDataTaskRepository {
         let now = Date()
         node.archivedAt = node.archivedAt ?? now
         node.markMutated(at: now, deviceID: deviceID)
-        try context.saveAfterMutationStep()
     }
 
     func unarchiveTask(taskID: UUID) throws {
         guard let node = try task(id: taskID), node.isArchivedForLifecycle else { return }
         node.archivedAt = nil
         node.markMutated(at: Date(), deviceID: deviceID)
-        try context.saveAfterMutationStep()
     }
 }

@@ -28,34 +28,32 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             nil
         }
 
-        try context.performAtomicMutation {
-            for sessionSegment in liveSessionSegments where
-                sessionSegment.id == segment.id || sessionSegment.taskID != taskID
-            {
-                sessionSegment.taskID = taskID
-                sessionSegment.markMutated(at: now, deviceID: deviceID)
-            }
-            segment.startedAt = startedAt
-            segment.endedAt = endedAt
+        for sessionSegment in liveSessionSegments where
+            sessionSegment.id == segment.id || sessionSegment.taskID != taskID
+        {
+            sessionSegment.taskID = taskID
+            sessionSegment.markMutated(at: now, deviceID: deviceID)
+        }
+        segment.startedAt = startedAt
+        segment.endedAt = endedAt
 
-            if let linkedSession {
-                linkedSession.taskID = taskID
-                if let reboundTitleSnapshot {
-                    linkedSession.titleSnapshot = reboundTitleSnapshot
-                }
-                linkedSession.startedAt = liveSessionSegments.map(\.startedAt).min() ?? startedAt
-                linkedSession.endedAt = liveSessionSegments.contains { $0.endedAt == nil }
-                    ? nil
-                    : max(
-                        linkedSession.startedAt,
-                        liveSessionSegments.compactMap(\.endedAt).max() ?? linkedSession.startedAt
-                    )
-                linkedSession.note = UserText.note(note)
-                linkedSession.markMutated(
-                    at: now,
-                    deviceID: deviceID
-                )
+        if let linkedSession {
+            linkedSession.taskID = taskID
+            if let reboundTitleSnapshot {
+                linkedSession.titleSnapshot = reboundTitleSnapshot
             }
+            linkedSession.startedAt = liveSessionSegments.map(\.startedAt).min() ?? startedAt
+            linkedSession.endedAt = liveSessionSegments.contains { $0.endedAt == nil }
+                ? nil
+                : max(
+                    linkedSession.startedAt,
+                    liveSessionSegments.compactMap(\.endedAt).max() ?? linkedSession.startedAt
+                )
+            linkedSession.note = UserText.note(note)
+            linkedSession.markMutated(
+                at: now,
+                deviceID: deviceID
+            )
         }
     }
 
@@ -68,29 +66,27 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                 $0.id != segment.id && $0.deletedAt == nil
             }
         } ?? []
-        try context.performAtomicMutation {
-            segment.markDeleted(at: now, deviceID: deviceID)
+        segment.markDeleted(at: now, deviceID: deviceID)
 
-            if let linkedSession {
-                if remaining.isEmpty {
-                    linkedSession.deletedAt = now
-                } else {
-                    linkedSession.taskID = remaining[0].taskID
-                    linkedSession.startedAt = remaining.map(\.startedAt).min()
-                        ?? linkedSession.startedAt
-                    linkedSession.endedAt = remaining.contains { $0.endedAt == nil }
-                        ? nil
-                        : max(
-                            linkedSession.startedAt,
-                            remaining.compactMap(\.endedAt).max()
-                                ?? linkedSession.startedAt
-                        )
-                }
-                linkedSession.markMutated(
-                    at: now,
-                    deviceID: deviceID
-                )
+        if let linkedSession {
+            if remaining.isEmpty {
+                linkedSession.deletedAt = now
+            } else {
+                linkedSession.taskID = remaining[0].taskID
+                linkedSession.startedAt = remaining.map(\.startedAt).min()
+                    ?? linkedSession.startedAt
+                linkedSession.endedAt = remaining.contains { $0.endedAt == nil }
+                    ? nil
+                    : max(
+                        linkedSession.startedAt,
+                        remaining.compactMap(\.endedAt).max()
+                            ?? linkedSession.startedAt
+                    )
             }
+            linkedSession.markMutated(
+                at: now,
+                deviceID: deviceID
+            )
         }
     }
 
@@ -100,18 +96,16 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         guard session?.deletedAt == nil else { return }
         let now = nowProvider()
         let activeSessionSegments = try activeSegments(in: sessionID)
-        try context.performAtomicMutation {
-            for segment in activeSessionSegments {
-                segment.endedAt = max(now, segment.startedAt)
-                segment.markMutated(at: now, deviceID: deviceID)
-            }
-            guard let session else { return }
-            session.endedAt = try max(
-                session.startedAt,
-                latestEndedAt(for: sessionID) ?? now
-            )
-            session.markMutated(at: now, deviceID: deviceID)
+        for segment in activeSessionSegments {
+            segment.endedAt = max(now, segment.startedAt)
+            segment.markMutated(at: now, deviceID: deviceID)
         }
+        guard let session else { return }
+        session.endedAt = try max(
+            session.startedAt,
+            latestEndedAt(for: sessionID) ?? now
+        )
+        session.markMutated(at: now, deviceID: deviceID)
     }
 
     private func segment(id: UUID) throws -> TimeSegment? {

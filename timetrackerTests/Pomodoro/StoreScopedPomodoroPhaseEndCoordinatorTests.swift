@@ -178,6 +178,7 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
         )
         _ = try timers.startTask(taskID: task.id, source: .timer)
         let otherTimer = try timers.startTask(taskID: otherTask.id, source: .timer)
+        try timers.context.save()
         try setTestAllowParallelTimers(allowParallelTimers, context: timers.context)
 
         let resumed = try makeCoordinator(context.container, now: afterFocus)
@@ -224,12 +225,10 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
     }
 
     private func makeTask(_ title: String, context: ModelContext) throws -> TaskNode {
-        try SwiftDataTaskRepository(context: context, deviceID: "test").createTask(
-            title: title,
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
-        )
+        let task = try SwiftDataTaskRepository(context: context, deviceID: "test")
+            .createTask(title: title, parentID: nil)
+        try context.save()
+        return task
     }
 
     private func requiredRun(

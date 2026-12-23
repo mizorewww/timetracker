@@ -27,6 +27,7 @@ struct TodayTimelineSnapshotTests {
             colorHex: "1677FF",
             iconName: "chart.bar"
         )
+        try context.save()
         let repository = SwiftDataTimeTrackingRepository(
             context: context,
             deviceID: "seed"
@@ -39,6 +40,7 @@ struct TodayTimelineSnapshotTests {
             endedAt: dayStart.addingTimeInterval(min(7200, now.timeIntervalSince(dayStart) / 2)),
             note: nil
         )
+        try context.save()
         try store.refreshLedgerDomain(
             plan: StoreRefreshPlan(scopes: [.ledgerVisible, .ledgerHistory])
         )

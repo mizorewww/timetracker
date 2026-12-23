@@ -53,7 +53,9 @@ struct LedgerRollbackTests {
                 nowProvider: { mutationDate }
             )
             do {
-                try repository.stopSession(sessionID: sessionID)
+                try context.performAtomicMutation(author: .localMutation) {
+                    try repository.stopSession(sessionID: sessionID)
+                }
                 Issue.record("Expected the read-only store to reject the session stop")
             } catch {
                 // The concrete SwiftData save error is intentionally not part of the repository API.

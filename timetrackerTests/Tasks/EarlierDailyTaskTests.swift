@@ -35,6 +35,7 @@ struct EarlierDailyTaskTests {
         let dayBefore = try #require(Calendar.current.date(byAdding: .day, value: -1, to: now))
         let template = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read", parentID: nil).id
+        try context.save()
         let session = StoreMutationSession.testHarness(context.container)
         try session.withFreshMutationContext {
             _ = try TaskRecurrenceService(context: $0, deviceID: "seed", now: dayBefore).save(

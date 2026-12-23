@@ -13,6 +13,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Errands", parentID: nil)
+        try context.save()
         let inbox = coordinator(context.container)
         _ = try inbox.add(title: "Buy stamps")
         let item = try #require(try openItems(context.container).first)
@@ -35,6 +36,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         let context = try makeTestContext()
         let parent = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Home", parentID: nil)
+        try context.save()
         let inbox = coordinator(context.container)
         _ = try inbox.add(title: "Fix the shelf")
         let item = try #require(try openItems(context.container).first)
@@ -134,6 +136,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         let context = try makeTestContext()
         let category = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createCategory(title: "Engineering", colorHex: "1677FF", iconName: "hammer")
+        try context.save()
         let inbox = coordinator(context.container)
 
         // 1. Route to Category creates a root task assigned to that category.

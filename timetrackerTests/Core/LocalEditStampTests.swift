@@ -64,6 +64,7 @@ struct LocalEditStampTests {
         try SwiftDataTaskRepository(context: context, deviceID: "here").updateCategory(
             categoryID: category.id, title: "Edited", colorHex: nil, iconName: nil, includesInForecast: true
         )
+        try context.save()
 
         let stored = ModelContext(context.container)
         #expect(try stored.fetch(FetchDescriptor<TaskNode>()).allSatisfy { $0.updatedAt > future })

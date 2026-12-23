@@ -68,16 +68,14 @@ nonisolated extension SwiftDataTaskRepository {
         // happen to use the same persisted timestamp, a shared operation UUID
         // prevents the winning order from being selected independently by row.
         let batchMutationID = UUID()
-        try context.performAtomicMutation {
-            for (index, categoryID) in orderedCategoryIDs.enumerated() {
-                guard let category = categoryByID[categoryID] else {
-                    throw TaskRepositoryError.categoryUnavailable
-                }
-                category.sortOrder = SortOrderPolicy.position(index)
-                category.updatedAt = mutationDate
-                category.deviceID = deviceID
-                category.clientMutationID = batchMutationID
+        for (index, categoryID) in orderedCategoryIDs.enumerated() {
+            guard let category = categoryByID[categoryID] else {
+                throw TaskRepositoryError.categoryUnavailable
             }
+            category.sortOrder = SortOrderPolicy.position(index)
+            category.updatedAt = mutationDate
+            category.deviceID = deviceID
+            category.clientMutationID = batchMutationID
         }
         return true
     }
@@ -102,7 +100,6 @@ nonisolated extension SwiftDataTaskRepository {
         )
         category.id = proposedID
         context.insert(category)
-        try context.saveAfterMutationStep()
         return category
     }
 
@@ -122,7 +119,6 @@ nonisolated extension SwiftDataTaskRepository {
         category.iconName = iconName
         category.includesInForecast = includesInForecast
         category.markMutated(at: Date(), deviceID: deviceID)
-        try context.saveAfterMutationStep()
     }
 
     func softDeleteCategory(categoryID: UUID) throws {
@@ -137,7 +133,6 @@ nonisolated extension SwiftDataTaskRepository {
         let now = Date()
         category.markDeleted(at: now, deviceID: deviceID)
         assignments.forEach { $0.markDeleted(at: now, deviceID: deviceID) }
-        try context.saveAfterMutationStep()
     }
 
     /// Stamps every write past all rows observed for the task, tombstones

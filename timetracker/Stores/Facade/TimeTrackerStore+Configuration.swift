@@ -14,7 +14,7 @@ extension TimeTrackerStore {
         var startupErrors: [Error] = []
         #if DEBUG
         do {
-            try context.withHistoryAuthor(.bootstrapMaintenance) {
+            try context.performAtomicMutation(author: .bootstrapMaintenance) {
                 try SeedData.ensureSeeded(context: context)
             }
         } catch {

@@ -12,6 +12,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
         let parent = try repository.createTask(title: "Project", parentID: nil)
         let child = try repository.createTask(title: "Subtask", parentID: parent.id)
+        try context.save()
         let timer = StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
         let lifecycle = StoreScopedTaskLifecycleCommandCoordinator(session: .testHarness(context.container))
         let started = try timer.start(taskID: child.id)
@@ -33,6 +34,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let context = try makeTestContext()
         let created = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Side project", parentID: nil)
+        try context.save()
         let lifecycle = StoreScopedTaskLifecycleCommandCoordinator(session: .testHarness(context.container))
 
         _ = try lifecycle.archive(taskID: created.id)
@@ -54,6 +56,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
         let first = try repository.createTask(title: "First", parentID: nil)
         let second = try repository.createTask(title: "Second", parentID: first.id)
+        try context.save()
         _ = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).start(taskID: second.id)
         first.parentID = second.id
         try context.save()

@@ -46,6 +46,7 @@ struct TaskRecurrenceWorkEligibilityTests {
             context: context,
             deviceID: "seed"
         ).createTask(title: "Past focus", parentID: nil)
+        try context.save()
         let now = try date(year: 2026, month: 8, day: 2, hour: 12)
 
         let activeRun = PomodoroRun(taskID: activeTask.id, deviceID: "pomodoro")
@@ -197,6 +198,7 @@ struct TaskRecurrenceWorkEligibilityTests {
         let container = context.container
         let template = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read daily", parentID: nil)
+        try context.save()
         context.insert(TaskQuantityGoal(taskID: template.id, targetAmount: 30, unitLabel: "pages", deviceID: "seed"))
         try context.save()
         let dayBefore = try date(year: 2026, month: 8, day: 1, hour: 12)
@@ -246,6 +248,7 @@ private extension TaskRecurrenceWorkEligibilityTests {
             colorHex: nil,
             iconName: nil
         )
+        try context.save()
         let now = try date(year: 2026, month: 7, day: 20, hour: 12)
         try saveRule(for: template.id, startDayKey: "2026-07-20", in: context.container, now: now)
         return Fixture(

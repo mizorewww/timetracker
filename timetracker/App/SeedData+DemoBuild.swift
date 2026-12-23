@@ -165,8 +165,6 @@ extension SeedData {
         if let days = AppDemoDataConfiguration.largeHistoryDays {
             try buildLargeHistory(context: context, days: days)
         }
-
-        try context.saveAfterMutationStep()
     }
 
     static func addSegment(

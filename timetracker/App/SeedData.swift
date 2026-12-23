@@ -82,9 +82,7 @@ extension SeedData {
         guard !isAutomaticDemoSeedingDisabled, AppCloudSync.allowsAutomaticDemoSeeding else { return }
         let taskCount = try context.fetch(FetchDescriptor<TaskNode>()).count
         guard taskCount == 0 else { return }
-        try context.performAtomicMutation {
-            try buildDemoData(context: context)
-        }
+        try buildDemoData(context: context)
     }
 
     static func replaceWithDemoData(context: ModelContext) throws {
@@ -94,10 +92,8 @@ extension SeedData {
             throw SeedDataError.demoDataCreationUnavailable
         }
 
-        try context.performAtomicMutation {
-            try clearAll(context: context, includesPreferences: false)
-            try buildDemoData(context: context)
-        }
+        try clearAll(context: context, includesPreferences: false)
+        try buildDemoData(context: context)
         setAutomaticDemoSeedingDisabled(false)
     }
 }

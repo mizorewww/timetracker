@@ -122,6 +122,7 @@ struct LedgerMathTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "test")
             .createTask(title: "Rapid restart", parentID: nil)
+        try context.save()
 
         let started = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).start(taskID: task.id)
         let firstID = try #require(started.segmentID)

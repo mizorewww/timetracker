@@ -11,6 +11,7 @@ struct WatchAndQuantityCommandTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Walk", parentID: nil)
+        try context.save()
         let processor = WatchCommandProcessor(session: .testHarness(context.container))
         let now = Date()
 
@@ -34,6 +35,7 @@ struct WatchAndQuantityCommandTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read", parentID: nil)
+        try context.save()
         let processor = WatchCommandProcessor(session: .testHarness(context.container))
         let now = Date()
         let started = try processor.process(
@@ -107,6 +109,7 @@ struct WatchAndQuantityCommandTests {
         try store.configureIfNeeded(context: context)
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Water", parentID: nil)
+        try context.save()
         var draft = TaskEditorDraft(task: task, checklistItems: [])
         draft.quantityGoal = TaskQuantityGoalDraft(targetAmount: 8, unitLabel: "cups")
         guard case let .saved(taskID) = store.saveTaskDraftResult(draft) else {

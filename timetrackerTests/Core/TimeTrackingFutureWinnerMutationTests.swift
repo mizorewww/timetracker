@@ -14,13 +14,15 @@ struct TimeTrackingFutureWinnerMutationTests {
             startedAt: Date(timeIntervalSinceReferenceDate: 800_100_000)
         )
         let editedStart = editFixture.startedAt.addingTimeInterval(1)
-        try repository(editFixture).updateSegment(
-            segmentID: editFixture.segmentID,
-            taskID: editFixture.taskID,
-            startedAt: editedStart,
-            endedAt: nil,
-            note: "Edited"
-        )
+        try change(editFixture) {
+            try $0.updateSegment(
+                segmentID: editFixture.segmentID,
+                taskID: editFixture.taskID,
+                startedAt: editedStart,
+                endedAt: nil,
+                note: "Edited"
+            )
+        }
         try verifyDominanceAfterStaleCopies(editFixture) { segment, session, _ in
             #expect(segment.startedAt == editedStart)
             #expect(session.startedAt == editedStart)
@@ -32,7 +34,7 @@ struct TimeTrackingFutureWinnerMutationTests {
             title: "Future delete",
             startedAt: Date(timeIntervalSinceReferenceDate: 800_200_000)
         )
-        try repository(deleteFixture).softDeleteSegment(segmentID: deleteFixture.segmentID)
+        try change(deleteFixture) { try $0.softDeleteSegment(segmentID: deleteFixture.segmentID) }
         try verifyDominanceAfterStaleCopies(deleteFixture) { segment, session, context in
             #expect(segment.deletedAt != nil)
             #expect(session.deletedAt != nil)
@@ -46,7 +48,7 @@ struct TimeTrackingFutureWinnerMutationTests {
             title: "Future session stop",
             startedAt: Date(timeIntervalSinceReferenceDate: 800_300_000)
         )
-        try repository(stopFixture).stopSession(sessionID: stopFixture.sessionID)
+        try change(stopFixture) { try $0.stopSession(sessionID: stopFixture.sessionID) }
         try verifyDominanceAfterStaleCopies(stopFixture) { segment, session, _ in
             #expect(segment.endedAt == stopFixture.mutationDate)
             #expect(session.endedAt == stopFixture.mutationDate)
@@ -76,6 +78,7 @@ struct TimeTrackingFutureWinnerMutationTests {
             nowProvider: { startedAt }
         )
         let segment = try repo.startTask(taskID: task.id, source: .timer)
+        try context.save()
         let session = try #require(try repo.sessions(ids: [segment.sessionID]).first)
         let mutationDate = startedAt.addingTimeInterval(30)
         let futureDate = mutationDate.addingTimeInterval(3600)
@@ -96,12 +99,17 @@ struct TimeTrackingFutureWinnerMutationTests {
         )
     }
 
-    private func repository(_ fixture: Fixture) -> SwiftDataTimeTrackingRepository {
-        SwiftDataTimeTrackingRepository(
-            context: ModelContext(fixture.container),
+    private func change(
+        _ fixture: Fixture,
+        _ action: (SwiftDataTimeTrackingRepository) throws -> Void
+    ) throws {
+        let context = ModelContext(fixture.container)
+        try action(SwiftDataTimeTrackingRepository(
+            context: context,
             deviceID: "mutation",
             nowProvider: { fixture.mutationDate }
-        )
+        ))
+        try context.save()
     }
 
     private func verifyDominanceAfterStaleCopies(

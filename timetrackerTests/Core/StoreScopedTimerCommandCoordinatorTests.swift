@@ -19,6 +19,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
             colorHex: nil,
             iconName: nil
         )
+        try context.save()
         let firstCaller = ModelContext(container)
         let secondCaller = ModelContext(container)
 
@@ -95,6 +96,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
             source: .timer
         )
         _ = try repository.startTask(taskID: otherTask.id, source: .watch)
+        try context.save()
         try setTestAllowParallelTimers(false, context: context)
 
         let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(container)).start(taskID: selectedTask.id)
@@ -123,6 +125,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
             context: context,
             deviceID: "test"
         ).startTask(taskID: task.id, source: .timer)
+        try context.save()
 
         let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(container))
             .stop(segmentID: UUID())
@@ -140,6 +143,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "test")
             .createTask(title: "Restarted", parentID: nil)
+        try context.save()
         let coordinator = StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
         let old = try coordinator.start(taskID: task.id)
         _ = try coordinator.stop(segmentID: old.segmentID)
@@ -163,6 +167,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         for title in ["One", "Two"] {
             _ = try timers.startTask(taskID: tasks.createTask(title: title, parentID: nil).id, source: .timer)
         }
+        try context.save()
 
         let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).stopAll()
 

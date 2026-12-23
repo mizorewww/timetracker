@@ -1,5 +1,7 @@
 import XCTest
 
+private var isFirstLaunch = true
+
 extension XCTestCase {
     /// Launches an isolated demo-data app in English and waits until initial
     /// configuration finishes. The app is terminated at teardown.
@@ -15,6 +17,13 @@ extension XCTestCase {
         ] + extraArguments
         app.launchEnvironment["ApplePersistenceIgnoreState"] = "YES"
         app.launch()
+        if isFirstLaunch {
+            // This one installed the app. If an earlier run left a Live
+            // Activity, the system starts the new copy for it, without these
+            // arguments, and the test would get that one.
+            isFirstLaunch = false
+            app.launch()
+        }
         addTeardownBlock {
             if app.state != .notRunning {
                 app.terminate()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""归档 iOS 与 macOS Release 产物,导出开发签名 IPA,复制并签名校验 macOS .app,再生成 macOS zip。
+"""归档 iOS 与 Mac(Mac Catalyst)Release 产物,导出开发签名 IPA,复制并签名校验 Mac .app,再生成 zip。
 
 默认产物位于 build/Archives/<timestamp> 与 build/Exports/<timestamp>,
 build/Exports/latest 指向最近一次导出。同秒重复执行自动追加 -1/-2 后缀。
@@ -77,7 +77,7 @@ def main() -> int:
     print(f"==> Archiving macOS ({configuration}, team {team_id})")
     run([
         "xcodebuild", "-project", project, "-scheme", scheme, "-configuration", configuration,
-        "-destination", "generic/platform=macOS", "-archivePath", str(mac_archive),
+        "-destination", "generic/platform=macOS,variant=Mac Catalyst", "-archivePath", str(mac_archive),
         "-derivedDataPath", str(derived_data),
         f"DEVELOPMENT_TEAM={team_id}", "CODE_SIGN_STYLE=Automatic",
         "-allowProvisioningUpdates", "archive",

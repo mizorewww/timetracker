@@ -51,9 +51,9 @@ build-ios: ## 构建 iOS app(generic/platform=iOS)
 	  DEVELOPMENT_TEAM=$(DEVELOPMENT_TEAM) -allowProvisioningUpdates
 
 .PHONY: build-macos
-build-macos: ## 构建 macOS app(generic/platform=macOS)
+build-macos: ## 构建 Mac app(Mac Catalyst)
 	xcodebuild build -project $(PROJECT) -scheme $(SCHEME) \
-	  -configuration $(CONFIGURATION) -destination 'generic/platform=macOS' \
+	  -configuration $(CONFIGURATION) -destination 'generic/platform=macOS,variant=Mac Catalyst' \
 	  DEVELOPMENT_TEAM=$(DEVELOPMENT_TEAM) -allowProvisioningUpdates
 
 .PHONY: build-install-all
@@ -61,10 +61,10 @@ build-install-all: ## 构建 iOS+Watch 与 macOS(默认 Release),安装到设备
 	@$(TOOL).build_install_all
 
 .PHONY: test
-test: ## macOS 单元测试(timetrackerTests)
+test: ## Mac Catalyst 单元测试(timetrackerTests)
 	xcodebuild test -project $(PROJECT) -scheme $(SCHEME) \
 	  -configuration $(CONFIGURATION) \
-	  -destination 'platform=macOS' -only-testing:$(TEST_ONLY) \
+	  -destination 'platform=macOS,variant=Mac Catalyst' -only-testing:$(TEST_ONLY) \
 	  -parallel-testing-enabled NO ENABLE_TESTABILITY=YES
 
 .PHONY: test-ui-ios
@@ -98,14 +98,14 @@ test-ui-ios: ## 在自清理的临时 iOS 模拟器中运行所选 XCUITest
 	    SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG
 
 .PHONY: test-ui-macos
-test-ui-macos: ## 在 macOS 上运行所选 XCUITest
+test-ui-macos: ## 在 Mac(Mac Catalyst)上运行所选 XCUITest
 	@set -eu; \
 	  run_id="$$(date +%Y%m%d-%H%M%S)"; \
 	  result_root="$(CURDIR)/$(UI_TEST_RESULT_ROOT)"; \
 	  result_bundle="$$result_root/macOS-$$run_id.xcresult"; \
 	  mkdir -p "$$result_root"; \
 	  xcodebuild test -project $(PROJECT) -scheme $(SCHEME) \
-	    -destination 'platform=macOS' \
+	    -destination 'platform=macOS,variant=Mac Catalyst' \
 	    -resultBundlePath "$$result_bundle" \
 	    -only-testing:$(UI_TEST_ONLY) \
 	    -parallel-testing-enabled NO

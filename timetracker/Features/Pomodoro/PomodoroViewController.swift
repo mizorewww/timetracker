@@ -214,7 +214,9 @@ final class PomodoroViewController: ListViewController {
     private func chooseTask(current: UUID) {
         context.presentationRouter.presentSingleTaskPicker(
             selectedTaskID: current, context: .pomodoro
-        ) { [weak self] taskID in
+        ) { [weak self, store] taskID in
+            // Kept outside the page, which a new window size replaces.
+            store.selectTask(taskID, revealInToday: false)
             self?.chosenTaskID = taskID
             self?.reload()
             return true

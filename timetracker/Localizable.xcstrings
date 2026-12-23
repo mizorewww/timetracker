@@ -6384,13 +6384,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这会删除当前本机 SwiftData 存储中的任务和时间记录，然后写入一组多日演示数据。"
+            "value": "这会删除当前本机的任务和时间记录，然后写入一组多日演示数据。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這會刪除目前本機 SwiftData 儲存中的任務和時間記錄，然後寫入一組多日示範資料。"
+            "value": "這會刪除目前本機的任務和時間記錄，然後寫入一組多日示範資料。"
           }
         }
       }
@@ -10915,13 +10915,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在 iOS“设置”中允许 Time Tracker 使用实时活动。"
+            "value": "请在 iOS“设置”中允许时间追踪使用实时活动。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請在 iOS「設定」中允許 Time Tracker 使用即時動態。"
+            "value": "請在 iOS「設定」中允許時間追蹤使用即時動態。"
           }
         }
       }
@@ -11053,13 +11053,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "ActivityKit 返回了临时系统错误。保持 Time Tracker 打开后重试。"
+            "value": "ActivityKit 返回了临时系统错误。保持时间追踪打开后重试。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ActivityKit 傳回暫時性系統錯誤。保持 Time Tracker 開啟後重試。"
+            "value": "ActivityKit 傳回暫時性系統錯誤。保持時間追蹤開啟後重試。"
           }
         }
       }
@@ -11812,13 +11812,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法打开设置。请从主屏幕打开“设置”，并检查时间追踪器的 iCloud 访问权限。"
+            "value": "无法打开设置。请从主屏幕打开“设置”，并检查时间追踪的 iCloud 访问权限。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法開啟設定。請從主畫面開啟「設定」，並檢查時間追蹤器的 iCloud 存取權限。"
+            "value": "無法開啟設定。請從主畫面開啟「設定」，並檢查時間追蹤的 iCloud 存取權限。"
           }
         }
       }
@@ -11858,13 +11858,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查 iCloud 访问权限后，请从 App 切换器关闭时间追踪器，然后重新打开。"
+            "value": "检查 iCloud 访问权限后，请从 App 切换器关闭时间追踪，然后重新打开。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檢查 iCloud 存取權限後，請從 App 切換器關閉時間追蹤器，然後重新開啟。"
+            "value": "檢查 iCloud 存取權限後，請從 App 切換器關閉時間追蹤，然後重新開啟。"
           }
         }
       }
@@ -13054,13 +13054,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "固定任务会始终显示在 Quick Start 顶部。点按固定任务可将其移除，也可从下方添加可用任务。"
+            "value": "固定任务会始终显示在快速开始顶部。点按固定任务可将其移除，也可从下方添加可用任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "固定任務會一直顯示在 Quick Start 頂部。點按固定任務可將其移除，也可從下方加入可用任務。"
+            "value": "固定任務會一直顯示在快速開始頂部。點按固定任務可將其移除，也可從下方加入可用任務。"
           }
         }
       }
@@ -20661,19 +20661,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld of %lld tasks selected."
+            "value": "%lld tasks selected, up to %lld."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已选择 %lld / %lld 个任务。"
+            "value": "已选择 %lld 个任务，最多 %lld 个。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已選擇 %lld / %lld 個任務。"
+            "value": "已選擇 %lld 個任務，最多 %lld 個。"
           }
         }
       }

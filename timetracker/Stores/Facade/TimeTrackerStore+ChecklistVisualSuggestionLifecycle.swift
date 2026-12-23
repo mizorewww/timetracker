@@ -36,12 +36,14 @@ extension TimeTrackerStore {
             if outcome.didMutate {
                 finishStoreScopedMutation(events: outcome.events)
             } else {
+                postponeChecklistVisualSuggestion(request)
                 try refresh(plan: StoreRefreshPlan(scopes: [.tasks, .checklist]))
             }
         } catch {
             // LLM output is advisory. A task/item that disappeared or changed in
             // another scene is a stale result, not an error that should overwrite
             // user feedback. Refresh the local read models when possible.
+            postponeChecklistVisualSuggestion(request)
             try? refresh(plan: StoreRefreshPlan(scopes: [.tasks, .checklist]))
         }
     }
@@ -78,6 +80,12 @@ extension TimeTrackerStore {
         else {
             return
         }
+        postponeChecklistVisualSuggestion(request)
+    }
+
+    /// An item still without an icon is asked about again as soon as a request
+    /// ends. One that brought nothing has to wait, or it would repeat forever.
+    private func postponeChecklistVisualSuggestion(_ request: ChecklistVisualSuggestionRequest) {
         checklistVisualSuggestionLifecycle.failureByItemID[request.itemID] =
             ChecklistVisualSuggestionFailure(
                 fingerprint: request.fingerprint,

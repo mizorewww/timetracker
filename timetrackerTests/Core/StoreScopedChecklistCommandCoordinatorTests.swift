@@ -1,5 +1,7 @@
 import Foundation
+import OpenAI
 import SwiftData
+import Synchronization
 import Testing
 @testable import timetracker
 
@@ -246,6 +248,48 @@ struct StoreScopedChecklistCommandCoordinatorTests {
 
         #expect(outcome.didMutate == false)
         #expect(try ModelContext(context.container).fetch(FetchDescriptor<ChecklistItemVisual>()).isEmpty)
+    }
+
+    /// Each request is paid for.
+    @Test
+    func aSuggestionThatCannotBeSavedIsNotRequestedAgainAtOnce() async throws {
+        let storeURL = try makeStoreDirectory().appending(path: "suggestion.store")
+        let schema = TimeTrackerModelRegistry.currentSchema
+        try initializeWritableStore(at: storeURL, schema: schema) { context in
+            let task = TaskNode(title: "Visual owner", parentID: nil, deviceID: "seed")
+            context.insert(task)
+            ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
+                .insert(.init(title: "Item", sortOrder: 0), taskID: task.id)
+        }
+        let requests = Mutex(0)
+        let store = TimeTrackerStore(
+            llmCredentialStore: InMemoryCredentialStore(nil),
+            checklistVisualSuggestionService: LLMChecklistVisualSuggestionService { _, _ in
+                requests.withLock { $0 += 1 }
+                let body = #"""
+                {"id":"r","object":"chat.completion","created":0,"model":"model",\#
+                "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant",\#
+                "content":"{\"iconName\":\"book\",\"colorHex\":\"16A34A\"}"}}]}
+                """#
+                return try JSONDecoder().decode(ChatResult.self, from: Data(body.utf8))
+            },
+            writeAuthorization: .isolatedTestHarness
+        )
+        try store.configureRepositoriesIfNeeded(context: ModelContext(makeReadOnlyContainer(at: storeURL, schema: schema)))
+        try store.refresh()
+        store.preferences.llmEndpoint = "https://example.test/v1"
+        store.preferences.llmAPIKey = "key"
+        store.preferences.llmAvailableModelIDs = ["model"]
+        store.preferences.llmSelectedModel = "model"
+        store.preferences.llmAutomaticSuggestionsEnabled = true
+
+        store.autoSuggestChecklistVisualsIfNeeded()
+        let lifecycle = store.checklistVisualSuggestionLifecycle
+        #expect(await eventually { requests.withLock { $0 } == 1 && lifecycle.inFlightIDs.isEmpty })
+
+        // Nothing waits to be sent, and asking again changes that no more.
+        store.autoSuggestChecklistVisualsIfNeeded()
+        #expect(lifecycle.debounceTasksByItemID.isEmpty)
     }
 
     private func makeTask(in context: ModelContext, title: String) throws -> TaskNode {

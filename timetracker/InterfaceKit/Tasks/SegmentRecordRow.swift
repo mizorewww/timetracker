@@ -35,8 +35,10 @@ extension ListRow {
         )
         let actions = segmentActions(segment, context: context, presenter: presenter)
 
+        // Left alone while nothing it shows changes, so an open menu stays open.
         var row = ListRow(
             id: id,
+            content: [record, record.timeRange, taskID] as [AnyHashable],
             configuration: { _ in
                 ViewConfiguration<SegmentRecordView>(minimumHeight: Theme.minimumTarget) { view in
                     view.configure(record)
@@ -67,19 +69,22 @@ extension ListRow {
         presenter: UIViewController
     ) -> [RowAction] {
         let store = context.store
+        let taskID = segment.taskID
+        let segmentID = segment.id
+        let entryID = TimelineEntryID.trackedSegment(segmentID)
         return [
             RowAction(title: AppStrings.localized("timeline.editSegment"), symbol: "pencil") {
-                context.presentationRouter.presentEditSegment(segment, using: store)
+                context.presentationRouter.presentEditSegment(entryID, using: store)
             },
             RowAction(title: AppStrings.localized("timeline.addSimilarTime"), symbol: "calendar.badge.plus") {
-                context.presentationRouter.presentManualTime(taskID: segment.taskID, using: store)
+                context.presentationRouter.presentManualTime(taskID: taskID, using: store)
             },
             RowAction(
                 title: AppStrings.localized("timeline.deleteSegment"),
                 symbol: "trash",
                 isDestructive: true
             ) { [weak presenter] in
-                guard let baseline = store.segmentEditorDraft(for: segment)?.baseline else {
+                guard let baseline = store.segmentEditorDraft(for: entryID)?.baseline else {
                     context.feedbackRouter.present(SegmentMutationError.inconsistentSession)
                     return
                 }
@@ -90,7 +95,7 @@ extension ListRow {
                     actionTitle: impact.confirmationActionTitle
                 ) {
                     context.feedbackRouter.perform {
-                        try store.deleteSegment(segment.id, expectedBaseline: baseline)
+                        try store.deleteSegment(segmentID, expectedBaseline: baseline)
                     }
                 }
             },
@@ -100,7 +105,7 @@ extension ListRow {
 
 /// Time range and running duration above the task and how it was recorded.
 final class SegmentRecordView: UIStackView {
-    struct Record {
+    struct Record: Hashable {
         let id: TimelineEntryID
         let visual: TaskVisualPresentation
         let title: String

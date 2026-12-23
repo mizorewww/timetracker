@@ -165,11 +165,6 @@ extension AppPresentationRouter {
     }
 
     @discardableResult
-    func presentEditSegment(_ segment: TimeSegment, using store: TimeTrackerStore) -> Bool {
-        presentEditSegment(.trackedSegment(segment.id), using: store)
-    }
-
-    @discardableResult
     func presentEditSegment(_ entryID: TimelineEntryID, using store: TimeTrackerStore) -> Bool {
         guard case .trackedSegment = entryID else {
             return false

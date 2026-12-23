@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// The app's visual tokens.
@@ -28,19 +29,6 @@ enum Theme {
             : UIFont.systemFont(ofSize: size, weight: weight)
         return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
     }
-
-    /// Runs structural layout animations, or applies them at once under
-    /// Reduce Motion.
-    static func animate(_ changes: @escaping () -> Void, completion: (() -> Void)? = nil) {
-        guard UIAccessibility.isReduceMotionEnabled == false else {
-            changes()
-            completion?()
-            return
-        }
-        UIView.animate(springDuration: 0.28, bounce: 0.1, options: .allowUserInteraction, animations: changes) { _ in
-            completion?()
-        }
-    }
 }
 
 extension UIColor {
@@ -57,13 +45,7 @@ extension UIColor {
 extension UIView {
     /// Adds this view to `container` and pins its edges.
     func pin(to container: UIView, insets: NSDirectionalEdgeInsets = .zero) {
-        translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(self)
-        NSLayoutConstraint.activate([
-            topAnchor.constraint(equalTo: container.topAnchor, constant: insets.top),
-            leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: insets.leading),
-            container.trailingAnchor.constraint(equalTo: trailingAnchor, constant: insets.trailing),
-            container.bottomAnchor.constraint(equalTo: bottomAnchor, constant: insets.bottom),
-        ])
+        snp.makeConstraints { $0.directionalEdges.equalToSuperview().inset(insets) }
     }
 }

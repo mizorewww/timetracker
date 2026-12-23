@@ -1,0 +1,78 @@
+import UIKit
+
+/// The app's motion. Everything that moves uses one spring, starts from what
+/// is on screen and stays interruptible, so overlapping changes blend instead
+/// of restarting. Under Reduce Motion changes fade or apply at once.
+enum Motion {
+    /// Animates `changes` together with any layout they cause inside `view`.
+    static func animate(
+        _ view: UIView,
+        _ changes: @escaping () -> Void,
+        completion: (() -> Void)? = nil
+    ) {
+        guard view.window != nil else {
+            changes()
+            completion?()
+            return
+        }
+        // Settle pending layout first so only `changes` moves.
+        view.layoutIfNeeded()
+        if UIAccessibility.isReduceMotionEnabled {
+            crossfade(view, changes)
+            completion?()
+            return
+        }
+        UIView.animate(
+            springDuration: 0.45,
+            bounce: 0.12,
+            options: [.beginFromCurrentState, .allowUserInteraction]
+        ) {
+            changes()
+            view.layoutIfNeeded()
+        } completion: { _ in completion?() }
+    }
+
+    /// Replaces content in place: a value, a title, an icon tint.
+    static func crossfade(_ view: UIView, _ changes: @escaping () -> Void) {
+        guard view.window != nil else { return changes() }
+        UIView.transition(
+            with: view,
+            duration: 0.25,
+            options: [.transitionCrossDissolve, .beginFromCurrentState, .allowUserInteraction],
+            animations: changes
+        )
+    }
+}
+
+extension UILabel {
+    /// Changes the text with a short roll in the direction the value moved.
+    func setText(_ newText: String, isIncrease: Bool) {
+        guard text != newText else { return }
+        if window != nil, text?.isEmpty == false, UIAccessibility.isReduceMotionEnabled == false {
+            let roll = CATransition()
+            roll.type = .push
+            roll.subtype = isIncrease ? .fromTop : .fromBottom
+            roll.duration = 0.3
+            roll.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(roll, forKey: "value")
+        }
+        text = newText
+    }
+}
+
+/// A button that gives way under the finger and springs back.
+class PressableButton: UIButton {
+    override var isHighlighted: Bool {
+        didSet {
+            guard oldValue != isHighlighted, UIAccessibility.isReduceMotionEnabled == false else { return }
+            let scale: CGFloat = isHighlighted ? 0.94 : 1
+            UIView.animate(
+                springDuration: isHighlighted ? 0.2 : 0.4,
+                bounce: isHighlighted ? 0 : 0.35,
+                options: [.beginFromCurrentState, .allowUserInteraction]
+            ) {
+                self.transform = CGAffineTransform(scaleX: scale, y: scale)
+            }
+        }
+    }
+}

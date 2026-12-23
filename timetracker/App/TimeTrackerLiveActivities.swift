@@ -179,6 +179,8 @@ final class LiveActivityCoordinator {
             status = .active
         } catch {
             status = .failed
+            // Nothing was requested in place of the one that is gone.
+            self.ignoresRemoval = true
             Self.logger.error(
                 "Failed to start Live Activity: \(String(describing: error), privacy: .public)"
             )

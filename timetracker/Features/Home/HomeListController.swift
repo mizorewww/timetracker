@@ -36,7 +36,8 @@ final class HomeListController: ListViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        let today = store.todaySnapshot(now: clock.now, quickStartLimit: sections == .all ? 4 : 6)
+        // The clock stands still while nothing runs, which a timer just started ends.
+        let today = store.todaySnapshot(now: max(clock.now, Date()), quickStartLimit: sections == .all ? 4 : 6)
         clock.refresh(isLive: today.live.isLive)
         let content = today.content
         let quickStart = quickStart(content.quickStartTasks)

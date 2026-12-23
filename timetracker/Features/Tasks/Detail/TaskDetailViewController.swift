@@ -9,8 +9,7 @@ final class TaskDetailViewController: ListViewController {
     private let shell: RootLayoutPolicy.Shell
     let session: TaskEditorSession
     private let autosave: TaskDetailAutosaveController
-    private var autosaveRequest: TaskDetailAutosaveRequest?
-    private var shownStatus = TaskDetailAutosaveController.Status.idle
+    private var shownProblem: TaskDetailAutosaveController.Problem?
     private let registrationID = UUID()
     private lazy var form = TaskForm(context: context, session: session, page: self)
     private(set) lazy var clock = PageClock { [weak self] in self?.reload() }
@@ -38,7 +37,7 @@ final class TaskDetailViewController: ListViewController {
         self.returnDestination = returnDestination
         self.shell = shell
         session = TaskEditorSession(store: context.store, initialDraft: context.store.editorDraft(for: task))
-        autosave = .workspaceController(store: context.store, session: session)
+        autosave = TaskDetailAutosaveController(session: session, taskID: taskID)
         super.init()
         navigationItem.largeTitleDisplayMode = .never
         form.onCommit = { [weak self] in self?.commitField() }
@@ -85,21 +84,21 @@ final class TaskDetailViewController: ListViewController {
         }
         // An edit that cannot be saved is reported instead of vanishing. A
         // covered page reports now, because it is not told when it goes.
-        guard isSaved == false, let message = autosave.unsavedChangesMessage else { return }
-        presentUnsavedChanges(message)
+        guard isSaved == false, let problem = autosave.problem else { return }
+        presentUnsavedChanges(problem)
     }
 
-    private func presentUnsavedChanges(_ message: String) {
-        context.feedbackRouter.present(title: AppStrings.localized("task.autosave.failed"), message: message)
+    private func presentUnsavedChanges(_ problem: TaskDetailAutosaveController.Problem) {
+        context.feedbackRouter.present(title: AppStrings.localized("task.autosave.failed"), message: problem.message)
     }
 
     override func updateProperties() {
         synchronizeSession()
         super.updateProperties()
-        let status = autosave.status
-        defer { shownStatus = status }
+        let problem = autosave.problem
+        defer { shownProblem = problem }
         // Another edit made below the question does not ask it again.
-        if status == .conflicted, shownStatus != .conflicted, session.pendingReloadDraft == nil { askAboutStaleDraft() }
+        if problem == .conflicted, shownProblem != .conflicted, session.pendingReloadDraft == nil { askAboutStaleDraft() }
     }
 
     // MARK: - Saving
@@ -114,26 +113,18 @@ final class TaskDetailViewController: ListViewController {
             parentCandidateIDs: store.validParentTasks(for: taskID).map(\.id),
             isEditing: isEditingText
         )
-        let request = TaskDetailAutosaveRequest(
-            isEnabled: store.isTaskDetailRouteValid(taskID),
-            draft: session.draft,
-            hasUnsavedChanges: session.hasUnsavedChanges,
-            isValid: session.isPersistenceValid
-        )
-        guard request != autosaveRequest else { return }
-        autosaveRequest = request
-        autosave.update(with: request)
+        autosave.scheduleSave()
     }
 
     func commitField() {
-        let knownMessage = autosave.unsavedChangesMessage
+        let knownProblem = autosave.problem
         // Below a symbol picker the page does not follow the store by itself. In
         // sight it does, but not while the caret moves from one field to the next.
         if view.window == nil { synchronizeSession() }
-        autosave.flush(session: session, isEnabled: store.isTaskDetailRouteValid(taskID))
+        autosave.save()
         // It may also never be seen again.
-        if view.window == nil, let message = autosave.unsavedChangesMessage, message != knownMessage {
-            presentUnsavedChanges(message)
+        if view.window == nil, let problem = autosave.problem, problem != knownProblem {
+            presentUnsavedChanges(problem)
         }
         // Takes over what changed elsewhere while the field was edited.
         reload()
@@ -144,7 +135,7 @@ final class TaskDetailViewController: ListViewController {
     func saveNow() -> Bool {
         // A new checklist item without a title would hold everything back.
         if session.isPersistenceValid == false { view.endEditing(true) }
-        return autosave.flush(session: session, isEnabled: store.isTaskDetailRouteValid(taskID))
+        return autosave.save()
     }
 
     /// The task changed elsewhere since the edit began.
@@ -217,7 +208,7 @@ final class TaskDetailViewController: ListViewController {
 
     /// Why the visible edits are not saved. A field in use says so itself.
     private var autosaveSection: ListSection? {
-        switch autosave.status {
+        switch autosave.problem {
         case let .failed(message):
             ListSection(id: "autosave", rows: [
                 .detail(
@@ -236,7 +227,7 @@ final class TaskDetailViewController: ListViewController {
                     identifier: "task.detail.autosave.retry"
                 ) { [weak self] in self?.saveNow() },
             ])
-        case .validationBlocked where isEditingText == false:
+        case .invalid where isEditingText == false:
             ListSection(id: "autosave", rows: [.message(
                 id: "autosave.invalid",
                 text: AppStrings.localized("task.autosave.invalid"),

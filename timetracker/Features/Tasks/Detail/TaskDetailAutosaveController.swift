@@ -1,149 +1,81 @@
 import Foundation
 import Observation
 
-nonisolated struct TaskDetailAutosaveRequest: Equatable, Sendable {
-    let isEnabled: Bool
-    let draft: TaskEditorDraft
-    let hasUnsavedChanges: Bool
-    let isValid: Bool
-}
-
-nonisolated enum TaskDetailAutosaveCommitResult: Equatable, Sendable {
-    case saved
-    case failed(message: String)
-    case conflicted
-}
-
+/// Saves the task page while its fields are edited.
 @MainActor
 @Observable
 final class TaskDetailAutosaveController {
-    enum Status: Equatable {
-        case idle
-        case scheduled
-        case saving
-        case saved
-        case validationBlocked
-        case failed(message: String)
+    enum Problem: Equatable {
+        case invalid
+        /// The task changed elsewhere since the edit began.
         case conflicted
-    }
+        case failed(String)
 
-    private(set) var status: Status = .idle
-
-    /// Why the latest edits are not persisted, or nil when nothing is lost.
-    var unsavedChangesMessage: String? {
-        switch status {
-        case let .failed(message):
-            message
-        case .validationBlocked:
-            AppStrings.localized("task.autosave.invalidNotSaved")
-        case .conflicted:
-            AppStrings.localized("task.editor.staleDraft")
-        case .idle, .scheduled, .saving, .saved:
-            nil
-        }
-    }
-
-    @ObservationIgnored private let delay: Duration
-    @ObservationIgnored private let commit: (
-        TaskEditorDraft
-    ) -> TaskDetailAutosaveCommitResult
-    @ObservationIgnored private var latestRequest: TaskDetailAutosaveRequest?
-    @ObservationIgnored private var pendingTask: Task<Void, Never>?
-    @ObservationIgnored private var pendingRequestID = UUID()
-
-    init(
-        delay: Duration = .milliseconds(450),
-        commit: @escaping (
-            TaskEditorDraft
-        ) -> TaskDetailAutosaveCommitResult
-    ) {
-        self.delay = delay
-        self.commit = commit
-    }
-
-    func update(with request: TaskDetailAutosaveRequest) {
-        latestRequest = request
-        cancelPendingTask()
-
-        guard request.isEnabled, request.hasUnsavedChanges else {
-            status = .idle
-            return
-        }
-        guard request.isValid else {
-            status = .validationBlocked
-            return
-        }
-
-        status = .scheduled
-        let requestID = UUID()
-        pendingRequestID = requestID
-        pendingTask = Task { [weak self] in
-            do {
-                try await Task.sleep(for: self?.delay ?? .zero)
-            } catch {
-                return
+        var message: String {
+            switch self {
+            case .invalid: AppStrings.localized("task.autosave.invalidNotSaved")
+            case .conflicted: AppStrings.localized("task.editor.staleDraft")
+            case let .failed(message): message
             }
-            self?.commitScheduledRequest(id: requestID)
         }
     }
 
+    /// Why the latest edits are not stored, or nil when nothing is lost.
+    private(set) var problem: Problem?
+
+    @ObservationIgnored private let session: TaskEditorSession
+    @ObservationIgnored private let taskID: UUID
+    @ObservationIgnored private var knownEdits: (draft: TaskEditorDraft, isUnsaved: Bool, isTaskShown: Bool)?
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+
+    init(session: TaskEditorSession, taskID: UUID) {
+        self.session = session
+        self.taskID = taskID
+    }
+
+    /// Saves in a moment, unless more is typed before.
+    func scheduleSave() {
+        let edits = (
+            draft: session.draft,
+            isUnsaved: session.hasUnsavedChanges,
+            isTaskShown: session.store.isTaskDetailRouteValid(taskID)
+        )
+        if let knownEdits, knownEdits == edits { return }
+        knownEdits = edits
+        pendingSave?.cancel()
+        problem = nil
+        guard edits.isUnsaved, edits.isTaskShown else { return }
+        guard session.isPersistenceValid else {
+            problem = .invalid
+            return
+        }
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(450))
+            if Task.isCancelled == false { self?.save() }
+        }
+    }
+
+    /// Whether nothing is left unsaved.
     @discardableResult
-    func flush(_ request: TaskDetailAutosaveRequest? = nil) -> Bool {
-        if let request {
-            latestRequest = request
+    func save() -> Bool {
+        pendingSave?.cancel()
+        guard session.hasUnsavedChanges, session.store.isTaskDetailRouteValid(taskID) else {
+            problem = nil
+            return session.hasUnsavedChanges == false
         }
-        cancelPendingTask()
-        guard let latestRequest else {
-            status = .idle
-            return true
-        }
-        return commitImmediately(latestRequest)
+        problem = store(session.draft)
+        return problem == nil
     }
 
-    private func commitScheduledRequest(id: UUID) {
-        guard id == pendingRequestID,
-              let latestRequest else { return }
-        pendingTask = nil
-        _ = commitImmediately(latestRequest)
-    }
-
-    private func commitImmediately(
-        _ request: TaskDetailAutosaveRequest
-    ) -> Bool {
-        guard request.isEnabled else {
-            status = .idle
-            return request.hasUnsavedChanges == false
-        }
-        guard request.hasUnsavedChanges else {
-            status = .idle
-            return true
-        }
-        guard request.isValid else {
-            status = .validationBlocked
-            return false
-        }
-
-        status = .saving
-        switch commit(request.draft) {
-        case .saved:
-            status = .saved
-            return true
+    private func store(_ draft: TaskEditorDraft) -> Problem? {
+        guard session.isPersistenceValid else { return .invalid }
+        switch session.store.saveTaskDraftResult(draft, selectsSavedTask: false) {
+        case let .saved(savedTaskID):
+            return session.acceptAutosavedDraft(draft, for: savedTaskID) ? nil : .conflicted
+        case .stale:
+            return .conflicted
         case let .failed(message):
-            status = .failed(message: message)
-            return false
-        case .conflicted:
-            status = .conflicted
-            return false
+            return .failed(message)
         }
-    }
-
-    private func cancelPendingTask() {
-        pendingRequestID = UUID()
-        pendingTask?.cancel()
-        pendingTask = nil
-    }
-
-    deinit {
-        pendingTask?.cancel()
     }
 }

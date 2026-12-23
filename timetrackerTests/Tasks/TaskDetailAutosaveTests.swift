@@ -10,23 +10,23 @@ import UIKit
 @MainActor
 struct TaskDetailAutosaveTests {
     @Test
-    func flushSavesTheEditImmediately() throws {
+    func savingStoresTheEditAtOnce() throws {
         let fixture = try Fixture()
         fixture.session.draft.title = "Renamed"
-        fixture.scheduleAutosave()
+        fixture.autosave.scheduleSave()
 
-        #expect(fixture.autosave.flush())
+        #expect(fixture.autosave.save())
 
         #expect(try fixture.storedTitle() == "Renamed")
         #expect(fixture.session.hasUnsavedChanges == false)
-        #expect(fixture.autosave.unsavedChangesMessage == nil)
+        #expect(fixture.autosave.problem == nil)
     }
 
     @Test
-    func scheduledEditSavesWithoutAFlush() async throws {
+    func anEditIsSavedByItself() async throws {
         let fixture = try Fixture()
         fixture.session.draft.title = "Renamed"
-        fixture.scheduleAutosave()
+        fixture.autosave.scheduleSave()
 
         #expect(await eventually { (try? fixture.storedTitle()) == "Renamed" })
     }
@@ -35,9 +35,9 @@ struct TaskDetailAutosaveTests {
     func consecutiveSavesKeepNewChecklistItemsUnique() throws {
         let fixture = try Fixture()
         fixture.session.draft.checklistItems.append(ChecklistEditorDraft(title: "Step"))
-        #expect(fixture.autosave.flush(session: fixture.session, isEnabled: true))
+        #expect(fixture.autosave.save())
         fixture.session.draft.notes = "Later edit"
-        #expect(fixture.autosave.flush(session: fixture.session, isEnabled: true))
+        #expect(fixture.autosave.save())
 
         let items = try ModelContext(fixture.container).fetch(FetchDescriptor<ChecklistItem>())
         #expect(items.filter { $0.deletedAt == nil }.map(\.title) == ["Step"])
@@ -48,10 +48,10 @@ struct TaskDetailAutosaveTests {
         let fixture = try Fixture()
         fixture.session.draft.title = "  "
 
-        #expect(fixture.autosave.flush(session: fixture.session, isEnabled: true) == false)
+        #expect(fixture.autosave.save() == false)
 
         #expect(try fixture.storedTitle() == "Original")
-        #expect(fixture.autosave.unsavedChangesMessage != nil)
+        #expect(fixture.autosave.problem == .invalid)
     }
 
     private func makePageWithChecklist(
@@ -264,9 +264,9 @@ struct TaskDetailAutosaveTests {
         try other.save()
         fixture.session.draft.title = "Local edit"
 
-        #expect(fixture.autosave.flush(session: fixture.session, isEnabled: true) == false)
+        #expect(fixture.autosave.save() == false)
 
-        #expect(fixture.autosave.status == .conflicted)
+        #expect(fixture.autosave.problem == .conflicted)
         #expect(try fixture.storedTitle() == "From another device")
     }
 
@@ -288,7 +288,7 @@ struct TaskDetailAutosaveTests {
         let session = fixture.session
         let saved = session.addChecklistItem()
         session.updateChecklistItem(id: saved) { $0.title = "Step" }
-        #expect(fixture.autosave.flush(session: session, isEnabled: true))
+        #expect(fixture.autosave.save())
 
         session.updateChecklistItem(id: saved) { $0.title = " " }
         session.finishEditingChecklistItem(id: saved)
@@ -335,16 +335,7 @@ struct TaskDetailAutosaveTests {
                 store: store,
                 initialDraft: store.editorDraft(for: #require(store.task(for: taskID)))
             )
-            autosave = .workspaceController(store: store, session: session)
-        }
-
-        func scheduleAutosave() {
-            autosave.update(with: TaskDetailAutosaveRequest(
-                isEnabled: true,
-                draft: session.draft,
-                hasUnsavedChanges: session.hasUnsavedChanges,
-                isValid: session.isPersistenceValid
-            ))
+            autosave = TaskDetailAutosaveController(session: session, taskID: taskID)
         }
 
         func changeElsewhere(_ change: (inout TaskEditorDraft) -> Void) throws {

@@ -252,19 +252,24 @@ final class InboxViewController: ListViewController {
         guard let baseline = routeBaseline(for: item) else { return }
         context.presentationRouter.presentSingleTaskPicker(
             selectedTaskID: nil, context: pickerContext
-        ) { [weak self] in self?.route(baseline, to: destination($0)) ?? false }
+        ) { [context] in Self.route(baseline, to: destination($0), in: context) }
     }
 
     private func chooseCategory(for item: InboxItem) {
         guard let baseline = routeBaseline(for: item) else { return }
         context.presentationRouter.presentSingleTaskCategoryPicker(
             selectedCategoryID: nil, context: .inboxTaskDestination
-        ) { [weak self] in self?.route(baseline, to: .category(categoryID: $0)) ?? false }
+        ) { [context] in Self.route(baseline, to: .category(categoryID: $0), in: context) }
     }
 
-    private func route(_ baseline: InboxManualRouteBaseline, to destination: InboxManualRouteDestination) -> Bool {
+    /// Without the page, which a new window size replaces below the picker.
+    private static func route(
+        _ baseline: InboxManualRouteBaseline,
+        to destination: InboxManualRouteDestination,
+        in context: SceneContext
+    ) -> Bool {
         context.feedbackRouter.perform {
-            try store.routeInboxItem(baseline: baseline, destination: destination)
+            try context.store.routeInboxItem(baseline: baseline, destination: destination)
         } != nil
     }
 }

@@ -33,6 +33,8 @@ struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
 private final class ViewConfigurationContentView<Content: UIView>: UIView, UIContentView {
     private let content: Content
     private var applied: ViewConfiguration<Content>
+    private lazy var top = content.topAnchor.constraint(equalTo: topAnchor)
+    private lazy var bottom = content.bottomAnchor.constraint(equalTo: bottomAnchor)
     private lazy var minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
 
     init(_ configuration: ViewConfiguration<Content>) {
@@ -41,12 +43,14 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
         super.init(frame: .zero)
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
+        // Lines the content up with system content, whose margins follow the
+        // cell's horizontally.
+        preservesSuperviewLayoutMargins = true
         let guide = layoutMarginsGuide
         // The self-sizing pass may briefly impose an estimated height.
-        let bottom = content.bottomAnchor.constraint(equalTo: guide.bottomAnchor)
         bottom.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: guide.topAnchor),
+            top,
             content.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
             bottom,
@@ -72,9 +76,30 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
         configuration is ViewConfiguration<Content>
     }
 
+    /// Content that wraps or picks its layout by width has to see that width
+    /// before it can report a height.
+    override func systemLayoutSizeFitting(
+        _ targetSize: CGSize,
+        withHorizontalFittingPriority horizontal: UILayoutPriority,
+        verticalFittingPriority vertical: UILayoutPriority
+    ) -> CGSize {
+        if horizontal == .required {
+            if bounds.width != targetSize.width { bounds.size.width = targetSize.width }
+            layoutIfNeeded()
+        }
+        // UIKit may ask with an unbounded height, which stacks that align to a
+        // baseline or edge would accept.
+        let target = vertical == .required ? targetSize : CGSize(width: targetSize.width, height: 0)
+        return super.systemLayoutSizeFitting(
+            target, withHorizontalFittingPriority: horizontal, verticalFittingPriority: vertical
+        )
+    }
+
     private func apply(_ configuration: ViewConfiguration<Content>) {
         applied = configuration
         directionalLayoutMargins = configuration.insets
+        top.constant = configuration.insets.top
+        bottom.constant = -configuration.insets.bottom
         minimumHeight.constant = configuration.minimumHeight
         configuration.update(content)
     }

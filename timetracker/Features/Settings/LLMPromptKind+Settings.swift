@@ -1,4 +1,4 @@
-import SwiftUI
+import UIKit
 
 extension LLMPromptKind {
     var settingsTitleKey: String {
@@ -32,14 +32,14 @@ extension LLMPromptKind {
         }
     }
 
-    var settingsTint: Color {
+    var settingsTint: UIColor {
         switch self {
         case .inboxRouting:
-            .purple
+            .systemPurple
         case .checklistVisual:
-            .teal
+            .systemTeal
         case .taskPlan:
-            .indigo
+            .systemIndigo
         }
     }
 }

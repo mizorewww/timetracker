@@ -33,6 +33,31 @@ extension ListRow {
         return row
     }
 
+    /// A small remark on the row above, by default a validation problem.
+    static func message(
+        id: String,
+        text: String,
+        symbol: String? = "exclamationmark.triangle.fill",
+        color: UIColor = .systemRed,
+        identifier: String? = nil
+    ) -> ListRow {
+        ListRow(
+            id: id,
+            content: [text, symbol, color] as [AnyHashable?],
+            configuration: { state in
+                var content = UIListContentConfiguration.cell()
+                content.text = text
+                content.textProperties.font = .preferredFont(forTextStyle: .footnote)
+                content.textProperties.color = color
+                content.image = symbol.flatMap { UIImage(systemName: $0) }
+                content.imageProperties.tintColor = color
+                content.imageProperties.preferredSymbolConfiguration = .init(textStyle: .footnote)
+                return content.updated(for: state)
+            },
+            identifier: identifier
+        )
+    }
+
     /// A full-width action.
     static func button(
         id: String,
@@ -92,7 +117,7 @@ extension ListRow {
     ) -> ListRow {
         control(id: id, title: title, make: {
             var configuration = UIButton.Configuration.plain()
-            configuration.contentInsets = .init(top: 0, leading: 8, bottom: 0, trailing: 0)
+            configuration.contentInsets = .init(top: 6, leading: 8, bottom: 6, trailing: 0)
             let button = UIButton(configuration: configuration)
             button.showsMenuAsPrimaryAction = true
             button.changesSelectionAsPrimaryAction = true
@@ -139,18 +164,20 @@ extension ListRow {
     static func stepper(
         id: String,
         title: String,
+        subtitle: String? = nil,
         value: Int,
         range: ClosedRange<Int>,
         step: Int = 1,
         identifier: String? = nil,
         onChange: @escaping (Int) -> Void
     ) -> ListRow {
-        control(id: id, title: title, make: { UIStepper() }, update: { (stepper: UIStepper) in
+        control(id: id, title: title, subtitle: subtitle, make: { UIStepper() }, update: { (stepper: UIStepper) in
             stepper.minimumValue = Double(range.lowerBound)
             stepper.maximumValue = Double(range.upperBound)
             stepper.stepValue = Double(step)
             stepper.value = Double(value)
             stepper.accessibilityLabel = title
+            stepper.accessibilityValue = "\(value)"
             stepper.accessibilityIdentifier = identifier
             stepper.onlyAction(for: .valueChanged) { [weak stepper] in
                 if let stepper { onChange(Int(stepper.value)) }
@@ -158,8 +185,10 @@ extension ListRow {
         })
     }
 
+    /// With a title the field takes the rest of the row, otherwise all of it.
     static func textField(
         id: String,
+        title: String? = nil,
         text: String,
         placeholder: String,
         isSecure: Bool = false,
@@ -170,20 +199,27 @@ extension ListRow {
         onReturn: (() -> Void)? = nil,
         onEndEditing: (() -> Void)? = nil
     ) -> ListRow {
-        ListRow(id: id, configuration: { _ in
-            ViewConfiguration<FormTextField>(minimumHeight: Theme.minimumTarget) { field in
-                field.isSecureTextEntry = isSecure
-                field.returnKeyType = returnKey
-                field.accessibilityIdentifier = identifier
-                field.accessibilityLabel = placeholder
-                field.onChange = onChange
-                field.onReturn = onReturn
-                field.onEndEditing = onEndEditing
-                field.placeholder = placeholder
-                configure(field)
-                field.setTextIfNeeded(text)
-            }
-        })
+        let update: (FormTextField) -> Void = { field in
+            if field.isSecureTextEntry != isSecure { field.isSecureTextEntry = isSecure }
+            field.returnKeyType = returnKey
+            field.accessibilityIdentifier = identifier
+            field.accessibilityLabel = title ?? placeholder
+            field.onChange = onChange
+            field.onReturn = onReturn
+            field.onEndEditing = onEndEditing
+            field.placeholder = placeholder
+            configure(field)
+            field.setTextIfNeeded(text)
+        }
+        guard let title else {
+            return ListRow(id: id, configuration: { _ in
+                ViewConfiguration<FormTextField>(
+                    insets: .init(top: 0, leading: 16, bottom: 0, trailing: 16),
+                    update: update
+                )
+            })
+        }
+        return control(id: id, title: title, fillsRow: true, make: { FormTextField() }, update: update)
     }
 
     static func textView(
@@ -212,14 +248,17 @@ extension ListRow {
         id: String,
         title: String,
         subtitle: String? = nil,
+        fillsRow: Bool = false,
         make: @escaping () -> Control,
         update: @escaping (Control) -> Void
     ) -> ListRow {
         ListRow(id: id, configuration: { _ in
             ViewConfiguration<TitledControlView<Control>>(
-                insets: .init(top: 6, leading: 16, bottom: 6, trailing: 16),
+                insets: fillsRow
+                    ? .init(top: 0, leading: 16, bottom: 0, trailing: 16)
+                    : .init(top: 6, leading: 16, bottom: 6, trailing: 16),
                 minimumHeight: Theme.minimumTarget,
-                make: { TitledControlView(control: make()) },
+                make: { TitledControlView(control: make(), fillsRow: fillsRow) },
                 update: { view in
                     view.titleLabel.text = title
                     view.subtitleLabel.text = subtitle
@@ -240,13 +279,24 @@ extension UIControl {
     }
 }
 
+extension UIView {
+    /// Has the list measure the enclosing cell again.
+    func invalidateCellSize() {
+        var ancestor = superview
+        while let view = ancestor, view is UICollectionViewCell == false { ancestor = view.superview }
+        ancestor?.invalidateIntrinsicContentSize()
+    }
+}
+
 final class TitledControlView<Control: UIView>: UIStackView {
     let titleLabel = UILabel()
     let subtitleLabel = UILabel()
     let control: Control
+    private let fillsRow: Bool
 
-    init(control: Control) {
+    init(control: Control, fillsRow: Bool = false) {
         self.control = control
+        self.fillsRow = fillsRow
         super.init(frame: .zero)
         titleLabel.font = .preferredFont(forTextStyle: .body)
         subtitleLabel.font = .preferredFont(forTextStyle: .footnote)
@@ -255,13 +305,17 @@ final class TitledControlView<Control: UIView>: UIStackView {
             label.adjustsFontForContentSizeCategory = true
             label.numberOfLines = 0
         }
+        if fillsRow {
+            titleLabel.setContentHuggingPriority(.required, for: .horizontal)
+            titleLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        }
         let labels = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
         labels.axis = .vertical
         labels.spacing = 2
         addArrangedSubview(labels)
         addArrangedSubview(control)
-        control.setContentHuggingPriority(.required, for: .horizontal)
-        control.setContentCompressionResistancePriority(.required, for: .horizontal)
+        control.setContentHuggingPriority(fillsRow ? .fittingSizeLevel : .required, for: .horizontal)
+        control.setContentCompressionResistancePriority(fillsRow ? .defaultLow : .required, for: .horizontal)
         spacing = 12
         updateAxis()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.updateAxis() }
@@ -274,12 +328,47 @@ final class TitledControlView<Control: UIView>: UIStackView {
 
     private func updateAxis() {
         let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        // Beside a field a wrapping label would give up all its width.
+        if fillsRow { titleLabel.numberOfLines = stacks ? 0 : 1 }
         axis = stacks ? .vertical : .horizontal
-        alignment = stacks ? .leading : .center
+        alignment = stacks ? (fillsRow ? .fill : .leading) : .center
+    }
+}
+
+/// Tells a text the model sets from an echo of the user's typing. A row can be
+/// configured with a text that is a few keystrokes old; writing it back would
+/// undo the newer ones and move the caret.
+struct TypingEcho {
+    private var known: [String] = []
+
+    mutating func typed(_ text: String) {
+        known.append(text)
+    }
+
+    /// Whether the model asks for a text the field has not shown lately.
+    mutating func isNew(_ text: String) -> Bool {
+        guard let index = known.lastIndex(of: text) else {
+            known = [text]
+            return true
+        }
+        known.removeFirst(index)
+        return false
+    }
+}
+
+extension UITextInput where Self: UIView {
+    /// Scrolls the enclosing list until the caret is clear of the keyboard.
+    func revealCaret() {
+        var ancestor = superview
+        while let view = ancestor, view is UICollectionView == false { ancestor = view.superview }
+        guard let list = ancestor as? UICollectionView, let caret = selectedTextRange?.end else { return }
+        list.layoutIfNeeded()
+        list.scrollRectToVisible(convert(caretRect(for: caret).insetBy(dx: 0, dy: -16), to: list), animated: false)
     }
 }
 
 final class FormTextField: UITextField, UITextFieldDelegate {
+    private var echo = TypingEcho()
     var onChange: ((String) -> Void)?
     var onReturn: (() -> Void)?
     var onEndEditing: (() -> Void)?
@@ -292,6 +381,7 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         delegate = self
         onlyAction(for: .editingChanged) { [weak self] in
             guard let self else { return }
+            echo.typed(text ?? "")
             onChange?(text ?? "")
         }
     }
@@ -303,8 +393,15 @@ final class FormTextField: UITextField, UITextFieldDelegate {
 
     /// Leaves marked text (an unfinished input-method composition) alone.
     func setTextIfNeeded(_ value: String) {
-        guard text != value, markedTextRange == nil else { return }
+        guard markedTextRange == nil, echo.isNew(value), text != value else { return }
         text = value
+    }
+
+    /// The whole row takes the tap.
+    override var intrinsicContentSize: CGSize {
+        var size = super.intrinsicContentSize
+        size.height = max(size.height + 12, Theme.minimumTarget)
+        return size
     }
 
     func textFieldShouldReturn(_: UITextField) -> Bool {
@@ -319,6 +416,7 @@ final class FormTextField: UITextField, UITextFieldDelegate {
 
 /// A text view that grows with its content.
 final class FormTextView: UITextView, UITextViewDelegate {
+    private var echo = TypingEcho()
     var onChange: ((String) -> Void)?
     var onEndEditing: (() -> Void)?
 
@@ -339,16 +437,15 @@ final class FormTextView: UITextView, UITextViewDelegate {
     }
 
     func setTextIfNeeded(_ value: String) {
-        guard text != value, markedTextRange == nil else { return }
+        guard markedTextRange == nil, echo.isNew(value), text != value else { return }
         text = value
     }
 
     func textViewDidChange(_: UITextView) {
+        echo.typed(text)
         onChange?(text)
-        // The cell has to be measured again as the text grows.
-        var ancestor = superview
-        while let view = ancestor, view is UICollectionViewCell == false { ancestor = view.superview }
-        (ancestor as? UICollectionViewCell)?.invalidateIntrinsicContentSize()
+        invalidateCellSize()
+        revealCaret()
     }
 
     func textViewDidEndEditing(_: UITextView) {

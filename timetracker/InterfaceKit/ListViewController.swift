@@ -37,9 +37,18 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         super.viewDidLoad()
         collectionView.delegate = self
         collectionView.keyboardDismissMode = .interactive
-        collectionView.frame = view.bounds
-        collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        collectionView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(collectionView)
+        // The list ends above the keyboard, which makes UIKit scroll the edited
+        // row into view.
+        if listAppearance == .grouped || listAppearance == .insetGrouped { view.backgroundColor = Theme.background }
+        view.keyboardLayoutGuide.usesBottomSafeArea = false
+        NSLayoutConstraint.activate([
+            collectionView.topAnchor.constraint(equalTo: view.topAnchor),
+            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+        ])
         setContentScrollView(collectionView)
     }
 
@@ -148,7 +157,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     }
 
     private func makeDataSource() -> DataSource {
-        let cell = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
+        let cell = UICollectionView.CellRegistration<ListCell, String> { [weak self] cell, _, id in
             self?.configure(cell, rowID: id)
         }
         let header = makeSupplementRegistration(UICollectionView.elementKindSectionHeader)
@@ -186,11 +195,25 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         dataSource.snapshot().sectionIdentifier(containingItem: id).flatMap { sections[$0] }
     }
 
-    private func configure(_ cell: UICollectionViewListCell, rowID: String) {
+    private func configure(_ cell: ListCell, rowID: String) {
         guard let row = rows[rowID] else { return }
-        cell.accessories = row.accessories
+        let tile = row.icon.map { icon in
+            let tile = IconTileView(size: 30)
+            // An accessory view has to be positioned by its frame.
+            tile.translatesAutoresizingMaskIntoConstraints = true
+            tile.frame.size = CGSize(width: 30, height: 30)
+            tile.configure(symbol: icon.symbol, tint: icon.tint, style: icon.style)
+            return UICellAccessory.customView(configuration: .init(customView: tile, placement: .leading()))
+        }
+        cell.accessories = [tile].compactMap(\.self) + row.accessories
         cell.indentationLevel = row.indentationLevel
         cell.accessibilityIdentifier = row.identifier
+        cell.accessibilityHint = row.accessibilityHint
+        if row.onSelect == nil {
+            cell.accessibilityTraits.remove(.button)
+        } else {
+            cell.accessibilityTraits.insert(.button)
+        }
         let swipes = (row.leadingSwipe + row.trailingSwipe).filter(\.isEnabled)
         cell.accessibilityCustomActions = swipes.map { action in
             UIAccessibilityCustomAction(name: action.title) { _ in
@@ -199,8 +222,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             }
         }
         cell.configurationUpdateHandler = { [weak self] cell, state in
-            guard let cell = cell as? UICollectionViewListCell, let row = self?.rows[rowID] else { return }
+            guard let cell = cell as? ListCell, let row = self?.rows[rowID] else { return }
             cell.contentConfiguration = row.configuration(state)
+            cell.alignSeparator()
             cell.backgroundConfiguration = row.background?(state)
                 ?? cell.defaultBackgroundConfiguration().updated(for: state)
         }
@@ -299,5 +323,18 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             self?.reload()
         }
         if let animator { animator.addCompletion(resume) } else { resume() }
+    }
+}
+
+private final class ListCell: UICollectionViewListCell {
+    private var separatorLeading: NSLayoutConstraint?
+
+    /// System content starts the separator below its text; custom content does
+    /// the same here instead of starting it below the icon.
+    func alignSeparator() {
+        separatorLeading?.isActive = false
+        separatorLeading = contentView is UIListContentView ? nil : separatorLayoutGuide.leadingAnchor
+            .constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor)
+        separatorLeading?.isActive = true
     }
 }

@@ -1,11 +1,4 @@
-import Foundation
-import SwiftUI
-
-#if os(macOS)
-import AppKit
-#else
 import UIKit
-#endif
 
 enum AppBuildInfo {
     static var displayName: String {
@@ -54,44 +47,7 @@ enum AppBuildInfo {
     }()
 }
 
-struct AppIconImage: View {
-    var body: some View {
-        Group {
-            #if os(macOS)
-            if let image = NSImage(named: NSImage.applicationIconName) {
-                Image(nsImage: image)
-                    .resizable()
-            } else {
-                fallback
-            }
-            #else
-            if let image = UIImage.appIcon {
-                Image(uiImage: image)
-                    .resizable()
-            } else {
-                fallback
-            }
-            #endif
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
-        .accessibilityHidden(true)
-    }
-
-    private var fallback: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(.blue.gradient)
-            .overlay {
-                Image(systemName: "clock.badge.checkmark")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-    }
-}
-
-#if os(iOS)
-private extension UIImage {
+extension UIImage {
     static var appIcon: UIImage? {
         guard let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
               let primaryIcon = icons["CFBundlePrimaryIcon"] as? [String: Any],
@@ -104,4 +60,3 @@ private extension UIImage {
         return UIImage(named: iconName)
     }
 }
-#endif

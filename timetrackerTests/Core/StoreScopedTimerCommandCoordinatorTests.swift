@@ -209,11 +209,17 @@ struct StoreScopedTimerCommandCoordinatorTests {
         session.markMutated(at: Date(), deviceID: "other")
         try context.save()
 
+        // Nor does it block what a running timer blocks.
+        #expect(try context.taskIDsWithActiveWork() == (movesRecord ? [other.id] : []))
+
         let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
             .start(taskID: task.id)
 
         #expect(outcome.segmentID != nil && outcome.segmentID != lost.id)
-        #expect(try freshTimeRepository(context.container).activeSegments().map(\.id) == [outcome.segmentID])
+        let active = try freshTimeRepository(context.container).activeSegments()
+        #expect(active.first { $0.taskID == task.id }?.id == outcome.segmentID)
+        // One that was moved runs on where its record is.
+        #expect(active.first { $0.id == lost.id }?.taskID == (movesRecord ? other.id : nil))
     }
 
     /// Its session may still be on the way from iCloud.

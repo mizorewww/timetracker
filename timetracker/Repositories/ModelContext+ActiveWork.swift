@@ -6,7 +6,7 @@ nonisolated extension ModelContext {
     func taskIDsWithActiveWork() throws -> Set<UUID> {
         let timeRepository = SwiftDataTimeTrackingRepository(context: self)
         let pomodoroRepository = SwiftDataPomodoroRepository(context: self, timeRepository: timeRepository)
-        return try Set(timeRepository.activeSegments().map(\.taskID))
+        return try Set(timeRepository.activeSegments().compactMap(timeRepository.recordedTaskID))
             .union(pomodoroRepository.activeRuns().map(\.taskID))
     }
 }

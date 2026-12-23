@@ -104,15 +104,16 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         return try context.fetch(descriptor).visibleDeduplicatedByID()
     }
 
-    /// Whether another device deleted the record of a running segment or moved
-    /// it to another task, so that nothing shows the segment any more. A
-    /// session that has not synced yet is no reason.
-    func hasLostItsSession(_ segment: TimeSegment) throws -> Bool {
+    /// The task a segment counts for. Another device may have moved its session
+    /// to another task, or deleted it, before it knew of this segment. Nothing
+    /// shows the segment then. A session that has not synced yet says nothing.
+    func recordedTaskID(of segment: TimeSegment) throws -> UUID? {
         let sessionID = segment.sessionID
         let stored = try context.fetch(
             FetchDescriptor<TimeSession>(predicate: #Predicate { $0.id == sessionID })
         ).latestByID()[sessionID]
-        return stored.map { $0.deletedAt != nil || $0.taskID != segment.taskID } ?? false
+        guard let stored else { return segment.taskID }
+        return stored.deletedAt == nil ? stored.taskID : nil
     }
 
     func trackableTaskTitle(_ taskID: UUID) throws -> String {

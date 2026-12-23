@@ -21,9 +21,7 @@ struct StoreScopedTimerCommandCoordinator {
             {
                 ledger.note(run)
             }
-            let running = try ledger.time.activeSegments().first {
-                try $0.taskID == taskID && ledger.time.hasLostItsSession($0) == false
-            }
+            let running = try ledger.runningSegment(of: taskID)
             try ledger.stopOthers(than: running, for: taskID)
             if let running {
                 return running.id

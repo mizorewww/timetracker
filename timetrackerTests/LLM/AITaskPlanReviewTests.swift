@@ -71,7 +71,7 @@ struct AITaskPlanReviewTests {
 
         #expect(sheet == nil)
         #expect(model.phase == .idle)
-        #expect(model.reviewDraft == nil)
+        #expect(model.plan == nil)
     }
 
     private static func workspace(_ tasks: [AITaskWorkspaceTask]) -> AITaskWorkspaceSnapshot {

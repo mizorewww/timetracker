@@ -22,7 +22,7 @@ final class AITaskPlanGenerationModel {
     private(set) var phase = Phase.idle
     private(set) var progress: LLMGenerationProgress?
     private(set) var disclosedCounts: AITaskWorkspaceCounts?
-    private(set) var reviewDraft: AITaskWorkspaceReviewDraft?
+    private(set) var plan: LLMTaskWorkspacePlan?
     var errorMessage: String?
 
     @ObservationIgnored private let captureBaseline: CaptureBaseline
@@ -85,7 +85,7 @@ final class AITaskPlanGenerationModel {
                     self.progress = progress
                 }
                 guard isCurrent(generation) else { return }
-                reviewDraft = AITaskWorkspaceReviewDraft(baseline: baseline, plan: plan)
+                self.plan = plan
             } catch is CancellationError {
                 // Stop is a normal user action and preserves the request.
             } catch {
@@ -110,24 +110,23 @@ final class AITaskPlanGenerationModel {
         phase = .idle
     }
 
+    /// Saves the plan on screen. A failure keeps it there with a message.
     @discardableResult
     func apply(
-        _ draft: AITaskWorkspaceReviewDraft,
-        using onApply: @escaping (AITaskWorkspaceReviewDraft) async -> AITaskWorkspaceApplyResult,
+        using applyPlan: @escaping (LLMTaskWorkspacePlan) async throws -> Void,
         onApplied: @escaping @MainActor () -> Void
     ) -> Task<Void, Never>? {
-        guard isApplying == false else { return nil }
+        guard isApplying == false, let plan else { return nil }
         let generation = begin(.applying)
         errorMessage = nil
         let task = Task {
-            let result = await onApply(draft)
-            guard isCurrent(generation) else { return }
-            switch result {
-            case .applied:
+            do {
+                try await applyPlan(plan)
+                guard isCurrent(generation) else { return }
                 onApplied()
-            case let .workspaceChanged(message),
-                 let .failed(message):
-                errorMessage = message
+            } catch {
+                guard isCurrent(generation) else { return }
+                errorMessage = error.localizedDescription
                 finish(generation)
             }
         }
@@ -137,7 +136,7 @@ final class AITaskPlanGenerationModel {
 
     func discardReview() {
         errorMessage = nil
-        reviewDraft = nil
+        plan = nil
     }
 
     private func begin(_ phase: Phase) -> Int {

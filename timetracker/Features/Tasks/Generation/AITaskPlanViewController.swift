@@ -37,7 +37,7 @@ final class AITaskPlanViewController: EditorViewController {
     }
 
     override var hasUnsavedChanges: Bool {
-        request.isEmpty == false || model.reviewDraft != nil
+        request.isEmpty == false || model.plan != nil
     }
 
     private var isConfigured: Bool {
@@ -62,7 +62,7 @@ final class AITaskPlanViewController: EditorViewController {
         super.updateProperties()
         navigationItem.leftBarButtonItem?.isEnabled = model.isApplying == false
         generateItem.isEnabled = canGenerate
-        if let plan = model.reviewDraft?.plan {
+        if let plan = model.plan {
             applyItem.isEnabled = plan.mutationCount > 0
             applyItem.accessibilityLabel = Self.count("aiTaskPlan.applyFormat", plan.mutationCount)
             navigationItem.rightBarButtonItem = model.isApplying ? applyingItem : applyItem
@@ -98,27 +98,23 @@ final class AITaskPlanViewController: EditorViewController {
     }
 
     private func confirmApply() {
-        guard let draft = model.reviewDraft else { return }
-        guard draft.plan.hasDestructiveOperations else { return apply(draft) }
+        guard let plan = model.plan else { return }
+        guard plan.hasDestructiveOperations else { return apply() }
         confirm(
             title: AppStrings.localized("aiTaskPlan.destructive.title"),
             message: AppStrings.localized("aiTaskPlan.destructive.message"),
-            actionTitle: Self.count("aiTaskPlan.destructive.applyFormat", draft.plan.mutationCount),
+            actionTitle: Self.count("aiTaskPlan.destructive.applyFormat", plan.mutationCount),
             actionIdentifier: "aiTaskPlan.destructive.confirm",
             cancelIdentifier: "aiTaskPlan.destructive.cancel"
         ) { [weak self] in
-            self?.apply(draft)
+            self?.apply()
         }
     }
 
-    private func apply(_ draft: AITaskWorkspaceReviewDraft) {
-        showResult(of: model.apply(draft, using: { [store = context.store] draft in
-            let result = await store.applyAITaskWorkspaceReview(draft)
-            if case let .applied(firstCreatedRootTaskID: taskID?) = result { store.openTaskDetail(taskID) }
-            return result
-        }, onApplied: { [weak self] in
+    private func apply() {
+        showResult(of: model.apply(using: context.store.applyAITaskPlan) { [weak self] in
             self?.dismiss(animated: true)
-        }))
+        })
     }
 
     /// The list may be scrolled away from where the plan or an error appears.
@@ -135,7 +131,7 @@ final class AITaskPlanViewController: EditorViewController {
     // MARK: - Request
 
     override func makeSections() -> [ListSection] {
-        if let plan = model.reviewDraft?.plan { return reviewSections(plan) }
+        if let plan = model.plan { return reviewSections(plan) }
         guard isConfigured else { return [configurationSection] }
         return [requestSection, progressSection, errorSection(canRetry: true), privacySection].compactMap(\.self)
     }

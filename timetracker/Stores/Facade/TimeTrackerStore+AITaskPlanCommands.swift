@@ -1,46 +1,19 @@
 import Foundation
-import SwiftData
 
 extension TimeTrackerStore {
     func captureAITaskWorkspaceSnapshot() async throws -> AITaskWorkspaceSnapshot {
         try await StoreScopedAITaskWorkspaceCoordinator(session: requireMutationSession()).captureSnapshot()
     }
 
-    func applyAITaskWorkspaceReview(
-        _ draft: AITaskWorkspaceReviewDraft
-    ) async -> AITaskWorkspaceApplyResult {
-        guard modelContext != nil else {
-            return .failed(message: StoreError.notConfigured.localizedDescription)
-        }
-
-        let firstCreatedRootTaskID = draft.plan.operations.compactMap {
-            operation -> UUID? in
-            guard case let .createTask(task) = operation,
-                  task.parentID == nil
-            else {
-                return nil
-            }
-            return task.id
+    /// Saves every change of a reviewed plan or none, then opens its first new
+    /// root task.
+    func applyAITaskPlan(_ plan: LLMTaskWorkspacePlan) async throws {
+        let events = try await StoreScopedAITaskWorkspaceCoordinator(session: requireMutationSession())
+            .apply(plan.operations, to: plan.originalSnapshot)
+        finishStoreScopedMutation(events: events)
+        let newRootTaskID = plan.operations.lazy.compactMap { operation in
+            if case let .createTask(task) = operation, task.parentID == nil { task.id } else { nil }
         }.first
-
-        do {
-            let events = try await StoreScopedAITaskWorkspaceCoordinator(session: requireMutationSession())
-                .apply(draft.plan.operations, to: draft.baseline)
-            finishStoreScopedMutation(events: events)
-            if let firstCreatedRootTaskID {
-                selectedTaskID = firstCreatedRootTaskID
-                tasksRoute = nil
-                desktopDestination = .tasks
-            }
-            return .applied(
-                firstCreatedRootTaskID: firstCreatedRootTaskID
-            )
-        } catch AITaskWorkspaceError.workspaceChanged {
-            return .workspaceChanged(
-                message: AITaskWorkspaceError.workspaceChanged.localizedDescription
-            )
-        } catch {
-            return .failed(message: error.localizedDescription)
-        }
+        if let newRootTaskID { openTaskDetail(newRootTaskID) }
     }
 }

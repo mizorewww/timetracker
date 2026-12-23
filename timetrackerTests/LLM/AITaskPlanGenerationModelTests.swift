@@ -20,7 +20,7 @@ struct AITaskPlanGenerationModelTests {
 
         await model.generate(request: "Plan my week").value
 
-        #expect(model.reviewDraft?.plan == Self.plan(for: Self.baseline))
+        #expect(model.plan == Self.plan(for: Self.baseline))
         #expect(model.disclosedCounts == AITaskWorkspaceCounts(snapshot: Self.baseline))
         #expect(model.progress != nil)
         #expect(model.phase == .idle)
@@ -36,31 +36,29 @@ struct AITaskPlanGenerationModelTests {
 
         await model.generate(request: "Plan my week").value
 
-        #expect(model.reviewDraft == nil)
+        #expect(model.plan == nil)
         #expect(model.errorMessage == LLMClientError.timeout.localizedDescription)
         #expect(model.phase == .idle)
     }
 
     @Test
-    func failedApplyReturnsToReviewWithItsMessage() async throws {
+    func failedApplyReturnsToReviewWithItsMessage() async {
         let model = AITaskPlanGenerationModel(
             captureBaseline: { Self.baseline },
             generatePlan: { _, workspace, _ in Self.plan(for: workspace) }
         )
         await model.generate(request: "Plan my week").value
-        let draft = try #require(model.reviewDraft)
         var didApply = false
 
         await model.apply(
-            draft,
-            using: { _ in .workspaceChanged(message: "changed") },
+            using: { _ in throw AITaskWorkspaceError.workspaceChanged },
             onApplied: { didApply = true }
         )?.value
 
         #expect(didApply == false)
-        #expect(model.errorMessage == "changed")
+        #expect(model.errorMessage == AITaskWorkspaceError.workspaceChanged.localizedDescription)
         #expect(model.phase == .idle)
-        #expect(model.reviewDraft == draft)
+        #expect(model.plan == Self.plan(for: Self.baseline))
     }
 
     private static let baseline = AITaskWorkspaceSnapshot(categories: [], tasks: [], checklistItems: [])

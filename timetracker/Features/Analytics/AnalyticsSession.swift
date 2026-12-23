@@ -91,6 +91,9 @@ final class AnalyticsSession {
             loaded: loaded
         )
         if presentation.phase == .current {
+            // Another period can take this one's place in the cache, so coming
+            // back may have to load it again.
+            loadingRequest = nil
             if loaded?.request != presentation.request { loaded = presentation.displayed }
         } else if loadingRequest != presentation.request {
             loadingRequest = presentation.request

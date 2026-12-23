@@ -111,6 +111,26 @@ struct AnalyticsSnapshotLoadingTests {
         #expect(cached.taskBreakdown.map(\.taskID) == snapshot.taskBreakdown.map(\.taskID))
     }
 
+    /// The cache holds one week, and a slower load can put another one there.
+    @Test
+    func aPeriodThatLeftTheCacheIsLoadedAgain() async throws {
+        let fixture = try makeFixture()
+        let session = AnalyticsSession(store: fixture.store)
+        session.select(.week)
+        session.select(fixture.referenceDate)
+        #expect(await eventually { session.presentation().phase == .current })
+
+        let previousWeek = fixture.referenceDate.addingTimeInterval(-7 * 24 * 60 * 60)
+        _ = await fixture.store.loadAnalyticsSnapshot(
+            for: .week, evaluation: AnalyticsRange.week.evaluation(referenceDate: previousWeek, liveNow: Date())
+        )
+        session.select(previousWeek)
+        #expect(session.presentation().phase == .current)
+
+        session.select(fixture.referenceDate)
+        #expect(await eventually { session.presentation().phase == .current })
+    }
+
     @Test
     func todaySnapshotIncludesTheVisualReadModels() async throws {
         let fixture = try makeFixture()

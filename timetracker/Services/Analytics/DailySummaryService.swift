@@ -78,7 +78,7 @@ nonisolated enum DailySummaryService {
         var result: [DateInterval] = []
         var cursor = calendar.startOfDay(for: interval.start)
         while cursor < interval.end {
-            let next = calendar.date(byAdding: .day, value: 1, to: cursor) ?? interval.end
+            let next = calendar.dateInterval(of: .day, for: cursor)?.end ?? interval.end
             let clippedStart = max(cursor, interval.start)
             let clippedEnd = min(next, interval.end)
             if clippedEnd > clippedStart {

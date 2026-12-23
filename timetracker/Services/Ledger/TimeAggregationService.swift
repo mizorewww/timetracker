@@ -67,7 +67,7 @@ nonisolated enum TimeAggregationService {
         for interval in intervals where interval.duration > 0 {
             var cursor = calendar.startOfDay(for: interval.start)
             while cursor < interval.end {
-                guard let nextDay = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
+                guard let nextDay = calendar.dateInterval(of: .day, for: cursor)?.end else { break }
                 let sliceStart = max(interval.start, cursor)
                 let sliceEnd = min(interval.end, nextDay)
                 if sliceEnd > sliceStart {

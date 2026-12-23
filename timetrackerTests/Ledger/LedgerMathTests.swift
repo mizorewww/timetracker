@@ -76,6 +76,32 @@ struct LedgerMathTests {
         #expect(totals[midnight] == 2700)
     }
 
+    /// Chile puts its clocks forward at midnight: 6 September 2026 starts at 01:00.
+    @Test
+    func daysAfterAClockChangeAtMidnightStartAtMidnight() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        func day(_ day: Int, hour: Int = 0, minute: Int = 0) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 9, day: day, hour: hour, minute: minute)))
+        }
+        let early = try DateInterval(start: day(8, minute: 10), end: day(8, minute: 50))
+        let long = try DateInterval(start: day(5, hour: 23), end: day(8))
+        let record = TimeSegment(
+            sessionID: UUID(), taskID: UUID(), source: .timer, deviceID: "test", startedAt: early.start, endedAt: early.end
+        )
+
+        let totals = TimeAggregationService.secondsByDay(intervals: [long], calendar: calendar)
+        let summaries = try DailySummaryService.summaries(
+            segments: [AnalyticsSegmentRecord(record, dailyTaskID: record.taskID)],
+            interval: DateInterval(start: day(5), end: day(10)),
+            now: day(10),
+            calendar: calendar
+        )
+
+        #expect(try totals[day(7)] == 86400)
+        #expect(try summaries.first { $0.grossSeconds > 0 }?.date == day(8))
+    }
+
     @Test
     func daylightSavingDayHasTwentyThreeHours() throws {
         var calendar = Calendar(identifier: .gregorian)

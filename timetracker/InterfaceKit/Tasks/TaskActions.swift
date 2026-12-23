@@ -47,7 +47,7 @@ struct TaskActions {
                 tint: .systemRed
             ) {
                 TaskTimerButton.playFeedback()
-                feedback.perform { try store.stop(segment: segment) }
+                context.stop(segment)
             }
         } else if eligibility.isAvailableForTracking {
             timer = RowAction(

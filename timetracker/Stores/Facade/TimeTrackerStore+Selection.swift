@@ -18,6 +18,10 @@ extension TimeTrackerStore {
         return suggestedTasks.first
     }
 
+    func chooseFocusTask(_ taskID: UUID) {
+        chosenFocusTask = (taskID, isEarlierDay: latestTaskID(for: taskID) != taskID)
+    }
+
     func selectTask(_ taskID: UUID, revealInToday: Bool = true) {
         selectedTaskID = taskID
         if revealInToday {

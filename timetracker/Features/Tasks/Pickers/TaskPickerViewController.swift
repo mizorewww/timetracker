@@ -206,7 +206,7 @@ final class TaskPickerViewController: SearchableListViewController {
         // A second tap while the sheet leaves would hit the row that moved there.
         guard navigationController?.isBeingDismissed != true, let task = store.task(for: taskID) else { return }
         if let segment = store.activeSegment(for: taskID) {
-            context.feedbackRouter.perform { try store.stop(segment: segment) }
+            context.stop(segment)
         } else {
             let outcome = context.feedbackRouter.perform { try store.performTimerPickerSelection(task) }
             if outcome?.shouldDismissPicker == true { onDismiss() }

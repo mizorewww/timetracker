@@ -1,19 +1,23 @@
 import Foundation
 import Observation
 
-struct AppSceneFeedback: Identifiable, Equatable {
+struct AppSceneFeedback: Identifiable {
     let id: UUID
     let title: String
     let message: String
+    /// What the user is asked to confirm; nil only informs.
+    let confirmation: (title: String, action: () -> Void)?
 
     init(
         id: UUID = UUID(),
         title: String,
-        message: String
+        message: String,
+        confirmation: (title: String, action: () -> Void)? = nil
     ) {
         self.id = id
         self.title = title
         self.message = message
+        self.confirmation = confirmation
     }
 }
 

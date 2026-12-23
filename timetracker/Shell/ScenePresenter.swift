@@ -120,10 +120,18 @@ final class ScenePresenter {
               alert?.presentingViewController == nil
         else { return }
         let alert = UIAlertController(title: feedback.title, message: feedback.message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: AppStrings.localized("common.ok"), style: .cancel) { [weak self] _ in
+        let close = { [weak self] in
             self?.alert = nil
             self?.context.feedbackRouter.dismiss(feedbackID: feedback.id)
-        })
+        }
+        if let confirmation = feedback.confirmation {
+            alert.addAction(UIAlertAction(title: confirmation.title, style: .destructive) { _ in
+                close()
+                confirmation.action()
+            })
+        }
+        let dismissal = feedback.confirmation == nil ? AppStrings.localized("common.ok") : AppStrings.cancel
+        alert.addAction(UIAlertAction(title: dismissal, style: .cancel) { _ in close() })
         self.alert = alert
         host.topmostPresented.present(alert, animated: true)
     }

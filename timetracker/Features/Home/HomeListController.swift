@@ -60,6 +60,9 @@ final class HomeListController: ListViewController {
             ListRow.task(
                 TaskRowContent(
                     identity: identity(of: segment),
+                    note: store.focusRun(of: segment).map {
+                        .init(symbol: "flame.fill", text: store.pomodoroProgressText(for: $0))
+                    },
                     timer: .init(kind: .stop, identifier: "home.timer.stop.\(segment.id.uuidString)"),
                     runningSince: segment.startedAt,
                     summaryIdentifier: "home.activeTimer.task.\(segment.taskID.uuidString)",
@@ -69,7 +72,7 @@ final class HomeListController: ListViewController {
                 id: "active.\(segment.id)",
                 identifier: "home.activeTimer.\(segment.id.uuidString)",
                 actions: store.task(for: segment.taskID).map { TaskActions(task: $0, context: context) },
-                onTimer: { [context] in context.feedbackRouter.perform { try context.store.stop(segment: segment) } },
+                onTimer: { [context] in context.stop(segment) },
                 onSelect: { [weak self] in self?.openTask(segment.taskID) }
             )
         }
@@ -122,7 +125,7 @@ final class HomeListController: ListViewController {
                 ),
                 id: "quickStart.\(task.id)",
                 actions: TaskActions(task: task, context: context),
-                onTimer: { [context] in context.feedbackRouter.perform { try context.store.toggleTimer(for: task) } },
+                onTimer: { [context] in context.toggleTimer(for: task) },
                 onSelect: { [weak self] in self?.openTask(task.id) }
             )
         }

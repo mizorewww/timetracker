@@ -72,7 +72,7 @@ final class PomodoroViewController: ListViewController {
             ListRow.detail(id: "phase", DetailRow(
                 icon: .init(symbol: isBreak ? "cup.and.saucer.fill" : "flame.fill", tint: tint, style: .soft),
                 title: store.pomodoroStateLabel(for: run),
-                lines: [.body(rounds(of: run, isBreak: isBreak))]
+                lines: [.body(store.pomodoroRounds(of: run))]
             ), identifier: "pomodoro.phase"),
             dialRow(dial),
         ]
@@ -91,7 +91,6 @@ final class PomodoroViewController: ListViewController {
                 id: "resume",
                 title: AppStrings.localized(isOver ? "pomodoro.startNextFocus" : "pomodoro.skipBreak"),
                 symbol: isOver ? "play.fill" : "forward.fill",
-                tint: tint,
                 isEnabled: canResume,
                 hint: AppStrings.localized(isOver ? "pomodoro.startNextFocus.hint" : "pomodoro.skipBreak.hint"),
                 identifier: "pomodoro.startNextFocus"
@@ -99,22 +98,15 @@ final class PomodoroViewController: ListViewController {
                 context.feedbackRouter.perform { try store.resumeActivePomodoroAfterBreak(phase: phase) }
             })
         }
-        rows.append(.button(
+        rows.append(.prominentButton(
             id: "stop",
             title: AppStrings.localized("pomodoro.stop"),
             symbol: "stop.fill",
-            isDestructive: true,
+            style: .tinted(),
+            tint: .systemRed,
             identifier: "pomodoro.stop"
         ) { [weak self] in self?.confirmStop(phase) })
         return ListSection(id: "active", rows: rows)
-    }
-
-    private func rounds(of run: PomodoroRun, isBreak: Bool) -> String {
-        String(
-            format: AppStrings.localized(isBreak ? "pomodoro.roundsCompleted" : "pomodoro.roundProgress"),
-            isBreak ? run.completedFocusRounds : min(run.completedFocusRounds + 1, run.targetRounds),
-            run.targetRounds
-        )
     }
 
     /// Stops only the phase the question was asked about.
@@ -155,7 +147,8 @@ final class PomodoroViewController: ListViewController {
             tint: tint,
             spokenLabel: store.path(for: task),
             spokenValueFormat: AppStrings.localized("pomodoro.focusDuration.accessibility"),
-            remaining: { _ in (plan.focusSeconds, 1) }
+            // An empty ring: nothing is counting down yet.
+            remaining: { _ in (plan.focusSeconds, 0) }
         )
         return ListSection(id: "setup", footer: summary(of: plan), rows: [
             dialRow(dial),
@@ -180,9 +173,10 @@ final class PomodoroViewController: ListViewController {
                 id: "start",
                 title: AppStrings.localized("pomodoro.startFocus"),
                 symbol: "play.fill",
-                tint: tint,
                 identifier: "pomodoro.startFocus"
             ) { [context] in
+                // Stays the choice after the session, whatever is opened meanwhile.
+                store.chooseFocusTask(task.id)
                 context.feedbackRouter.perform {
                     try store.startPomodoro(
                         taskID: task.id,
@@ -217,7 +211,7 @@ final class PomodoroViewController: ListViewController {
             selectedTaskID: current, context: .pomodoro
         ) { [weak self, store] taskID in
             store.selectTask(taskID, revealInToday: false)
-            store.chosenFocusTask = (taskID, isEarlierDay: store.latestTaskID(for: taskID) != taskID)
+            store.chooseFocusTask(taskID)
             self?.reload()
             return true
         }
@@ -246,7 +240,7 @@ final class PomodoroViewController: ListViewController {
     // MARK: - Recent runs
 
     private func recent() -> ListSection {
-        let rows = store.pomodoroRuns.prefix(5).map { run in
+        let rows = store.pomodoroRuns.filter { $0.id != store.activePomodoroRun?.id }.prefix(5).map { run in
             let (symbol, tint): (String, UIColor) = switch run.state {
             case .completed: ("checkmark.circle.fill", .systemGreen)
             case .cancelled: ("xmark.circle.fill", .systemRed)
@@ -259,7 +253,8 @@ final class PomodoroViewController: ListViewController {
             return ListRow.detail(id: "run.\(run.id)", DetailRow(
                 icon: .init(symbol: symbol, tint: tint, style: .plain),
                 title: store.task(for: run.taskID).map(store.path(for:)) ?? store.taskTitle(for: run),
-                lines: [.caption("\(store.pomodoroStateLabel(for: run)) · \(rounds)")]
+                lines: [.caption("\(store.pomodoroStateLabel(for: run)) · \(rounds)")],
+                value: run.endedAt.map { TimeDisplayFormatter.monthDayHourMinute($0) }
             ))
         }
         return ListSection(

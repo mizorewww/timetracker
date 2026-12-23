@@ -12088,13 +12088,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除番茄计划？"
+            "value": "删除此番茄钟计划？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "刪除番茄計畫？"
+            "value": "刪除此番茄鐘計畫？"
           }
         }
       }
@@ -12410,13 +12410,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最近番茄"
+            "value": "最近的番茄钟"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "最近番茄"
+            "value": "最近的番茄鐘"
           }
         }
       }

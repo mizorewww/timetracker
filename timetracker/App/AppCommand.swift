@@ -123,7 +123,7 @@ extension AppCommand {
             context.feedbackRouter.perform { try store.startTask(task) }
         case .stopSelectedTask:
             guard let segment = store.openTask.flatMap({ store.activeSegment(for: $0.id) }) else { return }
-            context.feedbackRouter.perform { try store.stop(segment: segment) }
+            context.stop(segment)
         case .startPomodoro:
             guard let task = store.openTask else { return }
             context.feedbackRouter.perform { try store.startPomodoro(taskID: task.id) }

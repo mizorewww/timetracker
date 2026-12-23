@@ -151,6 +151,7 @@ final class TasksViewController: SearchableListViewController {
                 self?.expansion.toggle(taskID)
                 self?.reload()
             },
+            onTimer: { [context] in context.toggleTimer(for: task) },
             onSelect: { [store] in store.openTaskDetail(taskID) }
         )
         row.accessories = [.disclosureIndicator()]

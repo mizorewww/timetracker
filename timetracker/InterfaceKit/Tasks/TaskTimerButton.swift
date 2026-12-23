@@ -60,14 +60,28 @@ extension TimeTrackerStore {
         guard activeSegment(for: task.id) == nil else { return .stop }
         return timerPickerMode == .switchTimer ? .switchTimer : .start
     }
+}
 
+extension SceneContext {
     /// Stops the task's running timer, or starts (or switches to) the task.
-    func toggleTimer(for task: TaskNode) throws {
-        if let segment = activeSegment(for: task.id) {
-            try stop(segment: segment)
+    func toggleTimer(for task: TaskNode) {
+        if let segment = store.activeSegment(for: task.id) {
+            stop(segment)
         } else {
-            try startTask(task)
+            feedbackRouter.perform { try store.startTask(task) }
         }
+    }
+
+    /// Stops a timer. A focus session ends with its timer, so that is asked
+    /// first.
+    func stop(_ segment: TimeSegment) {
+        let stop = { _ = feedbackRouter.perform { try store.stop(segment: segment) } }
+        guard store.focusRun(of: segment) != nil else { return stop() }
+        feedbackRouter.present(AppSceneFeedback(
+            title: AppStrings.localized("pomodoro.stop.confirm.title"),
+            message: AppStrings.localized("pomodoro.stop.confirm.message"),
+            confirmation: (AppStrings.localized("pomodoro.stop"), stop)
+        ))
     }
 }
 

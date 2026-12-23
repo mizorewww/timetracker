@@ -7,6 +7,7 @@ extension ListRow {
         id: String,
         title: String,
         symbol: String,
+        style: UIButton.Configuration = .filled(),
         tint: UIColor = .tintColor,
         isEnabled: Bool = true,
         hint: String? = nil,
@@ -19,12 +20,13 @@ extension ListRow {
                 button.snp.makeConstraints { $0.height.greaterThanOrEqualTo(50) }
                 return button
             }, update: { button in
-                var configuration = UIButton.Configuration.filled()
+                var configuration = style
                 configuration.title = title
                 configuration.image = UIImage(systemName: symbol)
                 configuration.imagePadding = 8
                 configuration.cornerStyle = .capsule
                 configuration.baseBackgroundColor = tint
+                if style != .filled() { configuration.baseForegroundColor = tint }
                 configuration.titleTextAttributesTransformer = .init { attributes in
                     var attributes = attributes
                     attributes.font = Theme.font(.headline, weight: .semibold)

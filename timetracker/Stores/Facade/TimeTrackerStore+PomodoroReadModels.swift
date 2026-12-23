@@ -20,6 +20,11 @@ extension TimeTrackerStore {
         }
     }
 
+    /// The focus session a running timer belongs to.
+    func focusRun(of segment: TimeSegment) -> PomodoroRun? {
+        activePomodoroRun.flatMap { $0.sessionID == segment.sessionID ? $0 : nil }
+    }
+
     func completedPomodoroCount(on day: Date, calendar: Calendar = .current) -> Int {
         guard let interval = calendar.dateInterval(of: .day, for: day) else { return 0 }
         return pomodoroRuns.count { run in
@@ -73,6 +78,20 @@ extension TimeTrackerStore {
         case .interrupted:
             AppStrings.localized("pomodoro.state.interrupted")
         }
+    }
+
+    /// The round being worked on, or the rounds done during a break.
+    func pomodoroRounds(of run: PomodoroRun) -> String {
+        let isBreak = run.state == .shortBreak || run.state == .longBreak
+        return String(
+            format: AppStrings.localized(isBreak ? "pomodoro.roundsCompleted" : "pomodoro.roundProgress"),
+            isBreak ? run.completedFocusRounds : min(run.completedFocusRounds + 1, run.targetRounds),
+            run.targetRounds
+        )
+    }
+
+    func pomodoroProgressText(for run: PomodoroRun) -> String {
+        "\(pomodoroStateLabel(for: run)) · \(pomodoroRounds(of: run))"
     }
 
     private func pomodoroPlannedSeconds(for run: PomodoroRun) -> Int {

@@ -226,7 +226,14 @@ final class GeneralSettingsViewController: SettingsPageViewController {
     }
 
     override func saveDrafts() {
-        for event in store.countdownEvents { commitTitle(of: event) }
+        // The field keeps what was typed, a space at the end included.
+        for event in store.countdownEvents {
+            guard let text = titleDrafts[event.id]?.text, let title = try? UserText.name(text, of: .countdownEvent),
+                  title != event.title else { continue }
+            perform(AppStrings.localized("settings.countdown")) {
+                try store.updateCountdownEvent(event, title: title)
+            }
+        }
     }
 
     private func commitTitle(of event: CountdownEvent) {

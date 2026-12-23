@@ -10,7 +10,27 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Activated at launch so background transfers do not depend on a scene.
         WatchConnectivityBridge.shared.activateIfSupported()
         #endif
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(adoptSceneIfNeeded),
+            name: UIScene.willConnectNotification,
+            object: nil
+        )
         return true
+    }
+
+    /// UIKit reconnects a saved session with the delegate class it was saved
+    /// with and never asks for a configuration again. Sessions saved by the
+    /// SwiftUI version of the app name SwiftUI's own delegate, which leaves this
+    /// app without a window or crashes, so such a scene gets `SceneDelegate`.
+    @objc private func adoptSceneIfNeeded(_ notification: Notification) {
+        guard let scene = notification.object as? UIWindowScene,
+              scene.session.role == .windowApplication,
+              scene.delegate is SceneDelegate == false
+        else { return }
+        let delegate = SceneDelegate()
+        scene.delegate = delegate
+        delegate.connect(to: scene)
     }
 
     func application(

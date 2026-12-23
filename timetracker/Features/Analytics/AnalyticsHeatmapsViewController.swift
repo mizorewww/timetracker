@@ -66,6 +66,7 @@ final class AnalyticsHeatmapsViewController: ListViewController {
 
     private static var emptyConfiguration: UIContentUnavailableConfiguration {
         var configuration = UIContentUnavailableConfiguration.empty()
+        configuration.background.backgroundColor = .systemGroupedBackground
         configuration.image = UIImage(systemName: "square.grid.3x3")
         configuration.text = AppStrings.localized("analytics.heatmaps.empty.title")
         configuration.secondaryText = AppStrings.localized("analytics.heatmaps.empty.description")

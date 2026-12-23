@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// Day, week or month, and which one: steps, a date picker and a way back to
@@ -14,6 +15,7 @@ final class AnalyticsPeriodControl: UIView {
     private let todayButton = UIButton(configuration: .plain())
     private let datePicker = UIDatePicker()
     private let indicator = UIActivityIndicatorView(style: .medium)
+    private let feedback = UISelectionFeedbackGenerator()
     private weak var session: AnalyticsSession?
 
     override init(frame: CGRect) {
@@ -23,6 +25,7 @@ final class AnalyticsPeriodControl: UIView {
         }
         segments.onlyAction(for: .valueChanged) { [weak self] in
             guard let self else { return }
+            feedback.selectionChanged()
             session?.select(AnalyticsRange.allCases[segments.selectedSegmentIndex])
         }
         rangeMenu.showsMenuAsPrimaryAction = true
@@ -33,9 +36,9 @@ final class AnalyticsPeriodControl: UIView {
         }
 
         previousButton.accessibilityIdentifier = "analytics.period.previous"
-        previousButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.session?.movePeriod(by: -1) }
+        previousButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.move(by: -1) }
         nextButton.accessibilityIdentifier = "analytics.period.next"
-        nextButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.session?.movePeriod(by: 1) }
+        nextButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.move(by: 1) }
         todayButton.configuration?.title = AppStrings.localized("analytics.period.today")
         todayButton.accessibilityLabel = AppStrings.localized("analytics.period.returnToToday")
         todayButton.accessibilityIdentifier = "analytics.period.today"
@@ -43,7 +46,8 @@ final class AnalyticsPeriodControl: UIView {
 
         datePicker.datePickerMode = .date
         datePicker.preferredDatePickerStyle = .compact
-        datePicker.setContentHuggingPriority(.required, for: .horizontal)
+        // The compact style reports no width of its own and would take the row's.
+        datePicker.snp.makeConstraints { $0.width.equalTo(0).priority(.low) }
         datePicker.accessibilityLabel = AppStrings.localized("analytics.period.select")
         datePicker.accessibilityIdentifier = "analytics.period.date"
         datePicker.onlyAction(for: .valueChanged) { [weak self] in
@@ -76,14 +80,21 @@ final class AnalyticsPeriodControl: UIView {
             }
         })
         datePicker.maximumDate = session.now
-        datePicker.date = session.referenceDate
+        datePicker.setDate(session.referenceDate, animated: window != nil)
         nextButton.isEnabled = session.isCurrentPeriod == false
-        todayButton.isHidden = session.isCurrentPeriod
+        if todayButton.isHidden != session.isCurrentPeriod {
+            Motion.animate(self) { self.todayButton.isHidden = session.isCurrentPeriod }
+        }
         // The indicator keeps its place, so the row does not shift.
-        indicator.alpha = isRefreshing ? 1 : 0
+        Motion.animate(indicator) { self.indicator.alpha = isRefreshing ? 1 : 0 }
         indicator.isAccessibilityElement = isRefreshing
         indicator.accessibilityIdentifier = isRefreshing ? "analytics.refreshing" : "analytics.refreshing.idle"
         if isRefreshing { indicator.startAnimating() } else { indicator.stopAnimating() }
+    }
+
+    private func move(by periods: Int) {
+        feedback.selectionChanged()
+        session?.movePeriod(by: periods)
     }
 
     override func layoutSubviews() {
@@ -124,10 +135,7 @@ final class AnalyticsPeriodControl: UIView {
         )
         button.accessibilityLabel = AppStrings.localized(label)
         button.toolTip = button.accessibilityLabel
-        NSLayoutConstraint.activate([
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget),
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget),
-        ])
+        button.snp.makeConstraints { $0.size.greaterThanOrEqualTo(Theme.minimumTarget) }
         return button
     }
 }

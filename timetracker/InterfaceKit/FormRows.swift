@@ -482,6 +482,13 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         return false
     }
 
+    func textFieldDidBeginEditing(_: UITextField) {
+        guard keyboardType == .numberPad else { return }
+        // A number is replaced more often than extended. The tap that got here
+        // places the caret after this call.
+        DispatchQueue.main.async { [weak self] in self?.selectAll(nil) }
+    }
+
     func textFieldDidEndEditing(_: UITextField) {
         onEndEditing?()
     }

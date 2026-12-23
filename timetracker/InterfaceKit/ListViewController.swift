@@ -4,7 +4,7 @@ import UIKit
 /// A page or form drawn as a list. Subclasses describe the list in
 /// `makeSections()`; reading an `@Observable` value there refreshes the list
 /// when it changes. Call `reload()` after changing local state.
-class ListViewController: UIViewController, UICollectionViewDelegate {
+class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureRecognizerDelegate {
     private typealias DataSource = UICollectionViewDiffableDataSource<String, String>
     private typealias Snapshot = NSDiffableDataSourceSnapshot<String, String>
 
@@ -48,6 +48,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             make.bottom.equalTo(view.keyboardLayoutGuide.snp.top)
         }
         setContentScrollView(collectionView)
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(dragRow))
+        press.delegate = self
+        collectionView.addGestureRecognizer(press)
     }
 
     override func updateProperties() {
@@ -186,10 +189,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
                 for: indexPath
             )
         }
-        source.reorderingHandlers.canReorderItem = { [weak self] id in
-            guard let self else { return false }
-            return rows[id]?.isReorderable == true && section(ofRow: id)?.onReorder != nil
-        }
+        source.reorderingHandlers.canReorderItem = { [weak self] in self?.canReorder($0) ?? false }
         source.reorderingHandlers.didReorder = { [weak self] transaction in
             for change in transaction.sectionTransactions where change.difference.isEmpty == false {
                 UISelectionFeedbackGenerator().selectionChanged()
@@ -303,6 +303,36 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         })
         configuration.performsFirstActionWithFullSwipe = first.allowsFullSwipe && first.isDestructive == false
         return configuration
+    }
+
+    // MARK: - Dragging rows
+
+    /// A long press drags a row, like the reorder control some rows show.
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        collectionView.indexPathForItem(at: gesture.location(in: collectionView))
+            .flatMap(dataSource.itemIdentifier).map(canReorder) ?? false
+    }
+
+    @objc private func dragRow(_ gesture: UILongPressGestureRecognizer) {
+        let location = gesture.location(in: collectionView)
+        switch gesture.state {
+        case .began:
+            guard let indexPath = collectionView.indexPathForItem(at: location),
+                  collectionView.beginInteractiveMovementForItem(at: indexPath) else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        case .changed:
+            collectionView.updateInteractiveMovementTargetPosition(
+                CGPoint(x: collectionView.bounds.midX, y: location.y)
+            )
+        case .ended:
+            collectionView.endInteractiveMovement()
+        default:
+            collectionView.cancelInteractiveMovement()
+        }
+    }
+
+    private func canReorder(_ id: String) -> Bool {
+        rows[id]?.isReorderable == true && section(ofRow: id)?.onReorder != nil
     }
 
     // MARK: - UICollectionViewDelegate

@@ -77,11 +77,12 @@ final class TaskDetailViewController: ListViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         clock.stop()
+        let isSaved = saveNow()
         // Below a symbol picker the page is still in use.
         if let top = navigationController?.topViewController, top !== self { return }
         context.presentationRouter.unregisterOpenTaskDetailSave(id: registrationID)
         // An edit that cannot be saved is reported instead of vanishing.
-        guard saveNow() == false, let message = autosave.unsavedChangesMessage else { return }
+        guard isSaved == false, let message = autosave.unsavedChangesMessage else { return }
         context.feedbackRouter.present(title: AppStrings.localized("task.autosave.failed"), message: message)
     }
 

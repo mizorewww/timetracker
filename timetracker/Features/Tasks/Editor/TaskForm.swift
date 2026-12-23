@@ -465,7 +465,7 @@ private final class ChecklistSymbolButton: PressableButton {
         super.init(frame: .zero)
         configuration = .plain()
         configuration?.contentInsets = .zero
-        configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .body)
+        configuration?.preferredSymbolConfigurationForImage = .init(pointSize: 19)
         contentHorizontalAlignment = .trailing
         accessibilityLabel = AppStrings.localized("editor.task.symbolColor")
         snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }

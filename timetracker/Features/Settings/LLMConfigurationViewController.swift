@@ -92,6 +92,7 @@ final class LLMConfigurationViewController: EditorViewController {
             spinner.startAnimating()
             test.accessories = [.customView(configuration: .init(customView: spinner, placement: .trailing()))]
         }
+        test.content = [test.content, isTesting] as [AnyHashable?]
         var rows = [
             credentialRow("settings.llm.endpoint", \.endpoint, placeholder: "https://api.openai.com/v1") {
                 $0.keyboardType = .URL

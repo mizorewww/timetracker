@@ -24,6 +24,13 @@ nonisolated struct TaskRecurrenceService {
         }
     }
 
+    /// The latest task of the daily rule that made the given one, or the task
+    /// itself.
+    func latestTaskID(for taskID: UUID) throws -> UUID {
+        let occurrences = try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
+        return TaskTrackingAvailabilityService.latestDailyTaskIDByEarlierID(occurrences)[taskID] ?? taskID
+    }
+
     /// Creates or updates the daily rule of a task. A rule can be paused but
     /// not removed or moved to other days, because its generated tasks remain.
     func save(_ draft: TaskDailyRecurrenceDraft?, templateTaskID: UUID) throws -> Set<StoreDomainEvent> {

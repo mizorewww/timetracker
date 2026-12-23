@@ -9,9 +9,16 @@ struct StoreScopedTimerCommandCoordinator {
     var deviceID: String?
     var nowProvider: () -> Date = Date.init
 
-    /// Starts a timer, or keeps the one already running for the task.
-    func start(taskID: UUID, source: TimeSessionSource = .timer) throws -> LedgerCommandResult {
+    /// Starts a timer, or keeps the one already running for the task. The
+    /// widget, the Watch, links and shortcuts may name the task a daily task
+    /// had on an earlier day; with `movesToToday` they get the one of today.
+    func start(
+        taskID: UUID,
+        source: TimeSessionSource = .timer,
+        movesToToday: Bool = false
+    ) throws -> LedgerCommandResult {
         try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+            let taskID = movesToToday ? try ledger.currentTaskID(for: taskID) : taskID
             guard try ledger.tasks.directWorkTask(id: taskID) != nil else {
                 throw SystemActionCommandError.taskNotFound
             }

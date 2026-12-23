@@ -68,18 +68,17 @@ nonisolated enum TaskTrackingAvailabilityService {
             )
     }
 
-    /// Tasks a daily rule made for an earlier day. They can still be opened and
-    /// timed, but the app does not offer them on its own.
-    static func pastOccurrenceTaskIDs(
-        _ occurrences: [TaskRecurrenceOccurrence],
-        now: Date = Date()
-    ) -> Set<UUID> {
-        let visible = occurrences.visibleDeduplicatedByID()
-        return Dictionary(grouping: visible, by: \.timeZoneIdentifier).reduce(into: []) { result, group in
-            guard let timeZone = TimeZone(identifier: group.key) else { return }
-            let today = TaskRecurrenceDayKey.value(for: now, timeZone: timeZone)
-            result.formUnion(group.value.lazy.filter { $0.occurrenceDayKey < today }.map(\.generatedTaskID))
-        }
+    /// For each task a daily rule made for an earlier day, the rule's latest
+    /// one. Earlier days can still be opened and timed, but the app only offers
+    /// the latest.
+    static func latestDailyTaskIDByEarlierID(_ occurrences: [TaskRecurrenceOccurrence]) -> [UUID: UUID] {
+        Dictionary(grouping: occurrences.visibleDeduplicatedByID(), by: \.ruleID).values
+            .reduce(into: [:]) { result, days in
+                guard let latest = days.max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey }) else { return }
+                for day in days where day.occurrenceDayKey < latest.occurrenceDayKey {
+                    result[day.generatedTaskID] = latest.generatedTaskID
+                }
+            }
     }
 
     /// A task can leave an unavailable ancestor branch as long as its own

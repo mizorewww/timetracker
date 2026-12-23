@@ -3,8 +3,8 @@ import SwiftData
 import Testing
 @testable import timetracker
 
-/// A daily task leaves one task per day behind. Only today's is suggested, and
-/// the statistics count them as one.
+/// A daily task leaves one task per day behind. The app offers and starts the
+/// latest, and the statistics count them as one.
 @Suite(.serialized)
 @MainActor
 struct EarlierDailyTaskTests {
@@ -15,6 +15,17 @@ struct EarlierDailyTaskTests {
         let yesterday: UUID
         let today: UUID
         let now: Date
+
+        func task(on day: Date) -> UUID {
+            EarlierDailyTaskTests.task(of: template, on: day)
+        }
+    }
+
+    private nonisolated static func task(of template: UUID, on day: Date) -> UUID {
+        TaskProgressIdentity.generatedTaskID(
+            ruleID: TaskProgressIdentity.recurrenceRuleID(templateTaskID: template),
+            dayKey: TaskRecurrenceDayKey.value(for: day, timeZone: .current)
+        )
     }
 
     /// An hour on yesterday's task and a quarter of an hour on today's.
@@ -38,14 +49,8 @@ struct EarlierDailyTaskTests {
         try session.withFreshMutationContext {
             _ = try TaskRecurrenceService(context: $0, deviceID: "seed", now: now).generateToday()
         }
-        let ruleID = TaskProgressIdentity.recurrenceRuleID(templateTaskID: template)
-        func task(on day: Date) -> UUID {
-            TaskProgressIdentity.generatedTaskID(
-                ruleID: ruleID, dayKey: TaskRecurrenceDayKey.value(for: day, timeZone: .current)
-            )
-        }
-        let yesterday = task(on: dayBefore)
-        let today = task(on: now)
+        let yesterday = Self.task(of: template, on: dayBefore)
+        let today = Self.task(of: template, on: now)
         let ledger = SwiftDataTimeTrackingRepository(context: context, deviceID: "seed")
         for (id, minutes) in [(yesterday, 60), (today, 15)] {
             for (title, isCompleted) in [("Done", true), ("Open", false)] {
@@ -67,7 +72,7 @@ struct EarlierDailyTaskTests {
     }
 
     @Test
-    func onlyTodaysTaskIsSuggestedAndForecast() throws {
+    func onlyTheLatestDayIsSuggestedAndForecast() throws {
         let fixture = try makeFixture()
         let store = fixture.store
 
@@ -78,20 +83,59 @@ struct EarlierDailyTaskTests {
     }
 
     @Test
-    func systemSurfacesKeepAnEarlierDayOnlyWhenItIsPinnedOrRunning() async throws {
+    func aPinMovesOnToTheLatestDay() throws {
         let fixture = try makeFixture()
-        let materializer = CommittedMutationSystemSurfaceMaterializer(modelContainer: fixture.context.container)
-        let before = try await materializer.materialize(now: fixture.now)
+        try fixture.store.setQuickStartTaskIDs([fixture.yesterday])
+
+        #expect(fixture.store.todaySnapshot(now: fixture.now).content.quickStartTasks.map(\.id) == [fixture.today])
+    }
+
+    @Test
+    func systemSurfacesKeepAnEarlierDayOnlyWhileItRuns() async throws {
+        let fixture = try makeFixture()
+        try fixture.store.setQuickStartTaskIDs([fixture.yesterday])
+        func materialize(after seconds: TimeInterval) async throws -> CommittedMutationSystemProjectionMaterialization {
+            try await CommittedMutationSystemSurfaceMaterializer(modelContainer: fixture.context.container)
+                .materialize(now: fixture.now.addingTimeInterval(seconds))
+        }
+        let before = try await materialize(after: 0)
         #expect(before.widgetSnapshot.recentTasks.map(\.taskID) == [fixture.today])
         #expect(before.watchSnapshot.recentTasks.map(\.taskID) == [fixture.today])
+        #expect(before.watchSnapshot.recentTasks.map(\.quickStartRank) == [0])
 
         try fixture.store.startTask(taskID: fixture.yesterday)
 
-        let running = try await CommittedMutationSystemSurfaceMaterializer(
-            modelContainer: fixture.context.container
-        ).materialize(now: fixture.now.addingTimeInterval(1))
+        let running = try await materialize(after: 1)
         #expect(running.widgetSnapshot.recentTasks.map(\.taskID) == [fixture.today])
         #expect(Set(running.watchSnapshot.recentTasks.map(\.taskID)) == [fixture.yesterday, fixture.today])
+    }
+
+    /// The Watch, the widget and Shortcuts keep a task from day to day, and the
+    /// app may not have been opened since.
+    @Test
+    func aStartFromOutsideTheAppCreatesAndStartsTodaysTask() async throws {
+        let fixture = try makeFixture()
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: fixture.now))
+        let session = StoreMutationSession.testHarness(fixture.context.container)
+        let offered = try await CommittedMutationSystemSurfaceMaterializer(modelContainer: fixture.context.container)
+            .materialize(now: tomorrow)
+        #expect(offered.watchSnapshot.recentTasks.map(\.taskID) == [fixture.today])
+
+        let outcome = try WatchCommandProcessor(session: session).process(
+            WatchTimerCommand(
+                id: UUID(), type: .startTask, taskID: fixture.today, segmentID: nil,
+                issuedAt: tomorrow, deviceID: "watch"
+            ),
+            now: tomorrow
+        )
+        #expect(outcome.result.status == .success)
+
+        let started = try #require(try SwiftDataTimeTrackingRepository(
+            context: ModelContext(fixture.context.container), deviceID: "seed"
+        ).activeSegments().first)
+        #expect(started.taskID == fixture.task(on: tomorrow))
+        try fixture.store.refresh()
+        #expect(fixture.store.suggestedTasks.map(\.id) == [started.taskID])
     }
 
     @Test

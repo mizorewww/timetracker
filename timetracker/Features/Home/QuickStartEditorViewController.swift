@@ -38,7 +38,7 @@ final class QuickStartEditorViewController: EditorViewController {
 
     override func makeSections() -> [ListSection] {
         let pinned = pinnedTasks
-        let available = context.store.trackableTasks.filter { selectedIDs.contains($0.id) == false }
+        let available = context.store.suggestedTasks.filter { selectedIDs.contains($0.id) == false }
         var pinnedSection = ListSection(
             id: "pinned",
             header: String(format: AppStrings.localized("quickStart.pinnedHeader"), pinned.count),

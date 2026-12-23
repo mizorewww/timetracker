@@ -14,10 +14,12 @@ extension TimeTrackerStore {
     @discardableResult
     func startTask(
         taskID: UUID,
-        source: TimeSessionSource = .timer
+        source: TimeSessionSource = .timer,
+        movesToToday: Bool = false
     ) throws -> Bool {
         try performLedgerCommand {
-            try StoreScopedTimerCommandCoordinator(session: $0).start(taskID: taskID, source: source)
+            try StoreScopedTimerCommandCoordinator(session: $0)
+                .start(taskID: taskID, source: source, movesToToday: movesToToday)
         }.segmentID != nil
     }
 

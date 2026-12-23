@@ -34,7 +34,7 @@ struct StartTimerIntent: AppIntent {
         let taskID = try task.uuid()
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).start(taskID: taskID, source: .shortcut)
+        ).start(taskID: taskID, source: .shortcut, movesToToday: true)
         SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
         return .result()
     }
@@ -273,8 +273,10 @@ struct TaskNodeEntityQuery: EntityStringQuery {
         let catalog = try TrackableTaskCatalog(
             context: SystemActionContextProvider.makeContext()
         )
-        let hiddenTaskIDs = suggestedOnly ? catalog.pastOccurrenceTaskIDs : []
-        return catalog.trackableTasks.filter { hiddenTaskIDs.contains($0.id) == false }.map { task in
+        let tasks = catalog.trackableTasks.filter {
+            suggestedOnly == false || catalog.latestDailyTaskIDByEarlierID[$0.id] == nil
+        }
+        return tasks.map { task in
             TaskNodeAppEntity(
                 id: task.id.uuidString,
                 title: task.title,

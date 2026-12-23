@@ -15,7 +15,7 @@ struct TodayHomeContent {
     ) {
         activeSegments = store.activeSegments
 
-        let pinnedTasks = store.preferences.quickStartTaskIDs
+        let pinnedTasks = store.quickStartTaskIDs
             .compactMap { store.task(for: $0) }
             .filter(store.isTaskAvailableForTracking)
             .deduplicatedByID()
@@ -30,7 +30,7 @@ struct TodayHomeContent {
         )
 
         let candidates = store.forecastDisplayItems()
-        if let selectedTaskID = store.selectedTaskID,
+        if let selectedTaskID = store.selectedTaskID.map(store.latestTaskID),
            let selected = store.forecastDisplayItem(for: selectedTaskID)
         {
             forecasts = Array(

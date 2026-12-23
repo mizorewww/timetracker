@@ -64,6 +64,18 @@ final class LedgerTransaction {
         events.insert(.pomodoroChanged(taskID: run.taskID))
     }
 
+    /// Today's task for one that a daily rule made earlier, creating it if the
+    /// app has not been opened today; any other task as it is.
+    func currentTaskID(for taskID: UUID) throws -> UUID {
+        let days = try context.fetchCount(
+            FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.generatedTaskID == taskID })
+        )
+        guard days > 0 else { return taskID }
+        let recurrence = TaskRecurrenceService(context: context, deviceID: time.deviceID, now: now)
+        try events.formUnion(recurrence.generateToday())
+        return try recurrence.latestTaskID(for: taskID)
+    }
+
     /// Stops a running segment together with the Pomodoro run that owns it. A
     /// focus phase past its deadline counts as finished and moves on to its
     /// break instead of being cancelled.

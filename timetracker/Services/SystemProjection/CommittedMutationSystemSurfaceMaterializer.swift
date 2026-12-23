@@ -79,7 +79,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         now: Date = Date(),
         calendar: Calendar = .current
     ) throws -> CommittedMutationSystemProjectionMaterialization {
-        let catalog = try TrackableTaskCatalog(context: modelContext, now: now)
+        let catalog = try TrackableTaskCatalog(context: modelContext)
         let segments = try activitySegments(now: now, calendar: calendar)
         let sessionIDs = Array(Set(segments.map(\.sessionID)))
         let sessions = try modelContext
@@ -100,13 +100,13 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let activeSegments = readableSegments
             .filter { $0.endedAt == nil }
         let activeTaskIDs = Set(activeSegments.map(\.taskID))
+        let latestDailyTaskIDs = catalog.latestDailyTaskIDByEarlierID
         let quickStartTaskIDs = quickStartTaskIDs(
             preferences: preferences
-        )
-        let hiddenTaskIDs = catalog.pastOccurrenceTaskIDs
-            .subtracting(activeTaskIDs)
-            .subtracting(quickStartTaskIDs)
-        let availableTasks = catalog.trackableTasks.filter { hiddenTaskIDs.contains($0.id) == false }
+        ).map { latestDailyTaskIDs[$0] ?? $0 }
+        let availableTasks = catalog.trackableTasks.filter {
+            latestDailyTaskIDs[$0.id] == nil || activeTaskIDs.contains($0.id)
+        }
         let rankedTasks = TaskUsageRankingService.rankedTasks(
             availableTasks: availableTasks,
             activityByTaskID: activityByTaskID
@@ -263,6 +263,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let pinnedTasks = quickStartTaskIDs.compactMap {
             availableTaskByID[$0]
         }
+        .deduplicatedByID()
         let fillTasks = TaskUsageRankingService.frequentRecentTasks(
             availableTasks: availableTasks,
             rankedTasks: rankedTasks,

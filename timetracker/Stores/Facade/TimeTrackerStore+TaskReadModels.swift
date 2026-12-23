@@ -70,7 +70,18 @@ extension TimeTrackerStore {
     /// What the app suggests when nobody chose a task: every task that can be
     /// timed except the earlier days of a daily task.
     var suggestedTasks: [TaskNode] {
-        trackableTasks.filter { pastOccurrenceTaskIDs.contains($0.id) == false }
+        trackableTasks.filter { latestDailyTaskIDByEarlierID[$0.id] == nil }
+    }
+
+    /// The task to offer for one remembered from before: a daily task moves on
+    /// to its latest day.
+    func latestTaskID(for taskID: UUID) -> UUID {
+        latestDailyTaskIDByEarlierID[taskID] ?? taskID
+    }
+
+    /// The pinned tasks, including any this device has not received yet.
+    var quickStartTaskIDs: [UUID] {
+        AppPreferenceValueSanitizer.quickStartTaskIDs(preferences.quickStartTaskIDs.map(latestTaskID))
     }
 
     func frequentRecentTasks(excluding excludedIDs: Set<UUID> = [], limit: Int = 3) -> [TaskNode] {
@@ -308,7 +319,8 @@ extension TimeTrackerStore {
             recurrenceRules: taskRecurrenceRules,
             recurrenceOccurrences: taskRecurrenceOccurrences
         ).subtracting(taskIDsWithIncompleteRecurrence)
-        pastOccurrenceTaskIDs = TaskTrackingAvailabilityService.pastOccurrenceTaskIDs(taskRecurrenceOccurrences)
+        latestDailyTaskIDByEarlierID = TaskTrackingAvailabilityService
+            .latestDailyTaskIDByEarlierID(taskRecurrenceOccurrences)
         todayHeatmapRecurrenceProjection = TodayHeatmapRecurrenceProjection(
             taskByID: taskByID,
             recurrenceRules: taskRecurrenceRules,
@@ -345,15 +357,15 @@ extension TimeTrackerStore {
     }
 
     /// Whether a daily task, or an earlier day of it, leaves the forecast to
-    /// today's task.
+    /// the latest day.
     func isForecastOnTodaysTask(_ task: TaskNode) -> Bool {
-        guard isTaskRecurrenceTemplate(task) || pastOccurrenceTaskIDs.contains(task.id) else { return false }
+        guard isTaskRecurrenceTemplate(task) || latestDailyTaskIDByEarlierID[task.id] != nil else { return false }
         let rootID = ancestorTaskIDs(for: task.id).last ?? task.id
         return taskCategory(for: taskCategoryIDByRootTaskID[rootID])?.includesInForecast ?? true
     }
 
     private func rebuildForecastEligibilityIndex() {
-        let eligibleTaskIDs = trackableTaskIDs.subtracting(pastOccurrenceTaskIDs)
+        let eligibleTaskIDs = trackableTaskIDs.subtracting(latestDailyTaskIDByEarlierID.keys)
         forecastEligibleTaskIDCache = rootTasks().reduce(into: Set<UUID>()) { result, root in
             let includesInForecast = taskCategory(for: taskCategoryIDByRootTaskID[root.id])?.includesInForecast ?? true
             guard includesInForecast else { return }

@@ -35,11 +35,11 @@ struct WatchCommandProcessor {
         guard command.isRecent(at: now) else {
             return (WatchCommandResult(commandID: command.id, status: .invalid), [])
         }
-        let coordinator = StoreScopedTimerCommandCoordinator(session: session)
+        let coordinator = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { now })
         switch (command.type, command.taskID, command.segmentID) {
         case let (.startTask, taskID?, _):
             do {
-                let outcome = try coordinator.start(taskID: taskID, source: .watch)
+                let outcome = try coordinator.start(taskID: taskID, source: .watch, movesToToday: true)
                 return (
                     WatchCommandResult(commandID: command.id, status: .success, relatedID: outcome.segmentID),
                     outcome.events

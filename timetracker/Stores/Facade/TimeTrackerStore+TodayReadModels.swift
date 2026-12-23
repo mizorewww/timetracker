@@ -220,7 +220,7 @@ extension TimeTrackerStore {
             now: interval.end
         )
         let daily = analyticsDomainStore.dailyBreakdown(
-            segments: segments.map(AnalyticsSegmentRecord.init),
+            segments: segments.map(analyticsRecord),
             range: .week,
             interval: interval,
             evaluatedAt: evaluation.cutoff,

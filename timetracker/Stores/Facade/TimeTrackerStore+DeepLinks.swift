@@ -36,7 +36,7 @@ extension TimeTrackerStore {
         case let .startTimer(taskID, source):
             let feedback = presentationRouter.feedbackRouter
             guard feedback.perform({
-                try startTask(taskID: taskID, source: source)
+                try startTask(taskID: taskID, source: source, movesToToday: true)
             }) == true else {
                 return .rejected
             }

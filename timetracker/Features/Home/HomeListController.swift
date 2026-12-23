@@ -133,7 +133,7 @@ final class HomeListController: ListViewController {
             identifier: "home.quickStart.edit"
         ) { [context] in
             context.presentationRouter.present(
-                .quickStartEditor(selectedIDs: context.store.preferences.quickStartTaskIDs)
+                .quickStartEditor(selectedIDs: context.store.quickStartTaskIDs)
             )
         }
         return ListSection(

@@ -29,72 +29,20 @@ enum SeedData {
         let rows = try context.fetch(FetchDescriptor<Model>())
             .compactMap { $0 as? any SoftDeletablePersistentUUIDModel }
             .filter { $0.deletedAt == nil }
-        tombstone(rows, now: now, deviceID: deviceID)
-    }
-
-    static func tombstone(
-        _ models: [any SoftDeletablePersistentUUIDModel],
-        now: Date,
-        deviceID: String
-    ) {
-        for model in models {
-            model.markDeleted(at: now, deviceID: deviceID)
+        for row in rows {
+            row.markDeleted(at: now, deviceID: deviceID)
         }
     }
 }
 
 #if DEBUG
 extension SeedData {
-    static let automaticDemoSeedingDisabledKey = "TimeTrackerAutomaticDemoSeedingDisabled"
-
-    enum SeedDataError: LocalizedError {
-        case demoDataCreationUnavailable
-
-        var errorDescription: String? {
-            switch self {
-            case .demoDataCreationUnavailable:
-                "Demo data can only be created in the isolated demo store."
-            }
-        }
-    }
-
-    static var isAutomaticDemoSeedingDisabled: Bool {
-        AppDefaults.shared.bool(forKey: automaticDemoSeedingDisabledKey)
-    }
-
-    static func setAutomaticDemoSeedingDisabled(_ disabled: Bool) {
-        AppDefaults.shared.set(disabled, forKey: automaticDemoSeedingDisabledKey)
-    }
-
-    static func ensureSeeded(context: ModelContext) throws {
-        guard AppDemoDataConfiguration.allowsDemoDataMutation else { return }
-
-        switch AppDemoDataConfiguration.currentMode {
-        case .off:
-            return
-        case .replaceOnLaunch:
-            try replaceWithDemoData(context: context)
-            return
-        case .seedIfEmpty:
-            break
-        }
-
-        guard !isAutomaticDemoSeedingDisabled, AppCloudSync.allowsAutomaticDemoSeeding else { return }
-        let taskCount = try context.fetch(FetchDescriptor<TaskNode>()).count
-        guard taskCount == 0 else { return }
-        try buildDemoData(context: context)
-    }
-
+    /// Deletes everything there is before it seeds, so it does nothing in the
+    /// user's own store.
     static func replaceWithDemoData(context: ModelContext) throws {
-        // This call wipes every existing row before seeding, so it must never
-        // run against the production store.
-        guard AppDemoDataConfiguration.allowsDemoDataMutation else {
-            throw SeedDataError.demoDataCreationUnavailable
-        }
-
+        guard AppDemoDataConfiguration.usesDemoStore else { return }
         try clearAll(context: context, includesPreferences: false)
         try buildDemoData(context: context)
-        setAutomaticDemoSeedingDisabled(false)
     }
 }
 #endif

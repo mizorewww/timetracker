@@ -149,22 +149,13 @@ extension SeedData {
             start: now.addingTimeInterval(-84 * 60),
             note: "Current focus"
         )
-        let liveActivityStart = CommandLine.arguments.contains(
-            AppRuntimeEnvironment.uiTestingLongTimerArgument
-        )
-            ? now.addingTimeInterval(-16 * 60 * 60)
-            : now.addingTimeInterval(-32 * 60)
         try addActiveSegment(
             context: context,
             taskID: hig.id,
             source: .timer,
-            start: liveActivityStart,
+            start: now.addingTimeInterval(-32 * 60),
             note: "Parallel reading"
         )
-
-        if let days = AppDemoDataConfiguration.largeHistoryDays {
-            try buildLargeHistory(context: context, days: days)
-        }
     }
 
     static func addSegment(

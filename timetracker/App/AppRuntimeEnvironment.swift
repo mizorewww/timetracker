@@ -20,9 +20,6 @@ nonisolated enum AppRuntimeEnvironment {
     /// UI-test run of the app (XCUITest passes `uiTestingArgument`).
     static let isUITesting = CommandLine.arguments.contains(uiTestingArgument)
 
-    /// Seeds a long-running timer so Live Activity UI tests have content.
-    static let uiTestingLongTimerArgument = "--uitesting-live-activity-long-timer"
-
     /// Xcode sets one of these for every unit- and UI-test host process.
     static let isUnitTestHost: Bool = {
         let environment = ProcessInfo.processInfo.environment

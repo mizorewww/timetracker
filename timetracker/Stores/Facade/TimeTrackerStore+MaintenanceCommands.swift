@@ -33,9 +33,6 @@ extension TimeTrackerStore {
             }
             throw error
         }
-        #if DEBUG
-        SeedData.setAutomaticDemoSeedingDisabled(true)
-        #endif
         finishStoreScopedMutation(events: [.fullSync])
         selectedTaskID = nil
         tasksRoute = nil
@@ -57,36 +54,6 @@ extension TimeTrackerStore {
         finishStoreScopedMutation(events: [.fullSync])
         tasksRoute = nil
         todayTaskRoute = nil
-    }
-
-    func clearDemoData() throws {
-        let selectedDemoTaskID = selectedTaskID.flatMap { selectedID in
-            tasks.first { $0.id == selectedID && $0.deviceID == "demo" }?.id
-        }
-        let routedDemoTaskID = (tasksRoute?.taskID).flatMap { routedID in
-            tasks.first { $0.id == routedID && $0.deviceID == "demo" }?.id
-        }
-        let todayRoutedDemoTaskID = (todayTaskRoute?.taskID).flatMap { routedID in
-            tasks.first { $0.id == routedID && $0.deviceID == "demo" }?.id
-        }
-        let replacementSelectionID = activeSegments.first(where: {
-            taskByID[$0.taskID].map { $0.deviceID != "demo" } == true
-        })?.taskID ?? tasks.first(where: {
-            $0.deviceID != "demo" && isTaskAvailableForTracking($0)
-        })?.id
-        try requireMutationSession().withFreshMutationContext { context in
-            try SeedData.clearDemoData(context: context)
-        }
-        finishStoreScopedMutation(events: [.fullSync])
-        if selectedDemoTaskID != nil {
-            selectedTaskID = replacementSelectionID
-        }
-        if routedDemoTaskID != nil {
-            tasksRoute = nil
-        }
-        if todayRoutedDemoTaskID != nil {
-            todayTaskRoute = nil
-        }
     }
 }
 #endif

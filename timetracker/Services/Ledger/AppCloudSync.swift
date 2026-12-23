@@ -74,22 +74,7 @@ enum AppCloudSync {
             persistenceMode != modeDemoData
     }
 
-    static var allowsAutomaticDemoSeeding: Bool {
-        guard lastError?.isEmpty ?? true else { return false }
-        switch persistenceMode {
-        case modeLocal, modeUITest, modeDemoData:
-            return true
-        default:
-            return false
-        }
-    }
-
     static func setEnabled(_ isEnabled: Bool) {
-        #if DEBUG
-        if isEnabled {
-            SeedData.setAutomaticDemoSeedingDisabled(true)
-        }
-        #endif
         AppDefaults.shared.set(isEnabled, forKey: enabledKey)
     }
 

@@ -80,11 +80,8 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
     private var destructiveRows: [ListRow] {
         var rows: [ListRow] = []
         #if DEBUG
-        if AppDemoDataConfiguration.allowsDemoDataMutation {
+        if AppDemoDataConfiguration.usesDemoStore {
             rows.append(destructiveRow("settings.rebuildDemoData", "arrow.clockwise", .rebuildDemo))
-        }
-        if hasDemoData {
-            rows.append(destructiveRow("settings.clearDemoData", "trash", .clearDemo))
         }
         #endif
         rows.append(destructiveRow("settings.resetData", "trash.slash", .resetAllData))
@@ -117,22 +114,9 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
             switch confirmation {
             #if DEBUG
             case .rebuildDemo: try store.replaceWithDemoData()
-            case .clearDemo: try store.clearDemoData()
             #endif
             case .resetAllData: try store.clearAllData()
             }
         }
     }
-
-    #if DEBUG
-    /// Offers the cleanup while any synthetic row is present.
-    private var hasDemoData: Bool {
-        store.tasks.contains { SyntheticDataOrigin.marks($0.deviceID) } ||
-            store.allSegments.contains { SyntheticDataOrigin.marks($0.deviceID) } ||
-            store.pomodoroRuns.contains { SyntheticDataOrigin.marks($0.deviceID) } ||
-            store.countdownEvents.contains { SyntheticDataOrigin.marks($0.deviceID) } ||
-            store.checklistItems.contains { SyntheticDataOrigin.marks($0.deviceID) } ||
-            store.inboxItems.contains { SyntheticDataOrigin.marks($0.deviceID) }
-    }
-    #endif
 }

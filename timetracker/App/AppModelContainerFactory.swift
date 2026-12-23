@@ -29,7 +29,7 @@ enum AppModelContainerFactory {
         let storeURL = AppCloudSync.persistentStoreURL
 
         #if DEBUG
-        if AppDemoDataConfiguration.usesLocalDemoStore {
+        if AppDemoDataConfiguration.usesDemoStore {
             AppCloudSync.recordMode(AppCloudSync.modeDemoData)
             return openOrEmergency(
                 ModelConfiguration("TimeTrackerDemo", schema: schema, url: AppDemoDataConfiguration.persistentStoreURL, cloudKitDatabase: .none)

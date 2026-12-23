@@ -6280,75 +6280,6 @@
         }
       }
     },
-    "dialog.clearDemo.confirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Demo Tasks and Records"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除演示任务和记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除示範任務和記錄"
-          }
-        }
-      }
-    },
-    "dialog.clearDemo.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This removes tasks, time records, and pomodoros created by demo data. User-created records are kept."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这会删除由演示数据生成的任务、时间记录和番茄钟，不会主动删除你手动创建的记录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這會刪除由示範資料產生的任務、時間記錄和番茄鐘，不會主動刪除你手動建立的記錄。"
-          }
-        }
-      }
-    },
-    "dialog.clearDemo.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear demo data?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除演示数据？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除示範資料？"
-          }
-        }
-      }
-    },
     "dialog.rebuildDemo.confirm": {
       "extractionState": "manual",
       "localizations": {
@@ -14671,29 +14602,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在檢查 iCloud 帳戶..."
-          }
-        }
-      }
-    },
-    "settings.clearDemoData": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Demo Data"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除演示数据"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除示範資料"
           }
         }
       }

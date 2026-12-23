@@ -9,7 +9,6 @@ struct ClearAllDataCommandTests {
     private static let credential = LLMCredential(apiKey: "secret", endpoint: "https://api.example.com/v1")
     private static let localDefaultsKeys = [
         AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled,
-        "TimeTrackerAutomaticDemoSeedingDisabled",
     ]
 
     @Test

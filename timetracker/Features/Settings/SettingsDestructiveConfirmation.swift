@@ -1,7 +1,6 @@
 enum SettingsDestructiveConfirmation {
     #if DEBUG
     case rebuildDemo
-    case clearDemo
     #endif
     case resetAllData
 
@@ -9,7 +8,6 @@ enum SettingsDestructiveConfirmation {
         switch self {
         #if DEBUG
         case .rebuildDemo: "dialog.rebuildDemo"
-        case .clearDemo: "dialog.clearDemo"
         #endif
         case .resetAllData: "dialog.resetData"
         }

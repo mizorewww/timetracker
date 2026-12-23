@@ -5,7 +5,7 @@ private var isFirstLaunch = true
 extension XCTestCase {
     /// Launches an isolated demo-data app in English and waits until initial
     /// configuration finishes. The app is terminated at teardown.
-    func launchDemoApp(extraArguments: [String] = []) -> XCUIApplication {
+    func launchDemoApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "--uitesting",
@@ -13,8 +13,7 @@ extension XCTestCase {
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
             "-TimeTrackerAutomaticDemoDataModeOverride", "replaceOnLaunch",
-            "-TimeTrackerAutomaticDemoSeedingDisabled", "NO",
-        ] + extraArguments
+        ]
         app.launchEnvironment["ApplePersistenceIgnoreState"] = "YES"
         app.launch()
         if isFirstLaunch {

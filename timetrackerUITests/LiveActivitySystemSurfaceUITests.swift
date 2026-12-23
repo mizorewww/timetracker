@@ -24,7 +24,7 @@ final class LiveActivitySystemSurfaceUITests: XCTestCase {
         }
         XCUIDevice.shared.orientation = .portrait
 
-        let app = launchDemoApp(extraArguments: ["--uitesting-live-activity-long-timer"])
+        let app = launchDemoApp()
 
         let expectedTaskTitle = "Read Apple HIG"
         let runningTask = app.buttons.matching(NSPredicate(

@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		F10000000000000000000001 /* MarkdownView in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000003 /* MarkdownView */; };
-		F30000000000000000000001 /* HeapModule in Frameworks */ = {isa = PBXBuildFile; productRef = F30000000000000000000003 /* HeapModule */; };
 		F60000000000000000000001 /* SnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = F60000000000000000000003 /* SnapKit */; };
 		F50000000000000000000001 /* OpenAI in Frameworks */ = {isa = PBXBuildFile; productRef = F50000000000000000000003 /* OpenAI */; };
 		E20000000000000000000001 /* timetrackerLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E20000000000000000000002 /* timetrackerLiveActivityExtension.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -189,7 +188,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				F10000000000000000000001 /* MarkdownView in Frameworks */,
-				F30000000000000000000001 /* HeapModule in Frameworks */,
 				F60000000000000000000001 /* SnapKit in Frameworks */,
 				F50000000000000000000001 /* OpenAI in Frameworks */,
 			);
@@ -296,7 +294,6 @@
 			name = timetracker;
 			packageProductDependencies = (
 				F10000000000000000000003 /* MarkdownView */,
-				F30000000000000000000003 /* HeapModule */,
 				F60000000000000000000003 /* SnapKit */,
 				F50000000000000000000003 /* OpenAI */,
 			);
@@ -461,7 +458,6 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				F10000000000000000000002 /* XCRemoteSwiftPackageReference "MarkdownView" */,
-				F30000000000000000000002 /* XCRemoteSwiftPackageReference "swift-collections" */,
 				F60000000000000000000002 /* XCRemoteSwiftPackageReference "SnapKit" */,
 				F50000000000000000000002 /* XCRemoteSwiftPackageReference "OpenAI" */,
 			);
@@ -1234,15 +1230,7 @@
 			repositoryURL = "https://github.com/Lakr233/MarkdownView";
 			requirement = {
 				kind = exactVersion;
-				version = 4.1.7;
-			};
-		};
-		F30000000000000000000002 /* XCRemoteSwiftPackageReference "swift-collections" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/apple/swift-collections";
-			requirement = {
-				kind = exactVersion;
-				version = 1.6.0;
+				version = 4.9.4;
 			};
 		};
 		F50000000000000000000002 /* XCRemoteSwiftPackageReference "OpenAI" */ = {
@@ -1268,11 +1256,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000002 /* XCRemoteSwiftPackageReference "MarkdownView" */;
 			productName = MarkdownView;
-		};
-		F30000000000000000000003 /* HeapModule */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = F30000000000000000000002 /* XCRemoteSwiftPackageReference "swift-collections" */;
-			productName = HeapModule;
 		};
 		F50000000000000000000003 /* OpenAI */ = {
 			isa = XCSwiftPackageProductDependency;

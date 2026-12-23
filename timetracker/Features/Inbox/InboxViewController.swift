@@ -100,7 +100,8 @@ final class InboxViewController: ListViewController {
         }
         let dismiss = { [weak self] in
             guard let self else { return }
-            if case .failed = suggestion {
+            // Automatic suggestions would ask again at the next refresh.
+            if case .failed = suggestion, store.canAutoSuggestLLMSuggestions == false {
                 store.clearInboxSuggestionFailure(item)
             } else {
                 context.feedbackRouter.perform { try self.store.discardInboxSuggestion(item) }

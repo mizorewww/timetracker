@@ -25,7 +25,9 @@ final class SheetNavigationController: UINavigationController, RoutedSheet {
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         // Whatever is open on top of the sheet, its search included, goes first.
-        if action == #selector(close) { return presentedViewController == nil }
+        if action == #selector(close) {
+            return presentedViewController == nil && topViewController?.presentedViewController == nil
+        }
         return super.canPerformAction(action, withSender: sender)
     }
 

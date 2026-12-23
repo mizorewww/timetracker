@@ -69,7 +69,7 @@ struct SmallWidgetContent: View {
                 }
 
                 if let task = snapshot.recentTasks.first {
-                    Button(intent: WidgetStartTimerIntent(taskID: task.taskID)) {
+                    Button(intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.startTimer(taskID: task.taskID))) {
                         Label(task.title, systemImage: "play.fill")
                             .font(.caption.weight(.semibold))
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
@@ -115,7 +115,7 @@ struct ActiveTimerContent: View {
                     .lineLimit(2)
                     .privacySensitive()
                 Spacer(minLength: 0)
-                Button(intent: WidgetStopTimerIntent(segmentID: timer.id)) {
+                Button(intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.stopTimer(segmentID: timer.id))) {
                     Image(systemName: "arrow.up.forward.app")
                         .font(.caption.weight(.bold))
                         .frame(width: 44, height: 44)

@@ -12,50 +12,29 @@ enum WidgetDeepLinks {
         )!
     }
 
-    nonisolated static func stopTimer(segmentID: String) -> URL {
-        URL(string: "timetracker://timer/stop?segmentID=\(segmentID)")!
+    nonisolated static func stopTimer(segmentID: UUID) -> URL {
+        URL(string: "timetracker://timer/stop?segmentID=\(segmentID.uuidString)")!
     }
 }
 
-/// Small widgets ignore `Link` (the whole widget opens `widgetURL`), so the
-/// start row is a button whose intent opens the start link.
-struct WidgetStartTimerIntent: AppIntent {
-    static var title: LocalizedStringResource = "widget.action.start"
-    static var description = IntentDescription("widget.intent.start.description")
-    static var openAppWhenRun = false
+/// Small widgets ignore `Link` (the whole widget opens `widgetURL`), so their
+/// controls are buttons. `OpenURLIntent` only opens universal links; this one
+/// opens the app, which runs its own intent of the same name.
+struct OpenWidgetLinkIntent: AppIntent {
+    static var title: LocalizedStringResource = "widget.action.open"
+    static var openAppWhenRun = true
+    static var isDiscoverable = false
 
-    @Parameter(title: "widget.intent.parameter.task")
-    var taskID: String
-
-    init() {}
-
-    init(taskID: UUID) {
-        self.taskID = taskID.uuidString
-    }
-
-    func perform() async throws -> some IntentResult {
-        guard let taskID = UUID(uuidString: taskID) else {
-            return .result(opensIntent: OpenURLIntent(SystemSurfaceDeepLinks.today))
-        }
-        return .result(opensIntent: OpenURLIntent(WidgetDeepLinks.startTimer(taskID: taskID)))
-    }
-}
-
-struct WidgetStopTimerIntent: AppIntent {
-    static var title: LocalizedStringResource = "widget.action.openToStop"
-    static var description = IntentDescription("widget.intent.stop.description")
-    static var openAppWhenRun = false
-
-    @Parameter(title: "widget.intent.parameter.timer")
-    var segmentID: String
+    @Parameter(title: "widget.action.open")
+    var link: URL
 
     init() {}
 
-    init(segmentID: UUID) {
-        self.segmentID = segmentID.uuidString
+    init(link: URL) {
+        self.link = link
     }
 
     func perform() async throws -> some IntentResult {
-        .result(opensIntent: OpenURLIntent(WidgetDeepLinks.stopTimer(segmentID: segmentID)))
+        .result()
     }
 }

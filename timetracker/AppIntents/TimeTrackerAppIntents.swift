@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 import SwiftData
+import UIKit
 
 struct AddInboxItemIntent: AppIntent {
     static var title: LocalizedStringResource = "Add Inbox Item"
@@ -85,6 +86,23 @@ struct StopAllTimersIntent: AppIntent {
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stopAll()
         SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
+        return .result()
+    }
+}
+
+/// What a button of the small widget does: the widget has an intent of the same
+/// name, and the system opens the app to run this one.
+struct OpenWidgetLinkIntent: AppIntent {
+    static var title: LocalizedStringResource = "Open Time Tracker"
+    static var openAppWhenRun = true
+    static var isDiscoverable = false
+
+    @Parameter(title: "Link")
+    var link: URL
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await UIApplication.shared.open(link)
         return .result()
     }
 }

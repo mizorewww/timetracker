@@ -58,7 +58,7 @@ nonisolated struct AnalyticsVisualSegment: Sendable {
 
     init(_ segment: AnalyticsSegmentRecord) {
         id = segment.id
-        taskID = segment.taskID
+        taskID = segment.dailyTaskID
         startedAt = segment.startedAt
         endedAt = segment.endedAt
         deletedAt = segment.deletedAt

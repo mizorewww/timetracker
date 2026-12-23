@@ -104,5 +104,6 @@ struct EarlierDailyTaskTests {
         let snapshot = try #require(await fixture.store.loadAnalyticsSnapshot(for: .month, evaluation: evaluation))
 
         #expect(snapshot.taskBreakdown.map(\.taskID) == [fixture.template])
+        #expect(snapshot.quality.switchCount == 0)
     }
 }

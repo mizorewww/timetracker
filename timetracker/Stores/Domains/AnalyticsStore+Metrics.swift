@@ -87,7 +87,7 @@ nonisolated extension AnalyticsStore {
             return $0.interval.start < $1.interval.start
         }
         let switchCount = zip(sorted, sorted.dropFirst()).reduce(0) { result, pair in
-            result + (pair.0.segment.taskID == pair.1.segment.taskID ? 0 : 1)
+            result + (pair.0.segment.dailyTaskID == pair.1.segment.dailyTaskID ? 0 : 1)
         }
 
         return AnalyticsQuality(

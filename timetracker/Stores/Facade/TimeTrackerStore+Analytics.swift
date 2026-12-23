@@ -71,8 +71,8 @@ extension TimeTrackerStore {
             task: analyticsRecord(of: task),
             taskIDs: request.taskIDs,
             tasks: tasks.map(analyticsRecord),
-            segments: segments.map(AnalyticsSegmentRecord.init),
-            recentSegments: recentSegments.map(AnalyticsSegmentRecord.init),
+            segments: segments.map(analyticsRecord),
+            recentSegments: recentSegments.map(analyticsRecord),
             sessions: sessions.map(AnalyticsSessionRecord.init),
             taskPathByID: taskPathByID,
             now: now,
@@ -89,8 +89,14 @@ extension TimeTrackerStore {
     func analyticsRecord(of task: TaskNode) -> AnalyticsTaskRecord {
         AnalyticsTaskRecord(
             task,
-            parentID: taskTreeIndexes.taskIDsToDisplayAsRoots.contains(task.id) ? nil : task.parentID,
-            dailyTaskID: todayHeatmapRecurrenceProjection.ownerTaskID(for: task.id)
+            parentID: taskTreeIndexes.taskIDsToDisplayAsRoots.contains(task.id) ? nil : task.parentID
+        )
+    }
+
+    func analyticsRecord(of segment: TimeSegment) -> AnalyticsSegmentRecord {
+        AnalyticsSegmentRecord(
+            segment,
+            dailyTaskID: todayHeatmapRecurrenceProjection.ownerTaskID(for: segment.taskID)
         )
     }
 

@@ -68,7 +68,7 @@ extension TimeTrackerStore {
             tasks: tasks.map(analyticsRecord),
             taskCategories: taskCategories,
             taskCategoryAssignments: taskCategoryAssignments,
-            segments: segments,
+            segments: segments.map(analyticsRecord),
             sessions: visibleSessions(for: segments),
             cancelledPomodoroSessionIDs: cancelledPomodoroSessionIDs,
             taskPathByID: taskPathByID,

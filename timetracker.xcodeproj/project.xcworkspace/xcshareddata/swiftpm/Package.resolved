@@ -1,5 +1,5 @@
 {
-  "originHash" : "568acf43fb1a1235e4bf033a4867e10c1ced37d8cf3ae70d10f8118e0020840f",
+  "originHash" : "b029ea345d8c00c766f51c0af9c61b6b0517b1abf042157b49d33d3b175e7d48",
   "pins" : [
     {
       "identity" : "highlightr",
@@ -53,6 +53,15 @@
       "state" : {
         "revision" : "b66c398c9afd2fb31866d4ac3da4761ce5e3d1c8",
         "version" : "0.5.3"
+      }
+    },
+    {
+      "identity" : "snapkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/SnapKit/SnapKit",
+      "state" : {
+        "revision" : "e27a338a03a5f388de759da63f9baf7988ed9e00",
+        "version" : "6.0.0"
       }
     },
     {

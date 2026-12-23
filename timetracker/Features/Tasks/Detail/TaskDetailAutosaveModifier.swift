@@ -5,11 +5,10 @@ import AppKit
 #endif
 
 /// Debounced autosave plus a synchronous commit whenever the edit could be
-/// left behind: focus leaves a field, the scene backgrounds, the detail
-/// disappears (navigation), the Mac app terminates, or another surface is
-/// about to change the task's lifecycle (archive).
+/// left behind: focus leaves a field, the detail disappears (navigation), the
+/// Mac app terminates, or — through `AppPresentationRouter` — the scene leaves
+/// the foreground or another surface archives the task.
 private struct TaskDetailAutosaveModifier: ViewModifier {
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppPresentationRouter.self) private var presentationRouter
     @State private var registrationID = UUID()
 
@@ -29,10 +28,6 @@ private struct TaskDetailAutosaveModifier: ViewModifier {
             }
             .onChange(of: focusedChecklistDraftID) { oldValue, newValue in
                 flushWhenFocusLeaves(oldValue, newValue)
-            }
-            .onChange(of: scenePhase) { _, phase in
-                guard phase != .active else { return }
-                flush()
             }
             .onAppear {
                 presentationRouter.registerOpenTaskDetailSave(

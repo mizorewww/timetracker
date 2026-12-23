@@ -61,6 +61,7 @@ final class SceneCoordinator {
 
     func setActive(_ isActive: Bool) {
         self.isActive = isActive
+        if isActive == false { context.presentationRouter.saveOpenTaskDetail() }
         recurrenceScheduler.setRunning(isReady && isActive)
         #if canImport(WatchConnectivity)
         if let watchRegistrationID {

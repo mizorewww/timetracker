@@ -4,7 +4,7 @@ import UIKit
 final class AnalyticsHeatmapsViewController: ListViewController {
     private let context: SceneContext
     private lazy var clock = PageClock { [weak self] in self?.reload() }
-    private lazy var loader = ActivityHeatmapLoader { [weak self] in self?.reload() }
+    private var heatmaps = ActivityHeatmapCache()
 
     init(context: SceneContext) {
         self.context = context
@@ -26,13 +26,11 @@ final class AnalyticsHeatmapsViewController: ListViewController {
     override func makeSections() -> [ListSection] {
         let store = context.store
         clock.refresh(isLive: store.activeSegments.isEmpty == false)
-        loader.refresh(from: store, now: clock.now)
-        let isEmpty = store.todayHeatmapRenderableTaskIDs.isEmpty
+        let snapshots = heatmaps.snapshots(from: store, now: clock.now)
+        let isEmpty = snapshots.isEmpty
         collectionView.accessibilityIdentifier = isEmpty ? "analytics.heatmaps.empty" : "analytics.heatmaps.view"
         contentUnavailableConfiguration = isEmpty ? Self.emptyConfiguration : nil
-        guard isEmpty == false else { return [] }
-
-        return ListSection.heatmaps(loader.snapshots, presenter: self)
+        return ListSection.heatmaps(snapshots, presenter: self)
     }
 
     private static var emptyConfiguration: UIContentUnavailableConfiguration {
@@ -46,22 +44,17 @@ final class AnalyticsHeatmapsViewController: ListViewController {
 }
 
 extension ListSection {
-    /// One section per heatmap, or a spinner until `snapshots` have loaded.
-    static func heatmaps(_ snapshots: [TaskActivityHeatmapSnapshot]?, presenter: UIViewController) -> [ListSection] {
+    /// One section per heatmap.
+    static func heatmaps(_ snapshots: [TaskActivityHeatmapSnapshot], presenter: UIViewController) -> [ListSection] {
         let header = SectionHeaderView.configuration(
             title: AppStrings.localized("home.heatmap.title"),
-            subtitle: snapshots.map {
-                String.localizedStringWithFormat(AppStrings.localized("home.heatmap.taskCount"), Int64($0.count))
-            },
+            subtitle: String.localizedStringWithFormat(
+                AppStrings.localized("home.heatmap.taskCount"), Int64(snapshots.count)
+            ),
             identifier: "home.heatmaps.header",
-            info: .heatmaps(snapshots ?? []),
+            info: .heatmaps(snapshots),
             presenter: presenter
         )
-        guard let snapshots else {
-            return [ListSection(
-                id: "heatmaps.loading", headerConfiguration: header, rows: [.loading(identifier: "home.heatmap.loadingCard")]
-            )]
-        }
         return snapshots.enumerated().map { index, snapshot in
             ListSection(
                 id: "heatmap.\(snapshot.taskID)",

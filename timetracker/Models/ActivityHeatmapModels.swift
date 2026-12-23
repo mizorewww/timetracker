@@ -54,7 +54,6 @@ nonisolated enum ActivityHeatmapMetric: Equatable, Sendable {
 nonisolated struct ActivityHeatmapDay: Identifiable, Equatable, Sendable {
     let date: Date
     let value: Int
-    let referenceValue: Int
     let intensity: ActivityHeatmapIntensity
     let isFuture: Bool
     let isToday: Bool

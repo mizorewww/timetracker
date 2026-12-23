@@ -14,7 +14,7 @@ final class HomeListController: ListViewController {
 
     private let context: SceneContext
     private lazy var clock = PageClock { [weak self] in self?.reload() }
-    private lazy var heatmaps = ActivityHeatmapLoader { [weak self] in self?.reload() }
+    private var heatmaps = ActivityHeatmapCache()
 
     private var store: TimeTrackerStore {
         context.store
@@ -44,7 +44,8 @@ final class HomeListController: ListViewController {
         let plans = [forecasts(content.forecasts), countdowns(content.countdownEvents)].compactMap(\.self)
         if sections == .side { return [quickStart] + plans }
 
-        let current = [now(content.activeSegments), overview(today.live.metrics), week()] + heatmapSections()
+        let current = [now(content.activeSegments), overview(today.live.metrics), week()]
+            + ListSection.heatmaps(heatmaps.snapshots(from: store, now: clock.now), presenter: self)
         let timeline = timeline(today.live)
         return sections == .main ? current + [timeline] : current + [quickStart, timeline] + plans
     }
@@ -223,12 +224,6 @@ final class HomeListController: ListViewController {
             ),
             rows: [row]
         )
-    }
-
-    private func heatmapSections() -> [ListSection] {
-        heatmaps.refresh(from: store, now: clock.now)
-        guard store.todayHeatmapRenderableTaskIDs.isEmpty == false else { return [] }
-        return ListSection.heatmaps(heatmaps.snapshots, presenter: self)
     }
 
     private func timeline(_ live: TodayLiveSnapshot) -> ListSection {

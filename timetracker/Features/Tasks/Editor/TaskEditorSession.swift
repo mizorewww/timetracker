@@ -230,6 +230,15 @@ final class TaskEditorSession {
     var preCompletionChecklistIndices: [UUID: Int] = [:]
 
     func replace(with latestDraft: TaskEditorDraft) {
+        // An item added on this page keeps the ID its row and its buttons use.
+        let rowIDs = draft.checklistItems.reduce(into: [UUID: UUID]()) { result, item in
+            if let existingID = item.existingID { result[existingID] = item.id }
+        }
+        var latestDraft = latestDraft
+        for index in latestDraft.checklistItems.indices {
+            let id = latestDraft.checklistItems[index].id
+            latestDraft.checklistItems[index].id = rowIDs[id] ?? id
+        }
         draft = latestDraft
         sessionBaseline = latestDraft
         parentCandidates = Self.parentCandidates(for: latestDraft, store: store)

@@ -56,19 +56,19 @@ struct TaskDetailAutosaveTests {
 
     private func makePageWithChecklist(
         _ titles: [String]
-    ) throws -> (page: TaskDetailViewController, store: TimeTrackerStore, container: ModelContainer, items: [UUID]) {
+    ) throws -> (page: TaskDetailViewController, store: TimeTrackerStore, container: ModelContainer) {
         let context = try makeTestContext()
         let task = TaskNode(title: "Original", parentID: nil, deviceID: "seed")
         context.insert(task)
         let writer = ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
-        let items = titles.enumerated().map { index, title in
-            writer.insert(.init(title: title, sortOrder: Double(index)), taskID: task.id).id
+        for (index, title) in titles.enumerated() {
+            writer.insert(.init(title: title, sortOrder: Double(index)), taskID: task.id)
         }
         try context.save()
         let store = makeTestStore()
         try store.configureIfNeeded(context: context)
         let page = try makePage(for: task.id, store: store, feedback: AppSceneFeedbackRouter())
-        return (page, store, context.container, items)
+        return (page, store, context.container)
     }
 
     private func makePage(
@@ -164,7 +164,7 @@ struct TaskDetailAutosaveTests {
     /// The icon of the item before arrives while the next one is typed.
     @Test
     func anAutomaticIconDoesNotBlockANewItem() async throws {
-        let (page, store, container, _) = try makePageWithChecklist(["First"])
+        let (page, store, container) = try makePageWithChecklist(["First"])
         let window = try show(page)
         defer { window.isHidden = true }
         #expect(await eventually { page.viewIfLoaded?.window != nil })
@@ -185,20 +185,23 @@ struct TaskDetailAutosaveTests {
         #expect(page.session.draft.checklistItems.first?.iconName == "book")
     }
 
-    @Test
-    func completingAnItemWhoseTitleIsEditedKeepsAChangeFromElsewhere() async throws {
-        let (page, store, container, items) = try makePageWithChecklist(["First", "Second"])
+    @Test(arguments: [false, true])
+    func completingAnItemWhoseTitleIsEditedKeepsAChangeFromElsewhere(wasAddedHere: Bool) async throws {
+        let (page, store, container) = try makePageWithChecklist(wasAddedHere ? ["Second"] : ["First", "Second"])
         let window = try show(page)
         defer { window.isHidden = true }
         #expect(await eventually { page.viewIfLoaded?.window != nil })
-        let rowID = try #require(
-            page.session.draft.checklistItems.first { $0.existingID == items[0] }
-        ).id.uuidString
+        if wasAddedHere {
+            page.session.draft.checklistItems.append(ChecklistEditorDraft(title: "First"))
+            #expect(page.saveNow())
+            page.reload()
+        }
+        let rowID = try #require(page.session.draft.checklistItems.first { $0.title == "First" }).id.uuidString
         page.beginEditing(row: rowID)
         #expect(page.isEditingText)
 
         let other = ModelContext(container)
-        let second = try #require(other.fetch(FetchDescriptor<ChecklistItem>()).first { $0.id == items[1] })
+        let second = try #require(other.fetch(FetchDescriptor<ChecklistItem>()).first { $0.title == "Second" })
         second.title = "Renamed elsewhere"
         second.markMutated(at: Date(), deviceID: "other")
         try other.save()
@@ -207,8 +210,8 @@ struct TaskDetailAutosaveTests {
 
         #expect(page.saveNow())
         let saved = try ModelContext(container).fetch(FetchDescriptor<ChecklistItem>())
-        #expect(saved.first { $0.id == items[0] }?.isCompleted == true)
-        #expect(saved.first { $0.id == items[1] }?.title == "Renamed elsewhere")
+        #expect(saved.first { $0.title == "First" }?.isCompleted == true)
+        #expect(Set(saved.map(\.title)) == ["First", "Renamed elsewhere"])
     }
 
     /// The page holds a change back while a field is in use, and the caret

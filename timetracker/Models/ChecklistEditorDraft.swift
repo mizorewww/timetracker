@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated struct ChecklistEditorDraft: Identifiable, Equatable, Sendable {
-    let id: UUID
+    var id: UUID
     var existingID: UUID?
     var title: String
     var isCompleted: Bool

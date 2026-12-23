@@ -47,7 +47,6 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
     override func updateProperties() {
         super.updateProperties()
         saveItem.isEnabled = canSave
-        navigationController?.isModalInPresentation = hasUnsavedChanges
     }
 
     // MARK: - Return
@@ -73,6 +72,11 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
 
     private func cancel() {
         dismissEditor(hasUnsavedChanges: hasUnsavedChanges)
+    }
+
+    /// Asked when it happens, so a choice made in a picker on top counts too.
+    func presentationControllerShouldDismiss(_: UIPresentationController) -> Bool {
+        hasUnsavedChanges == false
     }
 
     func presentationControllerDidAttemptToDismiss(_: UIPresentationController) {

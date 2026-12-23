@@ -21,7 +21,10 @@ struct SheetKeyboardTests {
         let editor = Editor()
         editor.isEdited = true
         try await withSheet(editor) { sheet, host in
-            #expect(await eventually { sheet.isModalInPresentation })
+            #expect(await eventually { editor.viewIfLoaded?.window != nil })
+            // Also while a picker covers the editor.
+            sheet.pushViewController(UIViewController(), animated: false)
+            #expect(await eventually { editor.viewIfLoaded?.window == nil })
             try press(UIKeyCommand.inputEscape, on: sheet)
             #expect(await eventually { sheet.presentedViewController is UIAlertController })
             #expect(host.presentedViewController === sheet)

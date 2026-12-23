@@ -32,8 +32,9 @@ final class SheetNavigationController: UINavigationController, RoutedSheet {
     /// Escape closes a sheet the way a swipe does, so unsaved edits are asked about.
     @objc private func close() {
         guard let presentationController else { return }
-        if isModalInPresentation {
-            presentationController.delegate?.presentationControllerDidAttemptToDismiss?(presentationController)
+        let delegate = presentationController.delegate
+        if delegate?.presentationControllerShouldDismiss?(presentationController) == false {
+            delegate?.presentationControllerDidAttemptToDismiss?(presentationController)
         } else {
             dismiss(animated: true)
         }

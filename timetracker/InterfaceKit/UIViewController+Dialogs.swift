@@ -20,9 +20,7 @@ extension UIViewController {
         topmostPresented.present(alert, animated: true)
     }
 
-    /// Closes an editor sheet, asking first when edits would be lost. Keep
-    /// `navigationController?.isModalInPresentation` equal to
-    /// `hasUnsavedChanges` so a swipe cannot skip the question.
+    /// Closes an editor sheet, asking first when edits would be lost.
     func dismissEditor(hasUnsavedChanges: Bool) {
         guard hasUnsavedChanges else {
             dismiss(animated: true)

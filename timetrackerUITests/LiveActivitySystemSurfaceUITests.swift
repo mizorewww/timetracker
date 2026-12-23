@@ -17,7 +17,7 @@ final class LiveActivitySystemSurfaceUITests: XCTestCase {
 
     @MainActor
     func testRunningTimerAppearsOnSystemSurfaces() throws {
-        #if os(iOS) && targetEnvironment(simulator)
+        #if targetEnvironment(simulator)
         let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? ""
         guard Self.dynamicIslandModels.contains(model) else {
             throw XCTSkip("Run on a single-screen Dynamic Island iPhone simulator.")
@@ -69,7 +69,6 @@ final class LiveActivitySystemSurfaceUITests: XCTestCase {
         add(attachment)
     }
 
-    #if os(iOS)
     /// Swipes down from the top-leading edge; Notification Center has no
     /// accessibility element to drag.
     @MainActor
@@ -78,5 +77,4 @@ final class LiveActivitySystemSurfaceUITests: XCTestCase {
         let lowerScreen = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8))
         topLeading.press(forDuration: 0.1, thenDragTo: lowerScreen)
     }
-    #endif
 }

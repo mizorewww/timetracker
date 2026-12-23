@@ -1,4 +1,3 @@
-#if os(iOS)
 import XCTest
 
 /// Visits every tab and Settings in the compact shell and keeps a screenshot
@@ -26,4 +25,3 @@ final class ScreenTourUITests: XCTestCase {
         attachScreenshot(app, named: "settings")
     }
 }
-#endif

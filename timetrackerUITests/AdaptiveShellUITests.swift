@@ -3,9 +3,9 @@ import XCTest
 /// Proves the shell the user actually sees follows the available width.
 ///
 /// `RootLayoutPolicy` unit tests cover the decision itself; these cover the
-/// wiring — that the shell root (`ShellController` on iOS, `AppRootView` on
-/// macOS) builds and presents the shell it claims to. Run on an iPhone
-/// destination and an iPad destination to cover both widths.
+/// wiring — that the shell root (`ShellController`) builds and presents
+/// the shell it claims to. Run on an iPhone destination and an iPad or Mac
+/// destination to cover both widths.
 ///
 /// The shells are identified by the navigation affordance each one owns rather
 /// than by a container identifier, which the iOS 26+ floating tab bar does not
@@ -16,26 +16,11 @@ final class AdaptiveShellUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launchApp(windowWidth: CGFloat? = nil) -> XCUIApplication {
-        launchDemoApp(windowSize: windowWidth.map { CGSize(width: $0, height: 820) })
-    }
-
-    private func activate(
-        _ element: XCUIElement,
-        in app: XCUIApplication,
-        timeout: TimeInterval = 10
-    ) {
-        XCTAssertTrue(element.waitForExistence(timeout: timeout))
-        app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 3))
-        element.click()
-    }
-
     /// Today's toolbar Settings button is the reliable discriminator: only
-    /// `CompactHomeView` draws it. The split shell reaches Settings through the
-    /// sidebar or, on macOS, the Settings scene.
+    /// the compact shell draws it. The split shell reaches Settings through the
+    /// sidebar.
     ///
-    /// The sidebar itself is not usable as the signal — `NavigationSplitView`
+    /// The sidebar itself is not usable as the signal — the split view
     /// collapses it behind the system toggle in iPad portrait, so its absence
     /// says nothing about which shell was chosen.
     private func compactSettingsButton(in app: XCUIApplication) -> XCUIElement {
@@ -48,7 +33,7 @@ final class AdaptiveShellUITests: XCTestCase {
     /// against the width the window actually has rather than against the device
     /// the test happens to run on.
     func testPresentedShellMatchesTheWindowWidth() {
-        let app = launchApp()
+        let app = launchDemoApp()
 
         XCTAssertTrue(
             app.descendants(matching: .any)["home.view"].waitForExistence(timeout: 15),
@@ -87,39 +72,10 @@ final class AdaptiveShellUITests: XCTestCase {
         attachScreenshot(app, named: isCompactShell ? "shell-compact" : "shell-regular")
     }
 
-    #if os(macOS)
-    /// A narrow Mac uses the shared compact product shell, but Settings remains
-    /// a native macOS scene rather than falling back to an in-window sheet.
-    func testNarrowMacKeepsNativeSettingsCapability() {
-        let app = launchApp(windowWidth: 680)
-
-        XCTAssertTrue(
-            app.descendants(matching: .any)["home.view"].waitForExistence(timeout: 15)
-        )
-        let settingsButton = compactSettingsButton(in: app)
-        XCTAssertTrue(settingsButton.waitForExistence(timeout: 5))
-        XCTAssertLessThan(app.windows.firstMatch.frame.width, Self.shellBreakpoint)
-
-        activate(settingsButton, in: app)
-
-        XCTAssertTrue(
-            app.descendants(matching: .any)["settings.view"].waitForExistence(timeout: 20),
-            "The compact Mac shell did not route Settings through its native scene."
-        )
-        XCTAssertTrue(
-            app.descendants(matching: .any)["home.view"].exists,
-            "Opening the native Settings scene replaced the main compact workspace."
-        )
-        attachScreenshot(app, named: "mac-compact-native-settings")
-    }
-
-    #endif
-
-    #if os(iOS)
     /// Re-tapping the selected tab returns its page to the root, as a system
     /// tab bar does.
     func testRetappingTasksReturnsFromTaskDetailToTheList() throws {
-        let app = launchApp()
+        let app = launchDemoApp()
         XCTAssertTrue(app.descendants(matching: .any)["home.view"].waitForExistence(timeout: 15))
         guard compactSettingsButton(in: app).exists else {
             throw XCTSkip("Only the compact shell has tabs.")
@@ -138,7 +94,6 @@ final class AdaptiveShellUITests: XCTestCase {
         XCTAssertTrue(detail.waitForNonExistence(timeout: 10), "Re-tapping Tasks left task detail open.")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
     }
-    #endif
 
     /// Mirrors `RootLayoutPolicy.regularShellMinimumWidth`.
     private static let shellBreakpoint: CGFloat = 720

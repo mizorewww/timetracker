@@ -37,7 +37,6 @@ nonisolated enum AppPreferenceKey: String, CaseIterable {
 
 enum AppLocalPreferenceKey {
     static let llmAutomaticSuggestionsEnabled = "LLMAutomaticSuggestionsEnabled"
-    static let macKeyboardShortcutOverrides = "MacKeyboardShortcutOverrides"
 }
 
 struct AppPreferences: Equatable {

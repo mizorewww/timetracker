@@ -1,0 +1,81 @@
+import UIKit
+
+/// Lets a cell show any plain `UIView`. `update` runs for every new
+/// configuration and must set everything the view displays, since the view is
+/// reused across rows.
+struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
+    var insets: NSDirectionalEdgeInsets
+    var minimumHeight: CGFloat
+    let make: () -> Content
+    let update: (Content) -> Void
+
+    init(
+        insets: NSDirectionalEdgeInsets = NSDirectionalEdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16),
+        minimumHeight: CGFloat = 0,
+        make: @escaping () -> Content = { Content() },
+        update: @escaping (Content) -> Void
+    ) {
+        self.insets = insets
+        self.minimumHeight = minimumHeight
+        self.make = make
+        self.update = update
+    }
+
+    func makeContentView() -> any UIView & UIContentView {
+        ViewConfigurationContentView(self)
+    }
+
+    func updated(for _: any UIConfigurationState) -> Self {
+        self
+    }
+}
+
+private final class ViewConfigurationContentView<Content: UIView>: UIView, UIContentView {
+    private let content: Content
+    private var applied: ViewConfiguration<Content>
+    private lazy var minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
+
+    init(_ configuration: ViewConfiguration<Content>) {
+        content = configuration.make()
+        applied = configuration
+        super.init(frame: .zero)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        let guide = layoutMarginsGuide
+        // The self-sizing pass may briefly impose an estimated height.
+        let bottom = content.bottomAnchor.constraint(equalTo: guide.bottomAnchor)
+        bottom.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: guide.topAnchor),
+            content.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+            bottom,
+            minimumHeight,
+        ])
+        apply(configuration)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    var configuration: any UIContentConfiguration {
+        get { applied }
+        set {
+            guard let next = newValue as? ViewConfiguration<Content> else { return }
+            apply(next)
+        }
+    }
+
+    func supports(_ configuration: any UIContentConfiguration) -> Bool {
+        configuration is ViewConfiguration<Content>
+    }
+
+    private func apply(_ configuration: ViewConfiguration<Content>) {
+        applied = configuration
+        directionalLayoutMargins = configuration.insets
+        minimumHeight.constant = configuration.minimumHeight
+        configuration.update(content)
+    }
+}

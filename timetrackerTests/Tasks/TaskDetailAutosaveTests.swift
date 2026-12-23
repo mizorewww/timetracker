@@ -257,7 +257,7 @@ struct TaskDetailAutosaveTests {
         let fixture = try Fixture()
         let other = ModelContext(fixture.container)
         let task = try #require(
-            try SwiftDataTaskRepository(context: other, deviceID: "other").tasks(ids: [fixture.taskID]).first
+            try SwiftDataTaskRepository(context: other, deviceID: "other").task(id: fixture.taskID)
         )
         task.title = "From another device"
         task.markMutated(at: Date(), deviceID: "other")
@@ -365,7 +365,7 @@ struct TaskDetailAutosaveTests {
 
         func storedTitle() throws -> String? {
             try SwiftDataTaskRepository(context: ModelContext(container), deviceID: "test")
-                .tasks(ids: [taskID]).first?.title
+                .task(id: taskID)?.title
         }
     }
 }

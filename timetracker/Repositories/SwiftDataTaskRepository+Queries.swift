@@ -8,20 +8,6 @@ nonisolated extension SwiftDataTaskRepository {
             .sorted(byKey: \.hierarchyOrderKey, by: <)
     }
 
-    /// The predicate only nominates candidates: every copy of each candidate
-    /// is re-fetched so LWW picks the winner even if only a stale copy matched.
-    func children(of parentID: UUID?) throws -> [TaskNode] {
-        let parent = parentID
-        let candidateIDs = try Set(
-            context.fetch(
-                FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == parent })
-            ).map(\.id)
-        )
-        return try tasks(ids: candidateIDs)
-            .filter { $0.parentID == parent }
-            .sorted(byKey: \.siblingOrderKey, by: <)
-    }
-
     func task(id: UUID) throws -> TaskNode? {
         let taskID = id
         let descriptor = FetchDescriptor<TaskNode>(predicate: #Predicate { $0.id == taskID })
@@ -51,17 +37,6 @@ nonisolated extension SwiftDataTaskRepository {
         let hasVisibleOccurrenceClaim = try taskRecurrenceOccurrences(taskIDs: taskIDs)
             .contains { $0.templateTaskID == id }
         return hasVisibleOccurrenceClaim ? nil : task
-    }
-
-    func tasks(ids: Set<UUID>) throws -> [TaskNode] {
-        guard ids.isEmpty == false else { return [] }
-        let requestedIDs = Array(ids)
-        let descriptor = FetchDescriptor<TaskNode>(
-            predicate: #Predicate { requestedIDs.contains($0.id) }
-        )
-        return try context.fetch(descriptor)
-            .visibleDeduplicatedByID()
-            .sorted(byKey: \.hierarchyOrderKey, by: <)
     }
 
     func taskRecurrenceRules() throws -> [TaskRecurrenceRule] {

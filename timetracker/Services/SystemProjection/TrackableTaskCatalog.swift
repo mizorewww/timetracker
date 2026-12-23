@@ -20,8 +20,8 @@ nonisolated struct TrackableTaskCatalog {
         let tasks = canonicalTaskRows
             .filter { $0.deletedAt == nil }
             .sorted(byKey: \.hierarchyOrderKey, by: <)
-        let recurrence = try Self.completeRecurrenceFacts(
-            tasks: tasks,
+        let recurrence = try TaskRecurrenceFacts(
+            taskIDs: Set(tasks.map(\.id)),
             rules: context
                 .fetch(FetchDescriptor<TaskRecurrenceRule>())
                 .visibleDeduplicatedByID(),
@@ -35,7 +35,8 @@ nonisolated struct TrackableTaskCatalog {
                 recurrenceRules: recurrence.rules,
                 recurrenceOccurrences: recurrence.occurrences
             )
-            .subtracting(recurrence.incompleteTaskIDs)
+            .subtracting(recurrence.incompleteTemplateTaskIDs)
+            .subtracting(recurrence.incompleteGeneratedTaskIDs)
         tree = TaskTreeService.indexes(tasks: tasks)
         trackableTasks = tasks.filter { trackableTaskIDs.contains($0.id) }
         latestDailyTaskIDByEarlierID = TaskTrackingAvailabilityService
@@ -61,50 +62,5 @@ nonisolated struct TrackableTaskCatalog {
                     taskIDBySessionID[$0.sessionID] == $0.taskID
             }
             .sorted(byKey: \.startOrderKey, by: DatedIdentityOrder.oldestFirst)
-    }
-
-    private static func completeRecurrenceFacts(
-        tasks: [TaskNode],
-        rules: [TaskRecurrenceRule],
-        occurrences: [TaskRecurrenceOccurrence]
-    ) -> (
-        rules: [TaskRecurrenceRule],
-        occurrences: [TaskRecurrenceOccurrence],
-        incompleteTaskIDs: Set<UUID>
-    ) {
-        let taskIDs = Set(tasks.map(\.id))
-        let visibleRuleByID = rules.latestByID()
-        var incompleteTaskIDs = Set<UUID>()
-
-        for occurrence in occurrences {
-            let relationshipIsComplete =
-                visibleRuleByID[occurrence.ruleID]?.templateTaskID ==
-                occurrence.templateTaskID &&
-                taskIDs.contains(occurrence.templateTaskID) &&
-                taskIDs.contains(occurrence.generatedTaskID)
-            guard relationshipIsComplete == false else { continue }
-            if taskIDs.contains(occurrence.templateTaskID) {
-                incompleteTaskIDs.insert(occurrence.templateTaskID)
-            }
-            if taskIDs.contains(occurrence.generatedTaskID) {
-                incompleteTaskIDs.insert(occurrence.generatedTaskID)
-            }
-        }
-
-        let completeRules = rules.filter {
-            taskIDs.contains($0.templateTaskID)
-        }
-        let completeRuleByID = completeRules.latestByID()
-        let completeOccurrences = occurrences.filter {
-            completeRuleByID[$0.ruleID]?.templateTaskID ==
-                $0.templateTaskID &&
-                taskIDs.contains($0.templateTaskID) &&
-                taskIDs.contains($0.generatedTaskID)
-        }
-        return (
-            completeRules,
-            completeOccurrences,
-            incompleteTaskIDs
-        )
     }
 }

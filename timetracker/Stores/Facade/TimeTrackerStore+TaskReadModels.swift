@@ -16,20 +16,14 @@ extension TimeTrackerStore {
 
     func isTaskRecurrenceTemplate(_ task: TaskNode) -> Bool {
         _ = taskReadModelRevision
-        return taskDomainStore.incompleteRecurrenceTemplateTaskIDs
-            .contains(task.id) || taskRecurrenceRules.contains {
-                $0.deletedAt == nil && $0.templateTaskID == task.id
-            } || taskRecurrenceOccurrences.contains {
-                $0.deletedAt == nil && $0.templateTaskID == task.id
-            }
+        return incompleteRecurrenceTemplateTaskIDs.contains(task.id) ||
+            taskRecurrenceRules.contains { $0.templateTaskID == task.id }
     }
 
     func isGeneratedRecurrenceTask(taskID: UUID) -> Bool {
         _ = taskReadModelRevision
-        return taskDomainStore.incompleteRecurrenceGeneratedTaskIDs
-            .contains(taskID) || taskRecurrenceOccurrences.contains {
-                $0.deletedAt == nil && $0.generatedTaskID == taskID
-            }
+        return incompleteRecurrenceGeneratedTaskIDs.contains(taskID) ||
+            taskRecurrenceOccurrences.contains { $0.generatedTaskID == taskID }
     }
 
     func taskHasActiveWork(taskID: UUID) -> Bool {

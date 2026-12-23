@@ -104,11 +104,11 @@ extension TimeTrackerStore {
     }
 
     var taskRecurrenceRules: [TaskRecurrenceRule] {
-        taskDomainStore.recurrenceRules
+        taskDomainStore.recurrence.rules
     }
 
     var taskRecurrenceOccurrences: [TaskRecurrenceOccurrence] {
-        taskDomainStore.recurrenceOccurrences
+        taskDomainStore.recurrence.occurrences
     }
 
     var taskQuantityGoals: [TaskQuantityGoal] {
@@ -124,11 +124,11 @@ extension TimeTrackerStore {
     }
 
     var incompleteRecurrenceTemplateTaskIDs: Set<UUID> {
-        taskDomainStore.incompleteRecurrenceTemplateTaskIDs
+        taskDomainStore.recurrence.incompleteTemplateTaskIDs
     }
 
     var incompleteRecurrenceGeneratedTaskIDs: Set<UUID> {
-        taskDomainStore.incompleteRecurrenceGeneratedTaskIDs
+        taskDomainStore.recurrence.incompleteGeneratedTaskIDs
     }
 
     var taskIDsWithIncompleteRecurrence: Set<UUID> {

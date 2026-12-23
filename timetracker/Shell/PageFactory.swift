@@ -8,8 +8,7 @@ enum PageFactory {
         context: SceneContext,
         shell: RootLayoutPolicy.Shell
     ) -> UIViewController {
-        let store = context.store
-        return switch destination {
+        switch destination {
         case .today:
             taskNavigation(
                 root: HomeViewController(context: context, shell: shell),
@@ -19,7 +18,7 @@ enum PageFactory {
                 shell: shell
             )
         case .inbox:
-            host(NavigationStack { InboxView(store: store) }, context: context, shell: shell)
+            navigation(InboxViewController(context: context), shell: shell)
         case .tasks:
             taskNavigation(
                 root: TasksViewController(context: context),

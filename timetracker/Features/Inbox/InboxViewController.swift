@@ -1,0 +1,245 @@
+import UIKit
+
+/// The Inbox: a capture field, the open items in the user's order and the
+/// completed ones behind a disclosure.
+final class InboxViewController: ListViewController {
+    private let context: SceneContext
+    private var showsCompleted = false
+
+    private var store: TimeTrackerStore {
+        context.store
+    }
+
+    init(context: SceneContext) {
+        self.context = context
+        super.init()
+        title = AppStrings.inbox
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        collectionView.accessibilityIdentifier = "inbox.view"
+    }
+
+    override func makeSections() -> [ListSection] {
+        let open = store.openInboxItems
+        let completed = store.completedInboxItems
+        var sections = [ListSection(id: "capture", rows: [captureRow])]
+        if open.isEmpty == false {
+            sections.append(ListSection(id: "open", rows: open.map(row), onReorder: { [weak self] in self?.reorder($0) }))
+        } else if completed.isEmpty {
+            sections.append(ListSection(id: "empty", rows: [.text(
+                id: "empty",
+                title: AppStrings.localized("inbox.empty"),
+                subtitle: AppStrings.localized("inbox.empty.description"),
+                symbol: "tray",
+                titleColor: .secondaryLabel
+            )]))
+        }
+        if completed.isEmpty == false {
+            sections.append(ListSection(
+                id: "completed",
+                headerConfiguration: DisclosureHeaderView.configuration(
+                    title: String.localizedStringWithFormat(
+                        AppStrings.localized("inbox.completed.countFormat"), completed.count
+                    ),
+                    isExpanded: showsCompleted,
+                    identifier: "inbox.completed.disclosure"
+                ) { [weak self] in
+                    self?.showsCompleted.toggle()
+                    self?.reload()
+                },
+                rows: showsCompleted ? completed.map(row) : []
+            ))
+        }
+        return sections
+    }
+
+    private var captureRow: ListRow {
+        ListRow(id: "capture", content: "capture", configuration: { [context] _ in
+            ViewConfiguration<InboxCaptureView>(
+                insets: .init(top: 0, leading: 16, bottom: 0, trailing: 16), make: { InboxCaptureView() }
+            ) { view in
+                view.onSubmit = { title in
+                    context.feedbackRouter.perform { try context.store.addInboxItem(title: title) } ?? false
+                }
+            }
+        })
+    }
+
+    // MARK: - Items
+
+    private func row(_ item: InboxItem) -> ListRow {
+        let id = "item.\(item.id.uuidString)"
+        let ready = item.isCompleted ? nil : store.inboxSuggestion(for: item)
+        let destination = ready.map(store.inboxSuggestionDestinationPresentation)
+        let suggestion = suggestion(for: item, ready: ready, destination: destination)
+        // Taken now, so only what the row shows can be applied.
+        let baseline = ready.map { InboxSuggestionApplyBaseline(item: item, suggestion: $0) }
+        let apply = { [weak self] in
+            guard let self, let baseline else { return }
+            context.feedbackRouter.perform { try self.store.applyInboxSuggestion(baseline: baseline) }
+        }
+        let dismiss = { [weak self] in
+            guard let self else { return }
+            if case .failed = suggestion {
+                store.clearInboxSuggestionFailure(item)
+            } else {
+                context.feedbackRouter.perform { try self.store.discardInboxSuggestion(item) }
+            }
+        }
+        let actions = InboxItemView.Actions(
+            applyIdentifier: "inbox.suggestion.apply.\(destination?.automationIdentifier ?? "")",
+            apply: apply,
+            retry: { [store] in store.retryInboxSuggestion(item) },
+            dismiss: dismiss
+        )
+        let content = ChecklistRowView.Content(
+            id: item.id,
+            title: item.title,
+            isCompleted: item.isCompleted,
+            placeholder: AppStrings.localized("inbox.itemPlaceholder"),
+            identifierPrefix: "inbox.item",
+            onRename: { [context] title in
+                context.feedbackRouter.perform { try context.store.updateInboxItemTitle(item, title: title) }
+            },
+            onToggle: { [weak self] in self?.toggle(item) }
+        )
+        let menu = menu(for: item)
+        var row = ListRow(
+            id: id,
+            content: [item.clientMutationID, item.title, item.isCompleted, suggestion, ready?.clientMutationID]
+                as [AnyHashable?],
+            configuration: { _ in
+                ViewConfiguration<InboxItemView>(
+                    insets: .init(top: 2, leading: 6, bottom: 2, trailing: 6), make: { InboxItemView() }
+                ) { $0.configure(content, menu: menu, suggestion: suggestion, actions: actions) }
+            },
+            onSelect: { [weak self] in
+                self?.cell(forRow: id)?.firstDescendant(InboxItemView.self)?.row.beginEditing()
+            }
+        )
+        if let destination, destination.isAvailable {
+            row.leadingSwipe = [RowAction(
+                title: destination.applyTitle, symbol: "checkmark", tint: .tintColor, handler: apply
+            )]
+        }
+        row.trailingSwipe = [RowAction(
+            title: AppStrings.delete, symbol: "trash", isDestructive: true, allowsFullSwipe: false
+        ) { [weak self] in self?.confirmDelete(item) }]
+        if suggestion != nil {
+            row.trailingSwipe.append(RowAction(
+                title: AppStrings.localized("inbox.suggestion.discard"),
+                swipeTitle: AppStrings.localized("common.dismiss"),
+                symbol: "xmark",
+                tint: .systemGray,
+                handler: dismiss
+            ))
+        }
+        return row
+    }
+
+    private func suggestion(
+        for item: InboxItem,
+        ready: InboxSuggestion?,
+        destination: InboxSuggestionDestinationPresentation?
+    ) -> InboxItemView.Suggestion? {
+        if item.isCompleted { return nil }
+        if store.inboxSuggestionInFlightIDs.contains(item.id) { return .generating }
+        if let message = store.inboxSuggestionFailureMessage(for: item) { return .failed(message) }
+        guard let ready, let destination else { return nil }
+        return .ready(
+            summary: destination.summary,
+            symbol: ChecklistVisualSanitizer.sanitizedIcon(ready.iconName),
+            colorHex: ChecklistVisualSanitizer.sanitizedColor(ready.colorHex),
+            applyTitle: destination.applyTitle,
+            isAvailable: destination.isAvailable
+        )
+    }
+
+    private func menu(for item: InboxItem) -> UIMenu {
+        let id = item.id.uuidString
+        var groups = [[RowAction(
+            title: AppStrings.localized(item.isCompleted ? "inbox.markOpen" : "inbox.markCompleted"),
+            symbol: item.isCompleted ? "circle" : "checkmark.circle"
+        ) { [weak self] in self?.toggle(item) }]]
+        if item.isCompleted == false {
+            groups.append([
+                RowAction(
+                    title: AppStrings.localized("inbox.route.childTask"),
+                    symbol: "arrow.turn.down.right",
+                    identifier: "inbox.route.childTask.\(id)"
+                ) { [weak self] in
+                    self?.chooseTask(for: item, context: .inboxChildTaskParent) { .childTask(parentTaskID: $0) }
+                },
+                RowAction(
+                    title: AppStrings.localized("inbox.route.categoryTask"),
+                    symbol: "square.grid.2x2",
+                    identifier: "inbox.route.categoryTask.\(id)"
+                ) { [weak self] in self?.chooseCategory(for: item) },
+                RowAction(
+                    title: AppStrings.localized("inbox.route.checklistItem"),
+                    symbol: "checklist",
+                    identifier: "inbox.route.checklistItem.\(id)"
+                ) { [weak self] in
+                    self?.chooseTask(for: item, context: .inboxChecklistTarget) { .checklist(taskID: $0) }
+                },
+            ])
+        }
+        groups.append([RowAction(title: AppStrings.delete, symbol: "trash", isDestructive: true) { [weak self] in
+            self?.confirmDelete(item)
+        }])
+        return UIMenu(children: groups.map { group in
+            UIMenu(options: .displayInline, children: group.map(\.menuElement))
+        })
+    }
+
+    // MARK: - Commands
+
+    private func toggle(_ item: InboxItem) {
+        // Otherwise the item would vanish into the closed section.
+        if item.isCompleted == false { showsCompleted = true }
+        context.feedbackRouter.perform { try store.toggleInboxItem(item) }
+    }
+
+    private func reorder(_ rowIDs: [String]) {
+        let ids = rowIDs.compactMap { UUID(uuidString: String($0.dropFirst("item.".count))) }
+        context.feedbackRouter.perform { try store.reorderInboxItems(ids) }
+    }
+
+    private func confirmDelete(_ item: InboxItem) {
+        confirm(
+            title: AppStrings.localized("inbox.delete.confirm.title"),
+            message: AppStrings.localized("inbox.delete.confirm.message"),
+            actionTitle: AppStrings.delete
+        ) { [context] in
+            context.feedbackRouter.perform { try context.store.deleteInboxItem(item) }
+        }
+    }
+
+    /// The baseline is taken before the picker opens, so an item changed
+    /// meanwhile is not moved.
+    private func chooseTask(
+        for item: InboxItem,
+        context pickerContext: TaskHierarchyPickerSelectionContext,
+        destination: @escaping (UUID) -> InboxManualRouteDestination
+    ) {
+        let baseline = InboxManualRouteBaseline(item: item)
+        context.presentationRouter.presentSingleTaskPicker(
+            selectedTaskID: nil, context: pickerContext
+        ) { [weak self] in self?.route(baseline, to: destination($0)) ?? false }
+    }
+
+    private func chooseCategory(for item: InboxItem) {
+        let baseline = InboxManualRouteBaseline(item: item)
+        context.presentationRouter.presentSingleTaskCategoryPicker(
+            selectedCategoryID: nil, context: .inboxTaskDestination
+        ) { [weak self] in self?.route(baseline, to: .category(categoryID: $0)) ?? false }
+    }
+
+    private func route(_ baseline: InboxManualRouteBaseline, to destination: InboxManualRouteDestination) -> Bool {
+        context.feedbackRouter.perform {
+            try store.routeInboxItem(baseline: baseline, destination: destination)
+        } != nil
+    }
+}

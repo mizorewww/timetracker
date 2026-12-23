@@ -24,3 +24,13 @@ extension UIViewController {
         return top
     }
 }
+
+extension UIView {
+    /// The first view of this type below this one, such as the content of a cell.
+    func firstDescendant<View: UIView>(_: View.Type) -> View? {
+        for view in subviews {
+            if let match = view as? View ?? view.firstDescendant(View.self) { return match }
+        }
+        return nil
+    }
+}

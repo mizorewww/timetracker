@@ -419,6 +419,10 @@ final class FormTextView: UITextView, UITextViewDelegate {
     private var echo = TypingEcho()
     var onChange: ((String) -> Void)?
     var onEndEditing: (() -> Void)?
+    /// Return ends editing instead of starting a new line.
+    var isSingleParagraph = false {
+        didSet { returnKeyType = isSingleParagraph ? .done : .default }
+    }
 
     init() {
         super.init(frame: .zero, textContainer: nil)
@@ -439,6 +443,29 @@ final class FormTextView: UITextView, UITextViewDelegate {
     func setTextIfNeeded(_ value: String) {
         guard markedTextRange == nil, echo.isNew(value), text != value else { return }
         text = value
+    }
+
+    /// Shows `value` whatever was typed before.
+    func replaceText(_ value: String, isStruckThrough: Bool) {
+        echo = TypingEcho()
+        attributedText = NSAttributedString(string: value, attributes: [
+            .font: UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection),
+            .foregroundColor: isStruckThrough ? UIColor.secondaryLabel : .label,
+            .strikethroughStyle: isStruckThrough ? NSUnderlineStyle.single.rawValue : 0,
+        ])
+    }
+
+    func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText: String) -> Bool {
+        guard isSingleParagraph, replacementText.contains(where: \.isNewline) else { return true }
+        if replacementText == "\n" {
+            resignFirstResponder()
+        } else if let start = position(from: beginningOfDocument, offset: range.location),
+                  let end = position(from: start, offset: range.length),
+                  let target = textRange(from: start, to: end)
+        {
+            replace(target, withText: ChecklistInputTextNormalizer.collapsingNewlines(in: replacementText))
+        }
+        return false
     }
 
     func textViewDidChange(_: UITextView) {

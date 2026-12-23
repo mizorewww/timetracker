@@ -1,0 +1,115 @@
+import SnapKit
+import UIKit
+
+/// The circle that marks a checklist or Inbox item done.
+final class CompletionButton: PressableButton {
+    init() {
+        super.init(frame: .zero)
+        configuration = .plain()
+        configuration?.contentInsets = .zero
+        snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }
+        accessibilityLabel = AppStrings.localized("editor.checklist.completionControl")
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// `animated` is for the user's own change; a reused row just shows its state.
+    func configure(isCompleted: Bool, colorHex: String, animated: Bool) {
+        let state = isCompleted ? "completed" : "incomplete"
+        accessibilityValue = AppStrings.localized("editor.checklist.state.\(state)")
+        accessibilityHint = AppStrings.localized(
+            isCompleted ? "editor.checklist.action.markIncomplete" : "editor.checklist.action.markComplete"
+        )
+        configuration?.image = UIImage(
+            systemName: isCompleted ? "checkmark.circle.fill" : "circle",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 22)
+        )
+        configuration?.symbolContentTransition = animated ? .init(.replace) : nil
+        configuration?.baseForegroundColor = isCompleted
+            ? UIColor(hex: ChecklistVisualSanitizer.sanitizedColor(colorHex)) ?? .tintColor
+            : .tertiaryLabel
+    }
+}
+
+/// A checkable item whose title is edited in place: tapping the row starts
+/// editing, Return or leaving the field commits.
+final class ChecklistRowView: UIStackView {
+    struct Content {
+        let id: UUID
+        let title: String
+        let isCompleted: Bool
+        var colorHex = ChecklistVisualSanitizer.defaultColor
+        let placeholder: String
+        /// "<prefix>.<id>" names the title, "<prefix>.completion.<id>" the circle.
+        let identifierPrefix: String
+        /// Receives the trimmed, changed, non-empty title.
+        let onRename: (String) -> Void
+        let onToggle: () -> Void
+    }
+
+    private let completionButton = CompletionButton()
+    private let titleView = FormTextView()
+    /// Extra controls after the title.
+    let trailing = UIStackView()
+    private var content: Content?
+
+    init() {
+        super.init(frame: .zero)
+        spacing = 4
+        alignment = .top
+        titleView.isSingleParagraph = true
+        // A tap reaches the row, so a long press can still drag it.
+        titleView.isUserInteractionEnabled = false
+        titleView.textContainerInset = .init(top: 11, left: 0, bottom: 11, right: 0)
+        for view in [completionButton, titleView, trailing] { addArrangedSubview(view) }
+        titleView.onEndEditing = { [weak self] in self?.commit() }
+        completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in
+            // Saves a title still being typed first.
+            self?.titleView.resignFirstResponder()
+            self?.content?.onToggle()
+        }
+    }
+
+    @available(*, unavailable)
+    required init(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func configure(_ content: Content) {
+        let isSameItem = self.content?.id == content.id
+        self.content = content
+        completionButton.configure(
+            isCompleted: content.isCompleted, colorHex: content.colorHex, animated: isSameItem && window != nil
+        )
+        completionButton.accessibilityIdentifier = "\(content.identifierPrefix).completion.\(content.id.uuidString)"
+        titleView.accessibilityIdentifier = "\(content.identifierPrefix).\(content.id.uuidString)"
+        titleView.accessibilityLabel = content.placeholder
+        // A change from another device never replaces a title being typed.
+        guard titleView.isFirstResponder == false else { return }
+        showTitle()
+    }
+
+    func beginEditing() {
+        titleView.isUserInteractionEnabled = true
+        titleView.becomeFirstResponder()
+    }
+
+    private func showTitle() {
+        guard let content else { return }
+        titleView.replaceText(content.title, isStruckThrough: content.isCompleted)
+    }
+
+    private func commit() {
+        titleView.isUserInteractionEnabled = false
+        guard let content else { return }
+        let title = titleView.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if title.isEmpty || title == content.title {
+            showTitle()
+        } else {
+            content.onRename(title)
+        }
+    }
+}

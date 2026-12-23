@@ -1,0 +1,59 @@
+import UIKit
+
+/// The field that adds to the Inbox. It keeps the focus after adding, so
+/// several thoughts can be typed in a row.
+final class InboxCaptureView: UIStackView {
+    private let field = FormTextField()
+    private let addButton = UIButton(configuration: .plain())
+    /// Returns whether the item was added.
+    var onSubmit: ((String) -> Bool)?
+
+    init() {
+        super.init(frame: .zero)
+        spacing = 10
+        alignment = .center
+        let plus = UIImageView(image: UIImage(systemName: "plus.circle.fill"))
+        plus.preferredSymbolConfiguration = .init(pointSize: 22)
+        plus.setContentHuggingPriority(.required, for: .horizontal)
+
+        field.placeholder = AppStrings.localized("inbox.addPlaceholder")
+        field.accessibilityLabel = field.placeholder
+        field.accessibilityHint = AppStrings.localized("inbox.capture.hint")
+        field.accessibilityIdentifier = "inbox.capture.field"
+        field.clearButtonMode = .never
+        field.onChange = { [weak self] _ in self?.updateButton() }
+        field.onReturn = { [weak self] in self?.submit() }
+
+        addButton.configuration?.title = AppStrings.localized("inbox.capture.submit")
+        addButton.configuration?.contentInsets = .zero
+        addButton.setContentHuggingPriority(.required, for: .horizontal)
+        addButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        addButton.accessibilityIdentifier = "inbox.capture.add"
+        addButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.submit() }
+        for view in [plus, field, addButton] { addArrangedSubview(view) }
+        updateButton()
+    }
+
+    @available(*, unavailable)
+    required init(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    private var title: String {
+        (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func updateButton() {
+        addButton.isEnabled = title.isEmpty == false
+    }
+
+    private func submit() {
+        guard title.isEmpty == false else {
+            field.resignFirstResponder()
+            return
+        }
+        if onSubmit?(title) == true { field.text = nil }
+        updateButton()
+        field.becomeFirstResponder()
+    }
+}

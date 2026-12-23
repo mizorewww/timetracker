@@ -103,6 +103,8 @@ final class TaskTimerButton: UIButton {
         case .iconOnly:
             configuration = .plain()
             configuration.contentInsets = .zero
+            // The inherited tint turns monochrome on a half-height glass sheet.
+            configuration.baseForegroundColor = UIColor(resource: .accent)
             configuration.image = UIImage(systemName: kind.compactSystemImage)
             configuration.preferredSymbolConfigurationForImage = .init(textStyle: .title1)
         case let .labeled(tint):

@@ -86,7 +86,7 @@ final class HomeListController: ListViewController {
     private func startRow(id: String, identifier: String) -> ListRow {
         let mode = store.timerPickerMode
         return .button(
-            id: id, title: mode.title, symbol: mode.primaryActionSystemImage, identifier: identifier
+            id: id, title: mode.title, symbol: mode.systemImage, identifier: identifier
         ) { [context] in context.presentationRouter.present(.startTaskPicker) }
     }
 

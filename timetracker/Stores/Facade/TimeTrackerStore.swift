@@ -68,10 +68,6 @@ final class TimeTrackerStore {
         checklistDomainStore.items
     }
 
-    var checklistItemVisuals: [ChecklistItemVisual] {
-        checklistDomainStore.visuals
-    }
-
     var inboxItems: [InboxItem] {
         inboxDomainStore.items
     }
@@ -182,7 +178,6 @@ final class TimeTrackerStore {
     var taskReadModelRevision: UInt64 = 0
     @ObservationIgnored var todayHeatmapRecurrenceProjection =
         TodayHeatmapRecurrenceProjection()
-    @ObservationIgnored var taskTreeProjectionCache = TaskTreeProjectionCache()
     var visibleTaskIDs: Set<UUID> = []
     var trackableTaskIDs: Set<UUID> = []
     /// The earlier days of daily tasks, each with the latest one.

@@ -50,51 +50,25 @@ struct TaskTreeReadIndex: Equatable {
         visibleChildIDsByParentID[taskID]?.count ?? 0
     }
 
-    func projection(expandedTaskIDs: Set<UUID>) -> TaskTreeProjection {
-        var visibleSections: [TaskTreeVisibleSectionModel] = []
-        visibleSections.reserveCapacity(sections.count)
-        var visitedTaskCount = 0
-        var childBucketLookupCount = 0
-
-        for section in sections {
-            let rowProjection = TaskTreeFlattener.rowProjection(
-                rootTaskIDs: section.rootTaskIDs,
-                childTaskIDsByParentID: visibleChildIDsByParentID,
-                expandedTaskIDs: expandedTaskIDs
-            )
-            visitedTaskCount += rowProjection.operationCounts.visitedTaskCount
-            childBucketLookupCount += rowProjection.operationCounts.childBucketLookupCount
-            visibleSections.append(
-                TaskTreeVisibleSectionModel(
-                    id: section.id,
-                    categoryID: section.categoryID,
-                    title: section.title,
-                    iconName: section.iconName,
-                    colorHex: section.colorHex,
-                    includesInForecast: section.includesInForecast,
-                    rows: rowProjection.rows
+    func sections(expandedTaskIDs: Set<UUID>) -> [TaskTreeVisibleSectionModel] {
+        sections.map { section in
+            TaskTreeVisibleSectionModel(
+                id: section.id,
+                categoryID: section.categoryID,
+                title: section.title,
+                iconName: section.iconName,
+                colorHex: section.colorHex,
+                includesInForecast: section.includesInForecast,
+                rows: TaskTreeFlattener.rows(
+                    rootTaskIDs: section.rootTaskIDs,
+                    childTaskIDsByParentID: visibleChildIDsByParentID,
+                    expandedTaskIDs: expandedTaskIDs
                 )
             )
         }
-
-        return TaskTreeProjection(
-            sections: visibleSections,
-            operationCounts: TaskTreeProjectionOperationCounts(
-                visitedTaskCount: visitedTaskCount,
-                childBucketLookupCount: childBucketLookupCount
-            )
-        )
     }
 
-    func searchProjection(matching query: String) -> TaskTreeSearchProjection {
-        var matchingTaskIDs: [UUID] = []
-        matchingTaskIDs.reserveCapacity(Swift.min(searchEntries.count, 16))
-        for entry in searchEntries where entry.matches(query) {
-            matchingTaskIDs.append(entry.taskID)
-        }
-        return TaskTreeSearchProjection(
-            taskIDs: matchingTaskIDs,
-            inspectedTaskCount: searchEntries.count
-        )
+    func taskIDs(matching query: String) -> [UUID] {
+        searchEntries.filter { $0.matches(query) }.map(\.taskID)
     }
 }

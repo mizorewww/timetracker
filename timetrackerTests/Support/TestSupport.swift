@@ -55,19 +55,6 @@ func setTestAllowParallelTimers(
         .set([(.allowParallelTimers, isEnabled)])
 }
 
-func projectRootURL() throws -> URL {
-    var current = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    while current.path != "/" {
-        if FileManager.default.fileExists(atPath: current.appending(path: "timetracker.xcodeproj").path) {
-            return current
-        }
-        current.deleteLastPathComponent()
-    }
-
-    struct ProjectRootError: Error {}
-    throw ProjectRootError()
-}
-
 /// Creates and seeds a disk store, then closes it so tests can reopen it
 /// read-only to exercise save-failure paths.
 @MainActor

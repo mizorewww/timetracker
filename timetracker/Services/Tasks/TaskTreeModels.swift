@@ -20,26 +20,6 @@ nonisolated struct TaskTreeIndexes {
     let taskBreadcrumbByID: [UUID: TaskBreadcrumbPresentation]
 }
 
-struct TaskTreeProjectionOperationCounts: Equatable {
-    let visitedTaskCount: Int
-    let childBucketLookupCount: Int
-}
-
-struct TaskTreeRowProjection: Equatable {
-    let rows: [TaskTreeRowModel]
-    let operationCounts: TaskTreeProjectionOperationCounts
-}
-
-struct TaskTreeProjection: Equatable {
-    let sections: [TaskTreeVisibleSectionModel]
-    let operationCounts: TaskTreeProjectionOperationCounts
-}
-
-struct TaskTreeSearchProjection: Equatable {
-    let taskIDs: [UUID]
-    let inspectedTaskCount: Int
-}
-
 struct TaskTreeRowModel: Identifiable, Equatable {
     let taskID: UUID
     let depth: Int

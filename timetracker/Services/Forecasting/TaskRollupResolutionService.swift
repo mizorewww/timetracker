@@ -54,10 +54,11 @@ struct TaskRollupResolutionService {
         if forecastEligibleTaskIDs?.contains(task.id) == false {
             return .disabled
         }
-        if ownForecast.remainingSeconds != nil {
+        if let ownRemaining = ownForecast.remainingSeconds {
             return resolutionForTaskWithOwnForecast(
                 taskID: task.id,
                 ownForecast: ownForecast,
+                ownRemaining: ownRemaining,
                 childRemaining: childRemaining,
                 childSourceIDs: childSourceIDs,
                 childSourceCount: childSourceCount
@@ -104,27 +105,11 @@ struct TaskRollupResolutionService {
     private func resolutionForTaskWithOwnForecast(
         taskID: UUID,
         ownForecast: OwnChecklistForecast,
+        ownRemaining: Int,
         childRemaining: Int,
         childSourceIDs: [UUID],
         childSourceCount: Int
     ) -> TaskRollupForecastResolution {
-        guard let ownRemaining = ownForecast.remainingSeconds else {
-            if childSourceCount == 0 {
-                return TaskRollupForecastResolution(
-                    remainingSeconds: nil,
-                    state: ownForecast.state,
-                    sourceIDs: [],
-                    sourceCount: 0,
-                    reason: ownForecast.reason
-                )
-            }
-            return .aggregate(
-                remainingSeconds: childRemaining,
-                sourceIDs: childSourceIDs,
-                sourceCount: childSourceCount
-            )
-        }
-
         let sourceIDs = Array(
             ([taskID] + childSourceIDs).prefix(Self.maximumSampledSourceIDs)
         )

@@ -219,23 +219,11 @@ extension TimeTrackerStore {
     }
 
     func taskTreeSections(expandedTaskIDs: Set<UUID>) -> [TaskTreeVisibleSectionModel] {
-        let readIndex = taskTreeReadIndex
-        let revision = taskTreeReadIndexRevision
-        return taskTreeProjectionCache.projection(
-            readIndex: readIndex,
-            revision: revision,
-            expandedTaskIDs: expandedTaskIDs
-        ).sections
+        taskTreeReadIndex.sections(expandedTaskIDs: expandedTaskIDs)
     }
 
     func taskSearchResults(matching query: String) -> [TaskNode] {
-        let readIndex = taskTreeReadIndex
-        let revision = taskTreeReadIndexRevision
-        return taskTreeProjectionCache.searchProjection(
-            readIndex: readIndex,
-            revision: revision,
-            query: query
-        ).taskIDs.compactMap { taskByID[$0] }
+        taskTreeReadIndex.taskIDs(matching: query).compactMap { taskByID[$0] }
     }
 
     /// Tasks-page row supplements (recurrence role + quantity progress).

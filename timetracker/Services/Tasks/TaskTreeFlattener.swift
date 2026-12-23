@@ -1,19 +1,17 @@
 import Foundation
 
 enum TaskTreeFlattener {
-    static func rowProjection(
+    static func rows(
         rootTaskIDs: [UUID],
         childTaskIDsByParentID: [UUID?: [UUID]],
         expandedTaskIDs: Set<UUID>
-    ) -> TaskTreeRowProjection {
+    ) -> [TaskTreeRowModel] {
         var rows: [TaskTreeRowModel] = []
         var pending = rootTaskIDs.reversed().map { (taskID: $0, depth: 0) }
         var visited = Set<UUID>()
-        var childBucketLookupCount = 0
 
         while let current = pending.popLast() {
             guard visited.insert(current.taskID).inserted else { continue }
-            childBucketLookupCount += 1
             let childTaskIDs = childTaskIDsByParentID[current.taskID] ?? []
             let isExpanded = expandedTaskIDs.contains(current.taskID)
             rows.append(
@@ -31,12 +29,6 @@ enum TaskTreeFlattener {
             }
         }
 
-        return TaskTreeRowProjection(
-            rows: rows,
-            operationCounts: TaskTreeProjectionOperationCounts(
-                visitedTaskCount: rows.count,
-                childBucketLookupCount: childBucketLookupCount
-            )
-        )
+        return rows
     }
 }

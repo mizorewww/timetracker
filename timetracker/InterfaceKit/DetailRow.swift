@@ -1,0 +1,202 @@
+import UIKit
+
+/// A read-only fact in a list: icon, title and supporting lines on the leading
+/// side, a value on the trailing one. The value moves below at accessibility
+/// text sizes.
+struct DetailRow: Hashable {
+    struct Icon: Hashable {
+        enum Style {
+            case soft
+            case solid
+            /// Just the tinted glyph.
+            case plain
+        }
+
+        let symbol: String
+        let tint: UIColor
+        var style: Style = .solid
+    }
+
+    enum Line: Hashable {
+        case caption(String)
+        case body(String)
+        case strong(String)
+        /// Names where the row leads.
+        case link(String)
+
+        var text: String {
+            switch self {
+            case let .caption(text), let .body(text), let .strong(text), let .link(text): text
+            }
+        }
+    }
+
+    struct Progress: Hashable {
+        let fraction: Double
+        let tint: UIColor
+    }
+
+    /// Replaces what VoiceOver derives from the title, lines and value.
+    struct Spoken: Hashable {
+        let label: String
+        let value: String
+    }
+
+    var icon: Icon?
+    var title: String
+    var lines: [Line] = []
+    var progress: Progress?
+    var value: String?
+    var isValueProminent = false
+    var valueCaption: String?
+    var spoken: Spoken?
+}
+
+extension ListRow {
+    static func detail(
+        id: String,
+        _ detail: DetailRow,
+        showsDisclosure: Bool = false,
+        accessory: UICellAccessory? = nil,
+        identifier: String? = nil,
+        hint: String? = nil,
+        onSelect: (() -> Void)? = nil
+    ) -> ListRow {
+        var row = ListRow(
+            id: id,
+            content: [detail, hint, onSelect != nil] as [AnyHashable],
+            configuration: { _ in
+                ViewConfiguration<DetailRowView>(minimumHeight: Theme.minimumTarget) { view in
+                    view.configure(detail)
+                    view.accessibilityHint = hint
+                    view.accessibilityTraits = onSelect == nil ? .staticText : .button
+                }
+            },
+            identifier: identifier,
+            onSelect: onSelect
+        )
+        if let accessory { row.accessories = [accessory] }
+        if showsDisclosure { row.accessories = [.disclosureIndicator()] }
+        return row
+    }
+}
+
+final class DetailRowView: UIView {
+    private let stack = UIStackView()
+    private let leading = UIStackView()
+    private let texts = UIStackView()
+    private let values = UIStackView()
+    private let tile = IconTileView(size: 30)
+    private let glyph = UIImageView()
+    private let titleLabel = UILabel()
+    private let progressView = UIProgressView()
+    private let valueLabel = UILabel()
+    private let captionLabel = UILabel()
+    private var detail: DetailRow?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = true
+        titleLabel.font = Theme.font(.body, weight: .medium)
+        captionLabel.font = .preferredFont(forTextStyle: .caption1)
+        captionLabel.textColor = .secondaryLabel
+        for label in [titleLabel, valueLabel, captionLabel] {
+            label.adjustsFontForContentSizeCategory = true
+            label.numberOfLines = 0
+        }
+        valueLabel.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+        valueLabel.setContentHuggingPriority(.required, for: .horizontal)
+        captionLabel.setContentHuggingPriority(.required, for: .horizontal)
+        glyph.contentMode = .center
+        glyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .subheadline)
+            .applying(UIImage.SymbolConfiguration(weight: .semibold))
+        glyph.widthAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
+        glyph.setContentHuggingPriority(.required, for: .horizontal)
+        glyph.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        texts.axis = .vertical
+        texts.spacing = 3
+        values.axis = .vertical
+        values.spacing = 2
+        for label in [valueLabel, captionLabel] { values.addArrangedSubview(label) }
+        leading.spacing = 12
+        leading.alignment = .top
+        for view in [tile, glyph, texts] { leading.addArrangedSubview(view) }
+        stack.spacing = 12
+        for view in [leading, values] { stack.addArrangedSubview(view) }
+        stack.pin(to: self)
+        updateAxis()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.updateAxis() }
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func configure(_ detail: DetailRow) {
+        guard detail != self.detail else { return }
+        self.detail = detail
+        tile.isHidden = detail.icon == nil || detail.icon?.style == .plain
+        glyph.isHidden = detail.icon?.style != .plain
+        if let icon = detail.icon {
+            if icon.style == .plain {
+                glyph.image = UIImage(systemName: icon.symbol)
+                glyph.tintColor = icon.tint
+            } else {
+                tile.configure(symbol: icon.symbol, tint: icon.tint, style: icon.style == .solid ? .solid : .soft)
+            }
+        }
+        titleLabel.text = detail.title
+        texts.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        texts.addArrangedSubview(titleLabel)
+        for line in detail.lines { texts.addArrangedSubview(Self.label(for: line)) }
+        if let progress = detail.progress {
+            progressView.progress = Float(progress.fraction)
+            progressView.progressTintColor = progress.tint
+            texts.addArrangedSubview(progressView)
+        }
+        valueLabel.font = detail.isValueProminent
+            ? Theme.font(.title3, weight: .semibold, monospacedDigits: true)
+            : Theme.font(.body, monospacedDigits: true)
+        valueLabel.text = detail.value
+        valueLabel.isHidden = detail.value == nil
+        captionLabel.text = detail.valueCaption
+        captionLabel.isHidden = detail.valueCaption == nil
+        values.isHidden = detail.value == nil && detail.valueCaption == nil
+
+        accessibilityLabel = detail.spoken?.label
+            ?? ([detail.title] + detail.lines.map(\.text)).joined(separator: ", ")
+        accessibilityValue = detail.spoken?.value
+            ?? [detail.value, detail.valueCaption].compactMap(\.self).joined(separator: ", ")
+    }
+
+    private static func label(for line: DetailRow.Line) -> UILabel {
+        let label = UILabel()
+        label.text = line.text
+        label.numberOfLines = 0
+        label.adjustsFontForContentSizeCategory = true
+        switch line {
+        case .caption:
+            label.font = Theme.font(.caption1, monospacedDigits: true)
+            label.textColor = .secondaryLabel
+        case .body:
+            label.font = .preferredFont(forTextStyle: .subheadline)
+            label.textColor = .secondaryLabel
+        case .strong:
+            label.font = Theme.font(.headline, weight: .semibold, monospacedDigits: true)
+        case .link:
+            label.font = Theme.font(.subheadline, weight: .medium)
+            label.textColor = .tintColor
+        }
+        return label
+    }
+
+    private func updateAxis() {
+        let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        stack.axis = stacks ? .vertical : .horizontal
+        stack.alignment = stacks ? .fill : .center
+        values.alignment = stacks ? .leading : .trailing
+        for label in [valueLabel, captionLabel] { label.textAlignment = stacks ? .natural : .right }
+    }
+}

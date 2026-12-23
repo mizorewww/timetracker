@@ -14,6 +14,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     private var rows: [String: ListRow] = [:]
     /// Updates wait while a context menu is open, so its row cannot move away.
     private var isMenuOpen = false
+    /// Whether rows and sections move when the structure changes.
+    var animatesChanges = true
 
     init(appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
         listAppearance = appearance
@@ -91,13 +93,13 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         let structureChanged = Self.structure(snapshot) != Self.structure(dataSource.snapshot())
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { id in
             guard let old = oldRows[id], let new = newRows[id] else { return false }
-            return new.content == nil || new.content != old.content
+            return new.content == nil || new.content != old.content || new.isBlank != old.isBlank
         })
         // Rows without a `content` value refresh every time, so they say
         // nothing about whether the list looks different.
         let contentChanged = snapshot.reconfiguredItemIdentifiers.contains { newRows[$0]?.content != nil }
         let selectionChanged = newRows.values.contains { $0.isSelected != (oldRows[$0.id]?.isSelected ?? false) }
-        let animates = oldRows.isEmpty == false && view.window != nil
+        let animates = animatesChanges && oldRows.isEmpty == false && view.window != nil
             && (structureChanged || contentChanged || selectionChanged)
         let update = { [self] in
             sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
@@ -227,7 +229,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             cell.alignSeparator()
             cell.backgroundConfiguration = row.background?(state)
                 ?? cell.defaultBackgroundConfiguration().updated(for: state)
+            cell.contentView.alpha = row.isBlank ? 0 : 1
         }
+        cell.accessibilityElementsHidden = row.isBlank
+        cell.isUserInteractionEnabled = row.isBlank == false
         cell.setNeedsUpdateConfiguration()
     }
 

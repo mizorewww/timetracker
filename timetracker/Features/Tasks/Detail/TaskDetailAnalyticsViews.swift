@@ -131,6 +131,22 @@ private struct TaskDetailContributionBar: View {
     }
 }
 
+private struct AnalyticsLegendSwatch: View {
+    let color: Color
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(color)
+                .frame(width: 12, height: 12)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct AnalyticsGroupBreakdownRowForTask: View {
     let item: AnalyticsGroupBreakdownPoint
     let totalSeconds: Int

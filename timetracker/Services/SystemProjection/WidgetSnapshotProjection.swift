@@ -20,53 +20,37 @@ nonisolated enum WidgetSnapshotProjection {
         todayWallSeconds: Int,
         generatedAt: Date
     ) -> WidgetSnapshot {
-        var remainingTextBytes = SystemSurfaceLimits.maximumSnapshotTextBytes
-        var activeTimers: [WidgetTimerSnapshot] = []
-        for segment in activeSegments.prefix(SystemSurfaceLimits.maximumActiveTimers) {
-            let task = taskByID[segment.taskID]
-            let timer = WidgetTimerSnapshot(
-                id: segment.id,
-                taskID: segment.taskID,
-                title: SystemSurfaceLimits.boundedTitle(
-                    task?.title ?? AppStrings.localized("task.unavailable")
-                ),
-                path: SystemSurfaceLimits.boundedPath(
-                    taskParentPathByID[segment.taskID] ?? ""
-                ),
-                startedAt: SystemSurfaceLimits.boundedTimerStart(
-                    segment.startedAt,
-                    generatedAt: generatedAt
-                ),
-                colorHex: SystemSurfaceLimits.boundedStyleValue(task?.colorHex),
-                iconName: SystemSurfaceLimits.boundedStyleValue(task?.iconName)
-            )
-            guard timer.textByteCount <= remainingTextBytes else { break }
-            activeTimers.append(timer)
-            remainingTextBytes -= timer.textByteCount
-        }
-
-        var recentTaskSnapshots: [WidgetRecentTaskSnapshot] = []
-        for task in recentTasks.prefix(SystemSurfaceLimits.maximumWidgetRecentTasks) {
-            let recentTask = WidgetRecentTaskSnapshot(
-                taskID: task.id,
-                title: SystemSurfaceLimits.boundedTitle(task.title),
-                path: SystemSurfaceLimits.boundedPath(
-                    taskParentPathByID[task.id] ?? ""
-                ),
-                colorHex: SystemSurfaceLimits.boundedStyleValue(task.colorHex),
-                iconName: SystemSurfaceLimits.boundedStyleValue(task.iconName)
-            )
-            guard recentTask.textByteCount <= remainingTextBytes else { break }
-            recentTaskSnapshots.append(recentTask)
-            remainingTextBytes -= recentTask.textByteCount
-        }
-
-        return WidgetSnapshot(
+        WidgetSnapshot(
             generatedAt: generatedAt,
-            todayGrossSeconds: SystemSurfaceLimits.boundedSummarySeconds(todayGrossSeconds),
-            todayWallSeconds: SystemSurfaceLimits.boundedSummarySeconds(todayWallSeconds),
-            activeTimers: activeTimers,
-            recentTasks: recentTaskSnapshots
+            todayGrossSeconds: todayGrossSeconds,
+            todayWallSeconds: todayWallSeconds,
+            activeTimers: activeSegments.prefix(SystemSurfaceLimits.maximumActiveTimers).map { segment in
+                let task = taskByID[segment.taskID]
+                return WidgetTimerSnapshot(
+                    id: segment.id,
+                    taskID: segment.taskID,
+                    title: SystemSurfaceLimits.title(task?.title ?? AppStrings.localized("task.unavailable")),
+                    path: SystemSurfaceLimits.path(taskParentPathByID[segment.taskID] ?? ""),
+                    startedAt: min(segment.startedAt, generatedAt),
+                    colorHex: task?.colorHex,
+                    iconName: task?.iconName
+                )
+            },
+            recentTasks: recentTasks.prefix(SystemSurfaceLimits.maximumWidgetRecentTasks).map {
+                WidgetRecentTaskSnapshot(task: $0, parentPath: taskParentPathByID[$0.id])
+            }
+        )
+    }
+}
+
+nonisolated extension SystemSurfaceRecentTaskSnapshot {
+    init(task: TaskNode, parentPath: String?) {
+        self.init(
+            taskID: task.id,
+            title: SystemSurfaceLimits.title(task.title),
+            path: SystemSurfaceLimits.path(parentPath ?? ""),
+            colorHex: task.colorHex,
+            iconName: task.iconName
         )
     }
 }

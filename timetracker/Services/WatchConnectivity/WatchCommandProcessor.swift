@@ -30,7 +30,7 @@ struct WatchCommandProcessor {
         _ command: WatchTimerCommand,
         now: Date = Date()
     ) throws -> (result: WatchCommandResult, events: Set<StoreDomainEvent>) {
-        guard command.isValid(at: now) else {
+        guard command.isRecent(at: now) else {
             return (WatchCommandResult(commandID: command.id, status: .invalid), [])
         }
         let coordinator = StoreScopedTimerCommandCoordinator(session: session)

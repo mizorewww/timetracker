@@ -1,46 +1,20 @@
 import Foundation
 
-/// The single bound table for every Widget and Watch snapshot payload.
-/// Projection truncates each field to its cap once; decoding only checks the encoded size, because every field is bounded by construction.
+/// How much one widget, Watch or Live Activity payload holds. WatchConnectivity
+/// accepts at most 256 KB and a Live Activity 4 KB.
 nonisolated enum SystemSurfaceLimits {
-    static let maximumEncodedBytes = 256 * 1024
-    /// Projection budget for all strings of one snapshot. Keeps the encoded
-    /// payload well under `maximumEncodedBytes`.
-    static let maximumSnapshotTextBytes = 128 * 1024
     static let maximumFutureClockSkew: TimeInterval = 5 * 60
-    static let maximumActiveTimerAge: TimeInterval = 10 * 366 * 24 * 60 * 60
-    static let maximumSummarySeconds = 10 * 366 * 24 * 60 * 60
     static let maximumActiveTimers = 64
     static let maximumWidgetRecentTasks = 3
     static let maximumWatchTasks = 256
     static let maximumQuickStartTasks = 24
-    static let maximumTitleBytes = 512
-    static let maximumPathBytes = 1024
-    static let maximumStyleValueBytes = 128
 
-    static func boundedTitle(_ value: String) -> String {
-        SystemSurfaceTextBounds.boundedUTF8Prefix(value, maximumUTF8Bytes: maximumTitleBytes)
+    static func title(_ value: String) -> String {
+        String(value.prefix(80))
     }
 
-    static func boundedPath(_ value: String) -> String {
-        SystemSurfaceTextBounds.boundedUTF8Prefix(value, maximumUTF8Bytes: maximumPathBytes)
-    }
-
-    static func boundedStyleValue(_ value: String?) -> String? {
-        value.map {
-            SystemSurfaceTextBounds.boundedUTF8Prefix($0, maximumUTF8Bytes: maximumStyleValueBytes)
-        }
-    }
-
-    static func boundedSummarySeconds(_ seconds: Int) -> Int {
-        min(max(0, seconds), maximumSummarySeconds)
-    }
-
-    static func boundedTimerStart(_ startedAt: Date, generatedAt: Date) -> Date {
-        min(
-            max(startedAt, generatedAt.addingTimeInterval(-maximumActiveTimerAge)),
-            generatedAt
-        )
+    static func path(_ value: String) -> String {
+        String(value.prefix(120))
     }
 }
 
@@ -67,18 +41,7 @@ nonisolated struct SystemSurfaceTimerSnapshot: Codable, Equatable, Identifiable,
         if isCurrent {
             return .live(startedAt: startedAt)
         }
-        let elapsed = generatedAt.timeIntervalSince(startedAt)
-        let boundedElapsed = min(max(0, elapsed), SystemSurfaceLimits.maximumActiveTimerAge)
-        return .frozen(seconds: Int(boundedElapsed.rounded(.down)))
-    }
-
-    var textByteCount: Int {
-        SystemSurfaceTextBounds.textByteCount(
-            title: title,
-            path: path,
-            colorHex: colorHex,
-            iconName: iconName
-        )
+        return .frozen(seconds: max(0, Int(generatedAt.timeIntervalSince(startedAt))))
     }
 }
 
@@ -93,14 +56,5 @@ nonisolated struct SystemSurfaceRecentTaskSnapshot: Codable, Equatable, Identifi
 
     nonisolated var id: UUID {
         taskID
-    }
-
-    var textByteCount: Int {
-        SystemSurfaceTextBounds.textByteCount(
-            title: title,
-            path: path,
-            colorHex: colorHex,
-            iconName: iconName
-        )
     }
 }

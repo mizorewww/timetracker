@@ -1,8 +1,7 @@
 import Foundation
 
 /// WatchConnectivity dictionaries carry one JSON-encoded value under a kind
-/// tag. Commands are re-validated because they cross devices; a state
-/// snapshot is bounded by its encoded size.
+/// tag.
 enum WatchConnectivityPayloadCodec {
     private nonisolated static let kindKey = "kind"
     private nonisolated static let valueKey = "value"
@@ -24,19 +23,14 @@ enum WatchConnectivityPayloadCodec {
 
     nonisolated static func decodeCommand(from payload: [String: Any]) -> WatchTimerCommand? {
         decode(WatchTimerCommand.self, kind: commandKind, from: payload)
-            .flatMap { $0.isStructurallyValid ? $0 : nil }
     }
 
     nonisolated static func decodeCommandResult(from payload: [String: Any]) -> WatchCommandResult? {
         decode(WatchCommandResult.self, kind: commandResultKind, from: payload)
-            .flatMap { $0.isValid(at: Date()) ? $0 : nil }
     }
 
     nonisolated static func decodeState(from payload: [String: Any]) -> WatchStateSnapshot? {
-        guard let data = payload[valueKey] as? Data,
-              data.count <= SystemSurfaceLimits.maximumEncodedBytes
-        else { return nil }
-        return decode(WatchStateSnapshot.self, kind: stateKind, from: payload)
+        decode(WatchStateSnapshot.self, kind: stateKind, from: payload)
             .flatMap { $0.isPlausible(at: Date()) ? $0 : nil }
     }
 

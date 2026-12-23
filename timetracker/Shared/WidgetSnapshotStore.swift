@@ -2,7 +2,6 @@ import Foundation
 
 nonisolated enum WidgetSnapshotStoreError: Error, Equatable, Sendable {
     case sharedContainerUnavailable
-    case invalidSnapshot
 }
 
 nonisolated enum WidgetSnapshotLoadResult: Equatable, Sendable {
@@ -24,16 +23,10 @@ nonisolated struct WidgetSnapshotTimelinePolicy: Sendable {
         for result: WidgetSnapshotLoadResult,
         at now: Date
     ) -> WidgetTimelineReloadDecision {
-        guard SystemSurfaceTextBounds.isFinite(now) else { return .never }
         switch result {
         case let .snapshot(snapshot, .current):
             let staleDate = snapshot.generatedAt.addingTimeInterval(WidgetSnapshot.staleAfter)
             let minimumReloadDate = now.addingTimeInterval(Self.minimumRetryDelay)
-            guard SystemSurfaceTextBounds.isFinite(staleDate),
-                  SystemSurfaceTextBounds.isFinite(minimumReloadDate)
-            else {
-                return .never
-            }
             return .after(max(staleDate, minimumReloadDate))
         case .snapshot(_, .stale):
             // The host explicitly reloads timelines after every snapshot write.
@@ -44,11 +37,6 @@ nonisolated struct WidgetSnapshotTimelinePolicy: Sendable {
             let clockRecoveryDate = snapshot.generatedAt.addingTimeInterval(
                 -SystemSurfaceLimits.maximumFutureClockSkew
             )
-            guard SystemSurfaceTextBounds.isFinite(earliestRetry),
-                  SystemSurfaceTextBounds.isFinite(clockRecoveryDate)
-            else {
-                return .never
-            }
             // Schedule once at the earliest time the snapshot can be current.
             // This avoids spending WidgetKit's refresh budget on fixed polling.
             return .after(max(earliestRetry, clockRecoveryDate))
@@ -96,18 +84,13 @@ nonisolated struct SharedWidgetSnapshotStore {
         guard let defaults else {
             throw WidgetSnapshotStoreError.sharedContainerUnavailable
         }
-        let data = try JSONEncoder().encode(snapshot)
-        guard data.count <= SystemSurfaceLimits.maximumEncodedBytes else {
-            throw WidgetSnapshotStoreError.invalidSnapshot
-        }
-        defaults.set(data, forKey: Self.snapshotKey)
+        try defaults.set(JSONEncoder().encode(snapshot), forKey: Self.snapshotKey)
     }
 
     func loadResult(at now: Date = Date()) -> WidgetSnapshotLoadResult {
         guard let defaults else { return .sharedContainerUnavailable }
         guard defaults.object(forKey: Self.snapshotKey) != nil else { return .missing }
         guard let data = defaults.data(forKey: Self.snapshotKey),
-              data.count <= SystemSurfaceLimits.maximumEncodedBytes,
               let snapshot = try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
         else {
             return .corrupted

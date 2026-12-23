@@ -14,30 +14,9 @@ nonisolated extension WatchTimerCommand {
         type == other.type && taskID == other.taskID && segmentID == other.segmentID
     }
 
-    var isStructurallyValid: Bool {
-        guard SystemSurfaceTextBounds.isFinite(issuedAt),
-              deviceID.isEmpty == false,
-              SystemSurfaceTextBounds.isBounded(
-                  deviceID,
-                  maximumUTF8Bytes: WatchTransportLimits.maximumDeviceIDBytes
-              )
-        else {
-            return false
-        }
-        switch type {
-        case .startTask:
-            return taskID != nil && segmentID == nil
-        case .stopSegment:
-            return taskID == nil && segmentID != nil
-        }
-    }
-
-    func isValid(at now: Date) -> Bool {
-        guard isStructurallyValid, SystemSurfaceTextBounds.isFinite(now) else { return false }
+    func isRecent(at now: Date) -> Bool {
         let age = now.timeIntervalSince(issuedAt)
-        return age.isFinite &&
-            age >= -SystemSurfaceLimits.maximumFutureClockSkew &&
-            age <= WatchTransportLimits.maximumCommandAge
+        return age >= -SystemSurfaceLimits.maximumFutureClockSkew && age <= WatchTransportLimits.maximumCommandAge
     }
 }
 
@@ -55,7 +34,6 @@ nonisolated struct WatchCommandResult: Codable, Equatable, Identifiable, Sendabl
     var status: WatchCommandResultStatus
     var completedAt: Date = .init()
     var relatedID: UUID?
-    var failureCode: String?
 
     var id: UUID {
         commandID
@@ -63,36 +41,6 @@ nonisolated struct WatchCommandResult: Codable, Equatable, Identifiable, Sendabl
 
     var completesWithoutUserAction: Bool {
         status == .success
-    }
-
-    static func failed(
-        commandID: UUID,
-        completedAt: Date = Date(),
-        failureCode: String = "processing"
-    ) -> WatchCommandResult {
-        WatchCommandResult(
-            commandID: commandID,
-            status: .failed,
-            completedAt: completedAt,
-            relatedID: nil,
-            failureCode: failureCode
-        )
-    }
-}
-
-nonisolated extension WatchCommandResult {
-    var isStructurallyValid: Bool {
-        guard SystemSurfaceTextBounds.isFinite(completedAt) else { return false }
-        guard let failureCode else { return true }
-        return SystemSurfaceTextBounds.isBounded(
-            failureCode,
-            maximumUTF8Bytes: WatchTransportLimits.maximumFailureCodeBytes
-        )
-    }
-
-    func isValid(at now: Date) -> Bool {
-        guard isStructurallyValid, SystemSurfaceTextBounds.isFinite(now) else { return false }
-        return completedAt.timeIntervalSince(now) <= SystemSurfaceLimits.maximumFutureClockSkew
     }
 }
 
@@ -120,37 +68,16 @@ nonisolated struct WatchCommandQueueState: Equatable, Sendable {
     private(set) var pendingCommands: [WatchTimerCommand] = []
     private(set) var failedCommands: [WatchFailedCommand] = []
 
+    /// Refuses a second tap while the same action is waiting or failed.
     @discardableResult
     mutating func enqueue(_ command: WatchTimerCommand) -> Bool {
-        let queuedCommands = pendingCommands + failedCommands.map(\.command)
-        guard queuedCommands.allSatisfy({
-            $0.id != command.id || $0.targetsSameAction(as: command)
-        }), !queuedCommands.contains(where: {
+        let isRepeated = (pendingCommands + failedCommands.map(\.command)).contains {
             $0.id != command.id && $0.targetsSameAction(as: command)
-        }) else {
-            return false
         }
+        guard isRepeated == false else { return false }
         pendingCommands.removeAll { $0.id == command.id }
         failedCommands.removeAll { $0.id == command.id }
         pendingCommands.append(command)
-        let overflowCount = max(
-            0,
-            pendingCommands.count - WatchTransportLimits.maximumPendingCommands
-        )
-        guard overflowCount > 0 else { return true }
-        let overflowedCommands = pendingCommands.prefix(overflowCount)
-        pendingCommands.removeFirst(overflowCount)
-        for overflowedCommand in overflowedCommands {
-            appendFailedCommand(
-                WatchFailedCommand(
-                    command: overflowedCommand,
-                    result: .failed(
-                        commandID: overflowedCommand.id,
-                        failureCode: "queueOverflow"
-                    )
-                )
-            )
-        }
         return true
     }
 
@@ -163,7 +90,7 @@ nonisolated struct WatchCommandQueueState: Equatable, Sendable {
         pendingCommands.removeAll { $0.id == result.commandID }
         failedCommands.removeAll { $0.id == result.commandID }
         if !result.completesWithoutUserAction {
-            appendFailedCommand(WatchFailedCommand(command: command, result: result))
+            failedCommands.append(WatchFailedCommand(command: command, result: result))
         }
         return command
     }
@@ -178,8 +105,7 @@ nonisolated struct WatchCommandQueueState: Equatable, Sendable {
             commandID: commandID,
             status: .timeout,
             completedAt: completedAt,
-            relatedID: nil,
-            failureCode: nil
+            relatedID: nil
         )
         resolve(result)
         return result
@@ -200,17 +126,5 @@ nonisolated struct WatchCommandQueueState: Equatable, Sendable {
 
     mutating func discard(commandID: UUID) {
         failedCommands.removeAll { $0.id == commandID }
-    }
-
-    private mutating func appendFailedCommand(_ failedCommand: WatchFailedCommand) {
-        failedCommands.removeAll { $0.id == failedCommand.id }
-        failedCommands.append(failedCommand)
-        let overflowCount = max(
-            0,
-            failedCommands.count - WatchTransportLimits.maximumFailedCommands
-        )
-        if overflowCount > 0 {
-            failedCommands.removeFirst(overflowCount)
-        }
     }
 }

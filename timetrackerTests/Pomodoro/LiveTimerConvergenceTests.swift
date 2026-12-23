@@ -59,4 +59,27 @@ struct LiveTimerConvergenceTests {
         store.refreshStoreScopedTimerReadModels()
         #expect(store.rollup(for: task.id)?.workedSeconds == 1800)
     }
+
+    @Test
+    func aRecordWhoseSessionHasNotSyncedCountsNowhere() throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Remote work", parentID: nil, deviceID: "remote")
+        context.insert(task)
+        context.insert(TimeSegment(
+            sessionID: UUID(),
+            taskID: task.id,
+            source: .timer,
+            deviceID: "remote",
+            startedAt: Date().addingTimeInterval(-3600)
+        ))
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        #expect(store.activeSegment(for: task.id) == nil)
+
+        store.reconcileActivePomodoro()
+        #expect(store.rollup(for: task.id)?.workedSeconds == 0)
+        store.refreshStoreScopedTimerReadModels()
+        #expect(store.rollup(for: task.id)?.workedSeconds == 0)
+    }
 }

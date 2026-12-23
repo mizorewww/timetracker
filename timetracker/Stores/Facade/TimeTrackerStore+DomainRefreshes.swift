@@ -117,6 +117,16 @@ extension TimeTrackerStore {
         cancelInvalidInboxSuggestionRequests()
     }
 
+    /// What changed in the ledger since the last rollup. A record whose session
+    /// has not synced does not count, as in a full refresh.
+    var readableRollupChanges: [LedgerSegmentChange] {
+        ledgerDomainStore.rollupChanges.map { change in
+            readableLedgerSegmentIDs.contains(change.id)
+                ? change
+                : LedgerSegmentChange(id: change.id, before: change.before, after: nil)
+        }
+    }
+
     func refreshRollupDomain(plan: StoreRefreshPlan) {
         let requiresFullLedgerReindex = plan.includeLedgerHistory && plan.affectedLedgerRanges.isEmpty
         if plan.refreshTasks || plan.directlyAffectedTaskIDs.isEmpty || requiresFullLedgerReindex {
@@ -136,7 +146,7 @@ extension TimeTrackerStore {
             rollupDomainStore.refreshAffected(
                 directTaskIDs: plan.directlyAffectedTaskIDs,
                 explicitAncestorTaskIDs: plan.explicitlyAffectedAncestorTaskIDs,
-                segmentChanges: plan.refreshLedger ? ledgerDomainStore.rollupChanges : [],
+                segmentChanges: plan.refreshLedger ? readableRollupChanges : [],
                 checklistItemsByTaskID: scopedChecklistItems,
                 forecastEligibleTaskIDs: forecastEligibleTaskIDs(),
                 now: Date()

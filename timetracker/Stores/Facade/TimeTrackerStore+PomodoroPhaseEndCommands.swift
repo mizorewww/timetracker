@@ -44,7 +44,7 @@ extension TimeTrackerStore {
             rollupDomainStore.refreshAffected(
                 directTaskIDs: [],
                 explicitAncestorTaskIDs: [],
-                segmentChanges: segmentChanges,
+                segmentChanges: readableRollupChanges,
                 checklistItemsByTaskID: [:],
                 forecastEligibleTaskIDs: forecastEligibleTaskIDs(),
                 now: Date()

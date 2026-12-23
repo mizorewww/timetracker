@@ -16,145 +16,54 @@ enum AppDeepLinkStopTarget: Equatable {
 }
 
 struct AppDeepLinkRouter {
+    /// Nil for anything but exactly one of these links: any website can open one.
     func action(for url: URL) -> AppDeepLinkAction? {
-        guard url.scheme?.lowercased() == "timetracker",
-              url.user == nil,
-              url.password == nil,
-              url.port == nil,
-              url.fragment == nil
-        else {
-            return nil
-        }
-
+        guard let link = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              link.scheme?.lowercased() == "timetracker",
+              link.user == nil, link.password == nil, link.port == nil, link.fragment == nil,
+              let host = link.host?.lowercased()
+        else { return nil }
         let path = url.pathComponents.filter { $0 != "/" }
-        guard let host = url.host?.lowercased() else { return nil }
+        let items = (link.queryItems ?? []).sorted { $0.name < $1.name }
+        guard path.count == 1 else { return nil }
+        let ids = items.map { $0.value.flatMap(UUID.init) }
 
-        switch host {
-        case "open":
-            guard path.count == 1, let rawDestination = path.first, hasNoQueryItems(url) else { return nil }
-            if rawDestination == "settings" {
-                return .openSettings
-            }
-            return destination(for: rawDestination).map(AppDeepLinkAction.open)
-        case "timer":
-            guard path.count == 1, let operation = path.first else { return nil }
-            switch operation {
-            case "start":
-                switch timerStartParameter(from: url) {
-                case .absent:
-                    return .startTimerPicker
-                case let .task(taskID, source):
-                    return .startTimer(taskID, source: source)
-                case .invalid:
-                    return nil
-                }
-            case "stop":
-                switch timerStopParameter(from: url) {
-                case .absent:
-                    return .stopTimer(nil)
-                case let .task(taskID):
-                    return .stopTimer(.task(taskID))
-                case let .segment(segmentID):
-                    return .stopTimer(.segment(segmentID))
-                case .invalid:
-                    return nil
-                }
-            default:
-                return nil
-            }
-        case "task":
-            guard path.count == 1, let taskRoute = path.first, hasNoQueryItems(url) else { return nil }
-            if taskRoute == "new" {
-                return .newTask
-            }
-            guard let taskID = UUID(uuidString: taskRoute) else { return nil }
-            return .openTask(taskID)
+        switch (host, path[0], items.map(\.name)) {
+        case ("open", "settings", []):
+            return .openSettings
+        case let ("open", page, []):
+            return destination(for: page).map(AppDeepLinkAction.open)
+        case ("timer", "start", []):
+            return .startTimerPicker
+        case ("timer", "start", ["taskID"]):
+            return ids[0].map { .startTimer($0, source: .timer) }
+        case ("timer", "start", ["source", "taskID"]) where items[0].value == "widget":
+            return ids[1].map { .startTimer($0, source: .widget) }
+        case ("timer", "stop", []):
+            return .stopTimer(nil)
+        case ("timer", "stop", ["taskID"]):
+            return ids[0].map { .stopTimer(.task($0)) }
+        case ("timer", "stop", ["segmentID"]):
+            return ids[0].map { .stopTimer(.segment($0)) }
+        case ("task", "new", []):
+            return .newTask
+        case let ("task", id, []):
+            return UUID(uuidString: id).map(AppDeepLinkAction.openTask)
         default:
             return nil
         }
     }
 
-    private func destination(for rawValue: String) -> TimeTrackerStore.DesktopDestination? {
-        switch rawValue.lowercased() {
-        case "today", "home":
-            .today
-        case "inbox":
-            .inbox
-        case "tasks":
-            .tasks
-        case "pomodoro":
-            .pomodoro
-        case "analytics":
-            .analytics
-        default:
-            nil
+    private func destination(for page: String) -> TimeTrackerStore.DesktopDestination? {
+        switch page.lowercased() {
+        case "today", "home": .today
+        case "inbox": .inbox
+        case "tasks": .tasks
+        case "pomodoro": .pomodoro
+        case "analytics": .analytics
+        default: nil
         }
     }
-
-    private func hasNoQueryItems(_ url: URL) -> Bool {
-        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.isEmpty ?? true
-    }
-
-    private func timerStartParameter(from url: URL) -> TimerStartParameter {
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return .invalid
-        }
-        let queryItems = components.queryItems ?? []
-        guard queryItems.isEmpty == false else { return .absent }
-        guard queryItems.count == 1 || queryItems.count == 2 else { return .invalid }
-
-        let taskItems = queryItems.filter { $0.name == "taskID" }
-        guard taskItems.count == 1,
-              let rawTaskID = taskItems[0].value,
-              let taskID = UUID(uuidString: rawTaskID)
-        else {
-            return .invalid
-        }
-        if queryItems.count == 1 {
-            return .task(taskID, source: .timer)
-        }
-
-        let sourceItems = queryItems.filter { $0.name == "source" }
-        guard sourceItems.count == 1, sourceItems[0].value == "widget" else {
-            return .invalid
-        }
-        return .task(taskID, source: .widget)
-    }
-
-    private func timerStopParameter(from url: URL) -> TimerStopParameter {
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return .invalid
-        }
-        let queryItems = components.queryItems ?? []
-        guard queryItems.count <= 1 else { return .invalid }
-        guard let item = queryItems.first else { return .absent }
-        guard let rawValue = item.value,
-              let id = UUID(uuidString: rawValue)
-        else {
-            return .invalid
-        }
-        switch item.name {
-        case "taskID":
-            return .task(id)
-        case "segmentID":
-            return .segment(id)
-        default:
-            return .invalid
-        }
-    }
-}
-
-private enum TimerStartParameter {
-    case absent
-    case task(UUID, source: TimeSessionSource)
-    case invalid
-}
-
-private enum TimerStopParameter {
-    case absent
-    case task(UUID)
-    case segment(UUID)
-    case invalid
 }
 
 /// The one URL received before SwiftData (or the scene) could route it.

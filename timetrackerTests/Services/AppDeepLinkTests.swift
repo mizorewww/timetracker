@@ -3,8 +3,33 @@ import Testing
 @testable import timetracker
 
 @MainActor
-struct AppDeepLinkSettingsTests {
+struct AppDeepLinkTests {
     private let settingsURL = URL(string: "timetracker://open/settings")!
+
+    @Test
+    func aLinkRunsOnlyWhenItIsExactlyOneOfTheApps() {
+        let id = UUID()
+        let actions: [(String, AppDeepLinkAction?)] = [
+            ("open/today", .open(.today)),
+            ("timer/start", .startTimerPicker),
+            ("timer/start?taskID=\(id)", .startTimer(id, source: .timer)),
+            ("timer/start?taskID=\(id)&source=widget", .startTimer(id, source: .widget)),
+            ("timer/start?taskID=\(id)&source=other", nil),
+            ("timer/start?taskID=\(id)&taskID=\(id)", nil),
+            ("timer/start?taskID=1", nil),
+            ("timer/stop", .stopTimer(nil)),
+            ("timer/stop?segmentID=\(id)", .stopTimer(.segment(id))),
+            ("timer/stop?taskID=\(id)", .stopTimer(.task(id))),
+            ("timer/stop?segmentID=\(id)&taskID=\(id)", nil),
+            ("task/new", .newTask),
+            ("task/\(id)", .openTask(id)),
+            ("task/\(id)?confirmed=1", nil),
+            ("task/\(id)/delete", nil),
+        ]
+        for (link, action) in actions {
+            #expect(AppDeepLinkRouter().action(for: URL(string: "timetracker://\(link)")!) == action, "\(link)")
+        }
+    }
 
     @Test
     func settingsLinkPresentsSettingsWithoutChangingThePage() {

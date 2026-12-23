@@ -1,91 +1,61 @@
 import Foundation
+import OSLog
 import SwiftData
 
-@MainActor
-struct WatchCommandMutationOutcome {
-    let result: WatchCommandProcessingResult
-    let events: Set<StoreDomainEvent>
-}
-
+/// Runs timer commands from the Watch directly against the store, so they work
+/// whether or not the app has a scene. Open scenes refresh from the committed
+/// events like they do after a Shortcuts action.
 @MainActor
 struct WatchCommandProcessor {
-    let writeAuthorization: StoreWriteAuthorization
+    private static let logger = Logger(subsystem: AppIdentity.loggingSubsystem, category: "WatchCommand")
 
-    init(writeAuthorization: StoreWriteAuthorization = .applicationState) {
-        self.writeAuthorization = writeAuthorization
-    }
+    let session: StoreMutationSession
 
-    func processWithMutationOutcome(
-        _ command: WatchTimerCommand,
-        context: ModelContext,
-        now: Date = Date()
-    ) throws -> WatchCommandMutationOutcome {
-        guard command.isValid(at: now) else {
-            return WatchCommandMutationOutcome(result: .invalid, events: [])
-        }
-
-        switch command.type {
-        case .startTask:
-            return try startTask(command, context: context)
-        case .stopSegment:
-            return try stopSegment(command, context: context)
-        }
-    }
-
-    private func startTask(
-        _ command: WatchTimerCommand,
-        context: ModelContext
-    ) throws -> WatchCommandMutationOutcome {
-        guard let taskID = command.taskID else {
-            return WatchCommandMutationOutcome(result: .invalid, events: [])
-        }
-        let outcome: StoreScopedTimerCommandOutcome
+    /// The reply always follows with the current state, because a command that
+    /// failed usually means the Watch showed an outdated one.
+    static func handle(_ command: WatchTimerCommand) -> WatchCommandResult {
+        let container = AppModelContainerFactory.shared
         do {
-            outcome = try timerCoordinator(context: context).start(
-                taskID: taskID,
-                source: .watch
-            )
-        } catch SystemActionCommandError.taskNotFound {
-            return WatchCommandMutationOutcome(
-                result: .missingTask(taskID),
-                events: []
-            )
+            let outcome = try WatchCommandProcessor(session: StoreMutationSession(container: container)).process(command)
+            SystemActionEffects.apply(container: container, events: outcome.events, forcedSinks: [.watch])
+            return outcome.result
+        } catch {
+            logger.error("Watch command failed: \(error.localizedDescription, privacy: .public)")
+            SystemActionEffects.apply(container: container, events: [], forcedSinks: [.watch])
+            return WatchCommandResult(commandID: command.id, status: .failed)
         }
-        guard let segmentID = outcome.subjectSegmentID else {
-            return WatchCommandMutationOutcome(result: .invalid, events: [])
-        }
-        return WatchCommandMutationOutcome(
-            result: .started(segmentID),
-            events: outcome.events
-        )
     }
 
-    private func stopSegment(
+    func process(
         _ command: WatchTimerCommand,
-        context: ModelContext
-    ) throws -> WatchCommandMutationOutcome {
-        guard let segmentID = command.segmentID else {
-            return WatchCommandMutationOutcome(result: .invalid, events: [])
+        now: Date = Date()
+    ) throws -> (result: WatchCommandResult, events: Set<StoreDomainEvent>) {
+        guard command.isValid(at: now) else {
+            return (WatchCommandResult(commandID: command.id, status: .invalid), [])
         }
-        let outcome = try timerCoordinator(context: context).stop(segmentID: segmentID)
-        guard outcome.subjectSegmentID == segmentID else {
-            return WatchCommandMutationOutcome(
-                result: .missingSegment(segmentID),
-                events: []
+        let coordinator = StoreScopedTimerCommandCoordinator(session: session)
+        switch (command.type, command.taskID, command.segmentID) {
+        case let (.startTask, taskID?, _):
+            do {
+                let outcome = try coordinator.start(taskID: taskID, source: .watch)
+                return (
+                    WatchCommandResult(commandID: command.id, status: .success, relatedID: outcome.subjectSegmentID),
+                    outcome.events
+                )
+            } catch SystemActionCommandError.taskNotFound {
+                return (WatchCommandResult(commandID: command.id, status: .missingTask, relatedID: taskID), [])
+            }
+        case let (.stopSegment, _, segmentID?):
+            let outcome = try coordinator.stop(segmentID: segmentID)
+            guard outcome.subjectSegmentID == segmentID else {
+                return (WatchCommandResult(commandID: command.id, status: .missingSegment, relatedID: segmentID), [])
+            }
+            return (
+                WatchCommandResult(commandID: command.id, status: .success, relatedID: segmentID),
+                outcome.events
             )
+        default:
+            return (WatchCommandResult(commandID: command.id, status: .invalid), [])
         }
-        return WatchCommandMutationOutcome(
-            result: .stopped(segmentID),
-            events: outcome.events
-        )
-    }
-
-    private func timerCoordinator(context: ModelContext) -> StoreScopedTimerCommandCoordinator {
-        StoreScopedTimerCommandCoordinator(
-            session: StoreMutationSession(
-                container: context.container,
-                writeAuthorization: writeAuthorization
-            )
-        )
     }
 }

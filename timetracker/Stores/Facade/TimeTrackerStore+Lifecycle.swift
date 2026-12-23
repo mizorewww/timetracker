@@ -176,13 +176,11 @@ extension TimeTrackerStore {
     /// committed in a sibling context under the store-scoped lock. Empty
     /// events represent a canonical no-op and do not enqueue a generation.
     func finishStoreScopedMutation(
-        events: Set<StoreDomainEvent>,
-        forcedSystemSinks: Set<CommittedMutationSystemProjectionSink> = []
+        events: Set<StoreDomainEvent>
     ) {
         guard events.isEmpty == false else { return }
         finishCommittedMutation(
-            events: events,
-            forcedSystemSinks: forcedSystemSinks
+            events: events
         )
     }
 
@@ -206,8 +204,7 @@ extension TimeTrackerStore {
     }
 
     private func finishCommittedMutation(
-        events: Set<StoreDomainEvent>,
-        forcedSystemSinks: Set<CommittedMutationSystemProjectionSink> = []
+        events: Set<StoreDomainEvent>
     ) {
         var postCommitError: Error?
         let plan = PerformanceSignpost.interval("Store refresh planning") {
@@ -226,8 +223,7 @@ extension TimeTrackerStore {
             source: self
         )
         enqueueCommittedMutationSystemProjections(
-            events: events,
-            forcedSystemSinks: forcedSystemSinks
+            events: events
         )
 
         if let postCommitError {
@@ -236,28 +232,18 @@ extension TimeTrackerStore {
     }
 
     func enqueueCommittedMutationSystemProjections(
-        events: Set<StoreDomainEvent>,
-        forcedSystemSinks: Set<CommittedMutationSystemProjectionSink> = []
+        events: Set<StoreDomainEvent>
     ) {
         let scheduler: CommittedMutationSystemProjectionScheduler
         if let committedMutationSystemProjectionScheduler {
             scheduler = committedMutationSystemProjectionScheduler
         } else {
             guard writeAuthorization.usesApplicationState, let modelContext else { return }
-            do {
-                scheduler = try
-                    CommittedMutationSystemProjectionSchedulerRegistry.shared
-                    .scheduler(for: modelContext.container)
-            } catch {
-                CommittedMutationProjectionDiagnostics.logger.error(
-                    "Could not schedule committed system projections: \(error.localizedDescription, privacy: .public)"
-                )
-                return
-            }
+            scheduler = CommittedMutationSystemProjectionSchedulerRegistry.shared
+                .scheduler(for: modelContext.container)
         }
         scheduler.enqueue(
-            events: events,
-            forcedSinks: forcedSystemSinks
+            events: events
         )
     }
 }

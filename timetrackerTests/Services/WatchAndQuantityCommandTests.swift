@@ -11,21 +11,19 @@ struct WatchAndQuantityCommandTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Walk", parentID: nil)
-        let processor = WatchCommandProcessor(writeAuthorization: .isolatedTestHarness)
+        let processor = WatchCommandProcessor(session: .testHarness(context.container))
         let now = Date()
 
-        let first = try processor.processWithMutationOutcome(
-            command(.startTask, taskID: task.id, issuedAt: now), context: context, now: now
+        let first = try processor.process(
+            command(.startTask, taskID: task.id, issuedAt: now), now: now
         )
-        let retry = try processor.processWithMutationOutcome(
-            command(.startTask, taskID: task.id, issuedAt: now), context: context, now: now
+        let retry = try processor.process(
+            command(.startTask, taskID: task.id, issuedAt: now), now: now
         )
 
-        guard case let .started(segmentID) = first.result else {
-            Issue.record("Expected a started result, got \(first.result)")
-            return
-        }
-        #expect(retry.result == .started(segmentID))
+        #expect(first.result.status == .success)
+        let segmentID = try #require(first.result.relatedID)
+        #expect(retry.result.relatedID == segmentID)
         let active = try SwiftDataTimeTrackingRepository(context: ModelContext(context.container))
             .activeSegments()
         #expect(active.map(\.id) == [segmentID])
@@ -36,21 +34,19 @@ struct WatchAndQuantityCommandTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read", parentID: nil)
-        let processor = WatchCommandProcessor(writeAuthorization: .isolatedTestHarness)
+        let processor = WatchCommandProcessor(session: .testHarness(context.container))
         let now = Date()
-        let started = try processor.processWithMutationOutcome(
-            command(.startTask, taskID: task.id, issuedAt: now), context: context, now: now
+        let started = try processor.process(
+            command(.startTask, taskID: task.id, issuedAt: now), now: now
         )
-        guard case let .started(segmentID) = started.result else {
-            Issue.record("Expected a started result, got \(started.result)")
-            return
-        }
+        #expect(started.result.status == .success)
+        let segmentID = try #require(started.result.relatedID)
 
         let stop = command(.stopSegment, segmentID: segmentID, issuedAt: now)
-        let stopped = try processor.processWithMutationOutcome(stop, context: context, now: now)
-        let repeated = try processor.processWithMutationOutcome(stop, context: context, now: now)
+        let stopped = try processor.process(stop, now: now)
+        let repeated = try processor.process(stop, now: now)
 
-        #expect(stopped.result == .stopped(segmentID))
+        #expect(stopped.result.status == .success)
         #expect(repeated.events.isEmpty)
         #expect(try SwiftDataTimeTrackingRepository(context: ModelContext(context.container))
             .activeSegments().isEmpty)
@@ -59,27 +55,26 @@ struct WatchAndQuantityCommandTests {
     @Test
     func staleOrUnknownWatchCommandsDoNotWrite() throws {
         let context = try makeTestContext()
-        let processor = WatchCommandProcessor(writeAuthorization: .isolatedTestHarness)
+        let processor = WatchCommandProcessor(session: .testHarness(context.container))
         let now = Date()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Old tap", parentID: nil)
         let missingTaskID = UUID()
 
-        let stale = try processor.processWithMutationOutcome(
+        let stale = try processor.process(
             command(
                 .startTask,
                 taskID: task.id,
                 issuedAt: now.addingTimeInterval(-WatchTransportLimits.maximumCommandAge - 1)
             ),
-            context: context,
             now: now
         )
-        let missing = try processor.processWithMutationOutcome(
-            command(.startTask, taskID: missingTaskID, issuedAt: now), context: context, now: now
+        let missing = try processor.process(
+            command(.startTask, taskID: missingTaskID, issuedAt: now), now: now
         )
 
-        #expect(stale.result == .invalid)
-        #expect(missing.result == .missingTask(missingTaskID))
+        #expect(stale.result.status == .invalid)
+        #expect(missing.result.status == .missingTask)
         #expect(try ModelContext(context.container).fetch(FetchDescriptor<TimeSegment>()).isEmpty)
     }
 

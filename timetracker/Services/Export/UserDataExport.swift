@@ -65,11 +65,8 @@ struct UserDataExport: Encodable {
     /// Captures under the store lock in a fresh read context so the export is
     /// one consistent cut of the store.
     static func encodedJSON(container: ModelContainer, exportedAt: Date = Date()) throws -> String {
-        let snapshot = try StoreMutationSession.withLockedFreshContext(
-            scope: StoreScope(container: container),
-            container: container,
-            UserDataSnapshot.capture
-        )
+        let snapshot = try StoreMutationSession(container: container)
+            .withLockedFreshContext(UserDataSnapshot.capture)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

@@ -6,7 +6,6 @@ import SwiftData
 /// this type directly.
 actor StoreScopedAITaskAtomicMutationCoordinator {
     let session: StoreMutationSession
-    let scope: StoreScope
     let deviceID: String
     let nowProvider: @Sendable () -> Date
     private let didReachCheckpoint:
@@ -21,7 +20,6 @@ actor StoreScopedAITaskAtomicMutationCoordinator {
         @Sendable (AITaskAtomicMutationCheckpoint) throws -> Void = { _ in }
     ) throws {
         self.session = session
-        scope = try StoreScope(container: session.container)
         self.deviceID = deviceID
         self.nowProvider = nowProvider
         self.didReachCheckpoint = didReachCheckpoint
@@ -29,10 +27,7 @@ actor StoreScopedAITaskAtomicMutationCoordinator {
 
     func captureBaseline() throws -> AITaskAtomicMutationBaseline {
         try PerformanceSignpost.interval("AI workspace baseline capture") {
-            try StoreMutationSession.withLockedFreshContext(
-                scope: scope,
-                container: session.container
-            ) { context in
+            try session.withLockedFreshContext { context in
                 try Self.captureBaseline(in: context)
             }
         }
@@ -43,10 +38,7 @@ actor StoreScopedAITaskAtomicMutationCoordinator {
     ) async throws -> AITaskAtomicMutationOutcome {
         try await session.writeAuthorization.requireUserWritesAllowed()
         return try PerformanceSignpost.interval("AI workspace atomic apply") {
-            try StoreMutationSession.withLockedFreshContext(
-                scope: scope,
-                container: session.container
-            ) { context in
+            try session.withLockedFreshContext { context in
                 try context.performAtomicMutation(author: .localMutation) {
                     let current = try Self.captureBaseline(in: context)
                     guard current == plan.baseline else {

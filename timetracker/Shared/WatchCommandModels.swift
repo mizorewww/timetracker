@@ -46,23 +46,6 @@ nonisolated enum WatchTimerCommandType: String, Codable, Equatable, Sendable {
     case stopSegment
 }
 
-nonisolated enum WatchCommandProcessingResult: Equatable, Sendable {
-    case started(UUID)
-    case stopped(UUID)
-    case missingTask(UUID)
-    case missingSegment(UUID)
-    case invalid
-
-    var isProcessed: Bool {
-        switch self {
-        case .started, .stopped:
-            true
-        case .missingTask, .missingSegment, .invalid:
-            false
-        }
-    }
-}
-
 /// A terminal acknowledgement for one command submitted by Apple Watch.
 ///
 /// Start and stop are idempotent on the iPhone (an already-running task keeps
@@ -70,7 +53,7 @@ nonisolated enum WatchCommandProcessingResult: Equatable, Sendable {
 nonisolated struct WatchCommandResult: Codable, Equatable, Identifiable, Sendable {
     var commandID: UUID
     var status: WatchCommandResultStatus
-    var completedAt: Date
+    var completedAt: Date = .init()
     var relatedID: UUID?
     var failureCode: String?
 
@@ -120,48 +103,6 @@ nonisolated enum WatchCommandResultStatus: String, Codable, Equatable, Sendable 
     case invalid
     case failed
     case timeout
-}
-
-nonisolated extension WatchCommandProcessingResult {
-    func terminalResult(
-        commandID: UUID,
-        completedAt: Date = Date()
-    ) -> WatchCommandResult {
-        switch self {
-        case let .started(segmentID), let .stopped(segmentID):
-            WatchCommandResult(
-                commandID: commandID,
-                status: .success,
-                completedAt: completedAt,
-                relatedID: segmentID,
-                failureCode: nil
-            )
-        case let .missingTask(taskID):
-            WatchCommandResult(
-                commandID: commandID,
-                status: .missingTask,
-                completedAt: completedAt,
-                relatedID: taskID,
-                failureCode: nil
-            )
-        case let .missingSegment(segmentID):
-            WatchCommandResult(
-                commandID: commandID,
-                status: .missingSegment,
-                completedAt: completedAt,
-                relatedID: segmentID,
-                failureCode: nil
-            )
-        case .invalid:
-            WatchCommandResult(
-                commandID: commandID,
-                status: .invalid,
-                completedAt: completedAt,
-                relatedID: nil,
-                failureCode: nil
-            )
-        }
-    }
 }
 
 nonisolated struct WatchFailedCommand: Equatable, Identifiable, Sendable {

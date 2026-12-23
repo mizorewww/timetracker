@@ -16,7 +16,7 @@ struct AddInboxItemIntent: AppIntent {
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).add(title: titleText)
         if outcome.didMutate {
-            SystemActionPostCommitEffects().apply(
+            SystemActionEffects.apply(
                 container: SystemActionContextProvider.container,
                 events: outcome.events
             )
@@ -41,7 +41,7 @@ struct StartTimerIntent: AppIntent {
         ).start(taskID: taskID, source: .shortcut)
         let events = outcome.events
         if events.isEmpty == false {
-            SystemActionPostCommitEffects().apply(
+            SystemActionEffects.apply(
                 container: SystemActionContextProvider.container,
                 events: events
             )
@@ -70,7 +70,7 @@ struct StopTimerIntent: AppIntent {
         ).stop(segmentID: targetID)
         let events = outcome.events
         if outcome.subjectSegmentID == targetID, events.isEmpty == false {
-            SystemActionPostCommitEffects().apply(
+            SystemActionEffects.apply(
                 container: SystemActionContextProvider.container,
                 events: events
             )
@@ -102,7 +102,7 @@ struct StopAllTimersIntent: AppIntent {
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stopAll()
         if outcome.didMutate {
-            SystemActionPostCommitEffects().apply(
+            SystemActionEffects.apply(
                 container: SystemActionContextProvider.container,
                 events: outcome.events
             )

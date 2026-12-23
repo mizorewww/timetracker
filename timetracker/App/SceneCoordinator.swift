@@ -19,9 +19,6 @@ final class SceneCoordinator {
     private var isActive = false
     private var isReady = false
     private var stateTask: Task<Void, Never>?
-    #if canImport(WatchConnectivity)
-    private var watchRegistrationID: UUID?
-    #endif
 
     init() {
         let feedbackRouter = AppSceneFeedbackRouter()
@@ -62,11 +59,6 @@ final class SceneCoordinator {
     func setActive(_ isActive: Bool) {
         self.isActive = isActive
         recurrenceScheduler.setRunning(isReady && isActive)
-        #if canImport(WatchConnectivity)
-        if let watchRegistrationID {
-            WatchCommandRouter.shared.update(registrationID: watchRegistrationID, isActive: isActive)
-        }
-        #endif
         guard isActive, isReady, AppCloudSync.allowsUserWrites else { return }
         Task { await context.store.refreshForForeground() }
     }
@@ -81,14 +73,6 @@ final class SceneCoordinator {
         isReady = isWritable
         rootViewController.setReady(isWritable)
         recurrenceScheduler.setRunning(isReady && isActive)
-        #if canImport(WatchConnectivity)
-        if isWritable {
-            watchRegistrationID = WatchCommandRouter.shared.register(store: context.store, isActive: isActive)
-        } else if let watchRegistrationID {
-            WatchCommandRouter.shared.unregister(registrationID: watchRegistrationID)
-            self.watchRegistrationID = nil
-        }
-        #endif
         guard isWritable else { return }
         drainPendingDeepLink()
         context.store.materializeCurrentDailyTaskRecurrences()

@@ -14,9 +14,7 @@ import WatchConnectivity
 
 /// Process-wide WatchConnectivity session owner.
 ///
-/// Commands arrive as direct messages and are processed by the currently
-/// attached scene; the result goes back in the message reply. With no scene
-/// attached the reply is a failure the watch can retry.
+/// Commands arrive as direct messages; the result goes back in the reply.
 @MainActor
 final class WatchConnectivityBridge: NSObject {
     static let shared = WatchConnectivityBridge()
@@ -25,8 +23,6 @@ final class WatchConnectivityBridge: NSObject {
         subsystem: AppIdentity.loggingSubsystem,
         category: "WatchConnectivity"
     )
-
-    var commandHandler: ((WatchTimerCommand) -> WatchCommandResult)?
 
     private let session: WCSession?
 
@@ -90,12 +86,7 @@ final class WatchConnectivityBridge: NSObject {
             replyHandler?(["received": false])
             return
         }
-        let result = commandHandler?(command)
-            ?? .failed(
-                commandID: command.id,
-                failureCode: WatchCommandRouter.sceneUnavailableFailureCode
-            )
-        replyHandler?(WatchConnectivityPayloadCodec.encode(result: result))
+        replyHandler?(WatchConnectivityPayloadCodec.encode(result: WatchCommandProcessor.handle(command)))
     }
 
     @discardableResult

@@ -1,3 +1,4 @@
+import CoreData
 import UIKit
 
 @main
@@ -8,6 +9,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         // iCloud may launch the app without a scene, and imports into an open store.
         _ = AppModelContainerFactory.shared
+        publishImportsWithoutScene()
         // Activated at launch so background transfers do not depend on a scene.
         WatchConnectivityBridge.shared.activateIfSupported()
         NotificationCenter.default.addObserver(
@@ -17,6 +19,25 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             object: nil
         )
         return true
+    }
+
+    /// A scene republishes what iCloud imports. While there is none, a timer
+    /// stopped on another device would run on in the Live Activity and widget.
+    private func publishImportsWithoutScene() {
+        NotificationCenter.default.addObserver(
+            forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil, queue: .main
+        ) { notification in
+            let key = NSPersistentCloudKitContainer.eventNotificationUserInfoKey
+            guard let event = notification.userInfo?[key] as? NSPersistentCloudKitContainer.Event,
+                  event.type == .import, event.endDate != nil, event.succeeded
+            else { return }
+            MainActor.assumeIsolated {
+                guard UIApplication.shared.connectedScenes.isEmpty, AppCloudSync.allowsUserWrites else { return }
+                SystemActionEffects.apply(
+                    container: AppModelContainerFactory.shared, events: [.remoteImportCompleted]
+                )
+            }
+        }
     }
 
     /// UIKit reconnects a saved session with the delegate class it was saved

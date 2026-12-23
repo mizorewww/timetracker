@@ -203,10 +203,9 @@ extension TimeTrackerStore {
         taskIDs.reserveCapacity(activeRunTaskIDs.count * 3)
         for activeTaskID in activeRunTaskIDs {
             // A task has an active timer in its subtree iff it is the running
-            // task itself or one of its ancestors.
+            // task itself or one of its ancestors. Synced data may hold a cycle.
             var currentID: UUID? = activeTaskID
-            while let id = currentID {
-                taskIDs.insert(id)
+            while let id = currentID, taskIDs.insert(id).inserted {
                 currentID = taskByID[id]?.parentID
             }
         }

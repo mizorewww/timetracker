@@ -47,6 +47,23 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(started.segmentID != nil)
     }
 
+    /// Two devices can each move one of two tasks under the other.
+    @Test
+    func aTimerInsideASyncedParentCycleIsFoundInBothTasks() throws {
+        let context = try makeTestContext()
+        let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
+        let first = try repository.createTask(title: "First", parentID: nil)
+        let second = try repository.createTask(title: "Second", parentID: first.id)
+        _ = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).start(taskID: second.id)
+        first.parentID = second.id
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+
+        #expect(store.hasActiveTimer(inTaskSubtree: first.id))
+        #expect(store.hasActiveTimer(inTaskSubtree: second.id))
+    }
+
     @Test
     func archiveSavesPendingDetailEditsFirst() throws {
         let context = try makeTestContext()

@@ -386,6 +386,8 @@ final class TaskForm {
         // Saves what was typed before a blank item holds saving back.
         onCommit()
         page.beginEditing(row: session.addChecklistItem(after: id).uuidString)
+        // The page says what is not saved only while no field is in use.
+        page.reload()
     }
 
     private func openSymbolPicker(for id: UUID) {

@@ -7,6 +7,7 @@ struct AppPresentation: Identifiable {
             draft: TaskEditorDraft,
             returnDestination: TimeTrackerStore.DesktopDestination
         )
+        case quantityEntryEditor(progress: TaskQuantityProgressSnapshot, entry: TaskQuantityEntrySnapshot?)
         case taskCategoryEditor(TaskCategoryEditorDraft)
         case taskCategoryOrdering
         case manualTime(ManualTimeDraft)

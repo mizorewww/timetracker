@@ -10,6 +10,10 @@ enum SheetFactory {
         // close their active search.
         let close = { router.dismiss(presentationID: presentation.id) }
         return switch presentation.content {
+        case let .taskEditor(draft, returnDestination):
+            sheet(TaskEditorViewController(context: context, draft: draft, returnDestination: returnDestination))
+        case let .quantityEntryEditor(progress, entry):
+            sheet(TaskQuantityEntryViewController(context: context, progress: progress, entry: entry))
         case let .taskCategoryEditor(draft):
             SheetNavigationController(
                 rootViewController: TaskCategoryEditorViewController(context: context, draft: draft)
@@ -119,12 +123,6 @@ private struct HostedSheetContent: View {
 
     var body: some View {
         switch presentation.content {
-        case let .taskEditor(draft, returnDestination):
-            TaskEditorSheet(
-                store: store,
-                initialDraft: draft,
-                returnDestination: returnDestination
-            )
         case .aiTaskPlanGenerator:
             AITaskPlanGeneratorSheet(
                 store: store,
@@ -142,9 +140,7 @@ private struct HostedSheetContent: View {
                     return result
                 }
             )
-        case .taskCategoryEditor, .taskCategoryOrdering, .startTaskPicker, .singleTaskPicker,
-             .singleTaskCategoryPicker, .manualTime, .segmentEditor, .quickStartEditor, .settings,
-             .llmConfiguration, .llmPrompt:
+        default:
             EmptyView() // Built in UIKit above.
         }
     }

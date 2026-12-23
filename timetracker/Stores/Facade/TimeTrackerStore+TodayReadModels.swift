@@ -108,18 +108,22 @@ extension TimeTrackerStore {
         }
 
         let segments = visibleSegments(overlapping: dayInterval, now: now)
-        let service = AnalyticsTimelineSnapshotService()
-        let timeline = service.snapshot(
-            seeds: service.presentationSeeds(
-                segments: segments,
-                tasks: tasks,
-                sessions: sessions,
-                taskParentPathByID: taskParentPathByID,
-                visibleInterval: dayInterval,
-                now: now
-            ),
-            visibleInterval: dayInterval
-        )
+        let timeline = AnalyticsTimelineSnapshot(entries: segments.compactMap { segment in
+            guard let interval = TrackedTimePolicy.interval(
+                startedAt: segment.startedAt, endedAt: segment.endedAt, now: now, clippedTo: dayInterval
+            ) else { return nil }
+            let task = task(for: segment.taskID)
+            return AnalyticsTimelineEntry(
+                id: segment.id,
+                taskID: segment.taskID,
+                title: displayTitle(for: segment),
+                path: displayPath(for: segment),
+                visual: TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex),
+                recordEnd: segment.endedAt,
+                interval: interval,
+                day: dayInterval
+            )
+        })
         let live = TodayLiveSnapshot(
             metrics: todayMetrics(now: now, calendar: calendar),
             timeline: timeline,

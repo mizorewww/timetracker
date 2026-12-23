@@ -231,10 +231,9 @@ final class HomeListController: ListViewController {
 
     private func timeline(_ live: TodayLiveSnapshot) -> ListSection {
         var rows = live.rows.compactMap { entry -> ListRow? in
-            guard case let .trackedSegment(segmentID) = entry.id, let segment = live.segmentByID[segmentID]
-            else { return nil }
+            guard let segment = live.segmentByID[entry.id] else { return nil }
             return .segmentRecord(
-                id: "record.\(entry.id.namespacedKey)",
+                id: "record.\(entry.id.uuidString)",
                 segment: segment,
                 entry: entry,
                 context: context,
@@ -250,9 +249,11 @@ final class HomeListController: ListViewController {
                 titleColor: .secondaryLabel
             )]
         } else {
-            rows.insert(ListRow(id: "timeline.chart", configuration: { _ in
+            rows.insert(ListRow(id: "timeline.chart", configuration: { [context] _ in
                 ViewConfiguration<TimelineChartView> { chart in
-                    chart.configure(live.timeline, verticalHeight: 340)
+                    chart.configure(live.timeline, verticalHeight: 340) {
+                        context.presentationRouter.presentEditSegment($0, using: context.store)
+                    }
                     chart.accessibilityIdentifier = "home.timeline.chart"
                 }
             }), at: 0)

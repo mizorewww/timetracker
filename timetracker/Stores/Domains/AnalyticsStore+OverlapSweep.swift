@@ -1,5 +1,4 @@
 import Foundation
-import HeapModule
 
 nonisolated struct OverlapSweepSegment: Sendable {
     let id: UUID
@@ -19,27 +18,17 @@ nonisolated enum OverlapWindowSweepEngine {
     static func overlapPoints(
         segments: [OverlapSweepSegment],
         participantsByTaskID: [UUID: OverlapAnalyticsParticipant],
-        expectedExcessSeconds: Int,
-        checksCancellation: Bool = false
+        expectedExcessSeconds: Int
     ) -> [OverlapAnalyticsPoint] {
-        let rawWindows = sweepOverlapWindows(
-            segments,
-            participantsByTaskID: participantsByTaskID,
-            checksCancellation: checksCancellation
-        )
-        if checksCancellation, Task.isCancelled {
-            return []
-        }
-        return materializeOverlapWindows(
-            rawWindows,
+        materializeOverlapWindows(
+            sweepOverlapWindows(segments, participantsByTaskID: participantsByTaskID),
             expectedExcessSeconds: expectedExcessSeconds
         )
     }
 
     static func sweepOverlapWindows(
         _ segments: [OverlapSweepSegment],
-        participantsByTaskID: [UUID: OverlapAnalyticsParticipant],
-        checksCancellation: Bool = false
+        participantsByTaskID: [UUID: OverlapAnalyticsParticipant]
     ) -> [RawOverlapWindow] {
         var events = segments.flatMap { segment in
             [
@@ -61,31 +50,21 @@ nonisolated enum OverlapWindowSweepEngine {
 
         var activeSegmentIDs = Set<UUID>()
         var activeSegmentCountByTaskID: [UUID: Int] = [:]
-        var participantHeap = Heap<OverlapAnalyticsParticipant>()
-        var residentParticipantIDs = Set<UUID>()
         var rawWindows: [RawOverlapWindow] = []
         var cursor = events.first?.date
         var index = events.startIndex
         var canMergeAcrossCursor = false
 
         while index < events.endIndex {
-            if checksCancellation, Task.isCancelled {
-                return []
-            }
             let date = events[index].date
             if let start = cursor, date > start, activeSegmentIDs.count > 1 {
-                let visibleParticipants = firstActiveParticipants(
-                    limit: 3,
-                    heap: &participantHeap,
-                    residentParticipantIDs: &residentParticipantIDs,
-                    activeSegmentCountByTaskID: activeSegmentCountByTaskID
-                )
+                let participants = activeSegmentCountByTaskID.keys.compactMap { participantsByTaskID[$0] }
                 let window = RawOverlapWindow(
                     start: start,
                     end: date,
                     concurrentSegmentCount: activeSegmentIDs.count,
                     participantCount: activeSegmentCountByTaskID.count,
-                    visibleParticipants: visibleParticipants
+                    visibleParticipants: Array(participants.sorted().prefix(3))
                 )
 
                 if canMergeAcrossCursor,
@@ -127,14 +106,7 @@ nonisolated enum OverlapWindowSweepEngine {
             while index < boundaryEnd {
                 let event = events[index]
                 if activeSegmentIDs.insert(event.segmentID).inserted {
-                    let wasInactive = activeSegmentCountByTaskID[event.taskID] == nil
                     activeSegmentCountByTaskID[event.taskID, default: 0] += 1
-                    if wasInactive,
-                       residentParticipantIDs.insert(event.taskID).inserted,
-                       let participant = participantsByTaskID[event.taskID]
-                    {
-                        participantHeap.insert(participant)
-                    }
                 }
                 index = events.index(after: index)
             }
@@ -222,31 +194,6 @@ nonisolated enum OverlapWindowSweepEngine {
             }
             allocationCursor += 1
         }
-    }
-
-    private static func firstActiveParticipants(
-        limit: Int,
-        heap: inout Heap<OverlapAnalyticsParticipant>,
-        residentParticipantIDs: inout Set<UUID>,
-        activeSegmentCountByTaskID: [UUID: Int]
-    ) -> [OverlapAnalyticsParticipant] {
-        var participants: [OverlapAnalyticsParticipant] = []
-
-        while participants.count < limit {
-            while let candidate = heap.min,
-                  activeSegmentCountByTaskID[candidate.id] == nil
-            {
-                _ = heap.popMin()
-                residentParticipantIDs.remove(candidate.id)
-            }
-            guard let participant = heap.popMin() else { break }
-            participants.append(participant)
-        }
-
-        for participant in participants {
-            heap.insert(participant)
-        }
-        return participants
     }
 
     private static func overlapEventPrecedes(_ lhs: OverlapSweepEvent, _ rhs: OverlapSweepEvent) -> Bool {

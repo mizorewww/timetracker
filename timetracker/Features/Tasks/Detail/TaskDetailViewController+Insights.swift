@@ -275,23 +275,20 @@ extension TaskDetailViewController {
     private func recordRow(_ record: TaskRecentRecordPoint) -> ListRow {
         let seconds = record.displayDurationSeconds(now: clock.now)
         let end = record.endedAt.map { TimeDisplayFormatter.hourMinute($0) } ?? AppStrings.localized("common.now")
-        var isEditable = false
-        if case .trackedSegment = record.id { isEditable = true }
-        return .detail(
-            id: "history.\(record.id.namespacedKey)",
+        let row = ListRow.detail(
+            id: "history.\(record.id.uuidString)",
             DetailRow(
                 title: "\(TimeDisplayFormatter.monthDayHourMinute(record.startedAt)) - \(end)",
                 lines: record.taskID == taskID ? [] : [.caption(record.path)],
-                value: DurationFormatter.compact(seconds),
+                value: DurationFormatter.chart(seconds),
                 amount: seconds
             ),
-            showsDisclosure: isEditable,
-            identifier: "task.detail.history.\(record.id.namespacedKey)",
-            hint: isEditable ? AppStrings.localized("timeline.editSegment") : nil,
-            onSelect: isEditable ? { [context] in
-                context.presentationRouter.presentEditSegment(record.id, using: context.store)
-            } : nil
-        )
+            identifier: "task.detail.history.\(record.id.uuidString)",
+            hint: AppStrings.localized("timeline.editSegment")
+        ) { [context] in
+            context.presentationRouter.presentEditSegment(record.id, using: context.store)
+        }
+        return row.recordMenu(for: record.id, taskID: record.taskID, context: context, presenter: self)
     }
 }
 

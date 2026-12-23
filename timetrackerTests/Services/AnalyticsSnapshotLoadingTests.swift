@@ -190,4 +190,34 @@ struct AnalyticsSnapshotLoadingTests {
             for: .today, evaluation: evaluation, calendar: fixture.calendar
         ) != nil)
     }
+
+    /// A timer that ran past midnight ends there on the day it began.
+    @Test
+    func onlyTheCurrentDayShowsARecordRunningUntilNow() async throws {
+        let fixture = try makeFixture()
+        let day = try #require(fixture.calendar.dateInterval(of: .day, for: fixture.referenceDate))
+        let start = day.end.addingTimeInterval(-3600)
+        let context = try #require(fixture.reading.modelContext)
+        _ = try SwiftDataTimeTrackingRepository(context: context, deviceID: "seed", nowProvider: { start })
+            .startTask(taskID: fixture.reading.id, source: .timer)
+        try fixture.store.refresh()
+        let now = day.end.addingTimeInterval(1800)
+
+        func entry(on date: Date) async throws -> AnalyticsTimelineEntry? {
+            let evaluation = AnalyticsRange.today.evaluation(
+                referenceDate: date, liveNow: now, calendar: fixture.calendar
+            )
+            let snapshot = try #require(await fixture.store.loadAnalyticsSnapshot(
+                for: .today, evaluation: evaluation, calendar: fixture.calendar
+            ))
+            return snapshot.timeline.entries.first { [$0.startedAt, $0.endedAt].contains(day.end) }
+        }
+
+        let before = try #require(await entry(on: start))
+        #expect(before.isRunning == false)
+        #expect(before.durationSeconds == 3600)
+        let after = try #require(await entry(on: now))
+        #expect(after.isRunning)
+        #expect(after.durationSeconds == 1800)
+    }
 }

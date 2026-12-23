@@ -16,28 +16,23 @@ extension ListRow {
         let task = store.task(for: segment.taskID)
         let taskID = segment.taskID
         let hasPage = store.isTaskDetailRouteValid(taskID)
-        let visual = TaskVisualPresentation(
-            iconName: entry?.iconName ?? task?.iconName,
-            colorHex: entry?.colorHex ?? task?.colorHex
-        )
+        let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
         let source: (title: String, tint: UIColor) = switch segment.source {
         case .pomodoro: (AppStrings.pomodoro, Theme.focus)
         case .manual: (AppStrings.localized("source.manual"), .systemOrange)
         default: (AppStrings.localized("source.timer"), .secondaryLabel)
         }
         let record = SegmentRecordView.Record(
-            id: entry?.id ?? .trackedSegment(segment.id),
+            id: segment.id,
             visual: visual,
-            title: entry?.title ?? store.displayTitle(for: segment),
+            title: store.displayTitle(for: segment),
             source: source.title,
             sourceTint: source.tint,
             startedAt: entry?.startedAt ?? segment.startedAt,
-            endedAt: entry.map { $0.usesCurrentEndLabel ? nil : $0.endedAt } ?? segment.endedAt
+            endedAt: entry.map { $0.isRunning ? nil : $0.endedAt } ?? segment.endedAt
         )
-        let actions = segmentActions(segment, context: context, presenter: presenter)
-
         // Left alone while nothing it shows changes, so an open menu stays open.
-        var row = ListRow(
+        let row = ListRow(
             id: id,
             content: [record, record.timeRange, taskID, hasPage] as [AnyHashable],
             configuration: { _ in
@@ -46,17 +41,31 @@ extension ListRow {
                     view.accessibilityIdentifier = "timeline.record.\(visual.symbolName).\(segment.id.uuidString)"
                 }
             },
-            identifier: "home.timeline.entry.\(record.id.namespacedKey)",
+            identifier: "home.timeline.entry.\(record.id.uuidString)",
             onSelect: hasPage ? { openTask(taskID) } : nil
         )
+        return row.recordMenu(for: record.id, taskID: taskID, context: context, presenter: presenter)
+    }
+
+    /// What every ledger record offers, from an ellipsis and a context menu:
+    /// edit, repeat or delete.
+    func recordMenu(
+        for segmentID: UUID,
+        taskID: UUID,
+        context: SceneContext,
+        presenter: UIViewController
+    ) -> ListRow {
+        let actions = Self.recordActions(segmentID, taskID: taskID, context: context, presenter: presenter)
         let more = UIButton(configuration: .plain())
         more.configuration?.image = UIImage(systemName: "ellipsis")
         more.configuration?.baseForegroundColor = .secondaryLabel
         more.showsMenuAsPrimaryAction = true
         more.menu = RowAction.menu(actions)
         more.accessibilityLabel = AppStrings.localized("common.more")
-        more.accessibilityIdentifier = "timeline.more.\(segment.source.rawValue).\(segment.id.uuidString)"
+        more.toolTip = more.accessibilityLabel
+        more.accessibilityIdentifier = "timeline.more.\(segmentID.uuidString)"
         more.frame = CGRect(x: 0, y: 0, width: Theme.minimumTarget, height: Theme.minimumTarget)
+        var row = self
         row.accessories = [.customView(configuration: .init(
             customView: more, placement: .trailing(), reservedLayoutWidth: .custom(28)
         ))]
@@ -64,18 +73,16 @@ extension ListRow {
         return row
     }
 
-    private static func segmentActions(
-        _ segment: TimeSegment,
+    private static func recordActions(
+        _ segmentID: UUID,
+        taskID: UUID,
         context: SceneContext,
         presenter: UIViewController
     ) -> [RowAction] {
         let store = context.store
-        let taskID = segment.taskID
-        let segmentID = segment.id
-        let entryID = TimelineEntryID.trackedSegment(segmentID)
         return [
             RowAction(title: AppStrings.localized("timeline.editSegment"), symbol: "pencil") {
-                context.presentationRouter.presentEditSegment(entryID, using: store)
+                context.presentationRouter.presentEditSegment(segmentID, using: store)
             },
             RowAction(title: AppStrings.localized("timeline.addSimilarTime"), symbol: "calendar.badge.plus") {
                 context.presentationRouter.presentManualTime(taskID: taskID, using: store)
@@ -85,7 +92,7 @@ extension ListRow {
                 symbol: "trash",
                 isDestructive: true
             ) { [weak presenter] in
-                guard let baseline = store.segmentEditorDraft(for: entryID)?.baseline else {
+                guard let baseline = store.segmentEditorDraft(for: segmentID)?.baseline else {
                     context.feedbackRouter.present(SegmentMutationError.inconsistentSession)
                     return
                 }
@@ -107,7 +114,7 @@ extension ListRow {
 /// Time range and running duration above the task and how it was recorded.
 final class SegmentRecordView: UIStackView {
     struct Record: Hashable {
-        let id: TimelineEntryID
+        let id: UUID
         let visual: TaskVisualPresentation
         let title: String
         let source: String
@@ -164,7 +171,7 @@ final class SegmentRecordView: UIStackView {
     }
 
     func configure(_ record: Record) {
-        let prefix = "home.timeline.entry.\(record.id.namespacedKey)"
+        let prefix = "home.timeline.entry.\(record.id.uuidString)"
         icon.configure(record.visual)
         rangeLabel.text = record.timeRange
         rangeLabel.accessibilityIdentifier = "\(prefix).timeRange"

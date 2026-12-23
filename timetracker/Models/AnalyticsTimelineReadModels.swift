@@ -1,104 +1,73 @@
 import Foundation
 
-nonisolated enum TimelineEntrySubject: Equatable, Sendable {
-    case task(UUID)
-
-    var taskID: UUID? {
-        guard case let .task(id) = self else { return nil }
-        return id
-    }
-}
-
-nonisolated struct TimelinePresentationSeed: Identifiable, Equatable, Sendable {
-    let id: TimelineEntryID
-    let subject: TimelineEntrySubject
-    let title: String
-    let path: String
-    let iconName: String
-    let colorHex: String
-    /// Whether the presentation should label the bounded end as "Now".
-    let usesCurrentEndLabel: Bool
-    /// Visual placement envelope.
-    let interval: DateInterval
-    /// Counted intervals, kept separate so clipping does not inflate duration.
-    let durationIntervals: [DateInterval]
-
-    init(
-        id: TimelineEntryID,
-        subject: TimelineEntrySubject,
-        title: String,
-        path: String,
-        iconName: String,
-        colorHex: String,
-        usesCurrentEndLabel: Bool = false,
-        interval: DateInterval,
-        durationIntervals: [DateInterval]? = nil
-    ) {
-        self.id = id
-        self.subject = subject
-        self.title = title
-        self.path = path
-        self.iconName = iconName
-        self.colorHex = colorHex
-        self.usesCurrentEndLabel = usesCurrentEndLabel
-        self.interval = interval
-        self.durationIntervals = durationIntervals ?? [interval]
-    }
-}
-
+/// The records of one day in order.
 nonisolated struct AnalyticsTimelineSnapshot: Equatable, Sendable {
     let entries: [AnalyticsTimelineEntry]
-    let displayInterval: DateInterval?
-    let axisCompression: TimelineAxisCompression?
+    let compression: TimelineAxisCompression
 
-    static let empty = AnalyticsTimelineSnapshot(
-        entries: [],
-        displayInterval: nil,
-        axisCompression: nil
-    )
+    static let empty = AnalyticsTimelineSnapshot(entries: [])
+
+    init(entries: [AnalyticsTimelineEntry]) {
+        self.entries = entries.sorted {
+            ($0.startedAt, $0.endedAt, $0.id.uuidString) < ($1.startedAt, $1.endedAt, $1.id.uuidString)
+        }
+        let start = entries.map(\.startedAt).min() ?? .distantPast
+        let end = entries.map(\.endedAt).max() ?? start.addingTimeInterval(1)
+        compression = TimelineAxisCompression(
+            displayInterval: DateInterval(start: start, end: end), busyIntervals: entries.map(\.interval)
+        )
+    }
+
+    var displayInterval: DateInterval {
+        compression.displayInterval
+    }
 }
 
 nonisolated struct AnalyticsTimelineEntry: Identifiable, Equatable, Sendable {
-    let id: TimelineEntryID
-    let subject: TimelineEntrySubject
+    /// The record's ID.
+    let id: UUID
+    let taskID: UUID
     let title: String
     let path: String
-    let iconName: String
-    let colorHex: String
-    let usesCurrentEndLabel: Bool
-    let startedAt: Date
-    let endedAt: Date
+    let visual: TaskVisualPresentation
+    /// The record still runs, so its end is now. On an earlier day it is midnight.
+    let isRunning: Bool
+    /// The part of the record inside the day.
     let interval: DateInterval
-    /// Counted duration after visible-range clipping, not necessarily envelope time.
-    let durationSeconds: Int
-
-    var taskID: UUID? {
-        subject.taskID
-    }
 
     init(
-        id: TimelineEntryID,
-        subject: TimelineEntrySubject,
+        id: UUID,
+        taskID: UUID,
         title: String,
         path: String,
-        iconName: String,
-        colorHex: String,
-        usesCurrentEndLabel: Bool = false,
-        startedAt: Date,
-        endedAt: Date,
+        visual: TaskVisualPresentation,
+        recordEnd: Date?,
         interval: DateInterval,
-        durationSeconds: Int
+        day: DateInterval
     ) {
         self.id = id
-        self.subject = subject
+        self.taskID = taskID
         self.title = title
         self.path = path
-        self.iconName = iconName
-        self.colorHex = colorHex
-        self.usesCurrentEndLabel = usesCurrentEndLabel
-        self.startedAt = startedAt
-        self.endedAt = endedAt
+        self.visual = visual
+        isRunning = interval.end < day.end && (recordEnd ?? .distantFuture) > interval.end
         self.interval = interval
-        self.durationSeconds = durationSeconds
+    }
+
+    var startedAt: Date {
+        interval.start
+    }
+
+    var endedAt: Date {
+        interval.end
+    }
+
+    var durationSeconds: Int {
+        Int(interval.duration)
+    }
+
+    var timeRange: String {
+        let end = isRunning ? AppStrings.localized("common.now") : TimeDisplayFormatter.hourMinute(endedAt)
+        return "\(TimeDisplayFormatter.hourMinute(startedAt)) - \(end)"
     }
 }

@@ -33,7 +33,7 @@ nonisolated struct TimelineChartLaneLayout: Equatable, Sendable {
 }
 
 nonisolated struct TimelineChartBarPlacement: Identifiable, Equatable, Sendable {
-    let id: TimelineEntryID
+    let id: UUID
     let lane: Int
     let axisOrigin: CGFloat
     let axisExtent: CGFloat
@@ -41,7 +41,7 @@ nonisolated struct TimelineChartBarPlacement: Identifiable, Equatable, Sendable 
 
 nonisolated struct TimelineChartBarLayout: Equatable, Sendable {
     let axisLength: CGFloat
-    let placementByID: [TimelineEntryID: TimelineChartBarPlacement]
+    let placementByID: [UUID: TimelineChartBarPlacement]
     let laneCount: Int
 }
 
@@ -79,9 +79,7 @@ nonisolated enum TimelineChartLayout {
     static let horizontalGapLabelRowSpacing: CGFloat = 4
     static let verticalAxisLabelWidth: CGFloat = 96
     static let verticalGapLabelHorizontalInset: CGFloat = 6
-    static let verticalTrailingInset: CGFloat = 12
-    static let verticalPreferredLaneExtent: CGFloat = 38
-    static let verticalPreferredLaneSpacing: CGFloat = 8
+    static let verticalPreferredLaneSpacing: CGFloat = 6
     static let verticalGapLabelHeight: CGFloat = 32
     static let verticalGapLabelMinimumSpacing: CGFloat = 4
     static let verticalGapLabelBoundaryInset: CGFloat = 18
@@ -93,8 +91,8 @@ nonisolated enum TimelineChartLayout {
         max(0, totalExtent - minimumBarFootprint)
     }
 
-    /// Lanes across the plot for `laneCount` overlapping marks, centered in
-    /// `crossExtent` (plot height for a horizontal axis, width for vertical).
+    /// Lanes across the plot for `laneCount` overlapping marks: centered in the
+    /// height of a horizontal chart, sharing the whole width of a vertical one.
     static func lanes(
         axis: TimelineChartAxis,
         crossExtent: CGFloat,
@@ -110,12 +108,32 @@ nonisolated enum TimelineChartLayout {
             )
         case .vertical:
             centeredLanes(
-                plotExtent: crossExtent - verticalTrailingInset,
+                plotExtent: crossExtent,
                 laneCount: laneCount,
-                preferredLaneExtent: verticalPreferredLaneExtent,
+                preferredLaneExtent: crossExtent,
                 preferredSpacing: verticalPreferredLaneSpacing
             )
         }
+    }
+
+    /// How many lanes each mark shares the width with: only marks that overlap,
+    /// directly or through others, need lanes of their own.
+    static func sharedLaneCounts(_ marks: some Collection<TimelineChartBarPlacement>) -> [UUID: Int] {
+        var counts: [UUID: Int] = [:]
+        var group: [TimelineChartBarPlacement] = []
+        var groupEnd = -CGFloat.infinity
+        func closeGroup() {
+            let laneCount = (group.map(\.lane).max() ?? 0) + 1
+            for mark in group { counts[mark.id] = laneCount }
+            group = []
+        }
+        for mark in marks.sorted(using: KeyPathComparator(\.axisOrigin)) {
+            if mark.axisOrigin >= groupEnd { closeGroup() }
+            group.append(mark)
+            groupEnd = max(groupEnd, mark.axisOrigin + mark.axisExtent)
+        }
+        closeGroup()
+        return counts
     }
 
     static func verticalMinimumContentWidth(
@@ -123,7 +141,7 @@ nonisolated enum TimelineChartLayout {
         axisLabelWidth: CGFloat
     ) -> CGFloat {
         let count = max(1, laneCount)
-        return axisLabelWidth + verticalTrailingInset +
+        return axisLabelWidth +
             CGFloat(count) * minimumBarFootprint +
             CGFloat(count - 1) * verticalPreferredLaneSpacing
     }
@@ -183,54 +201,33 @@ nonisolated enum TimelineChartLayout {
             )
         }
 
-        var projectedByID: [TimelineEntryID: (origin: CGFloat, extent: CGFloat)] = [:]
-        var intervals: [TimelineLaneInterval] = []
-        projectedByID.reserveCapacity(entries.count)
-        intervals.reserveCapacity(entries.count)
-
-        for entry in entries where projectedByID[entry.id] == nil {
+        let projected = entries.map { entry in
             let origin = position(of: entry.interval.start, compression: compression, axisLength: axisLength)
             let naturalEnd = max(
                 origin,
                 position(of: entry.interval.end, compression: compression, axisLength: axisLength)
             )
-            let extent = min(
-                max(0, totalExtent - origin),
-                max(markExtent, naturalEnd - origin)
-            )
-            projectedByID[entry.id] = (origin, extent)
-            intervals.append(
-                TimelineLaneInterval(
-                    id: entry.id,
-                    start: Double(origin),
-                    end: Double(origin + extent)
-                )
-            )
+            let extent = min(max(0, totalExtent - origin), max(markExtent, naturalEnd - origin))
+            return (id: entry.id, origin: origin, extent: extent)
         }
+        .sorted { ($0.origin, $0.extent, $0.id.uuidString) < ($1.origin, $1.extent, $1.id.uuidString) }
 
-        let assignments = TimelineLaneAllocator.assignments(
-            for: intervals,
-            minimumGap: Double(minimumBarSpacing),
-            allowsReuseAtMinimumGap: true
-        )
-        var placementByID: [TimelineEntryID: TimelineChartBarPlacement] = [:]
-        placementByID.reserveCapacity(assignments.count)
-        var laneCount = 0
-        for assignment in assignments {
-            guard let projected = projectedByID[assignment.id] else { continue }
-            placementByID[assignment.id] = TimelineChartBarPlacement(
-                id: assignment.id,
-                lane: assignment.lane,
-                axisOrigin: projected.origin,
-                axisExtent: projected.extent
+        // Each mark takes the first lane that is free again.
+        var placementByID: [UUID: TimelineChartBarPlacement] = [:]
+        var laneEnds: [CGFloat] = []
+        for mark in projected where placementByID[mark.id] == nil {
+            let lane = laneEnds.firstIndex { mark.origin - $0 >= minimumBarSpacing } ?? laneEnds.count
+            let end = mark.origin + mark.extent
+            if lane == laneEnds.count { laneEnds.append(end) } else { laneEnds[lane] = end }
+            placementByID[mark.id] = TimelineChartBarPlacement(
+                id: mark.id, lane: lane, axisOrigin: mark.origin, axisExtent: mark.extent
             )
-            laneCount = max(laneCount, assignment.lane + 1)
         }
 
         return TimelineChartBarLayout(
             axisLength: axisLength,
             placementByID: placementByID,
-            laneCount: laneCount
+            laneCount: laneEnds.count
         )
     }
 

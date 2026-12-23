@@ -163,11 +163,8 @@ extension AppPresentationRouter {
     }
 
     @discardableResult
-    func presentEditSegment(_ entryID: TimelineEntryID, using store: TimeTrackerStore) -> Bool {
-        guard case .trackedSegment = entryID else {
-            return false
-        }
-        guard let draft = store.segmentEditorDraft(for: entryID) else {
+    func presentEditSegment(_ segmentID: UUID, using store: TimeTrackerStore) -> Bool {
+        guard let draft = store.segmentEditorDraft(for: segmentID) else {
             feedbackRouter.present(SegmentMutationError.staleDraft)
             return false
         }

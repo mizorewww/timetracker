@@ -67,7 +67,7 @@ struct TodayTimelineSnapshotTests {
 
         let after = store.todaySnapshot(now: now).live.timeline
         #expect(after.entries.first?.title == "Renamed owner")
-        #expect(after.entries.first?.colorHex == "7C3AED")
+        #expect(after.entries.first?.visual.colorHex == "7C3AED")
     }
 
     @Test
@@ -82,10 +82,10 @@ struct TodayTimelineSnapshotTests {
         let second = store.todaySnapshot(now: later).live.timeline
 
         let firstEntry = try #require(
-            first.entries.first { $0.taskID == task.id && $0.usesCurrentEndLabel }
+            first.entries.first { $0.taskID == task.id && $0.isRunning }
         )
         let secondEntry = try #require(
-            second.entries.first { $0.taskID == task.id && $0.usesCurrentEndLabel }
+            second.entries.first { $0.taskID == task.id && $0.isRunning }
         )
         // Not its duration, which starts over at midnight.
         #expect(secondEntry.endedAt > firstEntry.endedAt)
@@ -135,7 +135,7 @@ struct TodayTimelineSnapshotTests {
         #expect(after.content.activeSegments.map(\.taskID) == [task.id])
         #expect(after.live.timeline.entries.count == 2)
         #expect(after.live.isLive)
-        #expect(after.live.rows.first?.usesCurrentEndLabel == true)
+        #expect(after.live.rows.first?.isRunning == true)
         #expect(after.live.metrics.grossSeconds >= before.live.metrics.grossSeconds)
     }
 }

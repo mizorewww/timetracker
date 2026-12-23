@@ -102,22 +102,6 @@ nonisolated extension AnalyticsStore {
             interval: period,
             evaluatedAt: cutoff
         )
-        let todayVisualSnapshot: AnalyticsVisualSnapshot? = if range == .today {
-            AnalyticsVisualSnapshotService().snapshot(
-                AnalyticsVisualSnapshotInput(
-                    range: range,
-                    period: period,
-                    evaluatedAt: cutoff,
-                    calendar: calendar,
-                    segments: allSegments,
-                    tasks: tasks,
-                    sessions: sessions,
-                    taskParentPathByID: taskParentPathByID
-                )
-            )
-        } else {
-            nil
-        }
         return AnalyticsSnapshot(
             range: range,
             overview: overview,
@@ -132,13 +116,23 @@ nonisolated extension AnalyticsStore {
                 taskBreakdown: taskBreakdown
             ),
             daily: daily,
-            todayActivity: todayVisualSnapshot?.todayActivity ?? [],
-            timeline: todayVisualSnapshot?.timeline ?? .empty,
+            todayActivity: range == .today
+                ? hourlyActivity(items: boundedRangeSegments, tasks: tasks, sessions: sessions, calendar: calendar)
+                : [],
+            timeline: range == .today
+                ? timeline(
+                    items: boundedRangeSegments,
+                    tasks: tasks,
+                    sessions: sessions,
+                    taskParentPathByID: taskParentPathByID,
+                    day: period
+                )
+                : .empty,
             completedFocusRoundSegmentIDs: focusRoundSegmentIDs,
             taskBreakdown: taskBreakdown,
             rootBreakdown: rootBreakdown,
             categoryBreakdown: categoryBreakdown,
-            overlaps: todayVisualSnapshot?.overlaps ?? overlapSegments(
+            overlaps: overlapSegments(
                 items: boundedRangeSegments,
                 tasks: tasks,
                 sessions: sessions

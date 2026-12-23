@@ -222,36 +222,34 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 .empty(id: "timeline.empty", key: "analytics.timeline.empty", symbol: "timeline.selection"),
             ])
         }
-        let chart = ListRow(id: "timeline.chart", content: request, configuration: { _ in
-            ViewConfiguration<TimelineChartView> { $0.configure(timeline, verticalHeight: 520) }
-        })
         let context = context
+        let chart = ListRow(id: "timeline.chart", content: request, configuration: { _ in
+            ViewConfiguration<TimelineChartView> {
+                $0.configure(timeline, verticalHeight: 520) {
+                    context.presentationRouter.presentEditSegment($0, using: context.store)
+                }
+            }
+        })
         let entries = timeline.entries.map { entry in
-            let start = TimeDisplayFormatter.hourMinute(entry.startedAt)
-            let end = TimeDisplayFormatter.hourMinute(entry.endedAt)
-            return ListRow.detail(
-                id: entry.id.namespacedKey,
+            ListRow.detail(
+                id: entry.id.uuidString,
                 DetailRow(
                     icon: .init(
-                        symbol: entry.iconName, tint: UIColor(hex: entry.colorHex) ?? .systemBlue, style: .soft
+                        symbol: entry.visual.symbolName,
+                        tint: UIColor(hex: entry.visual.colorHex) ?? .systemBlue,
+                        style: .soft
                     ),
                     title: entry.title,
                     lines: [.caption(entry.path)],
-                    value: DurationFormatter.compact(entry.durationSeconds),
-                    valueCaption: "\(start)-\(end)"
+                    value: DurationFormatter.chart(entry.durationSeconds),
+                    valueCaption: entry.timeRange
                 ),
-                accessory: .customView(configuration: .init(
-                    customView: UIImageView(image: UIImage(
-                        systemName: "pencil", withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote)
-                    )),
-                    placement: .trailing(),
-                    tintColor: .secondaryLabel
-                )),
-                identifier: "analytics.timeline.entry.\(entry.id.namespacedKey)",
-                hint: AppStrings.localized("timeline.editSegment")
+                identifier: "analytics.timeline.entry.\(entry.id.uuidString)",
+                hint: AppStrings.localized("tasks.openDetail")
             ) {
-                context.presentationRouter.presentEditSegment(entry.id, using: context.store)
+                context.store.openTaskDetail(entry.taskID)
             }
+            .recordMenu(for: entry.id, taskID: entry.taskID, context: context, presenter: self)
         }
         return section("timeline", identifier: "analytics.timeline.section", rows: [chart] + entries)
     }

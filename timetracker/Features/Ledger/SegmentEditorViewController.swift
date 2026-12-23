@@ -156,7 +156,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         let feedbackRouter = context.feedbackRouter
         feedbackRouter.perform(title: AppStrings.localized("segment.editor.reload.error.title")) {
             try context.store.refreshSegmentEditorReadModels()
-            guard let latest = context.store.segmentEditorDraft(for: .trackedSegment(draft.segmentID)) else {
+            guard let latest = context.store.segmentEditorDraft(for: draft.segmentID) else {
                 dismiss(animated: true) {
                     feedbackRouter.present(
                         title: AppStrings.localized("segment.editor.deleted.title"),

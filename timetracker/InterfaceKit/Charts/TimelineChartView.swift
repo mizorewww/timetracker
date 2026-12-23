@@ -8,7 +8,7 @@ final class TimelineChartView: WidthSizedView {
 
     private let scrollView = UIScrollView()
     private let canvas = TimelineCanvasView()
-    private var content = Content(.empty)
+    private var content = AnalyticsTimelineSnapshot.empty
     private var verticalHeight: CGFloat = 360
     /// Projecting hundreds of entries is costly, and self-sizing asks for the
     /// same width several times.
@@ -24,11 +24,17 @@ final class TimelineChartView: WidthSizedView {
         addSubview(scrollView)
     }
 
-    /// `verticalHeight` is the least height of the narrow form.
-    func configure(_ timeline: AnalyticsTimelineSnapshot, verticalHeight: CGFloat = 360) {
-        guard timeline != content.timeline || verticalHeight != self.verticalHeight else { return }
+    /// `verticalHeight` is the least height of the narrow form. `onSelect` gets
+    /// the record whose bar was tapped.
+    func configure(
+        _ timeline: AnalyticsTimelineSnapshot,
+        verticalHeight: CGFloat,
+        onSelect: @escaping (UUID) -> Void
+    ) {
+        canvas.onSelect = onSelect
+        guard timeline != content || verticalHeight != self.verticalHeight else { return }
         Motion.animate(self) {
-            self.content = Content(timeline)
+            self.content = timeline
             self.verticalHeight = verticalHeight
             self.sizeDidChange()
         }
@@ -60,23 +66,6 @@ final class TimelineChartView: WidthSizedView {
         cached = (width, geometry)
         return geometry
     }
-
-    /// What a snapshot draws, independent of size.
-    struct Content {
-        let timeline: AnalyticsTimelineSnapshot
-        let entries: [AnalyticsTimelineEntry]
-        let displayInterval: DateInterval
-        let compression: TimelineAxisCompression
-
-        init(_ timeline: AnalyticsTimelineSnapshot) {
-            self.timeline = timeline
-            var seen = Set<TimelineEntryID>()
-            entries = timeline.entries.filter { seen.insert($0.id).inserted }
-            displayInterval = timeline.displayInterval ?? DateInterval(start: .distantPast, duration: 1)
-            compression = timeline.axisCompression
-                ?? TimelineAxisCompression(displayInterval: displayInterval, busyIntervals: [])
-        }
-    }
 }
 
 /// Every mark of the chart in canvas coordinates.
@@ -84,7 +73,6 @@ private struct TimelineChartGeometry {
     struct Bar {
         let entry: AnalyticsTimelineEntry
         let frame: CGRect
-        let iconFrame: CGRect
     }
 
     struct GapLabel {
@@ -109,7 +97,7 @@ private struct TimelineChartGeometry {
 
     private static let gapLabelPadding = CGSize(width: 6, height: 3)
 
-    static func horizontal(_ content: TimelineChartView.Content, width: CGFloat) -> Self {
+    static func horizontal(_ content: AnalyticsTimelineSnapshot, width: CGFloat) -> Self {
         let layout = TimelineChartLayout.self
         let bars = layout.bars(entries: content.entries, compression: content.compression, totalExtent: width)
         let gapTexts = gapTexts(content)
@@ -143,7 +131,7 @@ private struct TimelineChartGeometry {
                 x: bar.axisOrigin, y: lanes.offset(for: bar.lane),
                 width: bar.axisExtent, height: lanes.laneExtent
             )
-            return Bar(entry: entry, frame: frame, iconFrame: icon(centeredAt: CGPoint(x: frame.midX, y: frame.midY)))
+            return Bar(entry: entry, frame: frame)
         }
         for tick in ticks {
             let position = bars.axisLength * content.compression.ratio(for: tick.date)
@@ -173,7 +161,7 @@ private struct TimelineChartGeometry {
         return geometry
     }
 
-    static func vertical(_ content: TimelineChartView.Content, width: CGFloat, minimumHeight: CGFloat) -> Self {
+    static func vertical(_ content: AnalyticsTimelineSnapshot, width: CGFloat, minimumHeight: CGFloat) -> Self {
         let layout = TimelineChartLayout.self
         let gaps = content.compression.omittedGaps
         let height = layout.verticalTimelineHeight(minimumHeight: minimumHeight, gapLabelCount: gaps.count)
@@ -203,16 +191,15 @@ private struct TimelineChartGeometry {
             height: height
         ))
         let plotWidth = geometry.size.width - gutter
-        let lanes = layout.lanes(axis: .vertical, crossExtent: plotWidth, laneCount: bars.laneCount)
+        let laneCounts = layout.sharedLaneCounts(bars.placementByID.values)
         geometry.bars = content.entries.compactMap { entry in
-            guard let bar = bars.placementByID[entry.id] else { return nil }
+            guard let bar = bars.placementByID[entry.id], let laneCount = laneCounts[entry.id] else { return nil }
+            let lanes = layout.lanes(axis: .vertical, crossExtent: plotWidth, laneCount: laneCount)
             let frame = CGRect(
                 x: gutter + lanes.offset(for: bar.lane), y: bar.axisOrigin,
                 width: lanes.laneExtent, height: bar.axisExtent
             )
-            return Bar(entry: entry, frame: frame, iconFrame: icon(centeredAt: CGPoint(
-                x: frame.midX, y: frame.minY + layout.minimumBarFootprint / 2
-            )))
+            return Bar(entry: entry, frame: frame)
         }
         for tick in ticks {
             let position = bars.axisLength * content.compression.ratio(for: tick.date)
@@ -255,18 +242,13 @@ private struct TimelineChartGeometry {
 
     private static func gapPosition(
         _ gap: TimelineOmittedGap,
-        _ content: TimelineChartView.Content,
+        _ content: AnalyticsTimelineSnapshot,
         axisLength: CGFloat
     ) -> CGFloat {
         axisLength * content.compression.ratio(forCompressedOffset: gap.compressedMidpointOffset)
     }
 
-    private static func icon(centeredAt center: CGPoint) -> CGRect {
-        let extent = TimelineChartLayout.barIconExtent
-        return CGRect(x: center.x - extent / 2, y: center.y - extent / 2, width: extent, height: extent)
-    }
-
-    private static func gapTexts(_ content: TimelineChartView.Content) -> [String: ChartText] {
+    private static func gapTexts(_ content: AnalyticsTimelineSnapshot) -> [String: ChartText] {
         let font = Theme.font(.caption2, weight: .medium)
         let format = AppStrings.localized("analytics.timeline.gap.omitted")
         return Dictionary(uniqueKeysWithValues: content.compression.omittedGaps.map { gap in
@@ -286,19 +268,23 @@ private struct TimelineChartGeometry {
 
 /// Draws the axis and labels; the bars are views above them so they can move.
 private final class TimelineCanvasView: UIView {
+    var onSelect: ((UUID) -> Void)?
     var geometry: TimelineChartGeometry? {
         didSet {
             setNeedsLayout()
-            setNeedsDisplay()
+            // Another size redraws anyway.
+            if geometry?.size == oldValue?.size { axis.redraw() }
         }
     }
 
-    private lazy var bars = ChartMarks<TimelineEntryID, TimelineBarView>(in: self)
+    private let axis = ChartAxisView()
+
+    private lazy var bars = ChartMarks<UUID, TimelineBarView>(in: self)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        isOpaque = false
-        contentMode = .redraw
+        axis.drawing = { [weak self] in self?.drawAxis(in: $0) }
+        addSubview(axis)
     }
 
     @available(*, unavailable)
@@ -308,10 +294,12 @@ private final class TimelineCanvasView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        axis.frame = bounds
         guard let geometry else { return }
         let places = Dictionary(uniqueKeysWithValues: geometry.bars.map { ($0.entry.id, $0) })
-        bars.update(geometry.bars.map(\.entry.id)) { id, view in
+        bars.update(geometry.bars.map(\.entry.id)) { [weak self] id, view in
             guard let bar = places[id] else { return }
+            view.onTap = { self?.onSelect?(id) }
             view.show(bar)
             view.alpha = 1
         } collapse: { view in
@@ -324,8 +312,8 @@ private final class TimelineCanvasView: UIView {
         }
     }
 
-    override func draw(_: CGRect) {
-        guard let geometry, let context = UIGraphicsGetCurrentContext() else { return }
+    private func drawAxis(in context: CGContext) {
+        guard let geometry else { return }
         context.setLineWidth(1)
         context.setStrokeColor(UIColor.secondaryLabel.withAlphaComponent(0.16).cgColor)
         geometry.gridLines.forEach { context.strokeLineSegments(between: [$0.0, $0.1]) }
@@ -342,20 +330,38 @@ private final class TimelineCanvasView: UIView {
     }
 }
 
+/// Icon and title at the start of the bar, or only the icon where the title
+/// has no room.
 private final class TimelineBarView: UIView {
     private let icon = UIImageView()
+    private let title = UILabel()
     private let toolTip = UIToolTipInteraction()
     private var entry: AnalyticsTimelineEntry?
+    var onTap: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         layer.cornerRadius = 6
         icon.contentMode = .scaleAspectFit
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: TimelineChartLayout.barIconExtent)
+        title.font = Theme.font(.caption2, weight: .medium)
+        title.adjustsFontForContentSizeCategory = true
         addSubview(icon)
+        addSubview(title)
         addInteraction(toolTip)
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
         isAccessibilityElement = true
-        accessibilityTraits = .staticText
+        accessibilityTraits = .button
+        accessibilityHint = AppStrings.localized("timeline.editSegment")
+    }
+
+    @objc private func tap() {
+        onTap?()
+    }
+
+    override func accessibilityActivate() -> Bool {
+        tap()
+        return true
     }
 
     @available(*, unavailable)
@@ -366,18 +372,32 @@ private final class TimelineBarView: UIView {
     func show(_ bar: TimelineChartGeometry.Bar) {
         frame = bar.frame
         layer.cornerRadius = min(6, bar.frame.width / 2, bar.frame.height / 2)
-        icon.frame = bar.iconFrame.offsetBy(dx: -bar.frame.minX, dy: -bar.frame.minY)
+        let extent = TimelineChartLayout.barIconExtent
+        let padding = TimelineChartLayout.barIconPadding
+        let titleWidth = bar.frame.width - extent - 4 * padding
+        let hasTitle = titleWidth >= 40
+        icon.frame = CGRect(
+            x: hasTitle ? 2 * padding : (bar.frame.width - extent) / 2,
+            y: min(padding + 2, (bar.frame.height - extent) / 2), width: extent, height: extent
+        )
+        let titleHeight = title.font.lineHeight
+        title.isHidden = hasTitle == false
+        title.frame = CGRect(
+            x: icon.frame.maxX + padding, y: icon.frame.midY - titleHeight / 2, width: titleWidth, height: titleHeight
+        )
         let entry = bar.entry
         guard entry != self.entry else { return }
         self.entry = entry
-        backgroundColor = UIColor(hex: entry.colorHex) ?? .systemBlue
-        icon.image = UIImage(systemName: entry.iconName)
-        icon.tintColor = .contrasting(withHex: entry.colorHex)
+        backgroundColor = UIColor(hex: entry.visual.colorHex) ?? .systemBlue
+        icon.image = UIImage(systemName: entry.visual.symbolName)
+        icon.tintColor = .contrasting(withHex: entry.visual.colorHex)
+        title.text = entry.title
+        title.textColor = icon.tintColor
         accessibilityLabel = entry.title
         let start = TimeDisplayFormatter.hourMinute(entry.startedAt)
         let end = TimeDisplayFormatter.hourMinute(entry.endedAt)
         accessibilityValue = "\(start)–\(end)"
-        accessibilityIdentifier = "timeline.bar.\(entry.id.stableSortKey)"
+        accessibilityIdentifier = "timeline.bar.\(entry.id.uuidString)"
         toolTip.defaultToolTip = "\(entry.title) \(start)–\(end)"
     }
 }

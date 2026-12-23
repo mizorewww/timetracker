@@ -31,59 +31,16 @@ nonisolated struct AnalyticsGroupBreakdownPoint: Identifiable, Sendable {
 }
 
 nonisolated struct TaskRecentRecordPoint: Identifiable {
-    let id: TimelineEntryID
+    let id: UUID
     let taskID: UUID
     let title: String
     let path: String
     let startedAt: Date
     let endedAt: Date?
     let durationSeconds: Int
-
-    init(
-        id: TimelineEntryID,
-        taskID: UUID,
-        title: String,
-        path: String,
-        startedAt: Date,
-        endedAt: Date?,
-        durationSeconds: Int
-    ) {
-        self.id = id
-        self.taskID = taskID
-        self.title = title
-        self.path = path
-        self.startedAt = startedAt
-        self.endedAt = endedAt
-        self.durationSeconds = durationSeconds
-    }
-
-    init(
-        id: UUID,
-        taskID: UUID,
-        title: String,
-        path: String,
-        startedAt: Date,
-        endedAt: Date?,
-        durationSeconds: Int
-    ) {
-        self.init(
-            id: .trackedSegment(id),
-            taskID: taskID,
-            title: title,
-            path: path,
-            startedAt: startedAt,
-            endedAt: endedAt,
-            durationSeconds: durationSeconds
-        )
-    }
 }
 
 nonisolated struct TaskAnalyticsSnapshot {
-    enum Source: Equatable, Sendable {
-        case tracked
-    }
-
-    let source: Source
     let taskID: UUID
     let range: AnalyticsRange
     let overview: AnalyticsOverview
@@ -95,34 +52,6 @@ nonisolated struct TaskAnalyticsSnapshot {
     let childBreakdown: [AnalyticsGroupBreakdownPoint]
     let daily: [DailyAnalyticsPoint]
     let recentRecords: [TaskRecentRecordPoint]
-
-    init(
-        source: Source = .tracked,
-        taskID: UUID,
-        range: AnalyticsRange,
-        overview: AnalyticsOverview,
-        comparison: AnalyticsComparison,
-        rhythm: AnalyticsRhythm,
-        quality: AnalyticsQuality,
-        directSeconds: Int,
-        descendantSeconds: Int,
-        childBreakdown: [AnalyticsGroupBreakdownPoint],
-        daily: [DailyAnalyticsPoint],
-        recentRecords: [TaskRecentRecordPoint]
-    ) {
-        self.source = source
-        self.taskID = taskID
-        self.range = range
-        self.overview = overview
-        self.comparison = comparison
-        self.rhythm = rhythm
-        self.quality = quality
-        self.directSeconds = directSeconds
-        self.descendantSeconds = descendantSeconds
-        self.childBreakdown = childBreakdown
-        self.daily = daily
-        self.recentRecords = recentRecords
-    }
 }
 
 extension TaskRecentRecordPoint {

@@ -23,7 +23,7 @@ nonisolated extension AnalyticsStore {
 
         var result: [AnalyticsInsight] = []
         if let topTask = taskBreakdown.first {
-            let percent = Int((Double(topTask.grossSeconds) / Double(max(overview.grossSeconds, 1))) * 100)
+            let percent = Int((Double(topTask.grossSeconds) / Double(max(overview.grossSeconds, 1)) * 100).rounded())
             result.append(
                 AnalyticsInsight(
                     id: "top-task",

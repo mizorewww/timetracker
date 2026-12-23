@@ -6,7 +6,9 @@ extension TimeTrackerStore {
     }
 
     func displayTitle(for segment: TimeSegment) -> String {
-        task(for: segment.taskID)?.title ?? AppStrings.localized("task.unavailable")
+        task(for: segment.taskID)?.title
+            ?? ledgerDomainStore.session(for: segment.sessionID)?.titleSnapshot
+            ?? AppStrings.localized("task.unavailable")
     }
 
     func displayPath(for segment: TimeSegment) -> String {
@@ -41,9 +43,8 @@ extension TimeTrackerStore {
         )
     }
 
-    func segmentEditorDraft(for entryID: TimelineEntryID) -> SegmentEditorDraft? {
-        guard case let .trackedSegment(segmentID) = entryID,
-              let segment = ledgerDomainStore.segment(for: segmentID),
+    func segmentEditorDraft(for segmentID: UUID) -> SegmentEditorDraft? {
+        guard let segment = ledgerDomainStore.segment(for: segmentID),
               segment.deletedAt == nil,
               isReadableLedgerSegment(segment)
         else {

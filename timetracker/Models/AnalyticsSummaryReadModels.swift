@@ -86,7 +86,6 @@ nonisolated struct HourTaskActivity: Identifiable, Equatable, Sendable {
 nonisolated struct HourTaskSlice: Identifiable, Equatable, Sendable {
     let taskID: UUID
     let title: String
-    let symbolName: String
     let colorHex: String
     let seconds: Int
 

@@ -13,8 +13,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     private lazy var dataSource = makeDataSource()
     private var sections: [String: ListSection] = [:]
     private var rows: [String: ListRow] = [:]
-    /// Updates wait while a context menu is open, so its row cannot move away.
-    private var isMenuOpen = false
+    /// Updates wait while a context menu is open or a row is dragged, so the
+    /// row cannot move away.
+    private var isHoldingUpdates = false
 
     init(appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
         listAppearance = appearance
@@ -97,7 +98,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     // MARK: - Updates
 
     private func apply(_ newSections: [ListSection]) {
-        guard isMenuOpen == false else { return }
+        guard isHoldingUpdates == false else { return }
         let oldRows = rows
         let newRows = Dictionary(uniqueKeysWithValues: newSections.flatMap(\.rows).map { ($0.id, $0) })
 
@@ -242,7 +243,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
                 action.handler()
                 return true
             }
-        }
+        } + reorderingActions(rowID: rowID)
         cell.configurationUpdateHandler = { [weak self] cell, state in
             guard let cell = cell as? RowCell, let row = self?.rows[rowID] else { return }
             let update = {
@@ -319,16 +320,40 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         case .began:
             guard let indexPath = collectionView.indexPathForItem(at: location),
                   collectionView.beginInteractiveMovementForItem(at: indexPath) else { return }
+            isHoldingUpdates = true
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         case .changed:
             collectionView.updateInteractiveMovementTargetPosition(
                 CGPoint(x: collectionView.bounds.midX, y: location.y)
             )
         case .ended:
+            isHoldingUpdates = false
             collectionView.endInteractiveMovement()
         default:
+            isHoldingUpdates = false
             collectionView.cancelInteractiveMovement()
+            reload()
         }
+    }
+
+    /// Dragging for VoiceOver.
+    private func reorderingActions(rowID: String) -> [UIAccessibilityCustomAction] {
+        guard canReorder(rowID) else { return [] }
+        return [("list.moveUp", -1), ("list.moveDown", 1)].map { key, offset in
+            UIAccessibilityCustomAction(name: AppStrings.localized(key)) { [weak self] _ in
+                self?.move(rowID, by: offset) ?? false
+            }
+        }
+    }
+
+    private func move(_ id: String, by offset: Int) -> Bool {
+        guard let section = section(ofRow: id), let onReorder = section.onReorder else { return false }
+        var ids = section.rows.map(\.id)
+        guard let index = ids.firstIndex(of: id), ids.indices.contains(index + offset),
+              canReorder(ids[index + offset]) else { return false }
+        ids.swapAt(index, index + offset)
+        onReorder(ids)
+        return true
     }
 
     private func canReorder(_ id: String) -> Bool {
@@ -371,7 +396,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         willDisplayContextMenu _: UIContextMenuConfiguration,
         animator _: (any UIContextMenuInteractionAnimating)?
     ) {
-        isMenuOpen = true
+        isHoldingUpdates = true
     }
 
     func collectionView(
@@ -380,7 +405,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
         let resume = { [weak self] in
-            self?.isMenuOpen = false
+            self?.isHoldingUpdates = false
             self?.reload()
         }
         if let animator { animator.addCompletion(resume) } else { resume() }

@@ -1,15 +1,5 @@
 import Foundation
 
-struct TaskTreeSectionIndex: Identifiable, Equatable {
-    let id: String
-    let categoryID: UUID?
-    let title: String
-    let iconName: String
-    let colorHex: String?
-    let includesInForecast: Bool
-    let rootTaskIDs: [UUID]
-}
-
 struct TaskTreeSearchEntry: Equatable {
     let taskID: UUID
     let title: String
@@ -35,7 +25,7 @@ struct TaskTreeReadIndex: Equatable {
     )
 
     let visibleChildIDsByParentID: [UUID?: [UUID]]
-    let sections: [TaskTreeSectionIndex]
+    let sections: [TaskTreeSection]
     let searchEntries: [TaskTreeSearchEntry]
 
     var rootTaskIDs: [UUID] {
@@ -50,22 +40,30 @@ struct TaskTreeReadIndex: Equatable {
         visibleChildIDsByParentID[taskID]?.count ?? 0
     }
 
-    func sections(expandedTaskIDs: Set<UUID>) -> [TaskTreeVisibleSectionModel] {
+    func sections(expandedTaskIDs: Set<UUID>) -> [TaskTreeSection] {
         sections.map { section in
-            TaskTreeVisibleSectionModel(
-                id: section.id,
-                categoryID: section.categoryID,
-                title: section.title,
-                iconName: section.iconName,
-                colorHex: section.colorHex,
-                includesInForecast: section.includesInForecast,
-                rows: TaskTreeFlattener.rows(
-                    rootTaskIDs: section.rootTaskIDs,
-                    childTaskIDsByParentID: visibleChildIDsByParentID,
-                    expandedTaskIDs: expandedTaskIDs
-                )
-            )
+            var section = section
+            section.rows = rows(below: section.rootTaskIDs, expandedTaskIDs: expandedTaskIDs)
+            return section
         }
+    }
+
+    private func rows(below rootTaskIDs: [UUID], expandedTaskIDs: Set<UUID>) -> [TaskTreeRowModel] {
+        var rows: [TaskTreeRowModel] = []
+        var pending = rootTaskIDs.reversed().map { (taskID: $0, depth: 0) }
+        var visited = Set<UUID>()
+        while let current = pending.popLast() {
+            guard visited.insert(current.taskID).inserted else { continue }
+            let children = visibleChildIDsByParentID[current.taskID] ?? []
+            let isExpanded = expandedTaskIDs.contains(current.taskID)
+            rows.append(TaskTreeRowModel(
+                taskID: current.taskID, depth: current.depth, childCount: children.count, isExpanded: isExpanded
+            ))
+            if isExpanded {
+                pending += children.reversed().map { ($0, current.depth + 1) }
+            }
+        }
+        return rows
     }
 
     func taskIDs(matching query: String) -> [UUID] {

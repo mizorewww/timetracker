@@ -28,19 +28,6 @@ extension TimeTrackerStore {
         return preferences.allowParallelTimers ? .startAnother : .switchTimer
     }
 
-    func timerPickerSelectionCommand(for task: TaskNode) -> TimerPickerSelectionCommand {
-        guard activeSegment(for: task.id) == nil else { return .alreadyRunning }
-        return timerPickerMode == .switchTimer ? .switchTimer : .start
-    }
-
-    @discardableResult
-    func performTimerPickerSelection(_ task: TaskNode) throws -> TimerPickerSelectionOutcome {
-        let command = timerPickerSelectionCommand(for: task)
-        guard command != .alreadyRunning else { return .alreadyRunning }
-        guard try startTask(task) else { return .failed }
-        return command == .switchTimer ? .switched : .started
-    }
-
     @discardableResult
     func stop(segment: TimeSegment) throws -> Bool {
         try stopTimer(segmentID: segment.id)

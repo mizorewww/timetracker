@@ -211,7 +211,7 @@ extension TimeTrackerStore {
         return taskIDs
     }
 
-    func taskTreeSections(expandedTaskIDs: Set<UUID>) -> [TaskTreeVisibleSectionModel] {
+    func taskTreeSections(expandedTaskIDs: Set<UUID>) -> [TaskTreeSection] {
         taskTreeReadIndex.sections(expandedTaskIDs: expandedTaskIDs)
     }
 

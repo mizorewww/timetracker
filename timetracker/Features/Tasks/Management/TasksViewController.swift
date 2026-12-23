@@ -4,8 +4,8 @@ import UIKit
 final class TasksViewController: SearchableListViewController {
     private let context: SceneContext
     private var store: TimeTrackerStore { context.store }
-    private var expansion = TaskExpansionState()
-    private var categoryExpansion = TaskCategoryExpansionState()
+    private var expandedTaskIDs: Set<UUID> = []
+    private var collapsedSectionIDs: Set<String> = []
     private let addButton = UIBarButtonItem(image: UIImage(systemName: "plus"))
 
     init(context: SceneContext) {
@@ -49,7 +49,7 @@ final class TasksViewController: SearchableListViewController {
             )]
         }
         showEmptyState(nil)
-        let categories = store.taskTreeSections(expandedTaskIDs: expansion.expandedTaskIDs)
+        let categories = store.taskTreeSections(expandedTaskIDs: expandedTaskIDs)
             .map { section(for: $0, supplements: supplements) }
         return store.visibleTaskCount == 0 ? [emptySection()] + categories : categories
     }
@@ -73,10 +73,10 @@ final class TasksViewController: SearchableListViewController {
     }
 
     private func section(
-        for section: TaskTreeVisibleSectionModel,
+        for section: TaskTreeSection,
         supplements: TaskManagementRowSupplementProjection
     ) -> ListSection {
-        let isExpanded = categoryExpansion.isExpanded(section.id)
+        let isExpanded = collapsedSectionIDs.contains(section.id) == false
         return ListSection(
             id: section.id,
             headerConfiguration: TaskCategoryHeaderView.configuration(
@@ -85,7 +85,7 @@ final class TasksViewController: SearchableListViewController {
                 identifier: "tasks.category.disclosure.\(section.id)",
                 menu: categoryActions(section),
                 onToggle: { [weak self] in
-                    self?.categoryExpansion.toggle(section.id)
+                    self?.collapsedSectionIDs.toggle(section.id)
                     self?.reload()
                 }
             ),
@@ -112,35 +112,26 @@ final class TasksViewController: SearchableListViewController {
         supplements: TaskManagementRowSupplementProjection
     ) -> ListRow {
         let taskID = task.id
-        let supplement = supplements.supplement(for: taskID)
         let rollup = store.rollup(for: taskID)
-        let presentation = TaskManagementRowPresentation(
-            identity: store.taskIdentityPresentation(for: task),
-            progress: store.checklistProgress(for: taskID),
-            rollup: rollup,
-            workedSeconds: rollup?.workedSeconds ?? 0,
-            childCount: childCount,
-            isRunning: store.activeSegment(for: taskID) != nil,
-            recurrenceRole: supplement.recurrenceRole,
-            quantityProgress: supplement.quantityProgress
-        )
-
-        var content = TaskRowContent(identity: presentation.identity)
+        let progress = store.checklistProgress(for: taskID)
+        var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
         content.context = depth == nil ? .standard : .hierarchical
         content.depth = depth ?? 0
         if depth != nil {
             content.disclosure = .init(hasChildren: childCount > 0, isExpanded: isExpanded)
         }
         content.disclosureIdentifier = "tasks.disclosure.\(taskID.uuidString)"
-        content.checklist = presentation.progress.totalCount > 0 ? presentation.progress : nil
-        content.workedSeconds = presentation.workedSeconds
-        content.isRunning = presentation.isRunning
-        content.note = presentation.recurrenceRole.map { .init(symbol: $0.systemImage, text: $0.title) }
-        content.quantity = presentation.quantityProgressText
-        content.accessibilityValue = TaskManagementRowAccessibilitySnapshot(
-            task: task,
-            presentation: presentation
-        ).value
+        content.checklist = progress.totalCount > 0 ? progress : nil
+        content.workedSeconds = rollup?.workedSeconds ?? 0
+        content.isRunning = store.activeSegment(for: taskID) != nil
+        content.note = supplements.recurrenceRoleByTaskID[taskID].map { .init(symbol: $0.systemImage, text: $0.title) }
+        content.quantity = supplements.quantityProgressByTaskID[taskID].map {
+            String.localizedStringWithFormat(
+                AppStrings.localized("task.quantity.row.progressFormat"),
+                Int64($0.totalAmount), Int64($0.targetAmount), $0.unitLabel
+            )
+        }
+        content.accessibilityValue = spokenValue(of: content, rollup: rollup, childCount: childCount)
         content.accessibilityHint = AppStrings.localized("tasks.openDetail")
         content.timer = .init(kind: store.timerActionKind(for: task), identifier: "tasks.timer.\(taskID.uuidString)")
 
@@ -149,12 +140,33 @@ final class TasksViewController: SearchableListViewController {
             identifier: "tasks.row.\(taskID.uuidString)",
             actions: TaskActions(task: task, context: context, preservingDestination: .tasks),
             onToggleExpansion: { [weak self] in
-                self?.expansion.toggle(taskID)
+                self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()
             },
             onTimer: { [context] in context.toggleTimer(for: task) },
             onSelect: { [store] in store.openTaskDetail(taskID) }
         )
+    }
+
+    /// The visible facts in full, then what only the task's page shows.
+    private func spokenValue(of content: TaskRowContent, rollup: TaskRollup?, childCount: Int) -> String {
+        let identity = content.identity
+        let remainingSeconds = rollup?.isDisplayableForecast == true ? rollup?.remainingSeconds : nil
+        return ListFormatter.localizedString(byJoining: [
+            identity.fullPath.localizedCaseInsensitiveCompare(identity.title) == .orderedSame ? nil : identity.fullPath,
+            content.note?.text,
+            content.quantity,
+            content.isRunning ? AppStrings.running : nil,
+            content.workedSeconds.map(\.spokenWorkedTime),
+            content.checklist?.spokenLabel,
+            remainingSeconds.map {
+                String(format: AppStrings.localized("forecast.remainingFormat"), DurationFormatter.compact($0))
+            },
+            remainingSeconds == nil || rollup?.projectedDays == nil ? nil : rollup?.projectedDaysDisplayText,
+            childCount > 0
+                ? String.localizedStringWithFormat(AppStrings.localized("tasks.childCount"), childCount)
+                : nil,
+        ].compactMap(\.self))
     }
 
     // MARK: - Commands
@@ -187,7 +199,7 @@ final class TasksViewController: SearchableListViewController {
         })
     }
 
-    private func categoryActions(_ section: TaskTreeVisibleSectionModel) -> [RowAction] {
+    private func categoryActions(_ section: TaskTreeSection) -> [RowAction] {
         var actions = [RowAction(title: AppStrings.localized("tasks.newRoot"), symbol: "plus") { [weak self] in
             self?.addTask(categoryID: section.categoryID)
         }]

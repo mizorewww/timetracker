@@ -53,6 +53,19 @@ struct TaskRowContent: Hashable {
     var accessibilityHint: String?
 }
 
+extension Int {
+    /// Seconds that were tracked, as VoiceOver reads them.
+    var spokenWorkedTime: String {
+        String(format: AppStrings.localized("tasks.workedFormat"), DurationFormatter.compact(self))
+    }
+}
+
+extension ChecklistProgress {
+    var spokenLabel: String {
+        String(format: AppStrings.localized("checklist.progressFormat"), completedCount, totalCount)
+    }
+}
+
 extension ListRow {
     /// A task row. `actions` feeds its context menu, swipes and VoiceOver.
     static func task(

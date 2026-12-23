@@ -63,56 +63,19 @@ enum TaskManagementRecurrenceRole: Equatable {
     }
 }
 
-struct TaskManagementRowSupplement {
-    let recurrenceRole: TaskManagementRecurrenceRole?
-    let quantityProgress: TaskQuantityProgressSnapshot?
-}
-
+/// What rows show of a task besides its record, for all visible tasks at once.
 struct TaskManagementRowSupplementProjection {
-    private let recurrenceRolesByTaskID: [
-        UUID: TaskManagementRecurrenceRole
-    ]
-    private let quantityProgressByTaskID: [
-        UUID: TaskQuantityProgressSnapshot
-    ]
+    let recurrenceRoleByTaskID: [UUID: TaskManagementRecurrenceRole]
+    let quantityProgressByTaskID: [UUID: TaskQuantityProgressSnapshot]
 
     @MainActor
     init(store: TimeTrackerStore) {
-        recurrenceRolesByTaskID = TaskManagementRecurrenceRole.index(
+        recurrenceRoleByTaskID = TaskManagementRecurrenceRole.index(
             rules: store.taskRecurrenceRules,
             occurrences: store.taskRecurrenceOccurrences,
             incompleteTemplateTaskIDs: store.incompleteRecurrenceTemplateTaskIDs,
             incompleteGeneratedTaskIDs: store.incompleteRecurrenceGeneratedTaskIDs
         )
-        quantityProgressByTaskID =
-            store.visibleTaskQuantityProgressByTaskID()
-    }
-
-    func supplement(for taskID: UUID) -> TaskManagementRowSupplement {
-        TaskManagementRowSupplement(
-            recurrenceRole: recurrenceRolesByTaskID[taskID],
-            quantityProgress: quantityProgressByTaskID[taskID]
-        )
-    }
-}
-
-struct TaskManagementRowPresentation {
-    let identity: TaskIdentityPresentation
-    let progress: ChecklistProgress
-    let rollup: TaskRollup?
-    let workedSeconds: Int
-    let childCount: Int
-    let isRunning: Bool
-    var recurrenceRole: TaskManagementRecurrenceRole?
-    var quantityProgress: TaskQuantityProgressSnapshot?
-
-    var quantityProgressText: String? {
-        guard let quantityProgress else { return nil }
-        return String.localizedStringWithFormat(
-            AppStrings.localized("task.quantity.row.progressFormat"),
-            Int64(quantityProgress.totalAmount),
-            Int64(quantityProgress.targetAmount),
-            quantityProgress.unitLabel
-        )
+        quantityProgressByTaskID = store.visibleTaskQuantityProgressByTaskID()
     }
 }

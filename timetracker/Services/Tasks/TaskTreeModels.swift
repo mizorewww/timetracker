@@ -35,70 +35,21 @@ struct TaskTreeRowModel: Identifiable, Equatable {
     }
 }
 
-struct TaskTreeCategorySectionModel: Identifiable {
+/// A category and its tasks, or the tasks without one.
+struct TaskTreeSection: Identifiable, Equatable {
     let id: String
     let categoryID: UUID?
     let title: String
     let iconName: String
     let colorHex: String?
     let includesInForecast: Bool
-    let rootTasks: [TaskNode]
+    let rootTaskIDs: [UUID]
+    /// The tasks on screen: those below an expanded one, too.
+    var rows: [TaskTreeRowModel] = []
 }
 
-struct TaskTreeVisibleSectionModel: Identifiable, Equatable {
-    let id: String
-    let categoryID: UUID?
-    let title: String
-    let iconName: String
-    let colorHex: String?
-    let includesInForecast: Bool
-    let rows: [TaskTreeRowModel]
-}
-
-struct TaskExpansionState: Equatable {
-    private(set) var expandedTaskIDs: Set<UUID> = []
-
-    func contains(_ taskID: UUID) -> Bool {
-        expandedTaskIDs.contains(taskID)
-    }
-
-    mutating func toggle(_ taskID: UUID) {
-        if expandedTaskIDs.contains(taskID) {
-            expandedTaskIDs.remove(taskID)
-        } else {
-            expandedTaskIDs.insert(taskID)
-        }
-    }
-
-    mutating func expand(_ taskID: UUID) {
-        expandedTaskIDs.insert(taskID)
-    }
-
-    mutating func collapse(_ taskID: UUID) {
-        expandedTaskIDs.remove(taskID)
-    }
-}
-
-struct TaskCategoryExpansionState: Equatable {
-    private(set) var collapsedSectionIDs: Set<String> = []
-
-    func isExpanded(_ sectionID: String) -> Bool {
-        collapsedSectionIDs.contains(sectionID) == false
-    }
-
-    mutating func setExpanded(_ isExpanded: Bool, for sectionID: String) {
-        if isExpanded {
-            collapsedSectionIDs.remove(sectionID)
-        } else {
-            collapsedSectionIDs.insert(sectionID)
-        }
-    }
-
-    mutating func toggle(_ sectionID: String) {
-        setExpanded(isExpanded(sectionID) == false, for: sectionID)
-    }
-
-    mutating func expand(_ sectionID: String) {
-        collapsedSectionIDs.remove(sectionID)
+extension Set {
+    mutating func toggle(_ member: Element) {
+        if remove(member) == nil { insert(member) }
     }
 }

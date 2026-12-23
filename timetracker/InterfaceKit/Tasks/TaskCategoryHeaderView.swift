@@ -58,7 +58,7 @@ final class TaskCategoryHeaderView: UIView {
 
     /// `isExpanded` is nil for a header that cannot collapse.
     static func configuration(
-        for section: TaskTreeVisibleSectionModel,
+        for section: TaskTreeSection,
         style: Style = .page,
         isExpanded: Bool? = nil,
         identifier: String? = nil,
@@ -75,7 +75,7 @@ final class TaskCategoryHeaderView: UIView {
     }
 
     private func configure(
-        _ section: TaskTreeVisibleSectionModel,
+        _ section: TaskTreeSection,
         style: Style,
         isExpanded: Bool?,
         identifier: String?,

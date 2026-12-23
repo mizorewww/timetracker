@@ -4,8 +4,8 @@ import UIKit
 final class SidebarViewController: ListViewController {
     private let context: SceneContext
     private var store: TimeTrackerStore { context.store }
-    private var expansion = TaskExpansionState()
-    private var categoryExpansion = TaskCategoryExpansionState()
+    private var expandedTaskIDs: Set<UUID> = []
+    private var collapsedSectionIDs: Set<String> = []
     /// The route and tree the selected task was last revealed for.
     private var revealed: (taskID: UUID?, treeRevision: UInt64)?
     private lazy var clock = PageClock { [weak self] in self?.reload() }
@@ -49,8 +49,8 @@ final class SidebarViewController: ListViewController {
             )
         }
         let main = ListSection(id: "destinations", rows: destinations + [settingsRow()])
-        return [main] + store.taskTreeSections(expandedTaskIDs: expansion.expandedTaskIDs).map { section in
-            let isExpanded = categoryExpansion.isExpanded(section.id)
+        return [main] + store.taskTreeSections(expandedTaskIDs: expandedTaskIDs).map { section in
+            let isExpanded = collapsedSectionIDs.contains(section.id) == false
             return ListSection(
                 id: section.id,
                 headerConfiguration: TaskCategoryHeaderView.configuration(
@@ -58,7 +58,7 @@ final class SidebarViewController: ListViewController {
                     isExpanded: section.rows.isEmpty ? nil : isExpanded,
                     identifier: "sidebar.category.disclosure.\(section.id)",
                     onToggle: { [weak self] in
-                        self?.categoryExpansion.toggle(section.id)
+                        self?.collapsedSectionIDs.toggle(section.id)
                         self?.reload()
                     }
                 ),
@@ -138,7 +138,7 @@ final class SidebarViewController: ListViewController {
             identifier: "sidebar.task.\(taskID.uuidString)",
             actions: TaskActions(task: task, context: context),
             onToggleExpansion: { [weak self] in
-                self?.expansion.toggle(taskID)
+                self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()
             },
             onSelect: { [store] in
@@ -159,10 +159,10 @@ final class SidebarViewController: ListViewController {
         guard revealed?.taskID != taskID || revealed?.treeRevision != revision else { return }
         revealed = (taskID, revision)
         guard let taskID else { return }
-        store.ancestorTaskIDs(for: taskID).forEach { expansion.expand($0) }
-        let section = store.taskTreeSections(expandedTaskIDs: expansion.expandedTaskIDs)
+        expandedTaskIDs.formUnion(store.ancestorTaskIDs(for: taskID))
+        let section = store.taskTreeSections(expandedTaskIDs: expandedTaskIDs)
             .first { $0.rows.contains { $0.taskID == taskID } }
-        if let section { categoryExpansion.expand(section.id) }
+        if let section { collapsedSectionIDs.remove(section.id) }
     }
 
     private func count(for destination: TimeTrackerStore.DesktopDestination) -> Int? {

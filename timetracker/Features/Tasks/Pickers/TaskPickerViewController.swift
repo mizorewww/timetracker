@@ -10,7 +10,7 @@ final class TaskPickerViewController: SearchableListViewController {
     private let onSelect: (UUID) -> Void
     private let onDismiss: () -> Void
     private let onCreateTask: (() -> Void)?
-    private var expansion = TaskExpansionState()
+    private var expandedTaskIDs: Set<UUID> = []
     private var revealedTaskIDs = Set<UUID>()
 
     /// - Parameters:
@@ -51,49 +51,59 @@ final class TaskPickerViewController: SearchableListViewController {
         title = mode.selectionContext?.navigationTitle ?? store.timerPickerMode.title
         let selected = mode.selectedTaskIDs
         for taskID in selected.subtracting(revealedTaskIDs) {
-            store.ancestorTaskIDs(for: taskID).forEach { expansion.expand($0) }
+            expandedTaskIDs.formUnion(store.ancestorTaskIDs(for: taskID))
         }
         revealedTaskIDs = selected
 
-        let projection = TaskHierarchyProjection(
-            store: store,
-            expandedTaskIDs: expansion.expandedTaskIDs,
-            searchText: query,
-            availableTaskIDs: mode.selectionEligibleTaskIDs(in: store)
-        )
+        let availableTaskIDs = mode.selectionEligibleTaskIDs(in: store)
+        // A tree also needs the parents of the tasks that can be chosen.
+        let neededParentIDs = availableTaskIDs.reduce(into: Set<UUID>()) { $0.formUnion(store.ancestorTaskIDs(for: $1)) }
+        func isShown(_ taskID: UUID, isInTree: Bool) -> Bool {
+            if isInTree, neededParentIDs.contains(taskID) { return true }
+            // A running task is already shown above.
+            if mode == .timer, store.activeSegment(for: taskID) != nil { return false }
+            return availableTaskIDs.contains(taskID) || selected.contains(taskID)
+        }
+        func row(for taskID: UUID, in tree: TaskTreeRowModel? = nil) -> ListRow? {
+            store.task(for: taskID).map {
+                self.row(for: $0, in: tree, mode: mode, isAvailable: availableTaskIDs.contains(taskID))
+            }
+        }
+
+        let matches = query.isEmpty ? nil : store.taskSearchResults(matching: query).map(\.id)
         var sections: [ListSection] = []
-        if mode == .timer, projection.runningItems.isEmpty == false {
+        if mode == .timer {
+            var seenTaskIDs = Set<UUID>()
+            let running = store.activeSegments.map(\.taskID)
+                .filter { seenTaskIDs.insert($0).inserted && matches?.contains($0) != false }
             sections.append(ListSection(
                 id: "running",
                 header: AppStrings.localized("timer.picker.runningHeader"),
-                rows: projection.runningItems.map { item in
-                    var row = row(for: item, mode: mode, isInTree: false)
-                    row.id = "running.\(item.id)"
+                rows: running.compactMap { taskID in
+                    var row = row(for: taskID)
+                    row?.id = "running.\(taskID)"
                     return row
                 }
             ))
         }
-        for section in projection.sections {
-            let items = section.items.filter { item in
-                // Shown above. A parent is also needed here for its subtasks.
-                if mode == .timer, item.isRunning {
-                    return section.kind == .hierarchy && item.hasAvailableDescendant
-                }
-                return item.isAvailable || selected.contains(item.id)
-                    || (section.kind == .hierarchy && item.hasAvailableDescendant)
-            }
-            guard items.isEmpty == false else { continue }
-            let isTree = section.kind == .hierarchy
+        if let matches {
             sections.append(ListSection(
-                id: section.id,
-                header: isTree ? nil : section.title,
-                headerConfiguration: isTree
-                    ? TaskCategoryHeaderView.configuration(for: section.taskTreeSectionModel, style: .compact)
-                    : nil,
-                rows: items.map { row(for: $0, mode: mode, isInTree: isTree) }
+                id: "search",
+                header: AppStrings.localized("tasks.searchResults"),
+                rows: matches.filter { isShown($0, isInTree: false) }.compactMap { row(for: $0) }
             ))
+        } else {
+            sections += store.taskTreeSections(expandedTaskIDs: expandedTaskIDs).map { section in
+                ListSection(
+                    id: section.id,
+                    headerConfiguration: TaskCategoryHeaderView.configuration(for: section, style: .compact),
+                    rows: section.rows.filter { isShown($0.taskID, isInTree: true) }
+                        .compactMap { row(for: $0.taskID, in: $0) }
+                )
+            }
         }
-        showEmptyState(sections.isEmpty ? emptyState(projection, mode: mode) : nil)
+        sections.removeAll(where: \.rows.isEmpty)
+        showEmptyState(sections.isEmpty ? emptyState(mode: mode) : nil)
         if sections.isEmpty == false { sections[sections.count - 1].footer = footer(mode) }
         return sections
     }
@@ -111,54 +121,68 @@ final class TaskPickerViewController: SearchableListViewController {
 
     // MARK: - Rows
 
+    /// `tree` is nil outside the tree, where the row names its parent instead.
     private func row(
-        for item: TaskHierarchyProjection.Item,
-        mode: TaskHierarchyPickerMode,
-        isInTree: Bool
+        for task: TaskNode, in tree: TaskTreeRowModel?, mode: TaskHierarchyPickerMode, isAvailable: Bool
     ) -> ListRow {
-        let taskID = item.id
+        let taskID = task.id
+        let isRunning = store.activeSegment(for: taskID) != nil
+        let progress = store.checklistProgress(for: taskID)
         let isSelected = mode.selectedTaskIDs.contains(taskID)
         let isLimitReached = mode.isLimitReached && isSelected == false
         // An unavailable task can still be taken out of a selection.
         let canDeselect = mode.allowsMultipleSelection && isSelected
-        let isEnabled = (item.isAvailable || canDeselect) && isLimitReached == false
+        let isEnabled = (isAvailable || canDeselect) && isLimitReached == false
 
-        var content = TaskRowContent(identity: item.identity)
-        content.context = isInTree ? .hierarchical : .standard
-        if isInTree {
-            content.depth = item.depth
-            content.disclosure = .init(hasChildren: item.hasChildren, isExpanded: item.isExpanded)
+        var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
+        if let tree {
+            content.context = .hierarchical
+            content.depth = tree.depth
+            content.disclosure = .init(hasChildren: tree.hasChildren, isExpanded: tree.isExpanded)
             content.disclosureIdentifier = "taskHierarchy.disclosure.\(taskID.uuidString)"
         }
-        content.checklist = item.checklistProgress
-        content.workedSeconds = item.workedSeconds
+        content.checklist = progress.totalCount > 0 ? progress : nil
+        content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
         content.isChosen = isSelected
         content.isEnabled = isEnabled
-        content.accessibilityValue = accessibilityValue(for: item, mode: mode, isSelected: isSelected)
+        content.accessibilityValue = ListFormatter.localizedString(byJoining: [
+            content.identity.fullPath,
+            mode != .timer && isRunning ? AppStrings.running : nil,
+            mode.allowsMultipleSelection
+                ? AppStrings.localized(isSelected ? "taskPicker.selection.selected" : "taskPicker.selection.notSelected")
+                : nil,
+            content.workedSeconds.map(\.spokenWorkedTime),
+            content.checklist?.spokenLabel,
+        ].compactMap(\.self))
+        let unavailableReason = AppStrings.localized(
+            store.isTaskRecurrenceTemplate(task)
+                ? "task.recurrence.template.trackingUnavailable"
+                : "task.parentUnavailable"
+        )
 
         let select: () -> Void
         let identifier: String?
         if let selection = mode.selectionContext {
-            content.isRunning = item.isRunning
+            content.isRunning = isRunning
             content.accessibilityHint = isLimitReached
                 ? mode.limitReachedHint
-                : (isEnabled ? selection.selectionHint : item.unavailableReason)
+                : (isEnabled ? selection.selectionHint : unavailableReason)
             identifier = "\(selection.accessibilityIdentifier).select.\(taskID.uuidString)"
             select = { [onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
                 onSelect(taskID)
             }
         } else {
-            let kind: TaskTimerActionKind = item.isRunning ? .stop : item.timerCommand == .switchTimer
-                ? .switchTimer
-                : .start
+            let kind: TaskTimerActionKind = isRunning
+                ? .stop
+                : store.timerPickerMode == .switchTimer ? .switchTimer : .start
             content.timer = .init(
                 kind: kind,
-                identifier: "timer.taskPicker.\(item.isRunning ? "stop" : "select").\(taskID.uuidString)",
+                identifier: "timer.taskPicker.\(isRunning ? "stop" : "select").\(taskID.uuidString)",
                 isEnabled: isEnabled
             )
             content.summaryIdentifier = "timer.taskPicker.summary.\(taskID.uuidString)"
-            content.accessibilityHint = isEnabled ? kind.accessibilityHint : item.unavailableReason
+            content.accessibilityHint = isEnabled ? kind.accessibilityHint : unavailableReason
             identifier = nil
             select = { [weak self] in self?.runTimerAction(taskID) }
         }
@@ -166,40 +190,16 @@ final class TaskPickerViewController: SearchableListViewController {
             content,
             identifier: identifier,
             onToggleExpansion: { [weak self] in
-                self?.expansion.toggle(taskID)
+                self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()
             },
             onTimer: select,
             // Only the button stops a timer; a tap on the row starts one.
-            onSelect: mode == .timer ? (item.isRunning ? nil : {
+            onSelect: mode == .timer ? (isRunning ? nil : {
                 TaskTimerButton.playFeedback()
                 select()
             }) : select
         )
-    }
-
-    private func accessibilityValue(
-        for item: TaskHierarchyProjection.Item,
-        mode: TaskHierarchyPickerMode,
-        isSelected: Bool
-    ) -> String {
-        ListFormatter.localizedString(byJoining: [
-            item.identity.fullPath,
-            mode != .timer && item.isRunning ? AppStrings.running : nil,
-            mode.allowsMultipleSelection
-                ? AppStrings.localized(isSelected
-                    ? "taskPicker.selection.selected"
-                    : "taskPicker.selection.notSelected")
-                : nil,
-            String(format: AppStrings.localized("tasks.workedFormat"), DurationFormatter.compact(item.workedSeconds)),
-            item.checklistProgress.map {
-                String(
-                    format: AppStrings.localized("checklist.progressFormat"),
-                    $0.completedCount,
-                    $0.totalCount
-                )
-            },
-        ].compactMap(\.self))
     }
 
     private func runTimerAction(_ taskID: UUID) {
@@ -208,19 +208,16 @@ final class TaskPickerViewController: SearchableListViewController {
         if let segment = store.activeSegment(for: taskID) {
             context.stop(segment)
         } else {
-            let outcome = context.feedbackRouter.perform { try store.performTimerPickerSelection(task) }
-            if outcome?.shouldDismissPicker == true { onDismiss() }
+            let isStarted = context.feedbackRouter.perform { try store.startTask(task) }
+            if isStarted == true { onDismiss() }
         }
     }
 
     // MARK: - Empty state
 
-    private func emptyState(
-        _ projection: TaskHierarchyProjection,
-        mode: TaskHierarchyPickerMode
-    ) -> UIContentUnavailableConfiguration {
+    private func emptyState(mode: TaskHierarchyPickerMode) -> UIContentUnavailableConfiguration {
         var configuration = UIContentUnavailableConfiguration.empty()
-        if projection.isSearching {
+        if query.isEmpty == false {
             configuration.image = UIImage(systemName: "magnifyingglass")
             configuration.text = AppStrings.localized("tasks.empty.search")
             configuration.secondaryText = AppStrings.localized("tasks.search.empty.description")
@@ -234,7 +231,7 @@ final class TaskPickerViewController: SearchableListViewController {
         let create = mode == .timer ? onCreateTask.map { create in
             UIAction(title: AppStrings.newTask, image: UIImage(systemName: "plus")) { _ in create() }
         } : nil
-        if projection.isSearching {
+        if query.isEmpty == false {
             configuration.button = .borderedProminent()
             configuration.button.title = AppStrings.localized("tasks.search.clear")
             configuration.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.clearSearch() }

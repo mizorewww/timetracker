@@ -14,7 +14,6 @@ struct LedgerRelationshipChanges {
 struct LedgerStore {
     private(set) var activeSegments: [TimeSegment] = []
     private(set) var todaySegments: [TimeSegment] = []
-    var rollupChanges: [LedgerSegmentChange] = []
 
     var sessions: [TimeSession] {
         sessionIndex.sessions
@@ -22,12 +21,10 @@ struct LedgerStore {
 
     private(set) var segmentByID: [UUID: TimeSegment] = [:]
     /// Value copies of `segmentByID`: SwiftData edits models in place, so the
-    /// snapshot is the "before" value for rollup deltas and the cheap
-    /// field source for range scans.
+    /// snapshot tells what changed, and it is much cheaper to read.
     private(set) var segmentSnapshotByID: [UUID: LedgerSegmentSnapshot] = [:]
     private(set) var segmentIDsByTaskID: [UUID: Set<UUID>] = [:]
     private var segmentIDsBySessionID: [UUID: Set<UUID>] = [:]
-    private var pendingRollupChangeByID: [UUID: LedgerSegmentChange] = [:]
     private var relationshipChanges = LedgerRelationshipChanges()
     private(set) var hasLoadedHistory = false
     private var sessionIndex = LedgerSessionIndex()
@@ -45,7 +42,11 @@ struct LedgerStore {
         try refreshHistory(repository: repository)
     }
 
-    mutating func refreshVisible(repository: SwiftDataTimeTrackingRepository, now: Date = Date(), calendar: Calendar = .current) throws {
+    /// Returns whether a record is not as it was.
+    @discardableResult
+    mutating func refreshVisible(
+        repository: SwiftDataTimeTrackingRepository, now: Date = Date(), calendar: Calendar = .current
+    ) throws -> Bool {
         let refreshedActive = try repository.activeSegments()
         let today = calendar.dateInterval(of: .day, for: now) ?? DateInterval(start: now, duration: 24 * 60 * 60)
         let refreshedToday = try repository.segments(from: today.start, to: today.end, now: now)
@@ -63,7 +64,7 @@ struct LedgerStore {
             impactedIDs.compactMap { segmentSnapshotByID[$0]?.sessionID }
         ).union(fetched.map(\.sessionID))
 
-        replaceSegments(ids: impactedIDs, with: fetched, now: now)
+        let didChange = replaceSegments(ids: impactedIDs, with: fetched)
         if impactedSessionIDs.isEmpty == false {
             try relationshipChanges.sessionIDs.formUnion(sessionIndex.replace(
                 ids: impactedSessionIDs,
@@ -72,6 +73,7 @@ struct LedgerStore {
         }
         activeSegments = refreshedActive
         todaySegments = refreshedToday
+        return didChange
     }
 
     private mutating func refreshHistory(repository: SwiftDataTimeTrackingRepository) throws {
@@ -79,7 +81,6 @@ struct LedgerStore {
         try sessionIndex.rebuild(repository.sessions())
         relationshipChanges = LedgerRelationshipChanges()
         hasLoadedHistory = true
-        resetRollupChanges()
     }
 
     mutating func refreshHistoryRanges(
@@ -109,8 +110,7 @@ struct LedgerStore {
             .union(fetchedSegments.map(\.sessionID))
         replaceSegments(
             ids: Set(existingImpactedSnapshots.map(\.id)).union(fetchedSegments.map(\.id)),
-            with: fetchedSegments,
-            now: now
+            with: fetchedSegments
         )
 
         if impactedSessionIDs.isEmpty == false {
@@ -119,11 +119,6 @@ struct LedgerStore {
                 sessionIndex.replace(ids: impactedSessionIDs, with: refreshedSessions)
             )
         }
-    }
-
-    mutating func resetRollupChanges() {
-        pendingRollupChangeByID.removeAll(keepingCapacity: true)
-        rollupChanges.removeAll(keepingCapacity: true)
     }
 
     func segment(for id: UUID) -> TimeSegment? {
@@ -187,11 +182,9 @@ struct LedgerStore {
         )
     }
 
-    private mutating func replaceSegments(
-        ids: Set<UUID>,
-        with fetchedSegments: [TimeSegment],
-        now: Date
-    ) {
+    @discardableResult
+    private mutating func replaceSegments(ids: Set<UUID>, with fetchedSegments: [TimeSegment]) -> Bool {
+        var didChange = false
         let fetchedByID = fetchedSegments.reduce(into: [UUID: TimeSegment]()) {
             $0[$1.id] = $1
         }
@@ -200,11 +193,7 @@ struct LedgerStore {
             let before = segmentSnapshotByID[id]
             let afterModel = fetchedByID[id]
             let after = afterModel.map { LedgerSegmentSnapshot($0) }
-            // Running and future-ended records are re-reported even when
-            // unchanged so the rollup re-evaluates their elapsed time.
-            if before != after || after?.isTimeSensitive(at: now) == true {
-                recordRollupChange(id: id, before: before, after: after)
-            }
+            didChange = didChange || before != after
             if before != after || segmentByID[id] !== afterModel {
                 relationshipChanges.segmentIDs.insert(id)
             }
@@ -237,19 +226,7 @@ struct LedgerStore {
             }
         }
 
-        rollupChanges = pendingRollupChangeByID.values.sorted {
-            $0.id < $1.id
-        }
-    }
-
-    private mutating func recordRollupChange(
-        id: UUID,
-        before: LedgerSegmentSnapshot?,
-        after: LedgerSegmentSnapshot?
-    ) {
-        // Coalesced changes keep the first-seen "before" (nil for inserts).
-        let firstBefore = pendingRollupChangeByID[id].map(\.before) ?? before
-        pendingRollupChangeByID[id] = LedgerSegmentChange(id: id, before: firstBefore, after: after)
+        return didChange
     }
 
     private func uniqueSegments(_ segments: [TimeSegment]) -> [TimeSegment] {

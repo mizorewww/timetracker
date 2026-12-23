@@ -23,33 +23,13 @@ extension TimeTrackerStore {
             .visibleDeduplicatedByID()
     }
 
-    func fetchChecklistItems(taskIDs: Set<UUID>) throws -> [ChecklistItem] {
-        guard let modelContext, taskIDs.isEmpty == false else { return [] }
-        let requestedTaskIDs = Array(taskIDs)
-        let descriptor = FetchDescriptor<ChecklistItem>(
-            predicate: #Predicate { requestedTaskIDs.contains($0.taskID) }
-        )
-        return try modelContext.fetch(descriptor)
-            .visibleDeduplicatedByID()
-    }
-
-    func fetchChecklistItemVisuals() throws -> [ChecklistItemVisual] {
-        guard let modelContext else { return [] }
-        let all = try modelContext.fetch(FetchDescriptor<ChecklistItemVisual>())
+    /// The icon that counts for each checklist item.
+    func fetchChecklistItemVisuals() throws -> [UUID: ChecklistItemVisual] {
+        guard let modelContext else { return [:] }
+        return try modelContext.fetch(FetchDescriptor<ChecklistItemVisual>())
             .deduplicatedByID()
-        return all.logicalWinnersByChecklistItemID().values
-            .filter { $0.deletedAt == nil }
-    }
-
-    func fetchChecklistItemVisuals(checklistItemIDs: Set<UUID>) throws -> [ChecklistItemVisual] {
-        guard let modelContext, checklistItemIDs.isEmpty == false else { return [] }
-        let requestedItemIDs = Array(checklistItemIDs)
-        let descriptor = FetchDescriptor<ChecklistItemVisual>(
-            predicate: #Predicate { requestedItemIDs.contains($0.checklistItemID) }
-        )
-        let all = try modelContext.fetch(descriptor).deduplicatedByID()
-        return all.logicalWinnersByChecklistItemID().values
-            .filter { $0.deletedAt == nil }
+            .logicalWinnersByChecklistItemID()
+            .filter { $0.value.deletedAt == nil }
     }
 
     func fetchInboxItems() throws -> [InboxItem] {
@@ -60,16 +40,6 @@ extension TimeTrackerStore {
     func fetchInboxSuggestions() throws -> [InboxSuggestion] {
         guard let modelContext else { return [] }
         return try modelContext.fetch(FetchDescriptor<InboxSuggestion>())
-            .visibleDeduplicatedByID()
-    }
-
-    func fetchInboxSuggestions(inboxItemIDs: Set<UUID>) throws -> [InboxSuggestion] {
-        guard let modelContext, inboxItemIDs.isEmpty == false else { return [] }
-        let requestedItemIDs = Array(inboxItemIDs)
-        let descriptor = FetchDescriptor<InboxSuggestion>(
-            predicate: #Predicate { requestedItemIDs.contains($0.inboxItemID) }
-        )
-        return try modelContext.fetch(descriptor)
             .visibleDeduplicatedByID()
     }
 

@@ -179,9 +179,9 @@ private nonisolated extension AITaskWorkspaceOperation {
         case .useExistingCategory:
             nil
         case .createCategory, .updateCategory, .deleteCategory, .createTask, .updateTask, .archiveTask:
-            .taskChanged(taskID: nil, affectedAncestorIDs: [])
+            .tasksChanged
         case .createChecklistItem, .updateChecklistItem, .deleteChecklistItem:
-            .checklistChanged(taskID: nil, affectedAncestorIDs: [])
+            .checklistChanged
         }
     }
 

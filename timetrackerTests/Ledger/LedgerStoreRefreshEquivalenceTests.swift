@@ -4,8 +4,7 @@ import Testing
 @testable import timetracker
 
 /// Scoped ledger refreshes (history ranges + visible window) must leave the
-/// in-memory ledger and the incrementally updated rollups exactly where a
-/// full rebuild from SwiftData would put them.
+/// in-memory ledger exactly where a full rebuild from SwiftData would put it.
 @Suite(.serialized)
 @MainActor
 struct LedgerStoreRefreshEquivalenceTests {
@@ -56,14 +55,6 @@ struct LedgerStoreRefreshEquivalenceTests {
 
         var incremental = LedgerStore()
         try incremental.refresh(repository: repository, now: now, calendar: calendar)
-        var incrementalRollups = RollupStore()
-        try incrementalRollups.refresh(
-            tasks: [taskA, taskB],
-            segments: repository.allSegments(),
-            checklistItems: [],
-            now: now,
-            calendar: calendar
-        )
 
         let movedRange = StoreInvalidationRange(start: moved.startedAt, end: moved.endedAt ?? now)
         moved.startedAt = now.addingTimeInterval(-5 * day)
@@ -74,7 +65,6 @@ struct LedgerStoreRefreshEquivalenceTests {
         try context.save()
 
         let later = now.addingTimeInterval(60)
-        incremental.resetRollupChanges()
         try incremental.refreshHistoryRanges(
             repository: repository,
             ranges: [
@@ -86,25 +76,9 @@ struct LedgerStoreRefreshEquivalenceTests {
             now: later
         )
         try incremental.refreshVisible(repository: repository, now: later, calendar: calendar)
-        incrementalRollups.refreshAffected(
-            directTaskIDs: [],
-            explicitAncestorTaskIDs: [],
-            segmentChanges: incremental.rollupChanges,
-            checklistItemsByTaskID: [:],
-            now: later,
-            calendar: calendar
-        )
 
         var rebuilt = LedgerStore()
         try rebuilt.refresh(repository: repository, now: later, calendar: calendar)
-        var rebuiltRollups = RollupStore()
-        try rebuiltRollups.refresh(
-            tasks: [taskA, taskB],
-            segments: repository.allSegments(),
-            checklistItems: [],
-            now: later,
-            calendar: calendar
-        )
 
         let intervals = [
             DateInterval(start: today.start, end: today.end),
@@ -129,7 +103,7 @@ struct LedgerStoreRefreshEquivalenceTests {
         #expect(incremental.activeSegments.map(\.id) == rebuilt.activeSegments.map(\.id))
         #expect(incremental.todaySegments.map(\.id) == rebuilt.todaySegments.map(\.id))
         #expect(Set(incremental.sessions.map(\.id)) == Set(rebuilt.sessions.map(\.id)))
-        #expect(incrementalRollups.taskRollups == rebuiltRollups.taskRollups)
+        #expect(incremental.segmentSnapshotByID == rebuilt.segmentSnapshotByID)
     }
 
     private func ids(_ segments: [TimeSegment]) -> Set<UUID> {

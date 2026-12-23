@@ -24,14 +24,14 @@ extension StoreScopedInboxCommandCoordinator {
         itemID: UUID,
         requestedRevisionID: UUID,
         result: LLMInboxSuggestionResult
-    ) throws -> InboxMutationOutcome {
+    ) throws -> Bool {
         try session.withFreshMutationContext { context in
             guard let item = try visibleItem(id: itemID, context: context),
                   item.suggestionRevisionID == requestedRevisionID,
                   item.acceptsSuggestion,
                   try suggestions(for: item, context: context).contains(where: { $0.applies(to: item) }) == false,
                   try isAvailable(result.destination, context: context)
-            else { return .unchanged }
+            else { return false }
 
             let now = nowProvider()
             try tombstoneSuggestions(for: item, context: context, now: now)
@@ -45,7 +45,7 @@ extension StoreScopedInboxCommandCoordinator {
                 generatedAt: now,
                 deviceID: deviceID
             ))
-            return InboxMutationOutcome(affectedItemIDs: [itemID], didMutate: true)
+            return true
         }
     }
 
@@ -82,7 +82,7 @@ extension StoreScopedInboxCommandCoordinator {
     ) throws -> Bool {
         switch destination {
         case let .childTask(taskID), let .checklist(taskID):
-            try trackableTasks(context: context).trackableIDs.contains(taskID)
+            try trackableTaskIDs(context: context).contains(taskID)
         case let .category(categoryID):
             try SwiftDataTaskRepository(context: context, deviceID: deviceID).category(id: categoryID) != nil
         }

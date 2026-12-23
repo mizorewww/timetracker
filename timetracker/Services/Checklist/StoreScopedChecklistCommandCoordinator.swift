@@ -13,16 +13,9 @@ struct ChecklistMutationOutcome: Equatable {
     let taskID: UUID
     let itemID: UUID?
     let didMutate: Bool
-    let affectedAncestorIDs: Set<UUID>
 
     var events: Set<StoreDomainEvent> {
-        guard didMutate else { return [] }
-        return [
-            .checklistChanged(
-                taskID: taskID,
-                affectedAncestorIDs: affectedAncestorIDs
-            ),
-        ]
+        didMutate ? [.checklistChanged] : []
     }
 }
 
@@ -46,8 +39,7 @@ struct StoreScopedChecklistCommandCoordinator {
 
     /// Resolves the task and its parent chain by ID after the lock is held.
     /// The operation learns whether the branch can still receive work (no
-    /// archived task on the chain); the outcome carries the ancestors whose
-    /// rollups the checklist change affects.
+    /// archived task on the chain).
     func withCanonicalTask(
         taskID: UUID,
         operation: (ModelContext, _ isTrackable: Bool) throws -> (itemID: UUID?, didMutate: Bool)
@@ -57,10 +49,10 @@ struct StoreScopedChecklistCommandCoordinator {
             guard let task = try repository.task(id: taskID) else {
                 throw StoreScopedChecklistMutationError.taskUnavailable
             }
-            var ancestorIDs: Set<UUID> = []
+            var visitedIDs: Set<UUID> = []
             var isTrackable = task.isArchivedForLifecycle == false
             var cursor = task
-            while let parentID = cursor.parentID, ancestorIDs.insert(parentID).inserted {
+            while let parentID = cursor.parentID, visitedIDs.insert(parentID).inserted {
                 guard let parent = try repository.task(id: parentID) else { break }
                 isTrackable = isTrackable && parent.isArchivedForLifecycle == false
                 cursor = parent
@@ -69,8 +61,7 @@ struct StoreScopedChecklistCommandCoordinator {
             return ChecklistMutationOutcome(
                 taskID: taskID,
                 itemID: result.itemID,
-                didMutate: result.didMutate,
-                affectedAncestorIDs: ancestorIDs
+                didMutate: result.didMutate
             )
         }
     }

@@ -33,92 +33,43 @@ nonisolated struct StoreInvalidationRange: Hashable, Sendable {
 }
 
 nonisolated enum StoreDomainEvent: Hashable, Sendable {
-    case taskChanged(taskID: UUID?, affectedAncestorIDs: Set<UUID>)
-    case checklistChanged(taskID: UUID?, affectedAncestorIDs: Set<UUID>)
+    case tasksChanged
+    case checklistChanged
     case ledgerChanged(taskID: UUID?, dateInterval: StoreInvalidationRange?, isVisible: Bool)
     case pomodoroChanged(taskID: UUID?)
     case preferenceChanged(key: String?)
     case countdownChanged
-    case inboxChanged(itemIDs: Set<UUID>)
+    case inboxChanged
     case remoteImportCompleted
     case fullSync
 
-    /// Refresh scopes and record identities one committed event invalidates.
-    fileprivate var impact: StoreRefreshImpact {
+    fileprivate var scopes: Set<StoreRefreshScope> {
         switch self {
-        case let .taskChanged(taskID, ancestorIDs):
-            StoreRefreshImpact(
-                scopes: [.tasks, .rollups, .analytics],
-                directTaskID: taskID,
-                ancestorTaskIDs: ancestorIDs
-            )
-        case let .checklistChanged(taskID, ancestorIDs):
-            StoreRefreshImpact(
-                scopes: [.checklist, .rollups, .analytics],
-                directTaskID: taskID,
-                ancestorTaskIDs: ancestorIDs,
-                checklistTaskIDs: taskID.map { [$0] } ?? []
-            )
-        case let .ledgerChanged(taskID, dateInterval, isVisible):
-            StoreRefreshImpact(
-                scopes: isVisible
-                    ? [.ledgerVisible, .pomodoro, .rollups, .analytics]
-                    : [.ledgerHistory, .rollups, .analytics],
-                directTaskID: taskID,
-                ledgerRanges: dateInterval.map { [$0] } ?? []
-            )
-        case let .pomodoroChanged(taskID):
-            StoreRefreshImpact(
-                scopes: [.ledgerVisible, .pomodoro, .rollups, .analytics],
-                directTaskID: taskID
-            )
-        case .preferenceChanged:
-            StoreRefreshImpact(scopes: [.preferences])
-        case .countdownChanged:
-            StoreRefreshImpact(scopes: [.countdown])
-        case let .inboxChanged(itemIDs):
-            StoreRefreshImpact(scopes: [.inbox], inboxItemIDs: itemIDs)
-        case .remoteImportCompleted, .fullSync:
-            StoreRefreshImpact(scopes: StoreRefreshScope.full)
+        case .tasksChanged: [.tasks, .rollups, .analytics]
+        case .checklistChanged: [.checklist, .rollups, .analytics]
+        case .ledgerChanged(_, _, isVisible: true), .pomodoroChanged: [.ledgerVisible, .pomodoro, .rollups, .analytics]
+        case .ledgerChanged(_, _, isVisible: false): [.ledgerHistory, .rollups, .analytics]
+        case .preferenceChanged: [.preferences]
+        case .countdownChanged: [.countdown]
+        case .inboxChanged: [.inbox]
+        case .remoteImportCompleted, .fullSync: StoreRefreshScope.full
+        }
+    }
+
+    /// The task a changed record belongs to.
+    var recordTaskID: UUID? {
+        switch self {
+        case let .ledgerChanged(taskID, _, _), let .pomodoroChanged(taskID): taskID
+        default: nil
         }
     }
 }
 
-private nonisolated struct StoreRefreshImpact {
-    var scopes: Set<StoreRefreshScope>
-    var directTaskID: UUID?
-    var ancestorTaskIDs: Set<UUID> = []
-    var checklistTaskIDs: Set<UUID> = []
-    var ledgerRanges: [StoreInvalidationRange] = []
-    var inboxItemIDs: Set<UUID> = []
-}
-
+/// What to read again after a change. Only the ledger is read in part: its
+/// history is the one table that grows without end.
 nonisolated struct StoreRefreshPlan: Equatable, Sendable {
     let scopes: Set<StoreRefreshScope>
-    /// Direct task IDs plus explicitly affected ancestors.
-    let affectedTaskIDs: Set<UUID>
-    let directlyAffectedTaskIDs: Set<UUID>
-    let explicitlyAffectedAncestorTaskIDs: Set<UUID>
-    let directlyAffectedChecklistTaskIDs: Set<UUID>
-    let affectedInboxItemIDs: Set<UUID>
-    let affectedLedgerRanges: [StoreInvalidationRange]
-
-    init(
-        scopes: Set<StoreRefreshScope>,
-        directlyAffectedTaskIDs: Set<UUID> = [],
-        explicitlyAffectedAncestorTaskIDs: Set<UUID> = [],
-        directlyAffectedChecklistTaskIDs: Set<UUID> = [],
-        affectedInboxItemIDs: Set<UUID> = [],
-        affectedLedgerRanges: [StoreInvalidationRange] = []
-    ) {
-        self.scopes = scopes
-        affectedTaskIDs = directlyAffectedTaskIDs.union(explicitlyAffectedAncestorTaskIDs)
-        self.directlyAffectedTaskIDs = directlyAffectedTaskIDs
-        self.explicitlyAffectedAncestorTaskIDs = explicitlyAffectedAncestorTaskIDs
-        self.directlyAffectedChecklistTaskIDs = directlyAffectedChecklistTaskIDs
-        self.affectedInboxItemIDs = affectedInboxItemIDs
-        self.affectedLedgerRanges = affectedLedgerRanges
-    }
+    var affectedLedgerRanges: [StoreInvalidationRange] = []
 
     var refreshTasks: Bool {
         scopes.contains(.tasks)
@@ -167,26 +118,12 @@ nonisolated struct StoreRefreshPlan: Equatable, Sendable {
 
 nonisolated enum StoreRefreshPlanner: Sendable {
     static func plan(after events: Set<StoreDomainEvent>) -> StoreRefreshPlan {
-        var impact = StoreRefreshImpact(scopes: [])
-        var directTaskIDs = Set<UUID>()
-        for event in events {
-            let eventImpact = event.impact
-            impact.scopes.formUnion(eventImpact.scopes)
-            if let taskID = eventImpact.directTaskID {
-                directTaskIDs.insert(taskID)
+        StoreRefreshPlan(
+            scopes: events.reduce(into: []) { $0.formUnion($1.scopes) },
+            affectedLedgerRanges: events.compactMap {
+                guard case let .ledgerChanged(_, range, _) = $0 else { return nil }
+                return range
             }
-            impact.ancestorTaskIDs.formUnion(eventImpact.ancestorTaskIDs)
-            impact.checklistTaskIDs.formUnion(eventImpact.checklistTaskIDs)
-            impact.ledgerRanges += eventImpact.ledgerRanges
-            impact.inboxItemIDs.formUnion(eventImpact.inboxItemIDs)
-        }
-        return StoreRefreshPlan(
-            scopes: impact.scopes,
-            directlyAffectedTaskIDs: directTaskIDs,
-            explicitlyAffectedAncestorTaskIDs: impact.ancestorTaskIDs,
-            directlyAffectedChecklistTaskIDs: impact.checklistTaskIDs,
-            affectedInboxItemIDs: impact.inboxItemIDs,
-            affectedLedgerRanges: impact.ledgerRanges
         )
     }
 }

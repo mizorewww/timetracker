@@ -18,27 +18,17 @@ enum StoreScopedInboxMutationError: LocalizedError, Equatable {
     }
 }
 
-struct InboxMutationOutcome: Equatable {
-    let affectedItemIDs: Set<UUID>
-    let didMutate: Bool
-
-    static let unchanged = InboxMutationOutcome(affectedItemIDs: [], didMutate: false)
-
-    var events: Set<StoreDomainEvent> {
-        didMutate ? [.inboxChanged(itemIDs: affectedItemIDs)] : []
-    }
-}
-
 /// Serializes every Inbox command with the other store-scoped writers. Rows
-/// are read again in a fresh context once the lock is held.
+/// are read again in a fresh context once the lock is held. Each returns
+/// whether it changed something.
 @MainActor
 struct StoreScopedInboxCommandCoordinator {
     let session: StoreMutationSession
     var deviceID = DeviceIdentity.current
     var nowProvider: () -> Date = Date.init
 
-    func add(title: String) throws -> InboxMutationOutcome {
-        guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return .unchanged }
+    func add(title: String) throws -> Bool {
+        guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return false }
         let title = try UserText.name(title, of: .inboxItem)
         return try session.withFreshMutationContext { context in
             let item = try InboxItem(
@@ -47,11 +37,11 @@ struct StoreScopedInboxCommandCoordinator {
                 deviceID: deviceID
             )
             context.insert(item)
-            return InboxMutationOutcome(affectedItemIDs: [item.id], didMutate: true)
+            return true
         }
     }
 
-    func toggle(itemID: UUID) throws -> InboxMutationOutcome {
+    func toggle(itemID: UUID) throws -> Bool {
         try mutate(itemID: itemID) { item, _, now in
             item.isCompleted.toggle()
             item.completedAt = item.isCompleted ? now : nil
@@ -61,7 +51,7 @@ struct StoreScopedInboxCommandCoordinator {
 
     /// An emptied title deletes the item. A new title starts a new suggestion
     /// revision, so the old suggestion and its dismissal no longer apply.
-    func updateTitle(itemID: UUID, title: String) throws -> InboxMutationOutcome {
+    func updateTitle(itemID: UUID, title: String) throws -> Bool {
         guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
             return try delete(itemID: itemID)
         }
@@ -76,7 +66,7 @@ struct StoreScopedInboxCommandCoordinator {
         }
     }
 
-    func delete(itemID: UUID) throws -> InboxMutationOutcome {
+    func delete(itemID: UUID) throws -> Bool {
         try mutate(itemID: itemID) { item, context, now in
             item.deletedAt = now
             try tombstoneSuggestions(for: item, context: context, now: now)
@@ -84,7 +74,7 @@ struct StoreScopedInboxCommandCoordinator {
         }
     }
 
-    func discardSuggestion(itemID: UUID) throws -> InboxMutationOutcome {
+    func discardSuggestion(itemID: UUID) throws -> Bool {
         try mutate(itemID: itemID) { item, context, now in
             item.dismissedSuggestionRevisionID = item.suggestionRevisionID
             try tombstoneSuggestions(for: item, context: context, now: now)
@@ -94,20 +84,20 @@ struct StoreScopedInboxCommandCoordinator {
 
     /// `orderedItemIDs` must name exactly the open items; anything else means
     /// the list changed since it was shown.
-    func reorder(orderedItemIDs: [UUID]) throws -> InboxMutationOutcome {
+    func reorder(orderedItemIDs: [UUID]) throws -> Bool {
         try session.withFreshMutationContext { context in
             let itemByID = try openItems(context: context).latestByID()
             guard orderedItemIDs.count == itemByID.count, Set(orderedItemIDs) == Set(itemByID.keys) else {
                 throw StoreScopedInboxMutationError.inboxChanged
             }
-            var movedIDs: Set<UUID> = []
+            var didMove = false
             for (index, id) in orderedItemIDs.enumerated() {
                 guard let item = itemByID[id], item.sortOrder != SortOrderPolicy.position(index) else { continue }
                 item.sortOrder = SortOrderPolicy.position(index)
                 item.markMutated(at: nowProvider(), deviceID: deviceID)
-                movedIDs.insert(id)
+                didMove = true
             }
-            return InboxMutationOutcome(affectedItemIDs: movedIDs, didMutate: movedIDs.isEmpty == false)
+            return didMove
         }
     }
 
@@ -140,15 +130,15 @@ struct StoreScopedInboxCommandCoordinator {
     private func mutate(
         itemID: UUID,
         _ change: (InboxItem, ModelContext, Date) throws -> Bool
-    ) throws -> InboxMutationOutcome {
+    ) throws -> Bool {
         try session.withFreshMutationContext { context in
             guard let item = try visibleItem(id: itemID, context: context) else {
                 throw StoreScopedInboxMutationError.inboxChanged
             }
             let now = nowProvider()
-            guard try change(item, context, now) else { return .unchanged }
+            guard try change(item, context, now) else { return false }
             item.markMutated(at: now, deviceID: deviceID)
-            return InboxMutationOutcome(affectedItemIDs: [itemID], didMutate: true)
+            return true
         }
     }
 }

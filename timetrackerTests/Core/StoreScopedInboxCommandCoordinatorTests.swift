@@ -168,7 +168,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
                 modelID: "model"
             )
         )
-        #expect(staleOutcome.didMutate == false)
+        #expect(staleOutcome == false)
 
         // 3. Matching suggestion stores, and discardSuggestion tombstones it and records dismissal.
         let storedOutcome = try inbox.storeGeneratedSuggestion(
@@ -182,10 +182,10 @@ struct StoreScopedInboxCommandCoordinatorTests {
                 modelID: "model"
             )
         )
-        #expect(storedOutcome.didMutate)
+        #expect(storedOutcome)
 
         let discardOutcome = try inbox.discardSuggestion(itemID: suggestionItem.id)
-        #expect(discardOutcome.didMutate)
+        #expect(discardOutcome)
         let freshContext = ModelContext(context.container)
         let updatedItem = try #require(
             try freshContext.fetch(FetchDescriptor<InboxItem>())

@@ -24,7 +24,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         _ = try timer.stop(segmentID: started.segmentID)
         let archived = try lifecycle.archive(taskID: parent.id)
 
-        #expect(archived.didMutate)
+        #expect(archived)
         #expect(try task(parent.id, in: context.container).archivedAt != nil)
     }
 
@@ -36,7 +36,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let lifecycle = StoreScopedTaskLifecycleCommandCoordinator(session: .testHarness(context.container))
 
         _ = try lifecycle.archive(taskID: created.id)
-        #expect(try lifecycle.archive(taskID: created.id).didMutate == false)
+        #expect(try lifecycle.archive(taskID: created.id) == false)
         _ = try lifecycle.unarchive(taskID: created.id)
 
         let restored = try task(created.id, in: context.container)

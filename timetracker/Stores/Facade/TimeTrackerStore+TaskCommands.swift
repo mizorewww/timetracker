@@ -35,20 +35,20 @@ extension TimeTrackerStore {
             return .failed(message: AppStrings.localized("task.nameRequired"))
         }
         do {
-            let outcome = try StoreScopedTaskLifecycleCommandCoordinator(
+            let savedTaskID = try StoreScopedTaskLifecycleCommandCoordinator(
                 session: requireMutationSession()
             ).save(
                 draft: draft,
                 sanitizedTitle: sanitizedTitle
             )
-            finishStoreScopedMutation(events: outcome.events)
+            finishStoreScopedMutation(events: [.tasksChanged, .checklistChanged])
             if selectsSavedTask {
-                selectedTaskID = outcome.savedTaskID
+                selectedTaskID = savedTaskID
             }
             if let returnDestination {
                 desktopDestination = returnDestination
             }
-            return .saved(taskID: outcome.savedTaskID)
+            return .saved(taskID: savedTaskID)
         } catch {
             if error is TaskLifecycleMutationError {
                 refreshStoreScopedTaskLifecycleReadModels()
@@ -72,7 +72,7 @@ extension TimeTrackerStore {
 
     func unarchiveTask(taskID: UUID) throws {
         try performStoreCommand(
-            eventsForOutcome: \.events,
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
             command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).unarchive(taskID: taskID) }
         )
@@ -82,7 +82,7 @@ extension TimeTrackerStore {
 
     private func performStoreScopedTaskArchive(taskID: UUID) throws {
         try performStoreCommand(
-            eventsForOutcome: \.events,
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
             command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).archive(taskID: taskID) }
         )

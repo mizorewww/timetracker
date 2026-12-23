@@ -1,13 +1,9 @@
 import Foundation
 
 extension TimeTrackerStore {
-    func refreshTaskDomain(plan: StoreRefreshPlan) throws {
+    func refreshTaskDomain() throws {
         guard let taskRepository else { return }
-        if plan.affectedTaskIDs.isEmpty || tasks.isEmpty {
-            try taskDomainStore.refresh(repository: taskRepository)
-        } else {
-            try taskDomainStore.refreshTaskScoped(taskIDs: plan.affectedTaskIDs, repository: taskRepository)
-        }
+        try taskDomainStore.refresh(repository: taskRepository)
         // Domain-store arrays are the single owner; the facade exposes them as
         // passthroughs, so only the derived facade indexes need rebuilding.
         rebuildTaskIndexes()
@@ -18,7 +14,6 @@ extension TimeTrackerStore {
 
     func refreshLedgerDomain(plan: StoreRefreshPlan) throws {
         guard let timeRepository else { return }
-        ledgerDomainStore.resetRollupChanges()
         if plan.includeLedgerHistory, plan.affectedLedgerRanges.isEmpty == false {
             try ledgerDomainStore.refreshVisible(repository: timeRepository)
             try ledgerDomainStore.refreshHistoryRanges(
@@ -83,73 +78,24 @@ extension TimeTrackerStore {
         }
     }
 
-    func refreshChecklistDomain(plan: StoreRefreshPlan) throws {
-        let scopedTaskIDs = plan.directlyAffectedChecklistTaskIDs
-        if scopedTaskIDs.isEmpty || checklistDomainStore.isInitialized == false {
-            try checklistDomainStore.refresh(
-                items: fetchChecklistItems(),
-                visuals: fetchChecklistItemVisuals()
-            )
-        } else {
-            let scopedItems = try fetchChecklistItems(taskIDs: scopedTaskIDs)
-            try checklistDomainStore.refreshTaskScoped(
-                taskIDs: scopedTaskIDs,
-                items: scopedItems,
-                visuals: fetchChecklistItemVisuals(checklistItemIDs: Set(scopedItems.map(\.id)))
-            )
-        }
+    func refreshChecklistDomain() throws {
+        try checklistDomainStore.refresh(items: fetchChecklistItems(), visualByItemID: fetchChecklistItemVisuals())
         cancelInvalidChecklistVisualSuggestionRequests()
     }
 
-    func refreshInboxDomain(plan: StoreRefreshPlan) throws {
-        let items = try fetchInboxItems()
-        if plan.affectedInboxItemIDs.isEmpty || inboxSuggestions.isEmpty {
-            try inboxDomainStore.refresh(items: items, suggestions: fetchInboxSuggestions())
-        } else {
-            inboxDomainStore.refresh(items: items, suggestions: inboxSuggestions)
-            try inboxDomainStore.refreshSuggestions(
-                fetchInboxSuggestions(inboxItemIDs: plan.affectedInboxItemIDs),
-                for: plan.affectedInboxItemIDs
-            )
-        }
+    func refreshInboxDomain() throws {
+        try inboxDomainStore.refresh(items: fetchInboxItems(), suggestions: fetchInboxSuggestions())
         cancelInvalidInboxSuggestionRequests()
     }
 
-    /// What changed in the ledger since the last rollup. A record whose session
-    /// has not synced does not count, as in a full refresh.
-    var readableRollupChanges: [LedgerSegmentChange] {
-        ledgerDomainStore.rollupChanges.map { change in
-            readableLedgerSegmentIDs.contains(change.id)
-                ? change
-                : LedgerSegmentChange(id: change.id, before: change.before, after: nil)
-        }
-    }
-
-    func refreshRollupDomain(plan: StoreRefreshPlan) {
-        let requiresFullLedgerReindex = plan.includeLedgerHistory && plan.affectedLedgerRanges.isEmpty
-        if plan.refreshTasks || plan.directlyAffectedTaskIDs.isEmpty || requiresFullLedgerReindex {
-            rollupDomainStore.refresh(
-                tasks: tasks,
-                segments: allSegments,
-                checklistItems: checklistItems,
-                forecastEligibleTaskIDs: forecastEligibleTaskIDs(),
-                now: Date()
-            )
-        } else {
-            let scopedChecklistItems = plan.directlyAffectedChecklistTaskIDs.reduce(
-                into: [UUID: [ChecklistItem]]()
-            ) { result, taskID in
-                result[taskID] = checklistDomainStore.items(for: taskID)
-            }
-            rollupDomainStore.refreshAffected(
-                directTaskIDs: plan.directlyAffectedTaskIDs,
-                explicitAncestorTaskIDs: plan.explicitlyAffectedAncestorTaskIDs,
-                segmentChanges: plan.refreshLedger ? readableRollupChanges : [],
-                checklistItemsByTaskID: scopedChecklistItems,
-                forecastEligibleTaskIDs: forecastEligibleTaskIDs(),
-                now: Date()
-            )
-        }
+    func refreshRollupDomain() {
+        rollupDomainStore.refresh(
+            tasks: tasks,
+            records: ledgerDomainStore.segmentSnapshotByID.values.filter { readableLedgerSegmentIDs.contains($0.id) },
+            checklistItems: checklistItems,
+            forecastEligibleTaskIDs: forecastEligibleTaskIDs(),
+            now: Date()
+        )
     }
 
     func refreshAnalyticsDomain() {

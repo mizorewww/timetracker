@@ -21,7 +21,7 @@ struct TaskCategoryMutationOutcome: Equatable {
 
     var events: Set<StoreDomainEvent> {
         guard didMutate else { return [] }
-        return [.taskChanged(taskID: nil, affectedAncestorIDs: [])]
+        return [.tasksChanged]
     }
 }
 

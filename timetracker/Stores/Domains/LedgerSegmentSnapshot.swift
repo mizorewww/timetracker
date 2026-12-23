@@ -1,8 +1,7 @@
 import Foundation
 
-/// Immutable value captured from a SwiftData model before a command mutates it.
-/// Model instances are reference types, so retaining only `TimeSegment` objects
-/// cannot produce a reliable before/after delta after an in-context edit.
+/// The values of a record. A `TimeSegment` is edited in place, so only a copy
+/// can tell that it changed, and SwiftData is slow to read a whole history from.
 struct LedgerSegmentSnapshot: Equatable {
     let id: UUID
     let sessionID: UUID
@@ -30,14 +29,4 @@ struct LedgerSegmentSnapshot: Equatable {
             now: now
         )
     }
-
-    func isTimeSensitive(at now: Date) -> Bool {
-        endedAt == nil || endedAt.map { $0 > now } == true
-    }
-}
-
-struct LedgerSegmentChange: Equatable {
-    let id: UUID
-    let before: LedgerSegmentSnapshot?
-    let after: LedgerSegmentSnapshot?
 }

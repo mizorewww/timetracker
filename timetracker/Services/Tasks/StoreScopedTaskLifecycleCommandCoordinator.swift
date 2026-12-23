@@ -17,7 +17,8 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         self.deviceID = deviceID
     }
 
-    func archive(taskID: UUID) throws -> TaskArchivingOutcome {
+    /// Returns whether the task was not archived before.
+    func archive(taskID: UUID) throws -> Bool {
         try session.withFreshMutationContext { context in
             let taskRepository = SwiftDataTaskRepository(
                 context: context,
@@ -28,17 +29,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
                 throw TaskLifecycleMutationError.taskNotFound
             }
 
-            let relatedTaskIDs = Self.relatedTaskIDs(
-                for: task,
-                tasks: tasks
-            )
-            guard task.archivedAt == nil else {
-                return TaskArchivingOutcome(
-                    taskID: taskID,
-                    didMutate: false,
-                    relatedTaskIDs: relatedTaskIDs
-                )
-            }
+            guard task.archivedAt == nil else { return false }
 
             let subtreeIDs = TaskTreeService
                 .descendantIDs(of: taskID, tasks: tasks)
@@ -48,15 +39,12 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
 
             try taskRepository.archiveTask(taskID: taskID)
-            return TaskArchivingOutcome(
-                taskID: taskID,
-                didMutate: true,
-                relatedTaskIDs: relatedTaskIDs
-            )
+            return true
         }
     }
 
-    func unarchive(taskID: UUID) throws -> TaskArchivingOutcome {
+    /// Returns whether the task was archived before.
+    func unarchive(taskID: UUID) throws -> Bool {
         try session.withFreshMutationContext { context in
             let taskRepository = SwiftDataTaskRepository(
                 context: context,
@@ -66,14 +54,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             guard let task = tasks.first(where: { $0.id == taskID }) else {
                 throw TaskLifecycleMutationError.taskNotFound
             }
-            let relatedTaskIDs = Self.relatedTaskIDs(for: task, tasks: tasks)
-            guard task.deletedAt == nil, task.isArchivedForLifecycle else {
-                return TaskArchivingOutcome(
-                    taskID: taskID,
-                    didMutate: false,
-                    relatedTaskIDs: relatedTaskIDs
-                )
-            }
+            guard task.deletedAt == nil, task.isArchivedForLifecycle else { return false }
             let taskByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
             let repairPlan = TaskHierarchyRepairPlan(canonicalTasks: tasks)
             guard TaskTrackingAvailabilityService.hasArchivedAncestor(
@@ -85,41 +66,18 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
 
             try taskRepository.unarchiveTask(taskID: taskID)
-            return TaskArchivingOutcome(
-                taskID: taskID,
-                didMutate: true,
-                relatedTaskIDs: relatedTaskIDs
-            )
+            return true
         }
-    }
-
-    static func relatedTaskIDs(
-        for task: TaskNode,
-        tasks: [TaskNode]
-    ) -> Set<UUID> {
-        let taskByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
-        var related = TaskTreeService
-            .descendantIDs(of: task.id, tasks: tasks)
-            .union([task.id])
-        var visited = Set<UUID>()
-        var parentID = task.parentID
-        while let currentID = parentID,
-              visited.insert(currentID).inserted,
-              let parent = taskByID[currentID]
-        {
-            related.insert(currentID)
-            parentID = parent.parentID
-        }
-        return related
     }
 }
 
 extension StoreScopedTaskLifecycleCommandCoordinator {
+    /// Returns the ID of the saved task.
     func save(
         draft: TaskEditorDraft,
         sanitizedTitle: String,
         now: Date = Date()
-    ) throws -> TaskDraftMutationOutcome {
+    ) throws -> UUID {
         // Authorization must reject a read-only store before any draft
         // validation work; the session re-checks it before taking the lock.
         try session.writeAuthorization.requireUserWritesAllowed()
@@ -154,12 +112,6 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 context: context
             )
 
-            let relatedBeforeSave = existingTask.map {
-                Self.relatedTaskIDs(for: $0, tasks: tasksBeforeSave)
-            } ?? []
-            let ancestorsBeforeSave = existingTask.map {
-                Self.ancestorTaskIDs(for: $0, tasks: tasksBeforeSave)
-            } ?? []
             let sanitizedNotes = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             let estimatedSeconds = TaskEstimatePolicy.seconds(fromMinutes: draft.estimatedMinutes)
             let dueAt = draft.hasDueDate ? draft.dueAt : nil
@@ -197,7 +149,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 context: context,
                 deviceID: resolvedDeviceID
             )
-            let recurrenceEvents = try TaskDraftProgressMutationService(
+            try TaskDraftProgressMutationService(
                 context: context,
                 deviceID: resolvedDeviceID
             ).apply(
@@ -206,37 +158,8 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 now: now
             )
 
-            // Saving moves at most the edited task under `draft.parentID`
-            // (validation rejects cycles), so its descendants are already in
-            // `relatedBeforeSave` and its new ancestors are the parent chain
-            // in the pre-save tree; no second whole-tree read is needed.
-            let ancestorsAfterSave = Self.ancestorTaskIDs(
-                startingAt: draft.parentID,
-                tasks: tasksBeforeSave
-            )
-            return TaskDraftMutationOutcome(
-                savedTaskID: savedTaskID,
-                relatedTaskIDs: relatedBeforeSave
-                    .union(ancestorsAfterSave)
-                    .union([savedTaskID]),
-                checklistAncestorIDs: ancestorsBeforeSave.union(ancestorsAfterSave),
-                recurrenceEvents: recurrenceEvents
-            )
+            return savedTaskID
         }
-    }
-
-    private static func ancestorTaskIDs(
-        for task: TaskNode,
-        tasks: [TaskNode]
-    ) -> Set<UUID> {
-        TaskTreeService.ancestorIDs(startingAt: task.parentID, tasks: tasks)
-    }
-
-    private static func ancestorTaskIDs(
-        startingAt firstParentID: UUID?,
-        tasks: [TaskNode]
-    ) -> Set<UUID> {
-        TaskTreeService.ancestorIDs(startingAt: firstParentID, tasks: tasks)
     }
 }
 

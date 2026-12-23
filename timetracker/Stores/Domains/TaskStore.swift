@@ -19,40 +19,7 @@ struct TaskStore {
         try refreshTaskProgress(repository: repository)
     }
 
-    mutating func refreshTaskScoped(taskIDs: Set<UUID>, repository: SwiftDataTaskRepository) throws {
-        guard taskIDs.isEmpty == false else { return }
-        var fetchedTasks = try repository.tasks(ids: taskIDs)
-        let visibleScopeIDs = Set(fetchedTasks.map(\.id))
-        let cachedRelatedTaskIDs = Set(
-            recurrenceOccurrences.lazy.filter {
-                visibleScopeIDs.contains($0.templateTaskID) ||
-                    visibleScopeIDs.contains($0.generatedTaskID)
-            }.map(\.generatedTaskID)
-        )
-        let fetchedRelatedTaskIDs = try Set(
-            repository.taskRecurrenceOccurrences(
-                taskIDs: visibleScopeIDs
-            ).map(\.generatedTaskID)
-        )
-        let relatedTaskIDs = cachedRelatedTaskIDs.union(
-            fetchedRelatedTaskIDs
-        )
-        fetchedTasks = try (
-            fetchedTasks + (repository.tasks(ids: relatedTaskIDs))
-        ).deduplicatedByID()
-        let scopedTaskIDs = taskIDs.union(relatedTaskIDs)
-
-        // Tasks below one that is gone or has not synced stay, as in a full refresh.
-        tasks = (tasks.filter { scopedTaskIDs.contains($0.id) == false } + fetchedTasks)
-            .deduplicatedByID()
-            .sorted(byKey: \.hierarchyOrderKey, by: <)
-        categories = try repository.categories()
-        categoryAssignments = try repository.categoryAssignments()
-        try refreshTaskProgress(repository: repository)
-    }
-
-    /// Always everything. Records whose counterpart has not synced yet are
-    /// left out of the arrays, so a part could not tell which are incomplete.
+    /// Records whose counterpart has not synced yet are left out of the arrays.
     private mutating func refreshTaskProgress(
         repository: SwiftDataTaskRepository
     ) throws {

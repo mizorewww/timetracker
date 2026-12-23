@@ -113,8 +113,7 @@ extension TimeTrackerStore {
             return result
         }
         // The command may have used a task that this scene has not loaded yet.
-        let taskIDs = StoreRefreshPlanner.plan(after: result.events).directlyAffectedTaskIDs
-        if taskIDs.contains(where: { taskByID[$0] == nil }) {
+        if result.events.compactMap(\.recordTaskID).contains(where: { taskByID[$0] == nil }) {
             refreshLoggingFailure(plan: StoreRefreshPlan(scopes: [.tasks]))
         }
         finishStoreScopedMutation(events: result.events)

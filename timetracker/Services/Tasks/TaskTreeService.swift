@@ -72,44 +72,16 @@ nonisolated enum TaskTreeService {
         )
     }
 
-    static func ancestorIDs(
-        startingAt firstParentID: UUID?,
-        parentByID: (UUID) -> UUID?
-    ) -> [UUID] {
+    /// Parents from the nearest up. A cycle ends where it would repeat.
+    static func ancestorIDs(of taskID: UUID, taskByID: [UUID: TaskNode]) -> [UUID] {
         var result: [UUID] = []
         var visited = Set<UUID>()
-        var cursor = firstParentID
+        var cursor = taskByID[taskID]?.parentID
         while let current = cursor, visited.insert(current).inserted {
             result.append(current)
-            cursor = parentByID(current)
+            cursor = taskByID[current]?.parentID
         }
         return result
-    }
-
-    static func ancestorIDs(
-        of taskID: UUID,
-        taskByID: [UUID: TaskNode]
-    ) -> [UUID] {
-        ancestorIDs(
-            startingAt: taskByID[taskID]?.parentID,
-            parentByID: { taskByID[$0]?.parentID }
-        )
-    }
-
-    static func ancestorIDs(
-        startingAt firstParentID: UUID?,
-        tasks: [TaskNode]
-    ) -> Set<UUID> {
-        let taskByID = Dictionary(
-            tasks.map { ($0.id, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        return Set(
-            ancestorIDs(
-                startingAt: firstParentID,
-                parentByID: { taskByID[$0]?.parentID }
-            )
-        )
     }
 
     static func rootTask(

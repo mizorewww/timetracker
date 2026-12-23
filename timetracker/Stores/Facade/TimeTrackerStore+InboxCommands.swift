@@ -6,7 +6,7 @@ extension TimeTrackerStore {
     func addInboxItem(title: String) throws -> Bool {
         try performStoreScopedInboxMutation { coordinator in
             try coordinator.add(title: title)
-        }.didMutate
+        }
     }
 
     func toggleInboxItem(_ item: InboxItem) throws {
@@ -18,13 +18,13 @@ extension TimeTrackerStore {
     func updateInboxItemTitle(_ item: InboxItem, title: String) throws {
         let oldTitle = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let newTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let outcome = try performStoreScopedInboxMutation { coordinator in
+        let didChange = try performStoreScopedInboxMutation { coordinator in
             try coordinator.updateTitle(
                 itemID: item.id,
                 title: title
             )
         }
-        if outcome.didMutate,
+        if didChange,
            !newTitle.isEmpty,
            newTitle != oldTitle
         {
@@ -35,19 +35,19 @@ extension TimeTrackerStore {
     }
 
     func deleteInboxItem(_ item: InboxItem) throws {
-        let outcome = try performStoreScopedInboxMutation { coordinator in
+        let didChange = try performStoreScopedInboxMutation { coordinator in
             try coordinator.delete(itemID: item.id)
         }
-        if outcome.didMutate {
+        if didChange {
             inboxSuggestionFailureByItemID[item.id] = nil
         }
     }
 
     func discardInboxSuggestion(_ item: InboxItem) throws {
-        let outcome = try performStoreScopedInboxMutation { coordinator in
+        let didChange = try performStoreScopedInboxMutation { coordinator in
             try coordinator.discardSuggestion(itemID: item.id)
         }
-        if outcome.didMutate {
+        if didChange {
             inboxSuggestionFailureByItemID[item.id] = nil
         }
     }
@@ -60,11 +60,11 @@ extension TimeTrackerStore {
 
     @discardableResult
     func performStoreScopedInboxMutation(
-        _ action: (StoreScopedInboxCommandCoordinator) throws -> InboxMutationOutcome
-    ) throws -> InboxMutationOutcome {
+        _ action: (StoreScopedInboxCommandCoordinator) throws -> Bool
+    ) throws -> Bool {
         try performStoreScopedInboxMutation(
             refreshScopes: [.inbox],
-            eventsForOutcome: { $0.events },
+            eventsForOutcome: { $0 ? [.inboxChanged] : [] },
             action
         )
     }

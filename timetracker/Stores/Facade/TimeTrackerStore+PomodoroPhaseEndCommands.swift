@@ -26,9 +26,8 @@ extension TimeTrackerStore {
     }
 
     /// Lightweight convergence for page-appear paths: re-fetches pomodoro
-    /// runs and the active/today segment read models only. Rollups consume
-    /// the resulting segment deltas; analytics caches are invalidated only
-    /// when another writer actually changed a visible segment.
+    /// runs and the active/today segment read models only. Analytics caches
+    /// are invalidated only when another writer changed a visible segment.
     func convergeLiveTimerReadModels() throws {
         guard let timeRepository else { return }
         let previousRuns = pomodoroRuns
@@ -36,21 +35,12 @@ extension TimeTrackerStore {
         let previousTodaySegments = todaySegments
         let previousSessions = sessions
         try refreshPomodoroDomain()
-        ledgerDomainStore.resetRollupChanges()
-        try ledgerDomainStore.refreshVisible(repository: timeRepository)
+        let recordsChanged = try ledgerDomainStore.refreshVisible(repository: timeRepository)
         try refreshLedgerRelationshipVisibility()
-        let segmentChanges = ledgerDomainStore.rollupChanges
-        if segmentChanges.isEmpty == false {
-            rollupDomainStore.refreshAffected(
-                directTaskIDs: [],
-                explicitAncestorTaskIDs: [],
-                segmentChanges: readableRollupChanges,
-                checklistItemsByTaskID: [:],
-                forecastEligibleTaskIDs: forecastEligibleTaskIDs(),
-                now: Date()
-            )
+        if recordsChanged || activeSegments.isEmpty == false {
+            refreshRollupDomain()
         }
-        if segmentChanges.contains(where: { $0.before != $0.after }) {
+        if recordsChanged {
             // Bumps analyticsRevision, which keys the Today read model.
             refreshAnalyticsDomain()
         } else if pomodoroRuns != previousRuns ||

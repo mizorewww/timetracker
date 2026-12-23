@@ -161,11 +161,11 @@ struct EarlierDailyTaskTests {
         let inbox = StoreScopedInboxCommandCoordinator(
             session: .testHarness(fixture.context.container), deviceID: "seed"
         )
-        let itemID = try #require(try inbox.add(title: "Return the book").affectedItemIDs.first)
+        #expect(try inbox.add(title: "Return the book"))
         let context = ModelContext(fixture.context.container)
-        let item = try #require(try context.fetch(FetchDescriptor<InboxItem>()).first { $0.id == itemID })
+        let item = try #require(try context.fetch(FetchDescriptor<InboxItem>()).first)
         _ = try inbox.storeGeneratedSuggestion(
-            itemID: itemID, requestedRevisionID: item.suggestionRevisionID,
+            itemID: item.id, requestedRevisionID: item.suggestionRevisionID,
             result: LLMInboxSuggestionResult(
                 destination: .checklist(taskID: fixture.yesterday), reason: "Reading", iconName: "book",
                 colorHex: "1677FF", modelID: "model"

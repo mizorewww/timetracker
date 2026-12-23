@@ -138,10 +138,7 @@ nonisolated struct TaskRecurrenceService {
             createdAt: startOfDay
         )
         try copyQuantityGoal(from: template.id, to: taskID, createdAt: startOfDay)
-        return [.taskChanged(
-            taskID: taskID,
-            affectedAncestorIDs: TaskTreeService.ancestorIDs(startingAt: template.id, tasks: templates.tasks)
-        )]
+        return [.tasksChanged]
     }
 
     private func copyQuantityGoal(from templateTaskID: UUID, to taskID: UUID, createdAt: Date) throws {

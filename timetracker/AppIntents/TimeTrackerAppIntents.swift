@@ -13,10 +13,10 @@ struct AddInboxItemIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let outcome = try StoreScopedInboxCommandCoordinator(
+        let didAdd = try StoreScopedInboxCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).add(title: titleText)
-        SystemActionEffects.apply(events: outcome.events)
+        SystemActionEffects.apply(events: didAdd ? [.inboxChanged] : [])
         return .result()
     }
 }

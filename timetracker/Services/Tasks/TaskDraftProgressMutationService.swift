@@ -11,14 +11,14 @@ nonisolated struct TaskDraftProgressMutationService {
         _ draft: PreparedTaskProgressDraft,
         to taskID: UUID,
         now: Date
-    ) throws -> Set<StoreDomainEvent> {
+    ) throws {
         try saveQuantityGoal(
             draft.quantityGoal,
             confirmsProgressReset: draft.confirmsQuantityProgressReset,
             taskID: taskID,
             now: now
         )
-        return try TaskRecurrenceService(context: context, deviceID: deviceID, now: now)
+        _ = try TaskRecurrenceService(context: context, deviceID: deviceID, now: now)
             .save(draft.dailyRecurrence, templateTaskID: taskID)
     }
 }

@@ -36,7 +36,7 @@ enum StoreRefreshCoordinator {
         do {
             if plan.refreshTasks {
                 try PerformanceSignpost.interval("Task domain refresh") {
-                    try store.refreshTaskDomain(plan: plan)
+                    try store.refreshTaskDomain()
                 }
             }
             if plan.refreshLedger {
@@ -66,12 +66,12 @@ enum StoreRefreshCoordinator {
             }
             if plan.refreshChecklist {
                 try PerformanceSignpost.interval("Checklist fetch") {
-                    try store.refreshChecklistDomain(plan: plan)
+                    try store.refreshChecklistDomain()
                 }
             }
             if plan.refreshInbox {
                 try PerformanceSignpost.interval("Inbox fetch") {
-                    try store.refreshInboxDomain(plan: plan)
+                    try store.refreshInboxDomain()
                 }
             }
         } catch {
@@ -84,7 +84,7 @@ enum StoreRefreshCoordinator {
     private static func refreshDerivedDomains(on store: TimeTrackerStore, plan: StoreRefreshPlan) {
         if plan.refreshRollups {
             PerformanceSignpost.interval("Rollup refresh") {
-                store.refreshRollupDomain(plan: plan)
+                store.refreshRollupDomain()
             }
         }
         if plan.refreshAnalytics {

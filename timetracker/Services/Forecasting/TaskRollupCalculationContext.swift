@@ -6,54 +6,47 @@ struct TaskRollupHistoricalPace: Equatable {
 }
 
 struct TaskRollupCalculationContext {
-    private let service: TaskRollupService
-    private let taskByID: [UUID: TaskNode]
-    private let childrenByParent: [UUID?: [TaskNode]]
-    private let ownWorkedSecondsByTaskID: [UUID: Int]
-    private let checklistProgressByTaskID: [UUID: ChecklistProgress]
-    private let forecastEligibleTaskIDs: Set<UUID>?
-    private let historicalPaceByTaskID: [UUID: TaskRollupHistoricalPace]
-    private let initialCache: [UUID: TaskRollup]
-    private var updates: [UUID: TaskRollup] = [:]
+    let service = TaskRollupService()
+    let taskByID: [UUID: TaskNode]
+    let childrenByParent: [UUID?: [TaskNode]]
+    let ownWorkedSecondsByTaskID: [UUID: Int]
+    let checklistItemsByTaskID: [UUID: [ChecklistItem]]
+    let historicalPaceByTaskID: [UUID: TaskRollupHistoricalPace]
+    let forecastEligibleTaskIDs: Set<UUID>?
+    private var rollups: [UUID: TaskRollup] = [:]
 
-    /// Pre-indexed initializer used by `RollupStore` after the initial load.
-    /// Keeping raw persistence models out of this path prevents a single
-    /// mutation from regrouping the complete ledger or checklist on MainActor.
     init(
-        service: TaskRollupService,
         taskByID: [UUID: TaskNode],
         childrenByParent: [UUID?: [TaskNode]],
         ownWorkedSecondsByTaskID: [UUID: Int],
-        checklistProgressByTaskID: [UUID: ChecklistProgress],
+        checklistItemsByTaskID: [UUID: [ChecklistItem]],
         historicalPaceByTaskID: [UUID: TaskRollupHistoricalPace],
-        forecastEligibleTaskIDs: Set<UUID>?,
-        initialCache: [UUID: TaskRollup]
+        forecastEligibleTaskIDs: Set<UUID>?
     ) {
-        self.service = service
         self.taskByID = taskByID
         self.childrenByParent = childrenByParent
         self.ownWorkedSecondsByTaskID = ownWorkedSecondsByTaskID
-        self.checklistProgressByTaskID = checklistProgressByTaskID
+        self.checklistItemsByTaskID = checklistItemsByTaskID
         self.historicalPaceByTaskID = historicalPaceByTaskID
         self.forecastEligibleTaskIDs = forecastEligibleTaskIDs
-        self.initialCache = initialCache
     }
 
-    /// Returns only rebuilt values. The mutation hot path merges these after
-    /// this context releases its read-only cache, avoiding a copy and scan of
-    /// every task rollup for a one-branch update.
-    mutating func calculateUpdates(buildOrder: [UUID]) -> [UUID: TaskRollup] {
-        for taskID in buildOrder where taskByID[taskID] != nil {
+    /// `order` names subtasks before their parents.
+    mutating func rollups(inOrder order: [UUID]) -> [UUID: TaskRollup] {
+        for taskID in order {
             build(taskID: taskID)
         }
-        return updates
+        return rollups
     }
 
     private mutating func build(taskID: UUID) {
         guard let task = taskByID[taskID] else { return }
-        let childRollups = (childrenByParent[taskID] ?? []).compactMap { rollup(for: $0.id) }
+        let childRollups = (childrenByParent[taskID] ?? []).compactMap { rollups[$0.id] }
         let ownWorked = ownWorkedSecondsByTaskID[taskID] ?? 0
-        let progress = checklistProgress(for: taskID)
+        let items = checklistItemsByTaskID[taskID] ?? []
+        let progress = ChecklistProgress(
+            taskID: taskID, totalCount: items.count, completedCount: items.count(where: \.isCompleted)
+        )
         let ownForecast = service.ownChecklistForecast(task: task, ownWorkedSeconds: ownWorked, progress: progress)
         let worked = ownWorked + childRollups.reduce(0) { $0 + $1.workedSeconds }
         let resolver = TaskRollupResolutionService(
@@ -73,7 +66,7 @@ struct TaskRollupCalculationContext {
                 .prefix(TaskRollupResolutionService.maximumSampledSourceIDs)
         )
 
-        let rollup = TaskRollup(
+        rollups[taskID] = TaskRollup(
             taskID: taskID,
             workedSeconds: worked,
             estimatedTotalSeconds: estimate,
@@ -97,19 +90,6 @@ struct TaskRollupCalculationContext {
                 ownTaskID: taskID,
                 hasOwnSource: ownForecast.contributesSource
             )
-        )
-        updates[taskID] = rollup
-    }
-
-    private func rollup(for taskID: UUID) -> TaskRollup? {
-        updates[taskID] ?? initialCache[taskID]
-    }
-
-    private func checklistProgress(for taskID: UUID) -> ChecklistProgress {
-        checklistProgressByTaskID[taskID] ?? ChecklistProgress(
-            taskID: taskID,
-            totalCount: 0,
-            completedCount: 0
         )
     }
 }

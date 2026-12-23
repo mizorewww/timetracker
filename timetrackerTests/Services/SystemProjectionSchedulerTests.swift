@@ -40,7 +40,7 @@ struct SystemProjectionSchedulerTests {
             }
         )
 
-        scheduler.enqueue(events: [.taskChanged(taskID: nil, affectedAncestorIDs: [])])
+        scheduler.enqueue(events: [.tasksChanged])
         #expect(await eventually {
             CommittedMutationSystemProjectionSink.allCases.allSatisfy {
                 attempts[$0] == 1

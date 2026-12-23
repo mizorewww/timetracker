@@ -19,14 +19,12 @@ nonisolated enum InboxManualRouteDestination: Equatable, Sendable {
 }
 
 struct InboxManualRouteOutcome: Equatable {
-    let inboxItemID: UUID
     /// The new task, or the task whose checklist took the item.
     let taskID: UUID
-    var isNewTask = true
-    let destinationEvent: StoreDomainEvent
+    let isNewTask: Bool
 
     var events: Set<StoreDomainEvent> {
-        [.inboxChanged(itemIDs: [inboxItemID]), destinationEvent]
+        [.inboxChanged, isNewTask ? .tasksChanged : .checklistChanged]
     }
 }
 
@@ -55,7 +53,7 @@ extension StoreScopedInboxCommandCoordinator {
         let outcome: InboxManualRouteOutcome
         switch destination {
         case let .childTask(parentTaskID):
-            let ancestorIDs = try requireTrackableTask(parentTaskID, context: context)
+            try requireTrackableTask(parentTaskID, context: context)
             let task = try SwiftDataTaskRepository(context: context, deviceID: deviceID).createTask(
                 title: item.title,
                 parentID: parentTaskID,
@@ -63,13 +61,7 @@ extension StoreScopedInboxCommandCoordinator {
                 iconName: suggestion?.iconName,
                 notes: item.notes
             )
-            outcome = InboxManualRouteOutcome(
-                inboxItemID: item.id,
-                taskID: task.id,
-                destinationEvent: .taskChanged(
-                    taskID: task.id, affectedAncestorIDs: ancestorIDs.union([parentTaskID])
-                )
-            )
+            outcome = InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
 
         case let .category(categoryID):
             let repository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
@@ -84,21 +76,12 @@ extension StoreScopedInboxCommandCoordinator {
                 iconName: suggestion?.iconName,
                 notes: item.notes
             )
-            outcome = InboxManualRouteOutcome(
-                inboxItemID: item.id,
-                taskID: task.id,
-                destinationEvent: .taskChanged(taskID: task.id, affectedAncestorIDs: [])
-            )
+            outcome = InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
 
         case let .checklist(taskID):
-            let ancestorIDs = try requireTrackableTask(taskID, context: context)
+            try requireTrackableTask(taskID, context: context)
             try insertChecklistItem(from: item, taskID: taskID, suggestion: suggestion, now: now, context: context)
-            outcome = InboxManualRouteOutcome(
-                inboxItemID: item.id,
-                taskID: taskID,
-                isNewTask: false,
-                destinationEvent: .checklistChanged(taskID: taskID, affectedAncestorIDs: ancestorIDs)
-            )
+            outcome = InboxManualRouteOutcome(taskID: taskID, isNewTask: false)
         }
 
         try tombstoneSuggestions(for: item, context: context, now: now)
@@ -106,20 +89,15 @@ extension StoreScopedInboxCommandCoordinator {
         return outcome
     }
 
-    func trackableTasks(
-        context: ModelContext
-    ) throws -> (trackableIDs: Set<UUID>, byID: [UUID: TaskNode]) {
+    func trackableTaskIDs(context: ModelContext) throws -> Set<UUID> {
         let tasks = try SwiftDataTaskRepository(context: context, deviceID: deviceID).allNodes()
-        return (TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks), tasks.latestByID())
+        return TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
     }
 
-    /// Returns the task's ancestors.
-    private func requireTrackableTask(_ taskID: UUID, context: ModelContext) throws -> Set<UUID> {
-        let tasks = try trackableTasks(context: context)
-        guard tasks.trackableIDs.contains(taskID) else {
+    private func requireTrackableTask(_ taskID: UUID, context: ModelContext) throws {
+        guard try trackableTaskIDs(context: context).contains(taskID) else {
             throw StoreScopedInboxMutationError.taskUnavailable
         }
-        return Set(StoreSelectionCoordinator.ancestorTaskIDs(for: taskID, taskByID: tasks.byID))
     }
 
     private func insertChecklistItem(

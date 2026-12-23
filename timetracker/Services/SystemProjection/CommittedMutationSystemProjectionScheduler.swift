@@ -16,7 +16,7 @@ nonisolated enum CommittedMutationSystemProjectionSink:
         var sinks: Set<Self> = []
         for event in events {
             switch event {
-            case .taskChanged,
+            case .tasksChanged,
                  .ledgerChanged,
                  .pomodoroChanged,
                  .remoteImportCompleted,

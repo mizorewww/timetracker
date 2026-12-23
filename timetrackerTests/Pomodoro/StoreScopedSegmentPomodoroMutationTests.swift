@@ -44,7 +44,7 @@ struct StoreScopedSegmentPomodoroMutationTests {
         #expect(run.taskID == target.id)
         #expect(run.clientMutationID != fixture.originalRunMutationID)
         #expect(
-            StoreRefreshPlanner.plan(after: outcome.events).directlyAffectedTaskIDs == [source.id, target.id]
+            Set(outcome.events.compactMap(\.recordTaskID)) == [source.id, target.id]
         )
     }
 

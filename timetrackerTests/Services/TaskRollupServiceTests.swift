@@ -22,7 +22,7 @@ struct TaskRollupServiceTests {
         var store = RollupStore()
         store.refresh(
             tasks: [parent, child],
-            segments: [segment],
+            records: [LedgerSegmentSnapshot(segment)],
             checklistItems: [],
             now: now
         )
@@ -49,7 +49,7 @@ struct TaskRollupServiceTests {
         var store = RollupStore()
         store.refresh(
             tasks: [task],
-            segments: [],
+            records: [],
             checklistItems: items,
             now: now
         )
@@ -70,7 +70,7 @@ struct TaskRollupServiceTests {
         var store = RollupStore()
         store.refresh(
             tasks: [task],
-            segments: [],
+            records: [],
             checklistItems: [],
             forecastEligibleTaskIDs: [],
             now: now
@@ -83,35 +83,42 @@ struct TaskRollupServiceTests {
         #expect(rollup.forecastSourceTaskIDs.isEmpty)
     }
 
+    /// The pace of a task is the average of its days with work, subtasks
+    /// included, and only of the recent ones.
     @Test
-    func incrementalRollupRebuildsAncestorsAndPreservesUnrelatedValues() {
+    func paceAveragesTheRecentDaysOfTheWholeBranch() throws {
         let parent = TaskNode(title: "Parent", parentID: nil, deviceID: "test")
         let child = TaskNode(title: "Child", parentID: parent.id, deviceID: "test")
-        let unrelated = TaskNode(title: "Unrelated", parentID: nil, deviceID: "test")
-        child.estimatedSeconds = 100
-        unrelated.estimatedSeconds = 300
+        func record(_ task: TaskNode, daysAgo: Double, seconds: TimeInterval) -> LedgerSegmentSnapshot {
+            let start = now.addingTimeInterval(-daysAgo * 86400)
+            return LedgerSegmentSnapshot(TimeSegment(
+                sessionID: UUID(), taskID: task.id, source: .manual, deviceID: "test",
+                startedAt: start, endedAt: start.addingTimeInterval(seconds)
+            ))
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
 
         var store = RollupStore()
         store.refresh(
-            tasks: [parent, child, unrelated],
-            segments: [],
+            tasks: [child, parent],
+            records: [
+                record(parent, daysAgo: 1, seconds: 100),
+                record(child, daysAgo: 1, seconds: 200),
+                record(child, daysAgo: 3, seconds: 500),
+                record(child, daysAgo: 200, seconds: 9000),
+            ],
             checklistItems: [],
-            now: now
+            now: now,
+            calendar: calendar
         )
-        let initial = store.taskRollups
+        let parentRollup = try #require(store.rollup(for: parent.id))
+        let childRollup = try #require(store.rollup(for: child.id))
 
-        child.estimatedSeconds = 200
-        store.refreshAffected(
-            directTaskIDs: [child.id],
-            explicitAncestorTaskIDs: [],
-            segmentChanges: [],
-            checklistItemsByTaskID: [:],
-            now: now
-        )
-        let updated = store.taskRollups
-
-        #expect(updated[child.id]?.remainingSeconds == 200)
-        #expect(updated[parent.id]?.remainingSeconds == 200)
-        #expect(updated[unrelated.id] == initial[unrelated.id])
+        #expect(parentRollup.workedSeconds == 9800)
+        #expect(parentRollup.historicalActiveDayCount == 2)
+        #expect(parentRollup.historicalDailyAverageSeconds == 400)
+        #expect(childRollup.workedSeconds == 9700)
+        #expect(childRollup.historicalDailyAverageSeconds == 350)
     }
 }

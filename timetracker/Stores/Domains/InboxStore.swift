@@ -14,11 +14,6 @@ struct InboxStore {
         rebuildSuggestionIndex()
     }
 
-    mutating func refreshSuggestions(_ fetchedSuggestions: [InboxSuggestion], for inboxItemIDs: Set<UUID>) {
-        suggestions = suggestions.filter { inboxItemIDs.contains($0.inboxItemID) == false } + fetchedSuggestions
-        rebuildSuggestionIndex()
-    }
-
     private mutating func rebuildSuggestionIndex() {
         let itemByID = items.latestByID()
         suggestionByItemID = suggestions.reduce(into: [:]) { result, suggestion in

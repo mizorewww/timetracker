@@ -24,11 +24,11 @@ extension TimeTrackerStore {
             return
         }
 
-        let outcome: InboxMutationOutcome
+        let didStore: Bool
         do {
-            outcome = try performStoreScopedInboxMutation(
+            didStore = try performStoreScopedInboxMutation(
                 refreshScopes: [.inbox, .tasks],
-                eventsForOutcome: { (outcome: InboxMutationOutcome) in outcome.events }
+                eventsForOutcome: { $0 ? [.inboxChanged] : [] }
             ) { coordinator in
                 try coordinator.storeGeneratedSuggestion(
                     itemID: request.itemID,
@@ -40,7 +40,7 @@ extension TimeTrackerStore {
             inboxSuggestionLifecycle.failureByItemID[request.itemID] = error.localizedDescription
             return
         }
-        if outcome.didMutate {
+        if didStore {
             inboxSuggestionLifecycle.failureByItemID[request.itemID] = nil
         } else {
             refreshStoreScopedInboxReadModels(scopes: [.inbox, .tasks])

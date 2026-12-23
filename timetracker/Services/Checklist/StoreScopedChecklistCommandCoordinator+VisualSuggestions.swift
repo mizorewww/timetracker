@@ -35,13 +35,9 @@ extension StoreScopedChecklistCommandCoordinator {
                       .first(where: { $0.id == baseline.itemID }),
                   item.clientMutationID == baseline.itemMutationID,
                   ChecklistVisualSuggestionPolicy.normalizedTitle(item.title) == baseline.normalizedTitle,
-                  item.isCompleted == false
-            else {
-                return (nil, false)
-            }
-
-            let visual = try canonicalVisual(for: item.id, context: context)
-            guard visualMatches(baseline: baseline, current: visual),
+                  item.isCompleted == false,
+                  let visual = try canonicalVisual(for: item.id, context: context),
+                  visualMatches(baseline: baseline, current: visual),
                   ChecklistVisualSuggestionPolicy.shouldSuggest(item: item, visual: visual)
             else {
                 return (nil, false)
@@ -51,28 +47,13 @@ extension StoreScopedChecklistCommandCoordinator {
             let titleSnapshot = ChecklistVisualSuggestionPolicy.normalizedTitle(item.title)
             let iconName = ChecklistVisualSanitizer.sanitizedIcon(result.iconName)
             let colorHex = ChecklistVisualSanitizer.sanitizedColor(result.colorHex)
-            if let visual {
-                visual.iconName = iconName
-                visual.colorHex = colorHex
-                visual.suggestionTitleSnapshot = titleSnapshot
-                visual.suggestionModelID = result.modelID
-                visual.suggestionGeneratedAt = now
-                visual.userEditedAt = nil
-                visual.deletedAt = nil
-                visual.markMutated(at: now, deviceID: deviceID)
-            } else {
-                context.insert(
-                    ChecklistItemVisual(
-                        checklistItemID: item.id,
-                        iconName: iconName,
-                        colorHex: colorHex,
-                        suggestionTitleSnapshot: titleSnapshot,
-                        suggestionModelID: result.modelID,
-                        suggestionGeneratedAt: now,
-                        deviceID: deviceID
-                    )
-                )
-            }
+            visual.iconName = iconName
+            visual.colorHex = colorHex
+            visual.suggestionTitleSnapshot = titleSnapshot
+            visual.suggestionModelID = result.modelID
+            visual.suggestionGeneratedAt = now
+            visual.userEditedAt = nil
+            visual.markMutated(at: now, deviceID: deviceID)
             return (item.id, true)
         }
     }
@@ -92,14 +73,10 @@ extension StoreScopedChecklistCommandCoordinator {
 
     private func visualMatches(
         baseline: ChecklistVisualSuggestionBaseline,
-        current: ChecklistItemVisual?
+        current: ChecklistItemVisual
     ) -> Bool {
-        guard baseline.visualID == current?.id,
-              baseline.visualMutationID == current?.clientMutationID,
-              baseline.visualUserEditedAt == current?.userEditedAt
-        else {
-            return false
-        }
-        return current?.deletedAt == nil || current == nil
+        baseline.visualID == current.id
+            && baseline.visualMutationID == current.clientMutationID
+            && baseline.visualUserEditedAt == current.userEditedAt
     }
 }

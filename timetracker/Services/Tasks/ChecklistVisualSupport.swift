@@ -36,8 +36,10 @@ enum ChecklistVisualSuggestionPolicy {
         else {
             return false
         }
-        guard let visual else { return true }
-        guard visual.deletedAt == nil,
+        // Every item is stored with a visual. A missing one has not synced yet
+        // and may hold the icon the user chose.
+        guard let visual,
+              visual.deletedAt == nil,
               visual.userEditedAt == nil
         else {
             return false

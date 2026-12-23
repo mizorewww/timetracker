@@ -230,6 +230,24 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         #expect(persisted.suggestionModelID == "test-model")
     }
 
+    /// An icon chosen on another device must not lose to a suggestion.
+    @Test
+    func noIconIsSuggestedBeforeTheStoredOneHasSynced() throws {
+        let context = try makeTestContext()
+        let task = try makeTask(in: context, title: "Visual owner")
+        let item = ChecklistItem(taskID: task.id, title: "Item", isCompleted: false, sortOrder: 0, deviceID: "other")
+        context.insert(item)
+        try context.save()
+
+        let outcome = try coordinator(container: context.container, deviceID: "writer").applyVisualSuggestion(
+            baseline: ChecklistVisualSuggestionBaseline(item: item, visual: nil, normalizedTitle: "Item"),
+            result: LLMChecklistVisualSuggestionResult(iconName: "book", colorHex: "16A34A", modelID: "test-model")
+        )
+
+        #expect(outcome.didMutate == false)
+        #expect(try ModelContext(context.container).fetch(FetchDescriptor<ChecklistItemVisual>()).isEmpty)
+    }
+
     private func makeTask(in context: ModelContext, title: String) throws -> TaskNode {
         try SwiftDataTaskRepository(context: context, deviceID: "seed").createTask(
             title: title,

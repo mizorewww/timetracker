@@ -26,11 +26,11 @@ extension TimeTrackerStore {
         }
         if outcome.didMutate,
            !newTitle.isEmpty,
-           newTitle != oldTitle,
-           let updatedItem = inboxItems.first(where: { $0.id == item.id })
+           newTitle != oldTitle
         {
+            // The old title's failure held the new one back.
             inboxSuggestionFailureByItemID[item.id] = nil
-            suggestInboxItem(updatedItem, showsErrors: false)
+            autoSuggestInboxItemsIfNeeded()
         }
     }
 

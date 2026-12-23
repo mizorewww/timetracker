@@ -26,6 +26,18 @@ func makeTestStore() -> TimeTrackerStore {
     )
 }
 
+extension TimeTrackerStore {
+    /// Turns automatic suggestions on for this scene only. Requests go to the
+    /// services the store was made with.
+    func enableTestSuggestions() {
+        preferences.llmEndpoint = "https://example.test/v1"
+        preferences.llmAPIKey = "key"
+        preferences.llmAvailableModelIDs = ["model"]
+        preferences.llmSelectedModel = "model"
+        preferences.llmAutomaticSuggestionsEnabled = true
+    }
+}
+
 extension StoreMutationSession {
     /// A session for in-memory fixtures that never consults the developer's
     /// real write-safety state.

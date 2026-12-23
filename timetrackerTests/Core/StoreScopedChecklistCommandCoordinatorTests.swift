@@ -277,11 +277,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         )
         try store.configureRepositoriesIfNeeded(context: ModelContext(makeReadOnlyContainer(at: storeURL, schema: schema)))
         try store.refresh()
-        store.preferences.llmEndpoint = "https://example.test/v1"
-        store.preferences.llmAPIKey = "key"
-        store.preferences.llmAvailableModelIDs = ["model"]
-        store.preferences.llmSelectedModel = "model"
-        store.preferences.llmAutomaticSuggestionsEnabled = true
+        store.enableTestSuggestions()
 
         store.autoSuggestChecklistVisualsIfNeeded()
         let lifecycle = store.checklistVisualSuggestionLifecycle

@@ -15,11 +15,6 @@ extension TimeTrackerStore {
         }
     }
 
-    func suggestInboxItem(_ item: InboxItem, showsErrors: Bool = true) {
-        guard showsErrors || preferences.llmAutomaticSuggestionsEnabled else { return }
-        requestInboxSuggestion(item, showsErrors: showsErrors)
-    }
-
     private func requestInboxSuggestion(_ item: InboxItem, showsErrors: Bool) {
         guard item.deletedAt == nil,
               item.isCompleted == false,
@@ -147,7 +142,7 @@ extension TimeTrackerStore {
 
     func retryInboxSuggestion(_ item: InboxItem) {
         inboxSuggestionLifecycle.failureByItemID[item.id] = nil
-        suggestInboxItem(item, showsErrors: true)
+        requestInboxSuggestion(item, showsErrors: true)
     }
 
     func matchesCurrentLLMConfiguration(_ configuration: LLMRequestConfiguration) -> Bool {

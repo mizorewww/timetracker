@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import Synchronization
 import Testing
 @testable import timetracker
 
@@ -223,6 +224,34 @@ struct StoreScopedInboxCommandCoordinatorTests {
         let row = try #require(try ModelContext(context.container).fetch(FetchDescriptor<InboxItem>()).first)
         #expect(row.isCompleted)
         #expect(row.updatedAt > future)
+    }
+
+    /// Each request is paid for.
+    @Test
+    func aRenamedItemAsksForOneSuggestion() async throws {
+        let requests = Mutex(0)
+        let context = try makeTestContext()
+        context.insert(TaskNode(title: "Destination", parentID: nil, deviceID: "seed"))
+        try context.save()
+        let store = TimeTrackerStore(
+            llmCredentialStore: InMemoryCredentialStore(nil),
+            inboxSuggestionService: LLMInboxSuggestionService { _, _ in
+                requests.withLock { $0 += 1 }
+                throw LLMClientError.timeout
+            },
+            writeAuthorization: .isolatedTestHarness
+        )
+        try store.configureIfNeeded(context: context)
+        try store.addInboxItem(title: "Before")
+        store.enableTestSuggestions()
+
+        try store.updateInboxItemTitle(#require(store.openInboxItems.first), title: "After")
+
+        let lifecycle = store.inboxSuggestionLifecycle
+        #expect(await eventually {
+            requests.withLock { $0 } > 0 && lifecycle.inFlightIDs.isEmpty && lifecycle.pendingIDs.isEmpty
+        })
+        #expect(requests.withLock { $0 } == 1)
     }
 
     private func coordinator(

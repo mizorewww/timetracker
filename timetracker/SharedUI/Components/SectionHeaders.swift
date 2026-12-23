@@ -27,21 +27,3 @@ struct SectionTitle: View {
             .accessibilityAddTraits(.isHeader)
     }
 }
-
-struct SettingsHeader: View {
-    let symbol: String
-    let title: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol)
-                .foregroundStyle(.secondary)
-            Text(title)
-                .font(.headline)
-            Spacer(minLength: 8)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(.isHeader)
-    }
-}

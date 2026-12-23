@@ -11,13 +11,10 @@ final class SheetFeedbackUITests: XCTestCase {
     }
 
     func testFeedbackRaisedWhileASheetIsOpenAppearsOverTheSheet() throws {
-        #if os(macOS)
-        throw XCTSkip("Settings is its own window on macOS, not a sheet.")
-        #else
         let app = launchDemoApp()
         let settingsButton = app.descendants(matching: .any)["settings.open"]
         guard settingsButton.waitForExistence(timeout: 15) else {
-            throw XCTSkip("Settings is a sheet only in the compact shell.")
+            throw XCTSkip("The compact shell has the Settings button.")
         }
         settingsButton.tap()
         XCTAssertTrue(
@@ -42,6 +39,5 @@ final class SheetFeedbackUITests: XCTestCase {
         alert.buttons.firstMatch.tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["settings.view"].exists)
-        #endif
     }
 }

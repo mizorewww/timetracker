@@ -1,6 +1,6 @@
 import Foundation
 
-#if os(iOS) && canImport(ActivityKit)
+#if !targetEnvironment(macCatalyst)
 import ActivityKit
 
 nonisolated struct TimeTrackingActivityAttributes: ActivityAttributes, Sendable {

@@ -6,10 +6,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _: UIApplication,
         didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        #if canImport(WatchConnectivity)
         // Activated at launch so background transfers do not depend on a scene.
         WatchConnectivityBridge.shared.activateIfSupported()
-        #endif
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(adoptSceneIfNeeded),
@@ -41,5 +39,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
         configuration.delegateClass = SceneDelegate.self
         return configuration
+    }
+
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .main else { return }
+        AppCommand.buildMenu(with: builder)
     }
 }

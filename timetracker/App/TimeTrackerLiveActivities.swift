@@ -1,4 +1,4 @@
-#if os(iOS) && canImport(ActivityKit)
+#if !targetEnvironment(macCatalyst)
 import ActivityKit
 import Observation
 import OSLog

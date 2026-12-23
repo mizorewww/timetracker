@@ -6,7 +6,7 @@ nonisolated enum DeviceIdentityPlatform: String, CaseIterable, Sendable {
     case watch
 
     static var current: DeviceIdentityPlatform {
-        #if os(macOS)
+        #if targetEnvironment(macCatalyst)
         .mac
         #elseif os(watchOS)
         .watch

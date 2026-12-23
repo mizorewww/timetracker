@@ -1,0 +1,202 @@
+import UIKit
+
+/// The menu bar's commands, which are also the hardware-keyboard shortcuts.
+/// They act on the scene whose responder chain receives them.
+enum AppCommand: String, CaseIterable {
+    case newTask
+    case addTime
+    case settings
+    case chooseTaskToStart
+    case startSelectedTask
+    case stopSelectedTask
+    case startPomodoro
+    case addSubtask
+    case newTaskCategory
+    case sortTaskCategories
+    case generateTaskPlan
+    case archiveSelectedTask
+    case showToday
+    case showInbox
+    case showTasks
+    case showPomodoro
+    case showAnalytics
+    case refreshData
+
+    init?(_ command: UICommand) {
+        guard let rawValue = command.propertyList as? String else { return nil }
+        self.init(rawValue: rawValue)
+    }
+
+    var title: String {
+        switch self {
+        case .newTask: AppStrings.newTask
+        case .addTime: AppStrings.addTime
+        case .settings: AppStrings.settings
+        case .chooseTaskToStart: AppStrings.localized("menu.chooseTaskToStart")
+        case .startSelectedTask: AppStrings.localized("menu.startSelectedTask")
+        case .stopSelectedTask: AppStrings.localized("menu.stopSelectedTask")
+        case .startPomodoro: AppStrings.localized("menu.startPomodoro")
+        case .addSubtask: AppStrings.localized("menu.addSubtask")
+        case .newTaskCategory: AppStrings.localized("taskCategory.new")
+        case .sortTaskCategories: AppStrings.localized("taskCategory.sort")
+        case .generateTaskPlan: AppStrings.localized("aiTaskPlan.generateMenu")
+        case .archiveSelectedTask: AppStrings.localized("menu.archiveSelectedTask")
+        case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics: destination?.title ?? ""
+        case .refreshData: AppStrings.localized("menu.refreshData")
+        }
+    }
+
+    private var shortcut: (input: String, modifiers: UIKeyModifierFlags)? {
+        switch self {
+        case .newTask: ("n", .command)
+        case .addTime: ("m", [.command, .shift])
+        case .settings: (",", .command)
+        case .startSelectedTask: ("s", [.command, .shift])
+        case .startPomodoro: ("p", [.command, .shift])
+        case .showToday: ("1", .command)
+        case .showInbox: ("2", .command)
+        case .showTasks: ("3", .command)
+        case .showPomodoro: ("4", .command)
+        case .showAnalytics: ("5", .command)
+        case .refreshData: ("r", .command)
+        case .chooseTaskToStart, .stopSelectedTask, .addSubtask, .newTaskCategory,
+             .sortTaskCategories, .generateTaskPlan, .archiveSelectedTask: nil
+        }
+    }
+
+    private var destination: TimeTrackerStore.DesktopDestination? {
+        switch self {
+        case .showToday: .today
+        case .showInbox: .inbox
+        case .showTasks: .tasks
+        case .showPomodoro: .pomodoro
+        case .showAnalytics: .analytics
+        default: nil
+        }
+    }
+}
+
+// MARK: - Running
+
+extension AppCommand {
+    func isEnabled(in context: SceneContext) -> Bool {
+        let store = context.store
+        let canPresent = context.presentationRouter.canPresent
+        let task = store.selectedTask
+        return switch self {
+        case .newTask, .addTime, .settings, .newTaskCategory, .generateTaskPlan:
+            canPresent
+        case .chooseTaskToStart:
+            canPresent && store.tasks.contains(where: store.isTaskAvailableForTracking)
+        case .startSelectedTask:
+            task.map { store.isTaskAvailableForTracking($0) && store.activeSegment(for: $0.id) == nil } ?? false
+        case .stopSelectedTask:
+            task.flatMap { store.activeSegment(for: $0.id) } != nil
+        case .startPomodoro:
+            task.map(store.isTaskAvailableForTracking) ?? false
+        case .addSubtask:
+            canPresent && task.map(store.isTaskEligibleAsParent) ?? false
+        case .sortTaskCategories:
+            canPresent && store.taskCategories.count >= 2
+        case .archiveSelectedTask:
+            task.map { store.isTaskVisible($0) && !store.hasActiveTimer(inTaskSubtree: $0.id) } ?? false
+        case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics, .refreshData:
+            true
+        }
+    }
+
+    /// Runs the command; a failure is reported in the same scene.
+    func perform(in context: SceneContext) {
+        let store = context.store
+        let router = context.presentationRouter
+        switch self {
+        case .newTask:
+            router.presentNewTask(using: store)
+        case .addTime:
+            router.presentManualTime(using: store)
+        case .settings:
+            router.present(.settings)
+        case .chooseTaskToStart:
+            router.present(.startTaskPicker)
+        case .startSelectedTask:
+            context.feedbackRouter.perform { try store.startSelectedTask() }
+        case .stopSelectedTask:
+            guard let segment = store.selectedTask.flatMap({ store.activeSegment(for: $0.id) }) else { return }
+            context.feedbackRouter.perform { try store.stop(segment: segment) }
+        case .startPomodoro:
+            context.feedbackRouter.perform { try store.startPomodoroForSelectedTask() }
+        case .addSubtask:
+            guard let task = store.selectedTask else { return }
+            router.presentNewTask(
+                using: store,
+                parentID: task.id,
+                preservingDestination: store.desktopDestination
+            )
+        case .newTaskCategory:
+            router.present(.taskCategoryEditor(TaskCategoryEditorDraft()))
+        case .sortTaskCategories:
+            router.present(.taskCategoryOrdering)
+        case .generateTaskPlan:
+            router.present(.aiTaskPlanGenerator)
+        case .archiveSelectedTask:
+            guard let task = store.selectedTask else { return }
+            router.archiveTask(task.id, using: store)
+        case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics:
+            guard let destination else { return }
+            store.closeTaskDetailNavigation()
+            store.desktopDestination = destination
+        case .refreshData:
+            store.refreshQuietly()
+        }
+    }
+}
+
+// MARK: - Menu bar
+
+extension AppCommand {
+    static func buildMenu(with builder: UIMenuBuilder) {
+        // One window and no documents: New makes a task, and the shortcuts of
+        // Duplicate and Page Setup are free for the app's own commands.
+        for menu in [UIMenu.Identifier.newItem, .document, .print] {
+            builder.remove(menu: menu)
+        }
+        builder.insertChild(group([.newTask, .addTime]), atStartOfMenu: .file)
+
+        let settings = group([.settings], identifier: .preferences)
+        if builder.menu(for: .preferences) == nil {
+            builder.insertSibling(settings, afterMenu: .about)
+        } else {
+            builder.replace(menu: .preferences, with: settings)
+        }
+
+        builder.insertSibling(UIMenu(title: AppStrings.localized("menu.task"), children: [
+            group([.chooseTaskToStart, .startSelectedTask, .stopSelectedTask, .startPomodoro]),
+            group([.addSubtask, .newTaskCategory, .sortTaskCategories, .generateTaskPlan]),
+            group([.archiveSelectedTask]),
+        ]), beforeMenu: .view)
+
+        builder.insertChild(group([.refreshData]), atEndOfMenu: .view)
+        builder.insertChild(
+            group([.showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics]),
+            atStartOfMenu: .view
+        )
+    }
+
+    private static func group(_ commands: [AppCommand], identifier: UIMenu.Identifier? = nil) -> UIMenu {
+        UIMenu(identifier: identifier, options: .displayInline, children: commands.map(\.menuElement))
+    }
+
+    private var menuElement: UICommand {
+        let action = #selector(RootViewController.performAppCommand)
+        guard let shortcut else {
+            return UICommand(title: title, action: action, propertyList: rawValue)
+        }
+        return UIKeyCommand(
+            title: title,
+            action: action,
+            input: shortcut.input,
+            modifierFlags: shortcut.modifiers,
+            propertyList: rawValue
+        )
+    }
+}

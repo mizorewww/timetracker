@@ -1,4 +1,6 @@
 import Foundation
+import OSLog
+import WatchConnectivity
 
 nonisolated enum WatchConnectivityDeliveryStatus: Equatable, Sendable {
     case unavailable
@@ -7,10 +9,6 @@ nonisolated enum WatchConnectivityDeliveryStatus: Equatable, Sendable {
     case submitted
     case failed(String)
 }
-
-#if os(iOS) && canImport(WatchConnectivity)
-import OSLog
-import WatchConnectivity
 
 /// Process-wide WatchConnectivity session owner.
 ///
@@ -139,4 +137,3 @@ extension WatchConnectivityBridge: WCSessionDelegate {
         }
     }
 }
-#endif

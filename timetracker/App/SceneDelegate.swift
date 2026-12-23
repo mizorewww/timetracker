@@ -17,6 +17,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func connect(to windowScene: UIWindowScene) {
         let coordinator = SceneCoordinator()
         self.coordinator = coordinator
+        #if targetEnvironment(macCatalyst)
+        windowScene.sizeRestrictions?.minimumSize = CGSize(width: 680, height: 500)
+        // The sidebar and the page's own bar reach the top of the window.
+        windowScene.titlebar?.titleVisibility = .hidden
+        windowScene.titlebar?.toolbar = nil
+        #endif
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = coordinator.rootViewController
         self.window = window

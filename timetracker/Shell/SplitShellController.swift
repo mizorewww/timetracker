@@ -10,6 +10,7 @@ final class SplitShellController: UISplitViewController {
         super.init(style: .doubleColumn)
         preferredDisplayMode = .oneBesideSecondary
         preferredSplitBehavior = .tile
+        primaryBackgroundStyle = .sidebar
         minimumPrimaryColumnWidth = 220
         maximumPrimaryColumnWidth = 300
         setViewController(PageFactory.sidebar(context: context), for: .primary)

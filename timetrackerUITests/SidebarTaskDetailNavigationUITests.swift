@@ -1,35 +1,30 @@
 import XCTest
 
-#if os(macOS)
-/// Regular-shell (macOS) navigation regressions driven through real clicks.
+/// Regular-shell (iPad and Mac) navigation regressions.
 final class SidebarTaskDetailNavigationUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
     }
 
-    private func launchApp() -> XCUIApplication {
-        launchDemoApp(windowSize: CGSize(width: 1400, height: 900))
-    }
-
-    private func click(_ element: XCUIElement, in app: XCUIApplication) {
-        app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 3))
-        element.click()
+    private func launchApp() throws -> XCUIApplication {
+        let app = launchDemoApp()
+        XCTAssertTrue(app.descendants(matching: .any)["home.view"].waitForExistence(timeout: 15))
+        if app.descendants(matching: .any)["settings.open"].exists {
+            throw XCTSkip("Only the split shell has a sidebar.")
+        }
+        return app
     }
 
     private func sidebarTaskRow(named title: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(NSPredicate(
-                format: "identifier BEGINSWITH %@ AND label == %@",
-                "sidebar.task.",
-                title
-            ))
+        app.cells
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.task.'"))
+            .containing(NSPredicate(format: "label == %@", title))
             .firstMatch
     }
 
-    func testSidebarTaskActivationOpensTaskDetail() {
-        let app = launchApp()
+    func testSidebarTaskActivationOpensTaskDetail() throws {
+        let app = try launchApp()
         let taskTitle = "Time Tracker App"
         let row = sidebarTaskRow(named: taskTitle, in: app)
 
@@ -37,7 +32,7 @@ final class SidebarTaskDetailNavigationUITests: XCTestCase {
             row.waitForExistence(timeout: 15),
             "The demo task must be visible in the sidebar task tree."
         )
-        click(row, in: app)
+        row.tap()
 
         let detail = app.descendants(matching: .any)["task.detail"].firstMatch
         XCTAssertTrue(
@@ -52,18 +47,18 @@ final class SidebarTaskDetailNavigationUITests: XCTestCase {
             taskTitle,
             "The detail must show the task that was clicked in the sidebar."
         )
-        attachScreenshot(app, named: "macos-sidebar-task-detail")
+        attachScreenshot(app, named: "sidebar-task-detail")
     }
 
     /// A completed Inbox item moves to the Completed section and can be
     /// reopened from the same control, leaving exactly one live row each time.
-    func testInboxItemCompletesAndReopens() {
-        let app = launchApp()
-        click(app.descendants(matching: .any)["sidebar.Inbox"].firstMatch, in: app)
+    func testInboxItemCompletesAndReopens() throws {
+        let app = try launchApp()
+        app.descendants(matching: .any)["sidebar.Inbox"].firstMatch.tap()
 
         let field = app.descendants(matching: .any)["inbox.capture.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        click(field, in: app)
+        field.tap()
         let title = "UITest inbox \(UUID().uuidString.prefix(8))"
         field.typeText(title + "\n")
 
@@ -77,18 +72,17 @@ final class SidebarTaskDetailNavigationUITests: XCTestCase {
         let itemID = String(rowField.identifier.dropFirst("inbox.item.".count))
         let completion = completionControls.matching(identifier: "inbox.item.completion.\(itemID)")
 
-        click(completion.firstMatch, in: app)
+        completion.firstMatch.tap()
         XCTAssertTrue(
             app.descendants(matching: .any)["inbox.completed.disclosure"].waitForExistence(timeout: 5)
         )
         XCTAssertEqual(completion.count, 1, "Completing must leave one live row, not a stale open cell.")
-        attachScreenshot(app, named: "macos-inbox-completed")
+        attachScreenshot(app, named: "inbox-completed")
 
-        click(completion.firstMatch, in: app)
+        completion.firstMatch.tap()
         let reopenedPredicate = NSPredicate { _, _ in completion.count == 1 }
         expectation(for: reopenedPredicate, evaluatedWith: nil)
         waitForExpectations(timeout: 5)
-        attachScreenshot(app, named: "macos-inbox-reopened")
+        attachScreenshot(app, named: "inbox-reopened")
     }
 }
-#endif

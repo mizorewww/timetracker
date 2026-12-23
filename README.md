@@ -8,7 +8,7 @@
 
 | Target | 说明 |
 | --- | --- |
-| `timetracker` | iPhone / iPad / Mac 主应用(SwiftUI + SwiftData,可选 iCloud 同步) |
+| `timetracker` | iPhone / iPad / Mac(Mac Catalyst)主应用(UIKit + SwiftData,可选 iCloud 同步) |
 | `timetrackerWidgetExtension` | 桌面小组件(App Group 共享快照) |
 | `timetrackerLiveActivityExtension` | Live Activity / 灵动岛 |
 | `timetrackerWatchApp` | Apple Watch 三页应用(Active Timers / Quick Start / All Tasks) |
@@ -17,7 +17,7 @@
 
 ## 构建要求
 
-- Xcode 需匹配声明的 SDK:iOS/iPadOS 26.2、macOS 15.7、watchOS 26.2。
+- Xcode 需匹配声明的 SDK:iOS/iPadOS 26.2(Mac Catalyst 对应 macOS 26.2)、watchOS 26.2。
 - 自动签名,team `LT98S43NKA`;**不要**用 `CODE_SIGNING_ALLOWED=NO`、空 team 或 ad-hoc 签名让构建"通过"。
 - 格式化工具:`brew install swiftformat`。
 - clone 后执行一次 `make install-hooks`,安装校验三语种 `.xcstrings` key parity 与 SwiftFormat 的 pre-commit 钩子。
@@ -28,11 +28,11 @@
 
 ```sh
 make help                # 列出全部目标
-make test                # macOS 单元测试(默认验证入口;TEST_ONLY=timetrackerTests/Suite 聚焦,CONFIGURATION=Release 收集性能证据)
-make build-macos         # macOS app 构建(generic/platform=macOS)
+make test                # Mac Catalyst 单元测试(默认验证入口;TEST_ONLY=timetrackerTests/Suite 聚焦,CONFIGURATION=Release 收集性能证据)
+make build-macos         # Mac app 构建(Mac Catalyst)
 make build-ios           # iOS app 构建(generic/platform=iOS,含扩展)
-make build-install-all   # 构建并安装 iOS+Watch 与 macOS(默认 Release,复制到 /Applications;.device-install-exclusions 可排除设备)
-make export-artifacts    # 归档并导出签名产物(iOS IPA + macOS app/zip,默认到 build/Archives 与 build/Exports)
+make build-install-all   # 构建并安装 iOS+Watch 与 Mac app(默认 Release,复制到 /Applications;.device-install-exclusions 可排除设备)
+make export-artifacts    # 归档并导出签名产物(iOS IPA + Mac app/zip,默认到 build/Archives 与 build/Exports)
 make localization-check  # 校验三语种 .xcstrings key 一致(也是 pre-commit 闸门,无需 xcodebuild)
 make format              # SwiftFormat 原地格式化;make format-check 只读校验
 make bump-version        # 发布前手动递增 patch 版本与 build 号(所有 target)

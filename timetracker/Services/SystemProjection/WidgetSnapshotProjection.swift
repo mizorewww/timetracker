@@ -1,14 +1,10 @@
 import Foundation
-#if canImport(WidgetKit)
 import WidgetKit
-#endif
 
 nonisolated enum WidgetSnapshotProjection {
     @MainActor
     static func reloadTimelines() {
-        #if canImport(WidgetKit)
         WidgetCenter.shared.reloadTimelines(ofKind: SharedWidgetSnapshotStore.widgetKind)
-        #endif
     }
 
     nonisolated static func snapshot(

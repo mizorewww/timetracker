@@ -1,4 +1,3 @@
-#if os(iOS)
 import XCTest
 
 /// The app's own cost of launching, showing each compact-shell tab and
@@ -55,4 +54,3 @@ final class PagePerformanceUITests: XCTestCase {
         return app
     }
 }
-#endif

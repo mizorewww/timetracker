@@ -128,7 +128,7 @@ extension LLMInboxSuggestionService {
         let categories: [LLMCategoryCandidate]
     }
 
-    private struct Answer: Decodable {
+    private nonisolated struct Answer: Decodable {
         let destinationKind: String
         let destinationID: String
         let reason: String

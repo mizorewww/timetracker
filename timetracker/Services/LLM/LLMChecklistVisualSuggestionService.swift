@@ -50,7 +50,7 @@ extension LLMChecklistVisualSuggestionService {
         let allowedColors: [String]
     }
 
-    private struct Answer: Decodable {
+    private nonisolated struct Answer: Decodable {
         let iconName: String
         let colorHex: String
     }

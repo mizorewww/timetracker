@@ -43,6 +43,10 @@ struct AnalyticsDistribution {
     }
 
     func percentage(of item: Item) -> String {
-        "\(Int((Double(item.grossSeconds) / Double(max(totalSeconds, 1)) * 100).rounded()))%"
+        Self.percentage(item.grossSeconds, of: totalSeconds)
+    }
+
+    static func percentage(_ part: Int, of total: Int) -> String {
+        "\(Int((Double(part) / Double(max(total, 1)) * 100).rounded()))%"
     }
 }

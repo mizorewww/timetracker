@@ -113,9 +113,6 @@ final class AnalyticsViewController: AnalyticsPageController {
             ListSection(
                 id: "summary",
                 header: AppStrings.localized("analytics.summary.title"),
-                footer: String(
-                    format: AppStrings.localized("analytics.summary.periodFootnote"), session.periodTitle
-                ),
                 rows: [summaryRow(loaded)]
             ),
             ListSection(

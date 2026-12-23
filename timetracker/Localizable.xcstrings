@@ -2221,13 +2221,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看累计时间、实际时间、周期对比和口径说明。"
+            "value": "查看累计时间、实际时间、周期对比和各项定义。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看累計時間、實際時間、週期對比和口徑說明。"
+            "value": "查看累計時間、實際時間、週期對比和各項定義。"
           }
         }
       }
@@ -2244,13 +2244,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "总量与口径"
+            "value": "总量与定义"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "總量與口徑"
+            "value": "總量與定義"
           }
         }
       }
@@ -2267,13 +2267,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每一行都是此日期范围内完成的一个番茄专注片段。"
+            "value": "每一行是此日期范围内完成的一轮专注。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每一列都是此日期範圍內完成的一個番茄專注片段。"
+            "value": "每一列是此日期範圍內完成的一輪專注。"
           }
         }
       }
@@ -3555,13 +3555,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查统计口径"
+            "value": "检查统计数据"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檢查統計口徑"
+            "value": "檢查統計數據"
           }
         }
       }
@@ -4210,71 +4210,25 @@
         }
       }
     },
-    "analytics.period.weekOfFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Week of %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 起始周"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 起始週"
-          }
-        }
-      }
-    },
-    "analytics.period.yesterday": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yesterday"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "昨天"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "昨天"
-          }
-        }
-      }
-    },
     "analytics.pomodoros.footnote": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One completed Pomodoro focus segment per round"
+            "value": "One completed focus period per round"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每轮对应一个已完成的番茄专注片段"
+            "value": "每轮对应一段已完成的专注"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每輪對應一個已完成的番茄專注片段"
+            "value": "每輪對應一段已完成的專注"
           }
         }
       }
@@ -4676,19 +4630,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ across all task timers"
+            "value": "%@ in total"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@，各任务计时相加"
+            "value": "累计 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@，各任務計時相加"
+            "value": "累計 %@"
           }
         }
       }
@@ -5314,52 +5268,6 @@
         }
       }
     },
-    "analytics.summary.grossLabel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Task timers summed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "各任务计时相加"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "各任務計時相加"
-          }
-        }
-      }
-    },
-    "analytics.summary.periodFootnote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showing %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在显示 %@。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在顯示 %@。"
-          }
-        }
-      }
-    },
     "analytics.summary.title": {
       "extractionState": "manual",
       "localizations": {
@@ -5379,29 +5287,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "摘要"
-          }
-        }
-      }
-    },
-    "analytics.summary.wallLabel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overlaps counted once"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重叠时段只算一次"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重疊時段只算一次"
           }
         }
       }
@@ -8592,13 +8477,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先创建任务，再配置 Today 热力图。"
+            "value": "请先创建任务，再配置“今日”热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請先建立任務，再設定 Today 熱力圖。"
+            "value": "請先建立任務，再設定「今日」熱力圖。"
           }
         }
       }
@@ -8661,13 +8546,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "切换此任务及其子任务是否计入 Today 热力图。"
+            "value": "切换此任务及其子任务是否计入“今日”热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "切換此任務及其子任務是否計入 Today 熱力圖。"
+            "value": "切換此任務及其子任務是否計入「今日」熱力圖。"
           }
         }
       }
@@ -8707,13 +8592,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择 Today 中热力图的默认范围和任务。每项选择都会包含其子任务；重复生成的子任务汇总到父任务，普通父子任务仍可分别显示热力图。"
+            "value": "选择“今日”中热力图的默认范围和任务。每项选择都会包含其子任务；重复生成的子任务汇总到父任务，普通父子任务仍可分别显示热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇 Today 中熱力圖的預設範圍和任務。每項選擇都會包含其子任務；重複產生的子任務會彙總到父任務，普通父子任務仍可分別顯示熱力圖。"
+            "value": "選擇「今日」中熱力圖的預設範圍和任務。每項選擇都會包含其子任務；重複產生的子任務會彙總到父任務，普通父子任務仍可分別顯示熱力圖。"
           }
         }
       }
@@ -9086,25 +8971,25 @@
         }
       }
     },
-    "home.heatmap.footer.noActivityFormat": {
+    "home.heatmap.footer.noActivity": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ has no activity in this period yet."
+            "value": "Nothing recorded in this period yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此时间段内尚无%@活动。"
+            "value": "此时间段内还没有记录。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此時間區段內尚無%@活動。"
+            "value": "此時間區段內還沒有記錄。"
           }
         }
       }
@@ -9289,29 +9174,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "計時時長"
-          }
-        }
-      }
-    },
-    "home.heatmap.metric.quantityFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quantity · %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任务量 · %@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任務量 · %@"
           }
         }
       }
@@ -18206,13 +18068,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Today 中显示重复父任务"
+            "value": "在“今日”中显示重复父任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Today 中顯示重複父任務"
+            "value": "在「今日」中顯示重複父任務"
           }
         }
       }
@@ -18252,13 +18114,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Today 中显示此任务"
+            "value": "在“今日”中显示此任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Today 中顯示此任務"
+            "value": "在「今日」中顯示此任務"
           }
         }
       }

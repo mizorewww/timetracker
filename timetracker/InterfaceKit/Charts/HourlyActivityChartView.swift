@@ -90,7 +90,7 @@ private final class HourlyActivityPlotView: UIView {
 
         let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         let font = Theme.font(.caption1, monospacedDigits: true)
-        for hour in isAccessibilitySize ? [0, 12, 24] : [0, 6, 12, 18, 24] {
+        for hour in isAccessibilitySize ? [0, 12] : [0, 6, 12, 18] {
             let text = ChartText(
                 AnalyticsHourLabelFormatter.string(for: hour, calendar: .current, locale: .current),
                 font: font,
@@ -160,8 +160,8 @@ enum AnalyticsHourLabelFormatter {
         components.timeZone = calendar.timeZone
         components.year = 2001
         components.month = 1
-        components.day = hour >= 24 ? 2 : 1
-        components.hour = hour % 24
+        components.day = 1
+        components.hour = hour
 
         guard let date = calendar.date(from: components) else {
             return hour.formatted(.number.locale(locale).grouping(.never))

@@ -1,8 +1,8 @@
 import SnapKit
 import UIKit
 
-/// Day, week or month, and which one: steps, a date picker and a way back to
-/// the current period.
+/// Day, week or month, and which one: steps, a calendar and a way back to the
+/// current period.
 final class AnalyticsPeriodControl: UIView {
     private static let singleRowWidth: CGFloat = 640
 
@@ -13,7 +13,7 @@ final class AnalyticsPeriodControl: UIView {
     private let previousButton = AnalyticsPeriodControl.button("chevron.backward", label: "analytics.period.previous")
     private let nextButton = AnalyticsPeriodControl.button("chevron.forward", label: "analytics.period.next")
     private let todayButton = UIButton(configuration: .plain())
-    private let datePicker = UIDatePicker()
+    private let dateButton = UIButton(configuration: .gray())
     private let indicator = UIActivityIndicatorView(style: .medium)
     private let feedback = UISelectionFeedbackGenerator()
     private weak var session: AnalyticsSession?
@@ -44,16 +44,11 @@ final class AnalyticsPeriodControl: UIView {
         todayButton.accessibilityIdentifier = "analytics.period.today"
         todayButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.session?.returnToCurrentPeriod() }
 
-        datePicker.datePickerMode = .date
-        datePicker.preferredDatePickerStyle = .compact
-        // The compact style reports no width of its own and would take the row's.
-        datePicker.snp.makeConstraints { $0.width.equalTo(0).priority(.low) }
-        datePicker.accessibilityLabel = AppStrings.localized("analytics.period.select")
-        datePicker.accessibilityIdentifier = "analytics.period.date"
-        datePicker.onlyAction(for: .valueChanged) { [weak self] in
-            guard let self else { return }
-            session?.select(datePicker.date)
-        }
+        dateButton.configuration?.cornerStyle = .capsule
+        dateButton.configuration?.baseForegroundColor = .label
+        dateButton.accessibilityLabel = AppStrings.localized("analytics.period.select")
+        dateButton.accessibilityIdentifier = "analytics.period.date"
+        dateButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.openCalendar() }
         indicator.hidesWhenStopped = false
         indicator.accessibilityLabel = AppStrings.localized("analytics.loading")
 
@@ -79,12 +74,9 @@ final class AnalyticsPeriodControl: UIView {
                 session?.select(range)
             }
         })
-        // This runs every minute, and may not turn an open calendar back.
-        if datePicker.maximumDate.map({ Calendar.current.isDate($0, inSameDayAs: session.now) }) != true {
-            datePicker.maximumDate = session.now
-        }
-        if Calendar.current.isDate(datePicker.date, inSameDayAs: session.referenceDate) == false {
-            datePicker.setDate(session.referenceDate, animated: window != nil)
+        if dateButton.configuration?.title != session.periodTitle {
+            dateButton.configuration?.title = session.periodTitle
+            dateButton.accessibilityValue = session.periodTitle
         }
         nextButton.isEnabled = session.isCurrentPeriod == false
         if todayButton.isHidden != session.isCurrentPeriod {
@@ -95,6 +87,15 @@ final class AnalyticsPeriodControl: UIView {
         indicator.isAccessibilityElement = isRefreshing
         indicator.accessibilityIdentifier = isRefreshing ? "analytics.refreshing" : "analytics.refreshing.idle"
         if isRefreshing { indicator.startAnimating() } else { indicator.stopAnimating() }
+    }
+
+    private func openCalendar() {
+        guard let session else { return }
+        let calendar = CalendarPopover(date: session.referenceDate, latest: session.now) { [weak session] in
+            session?.select($0)
+        }
+        calendar.popoverPresentationController?.sourceItem = dateButton
+        dateButton.window?.rootViewController?.topmostPresented.present(calendar, animated: true)
     }
 
     private func move(by periods: Int) {
@@ -118,12 +119,12 @@ final class AnalyticsPeriodControl: UIView {
             let buttons = UIStackView(arrangedSubviews: [previousButton, todayButton, nextButton, spacer, indicator])
             navigator.axis = .vertical
             navigator.alignment = .fill
-            let date = UIStackView(arrangedSubviews: [datePicker, UIView()])
+            let date = UIStackView(arrangedSubviews: [dateButton, UIView()])
             for view in [date, buttons] { navigator.addArrangedSubview(view) }
         } else {
             navigator.axis = .horizontal
             navigator.alignment = .center
-            for view in [previousButton, datePicker, nextButton, todayButton, spacer, indicator] {
+            for view in [previousButton, dateButton, nextButton, todayButton, spacer, indicator] {
                 navigator.addArrangedSubview(view)
             }
         }
@@ -142,5 +143,45 @@ final class AnalyticsPeriodControl: UIView {
         button.toolTip = button.accessibilityLabel
         button.snp.makeConstraints { $0.size.greaterThanOrEqualTo(Theme.minimumTarget) }
         return button
+    }
+}
+
+/// A month to pick one day from. It closes with the choice.
+private final class CalendarPopover: UIViewController, UIPopoverPresentationControllerDelegate {
+    private let picker = UIDatePicker()
+
+    init(date: Date, latest: Date, onSelect: @escaping (Date) -> Void) {
+        super.init(nibName: nil, bundle: nil)
+        picker.datePickerMode = .date
+        picker.preferredDatePickerStyle = .inline
+        picker.maximumDate = latest
+        picker.date = date
+        picker.accessibilityIdentifier = "analytics.period.calendar"
+        picker.onlyAction(for: .valueChanged) { [weak self] in
+            guard let self else { return }
+            onSelect(picker.date)
+            dismiss(animated: true)
+        }
+        modalPresentationStyle = .popover
+        preferredContentSize = CGSize(width: 344, height: 364)
+        popoverPresentationController?.delegate = self
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.addSubview(picker)
+        picker.snp.makeConstraints { $0.edges.equalTo(view.safeAreaLayoutGuide).inset(12) }
+    }
+
+    func adaptivePresentationStyle(
+        for _: UIPresentationController,
+        traitCollection _: UITraitCollection
+    ) -> UIModalPresentationStyle {
+        .none
     }
 }

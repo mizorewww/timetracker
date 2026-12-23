@@ -41,6 +41,8 @@ enum DurationFormatter {
         locale: Locale = .autoupdatingCurrent
     ) -> String {
         let safeSeconds = max(0, seconds)
+        // The other marks name the unit.
+        guard safeSeconds > 0 else { return 0.formatted(.number.locale(locale)) }
         guard safeSeconds % 60 != 0 else {
             return chart(safeSeconds, locale: locale)
         }

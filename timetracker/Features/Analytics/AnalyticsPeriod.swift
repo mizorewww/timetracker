@@ -1,50 +1,30 @@
 import Foundation
 
 enum AnalyticsPeriodText {
+    /// "Wed, Dec 23", "Dec 21 – 27" or "December 2026"; the year only where it
+    /// is not the current one.
     static func title(
         for range: AnalyticsRange,
         date: Date,
         liveNow: Date,
         calendar: Calendar = .current
     ) -> String {
+        let locale = calendar.locale ?? .current
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let isThisYear = calendar.isDate(date, equalTo: liveNow, toGranularity: .year)
         switch range {
         case .today:
-            if calendar.isDate(date, inSameDayAs: liveNow) {
-                return AppStrings.localized("analytics.period.today")
-            }
-            if let yesterday = calendar.date(byAdding: .day, value: -1, to: liveNow),
-               calendar.isDate(date, inSameDayAs: yesterday)
-            {
-                return AppStrings.localized("analytics.period.yesterday")
-            }
-            return date.formatted(dateStyle(calendar: calendar))
+            let day = style.month().day().weekday()
+            return date.formatted(isThisYear ? day : day.year())
         case .week:
-            let start = range.interval(containing: date, calendar: calendar)?.start ?? date
-            let label = start.formatted(dateStyle(calendar: calendar))
-            return String(format: AppStrings.localized("analytics.period.weekOfFormat"), label)
+            guard let week = range.interval(containing: date, calendar: calendar) else { return "" }
+            let days = Date.IntervalFormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+                .month().day()
+            // The interval ends as the next week begins.
+            return (week.start ..< week.end.addingTimeInterval(-1)).formatted(isThisYear ? days : days.year())
         case .month:
-            return date.formatted(
-                Date.FormatStyle(
-                    locale: calendar.locale ?? .current,
-                    calendar: calendar,
-                    timeZone: calendar.timeZone
-                )
-                .month(.wide)
-                .year()
-            )
+            return date.formatted(style.month(.wide).year())
         }
-    }
-
-    /// `Date.FormatStyle` caches its formatter, unlike a fresh `DateFormatter`
-    /// per title evaluation.
-    private static func dateStyle(calendar: Calendar) -> Date.FormatStyle {
-        Date.FormatStyle(
-            date: .abbreviated,
-            time: .omitted,
-            locale: calendar.locale ?? .current,
-            calendar: calendar,
-            timeZone: calendar.timeZone
-        )
     }
 }
 

@@ -85,6 +85,7 @@ private final class DailyTimeSeriesPlotView: UIView {
     private var points: [DailyAnalyticsPoint] = []
     private var mode = DailyTimeSeriesChartMode.grossBars
     private var reveal: ChartReveal?
+    private let axis = ChartAxisView()
     private let marksView = UIView()
     private let line = ChartStrokeView()
     private var linePointCount = 0
@@ -92,9 +93,9 @@ private final class DailyTimeSeriesPlotView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        isOpaque = false
-        contentMode = .redraw
         semanticContentAttribute = .forceLeftToRight
+        axis.drawing = { [weak self] in self?.drawAxis(in: $0) }
+        addSubview(axis)
         addSubview(marksView)
         addSubview(line)
     }
@@ -111,8 +112,8 @@ private final class DailyTimeSeriesPlotView: UIView {
             self.points = points
             self.mode = mode
             self.setNeedsLayout()
-            self.setNeedsDisplay()
         }
+        axis.redraw()
     }
 
     private func geometry() -> Geometry {
@@ -142,6 +143,7 @@ private final class DailyTimeSeriesPlotView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        axis.frame = bounds
         let geometry = geometry()
         guard points.isEmpty == false, geometry.area.width > 0 else { return }
         updateAccessibilityElements(geometry)
@@ -220,8 +222,7 @@ private final class DailyTimeSeriesPlotView: UIView {
 
     // MARK: - Axes
 
-    override func draw(_: CGRect) {
-        guard let context = UIGraphicsGetCurrentContext() else { return }
+    private func drawAxis(in context: CGContext) {
         let geometry = geometry()
         context.setLineWidth(1 / traitCollection.displayScale)
         context.setStrokeColor(UIColor.separator.cgColor)

@@ -156,23 +156,25 @@ private final class ActivityHeatmapCanvasView: UIView {
         drawMonths(snapshot, step: step)
     }
 
-    /// Each month is named above the first week that is mostly in it.
+    /// Each month is named above the first week that is mostly in it. A month
+    /// that ends before its name does goes without.
     private func drawMonths(_ snapshot: TaskActivityHeatmapSnapshot, step: CGFloat) {
         let font = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traitCollection)
-        var previousMonth: DateComponents?
-        var occupied = -CGFloat.infinity
+        var months: [(start: CGFloat, name: Date)] = []
         for (column, week) in snapshot.weeks.enumerated() {
             guard let anchor = week.days.dropFirst(3).first?.date else { continue }
-            let month = Calendar.current.dateComponents([.era, .year, .month], from: anchor)
-            guard month != previousMonth else { continue }
-            previousMonth = month
-            let x = CGFloat(column) * step
-            guard x >= occupied + 6 else { continue }
+            if let last = months.last, Calendar.current.isDate(last.name, equalTo: anchor, toGranularity: .month) {
+                continue
+            }
+            months.append((CGFloat(column) * step, anchor))
+        }
+        for (index, month) in months.enumerated() {
+            let x = month.start
             let text = ChartText(
-                anchor.formatted(.dateTime.month(.abbreviated)), font: font, color: .secondaryLabel
+                month.name.formatted(.dateTime.month(.abbreviated)), font: font, color: .secondaryLabel
             )
-            guard x + text.size.width <= bounds.width + 1 else { continue }
-            occupied = x + text.size.width
+            let end = index + 1 < months.count ? months[index + 1].start - 6 : bounds.width + 1
+            guard x + text.size.width <= end else { continue }
             text.string.draw(at: CGPoint(
                 x: x, y: ActivityHeatmapLayoutPolicy.verticalAxisReserve - text.size.height - 4
             ))

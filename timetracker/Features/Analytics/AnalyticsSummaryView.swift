@@ -5,12 +5,12 @@ import UIKit
 final class AnalyticsSummaryView: UIStackView {
     private let gross = MetricView(
         font: Theme.font(.largeTitle, weight: .semibold, monospacedDigits: true),
-        label: "analytics.summary.grossLabel",
+        label: "metric.grossTime",
         labelStyle: .subheadline
     )
     private let wall = MetricView(
         font: Theme.font(.title3, weight: .semibold, monospacedDigits: true),
-        label: "analytics.summary.wallLabel",
+        label: "metric.wallTime",
         labelStyle: .footnote
     )
     private let focus = MetricView(label: "analytics.summary.focusRuns")

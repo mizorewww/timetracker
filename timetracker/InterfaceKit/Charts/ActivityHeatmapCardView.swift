@@ -71,12 +71,7 @@ final class ActivityHeatmapCardView: UIStackView {
         icon.configure(TaskVisualPresentation(iconName: snapshot.iconName, colorHex: snapshot.colorHex))
         titleLabel.text = snapshot.title
         metricLabel.text = metric
-        // The unit is already in the metric's name.
-        if case .quantity = snapshot.metric {
-            valueLabel.text = snapshot.totalValue.formatted()
-        } else {
-            valueLabel.text = total
-        }
+        valueLabel.text = total
         valueLabel.textColor = UIColor(hex: snapshot.colorHex) ?? .systemBlue
         header.accessibilityLabel = "\(snapshot.title), \(metric)"
         header.accessibilityValue = total
@@ -99,9 +94,7 @@ final class ActivityHeatmapCardView: UIStackView {
         )
         palette.configure(colorHex: snapshot.colorHex)
         emptyLabel.isHidden = snapshot.hasActivity
-        emptyLabel.text = String.localizedStringWithFormat(
-            AppStrings.localized("home.heatmap.footer.noActivityFormat"), metric
-        )
+        emptyLabel.text = AppStrings.localized("home.heatmap.footer.noActivity")
     }
 
     private func updateFooterAxis() {
@@ -125,8 +118,8 @@ final class ActivityHeatmapCardView: UIStackView {
             AppStrings.localized("home.heatmap.metric.duration")
         case .checklistCompletions:
             AppStrings.localized("home.heatmap.metric.checklist")
-        case let .quantity(unitLabel):
-            String.localizedStringWithFormat(AppStrings.localized("home.heatmap.metric.quantityFormat"), unitLabel)
+        case .quantity:
+            AppStrings.localized("home.heatmap.info.quantity.title")
         }
     }
 }

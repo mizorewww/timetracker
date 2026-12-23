@@ -1,5 +1,7 @@
 import Foundation
+import Observation
 import SwiftData
+import Synchronization
 import Testing
 @testable import timetracker
 
@@ -27,6 +29,26 @@ struct StoreScopedCountdownCommandCoordinatorTests {
 
         try editor.delete(eventID: added.id)
         #expect(try allEvents(in: context.container).only?.deletedAt == editDate)
+    }
+
+    /// Today shows it below the settings it is edited in.
+    @Test
+    func anEditReachesThePagesThatShowTheEvent() throws {
+        let context = try makeTestContext()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        try store.addCountdownEvent()
+        let isTold = Mutex(false)
+        withObservationTracking {
+            _ = store.todaySnapshot(now: Date()).content.countdownEvents.map(\.title)
+        } onChange: {
+            isTold.withLock { $0 = true }
+        }
+
+        try store.updateCountdownEvent(#require(store.countdownEvents.first), title: "Renamed")
+
+        #expect(isTold.withLock { $0 })
+        #expect(store.todaySnapshot(now: Date()).content.countdownEvents.map(\.title) == ["Renamed"])
     }
 
     @Test

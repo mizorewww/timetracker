@@ -58,7 +58,10 @@ enum StoreRefreshCoordinator {
             }
             if plan.refreshCountdown {
                 try PerformanceSignpost.interval("Countdown fetch") {
-                    store.countdownEvents = try store.fetchCountdownEvents()
+                    let events = try store.fetchCountdownEvents()
+                    // An edited event is still the same object, and assigning an
+                    // equal array tells no page about it.
+                    store.withMutation(keyPath: \.countdownEvents) { store.countdownEvents = events }
                 }
             }
             if plan.refreshChecklist {

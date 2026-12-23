@@ -70,11 +70,8 @@ struct AITaskPlanGenerationModelTests {
             originalSnapshot: workspace,
             resultingSnapshot: workspace,
             operations: [],
-            modelID: "model",
             reasoningContent: nil,
-            rawResponseContent: nil,
-            toolRoundCount: 1,
-            toolCallCount: 1
+            rawResponseContent: nil
         )
     }
 }

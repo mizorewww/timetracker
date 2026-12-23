@@ -70,8 +70,7 @@ extension TimeTrackerStore {
             perform: {
                 try await service.suggest(
                     inboxTitle: request.requestedTitle,
-                    taskCandidates: candidates.tasks,
-                    categoryCandidates: candidates.categories,
+                    candidates: candidates,
                     instructions: request.instructions,
                     configuration: request.configuration
                 )
@@ -152,13 +151,7 @@ extension TimeTrackerStore {
     }
 
     func matchesCurrentLLMConfiguration(_ configuration: LLMRequestConfiguration) -> Bool {
-        preferences.llmEndpoint.trimmingCharacters(in: .whitespacesAndNewlines) ==
-            configuration.endpoint.trimmingCharacters(in: .whitespacesAndNewlines) &&
-            preferences.llmAPIKey.trimmingCharacters(in: .whitespacesAndNewlines) ==
-            configuration.apiKey.trimmingCharacters(in: .whitespacesAndNewlines) &&
-            preferences.llmSelectedModel.trimmingCharacters(in: .whitespacesAndNewlines) ==
-            configuration.modelID.trimmingCharacters(in: .whitespacesAndNewlines) &&
-            preferences.llmReasoningEffort == configuration.reasoningEffort
+        preferences.llmRequestConfiguration == configuration
     }
 
     func matchesCurrentLLMPrompt(

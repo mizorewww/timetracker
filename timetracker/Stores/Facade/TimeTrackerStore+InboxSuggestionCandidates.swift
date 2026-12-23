@@ -1,97 +1,28 @@
 import Foundation
 
 extension TimeTrackerStore {
-    func llmTaskCandidates() -> [LLMTaskCandidate] {
-        let availableTasks = tasks.filter(isTaskEligibleAsParent)
-        var pinnedIDs = Set<UUID>()
-        let pinnedTasks: [TaskNode] = preferences.quickStartTaskIDs.compactMap {
-            taskID -> TaskNode? in
-            guard pinnedIDs.insert(taskID).inserted,
-                  let task = taskByID[taskID],
-                  isTaskEligibleAsParent(task)
-            else {
-                return nil
-            }
-            return task
-        }
-        let frequentTasks = frequentRecentTasks(
-            excluding: pinnedIDs,
-            limit: availableTasks.count
-        )
-        let priorityIDs = Set((pinnedTasks + frequentTasks).map(\.id))
-        let remainingTasks = availableTasks
-            .filter { !priorityIDs.contains($0.id) }
-            .sorted { lhs, rhs in
-                let lhsPath = path(for: lhs)
-                let rhsPath = path(for: rhs)
-                let lhsKey = lhsPath.lowercased()
-                let rhsKey = rhsPath.lowercased()
-                if lhsKey != rhsKey {
-                    return lhsKey < rhsKey
-                }
-                if lhsPath != rhsPath {
-                    return lhsPath < rhsPath
-                }
-                return lhs.id < rhs.id
-            }
-
-        return LLMSuggestionInputPolicy.completeCandidates(
-            (pinnedTasks + frequentTasks + remainingTasks).map { task in
-                LLMTaskCandidate(
-                    id: task.id,
-                    title: task.title,
-                    path: path(for: task),
-                    iconName: ChecklistVisualSanitizer.sanitizedIcon(
-                        task.iconName
-                    ),
-                    colorHex: ChecklistVisualSanitizer.sanitizedColor(
-                        task.colorHex
+    /// Every task and category an inbox item can be moved to.
+    func llmInboxSuggestionCandidates() -> LLMInboxSuggestionCandidates {
+        LLMInboxSuggestionCandidates(
+            tasks: tasks.filter(isTaskEligibleAsParent)
+                .map { task in
+                    LLMTaskCandidate(
+                        id: task.id,
+                        title: task.title,
+                        path: path(for: task),
+                        iconName: ChecklistVisualSanitizer.sanitizedIcon(task.iconName),
+                        colorHex: ChecklistVisualSanitizer.sanitizedColor(task.colorHex)
                     )
-                )
-            }
-        )
-    }
-
-    func llmCategoryCandidates() -> [LLMCategoryCandidate] {
-        let availableCategories = taskCategories
-            .visibleDeduplicatedByID()
-            .sorted { lhs, rhs in
-                if lhs.sortOrder != rhs.sortOrder {
-                    return lhs.sortOrder < rhs.sortOrder
                 }
-                let lhsKey = lhs.title.lowercased()
-                let rhsKey = rhs.title.lowercased()
-                if lhsKey != rhsKey {
-                    return lhsKey < rhsKey
-                }
-                if lhs.title != rhs.title {
-                    return lhs.title < rhs.title
-                }
-                return lhs.id < rhs.id
-            }
-            .map { category in
+                .sorted { ($0.path, $0.id) < ($1.path, $1.id) },
+            categories: taskCategories.map { category in
                 LLMCategoryCandidate(
                     id: category.id,
                     title: category.title,
-                    iconName: ChecklistVisualSanitizer.sanitizedIcon(
-                        category.iconName ??
-                            ChecklistVisualSanitizer.defaultIcon
-                    ),
-                    colorHex: ChecklistVisualSanitizer.sanitizedColor(
-                        category.colorHex ??
-                            ChecklistVisualSanitizer.defaultColor
-                    )
+                    iconName: ChecklistVisualSanitizer.sanitizedIcon(category.iconName),
+                    colorHex: ChecklistVisualSanitizer.sanitizedColor(category.colorHex)
                 )
             }
-        return LLMSuggestionInputPolicy.completeCategoryCandidates(
-            availableCategories
-        )
-    }
-
-    func llmInboxSuggestionCandidates() -> LLMInboxSuggestionCandidates {
-        LLMSuggestionInputPolicy.completeDestinationCandidates(
-            tasks: llmTaskCandidates(),
-            categories: llmCategoryCandidates()
         )
     }
 }

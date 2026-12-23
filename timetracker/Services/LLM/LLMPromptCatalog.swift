@@ -43,8 +43,7 @@ nonisolated enum LLMPromptKind: String, CaseIterable, Identifiable, Sendable {
             """
             Choose a concise visual identity that reflects the checklist \
             item's meaning and task context. Prefer a familiar, specific SF \
-            Symbol and a color that makes related work easy to recognize. Keep \
-            the reason concise.
+            Symbol and a color that makes related work easy to recognize.
 
             ### Worked example
 
@@ -58,8 +57,7 @@ nonisolated enum LLMPromptKind: String, CaseIterable, Identifiable, Sendable {
             ```json
             {
               "iconName": "book",
-              "colorHex": "1677FF",
-              "reason": "A book directly represents this reading step."
+              "colorHex": "1677FF"
             }
             ```
             """

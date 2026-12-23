@@ -178,7 +178,6 @@ struct StoreScopedChecklistCommandCoordinatorTests {
             result: LLMChecklistVisualSuggestionResult(
                 iconName: "book",
                 colorHex: "16A34A",
-                reason: "Suggested automatically",
                 modelID: "test-model"
             )
         )
@@ -218,7 +217,6 @@ struct StoreScopedChecklistCommandCoordinatorTests {
             result: LLMChecklistVisualSuggestionResult(
                 iconName: "book",
                 colorHex: "16A34A",
-                reason: "Suggested automatically",
                 modelID: "test-model"
             )
         )

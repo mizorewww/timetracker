@@ -16,6 +16,14 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         return max(deadline, latestStart ?? deadline)
     }
 
+    /// Whether any segment has reached this device, deleted ones included.
+    func hasSyncedSegments(sessionID: UUID) throws -> Bool {
+        let targetSessionID = sessionID
+        return try context.fetchCount(FetchDescriptor<TimeSegment>(
+            predicate: #Predicate { $0.sessionID == targetSessionID }
+        )) > 0
+    }
+
     /// Clips every live segment that runs past `endedAt`, then closes the
     /// session at its latest segment end.
     func endPomodoroSession(_ sessionID: UUID, at endedAt: Date) throws {

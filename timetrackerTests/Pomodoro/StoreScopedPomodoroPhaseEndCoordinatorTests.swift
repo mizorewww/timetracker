@@ -114,6 +114,20 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
     }
 
     @Test
+    func anExpiredFocusWhoseRecordWasDeletedElsewhereEnds() throws {
+        let context = try makeTestContext()
+        let task = try makeTask("Deleted record", context: context)
+        let focus = try startFocus(task, rounds: 2, context: context)
+        let ledger = ModelContext(context.container)
+        for segment in try ledger.fetch(FetchDescriptor<TimeSegment>()) { segment.deletedAt = start }
+        try ledger.save()
+
+        try finishFocus(context.container)
+
+        #expect(try requiredRun(focus.runID, container: context.container).state == .shortBreak)
+    }
+
+    @Test
     func startingOverKeepsTheTimeOfAnEarlyFocus() throws {
         let context = try makeTestContext()
         let first = try makeTask("First", context: context)

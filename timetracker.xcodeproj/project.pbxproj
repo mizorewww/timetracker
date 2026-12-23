@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		F10000000000000000000001 /* MarkdownView in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000003 /* MarkdownView */; };
 		F30000000000000000000001 /* HeapModule in Frameworks */ = {isa = PBXBuildFile; productRef = F30000000000000000000003 /* HeapModule */; };
+		F60000000000000000000001 /* SnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = F60000000000000000000003 /* SnapKit */; };
 		F50000000000000000000001 /* OpenAI in Frameworks */ = {isa = PBXBuildFile; productRef = F50000000000000000000003 /* OpenAI */; };
 		F40000000000000000000001 /* MacKeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = F40000000000000000000003 /* MacKeyboardShortcuts */; };
 		E20000000000000000000001 /* timetrackerLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E20000000000000000000002 /* timetrackerLiveActivityExtension.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -190,6 +191,7 @@
 			files = (
 				F10000000000000000000001 /* MarkdownView in Frameworks */,
 				F30000000000000000000001 /* HeapModule in Frameworks */,
+				F60000000000000000000001 /* SnapKit in Frameworks */,
 				F50000000000000000000001 /* OpenAI in Frameworks */,
 				F40000000000000000000001 /* MacKeyboardShortcuts in Frameworks */,
 			);
@@ -297,6 +299,7 @@
 			packageProductDependencies = (
 				F10000000000000000000003 /* MarkdownView */,
 				F30000000000000000000003 /* HeapModule */,
+				F60000000000000000000003 /* SnapKit */,
 				F50000000000000000000003 /* OpenAI */,
 				F40000000000000000000003 /* MacKeyboardShortcuts */,
 			);
@@ -462,6 +465,7 @@
 			packageReferences = (
 				F10000000000000000000002 /* XCRemoteSwiftPackageReference "MarkdownView" */,
 				F30000000000000000000002 /* XCRemoteSwiftPackageReference "swift-collections" */,
+				F60000000000000000000002 /* XCRemoteSwiftPackageReference "SnapKit" */,
 				F50000000000000000000002 /* XCRemoteSwiftPackageReference "OpenAI" */,
 				F40000000000000000000002 /* XCLocalSwiftPackageReference "MacKeyboardShortcuts" */,
 			);
@@ -1267,6 +1271,14 @@
 				version = 0.5.3;
 			};
 		};
+		F60000000000000000000002 /* XCRemoteSwiftPackageReference "SnapKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/SnapKit/SnapKit";
+			requirement = {
+				kind = exactVersion;
+				version = 6.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1288,6 +1300,11 @@
 		F40000000000000000000003 /* MacKeyboardShortcuts */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MacKeyboardShortcuts;
+		};
+		F60000000000000000000003 /* SnapKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F60000000000000000000002 /* XCRemoteSwiftPackageReference "SnapKit" */;
+			productName = SnapKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

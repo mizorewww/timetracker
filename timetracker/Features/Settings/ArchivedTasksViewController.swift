@@ -5,7 +5,6 @@ final class ArchivedTasksViewController: SettingsPageViewController {
         let tasks = store.archivedTasks
         return [ListSection(
             id: "archivedTasks",
-            header: AppStrings.localized("settings.archivedTasks.title"),
             footer: AppStrings.localized("settings.archivedTasks.footer"),
             rows: tasks.isEmpty ? [emptyRow] : tasks.map(row(for:))
         )]

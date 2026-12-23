@@ -14353,29 +14353,6 @@
         }
       }
     },
-    "settings.archivedTasks.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archived Tasks"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "归档任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "封存任務"
-          }
-        }
-      }
-    },
     "settings.archivedTasks.unarchive.hint": {
       "extractionState": "manual",
       "localizations": {
@@ -15177,29 +15154,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud 容器"
-          }
-        }
-      }
-    },
-    "settings.llm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI Assistant"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 助手"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 助手"
           }
         }
       }
@@ -16028,29 +15982,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "任務規劃指令"
-          }
-        }
-      }
-    },
-    "settings.llm.ready": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ready"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已就绪"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已就緒"
           }
         }
       }

@@ -32,7 +32,7 @@ final class FocusPlansViewController: SettingsPageViewController {
 
     private func section(for plan: PomodoroPlan) -> ListSection {
         let id = plan.id.uuidString
-        return ListSection(id: id, header: plan.displayName, rows: [
+        return ListSection(id: id, rows: [
             .textField(
                 id: "\(id).name",
                 text: nameDrafts[plan.id] ?? plan.name,

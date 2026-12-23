@@ -205,7 +205,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         ) { [weak self] in
             self?.confirmDeletion(of: event)
         })
-        return ListSection(id: id, header: event.title, rows: rows)
+        return ListSection(id: id, rows: rows)
     }
 
     private func addEvent() {

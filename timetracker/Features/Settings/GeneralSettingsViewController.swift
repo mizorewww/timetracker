@@ -127,7 +127,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                 ) { [weak self] in
                     guard let self else { return }
                     navigationController?.pushViewController(
-                        HostedPickers.heatmapTaskPicker(context: context),
+                        TaskPickerViewController.todayHeatmap(context: context),
                         animated: true
                     )
                 }

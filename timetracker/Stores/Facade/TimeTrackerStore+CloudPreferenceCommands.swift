@@ -42,22 +42,15 @@ extension TimeTrackerStore {
         guard let ownerTaskID = todayHeatmapOwnerTaskID(for: taskID) else {
             return false
         }
-        let current = todayHeatmapSelectedTaskIDs
-        let updated = isEnabled
-            ? OrderedTaskIDSelectionMutation.adding(
-                ownerTaskID,
-                to: current
-            )
-            : OrderedTaskIDSelectionMutation.removing(
-                ownerTaskID,
-                from: current
-            )
-        guard !isEnabled || updated.count <=
-            AppPreferenceValueSanitizer.maximumTodayHeatmapTaskCount
-        else {
-            return false
+        var taskIDs = todayHeatmapSelectedTaskIDs
+        guard taskIDs.contains(ownerTaskID) != isEnabled else { return true }
+        if isEnabled {
+            guard taskIDs.count < AppPreferenceValueSanitizer.maximumTodayHeatmapTaskCount else { return false }
+            taskIDs.append(ownerTaskID)
+        } else {
+            taskIDs.removeAll { $0 == ownerTaskID }
         }
-        try setTodayHeatmapTaskIDs(updated)
+        try setTodayHeatmapTaskIDs(taskIDs)
         return true
     }
 }

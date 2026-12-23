@@ -42,7 +42,11 @@ class LedgerEditorViewController: EditorViewController {
             showsDisclosure: true,
             identifier: "ledgerEditor.task"
         ) { [weak self] in
-            let picker = HostedPickers.taskPicker(context: context, selectedTaskID: selectedTaskID) { taskID in
+            let picker = TaskPickerViewController(
+                context: context,
+                mode: .singleSelection(selectedTaskID: selectedTaskID),
+                showsCancel: false
+            ) { taskID in
                 onSelect(taskID)
                 self?.reload()
                 self?.navigationController?.popViewController(animated: true)

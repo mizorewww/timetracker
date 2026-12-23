@@ -101,8 +101,8 @@ final class FocusPlansViewController: SettingsPageViewController {
     }
 
     private func chooseSymbol(for plan: PomodoroPlan) {
-        let picker = HostedPickers.symbolPicker(
-            symbol: plan.iconName,
+        let picker = SymbolPickerViewController(
+            symbolName: plan.iconName,
             colorHex: plan.colorHex
         ) { [weak self] symbol, colorHex in
             self?.update(plan.id) {

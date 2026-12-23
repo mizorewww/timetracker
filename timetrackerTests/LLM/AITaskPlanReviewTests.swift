@@ -12,10 +12,7 @@ struct AITaskPlanReviewTests {
         let work = try #require(baseline.tasks.first { $0.title == "Work" })
         let draft = try #require(baseline.tasks.first { $0.title == "Draft" })
         try Self.update(draft, parentID: work.id, in: &overlay)
-        try overlay.createTask(
-            id: UUID(), title: "Outline", parentID: draft.id, categoryID: nil, notes: "",
-            estimatedMinutes: nil, dueAt: nil, iconName: draft.iconName, colorHex: draft.colorHex
-        )
+        _ = try overlay.createTask(Self.values(Self.task("Outline"), parentID: draft.id))
 
         let changes = Self.plan(baseline, overlay).changes
 
@@ -92,10 +89,18 @@ struct AITaskPlanReviewTests {
         goal: TaskQuantityGoalDraft? = nil,
         in overlay: inout AITaskWorkspaceOverlay
     ) throws {
-        try overlay.updateTask(
-            id: task.id, title: task.title, parentID: parentID, categoryID: nil, notes: task.notes,
+        _ = try overlay.updateTask(id: task.id, values(task, parentID: parentID, goal: goal))
+    }
+
+    private static func values(
+        _ task: AITaskWorkspaceTask,
+        parentID: UUID?,
+        goal: TaskQuantityGoalDraft? = nil
+    ) -> AITaskWorkspaceTask.Values {
+        .init(
+            title: task.title, parentID: parentID, categoryID: nil, notes: task.notes,
             estimatedMinutes: task.estimatedMinutes, dueAt: task.dueAt, iconName: task.iconName,
-            colorHex: task.colorHex, quantityGoal: goal
+            colorHex: task.colorHex, quantityGoal: goal, dailyRecurrence: nil
         )
     }
 

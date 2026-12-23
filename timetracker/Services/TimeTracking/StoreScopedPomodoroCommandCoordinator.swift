@@ -18,9 +18,10 @@ struct StoreScopedPomodoroCommandCoordinator {
                 throw SystemActionCommandError.taskNotFound
             }
             // Only one Pomodoro runs at a time, even beside parallel timers.
+            // Starting over is not giving up, so the time so far stays.
             for run in try ledger.pomodoro.activeRuns() {
                 ledger.note(run)
-                try ledger.pomodoro.cancel(run)
+                try ledger.pomodoro.cancel(run, keepsRecord: true)
             }
             try ledger.stopOthers(than: nil, for: taskID)
             let segment = try ledger.pomodoro.start(

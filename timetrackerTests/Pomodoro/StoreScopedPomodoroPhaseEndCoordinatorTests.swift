@@ -71,6 +71,45 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
         #expect(try timeRepository(context.container).allSegments().isEmpty != isKept)
     }
 
+    /// The record of a focus started on another device can arrive after its run.
+    @Test
+    func cancellingALongFocusWithoutItsRecordKeepsTheRun() throws {
+        let context = try makeTestContext()
+        let task = try makeTask("Unsynced record", context: context)
+        let focus = try startFocus(task, rounds: 2, context: context)
+        let ledger = ModelContext(context.container)
+        for segment in try ledger.fetch(FetchDescriptor<TimeSegment>()) { ledger.delete(segment) }
+        try ledger.save()
+
+        _ = try makeCoordinator(context.container, now: start.addingTimeInterval(10 * 60)).cancel(phase: focus)
+
+        let run = try requiredRun(focus.runID, container: context.container)
+        #expect(run.state == .cancelled)
+        #expect(run.deletedAt == nil)
+    }
+
+    @Test
+    func startingOverKeepsTheTimeOfAnEarlyFocus() throws {
+        let context = try makeTestContext()
+        let first = try makeTask("First", context: context)
+        let second = try makeTask("Second", context: context)
+        let abandoned = try startFocus(first, rounds: 2, context: context)
+        let restart = start.addingTimeInterval(2 * 60)
+
+        _ = try makeCoordinator(context.container, now: restart).start(
+            taskID: second.id,
+            focusSeconds: Int(focusLength),
+            breakSeconds: 5 * 60,
+            longBreakSeconds: nil,
+            targetRounds: 1
+        )
+
+        #expect(try requiredRun(abandoned.runID, container: context.container).state == .cancelled)
+        let records = try timeRepository(context.container).allSegments()
+        #expect(records.first { $0.taskID == first.id }?.endedAt == restart)
+        #expect(try timeRepository(context.container).activeSegments().map(\.taskID) == [second.id])
+    }
+
     @Test
     func cancellingAnExpiredFinalFocusCompletesItAtItsDeadline() throws {
         let context = try makeTestContext()

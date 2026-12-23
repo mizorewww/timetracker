@@ -120,14 +120,20 @@ final nonisolated class SwiftDataPomodoroRepository {
     }
 
     /// Ends a run now. A first focus given up early is discarded with its
-    /// record; an expired one counts as completed first.
-    func cancel(_ run: PomodoroRun) throws {
+    /// record, unless `keepsRecord`; an expired one counts as completed first.
+    func cancel(_ run: PomodoroRun, keepsRecord: Bool = false) throws {
         _ = try completeExpiredFocus(run)
         guard run.state != .completed else { return }
         if let sessionID = run.sessionID {
-            let trackedSeconds = try timeRepository.pomodoroSessionTrackedSeconds(sessionID, now: nowProvider())
-            if run.completedFocusRounds == 0,
-               trackedSeconds < PomodoroRun.minimumKeptSeconds(focusSecondsPlanned: run.focusSecondsPlanned)
+            // The record may not have reached this device yet, so the time since
+            // the focus started counts too.
+            let now = nowProvider()
+            let focusedSeconds = try max(
+                timeRepository.pomodoroSessionTrackedSeconds(sessionID, now: now),
+                Int(now.timeIntervalSince(run.startedAt ?? now))
+            )
+            if keepsRecord == false, run.completedFocusRounds == 0,
+               focusedSeconds < PomodoroRun.minimumKeptSeconds(focusSecondsPlanned: run.focusSecondsPlanned)
             {
                 try discard(run)
                 return

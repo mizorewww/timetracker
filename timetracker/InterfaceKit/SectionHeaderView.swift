@@ -1,7 +1,7 @@
 import UIKit
 
 /// A list section header with an optional explanation below the title and an
-/// optional info button.
+/// optional button.
 final class SectionHeaderView: UIView {
     private let labels = UIView()
     private let titleLabel = UILabel()
@@ -25,9 +25,6 @@ final class SectionHeaderView: UIView {
         texts.spacing = 2
         texts.pin(to: labels)
 
-        button.configuration?.image = UIImage(systemName: "info.circle")
-        button.configuration?.contentInsets = .zero
-        button.configuration?.baseForegroundColor = .secondaryLabel
         button.setContentHuggingPriority(.required, for: .horizontal)
         let stack = UIStackView(arrangedSubviews: [labels, button])
         stack.spacing = 8
@@ -52,13 +49,14 @@ final class SectionHeaderView: UIView {
         presenter: UIViewController? = nil
     ) -> ViewConfiguration<SectionHeaderView> {
         ViewConfiguration(insets: .init(top: 8, leading: 16, bottom: 8, trailing: 8)) { [weak presenter] header in
-            header.titleLabel.text = title
-            header.subtitleLabel.text = subtitle
-            header.subtitleLabel.isHidden = subtitle == nil
-            header.labels.accessibilityLabel = [title, subtitle].compactMap(\.self).joined(separator: ", ")
-            header.labels.accessibilityIdentifier = identifier
+            header.show(title: title, subtitle: subtitle, identifier: identifier)
             header.button.isHidden = info == nil
             guard let info else { return }
+            var configuration = UIButton.Configuration.plain()
+            configuration.image = UIImage(systemName: "info.circle")
+            configuration.contentInsets = .zero
+            configuration.baseForegroundColor = .secondaryLabel
+            header.button.configuration = configuration
             header.button.accessibilityLabel = String.localizedStringWithFormat(
                 AppStrings.localized("home.info.format"), info.title
             )
@@ -68,5 +66,28 @@ final class SectionHeaderView: UIView {
                 presenter?.present(InformationViewController.presented(info, from: header.button), animated: true)
             }
         }
+    }
+
+    /// A header whose button acts on the section, such as Edit.
+    static func configuration(title: String, button: RowAction) -> ViewConfiguration<SectionHeaderView> {
+        ViewConfiguration(insets: .init(top: 0, leading: 16, bottom: 0, trailing: 8)) { header in
+            header.show(title: title, subtitle: nil, identifier: nil)
+            var configuration = UIButton.Configuration.plain()
+            configuration.title = button.swipeTitle ?? button.title
+            configuration.contentInsets = .init(top: 0, leading: 8, bottom: 0, trailing: 8)
+            header.button.configuration = configuration
+            header.button.isHidden = false
+            header.button.accessibilityLabel = button.title
+            header.button.accessibilityIdentifier = button.identifier
+            header.button.onlyAction(for: .primaryActionTriggered, button.handler)
+        }
+    }
+
+    private func show(title: String, subtitle: String?, identifier: String?) {
+        titleLabel.text = title
+        subtitleLabel.text = subtitle
+        subtitleLabel.isHidden = subtitle == nil
+        labels.accessibilityLabel = [title, subtitle].compactMap(\.self).joined(separator: ", ")
+        labels.accessibilityIdentifier = identifier
     }
 }

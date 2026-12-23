@@ -26,6 +26,10 @@ extension UIViewController {
 }
 
 extension UIView {
+    var containsFirstResponder: Bool {
+        isFirstResponder || subviews.contains(where: \.containsFirstResponder)
+    }
+
     /// The first view of this type below this one, such as the content of a cell.
     func firstDescendant<View: UIView>(_: View.Type) -> View? {
         for view in subviews {

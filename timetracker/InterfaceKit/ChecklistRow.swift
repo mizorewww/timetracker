@@ -48,6 +48,11 @@ final class ChecklistRowView: UIStackView {
         /// Receives the trimmed, changed, non-empty title.
         let onRename: (String) -> Void
         let onToggle: () -> Void
+        /// Receives the text after every keystroke.
+        var onType: ((String) -> Void)?
+        /// Runs on Return instead of ending the editing.
+        var onReturn: (() -> Void)?
+        var onEndEditing: (() -> Void)?
     }
 
     private let completionButton = CompletionButton()
@@ -65,6 +70,7 @@ final class ChecklistRowView: UIStackView {
         titleView.isUserInteractionEnabled = false
         titleView.textContainerInset = .init(top: 11, left: 0, bottom: 11, right: 0)
         for view in [completionButton, titleView, trailing] { addArrangedSubview(view) }
+        titleView.onChange = { [weak self] in self?.content?.onType?($0) }
         titleView.onEndEditing = { [weak self] in self?.commit() }
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in
             // Saves a title still being typed first.
@@ -87,6 +93,8 @@ final class ChecklistRowView: UIStackView {
         completionButton.accessibilityIdentifier = "\(content.identifierPrefix).completion.\(content.id.uuidString)"
         titleView.accessibilityIdentifier = "\(content.identifierPrefix).\(content.id.uuidString)"
         titleView.accessibilityLabel = content.placeholder
+        titleView.onReturn = content.onReturn
+        titleView.returnKeyType = content.onReturn == nil ? .done : .next
         // A change from another device never replaces a title being typed.
         guard titleView.isFirstResponder == false else { return }
         showTitle()
@@ -111,5 +119,6 @@ final class ChecklistRowView: UIStackView {
         } else {
             content.onRename(title)
         }
+        content.onEndEditing?()
     }
 }

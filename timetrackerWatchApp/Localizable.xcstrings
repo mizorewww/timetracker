@@ -852,29 +852,6 @@
         }
       }
     },
-    "watch.tasks.allHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shows every available task."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示所有可用任务。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示所有可用任務。"
-          }
-        }
-      }
-    },
     "watch.tasks.empty.message": {
       "extractionState": "manual",
       "localizations": {

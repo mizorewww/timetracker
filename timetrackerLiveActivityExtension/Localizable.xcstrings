@@ -47,29 +47,6 @@
         }
       }
     },
-    "live.timer.open": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Time Tracker"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开 Time Tracker"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打開 Time Tracker"
-          }
-        }
-      }
-    },
     "live.timer.stale": {
       "extractionState": "manual",
       "localizations": {

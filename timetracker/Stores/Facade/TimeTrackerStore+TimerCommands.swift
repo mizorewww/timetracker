@@ -2,11 +2,6 @@ import Foundation
 import SwiftData
 
 extension TimeTrackerStore {
-    func startSelectedTask() throws {
-        guard let selectedTaskID else { return }
-        try startTask(taskID: selectedTaskID)
-    }
-
     @discardableResult
     func startTask(_ task: TaskNode) throws -> Bool {
         let didStart = try startTask(taskID: task.id)

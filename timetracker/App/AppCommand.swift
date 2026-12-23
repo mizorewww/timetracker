@@ -82,7 +82,7 @@ extension AppCommand {
     func isEnabled(in context: SceneContext) -> Bool {
         let store = context.store
         let canPresent = context.presentationRouter.canPresent
-        let task = store.selectedTask
+        let task = store.openTask
         return switch self {
         case .newTask, .addTime, .settings, .newTaskCategory, .generateTaskPlan:
             canPresent
@@ -119,14 +119,16 @@ extension AppCommand {
         case .chooseTaskToStart:
             router.present(.startTaskPicker)
         case .startSelectedTask:
-            context.feedbackRouter.perform { try store.startSelectedTask() }
+            guard let task = store.openTask else { return }
+            context.feedbackRouter.perform { try store.startTask(task) }
         case .stopSelectedTask:
-            guard let segment = store.selectedTask.flatMap({ store.activeSegment(for: $0.id) }) else { return }
+            guard let segment = store.openTask.flatMap({ store.activeSegment(for: $0.id) }) else { return }
             context.feedbackRouter.perform { try store.stop(segment: segment) }
         case .startPomodoro:
-            context.feedbackRouter.perform { try store.startPomodoroForSelectedTask() }
+            guard let task = store.openTask else { return }
+            context.feedbackRouter.perform { try store.startPomodoro(taskID: task.id) }
         case .addSubtask:
-            guard let task = store.selectedTask else { return }
+            guard let task = store.openTask else { return }
             router.presentNewTask(
                 using: store,
                 parentID: task.id,
@@ -139,7 +141,7 @@ extension AppCommand {
         case .generateTaskPlan:
             router.present(.aiTaskPlanGenerator)
         case .archiveSelectedTask:
-            guard let task = store.selectedTask else { return }
+            guard let task = store.openTask else { return }
             router.archiveTask(task.id, using: store)
         case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics:
             guard let destination else { return }

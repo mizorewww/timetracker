@@ -2,24 +2,6 @@ import Foundation
 import SwiftData
 
 extension TimeTrackerStore {
-    func startPomodoroForSelectedTask(
-        focusSeconds: Int = 25 * 60,
-        breakSeconds: Int = 5 * 60,
-        longBreakSeconds: Int? = nil,
-        targetRounds: Int = 1
-    ) throws {
-        guard let selectedTaskID else {
-            throw StoreError.pomodoroTaskSelectionRequired
-        }
-        try startPomodoro(
-            taskID: selectedTaskID,
-            focusSeconds: focusSeconds,
-            breakSeconds: breakSeconds,
-            longBreakSeconds: longBreakSeconds,
-            targetRounds: targetRounds
-        )
-    }
-
     func startPomodoro(
         taskID: UUID,
         focusSeconds: Int = 25 * 60,

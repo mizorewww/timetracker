@@ -8,12 +8,16 @@ import UIKit
 @MainActor
 struct AppCommandTests {
     @Test
-    func timerCommandsFollowTheSelectedTasksTimer() throws {
+    func timerCommandsFollowTheOpenTasksTimer() throws {
         let (scene, task) = try makeScene()
         let store = scene.store
-        #expect(AppCommand.startSelectedTask.isEnabled(in: scene) == false)
-
+        // A task the app chose by itself is not one the menu may act on.
         store.selectedTaskID = task
+        for command in [AppCommand.startSelectedTask, .startPomodoro, .addSubtask, .archiveSelectedTask] {
+            #expect(command.isEnabled(in: scene) == false)
+        }
+
+        store.openTaskDetail(task)
         #expect(AppCommand.startSelectedTask.isEnabled(in: scene))
         #expect(AppCommand.stopSelectedTask.isEnabled(in: scene) == false)
         #expect(AppCommand.archiveSelectedTask.isEnabled(in: scene))
@@ -32,7 +36,7 @@ struct AppCommandTests {
     @Test
     func anOpenSheetBlocksOnlyCommandsThatPresent() throws {
         let (scene, task) = try makeScene()
-        scene.store.selectedTaskID = task
+        scene.store.openTaskDetail(task)
 
         AppCommand.settings.perform(in: scene)
 

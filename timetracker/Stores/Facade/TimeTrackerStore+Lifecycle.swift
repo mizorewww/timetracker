@@ -13,7 +13,6 @@ extension TimeTrackerStore {
     enum StoreError: LocalizedError {
         case notConfigured
         case taskSelectionRequired
-        case pomodoroTaskSelectionRequired
         case invalidTimeRange
         case taskCategoryNameRequired
         case taskTrackingUnavailable
@@ -25,8 +24,6 @@ extension TimeTrackerStore {
                 "TimeTrackerStore has not been configured with a ModelContext."
             case .taskSelectionRequired:
                 Self.localized("task.selectRequired")
-            case .pomodoroTaskSelectionRequired:
-                Self.localized("task.selectBeforePomodoro")
             case .invalidTimeRange:
                 Self.localized("time.endAfterStart")
             case .taskCategoryNameRequired:

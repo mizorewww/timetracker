@@ -1,8 +1,14 @@
 import Foundation
 
 extension TimeTrackerStore {
-    var selectedTask: TaskNode? {
-        StoreSelectionCoordinator.selectedTask(selectedTaskID: selectedTaskID, taskByID: taskByID)
+    /// The task whose page is showing.
+    var openTask: TaskNode? {
+        let route: TasksRoute? = switch desktopDestination {
+        case .today: todayTaskRoute
+        case .tasks: tasksRoute
+        case .inbox, .pomodoro, .analytics: nil
+        }
+        return route.flatMap { task(for: $0.taskID) }.flatMap { isTaskVisible($0) ? $0 : nil }
     }
 
     func selectTask(_ taskID: UUID, revealInToday: Bool = true) {

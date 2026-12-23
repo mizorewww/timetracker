@@ -20172,29 +20172,6 @@
         }
       }
     },
-    "task.selectBeforePomodoro": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a task before starting a pomodoro."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请选择一个任务再开始番茄钟。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請先選擇一個任務再開始番茄鐘。"
-          }
-        }
-      }
-    },
     "task.selectRequired": {
       "extractionState": "manual",
       "localizations": {

@@ -1,11 +1,6 @@
 import Foundation
 
 enum StoreSelectionCoordinator {
-    static func selectedTask(selectedTaskID: UUID?, taskByID: [UUID: TaskNode]) -> TaskNode? {
-        guard let selectedTaskID else { return nil }
-        return taskByID[selectedTaskID]
-    }
-
     static func ancestorTaskIDs(for taskID: UUID, taskByID: [UUID: TaskNode]) -> [UUID] {
         TaskTreeService.ancestorIDs(of: taskID, taskByID: taskByID)
     }

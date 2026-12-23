@@ -1,29 +1,5 @@
 import Foundation
 
-extension TaskEditorSession {
-    func setQuantityGoal(
-        _ quantityGoal: TaskQuantityGoalDraft?
-    ) {
-        draft.setQuantityGoal(quantityGoal)
-    }
-
-    func confirmQuantityGoalRemoval() {
-        draft.confirmQuantityGoalRemoval()
-    }
-
-    func setDailyRecurrenceEnabled(
-        _ isEnabled: Bool,
-        now: Date = Date(),
-        timeZone: TimeZone = .autoupdatingCurrent
-    ) {
-        draft.setDailyRecurrenceEnabled(
-            isEnabled,
-            now: now,
-            timeZone: timeZone
-        )
-    }
-}
-
 extension TaskEditorDraft {
     var requiresQuantityGoalRemovalConfirmation: Bool {
         baseline?.quantityGoalMutationID != nil &&

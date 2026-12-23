@@ -247,11 +247,11 @@ final class TaskForm {
 
     private func setQuantityEnabled(_ isEnabled: Bool) {
         if isEnabled {
-            session.setQuantityGoal(TaskQuantityGoalDraft(
+            session.draft.setQuantityGoal(TaskQuantityGoalDraft(
                 unitLabel: AppStrings.localized("task.quantity.editor.defaultUnit")
             ))
         } else if draft.baseline?.quantityGoalMutationID == nil {
-            session.setQuantityGoal(nil)
+            session.draft.setQuantityGoal(nil)
         } else {
             // The switch goes back on until the removal is confirmed.
             page.reload()
@@ -260,14 +260,14 @@ final class TaskForm {
                 message: AppStrings.localized("task.quantity.editor.remove.message"),
                 actionTitle: AppStrings.localized("task.quantity.editor.remove.confirm"),
                 actionIdentifier: "task.editor.quantity.remove.confirm"
-            ) { [session] in session.confirmQuantityGoalRemoval() }
+            ) { [session] in session.draft.confirmQuantityGoalRemoval() }
         }
     }
 
     private func updateQuantityGoal<Value>(_ field: WritableKeyPath<TaskQuantityGoalDraft, Value>, to value: Value) {
         guard var goal = draft.quantityGoal else { return }
         goal[keyPath: field] = value
-        session.setQuantityGoal(goal)
+        session.draft.setQuantityGoal(goal)
     }
 
     // MARK: - Recurrence
@@ -291,7 +291,7 @@ final class TaskForm {
                 isOn: draft.dailyRecurrence?.isEnabled == true,
                 isEnabled: isBlocked == false || draft.dailyRecurrence != nil,
                 identifier: "task.editor.recurrence.daily"
-            ) { [session] in session.setDailyRecurrenceEnabled($0) }]
+            ) { [session] in session.draft.setDailyRecurrenceEnabled($0) }]
             if isBlocked, draft.dailyRecurrence != nil {
                 rows.append(.message(
                     id: "recurrence.error",

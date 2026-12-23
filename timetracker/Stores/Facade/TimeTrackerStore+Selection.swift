@@ -32,6 +32,13 @@ extension TimeTrackerStore {
         return .detail(taskID: taskID)
     }
 
+    /// Shows a page itself, not the task last opened from it.
+    func showDestination(_ destination: DesktopDestination) {
+        tasksRoute = nil
+        if destination == .today { todayTaskRoute = nil }
+        desktopDestination = destination
+    }
+
     func closeTaskDetailNavigation() {
         tasksRoute = nil
     }

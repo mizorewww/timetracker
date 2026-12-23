@@ -25,15 +25,13 @@ extension TimeTrackerStore {
 
         switch action {
         case let .open(destination):
-            closeTaskDetailNavigation()
-            desktopDestination = destination
+            showDestination(destination)
             return .handled
         case .openSettings:
             return presentationRouter.present(.settings) ? .handled : .deferred
         case .startTimerPicker:
             guard presentationRouter.present(.startTaskPicker) else { return .deferred }
-            closeTaskDetailNavigation()
-            desktopDestination = .today
+            showDestination(.today)
             return .handled
         case let .startTimer(taskID, source):
             let feedback = presentationRouter.feedbackRouter
@@ -42,8 +40,7 @@ extension TimeTrackerStore {
             }) == true else {
                 return .rejected
             }
-            closeTaskDetailNavigation()
-            desktopDestination = .today
+            showDestination(.today)
             return .handled
         case let .stopTimer(target):
             let didStop = presentationRouter.feedbackRouter.perform {
@@ -59,8 +56,7 @@ extension TimeTrackerStore {
             guard didStop == true else {
                 return .rejected
             }
-            closeTaskDetailNavigation()
-            desktopDestination = .today
+            showDestination(.today)
             return .handled
         case .newTask:
             guard presentationRouter.presentNewTask(
@@ -69,8 +65,7 @@ extension TimeTrackerStore {
             ) else {
                 return .deferred
             }
-            closeTaskDetailNavigation()
-            desktopDestination = .tasks
+            showDestination(.tasks)
             return .handled
         case let .openTask(taskID):
             guard isTaskDetailRouteValid(taskID) else {

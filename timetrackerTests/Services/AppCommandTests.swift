@@ -58,6 +58,11 @@ struct AppCommandTests {
         #expect(store.tasksRoute == nil)
         #expect(store.desktopDestination == .tasks)
 
+        store.openTodayTaskDetail(task)
+        AppCommand.showToday.perform(in: scene)
+        #expect(store.todayTaskRoute == nil)
+        #expect(store.desktopDestination == .today)
+
         AppCommand.showAnalytics.perform(in: scene)
         #expect(store.desktopDestination == .analytics)
     }

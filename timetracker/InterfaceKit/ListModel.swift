@@ -51,7 +51,7 @@ struct ListRow {
     var icon: (symbol: String, tint: UIColor, style: IconTileView.Style)?
     var identifier: String?
     var accessibilityHint: String?
-    /// For a row that shows or hides the rows below it.
+    /// For a row that shows or hides the rows below it; draws a chevron.
     var isExpanded: Bool?
     var indentationLevel = 0
     /// Selected rows are highlighted, as in a sidebar.
@@ -68,6 +68,8 @@ struct ListRow {
     var leadingSwipe: [RowAction] = []
     var trailingSwipe: [RowAction] = []
     var menu: [RowAction] = []
+    /// Offers `menu` from an ellipsis as well and names that button.
+    var menuButtonIdentifier: String?
     /// A pointer cannot swipe, so a row without a menu offers its swipe actions.
     var contextMenu: [RowAction] { menu.isEmpty ? leadingSwipe + trailingSwipe : menu }
 

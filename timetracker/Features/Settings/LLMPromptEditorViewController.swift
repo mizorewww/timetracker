@@ -16,7 +16,6 @@ final class LLMPromptEditorViewController: EditorViewController {
     private var draft: String
     private var isPreviewing = false
     private var expanded: Set<Reference> = []
-    private var chevrons: [Reference: DisclosureChevronView] = [:]
 
     init(
         context: SceneContext,
@@ -135,27 +134,11 @@ final class LLMPromptEditorViewController: EditorViewController {
             title: AppStrings.localized("settings.llm.prompt.\(reference.rawValue)"),
             identifier: "\(kind.settingsAccessibilityID).\(reference.rawValue)"
         ) { [weak self] in
-            self?.toggle(reference)
+            self?.expanded.formSymmetricDifference([reference])
+            self?.reload()
         }
         row.isExpanded = isExpanded
-        row.accessories = [
-            .customView(configuration: .init(customView: chevron(for: reference), placement: .trailing())),
-        ]
         return isExpanded ? [row, content("\(reference.rawValue).content")] : [row]
-    }
-
-    /// Kept across updates, so that it turns instead of being replaced.
-    private func chevron(for reference: Reference) -> DisclosureChevronView {
-        if let chevron = chevrons[reference] { return chevron }
-        let chevron = DisclosureChevronView()
-        chevrons[reference] = chevron
-        return chevron
-    }
-
-    private func toggle(_ reference: Reference) {
-        expanded.formSymmetricDifference([reference])
-        chevron(for: reference).setExpanded(expanded.contains(reference), animated: true)
-        reload()
     }
 
     private func allowedVisualsRow(id: String) -> ListRow {

@@ -55,21 +55,9 @@ extension ListRow {
         context: SceneContext,
         presenter: UIViewController
     ) -> ListRow {
-        let actions = Self.recordActions(segmentID, taskID: taskID, context: context, presenter: presenter)
-        let more = UIButton(configuration: .plain())
-        more.configuration?.image = UIImage(systemName: "ellipsis")
-        more.configuration?.baseForegroundColor = .secondaryLabel
-        more.showsMenuAsPrimaryAction = true
-        more.menu = RowAction.menu(actions)
-        more.accessibilityLabel = AppStrings.localized("common.more")
-        more.toolTip = more.accessibilityLabel
-        more.accessibilityIdentifier = "timeline.more.\(segmentID.uuidString)"
-        more.frame = CGRect(x: 0, y: 0, width: Theme.minimumTarget, height: Theme.minimumTarget)
         var row = self
-        row.accessories = [.customView(configuration: .init(
-            customView: more, placement: .trailing(), reservedLayoutWidth: .custom(28)
-        ))]
-        row.menu = actions
+        row.menu = Self.recordActions(segmentID, taskID: taskID, context: context, presenter: presenter)
+        row.menuButtonIdentifier = "timeline.more.\(segmentID.uuidString)"
         return row
     }
 

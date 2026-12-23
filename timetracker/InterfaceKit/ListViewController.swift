@@ -122,6 +122,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { id in
             guard let old = oldRows[id], let new = newRows[id] else { return false }
             return new.content == nil || new.content != old.content || new.isStale != old.isStale
+                || new.isExpanded != old.isExpanded
         })
         // Rows without a `content` value refresh every time, so they say
         // nothing about whether the list looks different.
@@ -234,7 +235,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     private func configure(_ cell: RowCell, rowID: String) {
         guard let row = rows[rowID] else { return }
-        // Set once: taking the tile out and back in would make it slide in again.
+        // The cell keeps its own views: taking one out and back in would make
+        // it slide in again, and close an open menu.
         var accessories = row.accessories
         if let icon = row.icon {
             cell.tile.configure(
@@ -247,6 +249,17 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
                 .customView(configuration: .init(customView: cell.tile, placement: .leading())),
                 at: 0
             )
+        }
+        if let isExpanded = row.isExpanded {
+            cell.chevron.setExpanded(isExpanded, animated: cell.shownRowID == rowID)
+            accessories.append(.customView(configuration: .init(customView: cell.chevron, placement: .trailing())))
+        }
+        if let identifier = row.menuButtonIdentifier {
+            cell.menuButton.menu = RowAction.menu(row.menu)
+            cell.menuButton.accessibilityIdentifier = identifier
+            accessories.append(.customView(configuration: .init(
+                customView: cell.menuButton, placement: .trailing(), reservedLayoutWidth: .custom(28)
+            )))
         }
         cell.accessories = accessories
         cell.indentationLevel = row.indentationLevel
@@ -471,6 +484,19 @@ private final class RowCell: UICollectionViewListCell {
         tile.frame.size = CGSize(width: 30, height: 30)
         return tile
     }()
+
+    private(set) lazy var menuButton: UIButton = {
+        let button = UIButton(configuration: .plain())
+        button.configuration?.image = UIImage(systemName: "ellipsis")
+        button.configuration?.baseForegroundColor = .secondaryLabel
+        button.showsMenuAsPrimaryAction = true
+        button.accessibilityLabel = AppStrings.localized("common.more")
+        button.toolTip = button.accessibilityLabel
+        button.frame.size = CGSize(width: Theme.minimumTarget, height: Theme.minimumTarget)
+        return button
+    }()
+
+    private(set) lazy var chevron = DisclosureChevronView()
 
     var shownRowID: String?
     private var separatorLeading: NSLayoutConstraint?

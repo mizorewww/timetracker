@@ -171,14 +171,17 @@ final class TaskDetailViewController: ListViewController {
     override func makeSections() -> [ListSection] {
         guard let task = store.task(for: taskID) else { return [] }
         clock.refresh(isLive: store.hasActiveTimer(inTaskSubtree: taskID))
-        return [ListSection(id: "identity", rows: [identityRow(task)])]
-            + [availabilitySection(task)].compactMap(\.self)
-            + quantitySections
-            + [heatmapSection(task)]
-            + [autosaveSection].compactMap(\.self)
-            + form.sections()
-            + [forecastSection].compactMap(\.self)
-            + analyticsSections(task)
+        // What a switch adds appears below that switch, not above the pointer.
+        return [
+            [ListSection(id: "identity", rows: [identityRow(task)])],
+            [autosaveSection].compactMap(\.self),
+            [form.checklistSection, form.notesSection, form.infoSection(), form.planSection, form.quantitySection],
+            quantitySections,
+            [form.recurrenceSection],
+            [availabilitySection(task), forecastSection].compactMap(\.self),
+            analyticsSections(task),
+            [heatmapSection(task)],
+        ].flatMap(\.self)
     }
 
     private func identityRow(_ task: TaskNode) -> ListRow {

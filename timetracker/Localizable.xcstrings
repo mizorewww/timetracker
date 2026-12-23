@@ -6924,29 +6924,6 @@
         }
       }
     },
-    "editor.task.estimate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estimate"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "预计时长"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "預估時長"
-          }
-        }
-      }
-    },
     "editor.task.estimate.footer": {
       "extractionState": "manual",
       "localizations": {
@@ -6966,6 +6943,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "該預估時長只涵蓋目前任務本身；子任務會另外彙總。"
+          }
+        }
+      }
+    },
+    "editor.task.estimateMinutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimate (min)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预计时长（分钟）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預估時長（分鐘）"
           }
         }
       }
@@ -7137,19 +7137,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Root"
+            "value": "None"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "根级"
+            "value": "无"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "根級"
+            "value": "無"
           }
         }
       }
@@ -7764,13 +7764,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "手动设置预计时长即可立即生成预测。未设置时，任务需要有清单、至少完成一项并记录过时间；Time Tracker 会提示缺少的条件，而不是直接猜测。"
+            "value": "手动设置预计时长即可立即生成预测。未设置时，任务需要有清单、至少完成一项并记录过时间；时间追踪会提示缺少的条件，而不是直接猜测。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "手動設定預估時長即可立即產生預測。未設定時，任務需要有清單、至少完成一項並記錄過時間；Time Tracker 會提示缺少的條件，而不是直接猜測。"
+            "value": "手動設定預估時長即可立即產生預測。未設定時，任務需要有清單、至少完成一項並記錄過時間；時間追蹤會提示缺少的條件，而不是直接猜測。"
           }
         }
       }
@@ -8103,19 +8103,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hours Left"
+            "value": "Time Left"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剩余小时"
+            "value": "剩余时间"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "剩餘小時"
+            "value": "剩餘時間"
           }
         }
       }
@@ -18792,6 +18792,29 @@
         }
       }
     },
+    "task.quantity.editor.defaultUnit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "times"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次"
+          }
+        }
+      }
+    },
     "task.quantity.editor.footer": {
       "extractionState": "manual",
       "localizations": {
@@ -19609,13 +19632,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time Tracker 只生成今天的子任务；请在生成的子任务上记录工作。"
+            "value": "时间追踪只生成今天的子任务；请在生成的子任务上记录工作。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time Tracker 只產生今天的子任務；請在產生的子任務上記錄工作。"
+            "value": "時間追蹤只產生今天的子任務；請在產生的子任務上記錄工作。"
           }
         }
       }

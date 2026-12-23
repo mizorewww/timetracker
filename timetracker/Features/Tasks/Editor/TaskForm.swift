@@ -28,10 +28,10 @@ final class TaskForm {
         isEditingNotes = session.draft.taskID == nil
     }
 
-    /// Everything but the title, which the detail page shows in its header.
-    func sections(infoRows: [ListRow] = []) -> [ListSection] {
+    /// The sections of the new-task sheet.
+    func sections() -> [ListSection] {
         [
-            infoSection(infoRows), planSection, quantitySection, recurrenceSection, checklistSection, notesSection,
+            infoSection(titleRows), planSection, quantitySection, recurrenceSection, checklistSection, notesSection,
         ]
     }
 
@@ -46,8 +46,9 @@ final class TaskForm {
 
     // MARK: - Info
 
-    /// The title field of the new-task sheet.
-    var titleRows: [ListRow] {
+    /// The title field of the new-task sheet; the detail page shows the title in
+    /// its header.
+    private var titleRows: [ListRow] {
         var rows = [ListRow.textField(
             id: "title",
             text: draft.title,
@@ -65,7 +66,7 @@ final class TaskForm {
         return rows
     }
 
-    private func infoSection(_ rows: [ListRow]) -> ListSection {
+    func infoSection(_ rows: [ListRow] = []) -> ListSection {
         let parent = draft.parentID.flatMap(store.task(for:))
         let blocker = draft.taskID.flatMap(store.task(for:)).flatMap(store.parentChangeBlocker(for:))
         var rows = rows + [parentRow(isEnabled: blocker == nil)]
@@ -138,24 +139,27 @@ final class TaskForm {
 
     // MARK: - Plan
 
-    private var planSection: ListSection {
-        let minutes = draft.estimatedMinutes
+    var planSection: ListSection {
         var rows: [ListRow] = [
-            .stepper(
+            .numberField(
                 id: "estimate",
-                title: AppStrings.localized("editor.task.estimate"),
-                subtitle: minutes.map { String(format: AppStrings.localized("common.minutes"), $0) }
-                    ?? AppStrings.localized("editor.task.notSet"),
-                value: minutes ?? 0,
-                range: TaskEstimatePolicy.minuteRange,
-                step: 15
-            ) { [self] in draft.estimatedMinutes = $0 == 0 ? nil : $0 },
+                title: AppStrings.localized("editor.task.estimateMinutes"),
+                value: draft.estimatedMinutes ?? 0,
+                placeholder: AppStrings.localized("editor.task.notSet"),
+                identifier: "task.editor.estimate",
+                onChange: { [self] in
+                    draft.estimatedMinutes = $0 == 0 ? nil : min($0, TaskEstimatePolicy.minuteRange.upperBound)
+                }
+            ),
             .toggle(
                 id: "due.toggle",
                 title: AppStrings.localized("editor.task.setDue"),
                 isOn: draft.hasDueDate,
                 identifier: "task.editor.due.toggle"
-            ) { [self] in draft.hasDueDate = $0 },
+            ) { [self] isOn in
+                draft.hasDueDate = isOn
+                if isOn, draft.dueAt < Date() { draft.dueAt = Self.defaultDueDate }
+            },
         ]
         if draft.hasDueDate {
             rows.append(.date(id: "due", title: AppStrings.localized("editor.task.due"), date: draft.dueAt) { [self] in
@@ -170,9 +174,16 @@ final class TaskForm {
         )
     }
 
+    /// This time tomorrow, on the hour.
+    private static var defaultDueDate: Date {
+        let calendar = Calendar.current
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        return calendar.dateInterval(of: .hour, for: tomorrow)?.start ?? tomorrow
+    }
+
     // MARK: - Quantity
 
-    private var quantitySection: ListSection {
+    var quantitySection: ListSection {
         let state = draft.taskID.map { store.taskQuantityProgressReadState(for: $0) } ?? TaskQuantityProgressReadState.none
         let isIncomplete = state == .incomplete
         var isUnitLocked = false
@@ -232,7 +243,9 @@ final class TaskForm {
 
     private func setQuantityEnabled(_ isEnabled: Bool) {
         if isEnabled {
-            session.setQuantityGoal(TaskQuantityGoalDraft())
+            session.setQuantityGoal(TaskQuantityGoalDraft(
+                unitLabel: AppStrings.localized("task.quantity.editor.defaultUnit")
+            ))
         } else if draft.baseline?.quantityGoalMutationID == nil {
             session.setQuantityGoal(nil)
         } else {
@@ -255,7 +268,7 @@ final class TaskForm {
 
     // MARK: - Recurrence
 
-    private var recurrenceSection: ListSection {
+    var recurrenceSection: ListSection {
         let isGenerated = draft.taskID.map(store.isGeneratedRecurrenceTask(taskID:)) ?? false
         let isBlocked = draft.baseline?.recurrenceRuleMutationID == nil
             && draft.taskID.map(store.taskHasActiveWork(taskID:)) ?? false
@@ -315,7 +328,7 @@ final class TaskForm {
 
     private static let addItemRow = "checklist.add"
 
-    private var checklistSection: ListSection {
+    var checklistSection: ListSection {
         var add = ListRow.button(
             id: Self.addItemRow,
             title: AppStrings.localized("editor.checklist.add"),
@@ -354,6 +367,7 @@ final class TaskForm {
             },
             onType: { [session] text in session.updateChecklistItem(id: id) { $0.title = text } },
             onReturn: { [self] in addChecklistItem(after: id) },
+            onDeleteEmpty: { [session] in session.deleteChecklistItem(id: id) },
             onEndEditing: { [self] in
                 session.finishEditingChecklistItem(id: id)
                 onCommit()
@@ -409,7 +423,7 @@ final class TaskForm {
 
     private static let notesRow = "notes"
 
-    private var notesSection: ListSection {
+    var notesSection: ListSection {
         let isNew = draft.taskID == nil
         let button = isEditingNotes
             ? RowAction(
@@ -483,8 +497,10 @@ private final class ChecklistSymbolButton: PressableButton {
 
     func configure(_ item: ChecklistEditorDraft, action: @escaping () -> Void) {
         let visual = TaskVisualPresentation(iconName: item.iconName, colorHex: item.colorHex)
-        configuration?.image = UIImage(systemName: visual.symbolName)
-        configuration?.baseForegroundColor = UIColor(hex: visual.colorHex) ?? .tintColor
+        // The default symbol is a checkmark, which would make an open item look done.
+        let isDefault = ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex)
+        configuration?.image = UIImage(systemName: isDefault ? "circle.dashed" : visual.symbolName)
+        configuration?.baseForegroundColor = isDefault ? .tertiaryLabel : UIColor(hex: visual.colorHex) ?? .tintColor
         alpha = item.isCompleted ? 0.4 : 1
         accessibilityIdentifier = "symbol.picker.open.checklist.\(item.id.uuidString)"
         onlyAction(for: .primaryActionTriggered, action)

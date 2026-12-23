@@ -45,7 +45,7 @@ final class TaskEditorViewController: EditorViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        form.sections(infoRows: form.titleRows)
+        form.sections()
     }
 
     override func save() {

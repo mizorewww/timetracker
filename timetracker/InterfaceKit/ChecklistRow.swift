@@ -54,6 +54,8 @@ final class ChecklistRowView: UIStackView {
         var onType: ((String) -> Void)?
         /// Runs on Return instead of ending the editing.
         var onReturn: (() -> Void)?
+        /// Runs on Delete in an empty field.
+        var onDeleteEmpty: (() -> Void)?
         var onEndEditing: (() -> Void)?
     }
 
@@ -97,6 +99,7 @@ final class ChecklistRowView: UIStackView {
         titleView.accessibilityIdentifier = "\(content.identifierPrefix).\(content.id.uuidString)"
         titleView.accessibilityLabel = content.placeholder
         titleView.onReturn = content.onReturn
+        titleView.onDeleteEmpty = content.onDeleteEmpty
         titleView.returnKeyType = content.onReturn == nil ? .done : .next
         // A change from another device never replaces a title being typed.
         guard titleView.isFirstResponder == false else { return }

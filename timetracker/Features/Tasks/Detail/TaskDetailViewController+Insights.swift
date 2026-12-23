@@ -122,7 +122,7 @@ extension TaskDetailViewController {
         rows.append(value("worked", DurationFormatter.compact(rollup.workedSeconds)))
         if rollup.isDisplayableForecast {
             rows += [
-                value("remaining", rollup.remainingDisplayText),
+                value("remaining", DurationFormatter.compact(rollup.remainingSeconds ?? 0)),
                 value("projectedDays", rollup.projectedDaysDisplayText),
                 value("confidence", rollup.confidence.displayName),
             ]
@@ -152,6 +152,7 @@ extension TaskDetailViewController {
 
     private func overviewSection(_ snapshot: TaskAnalyticsSnapshot) -> ListSection {
         ListSection(id: "summary", header: AppStrings.localized("analytics.summary.title"), rows: [
+            rangeRow,
             timeRow(
                 "summary.gross", AppStrings.grossTime, snapshot.overview.grossSeconds,
                 symbol: "square.stack.3d.up", tint: Theme.grossTime
@@ -187,7 +188,7 @@ extension TaskDetailViewController {
     }
 
     private func analysisSection(_ snapshot: TaskAnalyticsSnapshot) -> ListSection {
-        var rows = [rangeRow]
+        var rows: [ListRow] = []
         let total = snapshot.overview.grossSeconds
         if total == 0 {
             var empty = ListRow.empty(id: "analysis.empty", key: "task.detail.emptyRange", symbol: "chart.bar")
@@ -229,7 +230,7 @@ extension TaskDetailViewController {
                     lines: [.caption(item.subtitle)],
                     value: DurationFormatter.compact(item.grossSeconds),
                     amount: item.grossSeconds,
-                    valueCaption: "\(item.grossSeconds * 100 / total)%"
+                    valueCaption: AnalyticsDistribution.percentage(item.grossSeconds, of: total)
                 ))
             }
         }
@@ -328,9 +329,9 @@ private final class TaskContributionView: UIStackView {
         bar.configure(zip(Self.series, values).filter { $1 > 0 }.map { series, value in
             .init(id: series.id, color: series.color, value: value)
         })
-        let total = max(1, direct + children)
+        let total = direct + children
         accessibilityValue = zip(Self.series, values).map { series, value in
-            "\(AppStrings.localized("task.detail.\(series.id)")) \(value * 100 / total)%"
+            "\(AppStrings.localized("task.detail.\(series.id)")) \(AnalyticsDistribution.percentage(value, of: total))"
         }.joined(separator: ", ")
     }
 

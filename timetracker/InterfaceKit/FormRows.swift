@@ -235,6 +235,7 @@ extension ListRow {
         id: String,
         title: String,
         value: Int,
+        placeholder: String = "0",
         identifier: String? = nil,
         onChange: @escaping (Int) -> Void,
         onEndEditing: (() -> Void)? = nil
@@ -243,7 +244,7 @@ extension ListRow {
             id: id,
             title: title,
             text: value == 0 ? "" : "\(value)",
-            placeholder: "0",
+            placeholder: placeholder,
             identifier: identifier,
             configure: { field in
                 field.keyboardType = .numberPad
@@ -528,6 +529,11 @@ final class FormTextView: UITextView, UITextViewDelegate {
     }
 
     var onReturn: (() -> Void)?
+    var onDeleteEmpty: (() -> Void)?
+
+    override func deleteBackward() {
+        if text.isEmpty, let onDeleteEmpty { onDeleteEmpty() } else { super.deleteBackward() }
+    }
 
     init() {
         super.init(frame: .zero, textContainer: nil)

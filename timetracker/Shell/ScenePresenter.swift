@@ -16,6 +16,28 @@ final class SheetNavigationController: UINavigationController, RoutedSheet {
         super.viewDidDisappear(animated)
         if isBeingDismissed { onDismissed?() }
     }
+
+    // MARK: - Escape
+
+    override var keyCommands: [UIKeyCommand]? {
+        (super.keyCommands ?? []) + [UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(close))]
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        // Whatever is open on top of the sheet, its search included, goes first.
+        if action == #selector(close) { return presentedViewController == nil }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    /// Escape closes a sheet the way a swipe does, so unsaved edits are asked about.
+    @objc private func close() {
+        guard let presentationController else { return }
+        if isModalInPresentation {
+            presentationController.delegate?.presentationControllerDidAttemptToDismiss?(presentationController)
+        } else {
+            dismiss(animated: true)
+        }
+    }
 }
 
 /// Turns a router's sheet and the scene's feedback into presented controllers.

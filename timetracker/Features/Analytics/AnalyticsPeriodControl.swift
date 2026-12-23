@@ -83,7 +83,7 @@ final class AnalyticsPeriodControl: UIView {
         if datePicker.maximumDate.map({ Calendar.current.isDate($0, inSameDayAs: session.now) }) != true {
             datePicker.maximumDate = session.now
         }
-        if datePicker.date != session.referenceDate {
+        if Calendar.current.isDate(datePicker.date, inSameDayAs: session.referenceDate) == false {
             datePicker.setDate(session.referenceDate, animated: window != nil)
         }
         nextButton.isEnabled = session.isCurrentPeriod == false

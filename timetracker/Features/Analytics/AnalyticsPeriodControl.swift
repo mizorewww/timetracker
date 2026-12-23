@@ -146,7 +146,8 @@ final class AnalyticsPeriodControl: UIView {
     }
 }
 
-/// A month to pick one day from. It closes with the choice.
+/// A calendar to pick the period from. It stays open like the system's own,
+/// because turning to another month chooses a day as well.
 private final class CalendarPopover: UIViewController, UIPopoverPresentationControllerDelegate {
     private let picker = UIDatePicker()
 
@@ -160,7 +161,6 @@ private final class CalendarPopover: UIViewController, UIPopoverPresentationCont
         picker.onlyAction(for: .valueChanged) { [weak self] in
             guard let self else { return }
             onSelect(picker.date)
-            dismiss(animated: true)
         }
         modalPresentationStyle = .popover
         preferredContentSize = CGSize(width: 344, height: 364)

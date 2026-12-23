@@ -45,14 +45,17 @@ extension TimeTrackerStore {
         }
     }
 
-    /// Tasks that can be timed, in tree order; recomputed once per task
-    /// read-model revision.
+    /// Tasks that can be timed, in the order of the tree.
     var trackableTasks: [TaskNode] {
-        if let cached = trackableTasksCache, cached.revision == taskReadModelRevision {
+        // Read the tree first: only that is observed.
+        let visibleTasks = visibleTasks
+        if let cached = trackableTasksCache,
+           cached.taskRevision == taskReadModelRevision, cached.treeRevision == taskTreeReadIndexRevision
+        {
             return cached.tasks
         }
-        let trackable = tasks.filter(isTaskAvailableForTracking)
-        trackableTasksCache = (taskReadModelRevision, trackable)
+        let trackable = visibleTasks.filter(isTaskAvailableForTracking)
+        trackableTasksCache = (taskReadModelRevision, taskTreeReadIndexRevision, trackable)
         return trackable
     }
 
@@ -154,7 +157,13 @@ extension TimeTrackerStore {
     }
 
     func validParentTasks(for taskID: UUID?) -> [TaskNode] {
-        TaskTreeService.validParentTasks(for: taskID, tasks: tasks)
+        let ownIDs = taskID.map { TaskTreeService.descendantIDs(of: $0, tasks: tasks).union([$0]) } ?? []
+        return visibleTasks.filter { ownIDs.contains($0.id) == false }
+    }
+
+    /// In the order of the tree.
+    private var visibleTasks: [TaskNode] {
+        taskTreeReadIndex.searchEntries.compactMap { taskByID[$0.taskID] }
     }
 
     func parentChangeBlocker(for task: TaskNode) -> TaskParentChangeBlocker? {

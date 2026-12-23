@@ -62,7 +62,6 @@ nonisolated enum TaskTreeService {
         }
 
         return TaskTreeIndexes(
-            orderedTaskIDs: tasks.map(\.id),
             taskByID: taskByID,
             childrenByParentID: childrenByParentID,
             taskIDsToDisplayAsRoots: repairPlan.taskIDsToDisplayAsRoots,
@@ -139,17 +138,6 @@ nonisolated enum TaskTreeService {
             pending.append(contentsOf: childIDsByParentID[candidateID] ?? [])
         }
         return descendants
-    }
-
-    static func validParentTasks(for taskID: UUID?, tasks: [TaskNode]) -> [TaskNode] {
-        let canonicalTasks = tasks.deduplicatedByID()
-        let visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: canonicalTasks)
-        let eligibleParents = canonicalTasks.filter { visibleTaskIDs.contains($0.id) }
-        guard let taskID else {
-            return eligibleParents
-        }
-        let invalidIDs = descendantIDs(of: taskID, tasks: canonicalTasks).union([taskID])
-        return eligibleParents.filter { !invalidIDs.contains($0.id) }
     }
 
     private static func displayPath(components: [String], wasTruncated: Bool) -> String {

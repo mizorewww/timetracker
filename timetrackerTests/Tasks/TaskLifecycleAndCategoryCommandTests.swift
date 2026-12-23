@@ -67,6 +67,23 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(store.hasActiveTimer(inTaskSubtree: second.id))
     }
 
+    @Test
+    func choicesOfTasksFollowTheTree() throws {
+        let context = try makeTestContext()
+        let first = TaskNode(title: "First", parentID: nil, deviceID: "test", sortOrder: 1)
+        let second = TaskNode(title: "Second", parentID: nil, deviceID: "test", sortOrder: 2)
+        let below = TaskNode(title: "Below first", parentID: first.id, deviceID: "test", sortOrder: 1)
+        for task in [second, below, first] { context.insert(task) }
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+
+        let order = [first.id, below.id, second.id]
+        #expect(store.suggestedTasks.map(\.id) == order)
+        #expect(store.validParentTasks(for: nil).map(\.id) == order)
+        #expect(store.validParentTasks(for: first.id).map(\.id) == [second.id])
+    }
+
     /// Two devices each moved one task under the other.
     @Test
     func tasksInAParentCycleKeepTheirForecasts() throws {

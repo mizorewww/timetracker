@@ -2,7 +2,6 @@ import Foundation
 
 nonisolated struct TaskTreeIndexes {
     static let empty = TaskTreeIndexes(
-        orderedTaskIDs: [],
         taskByID: [:],
         childrenByParentID: [:],
         taskIDsToDisplayAsRoots: [],
@@ -11,7 +10,6 @@ nonisolated struct TaskTreeIndexes {
         taskBreadcrumbByID: [:]
     )
 
-    let orderedTaskIDs: [UUID]
     let taskByID: [UUID: TaskNode]
     let childrenByParentID: [UUID?: [TaskNode]]
     let taskIDsToDisplayAsRoots: Set<UUID>

@@ -17,28 +17,28 @@ extension TaskTreeService {
             }
         }
 
-        let searchEntries = indexes.orderedTaskIDs.compactMap { taskID -> TaskTreeSearchEntry? in
-            guard visibleTaskIDs.contains(taskID),
-                  let task = indexes.taskByID[taskID],
-                  task.deletedAt == nil
-            else {
-                return nil
-            }
-            return TaskTreeSearchEntry(
+        let sections = sections(
+            rootTaskIDs: visibleChildIDsByParentID[nil] ?? [],
+            categories: categories,
+            categoryIDByRootTaskID: categoryIDByRootTaskID
+        )
+        var searchEntries: [TaskTreeSearchEntry] = []
+        var pending = Array(sections.flatMap(\.rootTaskIDs).reversed())
+        var visited = Set<UUID>()
+        while let taskID = pending.popLast() {
+            guard visited.insert(taskID).inserted, let task = indexes.taskByID[taskID] else { continue }
+            searchEntries.append(TaskTreeSearchEntry(
                 taskID: taskID,
                 title: task.title,
                 path: indexes.taskPathByID[taskID] ?? task.title,
                 notes: task.notes
-            )
+            ))
+            pending += (visibleChildIDsByParentID[taskID] ?? []).reversed()
         }
 
         return TaskTreeReadIndex(
             visibleChildIDsByParentID: visibleChildIDsByParentID,
-            sections: sections(
-                rootTaskIDs: visibleChildIDsByParentID[nil] ?? [],
-                categories: categories,
-                categoryIDByRootTaskID: categoryIDByRootTaskID
-            ),
+            sections: sections,
             searchEntries: searchEntries
         )
     }

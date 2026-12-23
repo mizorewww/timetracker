@@ -26,6 +26,7 @@ struct TaskTreeReadIndex: Equatable {
 
     let visibleChildIDsByParentID: [UUID?: [UUID]]
     let sections: [TaskTreeSection]
+    /// Every visible task, from the top of the tree to its end.
     let searchEntries: [TaskTreeSearchEntry]
 
     var rootTaskIDs: [UUID] {

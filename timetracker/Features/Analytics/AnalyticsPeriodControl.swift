@@ -79,8 +79,13 @@ final class AnalyticsPeriodControl: UIView {
                 session?.select(range)
             }
         })
-        datePicker.maximumDate = session.now
-        datePicker.setDate(session.referenceDate, animated: window != nil)
+        // This runs every minute, and may not turn an open calendar back.
+        if datePicker.maximumDate.map({ Calendar.current.isDate($0, inSameDayAs: session.now) }) != true {
+            datePicker.maximumDate = session.now
+        }
+        if datePicker.date != session.referenceDate {
+            datePicker.setDate(session.referenceDate, animated: window != nil)
+        }
         nextButton.isEnabled = session.isCurrentPeriod == false
         if todayButton.isHidden != session.isCurrentPeriod {
             Motion.animate(self) { self.todayButton.isHidden = session.isCurrentPeriod }

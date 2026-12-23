@@ -14,7 +14,6 @@ final class TaskIdentityView: UIStackView {
     struct Content {
         let visual: TaskVisualPresentation
         let title: String
-        let titleError: String?
         let path: String
         /// Nil hides the button.
         let timer: (kind: TaskTimerActionKind, style: TaskTimerButton.Style)?
@@ -28,7 +27,6 @@ final class TaskIdentityView: UIStackView {
     private let tile = IconTileView(size: 44)
     private let titleView = FormTextView()
     private let pathLabel = UILabel()
-    private let errorLabel = UILabel()
     private let timerButton = TaskTimerButton()
 
     init() {
@@ -45,16 +43,11 @@ final class TaskIdentityView: UIStackView {
         pathLabel.font = .preferredFont(forTextStyle: .subheadline)
         pathLabel.textColor = .secondaryLabel
         pathLabel.accessibilityIdentifier = "task.detail.identity"
-        errorLabel.font = .preferredFont(forTextStyle: .footnote)
-        errorLabel.textColor = .systemRed
-        errorLabel.accessibilityIdentifier = "task.editor.title.error"
-        for label in [pathLabel, errorLabel] {
-            label.numberOfLines = 0
-            label.adjustsFontForContentSizeCategory = true
-        }
+        pathLabel.numberOfLines = 0
+        pathLabel.adjustsFontForContentSizeCategory = true
         timerButton.accessibilityIdentifier = "task.detail.timer"
 
-        let texts = UIStackView(arrangedSubviews: [titleView, pathLabel, errorLabel])
+        let texts = UIStackView(arrangedSubviews: [titleView, pathLabel])
         texts.axis = .vertical
         texts.spacing = 3
         let identity = UIStackView(arrangedSubviews: [symbolButton, texts])
@@ -78,8 +71,6 @@ final class TaskIdentityView: UIStackView {
         titleView.onEndEditing = content.onTitleEnd
         titleView.setTextIfNeeded(content.title)
         pathLabel.text = content.path
-        errorLabel.text = content.titleError
-        errorLabel.isHidden = content.titleError == nil
         timerButton.isHidden = content.timer == nil
         if let timer = content.timer {
             timerButton.configure(kind: timer.kind, taskTitle: content.title, style: timer.style)

@@ -173,7 +173,7 @@ final class TaskDetailViewController: ListViewController {
         clock.refresh(isLive: store.hasActiveTimer(inTaskSubtree: taskID))
         // What a switch adds appears below that switch, not above the pointer.
         return [
-            [ListSection(id: "identity", rows: [identityRow(task)])],
+            [ListSection(id: "identity", rows: [identityRow(task), form.titleErrorRow].compactMap(\.self))],
             [autosaveSection].compactMap(\.self),
             [form.checklistSection, form.notesSection, form.infoSection(), form.planSection, form.quantitySection],
             quantitySections,
@@ -191,7 +191,6 @@ final class TaskDetailViewController: ListViewController {
         return .taskIdentity(.init(
             visual: TaskVisualPresentation(iconName: draft.iconName, colorHex: draft.colorHex),
             title: draft.title,
-            titleError: session.titleError?.localizedDescription,
             path: draft.parentID.flatMap(store.task(for:)).map(store.path(for:)) ?? AppStrings.localized("task.root"),
             timer: showsTimer ? (kind, shell == .compact ? .iconOnly : .labeled) : nil,
             onTitleChange: { [session] in session.draft.title = $0 },

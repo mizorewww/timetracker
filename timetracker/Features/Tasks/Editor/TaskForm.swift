@@ -58,12 +58,14 @@ final class TaskForm {
             hasEditedTitle = true
             draft.title = $0
         }]
-        if hasEditedTitle, let error = session.titleError {
-            rows.append(.message(
-                id: "title.error", text: error.localizedDescription, identifier: "task.editor.title.error"
-            ))
-        }
+        if hasEditedTitle, let titleErrorRow { rows.append(titleErrorRow) }
         return rows
+    }
+
+    var titleErrorRow: ListRow? {
+        session.titleError.map {
+            .message(id: "title.error", text: $0.localizedDescription, identifier: "task.editor.title.error")
+        }
     }
 
     func infoSection(_ rows: [ListRow] = []) -> ListSection {

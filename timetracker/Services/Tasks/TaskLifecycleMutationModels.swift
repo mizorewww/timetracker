@@ -56,23 +56,8 @@ struct TaskDraftMutationOutcome: Equatable {
     }
 }
 
-struct TaskArchiveMutationOutcome: Equatable {
-    let taskID: UUID
-    let didMutate: Bool
-    let relatedTaskIDs: Set<UUID>
-
-    var events: Set<StoreDomainEvent> {
-        guard didMutate else { return [] }
-        return [
-            .taskChanged(
-                taskID: taskID,
-                affectedAncestorIDs: relatedTaskIDs.subtracting([taskID])
-            ),
-        ]
-    }
-}
-
-struct TaskUnarchiveMutationOutcome: Equatable {
+/// The result of archiving or restoring a task.
+struct TaskArchivingOutcome: Equatable {
     let taskID: UUID
     let didMutate: Bool
     let relatedTaskIDs: Set<UUID>

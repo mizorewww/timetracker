@@ -17,7 +17,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         self.deviceID = deviceID
     }
 
-    func archive(taskID: UUID) throws -> TaskArchiveMutationOutcome {
+    func archive(taskID: UUID) throws -> TaskArchivingOutcome {
         try session.withFreshMutationContext { context in
             let taskRepository = SwiftDataTaskRepository(
                 context: context,
@@ -33,7 +33,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
                 tasks: tasks
             )
             guard task.archivedAt == nil else {
-                return TaskArchiveMutationOutcome(
+                return TaskArchivingOutcome(
                     taskID: taskID,
                     didMutate: false,
                     relatedTaskIDs: relatedTaskIDs
@@ -48,7 +48,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
 
             try taskRepository.archiveTask(taskID: taskID)
-            return TaskArchiveMutationOutcome(
+            return TaskArchivingOutcome(
                 taskID: taskID,
                 didMutate: true,
                 relatedTaskIDs: relatedTaskIDs
@@ -56,7 +56,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         }
     }
 
-    func unarchive(taskID: UUID) throws -> TaskUnarchiveMutationOutcome {
+    func unarchive(taskID: UUID) throws -> TaskArchivingOutcome {
         try session.withFreshMutationContext { context in
             let taskRepository = SwiftDataTaskRepository(
                 context: context,
@@ -68,7 +68,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
             let relatedTaskIDs = Self.relatedTaskIDs(for: task, tasks: tasks)
             guard task.deletedAt == nil, task.isArchivedForLifecycle else {
-                return TaskUnarchiveMutationOutcome(
+                return TaskArchivingOutcome(
                     taskID: taskID,
                     didMutate: false,
                     relatedTaskIDs: relatedTaskIDs
@@ -85,7 +85,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
 
             try taskRepository.unarchiveTask(taskID: taskID)
-            return TaskUnarchiveMutationOutcome(
+            return TaskArchivingOutcome(
                 taskID: taskID,
                 didMutate: true,
                 relatedTaskIDs: relatedTaskIDs
@@ -118,7 +118,6 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
     func save(
         draft: TaskEditorDraft,
         sanitizedTitle: String,
-        proposedTaskID: UUID? = nil,
         now: Date = Date()
     ) throws -> TaskDraftMutationOutcome {
         // Authorization must reject a read-only store before any draft
@@ -137,25 +136,6 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 deviceID: resolvedDeviceID
             )
             let tasksBeforeSave = try taskRepository.allNodes()
-            if draft.taskID == nil,
-               let proposedTaskID,
-               let savedTask = tasksBeforeSave.first(where: {
-                   $0.id == proposedTaskID
-               })
-            {
-                return TaskDraftMutationOutcome(
-                    savedTaskID: savedTask.id,
-                    relatedTaskIDs: Self.relatedTaskIDs(
-                        for: savedTask,
-                        tasks: tasksBeforeSave
-                    ),
-                    checklistAncestorIDs: Self.ancestorTaskIDs(
-                        for: savedTask,
-                        tasks: tasksBeforeSave
-                    ),
-                    recurrenceEvents: []
-                )
-            }
             let existingTask: TaskNode?
             if let taskID = draft.taskID {
                 guard let task = tasksBeforeSave.first(where: { $0.id == taskID }) else {
@@ -200,7 +180,6 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 )
             } else {
                 savedTaskID = try taskRepository.createTask(
-                    proposedID: proposedTaskID ?? UUID(),
                     title: sanitizedTitle,
                     parentID: draft.parentID,
                     categoryID: draft.categoryID,

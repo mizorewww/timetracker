@@ -39,8 +39,7 @@ extension TimeTrackerStore {
                 session: requireMutationSession()
             ).save(
                 draft: draft,
-                sanitizedTitle: sanitizedTitle,
-                proposedTaskID: nil
+                sanitizedTitle: sanitizedTitle
             )
             finishStoreScopedMutation(events: outcome.events)
             if selectsSavedTask {

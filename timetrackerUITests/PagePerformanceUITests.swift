@@ -13,12 +13,11 @@ final class PagePerformanceUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Seeds once, then measures launches that reuse the seeded store.
+    /// Every launch starts with an empty store in memory, so this includes
+    /// seeding the demo data.
     func testLaunch() {
-        let reuseSeed = ["-TimeTrackerAutomaticDemoDataModeOverride", "seedIfEmpty"]
-        launchDemoApp(extraArguments: reuseSeed).terminate()
         measure(metrics: [XCTApplicationLaunchMetric(waitUntilResponsive: true)]) {
-            launchDemoApp(extraArguments: reuseSeed).terminate()
+            launchDemoApp().terminate()
         }
     }
 

@@ -45,12 +45,13 @@ class LedgerEditorViewController: EditorViewController {
             let picker = TaskPickerViewController(
                 context: context,
                 mode: .singleSelection(selectedTaskID: selectedTaskID),
-                showsCancel: false
-            ) { taskID in
-                onSelect(taskID)
-                self?.reload()
-                self?.navigationController?.popViewController(animated: true)
-            }
+                showsCancel: false,
+                onSelect: { taskID in
+                    onSelect(taskID)
+                    self?.reload()
+                    self?.navigationController?.popViewController(animated: true)
+                }
+            )
             self?.navigationController?.pushViewController(picker, animated: true)
         }
     }

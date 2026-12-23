@@ -17,15 +17,16 @@ extension TaskPickerViewController {
                 context: .todayHeatmap,
                 maximumSelectionCount: maximum
             ),
-            showsCancel: false
-        ) { taskID in
-            let selected = store.todayHeatmapSelectedTaskIDs
-            if selected.contains(taskID) {
-                save(selected.filter { $0 != taskID })
-            } else if selected.count < maximum {
-                save(selected + [taskID])
+            showsCancel: false,
+            onSelect: { taskID in
+                let selected = store.todayHeatmapSelectedTaskIDs
+                if selected.contains(taskID) {
+                    save(selected.filter { $0 != taskID })
+                } else if selected.count < maximum {
+                    save(selected + [taskID])
+                }
             }
-        }
+        )
         picker.navigationItem.rightBarButtonItem = UIBarButtonItem(
             image: UIImage(systemName: "ellipsis"),
             menu: UIMenu(children: [UIDeferredMenuElement.uncached { completion in

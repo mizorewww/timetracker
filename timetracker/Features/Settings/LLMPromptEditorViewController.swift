@@ -117,10 +117,10 @@ final class LLMPromptEditorViewController: EditorViewController {
     private var modeRow: ListRow {
         let identifier = "\(kind.settingsAccessibilityID).mode"
         let isPreviewing = isPreviewing
-        return ListRow(id: "mode", content: isPreviewing, configuration: { _ in
+        return ListRow(id: "mode", content: isPreviewing, configuration: { [weak self] _ in
             ViewConfiguration(minimumHeight: Theme.minimumTarget, make: {
                 UISegmentedControl(items: [AppStrings.edit, AppStrings.localized("task.notes.preview")])
-            }, update: { [weak self] control in
+            }, update: { control in
                 control.accessibilityIdentifier = identifier
                 control.selectedSegmentIndex = isPreviewing ? 1 : 0
                 control.onlyAction(for: .valueChanged) { [weak control] in
@@ -191,7 +191,7 @@ final class LLMPromptEditorViewController: EditorViewController {
                 label.attributedText = text
                 label.accessibilityLabel = ListFormatter.localizedString(
                     byJoining: SymbolCatalog.curatedSymbols
-                        + TaskColorPalette.hexValues.map(TaskColorPalette.accessibilityName)
+                        + TaskColorPalette.hexValues.map { TaskColorPalette.accessibilityName(for: $0) }
                 )
             }
         })

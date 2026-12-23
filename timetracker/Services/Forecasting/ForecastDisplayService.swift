@@ -14,7 +14,7 @@ enum ForecastDisplayService {
         let tasks = tasks.deduplicatedByID()
         let taskByID = tasks.latestByID()
         let childrenByParent = Dictionary(grouping: visibleTasks(tasks), by: \.parentID)
-        let roots = (childrenByParent[nil] ?? []).sorted(by: taskSort)
+        let roots = (childrenByParent[nil] ?? []).sorted { taskSort($0, $1) }
         var emitted = Set<UUID>()
         var items: [ForecastDisplayItem] = []
 
@@ -27,7 +27,7 @@ enum ForecastDisplayService {
         var visited = Set<UUID>()
         while let task = pending.popLast() {
             guard visited.insert(task.id).inserted else { continue }
-            let children = (childrenByParent[task.id] ?? []).sorted(by: taskSort)
+            let children = (childrenByParent[task.id] ?? []).sorted { taskSort($0, $1) }
             guard isVisible(task), let rollup = rollups[task.id] else {
                 pending.append(contentsOf: children.reversed())
                 continue
@@ -102,7 +102,7 @@ enum ForecastDisplayService {
     }
 
     private static func visibleTasks(_ tasks: [TaskNode]) -> [TaskNode] {
-        tasks.filter(isVisible)
+        tasks.filter { isVisible($0) }
     }
 
     private static func isVisible(_ task: TaskNode) -> Bool {

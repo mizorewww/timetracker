@@ -28,15 +28,17 @@ enum SheetFactory {
             picker(TaskPickerViewController(
                 context: context,
                 mode: .singleSelection(selectedTaskID: picked.selectedTaskID, context: picked.context),
-                onDismiss: close
-            ) { if picked.selectTask($0) { close() } })
+                onDismiss: close,
+                onSelect: { if picked.selectTask($0) { close() } }
+            ))
         case let .singleTaskCategoryPicker(picked):
             picker(TaskCategoryPickerViewController(
                 store: store,
                 selectedCategoryID: picked.selectedCategoryID,
                 context: picked.context,
-                onCancel: close
-            ) { if picked.selectCategory($0) { close() } })
+                onCancel: close,
+                onSelect: { if picked.selectCategory($0) { close() } }
+            ))
         case .settings:
             settingsSheet(context: context)
         case let .llmConfiguration(draft):

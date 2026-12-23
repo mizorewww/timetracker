@@ -108,6 +108,12 @@ extension AppPresentationRouter {
         openTaskDetailSave = nil
     }
 
+    /// Saves the open task detail's pending edit before the scene stops running.
+    /// An edit that cannot be saved stays in the detail, which reports it.
+    func saveOpenTaskDetail() {
+        _ = openTaskDetailSave?.save()
+    }
+
     /// Archives a task after saving the open task detail's pending edit, so a
     /// debounced edit is not left behind on a task that stops accepting edits.
     /// When that edit cannot be saved and belongs to the archived task or one

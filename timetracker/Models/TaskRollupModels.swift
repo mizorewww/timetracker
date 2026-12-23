@@ -4,7 +4,7 @@ enum TaskRollupHistoricalPolicy {
     static let paceDayCount = 90
 }
 
-nonisolated struct ChecklistProgress: Equatable, Sendable {
+nonisolated struct ChecklistProgress: Hashable, Sendable {
     let taskID: UUID
     let totalCount: Int
     let completedCount: Int

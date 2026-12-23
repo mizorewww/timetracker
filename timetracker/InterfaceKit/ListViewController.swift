@@ -43,6 +43,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         setContentScrollView(collectionView)
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Follows the keyboard: the guide rests on the safe area without one.
+        let covered = view.bounds.maxY - view.keyboardLayoutGuide.layoutFrame.minY - view.safeAreaInsets.bottom
+        let inset = max(0, covered)
+        guard collectionView.contentInset.bottom != inset else { return }
+        collectionView.contentInset.bottom = inset
+        collectionView.verticalScrollIndicatorInsets.bottom = inset
+    }
+
     override func updateProperties() {
         super.updateProperties()
         apply(makeSections())
@@ -62,8 +72,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     private func apply(_ newSections: [ListSection]) {
         guard isMenuOpen == false else { return }
         let oldRows = rows
-        sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
-        rows = Dictionary(uniqueKeysWithValues: newSections.flatMap(\.rows).map { ($0.id, $0) })
+        let newRows = Dictionary(uniqueKeysWithValues: newSections.flatMap(\.rows).map { ($0.id, $0) })
 
         var snapshot = Snapshot()
         for section in newSections {
@@ -72,14 +81,23 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         }
         let structureChanged = Self.structure(snapshot) != Self.structure(dataSource.snapshot())
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { id in
-            guard let old = oldRows[id], let new = rows[id] else { return false }
+            guard let old = oldRows[id], let new = newRows[id] else { return false }
             return new.content == nil || new.content != old.content
         })
-        let animates = structureChanged && oldRows.isEmpty == false
-            && view.window != nil && UIAccessibility.isReduceMotionEnabled == false
-        dataSource.apply(snapshot, animatingDifferences: animates)
-        refreshVisibleSupplements()
-        synchronizeSelection()
+        // Rows without a `content` value refresh every time, so they say
+        // nothing about whether the list looks different.
+        let contentChanged = snapshot.reconfiguredItemIdentifiers.contains { newRows[$0]?.content != nil }
+        let selectionChanged = newRows.values.contains { $0.isSelected != (oldRows[$0.id]?.isSelected ?? false) }
+        let animates = oldRows.isEmpty == false && view.window != nil
+            && (structureChanged || contentChanged || selectionChanged)
+        let update = { [self] in
+            sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
+            rows = newRows
+            dataSource.apply(snapshot, animatingDifferences: animates && UIAccessibility.isReduceMotionEnabled == false)
+            refreshVisibleSupplements()
+            synchronizeSelection()
+        }
+        if animates { Motion.animate(collectionView, update) } else { update() }
     }
 
     private static func structure(_ snapshot: Snapshot) -> [[String]] {
@@ -149,6 +167,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         }
         source.reorderingHandlers.didReorder = { [weak self] transaction in
             for change in transaction.sectionTransactions where change.difference.isEmpty == false {
+                UISelectionFeedbackGenerator().selectionChanged()
                 self?.sections[change.sectionIdentifier]?.onReorder?(change.finalSnapshot.items)
             }
         }
@@ -217,7 +236,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         let configuration = UISwipeActionsConfiguration(actions: actions.map { action in
             let contextual = UIContextualAction(
                 style: action.isDestructive ? .destructive : .normal,
-                title: action.title
+                title: action.swipeTitle ?? action.title
             ) { _, _, done in
                 action.handler()
                 // The row leaves through the next snapshot, not the swipe.
@@ -227,7 +246,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             if let tint = action.tint { contextual.backgroundColor = tint }
             return contextual
         })
-        configuration.performsFirstActionWithFullSwipe = first.isDestructive == false
+        configuration.performsFirstActionWithFullSwipe = first.allowsFullSwipe && first.isDestructive == false
         return configuration
     }
 

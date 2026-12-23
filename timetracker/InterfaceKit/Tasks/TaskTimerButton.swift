@@ -1,0 +1,140 @@
+import UIKit
+
+/// What a task's timer button does right now.
+enum TaskTimerActionKind: Hashable {
+    case start
+    case switchTimer
+    case alreadyRunning
+    case stop
+
+    var compactSystemImage: String {
+        switch self {
+        case .start: "play.circle.fill"
+        case .switchTimer: "arrow.left.arrow.right.circle.fill"
+        case .alreadyRunning: "checkmark.circle.fill"
+        case .stop: "stop.circle.fill"
+        }
+    }
+
+    var labeledSystemImage: String {
+        switch self {
+        case .start: "play.fill"
+        case .switchTimer: "arrow.left.arrow.right"
+        case .alreadyRunning: "checkmark"
+        case .stop: "stop.fill"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .start: AppStrings.localized("timer.picker.action.start")
+        case .switchTimer: AppStrings.localized("timer.picker.action.switch")
+        case .alreadyRunning: AppStrings.running
+        case .stop: AppStrings.localized("timer.action.stop")
+        }
+    }
+
+    func accessibilityLabel(for taskTitle: String) -> String {
+        let key = switch self {
+        case .start: "timer.picker.startTaskFormat"
+        case .switchTimer: "timer.picker.switchTaskFormat"
+        case .alreadyRunning: "timer.picker.runningTaskFormat"
+        case .stop: "timer.action.stopTaskFormat"
+        }
+        return String(format: AppStrings.localized(key), taskTitle)
+    }
+
+    var accessibilityHint: String {
+        switch self {
+        case .start: AppStrings.localized("timer.task.startHint")
+        case .switchTimer: AppStrings.localized("timer.task.switchHint")
+        case .alreadyRunning: AppStrings.localized("timer.picker.runningHint")
+        case .stop: AppStrings.localized("timer.task.stopHint")
+        }
+    }
+}
+
+extension TimeTrackerStore {
+    /// `stop` for a running task, otherwise start or switch.
+    func timerActionKind(for task: TaskNode) -> TaskTimerActionKind {
+        guard activeSegment(for: task.id) == nil else { return .stop }
+        return timerPickerMode == .switchTimer ? .switchTimer : .start
+    }
+
+    /// Stops the task's running timer, or starts (or switches to) the task.
+    func toggleTimer(for task: TaskNode) throws {
+        if let segment = activeSegment(for: task.id) {
+            try stop(segment: segment)
+        } else {
+            try startTask(task)
+        }
+    }
+}
+
+/// Starts, switches to or stops a task's timer.
+final class TaskTimerButton: PressableButton {
+    enum Style {
+        case iconOnly
+        /// A capsule with a title, tinted with the task's color.
+        case labeled(tint: UIColor)
+    }
+
+    var onTap: (() -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setContentHuggingPriority(.required, for: .horizontal)
+        setContentCompressionResistancePriority(.required, for: .horizontal)
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget),
+        ])
+        addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            Self.playFeedback()
+            onTap?()
+        }, for: .primaryActionTriggered)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// The tap felt whenever a timer starts or stops, from any control.
+    static func playFeedback() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    func configure(kind: TaskTimerActionKind, taskTitle: String, style: Style = .iconOnly) {
+        var configuration: UIButton.Configuration
+        switch style {
+        case .iconOnly:
+            configuration = .plain()
+            configuration.contentInsets = .zero
+            // The inherited tint turns monochrome on a half-height glass sheet.
+            configuration.baseForegroundColor = UIColor(resource: .accent)
+            configuration.image = UIImage(systemName: kind.compactSystemImage)
+            configuration.preferredSymbolConfigurationForImage = .init(textStyle: .title1)
+        case let .labeled(tint):
+            configuration = .tinted()
+            configuration.cornerStyle = .capsule
+            configuration.title = kind.title
+            configuration.image = UIImage(systemName: kind.labeledSystemImage)
+            configuration.imagePadding = 6
+            configuration.preferredSymbolConfigurationForImage = .init(textStyle: .body, scale: .small)
+            configuration.baseForegroundColor = tint
+            configuration.baseBackgroundColor = tint
+        }
+        if kind == .stop {
+            configuration.baseForegroundColor = .systemRed
+            configuration.baseBackgroundColor = .systemRed
+        }
+        configuration.symbolContentTransition = UIAccessibility.isReduceMotionEnabled
+            ? nil
+            : UISymbolContentTransition(.replace)
+        self.configuration = configuration
+        accessibilityLabel = kind.accessibilityLabel(for: taskTitle)
+        accessibilityHint = kind.accessibilityHint
+    }
+}

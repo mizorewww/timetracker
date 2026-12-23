@@ -38,6 +38,11 @@ final class IconTileView: UIView {
         backgroundColor = style == .solid ? tint : tint.withAlphaComponent(0.16)
     }
 
+    func bounce() {
+        guard UIAccessibility.isReduceMotionEnabled == false else { return }
+        imageView.addSymbolEffect(.bounce)
+    }
+
     func configure(_ visual: TaskVisualPresentation) {
         configure(symbol: visual.symbolName, tint: UIColor(hex: visual.colorHex) ?? .systemBlue)
     }

@@ -4,9 +4,13 @@ import UIKit
 /// actions and VoiceOver, so they cannot drift apart.
 struct RowAction {
     let title: String
+    /// A shorter title for the narrow swipe button.
+    var swipeTitle: String?
     var symbol: String?
     var isDestructive = false
     var isEnabled = true
+    /// Destructive actions never run on a full swipe.
+    var allowsFullSwipe = true
     var tint: UIColor?
     var identifier: String?
     let handler: () -> Void

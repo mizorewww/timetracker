@@ -58,6 +58,7 @@ final class SceneCoordinator {
 
     func setActive(_ isActive: Bool) {
         self.isActive = isActive
+        if isActive == false { context.presentationRouter.saveOpenTaskDetail() }
         recurrenceScheduler.setRunning(isReady && isActive)
         guard isActive, isReady, AppCloudSync.allowsUserWrites else { return }
         Task { await context.store.refreshForForeground() }

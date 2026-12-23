@@ -243,7 +243,7 @@ extension TimeTrackerStore {
     /// rules/occurrences, quantity goals/entries, visibility) changes only
     /// through the task domain refresh, which bumps `taskReadModelRevision`.
     /// Rebuilds cost a full pass over all visible tasks, so repeated body
-    /// evaluations of `TasksView` reuse the cached projection.
+    /// evaluations of the Tasks page reuse the cached projection.
     func taskManagementRowSupplementProjection()
         -> TaskManagementRowSupplementProjection
     {

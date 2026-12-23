@@ -5,7 +5,7 @@ nonisolated struct TaskIdentityText: Equatable, Sendable {
     let secondary: String?
 }
 
-nonisolated struct TaskVisualPresentation: Equatable, Sendable {
+nonisolated struct TaskVisualPresentation: Hashable, Sendable {
     let symbolName: String
     let colorHex: String
 
@@ -15,7 +15,7 @@ nonisolated struct TaskVisualPresentation: Equatable, Sendable {
     }
 }
 
-nonisolated struct TaskBreadcrumbPresentation: Equatable, Sendable {
+nonisolated struct TaskBreadcrumbPresentation: Hashable, Sendable {
     let readable: String
     let abbreviated: String
     let componentCount: Int
@@ -52,8 +52,8 @@ nonisolated struct TaskBreadcrumbPresentation: Equatable, Sendable {
     }
 }
 
-nonisolated struct TaskIdentityPresentation: Equatable, Sendable {
-    enum Context: Equatable, Sendable {
+nonisolated struct TaskIdentityPresentation: Hashable, Sendable {
+    enum Context: Hashable, Sendable {
         /// The surrounding tree already communicates ancestry.
         case hierarchical
         /// A standalone row or tile needs a separate parent breadcrumb.

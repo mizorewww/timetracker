@@ -4,7 +4,36 @@ import UIKit
 /// Builds the controller for each presentation the router can hold.
 enum SheetFactory {
     static func sheet(for presentation: AppPresentation, context: SceneContext) -> any RoutedSheet {
-        switch presentation.content {
+        let store = context.store
+        let router = context.presentationRouter
+        // Pickers close through the router: `dismiss(animated:)` would only
+        // close their active search.
+        let close = { router.dismiss(presentationID: presentation.id) }
+        return switch presentation.content {
+        case let .taskCategoryEditor(draft):
+            SheetNavigationController(
+                rootViewController: TaskCategoryEditorViewController(context: context, draft: draft)
+            )
+        case .taskCategoryOrdering:
+            SheetNavigationController(rootViewController: TaskCategoryOrderingViewController(context: context))
+        case .startTaskPicker:
+            picker(TaskPickerViewController(context: context, mode: .timer, onDismiss: close, onCreateTask: {
+                guard let content = router.newTaskContent(using: store) else { return }
+                router.replace(presentationID: presentation.id, with: content)
+            }))
+        case let .singleTaskPicker(picked):
+            picker(TaskPickerViewController(
+                context: context,
+                mode: .singleSelection(selectedTaskID: picked.selectedTaskID, context: picked.context),
+                onDismiss: close
+            ) { if picked.selectTask($0) { close() } })
+        case let .singleTaskCategoryPicker(picked):
+            picker(TaskCategoryPickerViewController(
+                store: store,
+                selectedCategoryID: picked.selectedCategoryID,
+                context: picked.context,
+                onCancel: close
+            ) { if picked.selectCategory($0) { close() } })
         case .settings:
             hostedSheet(for: presentation, context: context, childRouter: AppPresentationRouter(
                 feedbackRouter: context.feedbackRouter
@@ -12,6 +41,15 @@ enum SheetFactory {
         default:
             hostedSheet(for: presentation, context: context, childRouter: nil)
         }
+    }
+
+    /// A picker opens at half height, or full height at accessibility sizes.
+    private static func picker(_ page: UIViewController) -> SheetNavigationController {
+        let sheet = SheetNavigationController(rootViewController: page)
+        let isLarge = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
+        sheet.sheetPresentationController?.detents = isLarge ? [.large()] : [.medium(), .large()]
+        sheet.sheetPresentationController?.prefersGrabberVisible = true
+        return sheet
     }
 
     /// `childRouter` is what the content presents its own sheets with; Settings
@@ -72,57 +110,10 @@ private struct HostedSheetContent: View {
                 initialDraft: draft,
                 returnDestination: returnDestination
             )
-        case let .taskCategoryEditor(draft):
-            TaskCategoryEditorSheet(store: store, initialDraft: draft)
-        case .taskCategoryOrdering:
-            TaskCategoryOrderingSheet(store: store)
         case let .manualTime(draft):
             ManualTimeSheet(store: store, initialDraft: draft)
         case let .segmentEditor(draft):
             SegmentEditorSheet(store: store, initialDraft: draft)
-        case .startTaskPicker:
-            TaskHierarchyPickerSheet(
-                store: store,
-                mode: .timer,
-                onDismiss: {
-                    router.dismiss(presentationID: presentation.id)
-                },
-                onCreateTask: {
-                    if let content = router.newTaskContent(using: store) {
-                        router.replace(presentationID: presentation.id, with: content)
-                    }
-                }
-            )
-        case let .singleTaskPicker(taskPicker):
-            TaskHierarchyPickerSheet(
-                store: store,
-                mode: .singleSelection(
-                    selectedTaskID: taskPicker.selectedTaskID,
-                    context: taskPicker.context
-                ),
-                onDismiss: {
-                    router.dismiss(presentationID: presentation.id)
-                },
-                onSelect: { taskID in
-                    if taskPicker.selectTask(taskID) {
-                        router.dismiss(presentationID: presentation.id)
-                    }
-                }
-            )
-        case let .singleTaskCategoryPicker(categoryPicker):
-            TaskCategoryPickerSheet(
-                store: store,
-                selectedCategoryID: categoryPicker.selectedCategoryID,
-                context: categoryPicker.context,
-                onDismiss: {
-                    router.dismiss(presentationID: presentation.id)
-                },
-                onSelect: { categoryID in
-                    if categoryPicker.selectCategory(categoryID) {
-                        router.dismiss(presentationID: presentation.id)
-                    }
-                }
-            )
         case let .quickStartEditor(selectedIDs):
             QuickStartEditorSheet(
                 store: store,
@@ -187,6 +178,9 @@ private struct HostedSheetContent: View {
                     return result
                 }
             )
+        case .taskCategoryEditor, .taskCategoryOrdering, .startTaskPicker, .singleTaskPicker,
+             .singleTaskCategoryPicker:
+            EmptyView()
         }
     }
 }

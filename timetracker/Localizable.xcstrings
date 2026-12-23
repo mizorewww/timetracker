@@ -2094,6 +2094,29 @@
         }
       }
     },
+    "analytics.category.pomodoro.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each row is a completed Pomodoro focus segment in this date range."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每一行都是此日期范围内完成的一个番茄专注片段。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每一列都是此日期範圍內完成的一個番茄專注片段。"
+          }
+        }
+      }
+    },
     "analytics.category.pomodoro.title": {
       "extractionState": "manual",
       "localizations": {

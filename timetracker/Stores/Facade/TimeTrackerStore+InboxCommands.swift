@@ -97,9 +97,10 @@ extension TimeTrackerStore {
         refreshLoggingFailure(plan: StoreRefreshPlan(scopes: scopes))
     }
 
-    func applyInboxSuggestion(baseline: InboxSuggestionApplyBaseline) throws {
+    func applyInboxSuggestion(baseline: InboxSuggestionApplyBaseline) throws -> InboxManualRouteOutcome {
+        let outcome: InboxManualRouteOutcome
         do {
-            _ = try performStoreScopedInboxMutation(
+            outcome = try performStoreScopedInboxMutation(
                 refreshScopes: [.inbox, .tasks, .checklist],
                 eventsForOutcome: { (outcome: InboxManualRouteOutcome) in outcome.events }
             ) { coordinator in
@@ -110,5 +111,6 @@ extension TimeTrackerStore {
             throw error
         }
         inboxSuggestionFailureByItemID[baseline.itemID] = nil
+        return outcome
     }
 }

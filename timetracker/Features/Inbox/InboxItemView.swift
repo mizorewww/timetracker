@@ -20,6 +20,8 @@ final class InboxItemView: UIStackView {
     let row = ChecklistRowView()
     private let menuButton = UIButton(configuration: .plain())
     private let details = UIStackView()
+    private var shown: (itemID: UUID, suggestion: Suggestion?)?
+    private var actions: Actions?
 
     init() {
         super.init(frame: .zero)
@@ -34,6 +36,7 @@ final class InboxItemView: UIStackView {
         menuButton.configuration?.contentInsets = .zero
         menuButton.showsMenuAsPrimaryAction = true
         menuButton.accessibilityLabel = AppStrings.localized("common.more")
+        menuButton.toolTip = menuButton.accessibilityLabel
         menuButton.snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }
         row.trailing.addArrangedSubview(menuButton)
         for view in [row, details] { addArrangedSubview(view) }
@@ -53,15 +56,19 @@ final class InboxItemView: UIStackView {
         row.configure(content)
         menuButton.menu = menu
         menuButton.accessibilityIdentifier = "inbox.item.menu.\(content.id.uuidString)"
+        self.actions = actions
+        guard shown.map({ $0 != (content.id, suggestion) }) ?? true else { return }
+        shown = (content.id, suggestion)
         details.arrangedSubviews.forEach { $0.removeFromSuperview() }
         details.isHidden = suggestion == nil
         guard let suggestion else { return }
-        for view in views(for: suggestion, itemID: content.id.uuidString, actions: actions) {
-            details.addArrangedSubview(view)
-        }
+        let views = views(
+            for: suggestion, itemID: content.id.uuidString, applyIdentifier: actions.applyIdentifier
+        )
+        for (index, view) in views.enumerated() { details.insertInPlace(view, at: index) }
     }
 
-    private func views(for suggestion: Suggestion, itemID: String, actions: Actions) -> [UIView] {
+    private func views(for suggestion: Suggestion, itemID: String, applyIdentifier: String) -> [UIView] {
         switch suggestion {
         case .generating:
             let spinner = UIActivityIndicatorView(style: .medium)
@@ -87,22 +94,24 @@ final class InboxItemView: UIStackView {
                     main: button(
                         title: AppStrings.localized("inbox.suggestion.retry"),
                         identifier: "inbox.suggestion.retry.\(itemID)",
-                        action: actions.retry
+                        action: { [weak self] in self?.actions?.retry() }
                     ),
                     dismiss: dismissButton(
                         "inbox.suggestion.dismissFailure",
                         identifier: "inbox.suggestion.dismissFailure.\(itemID)",
-                        action: actions.dismiss
+                        action: { [weak self] in self?.actions?.dismiss() }
                     )
                 ),
             ]
         case let .ready(summary, symbol, colorHex, applyTitle, isAvailable):
             let apply = button(
-                title: applyTitle, identifier: "\(actions.applyIdentifier).\(itemID)", action: actions.apply
+                title: applyTitle, identifier: "\(applyIdentifier).\(itemID)",
+                action: { [weak self] in self?.actions?.apply() }
             )
             apply.isEnabled = isAvailable
             let dismiss = dismissButton(
-                "inbox.suggestion.discard", identifier: "inbox.suggestion.discard.\(itemID)", action: actions.dismiss
+                "inbox.suggestion.discard", identifier: "inbox.suggestion.discard.\(itemID)",
+                action: { [weak self] in self?.actions?.dismiss() }
             )
             return [
                 label(

@@ -7,6 +7,8 @@ final class InboxViewController: ListViewController {
     private var showsCompleted = false
     /// Outlives the capture cell, which is reused when it scrolls away.
     private var captureDraft = ""
+    /// Where the last filed item went, shown until the page is left.
+    private var filed: InboxManualRouteOutcome?
 
     private var store: TimeTrackerStore {
         context.store
@@ -31,10 +33,20 @@ final class InboxViewController: ListViewController {
         for cell in collectionView.visibleCells { cell.firstDescendant(InboxItemView.self)?.row.saveTypedTitle() }
     }
 
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard filed != nil else { return }
+        filed = nil
+        reload()
+    }
+
     override func makeSections() -> [ListSection] {
         let open = store.openInboxItems
         let completed = store.completedInboxItems
         var sections = [ListSection(id: "capture", rows: [captureRow])]
+        if let filed, let task = store.task(for: filed.taskID) {
+            sections.append(ListSection(id: "filed", rows: [filedRow(task, isNew: filed.isNewTask)]))
+        }
         if open.isEmpty == false {
             sections.append(ListSection(id: "open", rows: open.map(row), onReorder: { [weak self] in self?.reorder($0) }))
         } else if completed.isEmpty {
@@ -63,6 +75,25 @@ final class InboxViewController: ListViewController {
             ))
         }
         return sections
+    }
+
+    private func filedRow(_ task: TaskNode, isNew: Bool) -> ListRow {
+        .text(
+            id: "filed",
+            title: String(
+                format: AppStrings.localized(isNew ? "inbox.filed.taskFormat" : "inbox.filed.checklistFormat"), task.title
+            ),
+            symbol: "checkmark.circle",
+            showsDisclosure: true,
+            identifier: "inbox.filed"
+        ) { [store] in store.openTaskDetail(task.id) }
+    }
+
+    /// Says where an item went; nil when it could not be filed.
+    private func show(_ outcome: InboxManualRouteOutcome?) {
+        guard let outcome else { return }
+        filed = outcome
+        reload()
     }
 
     private var captureRow: ListRow {
@@ -96,7 +127,7 @@ final class InboxViewController: ListViewController {
             view.endEditing(true)
             guard store.openInboxItems.first(where: { $0.id == item.id })?.suggestionRevisionID == revisionID
             else { return }
-            context.feedbackRouter.perform { try self.store.applyInboxSuggestion(baseline: baseline) }
+            show(context.feedbackRouter.perform { try self.store.applyInboxSuggestion(baseline: baseline) })
         }
         let dismiss = { [weak self] in
             guard let self else { return }
@@ -253,14 +284,22 @@ final class InboxViewController: ListViewController {
         guard let baseline = routeBaseline(for: item) else { return }
         context.presentationRouter.presentSingleTaskPicker(
             selectedTaskID: nil, context: pickerContext
-        ) { [context] in Self.route(baseline, to: destination($0), in: context) }
+        ) { [weak self, context] in
+            let outcome = Self.route(baseline, to: destination($0), in: context)
+            self?.show(outcome)
+            return outcome != nil
+        }
     }
 
     private func chooseCategory(for item: InboxItem) {
         guard let baseline = routeBaseline(for: item) else { return }
         context.presentationRouter.presentSingleTaskCategoryPicker(
             selectedCategoryID: nil, context: .inboxTaskDestination
-        ) { [context] in Self.route(baseline, to: .category(categoryID: $0), in: context) }
+        ) { [weak self, context] in
+            let outcome = Self.route(baseline, to: .category(categoryID: $0), in: context)
+            self?.show(outcome)
+            return outcome != nil
+        }
     }
 
     /// Without the page, which a new window size replaces below the picker.
@@ -268,9 +307,9 @@ final class InboxViewController: ListViewController {
         _ baseline: InboxManualRouteBaseline,
         to destination: InboxManualRouteDestination,
         in context: SceneContext
-    ) -> Bool {
+    ) -> InboxManualRouteOutcome? {
         context.feedbackRouter.perform {
             try context.store.routeInboxItem(baseline: baseline, destination: destination)
-        } != nil
+        }
     }
 }

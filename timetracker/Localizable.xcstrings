@@ -9805,19 +9805,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New capture item"
+            "value": "Add to Inbox"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新建收集项"
+            "value": "添加到收件箱"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "新增收集項"
+            "value": "加入收件匣"
           }
         }
       }
@@ -10002,6 +10002,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "此收件匣已在其他位置發生變更。請查看最新版本後重試。"
+          }
+        }
+      }
+    },
+    "inbox.filed.checklistFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to the checklist of “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已加入“%@”的清单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已加入「%@」的清單"
+          }
+        }
+      }
+    },
+    "inbox.filed.taskFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created task “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已创建任务“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已建立任務「%@」"
           }
         }
       }

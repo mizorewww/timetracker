@@ -20,6 +20,9 @@ nonisolated enum InboxManualRouteDestination: Equatable, Sendable {
 
 struct InboxManualRouteOutcome: Equatable {
     let inboxItemID: UUID
+    /// The new task, or the task whose checklist took the item.
+    let taskID: UUID
+    var isNewTask = true
     let destinationEvent: StoreDomainEvent
 
     var events: Set<StoreDomainEvent> {
@@ -49,7 +52,7 @@ extension StoreScopedInboxCommandCoordinator {
         context: ModelContext
     ) throws -> InboxManualRouteOutcome {
         let now = nowProvider()
-        let event: StoreDomainEvent
+        let outcome: InboxManualRouteOutcome
         switch destination {
         case let .childTask(parentTaskID):
             let ancestorIDs = try requireTrackableTask(parentTaskID, context: context)
@@ -60,7 +63,13 @@ extension StoreScopedInboxCommandCoordinator {
                 iconName: suggestion?.iconName,
                 notes: item.notes
             )
-            event = .taskChanged(taskID: task.id, affectedAncestorIDs: ancestorIDs.union([parentTaskID]))
+            outcome = InboxManualRouteOutcome(
+                inboxItemID: item.id,
+                taskID: task.id,
+                destinationEvent: .taskChanged(
+                    taskID: task.id, affectedAncestorIDs: ancestorIDs.union([parentTaskID])
+                )
+            )
 
         case let .category(categoryID):
             let repository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
@@ -75,17 +84,26 @@ extension StoreScopedInboxCommandCoordinator {
                 iconName: suggestion?.iconName,
                 notes: item.notes
             )
-            event = .taskChanged(taskID: task.id, affectedAncestorIDs: [])
+            outcome = InboxManualRouteOutcome(
+                inboxItemID: item.id,
+                taskID: task.id,
+                destinationEvent: .taskChanged(taskID: task.id, affectedAncestorIDs: [])
+            )
 
         case let .checklist(taskID):
             let ancestorIDs = try requireTrackableTask(taskID, context: context)
             try insertChecklistItem(from: item, taskID: taskID, suggestion: suggestion, now: now, context: context)
-            event = .checklistChanged(taskID: taskID, affectedAncestorIDs: ancestorIDs)
+            outcome = InboxManualRouteOutcome(
+                inboxItemID: item.id,
+                taskID: taskID,
+                isNewTask: false,
+                destinationEvent: .checklistChanged(taskID: taskID, affectedAncestorIDs: ancestorIDs)
+            )
         }
 
         try tombstoneSuggestions(for: item, context: context, now: now)
         item.markDeleted(at: now, deviceID: deviceID)
-        return InboxManualRouteOutcome(inboxItemID: item.id, destinationEvent: event)
+        return outcome
     }
 
     func trackableTasks(

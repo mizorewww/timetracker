@@ -127,8 +127,11 @@ final class TimeTrackerStore {
     var persistenceWriteSafety = AppCloudSync.persistenceWriteSafety
     var effectivePersistenceWriteSafety: PersistenceWriteSafety {
         guard writeAuthorization.usesApplicationState else { return .ready }
+        // Read even while the app-wide state wins, so that observers notice
+        // when the store becomes ready.
+        let storeSafety = persistenceWriteSafety
         let applicationSafety = AppCloudSync.persistenceWriteSafety
-        return applicationSafety == .ready ? persistenceWriteSafety : applicationSafety
+        return applicationSafety == .ready ? storeSafety : applicationSafety
     }
 
     var rollupDomainStore = RollupStore()

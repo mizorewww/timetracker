@@ -139,6 +139,23 @@ struct EarlierDailyTaskTests {
     }
 
     @Test
+    func addingTimeOnThePageOfAnEarlierDayKeepsThatDay() throws {
+        let fixture = try makeFixture()
+        let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
+        func offeredTask() -> UUID? {
+            router.presentManualTime(using: fixture.store)
+            guard case let .manualTime(draft)? = router.sheet?.content else { return nil }
+            router.sheet = nil
+            return draft.taskID
+        }
+
+        fixture.store.openTaskDetail(fixture.yesterday)
+        #expect(offeredTask() == fixture.yesterday)
+        fixture.store.showDestination(.today)
+        #expect(offeredTask() == fixture.today)
+    }
+
+    @Test
     func analyticsCountsTheDaysAsOneTask() async throws {
         let fixture = try makeFixture()
         // Midnight may lie between the two records, so the month is chosen by them.

@@ -11,6 +11,13 @@ extension TimeTrackerStore {
         return route.flatMap { task(for: $0.taskID) }.flatMap { isTaskVisible($0) ? $0 : nil }
     }
 
+    /// The task to preselect where nobody chose one: the last one used.
+    var defaultTask: TaskNode? {
+        let lastTask = selectedTaskID.flatMap { task(for: latestTaskID(for: $0)) }
+        if let lastTask, isTaskAvailableForTracking(lastTask) { return lastTask }
+        return suggestedTasks.first
+    }
+
     func selectTask(_ taskID: UUID, revealInToday: Bool = true) {
         selectedTaskID = taskID
         if revealInToday {

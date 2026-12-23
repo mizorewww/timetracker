@@ -5,7 +5,6 @@ import UIKit
 final class PomodoroViewController: ListViewController {
     private let context: SceneContext
     private var chosenPlanID: UUID?
-    private var chosenTaskID: UUID?
     /// The run on screen, to notice a round being completed.
     private var shownRounds: (runID: UUID, completed: Int)?
 
@@ -137,10 +136,11 @@ final class PomodoroViewController: ListViewController {
     }
 
     private var focusTask: TaskNode? {
-        let chosen = chosenTaskID.flatMap(store.task(for:))
+        let chosen = store.chosenFocusTask
+            .map { $0.isEarlierDay ? $0.taskID : store.latestTaskID(for: $0.taskID) }
+            .flatMap(store.task(for:))
         if let chosen, store.isTaskAvailableForTracking(chosen) { return chosen }
-        let tasks = store.suggestedTasks
-        return tasks.first { $0.id == store.selectedTaskID } ?? tasks.first ?? store.trackableTasks.first
+        return store.defaultTask
     }
 
     private func setup() -> ListSection {
@@ -216,9 +216,8 @@ final class PomodoroViewController: ListViewController {
         context.presentationRouter.presentSingleTaskPicker(
             selectedTaskID: current, context: .pomodoro
         ) { [weak self, store] taskID in
-            // Kept outside the page, which a new window size replaces.
             store.selectTask(taskID, revealInToday: false)
-            self?.chosenTaskID = taskID
+            store.chosenFocusTask = (taskID, isEarlierDay: store.latestTaskID(for: taskID) != taskID)
             self?.reload()
             return true
         }

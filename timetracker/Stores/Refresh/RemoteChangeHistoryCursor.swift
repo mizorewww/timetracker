@@ -81,7 +81,6 @@ final class RemoteChangeHistoryCursor {
             (ChecklistItemVisual.self, checklist),
             (InboxItem.self, [.inbox]),
             (InboxSuggestion.self, [.inbox]),
-            (InboxCaptureReceipt.self, [.inbox]),
             (SyncedPreference.self, [.preferences]),
             (CountdownEvent.self, [.countdown]),
         ]

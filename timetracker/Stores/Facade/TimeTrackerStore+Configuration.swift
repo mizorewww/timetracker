@@ -37,16 +37,6 @@ extension TimeTrackerStore {
         }
 
         var startupErrors: [Error] = []
-        do {
-            try context.withHistoryAuthor(.bootstrapMaintenance) {
-                try SyncedPreferenceService.migrateSensitivePreferences(
-                    context: context,
-                    credentialStore: llmCredentialStore
-                )
-            }
-        } catch {
-            startupErrors.append(error)
-        }
         #if DEBUG
         do {
             try context.withHistoryAuthor(.bootstrapMaintenance) {
@@ -78,7 +68,7 @@ extension TimeTrackerStore {
     }
 
     /// Attaches persistence repositories without running application-startup
-    /// migrations, seeding, observers, recovery, or background automations.
+    /// seeding, observers, recovery, or background automations.
     /// Tests and narrowly scoped recovery flows can use this without claiming
     /// that the full application lifecycle has completed.
     func configureRepositoriesIfNeeded(context: ModelContext) {

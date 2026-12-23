@@ -6,12 +6,12 @@ import Testing
 @MainActor
 struct UserDataExportTests {
     @Test
-    func exportIncludesBusinessRowsAndExcludesSensitivePreferences() throws {
+    func exportIncludesBusinessRowsAndOnlyKnownPreferences() throws {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "test")
             .createTask(title: "Exported task", parentID: nil)
         context.insert(SyncedPreference(
-            key: SyncedPreferenceService.legacyLLMAPIKey,
+            key: "LLMAPIKey",
             valueJSON: "\"secret-key\"",
             deviceID: "test"
         ))
@@ -47,7 +47,6 @@ struct UserDataExportTests {
             "ChecklistItemVisual": "checklistItemVisuals",
             "InboxItem": "inboxItems",
             "InboxSuggestion": "inboxSuggestions",
-            "InboxCaptureReceipt": "inboxCaptureReceipts",
             "TaskRecurrenceRule": "taskRecurrenceRules",
             "TaskRecurrenceOccurrence": "taskRecurrenceOccurrences",
             "TaskQuantityGoal": "taskQuantityGoals",

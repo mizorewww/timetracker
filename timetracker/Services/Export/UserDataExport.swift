@@ -16,7 +16,6 @@ nonisolated struct UserDataSnapshot: Encodable, Equatable, Sendable {
     var checklistItemVisuals: [ChecklistItemVisualRecord]
     var inboxItems: [InboxItemRecord]
     var inboxSuggestions: [InboxSuggestionRecord]
-    var inboxCaptureReceipts: [InboxCaptureReceiptRecord]
     var taskRecurrenceRules: [TaskRecurrenceRuleRecord]
     var taskRecurrenceOccurrences: [TaskRecurrenceOccurrenceRecord]
     var taskQuantityGoals: [TaskQuantityGoalRecord]
@@ -33,7 +32,7 @@ nonisolated struct UserDataSnapshot: Encodable, Equatable, Sendable {
             countdownEvents: records(CountdownEvent.self, context, CountdownEventRecord.init),
             syncedPreferences: context.fetch(FetchDescriptor<SyncedPreference>())
                 .deduplicatedByID()
-                .filter { SyncedPreferenceService.shouldSyncKey($0.key) }
+                .filter { AppPreferenceKey(rawValue: $0.key) != nil }
                 .map(SyncedPreferenceRecord.init)
                 .sortedByID(),
             checklistItems: records(ChecklistItem.self, context, ChecklistItemRecord.init),
@@ -47,7 +46,6 @@ nonisolated struct UserDataSnapshot: Encodable, Equatable, Sendable {
                 )
             }.sortedByID(),
             inboxSuggestions: records(InboxSuggestion.self, context, InboxSuggestionRecord.init),
-            inboxCaptureReceipts: records(InboxCaptureReceipt.self, context, InboxCaptureReceiptRecord.init),
             taskRecurrenceRules: records(TaskRecurrenceRule.self, context, TaskRecurrenceRuleRecord.init),
             taskRecurrenceOccurrences: records(TaskRecurrenceOccurrence.self, context, TaskRecurrenceOccurrenceRecord.init),
             taskQuantityGoals: records(TaskQuantityGoal.self, context, TaskQuantityGoalRecord.init),

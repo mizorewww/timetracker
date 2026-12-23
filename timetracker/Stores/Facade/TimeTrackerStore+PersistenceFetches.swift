@@ -13,7 +13,7 @@ extension TimeTrackerStore {
         let all = try modelContext.fetch(descriptor)
         return SyncedPreferenceService.latestByKey(all.deduplicatedByID())
             .values
-            .filter { $0.deletedAt == nil && SyncedPreferenceService.shouldSyncKey($0.key) }
+            .filter { $0.deletedAt == nil && AppPreferenceKey(rawValue: $0.key) != nil }
             .sorted { $0.key < $1.key }
     }
 

@@ -78,7 +78,6 @@ struct RemoteChangeHistoryCursorTests {
         )
         return try ModelContainer(
             for: schema,
-            migrationPlan: TimeTrackerMigrationPlan.self,
             configurations: [configuration]
         )
     }

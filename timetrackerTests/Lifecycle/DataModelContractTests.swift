@@ -104,45 +104,4 @@ struct DataModelContractTests {
         #expect(quantityGoal.id == TaskProgressIdentity.quantityGoalID(taskID: task.id))
         #expect(quantityEntry.quantityGoalID == quantityGoal.id)
     }
-
-    @Test @MainActor
-    func currentSchemaOpensWithTheMigrationPlanWithoutDerivedSummaries() throws {
-        let schema = TimeTrackerModelRegistry.currentSchema
-        #expect(TimeTrackerModelRegistry.cloudSyncedUserModelNames.contains("DailySummary") == false)
-        #expect(schema.entity(for: DailySummary.self) == nil)
-        let configuration = ModelConfiguration(
-            "TimeTrackerCloudSyncContract",
-            schema: schema,
-            isStoredInMemoryOnly: true,
-            cloudKitDatabase: .none
-        )
-        _ = try ModelContainer(
-            for: schema,
-            migrationPlan: TimeTrackerMigrationPlan.self,
-            configurations: [configuration]
-        )
-    }
-
-    @Test @MainActor
-    func legacyTaskStatusRawValuesRemainPersistableButOnlyArchiveChangesLifecycle() throws {
-        let context = try makeTestContext()
-        let repository = SwiftDataTaskRepository(context: context, deviceID: "test")
-        let task = try repository.createTask(title: "Plan draft", parentID: nil, colorHex: nil, iconName: nil)
-
-        task.statusRaw = LegacyTaskStatusRaw.planned
-        try context.save()
-        #expect(try repository.task(id: task.id)?.statusRaw == LegacyTaskStatusRaw.planned)
-        #expect(try repository.task(id: task.id)?.isArchivedForLifecycle == false)
-
-        task.statusRaw = LegacyTaskStatusRaw.completed
-        try context.save()
-        #expect(try repository.task(id: task.id)?.statusRaw == LegacyTaskStatusRaw.completed)
-        #expect(try repository.task(id: task.id)?.isArchivedForLifecycle == false)
-
-        try repository.archiveTask(taskID: task.id)
-        let archived = try #require(try repository.task(id: task.id))
-        #expect(archived.statusRaw == LegacyTaskStatusRaw.archived)
-        #expect(archived.archivedAt != nil)
-        #expect(archived.isArchivedForLifecycle)
-    }
 }

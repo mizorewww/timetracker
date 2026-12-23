@@ -32,10 +32,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
                 for: task,
                 tasks: tasks
             )
-            let hasCanonicalArchiveMarkers =
-                task.archivedAt != nil &&
-                task.statusRaw == LegacyTaskStatusRaw.archived
-            guard hasCanonicalArchiveMarkers == false else {
+            guard task.archivedAt == nil else {
                 return TaskArchiveMutationOutcome(
                     taskID: taskID,
                     didMutate: false,

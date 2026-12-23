@@ -14,7 +14,6 @@ nonisolated extension SwiftDataTaskRepository {
             colorHex: template.colorHex,
             iconName: template.iconName
         )
-        task.kindRaw = "task"
         task.notes = template.notes
         task.estimatedSeconds = template.estimatedSeconds
         task.dueAt = nil

@@ -68,30 +68,6 @@ extension InboxItemRecord {
     }
 }
 
-nonisolated struct InboxCaptureReceiptRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
-    let id: UUID
-    let commandKey: String
-    let payloadFingerprint: String
-    let inboxItemID: UUID
-    let createdAt: Date
-    let updatedAt: Date
-    let deletedAt: Date?
-
-    init(_ model: InboxCaptureReceipt) {
-        id = model.id
-        commandKey = model.commandKey
-        payloadFingerprint = model.payloadFingerprint
-        inboxItemID = model.inboxItemID
-        createdAt = model.createdAt
-        updatedAt = model.updatedAt
-        deletedAt = model.deletedAt
-    }
-}
-
 nonisolated struct InboxSuggestionRecord:
     Codable,
     Equatable,

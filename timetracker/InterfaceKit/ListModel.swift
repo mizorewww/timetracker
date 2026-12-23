@@ -51,6 +51,8 @@ struct ListRow {
     var icon: (symbol: String, tint: UIColor, style: IconTileView.Style)?
     var identifier: String?
     var accessibilityHint: String?
+    /// For a row that shows or hides the rows below it.
+    var isExpanded: Bool?
     var indentationLevel = 0
     /// Selected rows are highlighted, as in a sidebar.
     var isSelected = false

@@ -141,6 +141,8 @@ final class LLMPromptEditorViewController: EditorViewController {
         ) { [weak self] in
             self?.toggle(reference)
         }
+        row.isExpanded = isExpanded
+        row.content = [row.content, isExpanded] as [AnyHashable?]
         row.accessories = [
             .customView(configuration: .init(customView: chevron(for: reference), placement: .trailing())),
         ]

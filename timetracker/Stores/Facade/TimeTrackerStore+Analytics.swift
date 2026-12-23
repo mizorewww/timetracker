@@ -127,8 +127,10 @@ extension TimeTrackerStore {
                 now: evaluation.cutoff
             )
         }
-        guard hasOverlappingActiveSegment else { return nil }
-        return Int(evaluation.clockReference.timeIntervalSinceReferenceDate / 60)
+        // Without a timer only "the same time last period" moves on, for which
+        // a quarter of an hour is close enough.
+        let bucketSeconds: TimeInterval = hasOverlappingActiveSegment ? 60 : 15 * 60
+        return Int(evaluation.clockReference.timeIntervalSinceReferenceDate / bucketSeconds)
     }
 
     func analyticsSegments(

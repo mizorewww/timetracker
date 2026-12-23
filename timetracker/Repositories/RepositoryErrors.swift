@@ -1,11 +1,5 @@
 import Foundation
 
-extension SwiftDataPomodoroRepository {
-    func cancel(runID: UUID) throws {
-        try cancel(runID: runID, discardRecord: false)
-    }
-}
-
 enum TaskRepositoryError: LocalizedError, Equatable {
     case invalidMove
     case categoryUnavailable

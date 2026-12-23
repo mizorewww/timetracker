@@ -43,7 +43,7 @@ final class LiveActivityCoordinator {
     @ObservationIgnored private var systemEndDate: Date?
     /// How long the system keeps an activity running.
     private static let maximumActivityDuration: TimeInterval = 8 * 60 * 60
-    /// Set by `retry()` for the next reconcile only.
+    /// For the next reconcile only: set by `retry()` and while the feature is off.
     @ObservationIgnored private var ignoresRemoval = false
 
     private init() {
@@ -58,6 +58,7 @@ final class LiveActivityCoordinator {
                     }
                 } else {
                     status = .denied
+                    ignoresRemoval = true
                 }
             }
         }
@@ -148,9 +149,11 @@ final class LiveActivityCoordinator {
             status = .active
             return
         }
-        // Before asking who removed it: turning the feature off removes it too.
+        // Before asking who removed it: turning the feature off removes it too,
+        // and that is still so when it is back on.
         guard authorizationInfo.areActivitiesEnabled else {
             status = .denied
+            self.ignoresRemoval = true
             return
         }
         let wasRequested = requestedSegmentID == timer.segmentID

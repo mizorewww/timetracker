@@ -47,6 +47,29 @@
         }
       }
     },
+    "Get running timers in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get running timers in ${applicationName}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在${applicationName}中获取正在运行的计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在${applicationName}中取得正在執行的計時"
+          }
+        }
+      }
+    },
     "Start timer in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
@@ -66,6 +89,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "在${applicationName}中開始計時"
+          }
+        }
+      }
+    },
+    "Stop all timers in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop all timers in ${applicationName}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在${applicationName}中停止所有计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在${applicationName}中停止所有計時"
+          }
+        }
+      }
+    },
+    "Stop everything in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop everything in ${applicationName}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在${applicationName}中停止全部"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在${applicationName}中停止全部"
           }
         }
       }
@@ -135,6 +204,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "用${applicationName}追蹤時間"
+          }
+        }
+      }
+    },
+    "What am I tracking in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What am I tracking in ${applicationName}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我在用${applicationName}追踪什么"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我在用${applicationName}追蹤什麼"
           }
         }
       }

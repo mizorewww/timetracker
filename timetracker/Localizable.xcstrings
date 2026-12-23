@@ -536,7 +536,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply %lld Changes"
+            "value": "Apply Changes (%lld)"
           }
         },
         "zh-Hans": {
@@ -697,7 +697,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply %lld Changes"
+            "value": "Apply Changes (%lld)"
           }
         },
         "zh-Hans": {
@@ -1571,7 +1571,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archives this task and affects %lld descendants"
+            "value": "Archives this task and all its descendants (%lld)"
           }
         },
         "zh-Hans": {
@@ -1617,7 +1617,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld root task assignments become uncategorized"
+            "value": "Root tasks that become uncategorized: %lld"
           }
         },
         "zh-Hans": {
@@ -1824,7 +1824,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld categories, %lld tasks, and %lld checklist items—including their text, stable IDs, relationships, and editable task metadata—will be sent to your configured endpoint."
+            "value": "Your categories (%lld), tasks (%lld), and checklist items (%lld)—including their text, stable IDs, relationships, and editable task metadata—will be sent to your configured endpoint."
           }
         },
         "zh-Hans": {
@@ -3641,7 +3641,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d active days"
+            "value": "Active days: %d"
           }
         },
         "zh-Hans": {
@@ -7666,7 +7666,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@/day across %d tracked days"
+            "value": "%@/day · Tracked days: %d"
           }
         },
         "zh-Hans": {
@@ -8034,7 +8034,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Combined from %d forecastable checklist branches."
+            "value": "Combined from forecastable checklist branches: %d."
           }
         },
         "zh-Hans": {
@@ -8310,7 +8310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d checklist branches"
+            "value": "Checklist branches: %d"
           }
         },
         "zh-Hans": {
@@ -8609,7 +8609,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld hidden selections are still included."
+            "value": "Hidden selections still included: %lld."
           }
         },
         "zh-Hans": {
@@ -8862,7 +8862,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld Selections"
+            "value": "Selections: %lld"
           }
         },
         "zh-Hans": {
@@ -8954,7 +8954,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@. Total %2$@ across %3$lld active days; busiest day %4$@."
+            "value": "%1$@. Total: %2$@. Active days: %3$lld. Busiest day: %4$@."
           }
         },
         "zh-Hans": {
@@ -9437,7 +9437,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld Tasks"
+            "value": "Tasks: %lld"
           }
         },
         "zh-Hans": {
@@ -15601,7 +15601,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loaded %d models."
+            "value": "Models loaded: %d."
           }
         },
         "zh-Hans": {
@@ -20891,7 +20891,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d subtasks"
+            "value": "Subtasks: %d"
           }
         },
         "zh-Hans": {

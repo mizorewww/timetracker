@@ -14146,6 +14146,29 @@
         }
       }
     },
+    "segment.task.selectionHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Records the time for this task."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将时间记录到这个任务。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將時間記錄到這個任務。"
+          }
+        }
+      }
+    },
     "segment.time": {
       "extractionState": "manual",
       "localizations": {

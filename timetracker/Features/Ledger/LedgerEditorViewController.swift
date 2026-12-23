@@ -44,7 +44,7 @@ class LedgerEditorViewController: EditorViewController {
         ) { [weak self] in
             let picker = TaskPickerViewController(
                 context: context,
-                mode: .singleSelection(selectedTaskID: selectedTaskID),
+                mode: .singleSelection(selectedTaskID: selectedTaskID, context: .timeRecord),
                 showsCancel: false,
                 onSelect: { taskID in
                     onSelect(taskID)

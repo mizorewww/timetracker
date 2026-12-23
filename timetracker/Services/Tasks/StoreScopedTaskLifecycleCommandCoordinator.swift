@@ -197,25 +197,38 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
             let ancestorsBeforeSave = existingTask.map {
                 Self.ancestorTaskIDs(for: $0, tasks: tasksBeforeSave)
             } ?? []
-            let savedTaskID = try draft.taskID ?? taskRepository.createTask(
-                proposedID: proposedTaskID ?? UUID(),
-                title: sanitizedTitle,
-                parentID: draft.parentID,
-                categoryID: draft.categoryID,
-                colorHex: draft.colorHex,
-                iconName: draft.iconName
-            ).id
-            try taskRepository.updateTask(
-                taskID: savedTaskID,
-                title: sanitizedTitle,
-                parentID: draft.parentID,
-                categoryID: draft.categoryID,
-                colorHex: draft.colorHex,
-                iconName: draft.iconName,
-                notes: draft.notes.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
-                estimatedSeconds: TaskEstimatePolicy.seconds(fromMinutes: draft.estimatedMinutes),
-                dueAt: draft.hasDueDate ? draft.dueAt : nil
-            )
+            let sanitizedNotes = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            let estimatedSeconds = TaskEstimatePolicy.seconds(fromMinutes: draft.estimatedMinutes)
+            let dueAt = draft.hasDueDate ? draft.dueAt : nil
+            let savedTaskID: UUID
+            if let existingTaskID = draft.taskID {
+                savedTaskID = existingTaskID
+                try taskRepository.updateTask(
+                    taskID: existingTaskID,
+                    title: sanitizedTitle,
+                    parentID: draft.parentID,
+                    categoryID: draft.categoryID,
+                    colorHex: draft.colorHex,
+                    iconName: draft.iconName,
+                    notes: sanitizedNotes,
+                    estimatedSeconds: estimatedSeconds,
+                    dueAt: dueAt,
+                    existingNodes: tasksBeforeSave
+                )
+            } else {
+                savedTaskID = try taskRepository.createTask(
+                    proposedID: proposedTaskID ?? UUID(),
+                    title: sanitizedTitle,
+                    parentID: draft.parentID,
+                    categoryID: draft.categoryID,
+                    colorHex: draft.colorHex,
+                    iconName: draft.iconName,
+                    notes: sanitizedNotes,
+                    estimatedSeconds: estimatedSeconds,
+                    dueAt: dueAt,
+                    existingNodes: tasksBeforeSave
+                ).id
+            }
             try ChecklistDraftService().save(
                 drafts: draft.checklistItems,
                 taskID: savedTaskID,
@@ -255,25 +268,14 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
         for task: TaskNode,
         tasks: [TaskNode]
     ) -> Set<UUID> {
-        ancestorTaskIDs(startingAt: task.parentID, tasks: tasks)
+        TaskTreeService.ancestorIDs(startingAt: task.parentID, tasks: tasks)
     }
 
     private static func ancestorTaskIDs(
         startingAt firstParentID: UUID?,
         tasks: [TaskNode]
     ) -> Set<UUID> {
-        let taskByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
-        var ancestors = Set<UUID>()
-        var visited = Set<UUID>()
-        var parentID = firstParentID
-        while let currentID = parentID,
-              visited.insert(currentID).inserted,
-              let parent = taskByID[currentID]
-        {
-            ancestors.insert(currentID)
-            parentID = parent.parentID
-        }
-        return ancestors
+        TaskTreeService.ancestorIDs(startingAt: firstParentID, tasks: tasks)
     }
 }
 

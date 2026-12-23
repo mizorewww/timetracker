@@ -12,17 +12,14 @@ nonisolated extension SwiftDataTaskRepository {
     /// is re-fetched so LWW picks the winner even if only a stale copy matched.
     func children(of parentID: UUID?) throws -> [TaskNode] {
         let parent = parentID
-        let candidates = try context.fetch(
-            FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == parent })
+        let candidateIDs = try Set(
+            context.fetch(
+                FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == parent })
+            ).map(\.id)
         )
-        let candidateIDs = Array(Set(candidates.map(\.id)))
-        guard candidateIDs.isEmpty == false else { return [] }
-        return try context.fetch(
-            FetchDescriptor<TaskNode>(predicate: #Predicate { candidateIDs.contains($0.id) })
-        )
-        .visibleDeduplicatedByID()
-        .filter { $0.parentID == parent }
-        .sorted(byKey: \.siblingOrderKey, by: <)
+        return try tasks(ids: candidateIDs)
+            .filter { $0.parentID == parent }
+            .sorted(byKey: \.siblingOrderKey, by: <)
     }
 
     func task(id: UUID) throws -> TaskNode? {

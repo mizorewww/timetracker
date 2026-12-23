@@ -80,9 +80,9 @@ final class SidebarTaskDetailNavigationUITests: XCTestCase {
         attachScreenshot(app, named: "inbox-completed")
 
         completion.firstMatch.tap()
-        let reopenedPredicate = NSPredicate { _, _ in completion.count == 1 }
-        expectation(for: reopenedPredicate, evaluatedWith: nil)
+        expectation(for: NSPredicate(format: "value == %@", "Not completed"), evaluatedWith: completion.firstMatch)
         waitForExpectations(timeout: 5)
+        XCTAssertEqual(completion.count, 1)
         attachScreenshot(app, named: "inbox-reopened")
     }
 }

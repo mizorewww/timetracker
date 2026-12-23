@@ -122,197 +122,183 @@ private nonisolated struct AITaskWorkspaceUpdateChecklistArguments: Decodable {
     let colorHex: String
 }
 
-nonisolated extension LLMTaskWorkspacePlanningService {
-    static func execute(
-        _ call: ChatQuery.ChatCompletionMessageParam.AssistantMessageParam.ToolCallParam,
-        overlay: inout AITaskWorkspaceOverlay,
-        makeID: () -> UUID
-    ) throws -> String {
-        guard let tool = AITaskWorkspaceToolName(rawValue: call.function.name) else {
-            throw LLMTaskWorkspacePlanningError.unknownTool(call.function.name)
-        }
-        let arguments = call.function.arguments
-
-        // Decodes the call's arguments, runs one overlay operation, and
-        // encodes its value as the tool result.
-        func respond<Arguments: Decodable>(
-            _ body: (Arguments) throws -> some Encodable
-        ) throws -> String {
-            let decoded: Arguments = try decodeArguments(arguments, toolName: tool.rawValue)
-            return try encodeToolResult(AITaskWorkspaceToolResult(value: body(decoded)))
-        }
-
-        do {
-            switch tool {
-            case .listWorkspace:
-                try validateEmptyArguments(arguments, toolName: tool.rawValue)
-                return try encodeToolResult(AITaskWorkspaceToolResult(value: overlay.snapshot))
-            case .getCategory:
-                return try respond { (input: AITaskWorkspaceIDArguments) in
-                    overlay.category(id: input.id)
-                }
-            case .getTask:
-                return try respond { (input: AITaskWorkspaceIDArguments) in
-                    overlay.task(id: input.id)
-                }
-            case .getChecklistItem:
-                return try respond { (input: AITaskWorkspaceIDArguments) in
-                    overlay.checklistItem(id: input.id)
-                }
-            case .useExistingCategory:
-                return try respond { (input: AITaskWorkspaceCategoryNameArguments) in
-                    try overlay.useExistingCategory(named: input.title)
-                }
-            case .createCategory:
-                return try respond { (input: AITaskWorkspaceCreateCategoryArguments) in
-                    try overlay.createCategory(
-                        id: makeID(),
-                        title: input.title,
-                        iconName: input.iconName,
-                        colorHex: input.colorHex,
-                        includesInForecast: input.includesInForecast
-                    )
-                }
-            case .updateCategory:
-                return try respond { (input: AITaskWorkspaceUpdateCategoryArguments) in
-                    try overlay.updateCategory(
-                        id: input.id,
-                        title: input.title,
-                        iconName: input.iconName,
-                        colorHex: input.colorHex,
-                        includesInForecast: input.includesInForecast
-                    )
-                }
-            case .deleteCategory:
-                return try respond { (input: AITaskWorkspaceIDArguments) in
-                    try overlay.deleteCategory(id: input.id)
-                }
-            case .createTask:
-                return try respond { (input: AITaskWorkspaceCreateTaskArguments) in
-                    try overlay.createTask(
-                        id: makeID(),
-                        title: input.title,
-                        parentID: input.parentID,
-                        categoryID: input.categoryID,
-                        notes: input.notes,
-                        estimatedMinutes: input.estimatedMinutes,
-                        dueAt: preparedDate(input.dueAt, toolName: tool.rawValue),
-                        iconName: input.iconName,
-                        colorHex: input.colorHex,
-                        quantityGoal: input.quantityGoal?.draft,
-                        dailyRecurrence: input.dailyRecurrence?.draft
-                    )
-                }
-            case .updateTask:
-                return try respond { (input: AITaskWorkspaceUpdateTaskArguments) in
-                    try overlay.updateTask(
-                        id: input.id,
-                        title: input.title,
-                        parentID: input.parentID,
-                        categoryID: input.categoryID,
-                        notes: input.notes,
-                        estimatedMinutes: input.estimatedMinutes,
-                        dueAt: preparedDate(input.dueAt, toolName: tool.rawValue),
-                        iconName: input.iconName,
-                        colorHex: input.colorHex,
-                        quantityGoal: input.quantityGoal?.draft,
-                        dailyRecurrence: input.dailyRecurrence?.draft
-                    )
-                }
-            case .archiveTask:
-                return try respond { (input: AITaskWorkspaceIDArguments) in
-                    try overlay.deleteTask(id: input.id)
-                }
-            case .createChecklistItem:
-                return try respond { (input: AITaskWorkspaceCreateChecklistArguments) in
-                    try overlay.createChecklistItem(
-                        id: makeID(),
-                        taskID: input.taskID,
-                        title: input.title,
-                        isCompleted: input.isCompleted,
-                        iconName: input.iconName,
-                        colorHex: input.colorHex
-                    )
-                }
-            case .updateChecklistItem:
-                return try respond { (input: AITaskWorkspaceUpdateChecklistArguments) in
-                    try overlay.updateChecklistItem(
-                        id: input.id,
-                        title: input.title,
-                        isCompleted: input.isCompleted,
-                        iconName: input.iconName,
-                        colorHex: input.colorHex
-                    )
-                }
-            case .deleteChecklistItem:
-                return try respond { (input: AITaskWorkspaceIDArguments) in
-                    try overlay.deleteChecklistItem(id: input.id)
-                }
-            case .finalizePlan:
-                throw LLMTaskWorkspacePlanningError.invalidResponse
-            }
-        } catch let error as LLMTaskWorkspacePlanningError {
-            guard case .invalidToolArguments = error else { throw error }
-            return try encodeToolResult(AITaskWorkspaceToolFailureResult(error: error.localizedDescription))
-        } catch let error as AITaskWorkspaceOverlayError {
-            // The case name and its IDs tell the model what to correct.
-            return try encodeToolResult(AITaskWorkspaceToolFailureResult(error: String(describing: error)))
-        } catch {
-            return try encodeToolResult(AITaskWorkspaceToolFailureResult(error: error.localizedDescription))
-        }
-    }
+/// Explains to the model what was wrong with a call, so it can retry.
+private nonisolated struct AITaskWorkspaceToolArgumentError: Error {
+    let message: String
 }
 
 nonisolated extension LLMTaskWorkspacePlanningService {
-    private static func decodeArguments<Value: Decodable>(
-        _ arguments: String,
-        toolName: String
-    ) throws -> Value {
+    /// Runs one tool call on the overlay and returns its result for the model.
+    /// A bad call changes nothing and reports why.
+    static func execute(
+        _ call: ChatQuery.ChatCompletionMessageParam.AssistantMessageParam.ToolCallParam,
+        overlay: inout AITaskWorkspaceOverlay
+    ) throws -> String {
         do {
-            return try JSONDecoder().decode(Value.self, from: Data(arguments.utf8))
+            return try result(of: call, overlay: &overlay)
         } catch {
-            throw LLMTaskWorkspacePlanningError.invalidToolArguments(
-                toolName
-            )
+            let message = switch error {
+            case let error as AITaskWorkspaceToolArgumentError: error.message
+            // The case name and its IDs tell the model what to correct.
+            case let error as AITaskWorkspaceOverlayError: String(describing: error)
+            default: error.localizedDescription
+            }
+            return try encodedJSON(AITaskWorkspaceToolFailureResult(error: message))
         }
     }
 
-    /// A no-argument tool accepts any JSON object, or the empty string some
-    /// servers send instead of `{}`.
-    static func validateEmptyArguments(
-        _ arguments: String,
-        toolName: String
-    ) throws {
-        guard arguments.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-            (try? JSONSerialization.jsonObject(with: Data(arguments.utf8))) is [String: Any]
+    private static func result(
+        of call: ChatQuery.ChatCompletionMessageParam.AssistantMessageParam.ToolCallParam,
+        overlay: inout AITaskWorkspaceOverlay
+    ) throws -> String {
+        guard let tool = AITaskWorkspaceToolName(rawValue: call.function.name) else {
+            throw AITaskWorkspaceToolArgumentError(message: "Unknown tool")
+        }
+        let arguments = tool == .updateTask
+            ? completedTaskArguments(call.function.arguments, overlay: overlay)
+            : call.function.arguments
+
+        func respond<Arguments: Decodable>(_ body: (Arguments) throws -> some Encodable) throws -> String {
+            let decoded: Arguments
+            do {
+                decoded = try JSONDecoder().decode(Arguments.self, from: Data(arguments.utf8))
+            } catch {
+                throw AITaskWorkspaceToolArgumentError(message: "Invalid arguments: \(error)")
+            }
+            return try encodedJSON(AITaskWorkspaceToolResult(value: body(decoded)))
+        }
+
+        switch tool {
+        case .listWorkspace:
+            return try encodedJSON(AITaskWorkspaceToolResult(value: overlay.snapshot))
+        case .getCategory:
+            return try respond { (input: AITaskWorkspaceIDArguments) in
+                overlay.category(id: input.id)
+            }
+        case .getTask:
+            return try respond { (input: AITaskWorkspaceIDArguments) in
+                overlay.task(id: input.id)
+            }
+        case .getChecklistItem:
+            return try respond { (input: AITaskWorkspaceIDArguments) in
+                overlay.checklistItem(id: input.id)
+            }
+        case .useExistingCategory:
+            return try respond { (input: AITaskWorkspaceCategoryNameArguments) in
+                try overlay.useExistingCategory(named: input.title)
+            }
+        case .createCategory:
+            return try respond { (input: AITaskWorkspaceCreateCategoryArguments) in
+                try overlay.createCategory(
+                    id: UUID(),
+                    title: input.title,
+                    iconName: input.iconName,
+                    colorHex: input.colorHex,
+                    includesInForecast: input.includesInForecast
+                )
+            }
+        case .updateCategory:
+            return try respond { (input: AITaskWorkspaceUpdateCategoryArguments) in
+                try overlay.updateCategory(
+                    id: input.id,
+                    title: input.title,
+                    iconName: input.iconName,
+                    colorHex: input.colorHex,
+                    includesInForecast: input.includesInForecast
+                )
+            }
+        case .deleteCategory:
+            return try respond { (input: AITaskWorkspaceIDArguments) in
+                try overlay.deleteCategory(id: input.id)
+            }
+        case .createTask:
+            return try respond { (input: AITaskWorkspaceCreateTaskArguments) in
+                try overlay.createTask(
+                    id: UUID(),
+                    title: input.title,
+                    parentID: input.parentID,
+                    categoryID: input.categoryID,
+                    notes: input.notes,
+                    estimatedMinutes: input.estimatedMinutes,
+                    dueAt: date(input.dueAt),
+                    iconName: input.iconName,
+                    colorHex: input.colorHex,
+                    quantityGoal: input.quantityGoal?.draft,
+                    dailyRecurrence: input.dailyRecurrence?.draft
+                )
+            }
+        case .updateTask:
+            return try respond { (input: AITaskWorkspaceUpdateTaskArguments) in
+                try overlay.updateTask(
+                    id: input.id,
+                    title: input.title,
+                    parentID: input.parentID,
+                    categoryID: input.categoryID,
+                    notes: input.notes,
+                    estimatedMinutes: input.estimatedMinutes,
+                    dueAt: date(input.dueAt),
+                    iconName: input.iconName,
+                    colorHex: input.colorHex,
+                    quantityGoal: input.quantityGoal?.draft,
+                    dailyRecurrence: input.dailyRecurrence?.draft
+                )
+            }
+        case .archiveTask:
+            return try respond { (input: AITaskWorkspaceIDArguments) in
+                try overlay.deleteTask(id: input.id)
+            }
+        case .createChecklistItem:
+            return try respond { (input: AITaskWorkspaceCreateChecklistArguments) in
+                try overlay.createChecklistItem(
+                    id: UUID(),
+                    taskID: input.taskID,
+                    title: input.title,
+                    isCompleted: input.isCompleted,
+                    iconName: input.iconName,
+                    colorHex: input.colorHex
+                )
+            }
+        case .updateChecklistItem:
+            return try respond { (input: AITaskWorkspaceUpdateChecklistArguments) in
+                try overlay.updateChecklistItem(
+                    id: input.id,
+                    title: input.title,
+                    isCompleted: input.isCompleted,
+                    iconName: input.iconName,
+                    colorHex: input.colorHex
+                )
+            }
+        case .deleteChecklistItem:
+            return try respond { (input: AITaskWorkspaceIDArguments) in
+                try overlay.deleteChecklistItem(id: input.id)
+            }
+        case .finalizePlan:
+            throw AITaskWorkspaceToolArgumentError(message: "Call finalize_plan by itself")
+        }
+    }
+
+    /// A key the model leaves out keeps the current value of the task. Only an
+    /// explicit null clears it.
+    private static func completedTaskArguments(_ arguments: String, overlay: AITaskWorkspaceOverlay) -> String {
+        func object(_ json: String?) -> [String: Any]? {
+            json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+        }
+        guard let given = object(arguments),
+              let id = (given["id"] as? String).flatMap(UUID.init(uuidString:)),
+              let task = overlay.task(id: id),
+              let current = try? object(encodedJSON(task)),
+              let completed = try? JSONSerialization.data(withJSONObject: current.merging(given) { $1 })
         else {
-            throw LLMTaskWorkspacePlanningError.invalidToolArguments(toolName)
+            return arguments
         }
+        return String(decoding: completed, as: UTF8.self)
     }
 
-    static func preparedDate(
-        _ value: String?,
-        toolName: String
-    ) throws -> Date? {
+    private static func date(_ value: String?) throws -> Date? {
         guard let value else { return nil }
         guard let date = try? Date(value, strategy: .iso8601) else {
-            throw LLMTaskWorkspacePlanningError.invalidToolArguments(
-                toolName
-            )
+            throw AITaskWorkspaceToolArgumentError(message: "dueAt must be an ISO 8601 date")
         }
         return date
-    }
-
-    static func encodeToolResult<Value: Encodable>(
-        _ value: Value
-    ) throws -> String {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
-        let data = try encoder.encode(value)
-        guard let result = String(data: data, encoding: .utf8) else {
-            throw LLMTaskWorkspacePlanningError.invalidResponse
-        }
-        return result
     }
 }

@@ -32,10 +32,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
                 for: task,
                 tasks: tasks
             )
-            let hasCanonicalArchiveMarkers =
-                task.archivedAt != nil &&
-                task.statusRaw == LegacyTaskStatusRaw.archived
-            guard hasCanonicalArchiveMarkers == false else {
+            guard task.archivedAt == nil else {
                 return TaskArchiveMutationOutcome(
                     taskID: taskID,
                     didMutate: false,
@@ -46,20 +43,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             let subtreeIDs = TaskTreeService
                 .descendantIDs(of: taskID, tasks: tasks)
                 .union([taskID])
-            let timeRepository = SwiftDataTimeTrackingRepository(
-                context: context,
-                deviceID: deviceID
-            )
-            let pomodoroRepository = SwiftDataPomodoroRepository(
-                context: context,
-                timeRepository: timeRepository,
-                deviceID: deviceID
-            )
-            let hasActiveSegment = try timeRepository.activeSegments()
-                .contains { subtreeIDs.contains($0.taskID) }
-            let hasActivePomodoro = try pomodoroRepository.activeRuns()
-                .contains { subtreeIDs.contains($0.taskID) }
-            guard hasActiveSegment == false, hasActivePomodoro == false else {
+            guard try context.taskIDsWithActiveWork().isDisjoint(with: subtreeIDs) else {
                 throw TaskLifecycleMutationError.activeWorkMustStop
             }
 
@@ -169,7 +153,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                         for: savedTask,
                         tasks: tasksBeforeSave
                     ),
-                    recurrenceOutcome: .noChanges
+                    recurrenceEvents: []
                 )
             }
             let existingTask: TaskNode?
@@ -234,9 +218,8 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 context: context,
                 deviceID: resolvedDeviceID
             )
-            let recurrenceOutcome = try TaskDraftProgressMutationService(
+            let recurrenceEvents = try TaskDraftProgressMutationService(
                 context: context,
-                session: session,
                 deviceID: resolvedDeviceID
             ).apply(
                 preparedProgress,
@@ -258,7 +241,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                     .union(ancestorsAfterSave)
                     .union([savedTaskID]),
                 checklistAncestorIDs: ancestorsBeforeSave.union(ancestorsAfterSave),
-                recurrenceOutcome: recurrenceOutcome
+                recurrenceEvents: recurrenceEvents
             )
         }
     }

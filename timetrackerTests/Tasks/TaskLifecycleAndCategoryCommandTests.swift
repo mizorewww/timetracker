@@ -21,7 +21,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         }
         #expect(try task(parent.id, in: context.container).archivedAt == nil)
 
-        _ = try timer.stop(segmentID: started.subjectSegmentID)
+        _ = try timer.stop(segmentID: started.segmentID)
         let archived = try lifecycle.archive(taskID: parent.id)
 
         #expect(archived.didMutate)
@@ -44,11 +44,11 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(restored.deletedAt == nil)
         let started = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
             .start(taskID: created.id)
-        #expect(started.subjectSegmentID != nil)
+        #expect(started.segmentID != nil)
     }
 
     @Test
-    func archiveSavesPendingDetailEditsBeforeTheTaskIsArchived() throws {
+    func archiveSavesPendingDetailEditsFirst() throws {
         let context = try makeTestContext()
         let created = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Draft title", parentID: nil)
@@ -69,58 +69,30 @@ struct TaskLifecycleAndCategoryCommandTests {
     }
 
     @Test
-    func archiveIsNotPerformedWhenTheOpenDetailEditCannotBeSaved() throws {
+    func anUnsavableOpenEditBlocksArchivingItsBranchOnly() throws {
         let context = try makeTestContext()
         let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
         let parent = try repository.createTask(title: "Parent", parentID: nil)
-        let child = try repository.createTask(title: "Child", parentID: parent.id)
+        let edited = try repository.createTask(title: "Edited", parentID: parent.id)
+        let other = try repository.createTask(title: "Other", parentID: nil)
         let store = makeTestStore()
         try store.configureIfNeeded(context: context)
+        let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
+        let detail = UUID()
+        router.registerOpenTaskDetailSave(id: detail, taskID: edited.id) { false }
 
-        for archivedTaskID in [child.id, parent.id] {
-            let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
-            router.registerOpenTaskDetailSave(id: UUID(), taskID: child.id) { false }
-
-            router.archiveTask(archivedTaskID, using: store)
-
-            #expect(try task(archivedTaskID, in: context.container).archivedAt == nil)
-            #expect(router.feedbackRouter.current != nil)
+        for taskID in [edited.id, parent.id, other.id] {
+            router.archiveTask(taskID, using: store)
         }
-    }
 
-    @Test
-    func anUnsavableEditOnAnotherTaskDoesNotBlockArchiving() throws {
-        let context = try makeTestContext()
-        let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
-        let edited = try repository.createTask(title: "Edited", parentID: nil)
-        let archived = try repository.createTask(title: "Archived", parentID: nil)
-        let store = makeTestStore()
-        try store.configureIfNeeded(context: context)
-        let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
-        router.registerOpenTaskDetailSave(id: UUID(), taskID: edited.id) { false }
-
-        router.archiveTask(archived.id, using: store)
-
-        #expect(try task(archived.id, in: context.container).archivedAt != nil)
         #expect(try task(edited.id, in: context.container).archivedAt == nil)
-    }
+        #expect(try task(parent.id, in: context.container).archivedAt == nil)
+        #expect(try task(other.id, in: context.container).archivedAt != nil)
+        #expect(router.feedbackRouter.current != nil)
 
-    @Test
-    func aClosedDetailNoLongerBlocksArchiving() throws {
-        let context = try makeTestContext()
-        let created = try SwiftDataTaskRepository(context: context, deviceID: "seed")
-            .createTask(title: "Draft title", parentID: nil)
-        let store = makeTestStore()
-        try store.configureIfNeeded(context: context)
-        let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
-        let closedDetail = UUID()
-        let openDetail = UUID()
-        router.registerOpenTaskDetailSave(id: closedDetail, taskID: created.id) { false }
-        router.registerOpenTaskDetailSave(id: openDetail, taskID: created.id) { true }
-        router.unregisterOpenTaskDetailSave(id: closedDetail)
-
-        router.archiveTask(created.id, using: store)
-        #expect(try task(created.id, in: context.container).archivedAt != nil)
+        router.unregisterOpenTaskDetailSave(id: detail)
+        router.archiveTask(edited.id, using: store)
+        #expect(try task(edited.id, in: context.container).archivedAt != nil)
     }
 
     @Test

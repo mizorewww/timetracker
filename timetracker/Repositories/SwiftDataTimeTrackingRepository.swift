@@ -1,8 +1,7 @@
 import Foundation
 import SwiftData
 
-@MainActor
-final class SwiftDataTimeTrackingRepository {
+final nonisolated class SwiftDataTimeTrackingRepository {
     let context: ModelContext
     let deviceID: String
     let nowProvider: () -> Date

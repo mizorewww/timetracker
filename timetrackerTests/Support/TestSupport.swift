@@ -14,7 +14,6 @@ func makeTestContext() throws -> ModelContext {
     )
     let container = try ModelContainer(
         for: schema,
-        migrationPlan: TimeTrackerMigrationPlan.self,
         configurations: [configuration]
     )
     return ModelContext(container)
@@ -76,7 +75,6 @@ func initializeWritableStore(
     )
     let container = try ModelContainer(
         for: schema,
-        migrationPlan: TimeTrackerMigrationPlan.self,
         configurations: [configuration]
     )
     let context = ModelContext(container)
@@ -95,7 +93,6 @@ func makeReadOnlyContainer(at url: URL, schema: Schema) throws -> ModelContainer
     )
     return try ModelContainer(
         for: schema,
-        migrationPlan: TimeTrackerMigrationPlan.self,
         configurations: [configuration]
     )
 }

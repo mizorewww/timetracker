@@ -34,7 +34,7 @@ enum TaskQuantityProgressService {
         guard let goal = goalWinners[expectedGoalID],
               goal.deletedAt == nil,
               goal.taskID == taskID,
-              goalIsCanonical(goal)
+              TaskQuantityPolicy.valueRange.contains(goal.targetAmount)
         else {
             return nil
         }
@@ -55,33 +55,18 @@ enum TaskQuantityProgressService {
         guard connectedVisibleEntries.allSatisfy({
             $0.taskID == taskID &&
                 $0.quantityGoalID == expectedGoalID &&
-                TaskQuantityPolicy.valueRange.contains($0.amount) &&
-                PersistentDatePolicy.contains($0.recordedAt) &&
-                PersistentDatePolicy.contains($0.createdAt) &&
-                PersistentDatePolicy.contains($0.updatedAt)
+                TaskQuantityPolicy.valueRange.contains($0.amount)
         }) else {
             return nil
         }
 
-        var total: Int64 = 0
-        for entry in connectedVisibleEntries {
-            let (next, overflow) = total.addingReportingOverflow(
-                Int64(entry.amount)
-            )
-            total = overflow ? Int64.max : next
-        }
-
         let progress = TaskQuantityProgressSnapshot(
             taskID: taskID,
-            goalBaseline: TaskQuantityGoalMutationBaseline(goal: goal),
+            goalMutationID: goal.clientMutationID,
             targetAmount: Int64(goal.targetAmount),
             unitLabel: goal.unitLabel,
-            totalAmount: total,
+            totalAmount: connectedVisibleEntries.reduce(0) { $0 + Int64($1.amount) },
             entryCount: connectedVisibleEntries.count,
-            entryRevision: TaskQuantityEntryRevision.value(
-                taskID: taskID,
-                entries: entryWinners
-            ),
             isRecordingAllowed: isRecordingAllowed
         )
         let entrySnapshots = connectedVisibleEntries
@@ -143,28 +128,6 @@ enum TaskQuantityProgressService {
                 entries: scopedEntries,
                 isRecordingAllowed: recordingAllowedTaskIDs.contains(taskID)
             )
-        }
-    }
-
-    static func goalIsCanonical(_ goal: TaskQuantityGoal) -> Bool {
-        guard TaskQuantityPolicy.valueRange.contains(goal.targetAmount),
-              PersistentDatePolicy.contains(goal.createdAt),
-              PersistentDatePolicy.contains(goal.updatedAt)
-        else {
-            return false
-        }
-        do {
-            let prepared = try TaskProgressDraftPersistencePolicy.prepare(
-                quantityGoal: TaskQuantityGoalDraft(
-                    targetAmount: goal.targetAmount,
-                    unitLabel: goal.unitLabel
-                ),
-                dailyRecurrence: nil
-            ).quantityGoal
-            return prepared?.targetAmount == goal.targetAmount &&
-                prepared?.unitLabel == goal.unitLabel
-        } catch {
-            return false
         }
     }
 }

@@ -235,36 +235,14 @@ actor CommittedMutationSystemSurfaceMaterializer {
     private func quickStartTaskIDs(
         preferences: [SyncedPreference]
     ) -> [UUID] {
-        guard let preference = SyncedPreferenceService
-            .latestByKey(preferences)[
-                AppPreferenceKey.quickStartTaskIDs.rawValue
-            ],
-            preference.deletedAt == nil,
-            let data = preference.valueJSON.data(using: .utf8),
-            let values = try? JSONDecoder().decode(
-                [String].self,
-                from: data
-            )
+        let key = AppPreferenceKey.quickStartTaskIDs.rawValue
+        guard let preference = SyncedPreferenceService.latestByKey(preferences)[key],
+              preference.deletedAt == nil,
+              let values = try? JSONDecoder().decode([String].self, from: Data(preference.valueJSON.utf8))
         else {
             return []
         }
-
-        var seen = Set<UUID>()
-        var result: [UUID] = []
-        for value in values {
-            guard let taskID = UUID(uuidString: value),
-                  seen.insert(taskID).inserted
-            else {
-                continue
-            }
-            result.append(taskID)
-            if result.count ==
-                SystemSurfaceLimits.maximumQuickStartTasks
-            {
-                break
-            }
-        }
-        return result
+        return Array(values.compactMap(UUID.init(uuidString:)).prefix(SystemSurfaceLimits.maximumQuickStartTasks))
     }
 
     private func watchSnapshot(

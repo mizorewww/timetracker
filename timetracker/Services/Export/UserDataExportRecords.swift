@@ -13,12 +13,10 @@ nonisolated extension Array where Element: UserDataRecord {
 nonisolated struct TaskRecord: Codable, Equatable, UserDataRecord {
     let id: UUID
     let title: String
-    let kindRaw: String
     let parentID: UUID?
     let sortOrder: Double
     let path: String
     let depth: Int
-    let statusRaw: String
     let colorHex: String?
     let iconName: String?
     let estimatedSeconds: Int?
@@ -32,12 +30,10 @@ nonisolated struct TaskRecord: Codable, Equatable, UserDataRecord {
     init(_ model: TaskNode) {
         id = model.id
         title = model.title
-        kindRaw = model.kindRaw
         parentID = model.parentID
         sortOrder = model.sortOrder
         path = model.path
         depth = model.depth
-        statusRaw = model.statusRaw
         colorHex = model.colorHex
         iconName = model.iconName
         estimatedSeconds = model.estimatedSeconds

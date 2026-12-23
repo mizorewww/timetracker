@@ -12,40 +12,8 @@ extension TimeTrackerStore {
         guard trackableTaskIDs.contains(taskID) else {
             throw StoreError.taskTrackingUnavailable
         }
-        try performStoreCommand(
-            onError: handleSegmentMutationFailure,
-            command: { session in
-                try StoreScopedSegmentCommandCoordinator(
-                    session: session
-                ).addManualTime(draft: draft, taskID: taskID)
-            },
-            finish: { _ in
-                finishStoreScopedMutation(events: [
-                    .ledgerChanged(
-                        taskID: taskID,
-                        dateInterval: StoreInvalidationRange(
-                            start: draft.startedAt,
-                            end: draft.endedAt
-                        ),
-                        isVisible: false
-                    ),
-                ])
-            }
-        )
-    }
-
-    func deleteSegment(
-        _ segmentID: UUID,
-        expectedBaseline: SegmentEditorDraftBaseline? = nil
-    ) throws {
-        do {
-            try commitSegmentDeletion(
-                segmentID,
-                expectedBaseline: expectedBaseline
-            )
-        } catch {
-            handleSegmentMutationFailure(error)
-            throw error
+        try performRecordCommand {
+            try StoreScopedSegmentCommandCoordinator(session: $0).addManualTime(draft: draft, taskID: taskID)
         }
     }
 
@@ -53,29 +21,16 @@ extension TimeTrackerStore {
         guard let taskID = draft.taskID else {
             throw StoreError.taskSelectionRequired
         }
-        let outcome = try StoreScopedSegmentCommandCoordinator(
-            session: requireMutationSession()
-        ).update(
-            draft: draft,
-            taskID: taskID
-        )
-        finishStoreScopedPomodoroMutation(
-            events: outcome.events,
-            referencedTaskIDs: outcome.referencedTaskIDs
-        )
+        try performRecordCommand {
+            try StoreScopedSegmentCommandCoordinator(session: $0).update(draft: draft, taskID: taskID)
+        }
     }
 
-    func commitSegmentDeletion(
-        _ segmentID: UUID,
-        expectedBaseline: SegmentEditorDraftBaseline?
-    ) throws {
-        let outcome = try StoreScopedSegmentCommandCoordinator(
-            session: requireMutationSession()
-        ).delete(segmentID: segmentID, expectedBaseline: expectedBaseline)
-        finishStoreScopedPomodoroMutation(
-            events: outcome.events,
-            referencedTaskIDs: outcome.referencedTaskIDs
-        )
+    func deleteSegment(_ segmentID: UUID, expectedBaseline: SegmentEditorDraftBaseline? = nil) throws {
+        try performRecordCommand {
+            try StoreScopedSegmentCommandCoordinator(session: $0)
+                .delete(segmentID: segmentID, expectedBaseline: expectedBaseline)
+        }
     }
 
     func refreshSegmentEditorReadModels() throws {
@@ -86,18 +41,16 @@ extension TimeTrackerStore {
         )
     }
 
-    private func handleSegmentMutationFailure(_ error: Error) {
-        let needsRefresh: Bool = if let mutationError = error as? SegmentMutationError {
-            mutationError == .staleDraft ||
-                mutationError == .inconsistentSession
-        } else {
-            error as? TimeTrackingRepositoryError == .taskUnavailable
-        }
-        guard needsRefresh else { return }
+    /// A refused record command usually means that the record changed elsewhere,
+    /// so its history is read again before the error reaches the editor.
+    private func performRecordCommand(
+        _ command: (StoreMutationSession) throws -> LedgerCommandResult
+    ) throws {
         do {
-            try refreshSegmentEditorReadModels()
+            try performLedgerCommand(command)
         } catch {
-            logReadModelRefreshFailure(error)
+            refreshLoggingFailure(plan: StoreRefreshPlan(scopes: [.ledgerHistory]))
+            throw error
         }
     }
 }

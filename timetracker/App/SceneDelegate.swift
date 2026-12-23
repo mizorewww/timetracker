@@ -10,6 +10,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         options connectionOptions: UIScene.ConnectionOptions
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
+        connect(to: windowScene)
+        open(connectionOptions.urlContexts)
+    }
+
+    func connect(to windowScene: UIWindowScene) {
         let coordinator = SceneCoordinator()
         self.coordinator = coordinator
         let window = UIWindow(windowScene: windowScene)
@@ -17,7 +22,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         window.makeKeyAndVisible()
         coordinator.start()
-        open(connectionOptions.urlContexts)
     }
 
     func scene(_: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {

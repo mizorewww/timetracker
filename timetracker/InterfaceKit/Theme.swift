@@ -40,9 +40,7 @@ extension UIColor {
             return UIColor(red: adapted.red, green: adapted.green, blue: adapted.blue, alpha: 1)
         }
     }
-}
 
-extension UIColor {
     /// A palette color exactly as stored, for swatches.
     convenience init(swatchHex hex: String) {
         let rgb = TaskColorPalette.sRGBComponents(for: hex)

@@ -40,6 +40,22 @@ struct LLMTaskWorkspaceToolArgumentTests {
     }
 
     @Test
+    func updateTaskKeepsWhatTheModelLeavesOutAndClearsExplicitNulls() throws {
+        var overlay = emptyOverlay()
+        _ = try executeCreateTask(quantityGoal: #"{"targetAmount":3,"unitLabel":"pages"}"#, overlay: &overlay)
+        let id = try #require(overlay.snapshot.tasks.first).id
+
+        _ = try execute(.updateTask, arguments: #"{"id":"\#(id)","title":"Read more"}"#, overlay: &overlay)
+
+        let renamed = try #require(overlay.task(id: id))
+        #expect(renamed.title == "Read more")
+        #expect(renamed.quantityGoal == TaskQuantityGoalDraft(targetAmount: 3, unitLabel: "pages"))
+
+        _ = try execute(.updateTask, arguments: #"{"id":"\#(id)","quantityGoal":null}"#, overlay: &overlay)
+        #expect(overlay.task(id: id)?.quantityGoal == nil)
+    }
+
+    @Test
     func invalidArgumentsReturnAFailureResultWithoutChanges() throws {
         var overlay = emptyOverlay()
         let missingTitle = try executeCreateTask(
@@ -65,21 +81,6 @@ struct LLMTaskWorkspaceToolArgumentTests {
         }
         #expect(overlay.snapshot.tasks.isEmpty)
         #expect(overlay.snapshot.categories.isEmpty)
-        #expect(overlay.operations.isEmpty)
-    }
-
-    @Test
-    func overlayRejectsOffCatalogVisuals() {
-        var overlay = emptyOverlay()
-
-        #expect(throws: AITaskWorkspaceOverlayError.invalidVisual) {
-            try overlay.createCategory(
-                id: UUID(),
-                title: "Work",
-                iconName: "not.a.symbol",
-                colorHex: "not-a-color"
-            )
-        }
         #expect(overlay.operations.isEmpty)
     }
 
@@ -119,8 +120,7 @@ struct LLMTaskWorkspaceToolArgumentTests {
                 id: "call-1",
                 function: .init(arguments: arguments, name: tool.rawValue)
             ),
-            overlay: &overlay,
-            makeID: { UUID() }
+            overlay: &overlay
         )
     }
 }

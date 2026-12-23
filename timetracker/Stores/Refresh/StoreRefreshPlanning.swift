@@ -36,7 +36,7 @@ nonisolated enum StoreDomainEvent: Hashable, Sendable {
     case taskChanged(taskID: UUID?, affectedAncestorIDs: Set<UUID>)
     case checklistChanged(taskID: UUID?, affectedAncestorIDs: Set<UUID>)
     case ledgerChanged(taskID: UUID?, dateInterval: StoreInvalidationRange?, isVisible: Bool)
-    case pomodoroChanged(runID: UUID?, sessionID: UUID?, taskID: UUID?)
+    case pomodoroChanged(taskID: UUID?)
     case preferenceChanged(key: String?)
     case countdownChanged
     case inboxChanged(itemIDs: Set<UUID>)
@@ -67,7 +67,7 @@ nonisolated enum StoreDomainEvent: Hashable, Sendable {
                 directTaskID: taskID,
                 ledgerRanges: dateInterval.map { [$0] } ?? []
             )
-        case let .pomodoroChanged(_, _, taskID):
+        case let .pomodoroChanged(taskID):
             StoreRefreshImpact(
                 scopes: [.ledgerVisible, .pomodoro, .rollups, .analytics],
                 directTaskID: taskID

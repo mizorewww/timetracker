@@ -1,5 +1,4 @@
 import Foundation
-import OpenAI
 
 enum LLMInboxSuggestionServiceError: LocalizedError, Equatable {
     case missingModel
@@ -21,7 +20,7 @@ enum LLMInboxSuggestionServiceError: LocalizedError, Equatable {
     }
 }
 
-nonisolated struct LLMTaskCandidate: Codable, Equatable, Sendable {
+nonisolated struct LLMTaskCandidate: Encodable, Equatable, Sendable {
     let id: UUID
     let title: String
     let path: String
@@ -29,7 +28,7 @@ nonisolated struct LLMTaskCandidate: Codable, Equatable, Sendable {
     let colorHex: String
 }
 
-nonisolated struct LLMCategoryCandidate: Codable, Equatable, Sendable {
+nonisolated struct LLMCategoryCandidate: Encodable, Equatable, Sendable {
     let id: UUID
     let title: String
     let iconName: String
@@ -44,152 +43,67 @@ nonisolated struct LLMInboxSuggestionResult: Equatable, Sendable {
     let modelID: String
 }
 
+nonisolated struct LLMInboxSuggestionCandidates: Encodable, Equatable, Sendable {
+    let tasks: [LLMTaskCandidate]
+    let categories: [LLMCategoryCandidate]
+
+    var isEmpty: Bool {
+        tasks.isEmpty && categories.isEmpty
+    }
+}
+
 struct LLMInboxSuggestionService {
     var send: LLMChatSender = LLMClient.chat
 
     func suggest(
         inboxTitle: String,
-        taskCandidates: [LLMTaskCandidate],
-        categoryCandidates: [LLMCategoryCandidate],
-        instructions: String = LLMPromptKind.inboxRouting.defaultInstructions,
-        configuration: LLMRequestConfiguration
-    ) async throws -> LLMInboxSuggestionResult {
-        let input = LLMSuggestionInputPolicy.prepare(
-            inboxTitle: inboxTitle,
-            taskCandidates: taskCandidates,
-            categoryCandidates: categoryCandidates,
-            modelID: configuration.modelID
-        )
-        guard !input.modelID.isEmpty else {
-            throw LLMInboxSuggestionServiceError.missingModel
-        }
-        guard !input.taskCandidates.isEmpty || !input.categoryCandidates.isEmpty else {
-            throw LLMInboxSuggestionServiceError.noTaskCandidates
-        }
-
-        let query = try suggestionQuery(
-            input: input,
-            instructions: instructions,
-            configuration: configuration
-        )
-        let contentData = try await LLMSuggestionChatSupport.contentData(
-            send(query, configuration)
-        )
-
-        do {
-            let payload = try JSONDecoder().decode(InboxSuggestionPayload.self, from: contentData)
-            return try Self.sanitize(
-                payload: payload,
-                taskCandidates: input.taskCandidates,
-                categoryCandidates: input.categoryCandidates,
-                modelID: input.modelID
-            )
-        } catch let error as LLMInboxSuggestionServiceError {
-            throw error
-        } catch {
-            throw LLMInboxSuggestionServiceError.invalidResponse
-        }
-    }
-
-    func suggestionQuery(
-        input: LLMInboxSuggestionPreparedInput,
+        candidates: LLMInboxSuggestionCandidates,
         instructions: String,
         configuration: LLMRequestConfiguration
-    ) throws -> ChatQuery {
-        try LLMSuggestionChatSupport.query(
-            modelID: input.modelID,
+    ) async throws -> LLMInboxSuggestionResult {
+        guard candidates.isEmpty == false else {
+            throw LLMInboxSuggestionServiceError.noTaskCandidates
+        }
+        let answer: Answer = try await LLMSuggestionChat.ask(
+            Question(
+                instructions: instructions,
+                inboxTitle: inboxTitle,
+                allowedColors: TaskColorPalette.hexValues,
+                tasks: candidates.tasks,
+                categories: candidates.categories
+            ),
             responseContract: Self.responseContract,
             configuration: configuration,
-            promptJSON: prompt(
-                input: input,
-                instructions: AppPreferenceValueSanitizer
-                    .llmPromptInstructions(instructions, for: .inboxRouting)
-            )
+            send: send
         )
-    }
-
-    static func sanitize(
-        payload: InboxSuggestionPayload,
-        taskCandidates: [LLMTaskCandidate],
-        categoryCandidates: [LLMCategoryCandidate],
-        modelID: String
-    ) throws -> LLMInboxSuggestionResult {
-        let completeCandidates = LLMSuggestionInputPolicy.completeDestinationCandidates(
-            tasks: taskCandidates,
-            categories: categoryCandidates
-        )
-        let taskCandidateByID = completeCandidates.tasks.reduce(
-            into: [UUID: LLMTaskCandidate]()
-        ) { result, candidate in
-            result[candidate.id] = candidate
-        }
-        let categoryCandidateByID = completeCandidates.categories.reduce(
-            into: [UUID: LLMCategoryCandidate]()
-        ) { result, candidate in
-            result[candidate.id] = candidate
-        }
-        guard let kind = InboxSuggestionDestinationKind(rawValue: payload.destinationKind),
-              let destinationID = LLMSuggestionInputPolicy.sanitizedDestinationID(
-                  payload.destinationID
-              )
-        else {
+        guard let (destination, color) = Self.destination(of: answer, in: candidates) else {
             throw LLMInboxSuggestionServiceError.noValidTask
         }
-
-        let destination: InboxManualRouteDestination
-        let fallbackColor: String
-        switch kind {
-        case .childTask:
-            guard let candidate = taskCandidateByID[destinationID] else {
-                throw LLMInboxSuggestionServiceError.noValidTask
-            }
-            destination = .childTask(parentTaskID: destinationID)
-            fallbackColor = candidate.colorHex
-        case .category:
-            guard let candidate = categoryCandidateByID[destinationID] else {
-                throw LLMInboxSuggestionServiceError.noValidTask
-            }
-            destination = .category(categoryID: destinationID)
-            fallbackColor = candidate.colorHex
-        case .checklist:
-            guard let candidate = taskCandidateByID[destinationID] else {
-                throw LLMInboxSuggestionServiceError.noValidTask
-            }
-            destination = .checklist(taskID: destinationID)
-            fallbackColor = candidate.colorHex
-        }
-
-        let iconName = LLMSuggestionInputPolicy.sanitizedSuggestedIcon(payload.iconName)
-        let colorHex = LLMSuggestionInputPolicy.sanitizedSuggestedColor(
-            payload.colorHex,
-            fallback: fallbackColor
-        )
-        let reason = LLMSuggestionInputPolicy.sanitizedReason(payload.reason)
         return LLMInboxSuggestionResult(
             destination: destination,
-            reason: reason,
-            iconName: iconName,
-            colorHex: colorHex,
-            modelID: AppPreferenceValueSanitizer.llmModelID(modelID)
+            reason: answer.reason.trimmingCharacters(in: .whitespacesAndNewlines),
+            iconName: ChecklistVisualSanitizer.sanitizedIcon(answer.iconName),
+            colorHex: LLMSuggestionChat.color(answer.colorHex, fallback: color),
+            modelID: configuration.modelID
         )
     }
 
-    private func prompt(
-        input: LLMInboxSuggestionPreparedInput,
-        instructions: String
-    ) throws -> String {
-        let payload = PromptPayload(
-            instructions: instructions,
-            inboxTitle: input.inboxTitle,
-            allowedColors: TaskColorPalette.hexValues,
-            tasks: input.taskCandidates,
-            categories: input.categoryCandidates
-        )
-        let data = try JSONEncoder().encode(payload)
-        guard let json = String(data: data, encoding: .utf8) else {
-            throw LLMInboxSuggestionServiceError.invalidResponse
+    /// Accepts only a destination that was offered, with that destination's color.
+    private static func destination(
+        of answer: Answer,
+        in candidates: LLMInboxSuggestionCandidates
+    ) -> (InboxManualRouteDestination, color: String)? {
+        guard let id = UUID(uuidString: answer.destinationID.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let kind = InboxSuggestionDestinationKind(rawValue: answer.destinationKind)
+        else {
+            return nil
         }
-        return json
+        let task = candidates.tasks.first { $0.id == id }
+        return switch kind {
+        case .childTask: task.map { (.childTask(parentTaskID: id), $0.colorHex) }
+        case .checklist: task.map { (.checklist(taskID: id), $0.colorHex) }
+        case .category: candidates.categories.first { $0.id == id }.map { (.category(categoryID: id), $0.colorHex) }
+        }
     }
 }
 
@@ -205,20 +119,20 @@ extension LLMInboxSuggestionService {
     Never represent the same work as both a Task and a Checklist item. Use a \
     valid SF Symbol name for iconName and a color from allowedColors exactly.
     """
-}
 
-struct InboxSuggestionPayload: Codable, Equatable {
-    let destinationKind: String
-    let destinationID: String
-    let reason: String
-    let iconName: String
-    let colorHex: String
-}
+    private struct Question: Encodable {
+        let instructions: String
+        let inboxTitle: String
+        let allowedColors: [String]
+        let tasks: [LLMTaskCandidate]
+        let categories: [LLMCategoryCandidate]
+    }
 
-private struct PromptPayload: Encodable {
-    let instructions: String
-    let inboxTitle: String
-    let allowedColors: [String]
-    let tasks: [LLMTaskCandidate]
-    let categories: [LLMCategoryCandidate]
+    private struct Answer: Decodable {
+        let destinationKind: String
+        let destinationID: String
+        let reason: String
+        let iconName: String
+        let colorHex: String
+    }
 }

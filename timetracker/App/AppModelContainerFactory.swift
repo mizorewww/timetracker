@@ -37,7 +37,7 @@ enum AppModelContainerFactory {
         }
         #endif
 
-        let localConfiguration = ModelConfiguration("TimeTracker", schema: schema, url: storeURL, cloudKitDatabase: .none)
+        let localConfiguration = ModelConfiguration("TimeTrackerLedger", schema: schema, url: storeURL, cloudKitDatabase: .none)
         guard AppCloudSync.isEnabled else {
             AppCloudSync.recordMode(AppCloudSync.modeLocal)
             return openOrEmergency(localConfiguration)
@@ -46,7 +46,7 @@ enum AppModelContainerFactory {
         do {
             let container = try open(
                 ModelConfiguration(
-                    "TimeTracker",
+                    "TimeTrackerLedger",
                     schema: schema,
                     url: storeURL,
                     cloudKitDatabase: .private(AppCloudSync.containerIdentifier)
@@ -67,7 +67,6 @@ enum AppModelContainerFactory {
     private static func open(_ configuration: ModelConfiguration) throws -> ModelContainer {
         try ModelContainer(
             for: schema,
-            migrationPlan: TimeTrackerMigrationPlan.self,
             configurations: [configuration]
         )
     }

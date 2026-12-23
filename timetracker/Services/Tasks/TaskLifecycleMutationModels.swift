@@ -40,7 +40,7 @@ struct TaskDraftMutationOutcome: Equatable {
     let savedTaskID: UUID
     let relatedTaskIDs: Set<UUID>
     let checklistAncestorIDs: Set<UUID>
-    let recurrenceOutcome: TaskRecurrenceMutationOutcome
+    let recurrenceEvents: Set<StoreDomainEvent>
 
     var events: Set<StoreDomainEvent> {
         Set<StoreDomainEvent>([
@@ -52,7 +52,7 @@ struct TaskDraftMutationOutcome: Equatable {
                 taskID: savedTaskID,
                 affectedAncestorIDs: checklistAncestorIDs
             ),
-        ]).union(recurrenceOutcome.events)
+        ]).union(recurrenceEvents)
     }
 }
 

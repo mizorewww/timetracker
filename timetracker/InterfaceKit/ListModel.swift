@@ -47,15 +47,32 @@ struct ListRow {
     var content: AnyHashable?
     var configuration: (UICellConfigurationState) -> any UIContentConfiguration
     var accessories: [UICellAccessory] = []
+    /// A tile drawn before the content.
+    var icon: (symbol: String, tint: UIColor, style: IconTileView.Style)?
     var identifier: String?
+    var accessibilityHint: String?
     var indentationLevel = 0
     /// Selected rows are highlighted, as in a sidebar.
     var isSelected = false
+    /// Keeps the row's size but shows and speaks nothing, while its content
+    /// belongs to something no longer selected.
+    var isBlank = false
     var background: ((UICellConfigurationState) -> UIBackgroundConfiguration)?
     var onSelect: (() -> Void)?
     var leadingSwipe: [RowAction] = []
     var trailingSwipe: [RowAction] = []
     var menu: [RowAction] = []
+
+    func icon(_ symbol: String, _ tint: UIColor, style: IconTileView.Style = .solid) -> ListRow {
+        var row = self
+        row.icon = (symbol, tint, style)
+        row.content = content.map { [$0, symbol, tint] as [AnyHashable] }
+        return row
+    }
+
+    func icon(_ visual: TaskVisualPresentation) -> ListRow {
+        icon(visual.symbolName, UIColor(hex: visual.colorHex) ?? .systemBlue, style: .soft)
+    }
 }
 
 struct ListSection {

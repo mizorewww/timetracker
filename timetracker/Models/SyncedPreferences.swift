@@ -56,7 +56,7 @@ struct AppPreferences: Equatable {
     var llmReasoningEffort = LLMReasoningEffort.automatic
     var llmInboxSuggestionInstructions = LLMPromptKind.inboxRouting.defaultInstructions
     var llmChecklistVisualInstructions = LLMPromptKind.checklistVisual.defaultInstructions
-    var llmTaskPlanInstructions = LLMTaskPlanPrompt.defaultInstructions
+    var llmTaskPlanInstructions = LLMPromptKind.taskPlan.defaultInstructions
     var llmAutomaticSuggestionsEnabled = false
 
     static var defaults: AppPreferences {
@@ -161,22 +161,6 @@ struct AppPreferences: Equatable {
 }
 
 enum SyncedPreferenceService {
-    nonisolated static let legacyLLMAPIKey = "LLMAPIKey"
-    nonisolated static let legacyCloudSyncEnabledKey =
-        AppCloudSync.enabledKey
-
-    nonisolated static func isSensitiveKey(_ key: String) -> Bool {
-        key == legacyLLMAPIKey
-    }
-
-    nonisolated static func isDeviceLocalKey(_ key: String) -> Bool {
-        key == legacyCloudSyncEnabledKey
-    }
-
-    nonisolated static func shouldSyncKey(_ key: String) -> Bool {
-        !isSensitiveKey(key) && !isDeviceLocalKey(key)
-    }
-
     nonisolated static func latestByKey(
         _ preferences: [SyncedPreference]
     ) -> [String: SyncedPreference] {

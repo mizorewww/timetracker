@@ -89,7 +89,7 @@ extension SeedData {
         )
         try tombstone(
             context.fetch(FetchDescriptor<InboxSuggestion>()).filter {
-                SyntheticDataOrigin.marks($0.deviceID) || demoTaskIDs.contains($0.taskID)
+                SyntheticDataOrigin.marks($0.deviceID) || demoTaskIDs.contains($0.destinationID)
             },
             now: now,
             deviceID: deviceID

@@ -2,12 +2,8 @@ import Foundation
 import SwiftData
 
 extension TimeTrackerStore {
-    func captureAITaskWorkspaceBaseline() async throws
-        -> AITaskAtomicMutationBaseline
-    {
-        try await StoreScopedAITaskAtomicMutationCoordinator(
-            session: requireMutationSession()
-        ).captureBaseline()
+    func captureAITaskWorkspaceSnapshot() async throws -> AITaskWorkspaceSnapshot {
+        try await StoreScopedAITaskWorkspaceCoordinator(session: requireMutationSession()).captureSnapshot()
     }
 
     func applyAITaskWorkspaceReview(
@@ -28,21 +24,9 @@ extension TimeTrackerStore {
         }.first
 
         do {
-            let outcome = try await StoreScopedAITaskAtomicMutationCoordinator(
-                session: requireMutationSession()
-            ).apply(
-                AITaskAtomicMutationPlan(
-                    baseline: draft.baseline,
-                    operations: draft.plan.operations
-                )
-            )
-            if outcome.didMutate {
-                finishStoreScopedMutation(events: outcome.events)
-            } else {
-                try refresh(
-                    plan: StoreRefreshPlan(scopes: [.tasks, .checklist])
-                )
-            }
+            let events = try await StoreScopedAITaskWorkspaceCoordinator(session: requireMutationSession())
+                .apply(draft.plan.operations, to: draft.baseline)
+            finishStoreScopedMutation(events: events)
             if let firstCreatedRootTaskID {
                 selectedTaskID = firstCreatedRootTaskID
                 tasksRoute = nil
@@ -51,9 +35,9 @@ extension TimeTrackerStore {
             return .applied(
                 firstCreatedRootTaskID: firstCreatedRootTaskID
             )
-        } catch AITaskAtomicMutationError.workspaceChanged {
+        } catch AITaskWorkspaceError.workspaceChanged {
             return .workspaceChanged(
-                message: AITaskAtomicMutationError.workspaceChanged.localizedDescription
+                message: AITaskWorkspaceError.workspaceChanged.localizedDescription
             )
         } catch {
             return .failed(message: error.localizedDescription)

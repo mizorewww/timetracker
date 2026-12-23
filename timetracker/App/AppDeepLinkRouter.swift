@@ -16,11 +16,8 @@ enum AppDeepLinkStopTarget: Equatable {
 }
 
 struct AppDeepLinkRouter {
-    static let maximumURLBytes = 2048
-
     func action(for url: URL) -> AppDeepLinkAction? {
-        guard url.absoluteString.utf8.count <= Self.maximumURLBytes,
-              url.scheme?.lowercased() == "timetracker",
+        guard url.scheme?.lowercased() == "timetracker",
               url.user == nil,
               url.password == nil,
               url.port == nil,

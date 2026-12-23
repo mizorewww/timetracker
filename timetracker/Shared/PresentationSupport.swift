@@ -1,40 +1,5 @@
 import Foundation
 
-/// Byte-bound and clock helpers shared by the system-surface payloads
-/// (widget, watch, Live Activity).
-nonisolated enum SystemSurfaceTextBounds {
-    static func isFinite(_ date: Date) -> Bool {
-        date.timeIntervalSinceReferenceDate.isFinite
-    }
-
-    static func isBounded(_ value: String, maximumUTF8Bytes: Int) -> Bool {
-        value.utf8.count <= maximumUTF8Bytes
-    }
-
-    static func boundedUTF8Prefix(_ value: String, maximumUTF8Bytes: Int) -> String {
-        guard value.utf8.count > maximumUTF8Bytes else { return value }
-        var result = ""
-        var byteCount = 0
-        for character in value {
-            let characterByteCount = String(character).utf8.count
-            guard byteCount + characterByteCount <= maximumUTF8Bytes else { break }
-            result.append(character)
-            byteCount += characterByteCount
-        }
-        return result
-    }
-
-    static func textByteCount(
-        title: String,
-        path: String,
-        colorHex: String?,
-        iconName: String?
-    ) -> Int {
-        title.utf8.count + path.utf8.count +
-            (colorHex?.utf8.count ?? 0) + (iconName?.utf8.count ?? 0)
-    }
-}
-
 /// Links the widget and Live Activity open in the app.
 nonisolated enum SystemSurfaceDeepLinks {
     static let today = URL(string: "timetracker://open/today")!

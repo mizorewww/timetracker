@@ -32,8 +32,7 @@ extension TimeTrackerStore {
             ) { coordinator in
                 try coordinator.storeGeneratedSuggestion(
                     itemID: request.itemID,
-                    requestedTitle: request.requestedTitle,
-                    requestedIdentity: request.requestedIdentity,
+                    requestedRevisionID: request.requestedRevisionID,
                     result: result
                 )
             }
@@ -78,12 +77,9 @@ extension TimeTrackerStore {
               matchesCurrentLLMPrompt(request.instructions, kind: .inboxRouting),
               request.showsErrors || preferences.llmAutomaticSuggestionsEnabled,
               let item = inboxItems.first(where: { $0.id == request.itemID }),
-              InboxSuggestionStateService.canStoreGeneratedSuggestion(
-                  readModel: inboxItemReadModel(for: item),
-                  requestedTitle: request.requestedTitle,
-                  requestedIdentity: request.requestedIdentity,
-                  currentSuggestion: inboxSuggestionByItemID[request.itemID]
-              )
+              item.suggestionRevisionID == request.requestedRevisionID,
+              item.acceptsSuggestion,
+              inboxSuggestion(for: item) == nil
         else {
             return
         }
@@ -107,7 +103,7 @@ extension TimeTrackerStore {
 struct InboxSuggestionRequest {
     let itemID: UUID
     let requestedTitle: String
-    let requestedIdentity: InboxSuggestionIdentity
+    let requestedRevisionID: UUID
     let instructions: String
     let configuration: LLMRequestConfiguration
     let showsErrors: Bool

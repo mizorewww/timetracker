@@ -32,7 +32,7 @@ final class WatchAppStore: NSObject {
     )
 
     init(defaults: UserDefaults = .standard) {
-        deviceID = WatchDeviceIdentity.loadOrCreate(defaults: defaults)
+        deviceID = DeviceIdentity.loadOrCreate(in: defaults)
         super.init()
     }
 

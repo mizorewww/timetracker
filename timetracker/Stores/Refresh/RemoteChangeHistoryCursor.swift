@@ -17,46 +17,11 @@ final class RemoteChangeHistoryCursor {
         self.baselineDate = baselineDate
     }
 
-    /// Refresh scopes touched since the previous call. Unreadable history
-    /// (for example an expired token) falls back to a full refresh and
-    /// restarts the cursor from now.
-    func scopesSinceLastCatchUp(in context: ModelContext) -> Set<StoreRefreshScope> {
-        let descriptor: HistoryDescriptor<DefaultHistoryTransaction>
-        if let lastToken {
-            descriptor = HistoryDescriptor(predicate: #Predicate { $0.token > lastToken })
-        } else {
-            let baselineDate = baselineDate
-            descriptor = HistoryDescriptor(predicate: #Predicate { $0.timestamp >= baselineDate })
-        }
-
-        let transactions: [DefaultHistoryTransaction]
-        do {
-            transactions = try context.fetchHistory(descriptor)
-        } catch {
-            lastToken = nil
-            baselineDate = Date()
-            return StoreRefreshScope.full
-        }
-        if let newestToken = transactions.map(\.token).max() {
-            lastToken = newestToken
-        }
-        let ownAuthor = TimeTrackerHistoryAuthor.localMutation.transactionAuthor
-        let entityNames = Set(
-            transactions.lazy
-                .filter { $0.author != ownAuthor }
-                .flatMap(\.changes)
-                .map(\.changedPersistentIdentifier.entityName)
-        )
-        return Self.scopes(forChangedEntityNames: entityNames)
-    }
-
-    /// Produces a scoped refresh plan from persistent history since the last
-    /// catch-up, narrowing remote segment changes to their date intervals and
-    /// task IDs whenever all changed segment rows can be resolved.
-    func refreshPlanSinceLastCatchUp(
-        in context: ModelContext,
-        now: Date = Date()
-    ) -> StoreRefreshPlan {
+    /// What changed since the previous call. Unreadable history (for example an
+    /// expired token) falls back to a full refresh and restarts the cursor from
+    /// now. History holds no previous values, so a moved segment cannot name the
+    /// range it left; ledger changes therefore refresh the whole ledger.
+    func refreshPlanSinceLastCatchUp(in context: ModelContext) -> StoreRefreshPlan {
         let descriptor: HistoryDescriptor<DefaultHistoryTransaction>
         if let lastToken {
             descriptor = HistoryDescriptor(predicate: #Predicate { $0.token > lastToken })
@@ -77,54 +42,13 @@ final class RemoteChangeHistoryCursor {
             lastToken = newestToken
         }
         let ownAuthor = TimeTrackerHistoryAuthor.localMutation.transactionAuthor
-        let externalChanges = transactions.lazy
-            .filter { $0.author != ownAuthor }
-            .flatMap(\.changes)
-        let entityNames = Set(externalChanges.map(\.changedPersistentIdentifier.entityName))
-        let scopes = Self.scopes(forChangedEntityNames: entityNames)
-        guard scopes.isEmpty == false else {
-            return StoreRefreshPlan(scopes: [])
-        }
-
-        let segmentEntity = Self.entityName(of: TimeSegment.self)
-        let sessionEntity = Self.entityName(of: TimeSession.self)
-        var ledgerRanges: [StoreInvalidationRange] = []
-        var directTaskIDs = Set<UUID>()
-        var canUseScopedLedgerRanges = entityNames.contains(segmentEntity) &&
-            entityNames.contains(sessionEntity) == false
-
-        if canUseScopedLedgerRanges {
-            let segmentChanges = externalChanges.filter {
-                $0.changedPersistentIdentifier.entityName == segmentEntity
-            }
-            if segmentChanges.count <= 64 {
-                for change in segmentChanges {
-                    if case .delete = change {
-                        canUseScopedLedgerRanges = false
-                        break
-                    }
-                    guard let segment: TimeSegment = context.registeredModel(
-                        for: change.changedPersistentIdentifier
-                    ) else {
-                        canUseScopedLedgerRanges = false
-                        break
-                    }
-                    directTaskIDs.insert(segment.taskID)
-                    let end = max(segment.startedAt, segment.endedAt ?? now)
-                    ledgerRanges.append(
-                        StoreInvalidationRange(start: segment.startedAt, end: end)
-                    )
-                }
-            } else {
-                canUseScopedLedgerRanges = false
-            }
-        }
-
-        return StoreRefreshPlan(
-            scopes: scopes,
-            directlyAffectedTaskIDs: canUseScopedLedgerRanges ? directTaskIDs : [],
-            affectedLedgerRanges: canUseScopedLedgerRanges ? ledgerRanges : []
+        let entityNames = Set(
+            transactions.lazy
+                .filter { $0.author != ownAuthor }
+                .flatMap(\.changes)
+                .map(\.changedPersistentIdentifier.entityName)
         )
+        return StoreRefreshPlan(scopes: Self.scopes(forChangedEntityNames: entityNames))
     }
 
     static func scopes(forChangedEntityNames entityNames: Set<String>) -> Set<StoreRefreshScope> {
@@ -157,7 +81,6 @@ final class RemoteChangeHistoryCursor {
             (ChecklistItemVisual.self, checklist),
             (InboxItem.self, [.inbox]),
             (InboxSuggestion.self, [.inbox]),
-            (InboxCaptureReceipt.self, [.inbox]),
             (SyncedPreference.self, [.preferences]),
             (CountdownEvent.self, [.countdown]),
         ]

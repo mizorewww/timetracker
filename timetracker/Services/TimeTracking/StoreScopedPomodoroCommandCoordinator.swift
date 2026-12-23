@@ -1,29 +1,10 @@
 import Foundation
-import SwiftData
 
-private enum StoreScopedPomodoroCommandInvariantError: Error {
-    case startedFocusMissing
-    case resumedFocusMissing
-    case breakSessionStillOpen
-}
-
-/// Serializes Pomodoro admission and phase changes with ordinary timer commands
-/// and task lifecycle writes for one concrete SwiftData store.
 @MainActor
 struct StoreScopedPomodoroCommandCoordinator {
     let session: StoreMutationSession
-    let deviceID: String?
-    let nowProvider: () -> Date
-
-    init(
-        session: StoreMutationSession,
-        deviceID: String? = nil,
-        nowProvider: @escaping () -> Date = Date.init
-    ) {
-        self.session = session
-        self.deviceID = deviceID
-        self.nowProvider = nowProvider
-    }
+    var deviceID: String?
+    var nowProvider: () -> Date = Date.init
 
     func start(
         taskID: UUID,
@@ -31,157 +12,62 @@ struct StoreScopedPomodoroCommandCoordinator {
         breakSeconds: Int,
         longBreakSeconds: Int?,
         targetRounds: Int
-    ) throws -> StoreScopedPomodoroStartOutcome {
-        try session.withFreshMutationContext { context in
-            let now = nowProvider()
-            let resolvedDeviceID = deviceID ?? DeviceIdentity.current
-            let taskRepository = SwiftDataTaskRepository(
-                context: context,
-                deviceID: resolvedDeviceID
-            )
-            guard try taskRepository.directWorkTask(id: taskID) != nil else {
+    ) throws -> LedgerCommandResult {
+        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+            guard try ledger.tasks.directWorkTask(id: taskID) != nil else {
                 throw SystemActionCommandError.taskNotFound
             }
-            let allowParallelTimers = try TimerAdmissionPreferenceResolver
-                .allowParallelTimers(in: context)
-
-            let timeRepository = SwiftDataTimeTrackingRepository(
-                context: context,
-                deviceID: resolvedDeviceID,
-                nowProvider: { now }
-            )
-            let pomodoroRepository = SwiftDataPomodoroRepository(
-                context: context,
-                timeRepository: timeRepository,
-                deviceID: resolvedDeviceID,
-                nowProvider: { now }
-            )
-            let activeSegmentsBefore = try timeRepository.activeSegments()
-            let activeRunsBefore = try pomodoroRepository.activeRuns()
-            let settledRuns = activeRunsBefore.map(PomodoroRunMutationSnapshot.init)
-
-            let startedRun = try PomodoroCommandHandler(
-                deviceID: resolvedDeviceID,
-                nowProvider: { now }
-            ).start(
+            // Only one Pomodoro runs at a time, even beside parallel timers.
+            for run in try ledger.pomodoro.activeRuns() {
+                ledger.note(run)
+                try ledger.pomodoro.cancel(run)
+            }
+            try ledger.stopOthers(than: nil, for: taskID)
+            let segment = try ledger.pomodoro.start(
                 taskID: taskID,
                 focusSeconds: focusSeconds,
                 breakSeconds: breakSeconds,
                 longBreakSeconds: longBreakSeconds,
-                targetRounds: targetRounds,
-                allowParallelTimers: allowParallelTimers,
-                activeSegments: activeSegmentsBefore,
-                pomodoroRuns: pomodoroRepository.runs(),
-                timeRepository: timeRepository,
-                pomodoroRepository: pomodoroRepository,
-                context: context
+                targetRounds: targetRounds
             )
-
-            let activeSegmentsAfter = try timeRepository.activeSegments()
-            let activeSegmentIDsAfter = Set(activeSegmentsAfter.map(\.id))
-            let stoppedSegments = activeSegmentsBefore
-                .filter { activeSegmentIDsAfter.contains($0.id) == false }
-                .map(TimerMutationSegmentSnapshot.init)
-            guard startedRun.state == .focusing,
-                  let sessionID = startedRun.sessionID,
-                  let segment = activeSegmentsAfter.first(where: {
-                      $0.sessionID == sessionID && $0.taskID == startedRun.taskID
-                  }),
-                  try pomodoroRepository.activeRuns().map(\.id) == [startedRun.id]
-            else {
-                throw StoreScopedPomodoroCommandInvariantError.startedFocusMissing
-            }
-            let focus = PomodoroFocusMutationSnapshot(
-                runID: startedRun.id,
-                taskID: startedRun.taskID,
-                sessionID: sessionID,
-                segmentID: segment.id,
-                phaseToken: PomodoroPhaseToken(run: startedRun)
-            )
-            return StoreScopedPomodoroStartOutcome(
-                startedFocus: focus,
-                stoppedSegments: stoppedSegments,
-                settledRuns: settledRuns
-            )
+            ledger.note(segment)
+            return segment.id
         }
     }
 
-    func resume(
-        phase: PomodoroPhaseToken
-    ) throws -> StoreScopedPomodoroResumeOutcome {
-        try session.withFreshMutationContext { context in
-            let now = nowProvider()
-            let resolvedDeviceID = deviceID ?? DeviceIdentity.current
-            let timeRepository = SwiftDataTimeTrackingRepository(
-                context: context,
-                deviceID: resolvedDeviceID,
-                nowProvider: { now }
-            )
-            let pomodoroRepository = SwiftDataPomodoroRepository(
-                context: context,
-                timeRepository: timeRepository,
-                deviceID: resolvedDeviceID,
-                nowProvider: { now }
-            )
-            guard let run = try pomodoroRepository.run(id: phase.runID),
-                  run.stateRaw == phase.stateRaw,
-                  run.clientMutationID == phase.mutationID,
-                  run.state == .shortBreak || run.state == .longBreak,
-                  run.deletedAt == nil,
-                  run.endedAt == nil
+    /// Starts the next focus round after a break.
+    func resume(phase: PomodoroPhaseToken) throws -> LedgerCommandResult {
+        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+            guard let run = try ledger.pomodoro.run(in: phase),
+                  run.state == .shortBreak || run.state == .longBreak
             else {
-                return .rejected(.stalePhase)
+                return nil
             }
-            guard run.sessionID == nil else {
-                throw StoreScopedPomodoroCommandInvariantError.breakSessionStillOpen
-            }
+            try ledger.stopOthers(than: nil, for: run.taskID)
+            let segment = try ledger.pomodoro.startNextFocus(run)
+            ledger.note(segment)
+            return segment.id
+        }
+    }
 
-            let taskRepository = SwiftDataTaskRepository(
-                context: context,
-                deviceID: resolvedDeviceID
-            )
-            guard try taskRepository.directWorkTask(id: run.taskID) != nil else {
-                return .rejected(.taskUnavailable(run.taskID))
-            }
-            let allowParallelTimers = try TimerAdmissionPreferenceResolver
-                .allowParallelTimers(in: context)
+    func cancel(phase: PomodoroPhaseToken) throws -> LedgerCommandResult {
+        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+            guard let run = try ledger.pomodoro.run(in: phase) else { return nil }
+            ledger.note(run)
+            try ledger.pomodoro.cancel(run)
+            return nil
+        }
+    }
 
-            guard let outcome = try PomodoroCommandHandler(
-                      deviceID: resolvedDeviceID,
-                      nowProvider: { now }
-                  ).resumeFocusAfterBreak(
-                runID: run.id,
-                expectedState: run.state,
-                allowParallelTimers: allowParallelTimers,
-                timeRepository: timeRepository,
-                repository: pomodoroRepository,
-                context: context
-            ),
-                  let resumedRun = try pomodoroRepository.run(id: run.id),
-                  resumedRun.state == .focusing,
-                  resumedRun.clientMutationID != phase.mutationID
-            else {
-                throw StoreScopedPomodoroCommandInvariantError.resumedFocusMissing
+    /// Finishes every focus phase whose deadline has passed. Breaks end only
+    /// when someone starts the next round, so returning from suspension never
+    /// backdates a focus.
+    func completeExpiredFocuses() throws -> LedgerCommandResult {
+        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+            for run in try ledger.pomodoro.activeRuns() where try ledger.pomodoro.completeExpiredFocus(run) {
+                ledger.note(run)
             }
-            let focus = PomodoroFocusMutationSnapshot(
-                runID: resumedRun.id,
-                taskID: resumedRun.taskID,
-                sessionID: outcome.resumedSessionID,
-                segmentID: outcome.resumedSegmentID,
-                phaseToken: PomodoroPhaseToken(run: resumedRun)
-            )
-            return .resumed(
-                StoreScopedPomodoroResumeMutation(
-                    resumedFocus: focus,
-                    stoppedSegments: outcome.stoppedSegments.map {
-                        TimerMutationSegmentSnapshot(
-                            segmentID: $0.segmentID,
-                            sessionID: $0.sessionID,
-                            taskID: $0.taskID
-                        )
-                    }
-                )
-            )
+            return nil
         }
     }
 }

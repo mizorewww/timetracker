@@ -63,10 +63,12 @@ nonisolated enum TaskProgressDraftPersistencePolicy {
             nil
         }
         if let dailyRecurrence {
-            try StoreScopedTaskRecurrenceCommandCoordinator.validate(
-                startDayKey: dailyRecurrence.startDayKey,
-                timeZoneIdentifier: dailyRecurrence.timeZoneIdentifier
-            )
+            guard TaskRecurrenceDayKey.isCanonical(dailyRecurrence.startDayKey) else {
+                throw TaskRecurrenceMutationError.invalidStartDay
+            }
+            guard TimeZone(identifier: dailyRecurrence.timeZoneIdentifier) != nil else {
+                throw TaskRecurrenceMutationError.invalidTimeZone
+            }
         }
         return PreparedTaskProgressDraft(
             quantityGoal: preparedGoal,

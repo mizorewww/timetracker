@@ -1,58 +1,22 @@
 import Foundation
-import OSLog
 import SwiftData
 
+/// What follows a write that did not go through a scene's store: open scenes
+/// refresh, and the widget, Watch and Live Activity are republished. The write
+/// has already committed, so nothing here can fail it.
 @MainActor
-struct SystemActionPostCommitEffects {
-    private static let logger = Logger(
-        subsystem: AppIdentity.loggingSubsystem,
-        category: "SystemActionPostCommit"
-    )
-
-    typealias SchedulerProvider = @MainActor (
-        ModelContainer
-    ) throws -> CommittedMutationSystemProjectionScheduler
-
-    private let schedulerProvider: SchedulerProvider
-
-    init() {
-        schedulerProvider = { container in
-            try CommittedMutationSystemProjectionSchedulerRegistry.shared
-                .scheduler(for: container)
-        }
-    }
-
-    init(schedulerProvider: @escaping SchedulerProvider) {
-        self.schedulerProvider = schedulerProvider
-    }
-
-    /// The durable command has already committed. Sibling scenes receive a
-    /// queued read-only catch-up, while persistent-history-backed projection
-    /// lanes perform sync snapshot, Widget, Watch, and Live Activity work
-    /// independently. Neither path may delay or reverse the command result.
-    func apply(
+enum SystemActionEffects {
+    static func apply(
         container: ModelContainer,
-        events: Set<StoreDomainEvent>
+        events: Set<StoreDomainEvent>,
+        forcedSinks: Set<CommittedMutationSystemProjectionSink> = []
     ) {
-        guard events.isEmpty == false else { return }
-        StoreMutationBroadcaster.publish(events: events)
-        do {
-            let scheduler = try schedulerProvider(container)
-            scheduler.enqueue(events: events)
-        } catch {
-            Self.logger.error(
-                "Could not schedule committed system-action projections: \(error.localizedDescription, privacy: .public)"
-            )
+        if events.isEmpty == false {
+            StoreMutationBroadcaster.publish(events: events)
         }
-    }
-}
-
-struct StopAllTimersOutcome: Equatable {
-    let stoppedSegmentIDs: [UUID]
-    let events: Set<StoreDomainEvent>
-
-    var didMutate: Bool {
-        stoppedSegmentIDs.isEmpty == false
+        CommittedMutationSystemProjectionSchedulerRegistry.shared
+            .scheduler(for: container)
+            .enqueue(events: events, forcedSinks: forcedSinks)
     }
 }
 

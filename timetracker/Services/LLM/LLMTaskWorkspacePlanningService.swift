@@ -5,233 +5,156 @@ nonisolated struct LLMTaskWorkspacePlan: Equatable, Sendable {
     let originalSnapshot: AITaskWorkspaceSnapshot
     let resultingSnapshot: AITaskWorkspaceSnapshot
     let operations: [AITaskWorkspaceOperation]
-    let modelID: String
     let reasoningContent: String?
     let rawResponseContent: String?
-    let toolRoundCount: Int
-    let toolCallCount: Int
 }
 
-nonisolated enum LLMTaskWorkspacePlanningError:
-    LocalizedError,
-    Equatable,
-    Sendable
-{
-    case invalidResponse
+nonisolated enum LLMTaskWorkspacePlanningError: LocalizedError, Equatable, Sendable {
+    case missingRequest
+    case missingModel
     case toolCallRequired
-    case unknownTool(String)
-    case invalidToolArguments(String)
-    case duplicateToolCallID(String)
-    case mixedFinalizeCall
     case toolRoundLimitExceeded(Int)
 
     var errorDescription: String? {
         switch self {
-        case .invalidResponse:
-            Self.localized("aiTaskPlan.error.invalidToolResponse")
+        case .missingRequest:
+            AppStrings.localized("settings.llm.taskPlan.error.requestRequired")
+        case .missingModel:
+            AppStrings.localized("inbox.suggestion.error.missingModel")
         case .toolCallRequired:
-            Self.localized("aiTaskPlan.error.toolCallRequired")
-        case let .unknownTool(name):
-            String.localizedStringWithFormat(
-                Self.localized("aiTaskPlan.error.unknownTool"),
-                name
-            )
-        case let .invalidToolArguments(name):
-            String.localizedStringWithFormat(
-                Self.localized("aiTaskPlan.error.invalidToolArguments"),
-                name
-            )
-        case let .duplicateToolCallID(id):
-            String.localizedStringWithFormat(
-                Self.localized("aiTaskPlan.error.duplicateToolCall"),
-                id
-            )
-        case .mixedFinalizeCall:
-            Self.localized("aiTaskPlan.error.mixedFinalize")
+            AppStrings.localized("aiTaskPlan.error.toolCallRequired")
         case let .toolRoundLimitExceeded(limit):
-            String.localizedStringWithFormat(
-                Self.localized("aiTaskPlan.error.toolRoundLimit"),
-                limit
-            )
+            String.localizedStringWithFormat(AppStrings.localized("aiTaskPlan.error.toolRoundLimit"), limit)
         }
-    }
-
-    private static func localized(_ key: String) -> String {
-        NSLocalizedString(key, comment: "")
     }
 }
 
-/// Runs an OpenAI-compatible function-calling conversation against a complete,
-/// immutable workspace projection. Tool calls mutate only an in-memory overlay;
-/// this service has no SwiftData dependency and cannot persist model output.
-/// Inputs are validated on the main actor; the loop then runs off it and
-/// only progress reports hop back.
+/// Lets the user's model propose task changes through tool calls. The calls
+/// change only an in-memory overlay; the user reviews it before anything is
+/// saved.
 nonisolated struct LLMTaskWorkspacePlanningService: Sendable {
-    /// Upper bound on model round trips before `finalize_plan`; every round
-    /// resends the whole conversation, so an unbounded loop is unbounded cost.
+    /// Every round resends the whole conversation, so an unbounded loop is
+    /// unbounded cost.
     static let maximumToolRounds = 32
 
     var send: LLMChatSender = LLMClient.chat
 
-    @MainActor
+    @concurrent
     func generate(
         request: String,
         instructions: String,
         workspace: AITaskWorkspaceSnapshot,
         configuration: LLMRequestConfiguration,
-        makeID: @escaping @Sendable () -> UUID = UUID.init,
-        onProgress: @escaping @MainActor @Sendable (LLMGenerationProgress) -> Void = {
-            _ in
-        }
+        onProgress: @escaping @MainActor @Sendable (LLMGenerationProgress) -> Void = { _ in }
     ) async throws -> LLMTaskWorkspacePlan {
-        let prepared = try Self.prepareInputs(
-            request: request,
-            instructions: instructions,
-            configuration: configuration
-        )
-        return try await runToolLoop(
-            prepared: prepared,
-            workspace: workspace,
-            configuration: configuration,
-            makeID: makeID,
-            onProgress: onProgress
-        )
-    }
+        let request = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard request.isEmpty == false else { throw LLMTaskWorkspacePlanningError.missingRequest }
+        guard configuration.modelID.isEmpty == false else { throw LLMTaskWorkspacePlanningError.missingModel }
 
-    @concurrent
-    private func runToolLoop(
-        prepared: PreparedInputs,
-        workspace: AITaskWorkspaceSnapshot,
-        configuration: LLMRequestConfiguration,
-        makeID: @escaping @Sendable () -> UUID,
-        onProgress: @escaping @MainActor @Sendable (LLMGenerationProgress) -> Void
-    ) async throws -> LLMTaskWorkspacePlan {
-        let userPrompt = try Self.userPrompt(
-            request: prepared.request,
-            instructions: prepared.instructions,
-            workspace: workspace
-        )
+        let prompt = try Self.encodedJSON(Prompt(
+            schemaVersion: 1,
+            instructions: instructions,
+            request: request,
+            workspace: workspace,
+            allowedColors: TaskColorPalette.hexValues
+        ))
         var messages: [ChatQuery.ChatCompletionMessageParam] = [
             .system(.init(content: .textContent(Self.systemContract))),
-            .user(.init(content: .string(userPrompt))),
+            .user(.init(content: .string(prompt))),
         ]
         var overlay = AITaskWorkspaceOverlay(snapshot: workspace)
-        var seenToolCallIDs = Set<String>()
-        var reasoningParts: [String] = []
-        var rawResponseParts: [String] = []
-        var contentCharacterCount = 0
-        var reasoningCharacterCount = 0
-        var reportedCompletionTokens = 0
-        var hasReportedCompletionTokens = false
-        var totalToolCallCount = 0
-        var round = 0
+        var progress = LLMGenerationProgress(contentCharacterCount: 0, reasoningCharacterCount: 0)
+        var reasoning: [String] = []
+        var rawResponses: [String] = []
 
-        while true {
-            round += 1
-            guard round <= Self.maximumToolRounds else {
-                throw LLMTaskWorkspacePlanningError.toolRoundLimitExceeded(
-                    Self.maximumToolRounds
-                )
-            }
+        for _ in 0 ..< Self.maximumToolRounds {
             try Task.checkCancellation()
-            let completionResponse = try await send(
+            let response = try await send(
                 Self.query(
-                    modelID: prepared.modelID,
+                    modelID: configuration.modelID,
                     messages: messages,
                     reasoningEffort: configuration.reasoningEffort
                 ),
                 configuration
             )
             try Task.checkCancellation()
-            let choice = try Self.validatedChoice(completionResponse)
-            let calls = try Self.validatedToolCalls(choice)
-            if let rawResponse = Self.rawJSON(completionResponse) {
-                rawResponseParts.append(rawResponse)
-            }
-            contentCharacterCount += calls.reduce(into: 0) {
-                $0 += $1.function.name.count
-                $0 += $1.function.arguments.count
-            }
-            contentCharacterCount += choice.message.content?.count ?? 0
-            reasoningCharacterCount += choice.message.reasoning?.count ?? 0
-            if let completionTokens = completionResponse.usage?.completionTokens {
-                reportedCompletionTokens += completionTokens
-                hasReportedCompletionTokens = true
-            }
-            await onProgress(
-                LLMGenerationProgress(
-                    contentCharacterCount: contentCharacterCount,
-                    reasoningCharacterCount: reasoningCharacterCount,
-                    reportedCompletionTokens: hasReportedCompletionTokens
-                        ? reportedCompletionTokens
-                        : nil
-                )
-            )
-            totalToolCallCount += calls.count
-            for call in calls {
-                guard seenToolCallIDs.insert(call.id).inserted else {
-                    throw LLMTaskWorkspacePlanningError
-                        .duplicateToolCallID(call.id)
-                }
+            guard let message = response.choices.first?.message,
+                  let calls = message.toolCalls, calls.isEmpty == false
+            else {
+                throw LLMTaskWorkspacePlanningError.toolCallRequired
             }
 
-            let finalizeCalls = calls.filter {
-                $0.function.name == AITaskWorkspaceToolName.finalizePlan.rawValue
+            progress.contentCharacterCount += (message.content?.count ?? 0)
+                + calls.map { $0.function.name.count + $0.function.arguments.count }.reduce(0, +)
+            progress.reasoningCharacterCount += message.reasoning?.count ?? 0
+            if let tokens = response.usage?.completionTokens {
+                progress.reportedCompletionTokens = (progress.reportedCompletionTokens ?? 0) + tokens
             }
-            guard finalizeCalls.isEmpty || calls.count == 1 else {
-                throw LLMTaskWorkspacePlanningError.mixedFinalizeCall
+            await onProgress(progress)
+            if let text = message.reasoning, text.isEmpty == false {
+                reasoning.append(text)
             }
-            if let reasoning = choice.message.reasoning,
-               reasoning.isEmpty == false
-            {
-                reasoningParts.append(reasoning)
+            if let raw = try? Self.encodedJSON(response) {
+                rawResponses.append(raw)
             }
 
-            // Reasoning is echoed back as `reasoning_content`: some
-            // OpenAI-compatible reasoning models reject a tool round whose
-            // assistant turn drops it, and others ignore the field.
-            messages.append(.assistant(.init(
-                content: choice.message.content.map { .textContent($0) },
-                reasoningContent: choice.message.reasoning,
-                toolCalls: calls
-            )))
-
-            if let finalize = finalizeCalls.first {
-                try Self.validateEmptyArguments(
-                    finalize.function.arguments,
-                    toolName: finalize.function.name
-                )
+            if calls.count == 1, calls[0].function.name == AITaskWorkspaceToolName.finalizePlan.rawValue {
                 return LLMTaskWorkspacePlan(
                     originalSnapshot: workspace,
                     resultingSnapshot: overlay.snapshot,
                     operations: overlay.operations,
-                    modelID: prepared.modelID,
-                    reasoningContent: reasoningParts.isEmpty
+                    reasoningContent: reasoning.isEmpty ? nil : reasoning.joined(separator: "\n\n"),
+                    rawResponseContent: rawResponses.isEmpty
                         ? nil
-                        : reasoningParts.joined(separator: "\n\n"),
-                    rawResponseContent: rawResponseParts.isEmpty
-                        ? nil
-                        : rawResponseParts.joined(
-                            separator: "\n\n--- tool round ---\n\n"
-                        ),
-                    toolRoundCount: round,
-                    toolCallCount: totalToolCallCount
+                        : rawResponses.joined(separator: "\n\n--- tool round ---\n\n")
                 )
             }
 
+            // Some reasoning models reject a tool round whose assistant turn
+            // drops the reasoning, and others ignore it.
+            messages.append(.assistant(.init(
+                content: message.content.map { .textContent($0) },
+                reasoningContent: message.reasoning,
+                toolCalls: calls
+            )))
             for call in calls {
-                try Task.checkCancellation()
-                let result = try Self.execute(
-                    call,
-                    overlay: &overlay,
-                    makeID: makeID
-                )
-                messages.append(.tool(.init(
-                    content: .textContent(result),
+                try messages.append(.tool(.init(
+                    content: .textContent(Self.execute(call, overlay: &overlay)),
                     toolCallId: call.id
                 )))
             }
         }
+        throw LLMTaskWorkspacePlanningError.toolRoundLimitExceeded(Self.maximumToolRounds)
+    }
+
+    /// `tool_choice` stays unset: not every compatible reasoning model accepts
+    /// `required`, and an answer without tool calls fails the loop anyway.
+    static func query(
+        modelID: String,
+        messages: [ChatQuery.ChatCompletionMessageParam],
+        reasoningEffort: LLMReasoningEffort
+    ) -> ChatQuery {
+        ChatQuery(
+            messages: messages,
+            model: modelID,
+            reasoningEffort: reasoningEffort.chatQueryValue,
+            tools: toolDefinitions
+        )
+    }
+
+    static func encodedJSON(_ value: some Encodable) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        return try String(decoding: encoder.encode(value), as: UTF8.self)
+    }
+
+    private struct Prompt: Encodable {
+        let schemaVersion: Int
+        let instructions: String
+        let request: String
+        let workspace: AITaskWorkspaceSnapshot
+        let allowedColors: [String]
     }
 }
 
@@ -265,141 +188,4 @@ nonisolated extension LLMTaskWorkspacePlanningService {
     itself. Never return a create-only JSON plan, Markdown, or prose instead \
     of tool calls.
     """
-
-    /// `tool_choice` stays unset (auto): not every OpenAI-compatible
-    /// reasoning model accepts `required`, and a round without tool calls
-    /// already fails the loop.
-    static func query(
-        modelID: String,
-        messages: [ChatQuery.ChatCompletionMessageParam],
-        reasoningEffort: LLMReasoningEffort
-    ) -> ChatQuery {
-        ChatQuery(
-            messages: messages,
-            model: modelID,
-            reasoningEffort: reasoningEffort.chatQueryValue,
-            tools: toolDefinitions
-        )
-    }
-}
-
-private nonisolated extension LLMTaskWorkspacePlanningService {
-    struct PreparedInputs: Sendable {
-        let request: String
-        let instructions: String
-        let modelID: String
-    }
-
-    struct PromptEnvelope: Encodable {
-        let schemaVersion: Int
-        let instructions: String
-        let request: String
-        let workspace: AITaskWorkspaceSnapshot
-        let allowedColors: [String]
-    }
-
-    @MainActor
-    static func prepareInputs(
-        request: String,
-        instructions: String,
-        configuration: LLMRequestConfiguration
-    ) throws -> PreparedInputs {
-        let preparedRequest = request.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-        guard preparedRequest.isEmpty == false else {
-            throw LLMTaskPlanningError.missingRequest
-        }
-        let preparedInstructions: String
-        do {
-            preparedInstructions = try AppPreferenceValueSanitizer
-                .llmPromptInstructions(instructions, for: .taskPlan)
-        } catch let error as LLMPromptInstructionsValidationError {
-            switch error {
-            case .controlCharacter:
-                throw LLMTaskPlanningError.invalidField
-            case .byteLimitExceeded:
-                throw LLMTaskPlanningError.instructionsTooLarge
-            }
-        } catch {
-            throw LLMTaskPlanningError.invalidField
-        }
-
-        let preparedModelID =
-            AppPreferenceValueSanitizer.llmModelID(configuration.modelID)
-        guard preparedModelID.isEmpty == false else {
-            throw LLMTaskPlanningError.missingModel
-        }
-        return PreparedInputs(
-            request: preparedRequest,
-            instructions: preparedInstructions,
-            modelID: preparedModelID
-        )
-    }
-
-    static func userPrompt(
-        request: String,
-        instructions: String,
-        workspace: AITaskWorkspaceSnapshot
-    ) throws -> String {
-        let envelope = PromptEnvelope(
-            schemaVersion: 1,
-            instructions: instructions,
-            request: request,
-            workspace: workspace,
-            allowedColors: TaskColorPalette.hexValues
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
-        let data = try encoder.encode(envelope)
-        guard let result = String(data: data, encoding: .utf8) else {
-            throw LLMTaskWorkspacePlanningError.invalidResponse
-        }
-        // The provider receives the complete canonical workspace, instructions,
-        // request, and symbol catalogue without a smaller client projection.
-        return result
-    }
-
-    static func rawJSON(_ result: ChatResult) -> String? {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return (try? encoder.encode(result)).flatMap { String(data: $0, encoding: .utf8) }
-    }
-
-    static func validatedChoice(
-        _ response: ChatResult
-    ) throws -> ChatResult.Choice {
-        guard response.choices.count == 1,
-              let choice = response.choices.first,
-              choice.index == 0
-        else {
-            throw LLMTaskWorkspacePlanningError.invalidResponse
-        }
-        return choice
-    }
-
-    static func validatedToolCalls(
-        _ choice: ChatResult.Choice
-    ) throws -> [ChatQuery.ChatCompletionMessageParam.AssistantMessageParam.ToolCallParam] {
-        guard choice.finishReason == "tool_calls",
-              let calls = choice.message.toolCalls,
-              calls.isEmpty == false
-        else {
-            throw LLMTaskWorkspacePlanningError.toolCallRequired
-        }
-        for call in calls {
-            guard call.type == .function,
-                  call.id.trimmingCharacters(
-                      in: .whitespacesAndNewlines
-                  ).isEmpty == false,
-                  call.function.name.trimmingCharacters(
-                      in: .whitespacesAndNewlines
-                  ).isEmpty == false
-            else {
-                throw LLMTaskWorkspacePlanningError.invalidResponse
-            }
-        }
-        return calls
-    }
 }

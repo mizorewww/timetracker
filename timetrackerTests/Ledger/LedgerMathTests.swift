@@ -98,7 +98,7 @@ struct LedgerMathTests {
             .createTask(title: "Rapid restart", parentID: nil)
 
         let started = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).start(taskID: task.id)
-        let firstID = try #require(started.subjectSegmentID)
+        let firstID = try #require(started.segmentID)
         _ = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).stop(segmentID: firstID)
         let restarted = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).start(taskID: task.id)
 
@@ -108,7 +108,7 @@ struct LedgerMathTests {
             readContext.fetch(FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.id == firstID })).first
         )
         #expect(active.count == 1)
-        #expect(restarted.subjectSegmentID == TimerRapidRestartPolicy.replacementSegmentID(predecessorSegmentID: firstID))
+        #expect(restarted.segmentID == TimerRapidRestartPolicy.replacementSegmentID(predecessorSegmentID: firstID))
         #expect(active.first?.startedAt == original.startedAt)
         #expect(active.first?.sessionID == original.sessionID)
         #expect(original.deletedAt != nil)

@@ -1,36 +1,28 @@
+import Foundation
 import SwiftData
 
-/// The one store mutation boundary. Every durable store-scoped write
-/// authorizes, takes the cross-process store lock (shared with the widget,
-/// Shortcuts, and Watch command processes), and runs in a fresh context that
-/// is created only after the lock is held, so it cannot carry a stale snapshot
-/// into the critical section.
+/// The one store mutation boundary. Every durable write authorizes, takes the
+/// store lock, and runs in a context created only after the lock is held, so it
+/// never acts on a stale snapshot. Only the app process opens the store; the
+/// widget, Live Activity and Watch app never do.
 nonisolated struct StoreMutationSession: Sendable {
-    static let lockFileSuffix = ".store-mutations.lock"
+    /// AI workspace changes are applied off the main actor, so main-actor
+    /// isolation alone does not serialize writers. Recursive because a command
+    /// may run another one.
+    private static let lock = NSRecursiveLock()
 
     let container: ModelContainer
-    let writeAuthorization: StoreWriteAuthorization
+    var writeAuthorization: StoreWriteAuthorization = .applicationState
 
-    init(
-        container: ModelContainer,
-        writeAuthorization: StoreWriteAuthorization = .applicationState
-    ) {
-        self.container = container
-        self.writeAuthorization = writeAuthorization
-    }
-
-    /// Authorizes the write, holds the store lock, and runs the operation in a
-    /// fresh context committed with one atomic save.
+    /// Authorizes the write and runs the operation in a fresh context committed
+    /// with one atomic save.
     @MainActor
     func withFreshMutationContext<Result>(
         author: TimeTrackerHistoryAuthor = .localMutation,
         _ operation: (ModelContext) throws -> Result
     ) throws -> Result {
         try writeAuthorization.requireUserWritesAllowed()
-        return try Self.withLockedFreshContext(
-            scope: StoreScope(container: container),
-            container: container
-        ) { context in
+        return try withLockedFreshContext { context in
             try context.performAtomicMutation(author: author) {
                 try operation(context)
             }
@@ -38,15 +30,12 @@ nonisolated struct StoreMutationSession: Sendable {
     }
 
     /// Holds the store lock around a fresh context without authorizing or
-    /// saving. Snapshot capture uses this path so a read cannot manufacture a
-    /// CloudKit export; callers off the main actor that authorize themselves
-    /// wrap their own atomic mutation in it.
-    static func withLockedFreshContext<Result>(
-        scope: StoreScope,
-        container: ModelContainer,
+    /// saving, for consistent reads and for callers off the main actor that
+    /// authorize and save themselves.
+    func withLockedFreshContext<Result>(
         _ operation: (ModelContext) throws -> Result
-    ) throws -> Result {
-        try PathFileLockRegistry.shared.withExclusiveAccess(to: scope.mutationLockURL) {
+    ) rethrows -> Result {
+        try Self.lock.withLock {
             let context = ModelContext(container)
             context.autosaveEnabled = false
             return try operation(context)

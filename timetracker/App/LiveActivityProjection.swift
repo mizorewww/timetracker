@@ -9,11 +9,6 @@ nonisolated struct LiveActivityTaskProjection: Equatable {
 }
 
 nonisolated struct LiveActivityProjectionService {
-    static let maximumTitleUTF8Bytes = 512
-    static let maximumPathUTF8Bytes = 768
-    static let maximumIconUTF8Bytes = 128
-    static let maximumColorUTF8Bytes = 16
-
     func primarySegment(
         from activeSegments: [TimeSegment],
         now: Date
@@ -42,49 +37,23 @@ nonisolated struct LiveActivityProjectionService {
         let paths = projectedPaths(for: presentation)
 
         return LiveActivityTaskProjection(
-            title: SystemSurfaceTextBounds.boundedUTF8Prefix(
-                presentation?.title ?? task?.title ?? fallbackTitle,
-                maximumUTF8Bytes: Self.maximumTitleUTF8Bytes
-            ),
-            path: paths.readable,
-            abbreviatedPath: paths.abbreviated,
-            iconName: SystemSurfaceTextBounds.boundedUTF8Prefix(
-                visual.symbolName,
-                maximumUTF8Bytes: Self.maximumIconUTF8Bytes
-            ),
-            colorHex: SystemSurfaceTextBounds.boundedUTF8Prefix(
-                visual.colorHex,
-                maximumUTF8Bytes: Self.maximumColorUTF8Bytes
-            )
+            title: SystemSurfaceLimits.title(presentation?.title ?? task?.title ?? fallbackTitle),
+            path: SystemSurfaceLimits.path(paths.readable),
+            abbreviatedPath: SystemSurfaceLimits.path(paths.abbreviated),
+            iconName: visual.symbolName,
+            colorHex: visual.colorHex
         )
     }
 
     private func projectedPaths(
         for presentation: TaskIdentityPresentation?
     ) -> (readable: String, abbreviated: String) {
-        let defaultPath = AppStrings.localized("live.timer.defaultPath")
-        let readable: String
-        let abbreviated: String
-        if let presentation {
-            readable = presentation.breadcrumb.isRoot
-                ? AppStrings.rootTask
-                : presentation.breadcrumb.readable
-            abbreviated = presentation.breadcrumb.isRoot
-                ? AppStrings.rootTask
-                : presentation.breadcrumb.abbreviated
-        } else {
-            readable = defaultPath
-            abbreviated = defaultPath
+        guard let breadcrumb = presentation?.breadcrumb else {
+            let defaultPath = AppStrings.localized("live.timer.defaultPath")
+            return (defaultPath, defaultPath)
         }
-        return (
-            SystemSurfaceTextBounds.boundedUTF8Prefix(
-                readable,
-                maximumUTF8Bytes: Self.maximumPathUTF8Bytes
-            ),
-            SystemSurfaceTextBounds.boundedUTF8Prefix(
-                abbreviated,
-                maximumUTF8Bytes: Self.maximumPathUTF8Bytes
-            )
-        )
+        return breadcrumb.isRoot
+            ? (AppStrings.rootTask, AppStrings.rootTask)
+            : (breadcrumb.readable, breadcrumb.abbreviated)
     }
 }

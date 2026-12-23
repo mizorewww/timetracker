@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-extension SwiftDataTimeTrackingRepository {
+nonisolated extension SwiftDataTimeTrackingRepository {
     func activeSegments() throws -> [TimeSegment] {
         try canonicalSegments(
             nominating: FetchDescriptor<TimeSegment>(

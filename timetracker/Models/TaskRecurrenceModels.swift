@@ -5,10 +5,6 @@ nonisolated enum TaskRecurrenceCadence: String, CaseIterable, Codable {
     case daily
 }
 
-nonisolated enum TaskRecurrencePolicy {
-    static let maximumTimeZoneIdentifierByteCount = 128
-}
-
 nonisolated enum TaskRecurrenceDayKey {
     static func value(
         for date: Date,
@@ -31,47 +27,7 @@ nonisolated enum TaskRecurrenceDayKey {
     }
 
     static func isCanonical(_ value: String) -> Bool {
-        guard value.utf8.count == 10,
-              value.utf8.allSatisfy({
-                  (48 ... 57).contains($0) || $0 == 45
-              })
-        else {
-            return false
-        }
-        let parts = value.split(
-            separator: "-",
-            omittingEmptySubsequences: false
-        )
-        guard parts.count == 3,
-              parts[0].count == 4,
-              parts[1].count == 2,
-              parts[2].count == 2,
-              let year = Int(parts[0]),
-              let month = Int(parts[1]),
-              let day = Int(parts[2])
-        else {
-            return false
-        }
-
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
-        let components = DateComponents(
-            calendar: calendar,
-            timeZone: calendar.timeZone,
-            year: year,
-            month: month,
-            day: day
-        )
-        guard let date = calendar.date(from: components) else {
-            return false
-        }
-        let resolved = calendar.dateComponents(
-            [.year, .month, .day],
-            from: date
-        )
-        return resolved.year == year &&
-            resolved.month == month &&
-            resolved.day == day
+        date(from: value, timeZone: .gmt) != nil
     }
 
     static func date(
@@ -88,9 +44,9 @@ nonisolated enum TaskRecurrenceDayKey {
         from value: String,
         timeZone: TimeZone
     ) -> Date? {
-        guard isCanonical(value) else { return nil }
         let parts = value.split(separator: "-")
-        guard let year = Int(parts[0]),
+        guard parts.count == 3,
+              let year = Int(parts[0]),
               let month = Int(parts[1]),
               let day = Int(parts[2])
         else {

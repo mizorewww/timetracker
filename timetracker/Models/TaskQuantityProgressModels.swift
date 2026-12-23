@@ -1,69 +1,12 @@
 import Foundation
 
-nonisolated struct TaskQuantityGoalMutationBaseline:
-    Equatable,
-    Sendable
-{
-    let goalID: UUID
-    let taskID: UUID
-    let clientMutationID: UUID
-
-    @MainActor
-    init(goal: TaskQuantityGoal) {
-        goalID = goal.id
-        taskID = goal.taskID
-        clientMutationID = goal.clientMutationID
-    }
-
-    init(
-        goalID: UUID,
-        taskID: UUID,
-        clientMutationID: UUID
-    ) {
-        self.goalID = goalID
-        self.taskID = taskID
-        self.clientMutationID = clientMutationID
-    }
-}
-
-nonisolated struct TaskQuantityEntryMutationBaseline:
-    Equatable,
-    Sendable
-{
-    let entryID: UUID
-    let taskID: UUID
-    let quantityGoalID: UUID
-    let clientMutationID: UUID
-
-    @MainActor
-    init(entry: TaskQuantityEntry) {
-        entryID = entry.id
-        taskID = entry.taskID
-        quantityGoalID = entry.quantityGoalID
-        clientMutationID = entry.clientMutationID
-    }
-
-    init(
-        entryID: UUID,
-        taskID: UUID,
-        quantityGoalID: UUID,
-        clientMutationID: UUID
-    ) {
-        self.entryID = entryID
-        self.taskID = taskID
-        self.quantityGoalID = quantityGoalID
-        self.clientMutationID = clientMutationID
-    }
-}
-
 nonisolated struct TaskQuantityProgressSnapshot: Equatable, Sendable {
     let taskID: UUID
-    let goalBaseline: TaskQuantityGoalMutationBaseline
+    let goalMutationID: UUID
     let targetAmount: Int64
     let unitLabel: String
     let totalAmount: Int64
     let entryCount: Int
-    let entryRevision: UUID
     let isRecordingAllowed: Bool
 
     var remainingAmount: Int64 {
@@ -82,36 +25,20 @@ nonisolated enum TaskQuantityProgressReadState: Equatable, Sendable {
     case available(TaskQuantityProgressSnapshot)
 }
 
-nonisolated struct TaskQuantityEntrySnapshot:
-    Identifiable,
-    Equatable,
-    Sendable
-{
+nonisolated struct TaskQuantityEntrySnapshot: Identifiable, Hashable, Sendable {
     let id: UUID
-    let baseline: TaskQuantityEntryMutationBaseline
+    let taskID: UUID
+    let mutationID: UUID
     let amount: Int
     let recordedAt: Date
 
-    init(
-        id: UUID,
-        baseline: TaskQuantityEntryMutationBaseline,
-        amount: Int,
-        recordedAt: Date
-    ) {
-        self.id = id
-        self.baseline = baseline
-        self.amount = amount
-        self.recordedAt = recordedAt
-    }
-
     @MainActor
     init(entry: TaskQuantityEntry) {
-        self.init(
-            id: entry.id,
-            baseline: TaskQuantityEntryMutationBaseline(entry: entry),
-            amount: entry.amount,
-            recordedAt: entry.recordedAt
-        )
+        id = entry.id
+        taskID = entry.taskID
+        mutationID = entry.clientMutationID
+        amount = entry.amount
+        recordedAt = entry.recordedAt
     }
 }
 

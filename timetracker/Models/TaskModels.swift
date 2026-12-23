@@ -1,29 +1,14 @@
 import Foundation
 import SwiftData
 
-/// Raw values persisted since schema V4. This is a deprecated archive
-/// compatibility contract, not a product-facing task state model. Existing
-/// stores, CloudKit records, and backup snapshots must continue to round-trip
-/// all four values without giving planned/active/completed any behavior.
-nonisolated enum LegacyTaskStatusRaw {
-    static let active = "active"
-    static let planned = "planned"
-    static let completed = "completed"
-    static let archived = "archived"
-}
-
 @Model
 final class TaskNode {
     var id: UUID = UUID()
     var title: String = ""
-    var kindRaw: String = "task"
     var parentID: UUID?
     var sortOrder: Double = 0
     var path: String = ""
     var depth: Int = 0
-    /// Deprecated persistence compatibility. New product behavior only
-    /// interprets the legacy archived value.
-    var statusRaw: String = LegacyTaskStatusRaw.active
     var colorHex: String?
     var iconName: String?
     var estimatedSeconds: Int?
@@ -50,7 +35,6 @@ final class TaskNode {
         self.sortOrder = sortOrder
         path = ""
         depth = 0
-        statusRaw = LegacyTaskStatusRaw.active
         self.colorHex = colorHex
         self.iconName = iconName
         createdAt = Date()
@@ -133,6 +117,6 @@ nonisolated extension Sequence<TaskCategoryAssignment> {
 
 extension TaskNode {
     var isArchivedForLifecycle: Bool {
-        archivedAt != nil || statusRaw == LegacyTaskStatusRaw.archived
+        archivedAt != nil
     }
 }

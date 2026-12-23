@@ -16,7 +16,6 @@ nonisolated struct UserDataSnapshot: Encodable, Equatable, Sendable {
     var checklistItemVisuals: [ChecklistItemVisualRecord]
     var inboxItems: [InboxItemRecord]
     var inboxSuggestions: [InboxSuggestionRecord]
-    var inboxCaptureReceipts: [InboxCaptureReceiptRecord]
     var taskRecurrenceRules: [TaskRecurrenceRuleRecord]
     var taskRecurrenceOccurrences: [TaskRecurrenceOccurrenceRecord]
     var taskQuantityGoals: [TaskQuantityGoalRecord]
@@ -33,21 +32,13 @@ nonisolated struct UserDataSnapshot: Encodable, Equatable, Sendable {
             countdownEvents: records(CountdownEvent.self, context, CountdownEventRecord.init),
             syncedPreferences: context.fetch(FetchDescriptor<SyncedPreference>())
                 .deduplicatedByID()
-                .filter { SyncedPreferenceService.shouldSyncKey($0.key) }
+                .filter { AppPreferenceKey(rawValue: $0.key) != nil }
                 .map(SyncedPreferenceRecord.init)
                 .sortedByID(),
             checklistItems: records(ChecklistItem.self, context, ChecklistItemRecord.init),
             checklistItemVisuals: records(ChecklistItemVisual.self, context, ChecklistItemVisualRecord.init),
-            inboxItems: InboxSuggestionIdentityService.physicalResolutions(
-                from: context.fetch(FetchDescriptor<InboxItem>())
-            ).map {
-                InboxItemRecord(
-                    $0.winner,
-                    mergedDismissedSuggestionRevisionID: $0.mergedDismissedSuggestionRevisionID
-                )
-            }.sortedByID(),
+            inboxItems: records(InboxItem.self, context, InboxItemRecord.init),
             inboxSuggestions: records(InboxSuggestion.self, context, InboxSuggestionRecord.init),
-            inboxCaptureReceipts: records(InboxCaptureReceipt.self, context, InboxCaptureReceiptRecord.init),
             taskRecurrenceRules: records(TaskRecurrenceRule.self, context, TaskRecurrenceRuleRecord.init),
             taskRecurrenceOccurrences: records(TaskRecurrenceOccurrence.self, context, TaskRecurrenceOccurrenceRecord.init),
             taskQuantityGoals: records(TaskQuantityGoal.self, context, TaskQuantityGoalRecord.init),
@@ -74,11 +65,8 @@ struct UserDataExport: Encodable {
     /// Captures under the store lock in a fresh read context so the export is
     /// one consistent cut of the store.
     static func encodedJSON(container: ModelContainer, exportedAt: Date = Date()) throws -> String {
-        let snapshot = try StoreMutationSession.withLockedFreshContext(
-            scope: StoreScope(container: container),
-            container: container,
-            UserDataSnapshot.capture
-        )
+        let snapshot = try StoreMutationSession(container: container)
+            .withLockedFreshContext(UserDataSnapshot.capture)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

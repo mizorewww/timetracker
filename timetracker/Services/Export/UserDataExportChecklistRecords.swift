@@ -58,17 +58,4 @@ nonisolated struct ChecklistItemVisualRecord:
         updatedAt = model.updatedAt
         deletedAt = model.deletedAt
     }
-
-    func isPreferredLogicalWinner(over other: ChecklistItemVisualRecord) -> Bool {
-        if updatedAt != other.updatedAt {
-            return updatedAt > other.updatedAt
-        }
-        if (deletedAt == nil) != (other.deletedAt == nil) {
-            return deletedAt != nil
-        }
-        if createdAt != other.createdAt {
-            return createdAt > other.createdAt
-        }
-        return id > other.id
-    }
 }

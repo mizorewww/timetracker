@@ -13,7 +13,7 @@ extension TimeTrackerStore {
         let all = try modelContext.fetch(descriptor)
         return SyncedPreferenceService.latestByKey(all.deduplicatedByID())
             .values
-            .filter { $0.deletedAt == nil && SyncedPreferenceService.shouldSyncKey($0.key) }
+            .filter { $0.deletedAt == nil && AppPreferenceKey(rawValue: $0.key) != nil }
             .sorted { $0.key < $1.key }
     }
 
@@ -52,18 +52,15 @@ extension TimeTrackerStore {
             .filter { $0.deletedAt == nil }
     }
 
-    func fetchInboxItemReadModels() throws -> [InboxItemReadModel] {
+    func fetchInboxItems() throws -> [InboxItem] {
         guard let modelContext else { return [] }
-        return try InboxSuggestionIdentityService.visibleLogicalReadModels(
-            from: modelContext.fetch(FetchDescriptor<InboxItem>())
-        )
+        return try modelContext.fetch(FetchDescriptor<InboxItem>()).visibleDeduplicatedByID()
     }
 
     func fetchInboxSuggestions() throws -> [InboxSuggestion] {
         guard let modelContext else { return [] }
         return try modelContext.fetch(FetchDescriptor<InboxSuggestion>())
             .visibleDeduplicatedByID()
-            .sorted { lhs, rhs in lhs.createdAt < rhs.createdAt }
     }
 
     func fetchInboxSuggestions(inboxItemIDs: Set<UUID>) throws -> [InboxSuggestion] {
@@ -74,8 +71,6 @@ extension TimeTrackerStore {
         )
         return try modelContext.fetch(descriptor)
             .visibleDeduplicatedByID()
-            .filter { inboxItemIDs.contains($0.inboxItemID) }
-            .sorted { lhs, rhs in lhs.createdAt < rhs.createdAt }
     }
 
     func fetchCountdownEvents() throws -> [CountdownEvent] {

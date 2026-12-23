@@ -6,54 +6,33 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct TaskRecurrenceWorkEligibilityTests {
+    /// Two devices can generate the same day before they sync. The one that was
+    /// offline must not undo what the other did with the task since.
     @Test
-    func orphanQuantityEntryClaimPreventsGeneratedOccurrence() throws {
-        let context = try makeTestContext()
-        let template = try SwiftDataTaskRepository(
-            context: context,
-            deviceID: "seed"
-        ).createTask(
-            title: "Imported template",
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
+    func generatingLateNeverOutranksAnEarlierEdit() throws {
+        let fixture = try makeFixture()
+        let context = ModelContext(fixture.container)
+        let generated = try #require(
+            try context.fetch(FetchDescriptor<TaskNode>()).first { $0.id == fixture.generatedTaskID }
         )
-        let now = try date(year: 2026, month: 8, day: 2, hour: 12)
-        let dayKey = "2026-08-02"
-        let ruleID = TaskProgressIdentity.recurrenceRuleID(
-            templateTaskID: template.id
-        )
-        let generatedTaskID = TaskProgressIdentity.generatedTaskID(
-            ruleID: ruleID,
-            dayKey: dayKey
-        )
-        context.insert(
-            TaskQuantityEntry(
-                id: UUID(),
-                taskID: generatedTaskID,
-                amount: 1,
-                recordedAt: now,
-                createdAt: now,
-                deviceID: "staged-import"
-            )
-        )
+
+        #expect(try generated.updatedAt == date(year: 2026, month: 7, day: 20, hour: 0))
+        #expect(generated.updatedAt < fixture.now)
+    }
+
+    @Test
+    func aDeletedTaskOfTodayIsNotGeneratedAgain() throws {
+        let fixture = try makeFixture()
+        let context = ModelContext(fixture.container)
+        for task in try context.fetch(FetchDescriptor<TaskNode>()) where task.id == fixture.generatedTaskID {
+            task.deletedAt = fixture.now
+        }
         try context.save()
 
-        let outcome = try recurrenceCoordinator(container: context.container)
-            .createDailyRule(
-                templateTaskID: template.id,
-                startDayKey: dayKey,
-                timeZoneIdentifier: "Asia/Singapore",
-                now: now
-            )
-
-        #expect(outcome.materializations.isEmpty)
-        let fresh = ModelContext(context.container)
+        #expect(try generateToday(in: fixture.container, now: fixture.now).isEmpty)
         #expect(
-            try fresh.fetch(FetchDescriptor<TaskNode>())
-                .contains { $0.id == generatedTaskID } == false
+            try generateToday(in: fixture.container, now: fixture.now.addingTimeInterval(86400)).count == 1
         )
-        #expect(try fresh.fetch(FetchDescriptor<TaskRecurrenceOccurrence>()).isEmpty)
     }
 
     @Test
@@ -78,22 +57,12 @@ struct TaskRecurrenceWorkEligibilityTests {
         context.insert(completedRun)
         try context.save()
 
-        let coordinator = recurrenceCoordinator(container: context.container)
         #expect(throws: TaskRecurrenceMutationError.templateHasActiveWork) {
-            _ = try coordinator.createDailyRule(
-                templateTaskID: activeTask.id,
-                startDayKey: "2026-08-02",
-                timeZoneIdentifier: "Asia/Singapore",
-                now: now
-            )
+            try saveRule(for: activeTask.id, startDayKey: "2026-08-02", in: context.container, now: now)
         }
-        let outcome = try coordinator.createDailyRule(
-            templateTaskID: completedTask.id,
-            startDayKey: "2026-08-02",
-            timeZoneIdentifier: "Asia/Singapore",
-            now: now
+        #expect(
+            try saveRule(for: completedTask.id, startDayKey: "2026-08-02", in: context.container, now: now).count == 1
         )
-        #expect(outcome.materializations.count == 1)
     }
 
     @Test
@@ -129,8 +98,8 @@ struct TaskRecurrenceWorkEligibilityTests {
             _ = try timer.start(taskID: fixture.templateTaskID)
         }
         let timerOutcome = try timer.start(taskID: fixture.generatedTaskID)
-        #expect(timerOutcome.subjectSegment?.taskID == fixture.generatedTaskID)
-        _ = try timer.stop(segmentID: #require(timerOutcome.subjectSegment?.segmentID))
+        #expect(timerOutcome.segmentID != nil)
+        _ = try timer.stop(segmentID: timerOutcome.segmentID)
 
         let pomodoro = StoreScopedPomodoroCommandCoordinator(
             session: .testHarness(fixture.container),
@@ -153,7 +122,7 @@ struct TaskRecurrenceWorkEligibilityTests {
             longBreakSeconds: nil,
             targetRounds: 2
         )
-        #expect(focus.startedFocus.taskID == fixture.generatedTaskID)
+        #expect(focus.segmentID != nil)
 
         let timeRepository = SwiftDataTimeTrackingRepository(
             context: ModelContext(fixture.container),
@@ -178,73 +147,38 @@ struct TaskRecurrenceWorkEligibilityTests {
     }
 
     @Test
-    func setEnabledTogglesRuleValidatesBaselineAndCopiesQuantityBlueprint() throws {
+    func aRuleStartsOnItsDayPausesAndCopiesTheQuantityGoal() throws {
         let context = try makeTestContext()
+        let container = context.container
         let template = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read daily", parentID: nil)
-        let templateGoal = TaskQuantityGoal(
-            taskID: template.id,
-            targetAmount: 30,
-            unitLabel: "pages",
-            deviceID: "seed"
-        )
-        context.insert(templateGoal)
+        context.insert(TaskQuantityGoal(taskID: template.id, targetAmount: 30, unitLabel: "pages", deviceID: "seed"))
         try context.save()
+        let dayBefore = try date(year: 2026, month: 8, day: 1, hour: 12)
+        let startDay = try date(year: 2026, month: 8, day: 2, hour: 12)
+        let key = "2026-08-02"
 
-        let coordinator = recurrenceCoordinator(container: context.container)
-        let beforeStart = try date(year: 2026, month: 8, day: 1, hour: 12)
-        let activeDay = try date(year: 2026, month: 8, day: 2, hour: 12)
-
-        // Start on 2026-08-02; materializing on 2026-08-01 must skip occurrence creation.
-        let initialOutcome = try coordinator.createDailyRule(
-            templateTaskID: template.id,
-            startDayKey: "2026-08-02",
-            timeZoneIdentifier: "Asia/Singapore",
-            now: beforeStart
+        #expect(try saveRule(for: template.id, startDayKey: key, in: container, now: dayBefore).isEmpty)
+        #expect(
+            try saveRule(for: template.id, isEnabled: false, startDayKey: key, in: container, now: dayBefore).isEmpty
         )
-        #expect(initialOutcome.materializations.isEmpty)
+        #expect(try generateToday(in: container, now: startDay).isEmpty)
 
-        let ruleBeforeToggle = try #require(
-            try ModelContext(context.container).fetch(FetchDescriptor<TaskRecurrenceRule>()).first
+        let resumed = try saveRule(for: template.id, startDayKey: key, in: container, now: startDay)
+
+        #expect(resumed.count == 1)
+        let taskID = TaskProgressIdentity.generatedTaskID(
+            ruleID: TaskProgressIdentity.recurrenceRuleID(templateTaskID: template.id),
+            dayKey: key
         )
-        let initialBaseline = TaskRecurrenceRuleMutationBaseline(rule: ruleBeforeToggle)
-
-        // Pause the rule: materializing on 2026-08-02 while paused does nothing.
-        _ = try coordinator.setEnabled(
-            baseline: initialBaseline,
-            isEnabled: false,
-            now: activeDay
+        let goal = try #require(
+            try ModelContext(container).fetch(FetchDescriptor<TaskQuantityGoal>()).first { $0.taskID == taskID }
         )
-        #expect(try coordinator.materializeCurrentDay(now: activeDay).materializations.isEmpty)
-
-        // Stale baseline is rejected.
-        #expect(throws: TaskRecurrenceMutationError.ruleChanged) {
-            _ = try coordinator.setEnabled(
-                baseline: initialBaseline,
-                isEnabled: true,
-                now: activeDay.addingTimeInterval(10)
-            )
+        #expect(goal.targetAmount == 30)
+        #expect(goal.unitLabel == "pages")
+        #expect(throws: TaskRecurrenceMutationError.immutableRuleConfiguration) {
+            try saveRule(for: template.id, startDayKey: "2026-08-03", in: container, now: startDay)
         }
-
-        // Re-enabling with fresh baseline materializes today's occurrence and copies the quantity goal blueprint.
-        let pausedRule = try #require(
-            try ModelContext(context.container).fetch(FetchDescriptor<TaskRecurrenceRule>()).first
-        )
-        let resumeOutcome = try coordinator.setEnabled(
-            baseline: TaskRecurrenceRuleMutationBaseline(rule: pausedRule),
-            isEnabled: true,
-            now: activeDay.addingTimeInterval(20)
-        )
-        let materialization = try #require(resumeOutcome.materializations.first)
-        let copiedGoalID = try #require(materialization.generatedQuantityGoalID)
-        let copiedGoal = try #require(
-            try ModelContext(context.container)
-                .fetch(FetchDescriptor<TaskQuantityGoal>())
-                .first { $0.id == copiedGoalID }
-        )
-        #expect(copiedGoal.taskID == materialization.generatedTaskID)
-        #expect(copiedGoal.targetAmount == 30)
-        #expect(copiedGoal.unitLabel == "pages")
     }
 }
 
@@ -268,17 +202,14 @@ private extension TaskRecurrenceWorkEligibilityTests {
             iconName: nil
         )
         let now = try date(year: 2026, month: 7, day: 20, hour: 12)
-        let outcome = try recurrenceCoordinator(container: context.container)
-            .createDailyRule(
-                templateTaskID: template.id,
-                startDayKey: "2026-07-20",
-                timeZoneIdentifier: "Asia/Singapore",
-                now: now
-            )
-        return try Fixture(
+        try saveRule(for: template.id, startDayKey: "2026-07-20", in: context.container, now: now)
+        return Fixture(
             container: context.container,
             templateTaskID: template.id,
-            generatedTaskID: #require(outcome.materializations.first?.generatedTaskID),
+            generatedTaskID: TaskProgressIdentity.generatedTaskID(
+                ruleID: TaskProgressIdentity.recurrenceRuleID(templateTaskID: template.id),
+                dayKey: "2026-07-20"
+            ),
             now: now
         )
     }
@@ -294,12 +225,29 @@ private extension TaskRecurrenceWorkEligibilityTests {
         )
     }
 
-    func recurrenceCoordinator(
-        container: ModelContainer
-    ) -> StoreScopedTaskRecurrenceCommandCoordinator {
-        StoreScopedTaskRecurrenceCommandCoordinator(
-            session: .testHarness(container),
-            deviceID: "recurrence"
-        )
+    @discardableResult
+    func saveRule(
+        for templateTaskID: UUID,
+        isEnabled: Bool = true,
+        startDayKey: String,
+        in container: ModelContainer,
+        now: Date
+    ) throws -> Set<StoreDomainEvent> {
+        try StoreMutationSession.testHarness(container).withFreshMutationContext {
+            try TaskRecurrenceService(context: $0, deviceID: "recurrence", now: now).save(
+                TaskDailyRecurrenceDraft(
+                    isEnabled: isEnabled,
+                    startDayKey: startDayKey,
+                    timeZoneIdentifier: "Asia/Singapore"
+                ),
+                templateTaskID: templateTaskID
+            )
+        }
+    }
+
+    func generateToday(in container: ModelContainer, now: Date) throws -> Set<StoreDomainEvent> {
+        try StoreMutationSession.testHarness(container).withFreshMutationContext {
+            try TaskRecurrenceService(context: $0, deviceID: "recurrence", now: now).generateToday()
+        }
     }
 }

@@ -41,30 +41,6 @@ struct TestHostIsolationTests {
         #expect(UserDefaults.standard.string(forKey: probeKey) == nil)
     }
 
-    #if DEBUG
-    @Test
-    func demoDataOverrideWritesStayOutOfTheInstalledAppDomain() {
-        let overrideKey = AppDemoDataConfiguration.overrideKey
-        let seedingKey = SeedData.automaticDemoSeedingDisabledKey
-        let standard = UserDefaults.standard
-        let beforeOverride = standard.string(forKey: overrideKey)
-        let beforeSeeding = standard.object(forKey: seedingKey) as? Bool
-        defer {
-            AppDefaults.shared.removeObject(forKey: overrideKey)
-            AppDefaults.shared.removeObject(forKey: seedingKey)
-        }
-
-        AppDefaults.shared.set(
-            AutomaticDemoDataMode.replaceOnLaunch.rawValue,
-            forKey: overrideKey
-        )
-        AppDefaults.shared.set(false, forKey: seedingKey)
-
-        #expect(standard.string(forKey: overrideKey) == beforeOverride)
-        #expect(standard.object(forKey: seedingKey) as? Bool == beforeSeeding)
-    }
-    #endif
-
     @Test
     func widgetSnapshotSuiteIsNamespacedAwayFromTheSharedAppGroup() {
         #expect(

@@ -2,6 +2,6 @@
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-# 提交闸门:三语种 .strings key 一致 + SwiftFormat lint(无需 xcodebuild)。
+# 提交闸门:三语种 .xcstrings key 一致 + SwiftFormat lint(无需 xcodebuild)。
 make -C "$REPO_ROOT" --no-print-directory localization-check LOCALIZATION_FLAGS=--quiet
 exec make -C "$REPO_ROOT" --no-print-directory format-check

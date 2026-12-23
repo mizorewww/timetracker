@@ -152,23 +152,7 @@ enum AppPreferenceValueSanitizer {
         _ value: String,
         for kind: LLMPromptKind
     ) throws -> String {
-        let instructions = try llmPromptInstructions(
-            value,
-            defaultInstructions: kind.defaultInstructions
-        )
-        if kind == .taskPlan {
-            let supersededDefaults = [
-                LLMTaskPlanPrompt.legacyDefaultInstructions,
-                LLMTaskPlanPrompt.previousTypedDefaultInstructions,
-            ]
-            if supersededDefaults.contains(instructions) {
-                return LLMTaskPlanPrompt.defaultInstructions
-            }
-        }
-        if instructions == kind.previousDefaultInstructions {
-            return kind.defaultInstructions
-        }
-        return instructions
+        try llmPromptInstructions(value, defaultInstructions: kind.defaultInstructions)
     }
 
     private static func boundedTrimmed(_ value: String, maximumLength: Int) -> String {

@@ -33,7 +33,7 @@ extension TimeTrackerStore {
         case .incomplete:
             .incomplete
         case let .available(snapshot):
-            snapshot.goalBaseline.clientMutationID ==
+            snapshot.goalMutationID ==
                 expectedGoalMutationID
                 ? .available(snapshot)
                 : .incomplete
@@ -94,17 +94,6 @@ extension TimeTrackerStore {
                 recurrenceRole: role
             )
         )
-    }
-
-    func taskQuantityEntries(for taskID: UUID) -> [TaskQuantityEntry] {
-        _ = taskReadModelRevision
-        return taskQuantityEntries.filter { $0.taskID == taskID }
-    }
-
-    func taskQuantityGoalBaseline(
-        for taskID: UUID
-    ) -> TaskQuantityGoalMutationBaseline? {
-        taskQuantityProgress(for: taskID)?.goalBaseline
     }
 
     private func hasVisibleQuantityClaim(taskID: UUID) -> Bool {

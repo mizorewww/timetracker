@@ -14,13 +14,8 @@ struct AddInboxItemIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let outcome = try StoreScopedInboxCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).add(command: InboxCaptureCommand(title: titleText))
-        if outcome.didMutate {
-            SystemActionPostCommitEffects().apply(
-                container: SystemActionContextProvider.container,
-                events: outcome.events
-            )
-        }
+        ).add(title: titleText)
+        SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
         return .result()
     }
 }
@@ -39,13 +34,7 @@ struct StartTimerIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).start(taskID: taskID, source: .shortcut)
-        let events = outcome.events
-        if events.isEmpty == false {
-            SystemActionPostCommitEffects().apply(
-                container: SystemActionContextProvider.container,
-                events: events
-            )
-        }
+        SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
         return .result()
     }
 }
@@ -68,13 +57,7 @@ struct StopTimerIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stop(segmentID: targetID)
-        let events = outcome.events
-        if outcome.subjectSegmentID == targetID, events.isEmpty == false {
-            SystemActionPostCommitEffects().apply(
-                container: SystemActionContextProvider.container,
-                events: events
-            )
-        }
+        SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
         return .result()
     }
 }
@@ -101,12 +84,7 @@ struct StopAllTimersIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stopAll()
-        if outcome.didMutate {
-            SystemActionPostCommitEffects().apply(
-                container: SystemActionContextProvider.container,
-                events: outcome.events
-            )
-        }
+        SystemActionEffects.apply(container: SystemActionContextProvider.container, events: outcome.events)
         return .result()
     }
 }

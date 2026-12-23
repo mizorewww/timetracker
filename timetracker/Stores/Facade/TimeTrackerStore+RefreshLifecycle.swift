@@ -19,7 +19,7 @@ extension TimeTrackerStore {
             refreshChangesSinceLastCatchUp()
         }
         materializeCurrentDailyTaskRecurrences()
-        reconcileActivePomodoro(now: Date())
+        reconcileActivePomodoro()
         enqueueCommittedMutationSystemProjections(
             events: [.fullSync]
         )

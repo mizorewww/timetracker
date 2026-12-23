@@ -35,11 +35,24 @@ enum SheetFactory {
                 onCancel: close
             ) { if picked.selectCategory($0) { close() } })
         case .settings:
-            hostedSheet(for: presentation, context: context, childRouter: AppPresentationRouter(
-                feedbackRouter: context.feedbackRouter
+            settingsSheet(context: context)
+        case let .llmConfiguration(draft):
+            sheet(LLMConfigurationViewController(context: context, draft: draft))
+        case let .llmPrompt(kind, instructions, reasoningEffort):
+            sheet(LLMPromptEditorViewController(
+                context: context,
+                kind: kind,
+                instructions: instructions,
+                reasoningEffort: reasoningEffort
             ))
+        case let .manualTime(draft):
+            sheet(ManualTimeViewController(context: context, draft: draft))
+        case let .segmentEditor(draft):
+            sheet(SegmentEditorViewController(context: context, draft: draft))
+        case let .quickStartEditor(selectedIDs):
+            sheet(QuickStartEditorViewController(context: context, selectedIDs: selectedIDs))
         default:
-            hostedSheet(for: presentation, context: context, childRouter: nil)
+            hostedSheet(for: presentation, context: context)
         }
     }
 
@@ -52,42 +65,45 @@ enum SheetFactory {
         return sheet
     }
 
-    /// `childRouter` is what the content presents its own sheets with; Settings
-    /// opens editors on top of itself.
+    private static func sheet(_ root: UIViewController) -> SheetNavigationController {
+        let sheet = SheetNavigationController(rootViewController: root)
+        sheet.modalPresentationStyle = .formSheet
+        return sheet
+    }
+
+    /// Settings opens editors on top of itself, so its pages get their own
+    /// router; the sheet owns the presenter that follows it.
+    private static func settingsSheet(context: SceneContext) -> SheetNavigationController {
+        let context = SceneContext(
+            store: context.store,
+            presentationRouter: AppPresentationRouter(feedbackRouter: context.feedbackRouter),
+            feedbackRouter: context.feedbackRouter
+        )
+        let sheet = sheet(SettingsViewController(context: context))
+        let presenter = ScenePresenter(context: context, host: sheet, showsFeedback: false)
+        presenter.start()
+        sheet.nestedPresenter = presenter
+        return sheet
+    }
+
     private static func hostedSheet(
         for presentation: AppPresentation,
-        context: SceneContext,
-        childRouter: AppPresentationRouter?
+        context: SceneContext
     ) -> any RoutedSheet {
         let content = HostedSheetContent(
             store: context.store,
             router: context.presentationRouter,
-            feedbackRouter: context.feedbackRouter,
             presentation: presentation
         )
-        let sheet = HostedSheetController(rootView: AnyView(content
-                .environment(childRouter ?? context.presentationRouter)
+        return HostedSheetController(rootView: AnyView(content
+                .environment(context.presentationRouter)
                 .environment(context.feedbackRouter)))
-        if let childRouter {
-            sheet.nestedPresenter = ScenePresenter(
-                context: SceneContext(
-                    store: context.store,
-                    presentationRouter: childRouter,
-                    feedbackRouter: context.feedbackRouter
-                ),
-                host: sheet,
-                showsFeedback: false
-            )
-            sheet.nestedPresenter?.start()
-        }
-        return sheet
     }
 }
 
 /// A sheet still written in SwiftUI.
 private final class HostedSheetController: UIHostingController<AnyView>, RoutedSheet {
     var onDismissed: (() -> Void)?
-    var nestedPresenter: ScenePresenter?
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
@@ -99,7 +115,6 @@ private final class HostedSheetController: UIHostingController<AnyView>, RoutedS
 private struct HostedSheetContent: View {
     let store: TimeTrackerStore
     let router: AppPresentationRouter
-    let feedbackRouter: AppSceneFeedbackRouter
     let presentation: AppPresentation
 
     var body: some View {
@@ -110,57 +125,6 @@ private struct HostedSheetContent: View {
                 initialDraft: draft,
                 returnDestination: returnDestination
             )
-        case let .manualTime(draft):
-            ManualTimeSheet(store: store, initialDraft: draft)
-        case let .segmentEditor(draft):
-            SegmentEditorSheet(store: store, initialDraft: draft)
-        case let .quickStartEditor(selectedIDs):
-            QuickStartEditorSheet(
-                store: store,
-                selectedIDs: selectedIDs,
-                onSave: { ids in
-                    feedbackRouter.perform { try store.setQuickStartTaskIDs(ids) } != nil
-                }
-            )
-        case .settings:
-            NavigationStack {
-                SettingsView(store: store)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(AppStrings.done) {
-                                router.dismiss(presentationID: presentation.id)
-                            }
-                        }
-                    }
-            }
-        case let .llmConfiguration(draft):
-            LLMConfigurationEditor(
-                endpoint: draft.endpoint,
-                apiKey: draft.apiKey,
-                selectedModel: draft.selectedModel,
-                availableModels: draft.availableModels,
-                reasoningEffort: draft.reasoningEffort
-            ) { configuration in
-                feedbackRouter.perform {
-                    try store.setLLMConfiguration(
-                        endpoint: configuration.endpoint,
-                        apiKey: configuration.apiKey,
-                        selectedModel: configuration.selectedModel,
-                        availableModelIDs: configuration.availableModels,
-                        reasoningEffort: configuration.reasoningEffort
-                    )
-                } != nil
-            }
-        case let .llmPrompt(kind, instructions, reasoningEffort):
-            LLMPromptInstructionsEditor(
-                kind: kind,
-                instructions: instructions,
-                reasoningEffort: reasoningEffort
-            ) { instructions in
-                feedbackRouter.perform {
-                    try store.setLLMPromptInstructions(instructions, for: kind)
-                } != nil
-            }
         case .aiTaskPlanGenerator:
             AITaskPlanGeneratorSheet(
                 store: store,
@@ -179,8 +143,9 @@ private struct HostedSheetContent: View {
                 }
             )
         case .taskCategoryEditor, .taskCategoryOrdering, .startTaskPicker, .singleTaskPicker,
-             .singleTaskCategoryPicker:
-            EmptyView()
+             .singleTaskCategoryPicker, .manualTime, .segmentEditor, .quickStartEditor, .settings,
+             .llmConfiguration, .llmPrompt:
+            EmptyView() // Built in UIKit above.
         }
     }
 }

@@ -1,44 +1,6 @@
 import Charts
 import SwiftUI
 
-enum DailyTimeSeriesChartMode {
-    case grossBars
-    case grossAndWallBars
-    case wallBarsAndGrossLine
-}
-
-nonisolated enum DailyTimeSeriesXAxisPolicy {
-    static func labelIndices(
-        pointCount: Int,
-        maximumLabelCount: Int
-    ) -> [Int] {
-        guard pointCount > 0, maximumLabelCount > 0 else { return [] }
-        let labelCount = min(pointCount, maximumLabelCount)
-        guard labelCount > 1 else { return [0] }
-
-        return (0 ..< labelCount).map { position in
-            position * (pointCount - 1) / (labelCount - 1)
-        }
-    }
-}
-
-nonisolated struct DailyTimeSeriesChartLayoutPolicy: Equatable {
-    static let roomyWidth: CGFloat = 520
-    let availableWidth: CGFloat
-
-    var isCompact: Bool {
-        availableWidth < Self.roomyWidth
-    }
-
-    var trailingAxisClearance: CGFloat {
-        isCompact ? 8 : 48
-    }
-
-    var maximumLabelCount: Int {
-        isCompact ? 5 : 8
-    }
-}
-
 struct DailyTimeSeriesChart: View {
     let points: [DailyAnalyticsPoint]
     let mode: DailyTimeSeriesChartMode

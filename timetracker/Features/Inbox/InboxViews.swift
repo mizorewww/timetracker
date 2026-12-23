@@ -120,7 +120,9 @@ struct InboxView: View {
 
     private func moveInboxItems(from sourceOffsets: IndexSet, to destination: Int) {
         feedbackRouter.perform {
-            try store.reorderInboxItems(sourceOffsets: sourceOffsets, destination: destination)
+            var itemIDs = openItems.map(\.id)
+            itemIDs.move(fromOffsets: sourceOffsets, toOffset: destination)
+            try store.reorderInboxItems(itemIDs)
         }
     }
 

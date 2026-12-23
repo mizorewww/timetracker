@@ -56,7 +56,7 @@ extension TimeTrackerStore {
         let request = InboxSuggestionRequest(
             itemID: item.id,
             requestedTitle: item.title,
-            requestedIdentity: item.suggestionIdentity,
+            requestedRevisionID: item.suggestionRevisionID,
             instructions: preferences.llmInboxSuggestionInstructions,
             configuration: preferences.llmRequestConfiguration,
             showsErrors: showsErrors
@@ -70,8 +70,7 @@ extension TimeTrackerStore {
             perform: {
                 try await service.suggest(
                     inboxTitle: request.requestedTitle,
-                    taskCandidates: candidates.tasks,
-                    categoryCandidates: candidates.categories,
+                    candidates: candidates,
                     instructions: request.instructions,
                     configuration: request.configuration
                 )
@@ -142,11 +141,8 @@ extension TimeTrackerStore {
     }
 
     private func shouldAutoSuggestInboxItem(_ item: InboxItem) -> Bool {
-        InboxSuggestionStateService.shouldAutoSuggest(
-            readModel: inboxItemReadModel(for: item),
-            suggestion: inboxSuggestionByItemID[item.id],
-            isInFlight: inboxSuggestionLifecycle.inFlightIDs.contains(item.id)
-        )
+        item.acceptsSuggestion && inboxSuggestion(for: item) == nil &&
+            inboxSuggestionLifecycle.inFlightIDs.contains(item.id) == false
     }
 
     func retryInboxSuggestion(_ item: InboxItem) {
@@ -155,13 +151,7 @@ extension TimeTrackerStore {
     }
 
     func matchesCurrentLLMConfiguration(_ configuration: LLMRequestConfiguration) -> Bool {
-        preferences.llmEndpoint.trimmingCharacters(in: .whitespacesAndNewlines) ==
-            configuration.endpoint.trimmingCharacters(in: .whitespacesAndNewlines) &&
-            preferences.llmAPIKey.trimmingCharacters(in: .whitespacesAndNewlines) ==
-            configuration.apiKey.trimmingCharacters(in: .whitespacesAndNewlines) &&
-            preferences.llmSelectedModel.trimmingCharacters(in: .whitespacesAndNewlines) ==
-            configuration.modelID.trimmingCharacters(in: .whitespacesAndNewlines) &&
-            preferences.llmReasoningEffort == configuration.reasoningEffort
+        preferences.llmRequestConfiguration == configuration
     }
 
     func matchesCurrentLLMPrompt(

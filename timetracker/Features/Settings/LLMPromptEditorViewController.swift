@@ -16,7 +16,7 @@ final class LLMPromptEditorViewController: EditorViewController {
     private var draft: String
     private var isPreviewing = false
     private var expanded: Set<Reference> = []
-    private var chevrons: [Reference: UIImageView] = [:]
+    private var chevrons: [Reference: DisclosureChevronView] = [:]
 
     init(
         context: SceneContext,
@@ -115,20 +115,16 @@ final class LLMPromptEditorViewController: EditorViewController {
     }
 
     private var modeRow: ListRow {
-        let identifier = "\(kind.settingsAccessibilityID).mode"
-        let isPreviewing = isPreviewing
-        return ListRow(id: "mode", content: isPreviewing, configuration: { [weak self] _ in
-            ViewConfiguration(minimumHeight: Theme.minimumTarget, make: {
-                UISegmentedControl(items: [AppStrings.edit, AppStrings.localized("task.notes.preview")])
-            }, update: { control in
-                control.accessibilityIdentifier = identifier
-                control.selectedSegmentIndex = isPreviewing ? 1 : 0
-                control.onlyAction(for: .valueChanged) { [weak control] in
-                    self?.isPreviewing = control?.selectedSegmentIndex == 1
-                    self?.reload()
-                }
-            })
-        })
+        .segments(
+            id: "mode",
+            title: AppStrings.localized(kind.settingsTitleKey),
+            options: [(false, AppStrings.edit), (true, AppStrings.localized("task.notes.preview"))],
+            selection: isPreviewing,
+            identifier: "\(kind.settingsAccessibilityID).mode"
+        ) { [weak self] isPreviewing in
+            self?.isPreviewing = isPreviewing
+            self?.reload()
+        }
     }
 
     /// A row that shows or hides the read-only `content` below it.
@@ -149,24 +145,16 @@ final class LLMPromptEditorViewController: EditorViewController {
     }
 
     /// Kept across updates, so that it turns instead of being replaced.
-    private func chevron(for reference: Reference) -> UIImageView {
+    private func chevron(for reference: Reference) -> DisclosureChevronView {
         if let chevron = chevrons[reference] { return chevron }
-        let chevron = UIImageView(image: UIImage(
-            systemName: "chevron.forward",
-            withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
-        ))
-        chevron.tintColor = .tertiaryLabel
+        let chevron = DisclosureChevronView()
         chevrons[reference] = chevron
         return chevron
     }
 
     private func toggle(_ reference: Reference) {
         expanded.formSymmetricDifference([reference])
-        let chevron = chevron(for: reference)
-        let quarterTurn: CGFloat = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? -.pi / 2 : .pi / 2
-        Motion.animate(chevron) { [self] in
-            chevron.transform = expanded.contains(reference) ? CGAffineTransform(rotationAngle: quarterTurn) : .identity
-        }
+        chevron(for: reference).setExpanded(expanded.contains(reference), animated: true)
         reload()
     }
 

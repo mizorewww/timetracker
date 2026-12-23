@@ -139,30 +139,21 @@ final class GeneralSettingsViewController: SettingsPageViewController {
     // MARK: - Countdown events
 
     private var countdownSections: [ListSection] {
-        let title = AppStrings.localized("settings.countdown")
-        let events = store.countdownEvents
-        let introduction = ListSection(
+        let add = ListSection(
             id: "countdown",
-            header: title,
+            header: AppStrings.localized("settings.countdown"),
             footer: AppStrings.localized("settings.countdown.footer"),
-            rows: events.isEmpty
-                ? [.text(
-                    id: "countdown.empty",
-                    title: AppStrings.localized("settings.countdown.empty"),
-                    titleColor: .secondaryLabel
-                )]
-                : []
+            rows: [
+                .button(
+                    id: "countdown.add",
+                    title: AppStrings.localized("settings.countdown.add"),
+                    symbol: "calendar.badge.plus"
+                ) { [weak self] in
+                    self?.addEvent()
+                },
+            ]
         )
-        let add = ListSection(id: "countdown.add", rows: [
-            .button(
-                id: "countdown.add",
-                title: AppStrings.localized("settings.countdown.add"),
-                symbol: "calendar.badge.plus"
-            ) { [weak self] in
-                self?.addEvent()
-            },
-        ])
-        return [introduction] + events.map(section(for:)) + [add]
+        return [add] + store.countdownEvents.map(section(for:))
     }
 
     private func section(for event: CountdownEvent) -> ListSection {
@@ -185,7 +176,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                 },
                 onEndEditing: { [weak self] in self?.commitTitle(of: event) }
             )
-            .icon("textformat", .systemBlue),
+            .icon("pencil", .systemBlue),
         ]
         if let error = draft.error {
             rows.append(.message(
@@ -221,8 +212,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         let known = Set(store.countdownEvents.map(\.id))
         perform(AppStrings.localized("settings.countdown")) { try store.addCountdownEvent() }
         guard let added = store.countdownEvents.first(where: { known.contains($0.id) == false }) else { return }
-        updatePropertiesIfNeeded()
-        scrollToRow("\(added.id.uuidString).date")
+        beginEditing(row: "\(added.id.uuidString).title")
     }
 
     override func saveDrafts() {

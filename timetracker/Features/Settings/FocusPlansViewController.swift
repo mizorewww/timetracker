@@ -44,7 +44,7 @@ final class FocusPlansViewController: SettingsPageViewController {
                     self?.update(plan.id) { $0.name = name }
                 }
             )
-            .icon("textformat", .systemBlue),
+            .icon("pencil", .systemBlue),
             .text(
                 id: "\(id).symbol",
                 title: AppStrings.localized("editor.task.symbolColor"),
@@ -100,8 +100,7 @@ final class FocusPlansViewController: SettingsPageViewController {
     private func addPlan() {
         let plan = PomodoroPlan.newPlan
         updatePlans { $0.append(plan) }
-        updatePropertiesIfNeeded()
-        scrollToRow("\(plan.id.uuidString).focusMinutes")
+        beginEditing(row: "\(plan.id.uuidString).name")
     }
 
     private func chooseSymbol(for plan: PomodoroPlan) {

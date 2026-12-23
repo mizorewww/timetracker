@@ -14549,13 +14549,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "番茄计划与间隔"
+            "value": "番茄钟计划与间隔"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "番茄計畫與間隔"
+            "value": "番茄鐘計畫與間隔"
           }
         }
       }
@@ -14882,29 +14882,6 @@
         }
       }
     },
-    "settings.countdown.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No countdown events yet. Add an event to see it on Today."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有倒计时事件。添加事件后会显示在“今日”中。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "還沒有倒數事件。加入事件後會顯示在「今日」中。"
-          }
-        }
-      }
-    },
     "settings.countdown.error.unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -14963,13 +14940,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "倒计时事件可以为空，也可以添加任意多个日期。"
+            "value": "倒计时事件是可选的。可以添加任何想在“今日”中看到的日期。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "倒數事件可以為空，也可以加入任意多個日期。"
+            "value": "倒數事件是選用的。可以加入任何想在「今日」中看到的日期。"
           }
         }
       }
@@ -15101,13 +15078,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间追踪器跟随系统外观。多个任务同时计时时，实际时间只计算一次，累计时间会把每个任务分别相加。"
+            "value": "时间追踪跟随系统外观。多个任务同时计时时，实际时间只计算一次，累计时间会把每个任务分别相加。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間追蹤器會跟隨系統外觀。多個任務同時計時時，實際時間只計算一次，累計時間會把每個任務分別相加。"
+            "value": "時間追蹤會跟隨系統外觀。多個任務同時計時時，實際時間只計算一次，累計時間會把每個任務分別相加。"
           }
         }
       }
@@ -15239,13 +15216,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "API Key"
+            "value": "API 密钥"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "API Key"
+            "value": "API 金鑰"
           }
         }
       }
@@ -15331,13 +15308,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存前请先测试 endpoint。点击“保存”前，所有更改都只保留在本地草稿中。"
+            "value": "保存前请先测试端点。点击“保存”前，所有更改都只保留在本地草稿中。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "儲存前請先測試 endpoint。點選「儲存」前，所有變更都只保留在本機草稿中。"
+            "value": "儲存前請先測試端點。點選「儲存」前，所有變更都只保留在本機草稿中。"
           }
         }
       }
@@ -15377,13 +15354,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入有效的 HTTPS endpoint。仅本机回环地址允许使用 HTTP。"
+            "value": "请输入有效的 HTTPS 端点。仅本机回环地址允许使用 HTTP。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請輸入有效的 HTTPS endpoint。僅本機迴環位址允許使用 HTTP。"
+            "value": "請輸入有效的 HTTPS 端點。僅本機迴環位址允許使用 HTTP。"
           }
         }
       }
@@ -15446,13 +15423,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先填写 endpoint。"
+            "value": "请先填写端点。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請先填寫 endpoint。"
+            "value": "請先填寫端點。"
           }
         }
       }
@@ -15538,13 +15515,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每台设备默认关闭自动建议。开启后，收件箱文本、清单文本及相关任务名称和路径会发送到你配置的 OpenAI 兼容 endpoint。拉取模型始终需要手动操作；API Key 只保存在本机钥匙串。"
+            "value": "每台设备默认关闭自动建议。开启后，收件箱文本、清单文本及相关任务名称和路径会发送到你配置的 OpenAI 兼容端点。拉取模型始终需要手动操作；API 密钥只保存在本机钥匙串。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每部裝置預設關閉自動建議。開啟後，收件匣文字、清單文字及相關任務名稱和路徑會傳送到你設定的 OpenAI 相容 endpoint。擷取模型一律需要手動操作；API Key 只保存在本機鑰匙圈。"
+            "value": "每部裝置預設關閉自動建議。開啟後，收件匣文字、清單文字及相關任務名稱和路徑會傳送到你設定的 OpenAI 相容端點。擷取模型一律需要手動操作；API 金鑰只保存在本機鑰匙圈。"
           }
         }
       }
@@ -15584,13 +15561,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发送到 endpoint 的是完整且精确的模型 ID。"
+            "value": "发送到端点的是完整且精确的模型 ID。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "傳送到 endpoint 的是完整且精確的模型 ID。"
+            "value": "傳送到端點的是完整且精確的模型 ID。"
           }
         }
       }
@@ -15837,13 +15814,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这些指令会随应用数据同步，并在对应 AI 功能运行时发送到你配置的 endpoint。请勿填写密码或 API Key。清空编辑器并保存后会恢复该功能的默认指令；固定响应格式与验证规则始终有效。"
+            "value": "这些指令会随应用数据同步，并在对应 AI 功能运行时发送到你配置的端点。请勿填写密码或 API 密钥。清空编辑器并保存后会恢复该功能的默认指令；固定响应格式与验证规则始终有效。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這些指令會隨 App 資料同步，並在對應 AI 功能執行時傳送到你設定的 endpoint。請勿填寫密碼或 API Key。清空編輯器並儲存後會恢復該功能的預設指令；固定回應格式與驗證規則始終有效。"
+            "value": "這些指令會隨 App 資料同步，並在對應 AI 功能執行時傳送到你設定的端點。請勿填寫密碼或 API 金鑰。清空編輯器並儲存後會恢復該功能的預設指令；固定回應格式與驗證規則始終有效。"
           }
         }
       }
@@ -16297,13 +16274,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "测试连接后，才能加载此 endpoint 提供的模型。"
+            "value": "测试连接后，才能加载此端点提供的模型。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "測試連線後，才能載入此 endpoint 提供的模型。"
+            "value": "測試連線後，才能載入此端點提供的模型。"
           }
         }
       }

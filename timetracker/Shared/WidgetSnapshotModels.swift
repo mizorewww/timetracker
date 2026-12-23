@@ -13,16 +13,6 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     var activeTimers: [WidgetTimerSnapshot]
     var recentTasks: [WidgetRecentTaskSnapshot] = []
 
-    static var empty: WidgetSnapshot {
-        WidgetSnapshot(
-            generatedAt: Date(),
-            todayGrossSeconds: 0,
-            todayWallSeconds: 0,
-            activeTimers: [],
-            recentTasks: []
-        )
-    }
-
     nonisolated func freshness(
         at now: Date,
         staleAfter threshold: TimeInterval = WidgetSnapshot.staleAfter

@@ -76,10 +76,6 @@ nonisolated struct SharedWidgetSnapshotStore {
         self.defaults = defaults
     }
 
-    var isAvailable: Bool {
-        defaults != nil
-    }
-
     func save(_ snapshot: WidgetSnapshot) throws {
         guard let defaults else {
             throw WidgetSnapshotStoreError.sharedContainerUnavailable
@@ -96,9 +92,5 @@ nonisolated struct SharedWidgetSnapshotStore {
             return .corrupted
         }
         return .snapshot(snapshot, freshness: snapshot.freshness(at: now))
-    }
-
-    func clear() {
-        defaults?.removeObject(forKey: Self.snapshotKey)
     }
 }

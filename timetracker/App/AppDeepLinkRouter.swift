@@ -180,8 +180,4 @@ final class PendingDeepLink {
             self.url = url
         }
     }
-
-    func clear() {
-        url = nil
-    }
 }

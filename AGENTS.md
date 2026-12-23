@@ -1,21 +1,24 @@
 # Agent instructions
 
-构建与命令见 [README.md](README.md)，结构与不变量见 [Docs/Architecture.md](Docs/Architecture.md)，必须遵守的长期决策见 [Docs/AgentDecisions.md](Docs/AgentDecisions.md)。`Docs/userfeedback.md` 是用户反馈任务来源：只有用户添加条目，agent 只勾选自己完成的条目。
-
-UI/SwiftUI 工作可参考 `.agents/skills/apple-hig/SKILL.md` 与 `.agents/skills/swiftui-expert-skill/SKILL.md`；测试设计可用 `axiom-testing` skill（来自 `.pi/settings.json` 声明的 Axiom pi 包，其 `npmCommand` 的 `--legacy-peer-deps` 在重装时必须保留）。
+构建与命令见 [README.md](README.md)。结构和细节以代码与测试为准，不另写设计文档。
 
 ## Hard guardrails
 
 - **Must** keep `CODE_SIGN_STYLE=Automatic` and team `LT98S43NKA`; never disable signing (`CODE_SIGNING_ALLOWED=NO`, empty team, ad-hoc) to make a build or check pass. The APS entitlement key is `aps-environment`.
-- **Must** treat user data as safety-critical: durable writes go through the store-scoped command boundary; schema changes follow the rules in Architecture plus an old-store compatibility test. Never delete or mutate user data outside an explicit, user-approved command path.
-- **Must** add every new `.xcstrings` localization key to `en`, `zh-Hans`, and `zh-Hant` in the same change (`make localization-check`, also the pre-commit hook).
-- **Must not** write source-string scan tests (reading Swift/project source to assert symbols, strings, or file layout).
-- **Must** release resources you started (tested app, runners, simulators you created, temporary result bundles) and never stop another agent's.
+- **Must** treat user data as safety-critical. Views never write SwiftData; durable writes go through the store-scoped command boundary. Never delete or mutate user data outside an explicit, user-approved command path, and never delete an on-disk store.
+- **Must** ship schema changes as a new `VersionedSchema` plus migration stage, with an old-store compatibility test. Published versions keep their shape.
+- **Must** pick the LWW winner before filtering tombstones, and only hide (never delete) rows whose parents have not synced yet.
+- **Must** keep API keys in the device-only Keychain: not in SwiftData, defaults, exports or logs.
+- **Must** add every new `.xcstrings` key to `en`, `zh-Hans` and `zh-Hant` in the same change (`make localization-check`, also the pre-commit hook).
+- **Must not** write source-string scan tests.
+- **Must** release resources you started (apps, runners, simulators, temporary result bundles) and never stop another agent's.
 
 ## Workflow
 
-- Get explicit, bounded scope before starting; one feature or refactor at a time.
-- Write behavior tests at the command/store boundary for durable writes; avoid tests that pin implementation details, prompt prose, copy, or layout constants. Async tests wait on conditions, never fixed sleeps; never call a live model in the default suite.
-- Default gate: `make test` green. UI changes add a focused XCUITest run with a normal-text-size screenshot. Widget/Watch/Live Activity/CloudKit/App Group need real-device checks (`make build-install-all`), which do not block a commit.
-- Run `make format` before committing; commit small, verified steps.
-- This is a self-use app: prefer simple code, native controls, and Apple HIG; don't add abstractions, limits, or tests for hypothetical cases.
+- Main-app UI is UIKit. SwiftUI is only for widgets, Live Activities and the Watch app.
+- FlowDown is a design reference only: it is AGPL-3.0, so never copy its source.
+- UI work can use `.agents/skills/apple-hig/SKILL.md`; test design can use the `axiom-testing` skill (Axiom pi package in `.pi/settings.json`; keep its `--legacy-peer-deps`).
+- Get explicit, bounded scope before starting.
+- Test behavior at the command/store boundary; don't pin implementation details, copy or layout constants. Async tests wait on conditions, never fixed sleeps; never call a live model in the default suite.
+- Default gate: `make test` green. UI changes add a focused XCUITest run with a normal-text-size screenshot. Widget/Watch/Live Activity/CloudKit/App Group need real-device checks (`make build-install-all`), which do not block a commit. Run `make format` before committing; commit small, verified steps.
+- This is a self-use app: prefer simple code, native controls and Apple HIG; don't add abstractions, limits or tests for hypothetical cases.

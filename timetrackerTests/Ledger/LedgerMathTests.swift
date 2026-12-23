@@ -4,7 +4,7 @@ import Testing
 @testable import timetracker
 
 /// Hand-computed answers for the numbers users read: gross is the sum of
-/// segments, wall is their union, overlap is gross − wall (AD-001).
+/// segments, wall is their union, overlap is gross − wall.
 @MainActor
 struct LedgerMathTests {
     private let base = Date(timeIntervalSinceReferenceDate: 800_000_000)

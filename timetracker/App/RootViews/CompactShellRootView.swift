@@ -3,7 +3,7 @@ import SwiftUI
 #if os(macOS)
 /// Tab bar over a single navigation stack, for a Mac window dragged below
 /// `RootLayoutPolicy.regularShellMinimumWidth`. iOS draws the same tabs with
-/// UIKit (`TabShellController`, AD-144).
+/// UIKit (`TabShellController`).
 struct CompactShellRootView: View {
     let store: TimeTrackerStore
     let openSettings: () -> Void

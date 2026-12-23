@@ -38,7 +38,7 @@ nonisolated struct TrackableTaskCatalog {
         trackableTasks = tasks.filter { trackableTaskIDs.contains($0.id) }
     }
 
-    /// AD-036: segments whose task row and owning session have arrived, in
+    /// Segments whose task row and owning session have arrived, in
     /// ledger order. A staged CloudKit import can deliver a segment first.
     func readableSegments(
         _ segments: [TimeSegment],

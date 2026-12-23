@@ -1,9 +1,9 @@
 #if os(macOS)
 import SwiftUI
 
-/// The Mac app shell, chosen from measured width (AD-139): a window dragged
+/// The Mac app shell, chosen from measured width: a window dragged
 /// narrow gets the compact shell. iOS draws its shells in UIKit
-/// (`ShellController`, AD-144).
+/// (`ShellController`).
 struct AppRootView: View {
     let store: TimeTrackerStore
     @Environment(AppPresentationRouter.self) private var presentationRouter

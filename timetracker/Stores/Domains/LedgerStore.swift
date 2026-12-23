@@ -1,6 +1,6 @@
 import Foundation
 
-/// Segment and session identities whose relationship visibility (AD-036) may
+/// Segment and session identities whose relationship visibility may
 /// have changed since the facade last derived it.
 struct LedgerRelationshipChanges {
     var requiresFullRebuild = true

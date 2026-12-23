@@ -2,7 +2,7 @@
 import XCTest
 
 /// The app's own cost of launching, showing each compact-shell tab and
-/// scrolling it, for comparing changes made for performance (AD-144). Run in
+/// scrolling it, for comparing changes made for performance. Run in
 /// Release (`UI_TEST_CONFIGURATION=Release`). Wall-clock time is not
 /// measured: XCUITest's waits for an idle app dominate it.
 final class PagePerformanceUITests: XCTestCase {

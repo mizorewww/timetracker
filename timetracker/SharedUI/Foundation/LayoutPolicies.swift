@@ -16,7 +16,7 @@ nonisolated enum RootLayoutPolicy {
         case regular
     }
 
-    /// The one narrow/wide breakpoint in the app (AD-139). Below it the split
+    /// The one narrow/wide breakpoint in the app. Below it the split
     /// view cannot keep both columns usable, so the compact shell takes over.
     static let regularShellMinimumWidth: CGFloat = 720
 

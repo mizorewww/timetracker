@@ -5,7 +5,7 @@ import SwiftData
 
 /// Device-local CloudKit configuration and the persistence mode the current
 /// launch actually opened. CloudKit mirroring syncs and merges records; reads
-/// resolve duplicates with the deterministic LWW order (AD-014).
+/// resolve duplicates with the deterministic LWW order.
 enum AppCloudSync {
     static let logger = Logger(
         subsystem: AppIdentity.loggingSubsystem,

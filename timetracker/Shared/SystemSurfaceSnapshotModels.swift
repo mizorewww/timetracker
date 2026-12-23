@@ -1,8 +1,7 @@
 import Foundation
 
-/// The single bound table for every Widget and Watch snapshot payload
-/// (AD-004). Projection truncates each field to its cap once; decoding only
-/// checks the encoded size, because every field is bounded by construction.
+/// The single bound table for every Widget and Watch snapshot payload.
+/// Projection truncates each field to its cap once; decoding only checks the encoded size, because every field is bounded by construction.
 nonisolated enum SystemSurfaceLimits {
     static let maximumEncodedBytes = 256 * 1024
     /// Projection budget for all strings of one snapshot. Keeps the encoded

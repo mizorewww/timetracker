@@ -2,7 +2,7 @@
 import SwiftUI
 import UIKit
 
-/// The iOS/iPadOS app shell, in UIKit (AD-144). Pages are hosted SwiftUI
+/// The iOS/iPadOS app shell, in UIKit. Pages are hosted SwiftUI
 /// views given the scene objects they would have inherited.
 struct UIKitShellView: UIViewControllerRepresentable {
     let store: TimeTrackerStore
@@ -34,7 +34,7 @@ struct ShellScene {
     }
 }
 
-/// Shows the tab shell or the split shell for the current width (AD-139).
+/// Shows the tab shell or the split shell for the current width.
 final class ShellController: UIViewController {
     private let scene: ShellScene
     private var shell: RootLayoutPolicy.Shell?

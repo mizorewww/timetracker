@@ -78,7 +78,7 @@ nonisolated extension Sequence where Element: PersistentUUIDModel {
 }
 
 nonisolated extension PersistentUUIDModel {
-    /// Deterministic LWW order (AD-014): newer `updatedAt`, tombstone on a
+    /// Deterministic LWW order: newer `updatedAt`, tombstone on a
     /// tie, newer `createdAt`, then device and mutation identity.
     func isPreferred(over other: Self) -> Bool {
         if updatedAt != other.updatedAt {

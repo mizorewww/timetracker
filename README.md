@@ -40,10 +40,3 @@ make clean               # 删除 build/ 下的导出、归档与安装产物
 ```
 
 命令行变量与 shell 环境变量等价(`CONFIGURATION=Release make export-artifacts` 等于 `make CONFIGURATION=Release export-artifacts`);内联构建/测试目标用 `make DEVELOPMENT_TEAM=<team> build-ios`。`make build-info` 由 Xcode 构建阶段自动调用,不是手动门禁。
-
-## 文档
-
-- [AGENTS.md](AGENTS.md) — agent 规则与门禁
-- [Architecture](Docs/Architecture.md) — 结构、领域不变量、schema 规则
-- [AgentDecisions](Docs/AgentDecisions.md) — 必须遵守的长期决策
-- [userfeedback](Docs/userfeedback.md) — 用户反馈清单

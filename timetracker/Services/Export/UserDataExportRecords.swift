@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated protocol UserDataRecord: Sendable {
+nonisolated protocol UserDataRecord: Encodable, Sendable {
     var id: UUID { get }
 }
 
@@ -10,7 +10,7 @@ nonisolated extension Array where Element: UserDataRecord {
     }
 }
 
-nonisolated struct TaskRecord: Codable, Equatable, UserDataRecord {
+nonisolated struct TaskRecord: UserDataRecord {
     let id: UUID
     let title: String
     let parentID: UUID?
@@ -46,7 +46,7 @@ nonisolated struct TaskRecord: Codable, Equatable, UserDataRecord {
     }
 }
 
-nonisolated struct TaskCategoryRecord: Codable, Equatable, UserDataRecord {
+nonisolated struct TaskCategoryRecord: UserDataRecord {
     let id: UUID
     let title: String
     let colorHex: String?
@@ -70,11 +70,7 @@ nonisolated struct TaskCategoryRecord: Codable, Equatable, UserDataRecord {
     }
 }
 
-nonisolated struct TaskCategoryAssignmentRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct TaskCategoryAssignmentRecord: UserDataRecord {
     let id: UUID
     let taskID: UUID
     let categoryID: UUID

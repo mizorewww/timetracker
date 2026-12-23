@@ -1,10 +1,6 @@
 import Foundation
 
-nonisolated struct TaskRecurrenceRuleRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct TaskRecurrenceRuleRecord: UserDataRecord {
     let id: UUID
     let templateTaskID: UUID
     let cadenceRaw: String
@@ -28,11 +24,7 @@ nonisolated struct TaskRecurrenceRuleRecord:
     }
 }
 
-nonisolated struct TaskRecurrenceOccurrenceRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct TaskRecurrenceOccurrenceRecord: UserDataRecord {
     let id: UUID
     let ruleID: UUID
     let templateTaskID: UUID
@@ -56,11 +48,7 @@ nonisolated struct TaskRecurrenceOccurrenceRecord:
     }
 }
 
-nonisolated struct TaskQuantityGoalRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct TaskQuantityGoalRecord: UserDataRecord {
     let id: UUID
     let taskID: UUID
     let targetAmount: Int
@@ -80,11 +68,7 @@ nonisolated struct TaskQuantityGoalRecord:
     }
 }
 
-nonisolated struct TaskQuantityEntryRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct TaskQuantityEntryRecord: UserDataRecord {
     let id: UUID
     let taskID: UUID
     let quantityGoalID: UUID

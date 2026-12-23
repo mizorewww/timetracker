@@ -1,10 +1,6 @@
 import Foundation
 
-nonisolated struct CountdownEventRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct CountdownEventRecord: UserDataRecord {
     let id: UUID
     let title: String
     let date: Date
@@ -22,11 +18,7 @@ nonisolated struct CountdownEventRecord:
     }
 }
 
-nonisolated struct SyncedPreferenceRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct SyncedPreferenceRecord: UserDataRecord {
     let id: UUID
     let key: String
     let valueJSON: String

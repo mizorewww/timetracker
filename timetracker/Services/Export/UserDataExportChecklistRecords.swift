@@ -1,10 +1,6 @@
 import Foundation
 
-nonisolated struct ChecklistItemRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct ChecklistItemRecord: UserDataRecord {
     let id: UUID
     let taskID: UUID
     let title: String
@@ -28,11 +24,7 @@ nonisolated struct ChecklistItemRecord:
     }
 }
 
-nonisolated struct ChecklistItemVisualRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct ChecklistItemVisualRecord: UserDataRecord {
     let id: UUID
     let checklistItemID: UUID
     let iconName: String

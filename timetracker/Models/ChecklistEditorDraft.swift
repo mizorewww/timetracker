@@ -1,11 +1,6 @@
 import Foundation
 
-nonisolated struct ChecklistEditorDraft:
-    Codable,
-    Identifiable,
-    Equatable,
-    Sendable
-{
+nonisolated struct ChecklistEditorDraft: Identifiable, Equatable, Sendable {
     let id: UUID
     var existingID: UUID?
     var title: String

@@ -3,7 +3,7 @@ import SwiftData
 
 /// Every synced business table, LWW-deduplicated and sorted by ID. Used only
 /// for the user-initiated JSON export, which is not a restorable backup.
-nonisolated struct UserDataSnapshot: Encodable, Equatable, Sendable {
+nonisolated struct UserDataSnapshot: Encodable, Sendable {
     var tasks: [TaskRecord]
     var taskCategories: [TaskCategoryRecord]
     var taskCategoryAssignments: [TaskCategoryAssignmentRecord]

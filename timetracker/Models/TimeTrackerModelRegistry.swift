@@ -35,8 +35,4 @@ enum TimeTrackerModelRegistry {
     static var currentModels: [any PersistentModel.Type] {
         TimeTrackerSchemaV1.models
     }
-
-    static var cloudSyncedUserModelNames: Set<String> {
-        Set(currentModels.map { String(describing: $0) })
-    }
 }

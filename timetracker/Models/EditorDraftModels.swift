@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct TaskEditorDraftBaseline: Codable, Equatable, Sendable {
+nonisolated struct TaskEditorDraftBaseline: Equatable, Sendable {
     let taskMutationID: UUID
     let checklistItemMutationIDs: [UUID: UUID]
     let checklistVisualMutationIDs: [UUID: UUID]
@@ -28,7 +28,7 @@ nonisolated struct TaskEditorDraftBaseline: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated struct TaskEditorDraft: Codable, Identifiable, Equatable, Sendable {
+nonisolated struct TaskEditorDraft: Identifiable, Equatable, Sendable {
     let id: UUID
     var baseline: TaskEditorDraftBaseline?
     var taskID: UUID?
@@ -45,26 +45,6 @@ nonisolated struct TaskEditorDraft: Codable, Identifiable, Equatable, Sendable {
     var quantityGoal: TaskQuantityGoalDraft?
     var confirmsQuantityProgressReset = false
     var dailyRecurrence: TaskDailyRecurrenceDraft?
-
-    /// A destructive confirmation is one-shot authority. Recovery payloads
-    /// preserve the draft content but deliberately never persist this flag.
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case baseline
-        case taskID
-        case title
-        case parentID
-        case categoryID
-        case colorHex
-        case iconName
-        case notes
-        case estimatedMinutes
-        case hasDueDate
-        case dueAt
-        case checklistItems
-        case quantityGoal
-        case dailyRecurrence
-    }
 
     init(parentID: UUID?, categoryID: UUID? = nil) {
         id = UUID()

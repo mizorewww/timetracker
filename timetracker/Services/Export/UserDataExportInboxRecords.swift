@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct InboxItemRecord: Encodable, Equatable, UserDataRecord {
+nonisolated struct InboxItemRecord: UserDataRecord {
     let id: UUID
     let suggestionRevisionID: UUID
     let dismissedSuggestionRevisionID: UUID?
@@ -28,7 +28,7 @@ nonisolated struct InboxItemRecord: Encodable, Equatable, UserDataRecord {
     }
 }
 
-nonisolated struct InboxSuggestionRecord: Encodable, Equatable, UserDataRecord {
+nonisolated struct InboxSuggestionRecord: UserDataRecord {
     let id: UUID
     let inboxItemID: UUID
     let inboxItemRevisionID: UUID

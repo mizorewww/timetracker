@@ -10,15 +10,9 @@ nonisolated enum AppIdentity {
 
 /// Describes whether the current process is the shipping app or a test host.
 ///
-/// The macOS target is deliberately unsandboxed, so an `xctest` host process and
-/// the installed `/Applications/timetracker.app` share one preference domain,
-/// one Application Support directory, and one App Group container. A test that
-/// arms a CloudKit recovery flag and then crashes before its `defer` cleanup
-/// leaves that flag set for the next *real* launch, which then performs a
-/// destructive download reset or force upload against the user's iCloud data.
-///
-/// Everything that would otherwise write into those shared locations routes
-/// through this type so a test host gets its own namespace instead.
+/// On the Mac a test host and the installed app share one preference domain,
+/// one Application Support directory and one App Group container. Everything
+/// that writes there goes through this type, so a test gets its own namespace.
 nonisolated enum AppRuntimeEnvironment {
     /// Launch argument passed by every XCUITest target.
     static let uiTestingArgument = "--uitesting"
@@ -56,8 +50,7 @@ nonisolated enum AppRuntimeEnvironment {
 /// The single entry point for app-level `UserDefaults` access.
 ///
 /// Production returns `.standard`. A test host returns a private suite that is
-/// wiped when it is first resolved, so no test can arm a recovery flag, a demo
-/// data override, or a persistence-mode marker in the installed app's domain.
+/// wiped when it is first resolved, so a test cannot change the installed app.
 nonisolated enum AppDefaults {
     /// Suite backing every test-host read and write.
     static let testSuiteName = "me.mezorewww.timetracker.testhost"

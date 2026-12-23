@@ -1,10 +1,6 @@
 import Foundation
 
-nonisolated struct TimeSessionRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct TimeSessionRecord: UserDataRecord {
     let id: UUID
     let taskID: UUID
     let titleSnapshot: String?
@@ -30,11 +26,7 @@ nonisolated struct TimeSessionRecord:
     }
 }
 
-nonisolated struct TimeSegmentRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct TimeSegmentRecord: UserDataRecord {
     let id: UUID
     let sessionID: UUID
     let taskID: UUID
@@ -58,11 +50,7 @@ nonisolated struct TimeSegmentRecord:
     }
 }
 
-nonisolated struct PomodoroRunRecord:
-    Codable,
-    Equatable,
-    UserDataRecord
-{
+nonisolated struct PomodoroRunRecord: UserDataRecord {
     let id: UUID
     let taskID: UUID
     let sessionID: UUID?

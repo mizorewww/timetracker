@@ -60,7 +60,7 @@ struct UserDataExportTests {
         )
         let data = try #require(root["data"] as? [String: Any])
 
-        #expect(Set(sectionByModel.keys) == TimeTrackerModelRegistry.cloudSyncedUserModelNames)
+        #expect(Set(sectionByModel.keys) == Set(TimeTrackerModelRegistry.currentModels.map { String(describing: $0) }))
         #expect(Set(data.keys) == Set(sectionByModel.values))
     }
 }

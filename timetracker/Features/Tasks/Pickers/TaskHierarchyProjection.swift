@@ -61,7 +61,6 @@ struct TaskHierarchyProjection: Equatable {
     let sections: [Section]
     let runningItems: [Item]
     let isSearching: Bool
-    let hasVisibleTasks: Bool
 
     init(
         store: TimeTrackerStore,
@@ -78,7 +77,6 @@ struct TaskHierarchyProjection: Equatable {
             result.formUnion(store.ancestorTaskIDs(for: taskID))
         }
         isSearching = query.isEmpty == false
-        hasVisibleTasks = store.visibleTaskCount > 0
         runningItems = Self.runningItems(
             store: store,
             matching: query,

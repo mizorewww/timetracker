@@ -260,13 +260,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         } else {
             cell.accessibilityTraits.insert(.button)
         }
-        let swipes = (row.leadingSwipe + row.trailingSwipe).filter(\.isEnabled)
-        cell.accessibilityCustomActions = swipes.map { action in
-            UIAccessibilityCustomAction(name: action.title) { _ in
-                action.handler()
-                return true
-            }
-        } + reorderingActions(rowID: rowID)
+        // The list adds the swipe actions.
+        cell.accessibilityCustomActions = reorderingActions(rowID: rowID)
         cell.configurationUpdateHandler = { [weak self] cell, state in
             guard let cell = cell as? RowCell, let row = self?.rows[rowID] else { return }
             let update = {

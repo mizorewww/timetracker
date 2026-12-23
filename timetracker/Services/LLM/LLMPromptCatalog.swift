@@ -245,6 +245,7 @@ extension LLMPromptKind {
             - `schemaVersion`
             - `instructions`
             - `request`
+            - `currentDateTime`, `weekday`, `timeZoneIdentifier`: your clock
             - `workspace`: every visible Category, Task, and Checklist item
             \(symbolSummary)
 

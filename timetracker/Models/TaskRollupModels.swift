@@ -105,6 +105,17 @@ struct TaskRollup: Identifiable, Equatable {
         }
     }
 
+    var historicalPaceDisplayText: String? {
+        guard let historicalDailyAverageSeconds, historicalDailyAverageSeconds > 0, historicalActiveDayCount > 0 else {
+            return nil
+        }
+        return String(
+            format: AppStrings.localized("forecast.historyPaceFormat"),
+            DurationFormatter.compact(historicalDailyAverageSeconds),
+            historicalActiveDayCount
+        )
+    }
+
     var remainingDisplayText: String {
         guard let remainingSeconds else {
             return AppStrings.localized("forecast.noEstimate")

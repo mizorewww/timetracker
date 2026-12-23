@@ -285,6 +285,7 @@ final class HomeListController: ListViewController {
         let visual = store.taskIdentityPresentation(for: task).visual
         let tint = UIColor(hex: visual.colorHex) ?? .systemBlue
         let days = rollup.projectedDays == nil ? rollup.confidence.displayName : rollup.projectedDaysDisplayText
+        let basis = [rollup.forecastSourceLabel, rollup.historicalPaceDisplayText].compactMap(\.self)
         return .detail(
             id: "forecast.\(task.id)",
             DetailRow(
@@ -294,8 +295,9 @@ final class HomeListController: ListViewController {
                     .caption(store.path(for: task)),
                     .strong("\(rollup.remainingDisplayText) · \(days)"),
                     .caption(rollup.reason),
-                ],
+                ] + (basis.isEmpty ? [] : [.caption(basis.joined(separator: " · "))]),
                 progress: .init(fraction: rollup.completionFraction, tint: tint),
+                value: rollup.checklistProgress.totalCount > 0 ? rollup.checklistProgress.label : nil,
                 spoken: .init(label: task.title, value: String.localizedStringWithFormat(
                     AppStrings.localized("forecast.accessibilityValueFormat"),
                     rollup.remainingDisplayText, days, rollup.reason
@@ -317,7 +319,7 @@ final class HomeListController: ListViewController {
                     icon: .init(symbol: "calendar", tint: .systemPurple, style: .soft),
                     title: event.title,
                     lines: [.caption(event.date.formatted(.dateTime.year().month(.wide).day()))],
-                    value: event.date.formatted(.relative(presentation: .numeric))
+                    value: TimeDisplayFormatter.countdown(to: event.date)
                 ))
             }
         )

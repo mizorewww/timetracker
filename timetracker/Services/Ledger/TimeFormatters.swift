@@ -74,6 +74,25 @@ enum DurationFormatter {
 }
 
 enum TimeDisplayFormatter {
+    /// The days left until a date, such as "2 months, 3 days", or how long ago
+    /// it was.
+    static func countdown(to date: Date, now: Date = Date(), calendar: Calendar = .autoupdatingCurrent) -> String {
+        let today = calendar.startOfDay(for: now)
+        let day = calendar.startOfDay(for: date)
+        guard day > today else {
+            let formatter = RelativeDateTimeFormatter()
+            formatter.dateTimeStyle = .named
+            formatter.calendar = calendar
+            return formatter.localizedString(from: calendar.dateComponents([.year, .month, .day], from: today, to: day))
+        }
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.allowedUnits = [.year, .month, .day]
+        formatter.maximumUnitCount = 2
+        formatter.unitsStyle = .full
+        return formatter.string(from: today, to: day) ?? ""
+    }
+
     nonisolated static func hourMinute(
         _ date: Date,
         calendar: Calendar = .autoupdatingCurrent,

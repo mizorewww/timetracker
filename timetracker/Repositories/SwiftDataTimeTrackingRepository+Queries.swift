@@ -76,7 +76,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             .sorted(byKey: \.startOrderKey, by: DatedIdentityOrder.oldestFirst)
     }
 
-    func canonicalSegments(ids: Set<UUID>) throws -> [TimeSegment] {
+    private func canonicalSegments(ids: Set<UUID>) throws -> [TimeSegment] {
         guard ids.isEmpty == false else { return [] }
         let requestedIDs = Array(ids)
         let descriptor = FetchDescriptor<TimeSegment>(
@@ -93,15 +93,6 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         return try canonicalSegments(ids: candidateIDs)
             .filter(postFilter)
             .sorted(byKey: \.startOrderKey, by: DatedIdentityOrder.oldestFirst)
-    }
-
-    func canonicalSessions(ids: Set<UUID>) throws -> [TimeSession] {
-        guard ids.isEmpty == false else { return [] }
-        let requestedIDs = Array(ids)
-        let descriptor = FetchDescriptor<TimeSession>(
-            predicate: #Predicate { requestedIDs.contains($0.id) }
-        )
-        return try context.fetch(descriptor).visibleDeduplicatedByID()
     }
 
     /// The task a segment counts for. Another device may have moved its session

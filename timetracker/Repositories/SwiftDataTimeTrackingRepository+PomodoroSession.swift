@@ -9,10 +9,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     /// The end date for a focus phase that expired at `deadline`: never before
     /// the latest live segment start, so no segment gets a negative duration.
     func pomodoroPhaseEndDate(sessionID: UUID, deadline: Date) throws -> Date {
-        let latestStart = try sessionSegments(sessionID)
-            .filter { $0.deletedAt == nil }
-            .map(\.startedAt)
-            .max()
+        let latestStart = try segments(sessionIDs: [sessionID]).map(\.startedAt).max()
         return max(deadline, latestStart ?? deadline)
     }
 
@@ -27,33 +24,30 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     /// Clips every live segment that runs past `endedAt`, then closes the
     /// session at its latest segment end.
     func endPomodoroSession(_ sessionID: UUID, at endedAt: Date) throws {
-        let segments = try sessionSegments(sessionID).filter { $0.deletedAt == nil }
+        let segments = try segments(sessionIDs: [sessionID])
         for segment in segments where segment.endedAt.map({ $0 > endedAt }) ?? true {
             segment.endedAt = max(segment.startedAt, endedAt)
             segment.markMutated(at: nowProvider(), deviceID: deviceID)
         }
-        guard let session = try canonicalSessions(ids: [sessionID]).first else { return }
-        let latestEnd = segments.compactMap(\.endedAt).max() ?? endedAt
-        session.endedAt = max(session.startedAt, latestEnd)
-        session.markMutated(at: nowProvider(), deviceID: deviceID)
+        guard let session = try session(id: sessionID) else { return }
+        updateEnd(of: session, from: segments, fallback: endedAt)
     }
 
     /// Tombstones the session and all of its segments, closing open ones at
     /// `endedAt` first so the tombstoned rows keep a bounded range.
     func discardPomodoroSession(_ sessionID: UUID, endedAt: Date) throws {
-        let segments = try sessionSegments(sessionID)
+        let segments = try segments(sessionIDs: [sessionID])
         for segment in segments {
             segment.endedAt = max(segment.startedAt, segment.endedAt ?? endedAt)
             segment.markDeleted(at: nowProvider(), deviceID: deviceID)
         }
-        guard let session = try canonicalSessions(ids: [sessionID]).first else { return }
+        guard let session = try session(id: sessionID) else { return }
         session.endedAt = max(session.startedAt, segments.compactMap(\.endedAt).max() ?? endedAt)
         session.markDeleted(at: nowProvider(), deviceID: deviceID)
     }
 
     func pomodoroSessionTrackedSeconds(_ sessionID: UUID, now: Date) throws -> Int {
-        try sessionSegments(sessionID)
-            .filter { $0.deletedAt == nil }
+        try segments(sessionIDs: [sessionID])
             .reduce(0) { total, segment in
                 total + TrackedTimePolicy.elapsedSeconds(
                     startedAt: segment.startedAt,

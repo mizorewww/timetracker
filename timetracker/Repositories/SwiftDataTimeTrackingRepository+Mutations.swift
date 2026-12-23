@@ -16,134 +16,84 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         guard segment.endedAt == nil || endedAt != nil else {
             throw TimeTrackingRepositoryError.closedSegmentCannotReopen
         }
-        let linkedSession = try session(id: segment.sessionID)
-        let liveSessionSegments = try sessionSegments(segment.sessionID).filter {
-            $0.deletedAt == nil
-        }
-        let isRebindingTask = liveSessionSegments.contains { $0.taskID != taskID } ||
-            linkedSession.map { $0.taskID != taskID } == true
-        let reboundTitleSnapshot: String? = if isRebindingTask {
-            try trackableTaskTitle(taskID)
-        } else {
-            nil
+        let session = try session(id: segment.sessionID)
+        let records = try segments(sessionIDs: [segment.sessionID])
+        if records.contains(where: { $0.taskID != taskID }) || session.map({ $0.taskID != taskID }) == true {
+            let title = try trackableTaskTitle(taskID)
+            session?.titleSnapshot = title
         }
 
-        for sessionSegment in liveSessionSegments where
-            sessionSegment.id == segment.id || sessionSegment.taskID != taskID
-        {
-            sessionSegment.taskID = taskID
-            sessionSegment.markMutated(at: now, deviceID: deviceID)
+        for record in records where record.id == segment.id || record.taskID != taskID {
+            record.taskID = taskID
+            record.markMutated(at: now, deviceID: deviceID)
         }
         segment.startedAt = startedAt
         segment.endedAt = endedAt
 
-        if let linkedSession {
-            linkedSession.taskID = taskID
-            if let reboundTitleSnapshot {
-                linkedSession.titleSnapshot = reboundTitleSnapshot
-            }
-            linkedSession.startedAt = liveSessionSegments.map(\.startedAt).min() ?? startedAt
-            linkedSession.endedAt = liveSessionSegments.contains { $0.endedAt == nil }
-                ? nil
-                : max(
-                    linkedSession.startedAt,
-                    liveSessionSegments.compactMap(\.endedAt).max() ?? linkedSession.startedAt
-                )
-            linkedSession.note = UserText.note(note)
-            linkedSession.markMutated(
-                at: now,
-                deviceID: deviceID
-            )
-        }
+        guard let session else { return }
+        session.taskID = taskID
+        session.note = UserText.note(note)
+        session.startedAt = records.map(\.startedAt).min() ?? startedAt
+        updateEnd(of: session, from: records)
     }
 
     func softDeleteSegment(segmentID: UUID) throws {
         guard let segment = try segment(id: segmentID) else { return }
-        let now = nowProvider()
-        let linkedSession = try session(id: segment.sessionID)
-        let remaining = try linkedSession.map {
-            try sessionSegments($0.id).filter {
-                $0.id != segment.id && $0.deletedAt == nil
-            }
-        } ?? []
-        segment.markDeleted(at: now, deviceID: deviceID)
+        let session = try session(id: segment.sessionID)
+        let remaining = try segments(sessionIDs: [segment.sessionID]).filter { $0.id != segment.id }
+        segment.markDeleted(at: nowProvider(), deviceID: deviceID)
 
-        if let linkedSession {
-            if remaining.isEmpty {
-                linkedSession.deletedAt = now
-            } else {
-                linkedSession.taskID = remaining[0].taskID
-                linkedSession.startedAt = remaining.map(\.startedAt).min()
-                    ?? linkedSession.startedAt
-                linkedSession.endedAt = remaining.contains { $0.endedAt == nil }
-                    ? nil
-                    : max(
-                        linkedSession.startedAt,
-                        remaining.compactMap(\.endedAt).max()
-                            ?? linkedSession.startedAt
-                    )
-            }
-            linkedSession.markMutated(
-                at: now,
-                deviceID: deviceID
-            )
+        guard let session else { return }
+        guard let first = remaining.first else {
+            session.markDeleted(at: nowProvider(), deviceID: deviceID)
+            return
+        }
+        session.taskID = first.taskID
+        session.startedAt = first.startedAt
+        updateEnd(of: session, from: remaining)
+    }
+
+    func stopSegment(segmentID: UUID) throws {
+        guard let segment = try segment(id: segmentID), segment.endedAt == nil else { return }
+        let session = try session(id: segment.sessionID)
+        stop(segment)
+        guard let session else { return }
+        let records = try segments(sessionIDs: [session.id])
+        if records.contains(where: { $0.endedAt == nil }) == false {
+            updateEnd(of: session, from: records)
         }
     }
 
     func stopSession(sessionID: UUID) throws {
         // A session that has not synced yet must not keep its segments running.
         let session = try session(id: sessionID)
-        guard session?.deletedAt == nil else { return }
-        let now = nowProvider()
-        let activeSessionSegments = try activeSegments(in: sessionID)
-        for segment in activeSessionSegments {
-            segment.endedAt = max(now, segment.startedAt)
-            segment.markMutated(at: now, deviceID: deviceID)
-        }
+        let records = try segments(sessionIDs: [sessionID])
+        records.filter { $0.endedAt == nil }.forEach(stop)
         guard let session else { return }
-        session.endedAt = try max(
-            session.startedAt,
-            latestEndedAt(for: sessionID) ?? now
-        )
+        updateEnd(of: session, from: records)
+    }
+
+    private func stop(_ segment: TimeSegment) {
+        let now = nowProvider()
+        segment.endedAt = max(now, segment.startedAt)
+        segment.markMutated(at: now, deviceID: deviceID)
+    }
+
+    /// A session ends with the last of its records, and not while one runs.
+    /// Without any it ends at `fallback`, or now.
+    func updateEnd(of session: TimeSession, from records: [TimeSegment], fallback: Date? = nil) {
+        let now = nowProvider()
+        session.endedAt = records.contains { $0.endedAt == nil }
+            ? nil
+            : max(session.startedAt, records.compactMap(\.endedAt).max() ?? fallback ?? now)
         session.markMutated(at: now, deviceID: deviceID)
     }
 
     private func segment(id: UUID) throws -> TimeSegment? {
-        try canonicalSegments(ids: [id]).first
+        try segments(ids: [id]).first
     }
 
-    /// Canonical segments of one session. Candidates come from the predicate,
-    /// then every copy of each ID is re-fetched so LWW can pick the winner even
-    /// when only a stale copy matched.
-    func sessionSegments(_ sessionID: UUID) throws -> [TimeSegment] {
-        let targetSessionID = sessionID
-        let descriptor = FetchDescriptor<TimeSegment>(
-            predicate: #Predicate { $0.sessionID == targetSessionID }
-        )
-        let candidateIDs = try Set(context.fetch(descriptor).map(\.id))
-        return try canonicalSegments(ids: candidateIDs)
-            .filter { $0.sessionID == targetSessionID }
-            .sorted { lhs, rhs in
-                if lhs.startedAt != rhs.startedAt {
-                    return lhs.startedAt < rhs.startedAt
-                }
-                return lhs.id < rhs.id
-            }
-    }
-
-    private func activeSegments(in sessionID: UUID) throws -> [TimeSegment] {
-        try sessionSegments(sessionID).filter { $0.endedAt == nil }
-    }
-
-    private func latestEndedAt(for sessionID: UUID) throws -> Date? {
-        let sessionSegments = try sessionSegments(sessionID).filter { $0.deletedAt == nil }
-        if sessionSegments.contains(where: { $0.endedAt == nil }) {
-            return nil
-        }
-        return sessionSegments.compactMap(\.endedAt).max()
-    }
-
-    private func session(id: UUID) throws -> TimeSession? {
-        try canonicalSessions(ids: [id]).first
+    func session(id: UUID) throws -> TimeSession? {
+        try sessions(ids: [id]).first
     }
 }

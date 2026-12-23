@@ -146,10 +146,12 @@ final class TaskForm {
                 title: AppStrings.localized("editor.task.estimateMinutes"),
                 value: draft.estimatedMinutes ?? 0,
                 placeholder: AppStrings.localized("editor.task.notSet"),
+                maximumDigits: 3,
                 identifier: "task.editor.estimate",
                 onChange: { [self] in
                     draft.estimatedMinutes = $0 == 0 ? nil : min($0, TaskEstimatePolicy.minuteRange.upperBound)
-                }
+                },
+                onEndEditing: onCommit
             ),
             .toggle(
                 id: "due.toggle",

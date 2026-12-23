@@ -199,7 +199,7 @@ extension ListRow {
         isSecure: Bool = false,
         returnKey: UIReturnKeyType = .done,
         identifier: String? = nil,
-        configure: @escaping (UITextField) -> Void = { _ in },
+        configure: @escaping (FormTextField) -> Void = { _ in },
         onChange: @escaping (String) -> Void,
         onReturn: (() -> Void)? = nil,
         onEndEditing: (() -> Void)? = nil
@@ -236,6 +236,7 @@ extension ListRow {
         title: String,
         value: Int,
         placeholder: String = "0",
+        maximumDigits: Int = 9,
         identifier: String? = nil,
         onChange: @escaping (Int) -> Void,
         onEndEditing: (() -> Void)? = nil
@@ -248,6 +249,7 @@ extension ListRow {
             identifier: identifier,
             configure: { field in
                 field.keyboardType = .numberPad
+                field.maximumDigits = maximumDigits
                 field.textAlignment = .right
                 field.clearButtonMode = .never
                 if field.inputAccessoryView == nil { field.inputAccessoryView = doneBar(for: field) }
@@ -451,6 +453,8 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     var onChange: ((String) -> Void)?
     var onReturn: (() -> Void)?
     var onEndEditing: (() -> Void)?
+    /// What a number field takes, whatever is typed or pasted.
+    var maximumDigits = 9
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -484,10 +488,9 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         autocorrectionType = .default
     }
 
-    /// A number field takes up to nine digits, whatever is typed or pasted.
     func textField(_: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
         guard keyboardType == .numberPad else { return true }
-        let room = max(0, 9 - (text ?? "").utf16.count + range.length)
+        let room = max(0, maximumDigits - (text ?? "").utf16.count + range.length)
         let digits = String(string.filter { $0.wholeNumberValue != nil }.prefix(room))
         guard digits != string else { return true }
         if digits.isEmpty == false { insertText(digits) }

@@ -232,7 +232,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         cell.indentationLevel = row.indentationLevel
         cell.accessibilityIdentifier = row.identifier
         cell.accessibilityHint = row.accessibilityHint
-        cell.accessibilityExpandedStatus = row.isExpanded.map { $0 ? .expanded : .collapsed } ?? .unsupported
+        cell.accessibilityExpandedStatusBlock = { [weak self] in
+            self?.rows[rowID]?.isExpanded.map { $0 ? .expanded : .collapsed } ?? .unsupported
+        }
         if row.onSelect == nil {
             cell.accessibilityTraits.remove(.button)
         } else {

@@ -58,7 +58,10 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(saveWithReturn) { return canSave && presentedViewController == nil }
+        if action == #selector(saveWithReturn) {
+            // A second Return while the sheet leaves must not save again.
+            return canSave && presentedViewController == nil && navigationController?.isBeingDismissed != true
+        }
         return super.canPerformAction(action, withSender: sender)
     }
 

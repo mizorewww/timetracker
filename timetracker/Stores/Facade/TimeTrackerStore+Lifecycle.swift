@@ -2,13 +2,6 @@ import Foundation
 import OSLog
 import SwiftData
 
-private enum CommittedMutationProjectionDiagnostics {
-    static let logger = Logger(
-        subsystem: AppIdentity.loggingSubsystem,
-        category: "CommittedMutationProjection"
-    )
-}
-
 private enum UnpresentedFailureDiagnostics {
     static let logger = Logger(
         subsystem: AppIdentity.loggingSubsystem,

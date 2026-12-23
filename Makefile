@@ -36,12 +36,8 @@ help: ## 列出所有目标
 # ── 概览 ──────────────────────────────────────────────────────
 # ── Hooks & 版本 ──────────────────────────────────────────────
 .PHONY: install-hooks
-install-hooks: ## 安装 pre-commit 闸门钩子(localization + SwiftFormat lint,clone 后执行一次)
-	@$(TOOL).install_git_hooks
-
-.PHONY: check-hooks
-check-hooks: ## 只读校验钩子是否就位
-	@$(TOOL).install_git_hooks --check
+install-hooks: ## 启用 pre-commit 钩子(localization + SwiftFormat lint,clone 后执行一次)
+	git config core.hooksPath .githooks
 
 .PHONY: bump-version
 bump-version: ## 发布前手动递增 marketing/build 版本
@@ -116,7 +112,7 @@ test-ui-macos: ## 在 macOS 上运行所选 XCUITest
 
 # ── 校验 ──────────────────────────────────────────────────────
 .PHONY: localization-check
-localization-check: ## 校验所有 .strings 资源在三语种间 key 一致
+localization-check: ## 校验所有 .xcstrings 资源在三语种间 key 一致
 	@$(TOOL).localization_check $(LOCALIZATION_FLAGS)
 
 # ── 格式化 ────────────────────────────────────────────────────

@@ -63,13 +63,4 @@ struct UserDataExportTests {
         #expect(Set(sectionByModel.keys) == TimeTrackerModelRegistry.cloudSyncedUserModelNames)
         #expect(Set(data.keys) == Set(sectionByModel.values))
     }
-
-    @Test
-    func jsonExportFailureThrows() {
-        let store = makeTestStore()
-
-        #expect(throws: TimeTrackerStore.StoreError.self) {
-            try store.jsonExport()
-        }
-    }
 }

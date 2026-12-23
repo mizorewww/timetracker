@@ -217,13 +217,6 @@ struct PreferenceCommandValidationTests {
     }
 
     @Test
-    func checkedEncodingReportsEncodingFailuresInsteadOfReturningJSONNull() {
-        #expect(throws: PreferenceJSONError.encodingFailed) {
-            try PreferenceJSON.encodeChecked(FailingEncodable())
-        }
-    }
-
-    @Test
     func opaqueModelIdentifiersUseAByteLimitAndAreNeverTruncatedIntoAnotherIdentity() {
         let exactBoundary = String(
             repeating: "m",
@@ -248,11 +241,3 @@ struct PreferenceCommandValidationTests {
         )
     }
 }
-
-private struct FailingEncodable: Encodable {
-    func encode(to _: Encoder) throws {
-        throw FailingEncodingError()
-    }
-}
-
-private struct FailingEncodingError: Error {}

@@ -145,6 +145,12 @@ nonisolated struct AITaskWorkspaceOverlay: Sendable {
             throw TaskProgressDraftMutationError.existingRecurrenceMustBePreserved
         }
         var after = try AITaskWorkspaceTask(id: id, values: checked(values, for: id), sortOrder: before.sortOrder)
+        if before.hasQuantityProgress, let goal = before.quantityGoal, let newGoal = after.quantityGoal,
+           goal.unitLabel.trimmingCharacters(in: .whitespacesAndNewlines) != newGoal.unitLabel
+        {
+            throw TaskProgressDraftMutationError.unitChangeRequiresProgressReset
+        }
+        after.hasQuantityProgress = before.hasQuantityProgress
         after.path = before.path
         guard after != before else { return before }
         replaceSnapshot(tasks: snapshot.tasks.replacing(after))

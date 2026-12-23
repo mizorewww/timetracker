@@ -29,6 +29,26 @@ struct AITaskWorkspaceOverlayTests {
         #expect(overlay.task(id: branch)?.parentID == chain[chain.count - 3])
     }
 
+    /// Told at once, the model can still change its plan.
+    @Test
+    func theUnitOfAGoalWithProgressCannotChange() throws {
+        let pages = TaskQuantityGoalDraft(targetAmount: 100, unitLabel: "pages")
+        var before = try AITaskWorkspaceTask(id: UUID(), values: values(parentID: nil), sortOrder: 0)
+        before.quantityGoal = pages
+        before.hasQuantityProgress = true
+        var overlay = AITaskWorkspaceOverlay(
+            snapshot: AITaskWorkspaceSnapshot(categories: [], tasks: [before], checklistItems: [])
+        )
+        var changed = try values(parentID: nil)
+        changed.quantityGoal = TaskQuantityGoalDraft(targetAmount: 12, unitLabel: "chapters")
+
+        #expect(throws: TaskProgressDraftMutationError.unitChangeRequiresProgressReset) {
+            try overlay.updateTask(id: before.id, changed)
+        }
+        changed.quantityGoal = TaskQuantityGoalDraft(targetAmount: 120, unitLabel: "pages")
+        #expect(try overlay.updateTask(id: before.id, changed).quantityGoal?.targetAmount == 120)
+    }
+
     @discardableResult
     private func createTask(in overlay: inout AITaskWorkspaceOverlay, parentID: UUID?) throws -> UUID {
         try overlay.createTask(values(parentID: parentID)).id

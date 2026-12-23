@@ -82,6 +82,15 @@ nonisolated extension SwiftDataTaskRepository {
             .sorted(by: persistentIdentityOrder)
     }
 
+    func deletedTaskQuantityGoalIDs() throws -> Set<UUID> {
+        try Set(
+            context.fetch(FetchDescriptor<TaskQuantityGoal>())
+                .latestByID().values
+                .filter { $0.deletedAt != nil }
+                .map(\.id)
+        )
+    }
+
     func taskQuantityEntries() throws -> [TaskQuantityEntry] {
         try context.fetch(FetchDescriptor<TaskQuantityEntry>())
             .visibleDeduplicatedByID()

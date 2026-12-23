@@ -241,10 +241,10 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
 }
 
 extension StoreScopedTaskLifecycleCommandCoordinator {
-    static func quantityGoalState(
+    static func quantityGoalMutationID(
         taskID: UUID,
         context: ModelContext
-    ) throws -> (activeMutationID: UUID?, hasDeletedRow: Bool) {
+    ) throws -> UUID? {
         let requestedTaskID = taskID
         let rows = try context.fetch(
             FetchDescriptor<TaskQuantityGoal>(
@@ -254,12 +254,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
         let goal = rows.latestByID()[
             TaskProgressIdentity.quantityGoalID(taskID: taskID)
         ]
-        return (
-            activeMutationID: goal?.deletedAt == nil
-                ? goal?.clientMutationID
-                : nil,
-            hasDeletedRow: goal?.deletedAt != nil
-        )
+        return goal?.deletedAt == nil ? goal?.clientMutationID : nil
     }
 
     static func quantityEntryRevision(
@@ -384,29 +379,17 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
             ? categoryAssignment?.clientMutationID
             : nil
         guard categoryAssignmentMutationID ==
-            baseline.categoryAssignmentMutationID
+            baseline.categoryAssignmentMutationID,
+            try quantityGoalMutationID(
+                taskID: taskID,
+                context: context
+            ) == baseline.quantityGoalMutationID
         else {
             return false
         }
-
-        let quantityGoalState = try quantityGoalState(
-            taskID: taskID,
-            context: context
-        )
-        guard quantityGoalState.activeMutationID ==
-            baseline.quantityGoalMutationID
-        else {
-            return false
-        }
-        let willTombstoneEntries = (
-            baseline.quantityGoalMutationID != nil &&
-                quantityGoalDraft == nil &&
-                confirmsQuantityProgressReset
-        ) || (
-            baseline.quantityGoalMutationID == nil &&
-                quantityGoalDraft != nil &&
-                quantityGoalState.hasDeletedRow
-        )
+        let willTombstoneEntries = baseline.quantityGoalMutationID != nil &&
+            quantityGoalDraft == nil &&
+            confirmsQuantityProgressReset
         if willTombstoneEntries {
             let currentRevision = try quantityEntryRevision(
                 taskID: taskID,

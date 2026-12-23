@@ -64,6 +64,41 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(store.hasActiveTimer(inTaskSubtree: second.id))
     }
 
+    /// Another device recorded it before it saw the goal go.
+    @Test
+    func anAmountThatOutlivesItsGoalDoesNotBlockTheTask() throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Read", parentID: nil, deviceID: "other")
+        let goal = TaskQuantityGoal(taskID: task.id, targetAmount: 10, unitLabel: "pages", deviceID: "other")
+        goal.deletedAt = Date()
+        let entry = TaskQuantityEntry(id: UUID(), taskID: task.id, amount: 3, deviceID: "other")
+        context.insert(task)
+        context.insert(goal)
+        context.insert(entry)
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        #expect(store.taskQuantityProgressReadState(for: task.id) == .none)
+
+        let session = try TaskEditorSession(
+            store: store, initialDraft: store.editorDraft(for: #require(store.task(for: task.id)))
+        )
+        session.draft.title = "Read more"
+        session.draft.quantityGoal = TaskQuantityGoalDraft(targetAmount: 5, unitLabel: "chapters")
+        #expect(session.isPersistenceValid)
+        guard case .saved = store.saveTaskDraftResult(session.draft) else {
+            Issue.record("The task could not be saved")
+            return
+        }
+
+        #expect(store.task(for: task.id)?.title == "Read more")
+        guard case let .available(progress) = store.taskQuantityProgressReadState(for: task.id) else {
+            Issue.record("The new goal is not shown")
+            return
+        }
+        #expect(progress.entryCount == 0)
+    }
+
     @Test
     func editingATaskWhoseParentHasNotSyncedKeepsItsSiblings() throws {
         let context = try makeTestContext()

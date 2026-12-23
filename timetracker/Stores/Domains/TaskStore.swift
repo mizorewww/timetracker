@@ -60,10 +60,12 @@ struct TaskStore {
         recurrenceOccurrences = try repository.taskRecurrenceOccurrences()
         quantityGoals = try repository.taskQuantityGoals()
         quantityEntries = try repository.taskQuantityEntries()
-        hideIncompleteTaskProgressRelationships()
+        try hideIncompleteTaskProgressRelationships(
+            deletedQuantityGoalIDs: repository.deletedTaskQuantityGoalIDs()
+        )
     }
 
-    private mutating func hideIncompleteTaskProgressRelationships() {
+    private mutating func hideIncompleteTaskProgressRelationships(deletedQuantityGoalIDs: Set<UUID>) {
         incompleteRecurrenceTemplateTaskIDs = []
         incompleteRecurrenceGeneratedTaskIDs = []
         incompleteQuantityProgressTaskIDs = []
@@ -108,7 +110,9 @@ struct TaskStore {
         let goalByID = Dictionary(
             uniqueKeysWithValues: quantityGoals.map { ($0.id, $0) }
         )
-        for entry in quantityEntries {
+        // An amount recorded elsewhere can outlive its goal. Nothing is on its
+        // way for it, so it is hidden without marking the task incomplete.
+        for entry in quantityEntries where deletedQuantityGoalIDs.contains(entry.quantityGoalID) == false {
             let goal = goalByID[entry.quantityGoalID]
             guard taskIDs.contains(entry.taskID) == false ||
                 goal?.taskID != entry.taskID

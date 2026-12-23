@@ -100,7 +100,10 @@ extension AppCommand {
             canPresent && store.taskCategories.count >= 2
         case .archiveSelectedTask:
             task.map { store.isTaskVisible($0) && !store.hasActiveTimer(inTaskSubtree: $0.id) } ?? false
-        case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics, .refreshData:
+        case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics:
+            // A sheet belongs to the page it covers.
+            canPresent
+        case .refreshData:
             true
         }
     }

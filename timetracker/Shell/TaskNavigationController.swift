@@ -15,6 +15,7 @@ final class TaskNavigationController: UINavigationController, UINavigationContro
         rootViewController: UIViewController,
         store: TimeTrackerStore,
         route: Route,
+        prefersLargeTitles: Bool,
         makeDetail: @escaping (UUID) -> UIViewController?
     ) {
         self.store = store
@@ -22,7 +23,7 @@ final class TaskNavigationController: UINavigationController, UINavigationContro
         self.makeDetail = makeDetail
         super.init(nibName: nil, bundle: nil)
         viewControllers = [rootViewController]
-        navigationBar.prefersLargeTitles = true
+        navigationBar.prefersLargeTitles = prefersLargeTitles
         delegate = self
     }
 

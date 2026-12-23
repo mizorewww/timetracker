@@ -18,7 +18,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let coordinator = SceneCoordinator()
         self.coordinator = coordinator
         #if targetEnvironment(macCatalyst)
-        windowScene.sizeRestrictions?.minimumSize = CGSize(width: 680, height: 500)
+        // Room for a sheet.
+        windowScene.sizeRestrictions?.minimumSize = CGSize(width: 760, height: 720)
         // The sidebar and the page's own bar reach the top of the window.
         windowScene.titlebar?.titleVisibility = .hidden
         windowScene.titlebar?.toolbar = nil

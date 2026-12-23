@@ -31,7 +31,7 @@ final class InformationViewController: ListViewController {
     static func presented(_ page: InformationPage, from source: UIView) -> UIViewController {
         let navigation = UINavigationController(rootViewController: InformationViewController(page))
         navigation.modalPresentationStyle = .popover
-        navigation.preferredContentSize = CGSize(width: 420, height: 480)
+        navigation.preferredContentSize = CGSize(width: 420, height: 240)
         if let popover = navigation.popoverPresentationController {
             popover.sourceItem = source
             popover.adaptiveSheetPresentationController.detents = [.medium(), .large()]
@@ -40,8 +40,20 @@ final class InformationViewController: ListViewController {
         return navigation
     }
 
+    /// The popover is as tall as its text.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let insets = collectionView.adjustedContentInset
+        let height = min(collectionView.contentSize.height + insets.top + insets.bottom, 560)
+        guard let navigationController, abs(navigationController.preferredContentSize.height - height) > 1 else { return }
+        navigationController.preferredContentSize.height = height
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        // The popover and the sheet bring their own surface.
+        view.backgroundColor = .clear
+        collectionView.backgroundColor = .clear
         collectionView.accessibilityIdentifier = page.viewIdentifier
         let done = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)

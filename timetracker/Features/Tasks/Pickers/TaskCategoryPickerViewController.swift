@@ -61,8 +61,8 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
         title = context.navigationTitle
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.leftBarButtonItem = UIBarButtonItem(
-            title: AppStrings.cancel,
-            primaryAction: UIAction(title: AppStrings.cancel) { _ in onCancel() }
+            systemItem: .cancel,
+            primaryAction: UIAction { _ in onCancel() }
         )
         installSearch(prompt: AppStrings.localized("taskCategory.searchPrompt"))
     }

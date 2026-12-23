@@ -128,8 +128,8 @@ final class TasksViewController: SearchableListViewController {
         var content = TaskRowContent(identity: presentation.identity)
         content.context = depth == nil ? .standard : .hierarchical
         content.depth = depth ?? 0
-        if let depth {
-            content.disclosure = .init(depth: depth, hasChildren: childCount > 0, isExpanded: isExpanded)
+        if depth != nil {
+            content.disclosure = .init(hasChildren: childCount > 0, isExpanded: isExpanded)
         }
         content.disclosureIdentifier = "tasks.disclosure.\(taskID.uuidString)"
         content.checklist = presentation.progress.totalCount > 0 ? presentation.progress : nil
@@ -142,8 +142,9 @@ final class TasksViewController: SearchableListViewController {
             presentation: presentation
         ).value
         content.accessibilityHint = AppStrings.localized("tasks.openDetail")
+        content.timer = .init(kind: store.timerActionKind(for: task), identifier: "tasks.timer.\(taskID.uuidString)")
 
-        var row = ListRow.task(
+        return ListRow.task(
             content,
             identifier: "tasks.row.\(taskID.uuidString)",
             actions: TaskActions(task: task, context: context, preservingDestination: .tasks),
@@ -154,8 +155,6 @@ final class TasksViewController: SearchableListViewController {
             onTimer: { [context] in context.toggleTimer(for: task) },
             onSelect: { [store] in store.openTaskDetail(taskID) }
         )
-        row.accessories = [.disclosureIndicator()]
-        return row
     }
 
     // MARK: - Commands

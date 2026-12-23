@@ -46,7 +46,9 @@ enum PageFactory {
         context: SceneContext,
         shell: RootLayoutPolicy.Shell
     ) -> UIViewController {
-        TaskNavigationController(rootViewController: root, store: context.store, route: route) { taskID in
+        TaskNavigationController(
+            rootViewController: root, store: context.store, route: route, prefersLargeTitles: shell == .compact
+        ) { taskID in
             context.store.task(for: taskID).map {
                 TaskDetailViewController(context: context, task: $0, returnDestination: destination, shell: shell)
             }

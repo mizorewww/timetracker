@@ -1,9 +1,10 @@
 import UIKit
 
-/// The running or final duration of a tracked interval. It ticks once a second
-/// only while it is on screen and the interval is open.
+/// The duration of a tracked interval: a clock while it runs, ticking once a
+/// second while on screen, and plain hours and minutes once it is over.
 final class ElapsedTimeLabel: UILabel {
     private var interval: (start: Date, end: Date?)?
+    private var isOver: Bool { interval?.end.map { $0 <= Date() } ?? false }
     private var ticker: Task<Void, Never>?
 
     override init(frame: CGRect) {
@@ -28,6 +29,12 @@ final class ElapsedTimeLabel: UILabel {
         restart()
     }
 
+    /// Holds the value shown, for a label about to disappear.
+    func stop() {
+        interval = nil
+        restart()
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         restart()
@@ -37,7 +44,7 @@ final class ElapsedTimeLabel: UILabel {
         ticker?.cancel()
         ticker = nil
         refresh()
-        guard window != nil, let interval, interval.end.map({ $0 <= Date() }) != true else { return }
+        guard window != nil, isOver == false, let interval else { return }
         ticker = Task { [weak self] in
             while Task.isCancelled == false {
                 // Wake just after the interval's own second changes.
@@ -51,10 +58,9 @@ final class ElapsedTimeLabel: UILabel {
 
     private func refresh() {
         guard let interval else { return }
-        text = DurationFormatter.clock(TrackedTimePolicy.elapsedSeconds(
-            startedAt: interval.start,
-            endedAt: interval.end,
-            now: Date()
-        ))
+        let seconds = TrackedTimePolicy.elapsedSeconds(
+            startedAt: interval.start, endedAt: interval.end, now: Date()
+        )
+        text = isOver ? DurationFormatter.chart(seconds) : DurationFormatter.clock(seconds)
     }
 }

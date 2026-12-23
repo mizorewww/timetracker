@@ -10,12 +10,8 @@ struct TaskRowContent: Hashable {
         case collapsed
         case expanded
 
-        init(depth: Int, hasChildren: Bool, isExpanded: Bool) {
-            if hasChildren {
-                self = isExpanded ? .expanded : .collapsed
-            } else {
-                self = depth > 0 ? .leaf : .none
-            }
+        init(hasChildren: Bool, isExpanded: Bool) {
+            self = hasChildren ? (isExpanded ? .expanded : .collapsed) : .leaf
         }
     }
 
@@ -76,9 +72,9 @@ extension ListRow {
             configuration: { _ in
                 ViewConfiguration<TaskRowView>(
                     insets: .init(
-                        top: style == .list ? 9 : 4,
+                        top: style == .list ? 9 : 0,
                         leading: content.disclosure == .none ? 16 : 2,
-                        bottom: style == .list ? 9 : 4,
+                        bottom: style == .list ? 9 : 0,
                         trailing: content.timer == nil ? 16 : 8
                     ),
                     minimumHeight: Theme.minimumTarget,
@@ -91,7 +87,7 @@ extension ListRow {
                 )
             },
             identifier: identifier,
-            indentationLevel: min(content.depth, 6),
+            indentationLevel: min(content.depth, 6) * (style == .list ? 2 : 1),
             onSelect: content.isEnabled ? onSelect : nil
         )
         row.menu = actions?.menu ?? []
@@ -105,7 +101,7 @@ extension ListRow {
 /// optional tree chevron before it and timer button after it.
 final class TaskRowView: UIView {
     enum Style {
-        /// Progress and time sit on their own line below the title.
+        /// Path and progress below the title, time at the trailing edge.
         case list
         /// One line, for the sidebar.
         case sidebar
@@ -131,7 +127,6 @@ final class TaskRowView: UIView {
     private let progressStack = UIStackView()
     private let statusStack = UIStackView()
     private let texts = UIStackView()
-    private let metadataStack = UIStackView()
     private let summary = UIStackView()
     private let row = UIStackView()
     private var shown: TaskRowContent?
@@ -213,11 +208,14 @@ final class TaskRowView: UIView {
         reveal(chosenIcon, content.isChosen)
         reveal(rollingWorked, content.workedSeconds != nil)
         reveal(statusStack, content.isRunning || content.isChosen || content.workedSeconds != nil)
-        reveal(metadataStack, progressStack.isHidden == false || statusStack.isHidden == false)
         updateFacts()
 
-        if let start = content.runningSince { elapsedLabel.configure(startedAt: start, endedAt: nil) }
-        placeElapsedLabel()
+        if let start = content.runningSince {
+            elapsedLabel.configure(startedAt: start, endedAt: nil)
+        } else {
+            elapsedLabel.stop()
+        }
+        reveal(elapsedLabel, content.runningSince != nil)
         if let timer = content.timer {
             timerButton.configure(kind: timer.kind, taskTitle: content.identity.title)
             timerButton.accessibilityIdentifier = timer.identifier
@@ -272,12 +270,12 @@ final class TaskRowView: UIView {
     }
 
     private func setUpLabels() {
-        titleLabel.font = Theme.font(.body, weight: .medium)
+        titleLabel.font = Theme.font(.body, weight: style == .list ? .medium : .regular)
         pathLabel.font = .preferredFont(forTextStyle: .caption1)
         pathLabel.numberOfLines = 2
         progressLabel.font = Theme.font(.caption1, monospacedDigits: true)
         elapsedLabel.font = Theme.font(.title3, weight: .semibold, monospacedDigits: true)
-        workedLabel.font = Theme.font(.caption1, monospacedDigits: true)
+        workedLabel.font = Theme.font(.subheadline, monospacedDigits: true)
         for label in [titleLabel, pathLabel, progressLabel, workedLabel] {
             label.adjustsFontForContentSizeCategory = true
         }
@@ -296,19 +294,20 @@ final class TaskRowView: UIView {
         statusStack.addArrangedSubviews([runningIcon, chosenIcon, rollingWorked])
         statusStack.spacing = 6
         statusStack.alignment = .center
-        statusStack.setContentHuggingPriority(.required, for: .horizontal)
-        metadataStack.addArrangedSubviews([progressStack, statusStack])
-        metadataStack.spacing = 8
+        // The title gets the rest of the row.
+        for view in [rollingWorked, workedLabel] + (style == .sidebar ? [rollingProgress, progressLabel] : []) {
+            view.setContentHuggingPriority(.required, for: .horizontal)
+            view.setContentCompressionResistancePriority(.required, for: .horizontal)
+        }
 
         texts.addArrangedSubviews([titleLabel, pathLabel])
         texts.axis = .vertical
         texts.spacing = 4
-        if style == .list { texts.addArrangedSubviews([metadataStack, factsLabel]) }
+        if style == .list { texts.addArrangedSubviews([progressStack, factsLabel]) }
 
         summary.addArrangedSubviews([icon, texts])
         if style == .sidebar {
-            summary.addArrangedSubview(metadataStack)
-            metadataStack.setContentHuggingPriority(.required, for: .horizontal)
+            summary.addArrangedSubview(progressStack)
         }
         summary.spacing = 12
         summary.isAccessibilityElement = true
@@ -332,22 +331,20 @@ final class TaskRowView: UIView {
         titleLabel.numberOfLines = isLarge ? 0 : (style == .list ? 2 : 1)
         pathLabel.numberOfLines = isLarge ? 0 : 2
         for label in [progressLabel, workedLabel] { label.numberOfLines = isLarge ? 0 : 1 }
-        metadataStack.axis = isLarge ? .vertical : .horizontal
-        metadataStack.alignment = isLarge ? .leading : .center
-        // Left to right: progress, then state and time at the trailing edge.
-        metadataStack.distribution = isLarge ? .fill : .equalSpacing
         summary.alignment = isLarge ? .top : .center
         row.alignment = isLarge ? .top : .center
+        (isLarge ? texts : summary).addArrangedSubview(statusStack)
         placeElapsedLabel()
         updateFacts()
     }
 
     /// Before the timer button, or below the texts at accessibility sizes.
     private func placeElapsedLabel() {
-        guard shown?.runningSince != nil else { return elapsedLabel.removeFromSuperview() }
         let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         elapsedLabel.setContentHuggingPriority(isLarge ? .defaultLow : .required, for: .horizontal)
-        if isLarge { texts.addArrangedSubview(elapsedLabel) } else { row.insertArrangedSubview(elapsedLabel, at: 2) }
+        if isLarge { return texts.addArrangedSubview(elapsedLabel) }
+        row.insertArrangedSubview(elapsedLabel, at: 2)
+        row.setCustomSpacing(6, after: elapsedLabel)
     }
 
     private func updateFacts() {

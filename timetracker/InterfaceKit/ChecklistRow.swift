@@ -29,7 +29,7 @@ final class CompletionButton: PressableButton {
             systemName: isCompleted ? "checkmark.circle.fill" : "circle",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 22)
         )
-        configuration?.symbolContentTransition = animated ? .init(.replace) : nil
+        configuration?.symbolContentTransition = animated ? Motion.symbolReplacement : nil
         configuration?.baseForegroundColor = isCompleted
             ? UIColor(hex: ChecklistVisualSanitizer.sanitizedColor(colorHex)) ?? .tintColor
             : .tertiaryLabel

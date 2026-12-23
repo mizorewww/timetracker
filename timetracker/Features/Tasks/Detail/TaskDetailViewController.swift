@@ -184,14 +184,13 @@ final class TaskDetailViewController: ListViewController {
     private func identityRow(_ task: TaskNode) -> ListRow {
         let draft = session.draft
         let kind = store.timerActionKind(for: task)
-        let tint = UIColor(hex: task.colorHex) ?? .systemBlue
         let showsTimer = kind == .stop || store.isTaskAvailableForTracking(task)
         return .taskIdentity(.init(
             visual: TaskVisualPresentation(iconName: draft.iconName, colorHex: draft.colorHex),
             title: draft.title,
             titleError: session.titleError?.localizedDescription,
             path: draft.parentID.flatMap(store.task(for:)).map(store.path(for:)) ?? AppStrings.localized("task.root"),
-            timer: showsTimer ? (kind, shell == .compact ? .iconOnly : .labeled(tint: tint)) : nil,
+            timer: showsTimer ? (kind, shell == .compact ? .iconOnly : .labeled) : nil,
             onTitleChange: { [session] in session.draft.title = $0 },
             onTitleEnd: { [weak self] in self?.commitField() },
             onSymbol: { [weak self] in self?.form.openSymbolPicker() },

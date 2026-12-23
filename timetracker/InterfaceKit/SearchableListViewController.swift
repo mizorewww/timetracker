@@ -8,6 +8,9 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
 
     func installSearch(prompt: String, identifier: String? = nil) {
         search.searchResultsUpdater = self
+        search.updatesWhenEditingEnds()
+        // The page keeps its title on a wide screen.
+        search.hidesNavigationBarDuringPresentation = traitCollection.userInterfaceIdiom == .phone
         search.obscuresBackgroundDuringPresentation = false
         search.searchBar.placeholder = prompt
         search.searchBar.searchTextField.accessibilityIdentifier = identifier
@@ -15,6 +18,11 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
         navigationItem.preferredSearchBarPlacement = .stacked
         navigationItem.hidesSearchBarWhenScrolling = false
         definesPresentationContext = true
+    }
+
+    /// Find in the Edit menu.
+    override func find(_: Any?) {
+        search.searchBar.becomeFirstResponder()
     }
 
     func clearSearch() {
@@ -38,5 +46,15 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
         guard text != query else { return }
         query = text
         reload()
+    }
+}
+
+extension UISearchController {
+    /// On the Mac, Escape empties the field but reports no update.
+    func updatesWhenEditingEnds() {
+        searchBar.searchTextField.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            searchResultsUpdater?.updateSearchResults(for: self)
+        }, for: .editingDidEnd)
     }
 }

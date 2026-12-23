@@ -56,6 +56,8 @@ struct ListRow {
     var indentationLevel = 0
     /// Selected rows are highlighted, as in a sidebar.
     var isSelected = false
+    /// Whether arriving by arrow key runs the row's action in a sidebar.
+    var actsOnFocus = true
     /// Whether the row can be dragged in a section with `onReorder`.
     var isReorderable = true
     /// Dims the row and takes it out of reach while its content belongs to
@@ -66,6 +68,8 @@ struct ListRow {
     var leadingSwipe: [RowAction] = []
     var trailingSwipe: [RowAction] = []
     var menu: [RowAction] = []
+    /// A pointer cannot swipe, so a row without a menu offers its swipe actions.
+    var contextMenu: [RowAction] { menu.isEmpty ? leadingSwipe + trailingSwipe : menu }
 
     func icon(_ symbol: String, _ tint: UIColor, style: IconTileView.Style = .solid) -> ListRow {
         var row = self

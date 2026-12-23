@@ -32,6 +32,11 @@ enum Motion {
         } completion: { _ in completion?() }
     }
 
+    /// How one symbol becomes another; nil swaps it at once.
+    static var symbolReplacement: UISymbolContentTransition? {
+        UIAccessibility.isReduceMotionEnabled ? nil : UISymbolContentTransition(.replace)
+    }
+
     /// Replaces content in place: a value, a title, an icon tint.
     static func crossfade(_ view: UIView, _ changes: @escaping () -> Void) {
         guard view.window != nil else { return changes() }
@@ -41,6 +46,19 @@ enum Motion {
             options: [.transitionCrossDissolve, .beginFromCurrentState, .allowUserInteraction],
             animations: changes
         )
+    }
+}
+
+extension UIStackView {
+    /// Inserts a view where it belongs, so that it fades in while the rest
+    /// moves instead of growing out of a corner.
+    func insertInPlace(_ view: UIView, at index: Int) {
+        UIView.performWithoutAnimation {
+            insertArrangedSubview(view, at: index)
+            view.alpha = 0
+            layoutIfNeeded()
+        }
+        view.alpha = 1
     }
 }
 

@@ -34,8 +34,8 @@ final class TaskPickerViewController: SearchableListViewController {
         navigationItem.largeTitleDisplayMode = .never
         if showsCancel {
             navigationItem.leftBarButtonItem = UIBarButtonItem(
-                title: AppStrings.cancel,
-                primaryAction: UIAction(title: AppStrings.cancel) { _ in onDismiss() }
+                systemItem: .cancel,
+                primaryAction: UIAction { _ in onDismiss() }
             )
         }
         installSearch(prompt: AppStrings.localized("tasks.searchPrompt"))
@@ -127,7 +127,7 @@ final class TaskPickerViewController: SearchableListViewController {
         content.context = isInTree ? .hierarchical : .standard
         if isInTree {
             content.depth = item.depth
-            content.disclosure = .init(depth: item.depth, hasChildren: item.hasChildren, isExpanded: item.isExpanded)
+            content.disclosure = .init(hasChildren: item.hasChildren, isExpanded: item.isExpanded)
             content.disclosureIdentifier = "taskHierarchy.disclosure.\(taskID.uuidString)"
         }
         content.checklist = item.checklistProgress

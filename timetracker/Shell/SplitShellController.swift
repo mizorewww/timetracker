@@ -4,6 +4,8 @@ import UIKit
 final class SplitShellController: UISplitViewController {
     private let context: SceneContext
     private var shownDestination: TimeTrackerStore.DesktopDestination?
+    /// Kept, so that a page is as it was left.
+    private var pages: [TimeTrackerStore.DesktopDestination: UIViewController] = [:]
 
     init(context: SceneContext) {
         self.context = context
@@ -27,6 +29,8 @@ final class SplitShellController: UISplitViewController {
         let destination = context.store.desktopDestination
         guard destination != shownDestination else { return }
         shownDestination = destination
-        setViewController(PageFactory.page(for: destination, context: context, shell: .regular), for: .secondary)
+        let page = pages[destination] ?? PageFactory.page(for: destination, context: context, shell: .regular)
+        pages[destination] = page
+        setViewController(page, for: .secondary)
     }
 }

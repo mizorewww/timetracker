@@ -8,6 +8,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     private typealias DataSource = UICollectionViewDiffableDataSource<String, String>
     private typealias Snapshot = NSDiffableDataSourceSnapshot<String, String>
 
+    private static let maximumContentWidth: CGFloat = 840
+
     let listAppearance: UICollectionLayoutListConfiguration.Appearance
     private(set) lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private lazy var dataSource = makeDataSource()
@@ -39,6 +41,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         super.viewDidLoad()
         collectionView.delegate = self
         collectionView.keyboardDismissMode = .interactive
+        // Arrow keys walk through the sidebar's pages; elsewhere a row acts, so
+        // it waits for the space bar.
+        collectionView.selectionFollowsFocus = listAppearance == .sidebar
         view.addSubview(collectionView)
         // The list ends above the keyboard, which makes UIKit scroll the edited
         // row into view.
@@ -50,8 +55,14 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         }
         setContentScrollView(collectionView)
         let press = UILongPressGestureRecognizer(target: self, action: #selector(dragRow))
-        press.delegate = self
-        collectionView.addGestureRecognizer(press)
+        // The mouse scrolls without dragging, so it moves a row at once.
+        let drag = UIPanGestureRecognizer(target: self, action: #selector(dragRow))
+        press.allowedTouchTypes = [UITouch.TouchType.direct, .pencil].map { $0.rawValue as NSNumber }
+        drag.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
+        for gesture in [press, drag] {
+            gesture.delegate = self
+            collectionView.addGestureRecognizer(gesture)
+        }
     }
 
     override func updateProperties() {
@@ -171,7 +182,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
             configuration.trailingSwipeActionsConfigurationProvider = { [weak self] in
                 self?.swipeActions(at: $0, side: \.trailingSwipe)
             }
-            return NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
+            let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
+            // A label and its value stay close together in a wide window.
+            // The insets count what the sidebar covers.
+            let insets = section.contentInsets
+            let width = environment.container.contentSize.width - insets.leading - insets.trailing
+            if listAppearance == .insetGrouped, width > Self.maximumContentWidth {
+                section.contentInsets.leading += (width - Self.maximumContentWidth) / 2
+                section.contentInsets.trailing += (width - Self.maximumContentWidth) / 2
+            }
+            return section
         }
     }
 
@@ -280,6 +300,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         } else {
             var configuration = UIListContentConfiguration.footer()
             configuration.text = section.footer
+            // Apart from the next section's header.
+            configuration.directionalLayoutMargins.bottom += 12
             cell.contentConfiguration = configuration
         }
     }
@@ -313,11 +335,13 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     /// A long press drags a row, like the reorder control some rows show.
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        collectionView.indexPathForItem(at: gesture.location(in: collectionView))
-            .flatMap(dataSource.itemIdentifier).map(canReorder) ?? false
+        guard let indexPath = collectionView.indexPathForItem(at: gesture.location(in: collectionView)),
+              let id = dataSource.itemIdentifier(for: indexPath) else { return false }
+        // In a row that is being edited, dragging selects text.
+        return canReorder(id) && collectionView.cellForItem(at: indexPath)?.containsFirstResponder == false
     }
 
-    @objc private func dragRow(_ gesture: UILongPressGestureRecognizer) {
+    @objc private func dragRow(_ gesture: UIGestureRecognizer) {
         let location = gesture.location(in: collectionView)
         switch gesture.state {
         case .began:
@@ -384,19 +408,29 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         return IndexPath(item: item, section: original.section)
     }
 
+    func collectionView(
+        _ collectionView: UICollectionView, selectionFollowsFocusForItemAt indexPath: IndexPath
+    ) -> Bool {
+        collectionView.selectionFollowsFocus && row(at: indexPath)?.actsOnFocus ?? false
+    }
+
     func collectionView(_: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
-        dataSource.itemIdentifier(for: indexPath).flatMap { rows[$0]?.onSelect } != nil
+        row(at: indexPath)?.onSelect != nil
     }
 
     /// Taps only run the row's action; the highlight follows `isSelected`.
     func collectionView(_: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
-        dataSource.itemIdentifier(for: indexPath).flatMap { rows[$0]?.onSelect }?()
+        row(at: indexPath)?.onSelect?()
         return false
     }
 
     func collectionView(_: UICollectionView, shouldDeselectItemAt indexPath: IndexPath) -> Bool {
-        dataSource.itemIdentifier(for: indexPath).flatMap { rows[$0]?.onSelect }?()
+        row(at: indexPath)?.onSelect?()
         return false
+    }
+
+    private func row(at indexPath: IndexPath) -> ListRow? {
+        dataSource.itemIdentifier(for: indexPath).flatMap { rows[$0] }
     }
 
     func collectionView(
@@ -406,10 +440,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     ) -> UIContextMenuConfiguration? {
         guard let indexPath = indexPaths.first,
               let id = dataSource.itemIdentifier(for: indexPath),
-              rows[id]?.menu.isEmpty == false
+              rows[id]?.contextMenu.isEmpty == false
         else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
-            self?.rows[id].flatMap { RowAction.menu($0.menu) }
+            self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }
         }
     }
 

@@ -191,12 +191,14 @@ final class DetailRowView: UIView {
 
     /// Lines keep their labels, so that only their text changes.
     private func show(_ lines: [DetailRow.Line]) {
-        while lineLabels.count < lines.count {
+        for line in lines.dropFirst(lineLabels.count) {
             let label = UILabel()
             label.numberOfLines = 0
             label.adjustsFontForContentSizeCategory = true
+            Self.style(label, for: line)
+            label.text = line.text
             lineLabels.append(label)
-            texts.insertArrangedSubview(label, at: lineLabels.count)
+            texts.insertInPlace(label, at: lineLabels.count)
         }
         for (index, label) in lineLabels.enumerated() {
             label.isHidden = index >= lines.count

@@ -35,7 +35,7 @@ final class IconTileView: UIView {
 
     func configure(symbol: String, tint: UIColor, style: Style = .soft, animated: Bool = false) {
         if self.symbol != symbol, let image = UIImage(systemName: symbol) {
-            if animated {
+            if animated, UIAccessibility.isReduceMotionEnabled == false {
                 imageView.setSymbolImage(image, contentTransition: .replace)
             } else {
                 imageView.image = image

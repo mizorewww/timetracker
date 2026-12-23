@@ -89,8 +89,8 @@ extension SceneContext {
 final class TaskTimerButton: PressableButton {
     enum Style {
         case iconOnly
-        /// A capsule with a title, tinted with the task's color.
-        case labeled(tint: UIColor)
+        /// A capsule with a title.
+        case labeled
     }
 
     var onTap: (() -> Void)?
@@ -130,25 +130,22 @@ final class TaskTimerButton: PressableButton {
             configuration.baseForegroundColor = UIColor(resource: .accent)
             configuration.image = UIImage(systemName: kind.compactSystemImage)
             configuration.preferredSymbolConfigurationForImage = .init(textStyle: .title1)
-        case let .labeled(tint):
+        case .labeled:
             configuration = .tinted()
             configuration.cornerStyle = .capsule
             configuration.title = kind.title
             configuration.image = UIImage(systemName: kind.labeledSystemImage)
             configuration.imagePadding = 6
             configuration.preferredSymbolConfigurationForImage = .init(textStyle: .body, scale: .small)
-            configuration.baseForegroundColor = tint
-            configuration.baseBackgroundColor = tint
         }
         if kind == .stop {
             configuration.baseForegroundColor = .systemRed
             configuration.baseBackgroundColor = .systemRed
         }
-        configuration.symbolContentTransition = UIAccessibility.isReduceMotionEnabled
-            ? nil
-            : UISymbolContentTransition(.replace)
+        configuration.symbolContentTransition = Motion.symbolReplacement
         self.configuration = configuration
         accessibilityLabel = kind.accessibilityLabel(for: taskTitle)
+        toolTip = configuration.title == nil ? kind.title : nil
         accessibilityHint = kind.accessibilityHint
     }
 }

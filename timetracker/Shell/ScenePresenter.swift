@@ -17,6 +17,24 @@ final class SheetNavigationController: UINavigationController, RoutedSheet {
         if isBeingDismissed { onDismissed?() }
     }
 
+    #if targetEnvironment(macCatalyst)
+    /// In dark mode a sheet has the color of the window behind it.
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let radius: CGFloat = 20
+        sheetPresentationController?.preferredCornerRadius = radius
+        view.layer.cornerRadius = radius
+        view.layer.cornerCurve = .continuous
+        view.layer.borderWidth = 1
+        updateBorder()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (sheet: Self, _) in sheet.updateBorder() }
+    }
+
+    private func updateBorder() {
+        view.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
+    }
+    #endif
+
     // MARK: - Escape
 
     override var keyCommands: [UIKeyCommand]? {

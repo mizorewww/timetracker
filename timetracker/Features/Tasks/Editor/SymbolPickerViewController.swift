@@ -51,6 +51,7 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         navigationItem.rightBarButtonItem = colorButton
 
         search.searchResultsUpdater = self
+        search.updatesWhenEditingEnds()
         search.obscuresBackgroundDuringPresentation = false
         search.hidesNavigationBarDuringPresentation = false
         search.searchBar.placeholder = AppStrings.localized("editor.symbol.search")
@@ -113,7 +114,11 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
                     .forEach(configureHeader)
             }
         }
-        contentUnavailableConfiguration = symbols.isEmpty ? UIContentUnavailableConfiguration.search() : nil
+        if symbols.isEmpty != (contentUnavailableConfiguration != nil) {
+            Motion.crossfade(view) { self.contentUnavailableConfiguration = symbols.isEmpty
+                ? UIContentUnavailableConfiguration.search() : nil
+            }
+        }
         guard let indexPath = dataSource.indexPath(for: symbolName) else { return }
         collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
     }

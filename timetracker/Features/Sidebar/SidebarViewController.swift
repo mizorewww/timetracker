@@ -26,6 +26,14 @@ final class SidebarViewController: ListViewController {
         clock.stop()
     }
 
+    override func updateProperties() {
+        let previousTaskID = revealed?.taskID
+        super.updateProperties()
+        guard let taskID = revealed?.taskID, taskID != previousTaskID,
+              cell(forRow: taskID.uuidString) == nil else { return }
+        scrollToRow(taskID.uuidString)
+    }
+
     override func makeSections() -> [ListSection] {
         // The Focus badge counts one day's rounds.
         clock.refresh(isLive: false)
@@ -88,7 +96,7 @@ final class SidebarViewController: ListViewController {
     }
 
     private func settingsRow() -> ListRow {
-        ListRow(
+        var row = ListRow(
             id: "settings",
             content: "settings",
             configuration: { _ in
@@ -100,6 +108,8 @@ final class SidebarViewController: ListViewController {
             identifier: "sidebar.Settings",
             onSelect: { [context] in context.presentationRouter.present(.settings) }
         )
+        row.actsOnFocus = false
+        return row
     }
 
     private func taskRow(_ model: TaskTreeRowModel, selectedTaskID: UUID?) -> ListRow? {
@@ -109,7 +119,7 @@ final class SidebarViewController: ListViewController {
         var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
         content.context = .hierarchical
         content.depth = model.depth
-        content.disclosure = .init(depth: model.depth, hasChildren: model.hasChildren, isExpanded: model.isExpanded)
+        content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
         content.disclosureIdentifier = "sidebar.disclosure.\(taskID.uuidString)"
         content.checklist = progress.totalCount > 0 ? progress : nil
         content.isRunning = store.activeSegment(for: taskID) != nil
@@ -156,13 +166,14 @@ final class SidebarViewController: ListViewController {
     }
 
     private func count(for destination: TimeTrackerStore.DesktopDestination) -> Int? {
-        switch destination {
+        let count = switch destination {
         case .today: store.activeSegments.count
         case .inbox: store.openInboxItemCount
         case .tasks: store.visibleTaskCount
         case .pomodoro: store.completedPomodoroCount(on: clock.now)
-        case .analytics: nil
+        case .analytics: 0
         }
+        return count == 0 ? nil : count
     }
 }
 

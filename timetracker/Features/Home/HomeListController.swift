@@ -159,6 +159,7 @@ final class HomeListController: ListViewController {
             icon: .init(symbol: "square.stack.3d.up", tint: Theme.grossTime, style: .soft),
             title: AppStrings.grossTime,
             value: DurationFormatter.compact(metrics.grossSeconds),
+            amount: metrics.grossSeconds,
             isValueProminent: true
         ), identifier: "home.overview.gross")]
         if showsWall {
@@ -166,6 +167,7 @@ final class HomeListController: ListViewController {
                 icon: .init(symbol: "timeline.selection", tint: Theme.wallTime, style: .soft),
                 title: AppStrings.wallTime,
                 value: DurationFormatter.compact(metrics.wallSeconds),
+                amount: metrics.wallSeconds,
                 isValueProminent: true
             ), identifier: "home.overview.wall"))
         }
@@ -298,10 +300,12 @@ final class HomeListController: ListViewController {
                 icon: .init(symbol: visual.symbolName, tint: tint, style: .soft),
                 title: task.title,
                 lines: [
-                    .caption(store.path(for: task)),
-                    .strong("\(rollup.remainingDisplayText) · \(days)"),
+                    store.parentPath(for: task).map { .caption($0) },
+                    .strong([
+                        rollup.remainingDisplayText, rollup.projectedDays == nil ? nil : days,
+                    ].compactMap(\.self).joined(separator: " · ")),
                     .caption(rollup.reason),
-                ] + (basis.isEmpty ? [] : [.caption(basis.joined(separator: " · "))]),
+                ].compactMap(\.self) + (basis.isEmpty ? [] : [.caption(basis.joined(separator: " · "))]),
                 progress: .init(fraction: rollup.completionFraction, tint: tint),
                 value: progress,
                 spoken: .init(label: task.title, value: ListFormatter.localizedString(byJoining: [

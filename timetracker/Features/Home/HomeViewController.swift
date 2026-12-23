@@ -7,6 +7,7 @@ final class HomeViewController: UIViewController {
     private let main: HomeListController
     private let side: HomeListController
     private var showsSide: Bool?
+    private static let sideShare: CGFloat = 0.4
 
     init(context: SceneContext, shell: RootLayoutPolicy.Shell) {
         main = HomeListController(context: context)
@@ -31,33 +32,49 @@ final class HomeViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
-        for list in [main, side] {
-            addChild(list)
-            view.addSubview(list.view)
-            list.didMove(toParent: self)
-        }
+        add(main)
+        // The main list reaches behind the side list, so that its fade under the
+        // title spans the whole bar.
+        main.view.snp.makeConstraints { $0.edges.equalToSuperview() }
         main.collectionView.accessibilityIdentifier = "home.view"
         setContentScrollView(main.collectionView)
+    }
+
+    private func add(_ list: HomeListController) {
+        addChild(list)
+        view.addSubview(list.view)
+        list.didMove(toParent: self)
+    }
+
+    private func showSide() {
+        side.sections = .side
+        add(side)
+        side.view.snp.makeConstraints { make in
+            make.trailing.verticalEdges.equalToSuperview()
+            make.width.equalTo(view.safeAreaLayoutGuide).multipliedBy(Self.sideShare)
+        }
+        side.view.backgroundColor = .clear
+        side.collectionView.backgroundColor = .clear
+    }
+
+    private func hideSide() {
+        side.willMove(toParent: nil)
+        side.view.removeFromSuperview()
+        side.removeFromParent()
     }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         let isLargeText = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        let hasRoom = view.bounds.width >= 860 && isLargeText == false
+        // The page also reaches below the sidebar.
+        let width = view.safeAreaLayoutGuide.layoutFrame.width
+        let hasRoom = width >= 760 && isLargeText == false
+        main.additionalSafeAreaInsets.right = hasRoom ? width * Self.sideShare : 0
         guard hasRoom != showsSide else { return }
+        if hasRoom { showSide() } else if showsSide == true { hideSide() }
         showsSide = hasRoom
         main.sections = hasRoom ? .main : .all
-        side.sections = .side
-        side.view.isHidden = hasRoom == false
         // Two lists share the bar, so its title cannot follow either of them.
         navigationItem.largeTitleDisplayMode = hasRoom ? .never : .automatic
-        main.view.snp.remakeConstraints { make in
-            make.leading.verticalEdges.equalToSuperview()
-            if hasRoom { make.trailing.equalTo(side.view.snp.leading) } else { make.trailing.equalToSuperview() }
-        }
-        side.view.snp.remakeConstraints { make in
-            make.trailing.verticalEdges.equalToSuperview()
-            make.width.equalToSuperview().multipliedBy(0.4)
-        }
     }
 }

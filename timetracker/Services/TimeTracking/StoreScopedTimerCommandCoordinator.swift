@@ -41,7 +41,7 @@ struct StoreScopedTimerCommandCoordinator {
     }
 
     /// Stops one timer: the given one, the task's only one, or the only one
-    /// running. Changes nothing when that does not identify exactly one.
+    /// running. Stops nothing when that does not identify exactly one.
     func stop(segmentID: UUID? = nil, taskID: UUID? = nil) throws -> LedgerCommandResult {
         try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
             let matches = try ledger.activeSegments().filter {

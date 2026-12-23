@@ -1,7 +1,12 @@
 import UIKit
 
-/// Gross and wall time per day, with a legend when both are shown. The marks
-/// grow from the baseline the first time the chart appears.
+/// Lets a page's chart grow from its baseline once, not again when scrolling
+/// or navigation recreates the view.
+final class ChartReveal {
+    fileprivate var isPending = true
+}
+
+/// Gross and wall time per day, with a legend when both are shown.
 final class DailyTimeSeriesChartView: UIStackView {
     private let plot = DailyTimeSeriesPlotView()
     private let legend = AdaptiveGridView()
@@ -29,12 +34,13 @@ final class DailyTimeSeriesChartView: UIStackView {
         mode: DailyTimeSeriesChartMode,
         height: CGFloat,
         accessibilityTitle: String,
-        accessibilitySummary: String? = nil
+        accessibilitySummary: String? = nil,
+        reveal: ChartReveal? = nil
     ) {
         plotHeight.constant = height
         accessibilityLabel = accessibilityTitle
         accessibilityValue = accessibilitySummary
-        plot.configure(points: points, mode: mode)
+        plot.configure(points: points, mode: mode, reveal: reveal)
         guard mode != self.mode else { return }
         self.mode = mode
         let gross = ChartLegendItemView(color: Theme.grossTime, title: AppStrings.grossTime)
@@ -48,8 +54,18 @@ final class DailyTimeSeriesChartView: UIStackView {
     }
 }
 
-/// Draws the axes; the marks are layers above them so they can grow.
+/// Draws the axes; the marks are views above them so they can move.
 private final class DailyTimeSeriesPlotView: UIView {
+    private struct MarkKey: Hashable {
+        enum Series {
+            case gross
+            case wall
+        }
+
+        let series: Series
+        let index: Int
+    }
+
     private struct Geometry {
         var area: CGRect
         var ticks: [(seconds: Int, text: ChartText)]
@@ -68,23 +84,19 @@ private final class DailyTimeSeriesPlotView: UIView {
 
     private var points: [DailyAnalyticsPoint] = []
     private var mode = DailyTimeSeriesChartMode.grossBars
-    private let marks = CALayer()
-    private let grossLayer = CAShapeLayer()
-    private let wallLayer = CAShapeLayer()
-    private let lineLayer = CAShapeLayer()
-    private var hasRevealed = false
+    private var reveal: ChartReveal?
+    private let marksView = UIView()
+    private let line = ChartStrokeView()
+    private var linePointCount = 0
+    private lazy var marks = ChartMarks<MarkKey, UIView>(in: marksView)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isOpaque = false
         contentMode = .redraw
         semanticContentAttribute = .forceLeftToRight
-        marks.anchorPoint = CGPoint(x: 0.5, y: 1)
-        layer.addSublayer(marks)
-        lineLayer.fillColor = nil
-        lineLayer.lineWidth = 2
-        lineLayer.lineJoin = .round
-        for layer in [wallLayer, lineLayer, grossLayer] { marks.addSublayer(layer) }
+        addSubview(marksView)
+        addSubview(line)
     }
 
     @available(*, unavailable)
@@ -92,11 +104,15 @@ private final class DailyTimeSeriesPlotView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(points: [DailyAnalyticsPoint], mode: DailyTimeSeriesChartMode) {
-        self.points = points
-        self.mode = mode
-        setNeedsLayout()
-        setNeedsDisplay()
+    func configure(points: [DailyAnalyticsPoint], mode: DailyTimeSeriesChartMode, reveal: ChartReveal?) {
+        self.reveal = reveal
+        guard points != self.points || mode != self.mode else { return }
+        Motion.animate(self) {
+            self.points = points
+            self.mode = mode
+            self.setNeedsLayout()
+            self.setNeedsDisplay()
+        }
     }
 
     private func geometry() -> Geometry {
@@ -127,68 +143,17 @@ private final class DailyTimeSeriesPlotView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let geometry = geometry()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        marks.bounds = CGRect(origin: .zero, size: CGSize(width: bounds.width, height: geometry.area.maxY))
-        marks.position = CGPoint(x: bounds.midX, y: geometry.area.maxY)
-        let gross = Theme.grossTime.resolvedColor(with: traitCollection).cgColor
-        wallLayer.fillColor = Theme.wallTime.resolvedColor(with: traitCollection).cgColor
-        grossLayer.fillColor = gross
-        lineLayer.strokeColor = gross
-
-        let wide = min(geometry.dayWidth * 0.62, 48)
-        let narrow = min(geometry.dayWidth * 0.38, 30)
-        switch mode {
-        case .grossBars:
-            grossLayer.path = bars(\.grossSeconds, geometry, width: wide, offset: -wide / 2)
-            wallLayer.path = nil
-            lineLayer.path = nil
-        case .grossAndWallBars:
-            grossLayer.path = bars(\.grossSeconds, geometry, width: narrow, offset: -narrow)
-            wallLayer.path = bars(\.wallSeconds, geometry, width: narrow, offset: 0)
-            lineLayer.path = nil
-        case .wallBarsAndGrossLine:
-            wallLayer.path = bars(\.wallSeconds, geometry, width: wide, offset: -wide / 2)
-            let positions = points.indices.map { index in
-                CGPoint(x: geometry.midX(index), y: geometry.y(points[index].grossSeconds))
-            }
-            let line = CGMutablePath()
-            line.addLines(between: positions)
-            lineLayer.path = line
-            let radius = min(4, geometry.dayWidth * 0.3)
-            let dots = CGMutablePath()
-            for position in positions {
-                dots.addEllipse(in: CGRect(
-                    x: position.x - radius, y: position.y - radius, width: 2 * radius, height: 2 * radius
-                ))
-            }
-            grossLayer.path = dots
-        }
-        CATransaction.commit()
+        guard points.isEmpty == false, geometry.area.width > 0 else { return }
         updateAccessibilityElements(geometry)
-        revealIfNeeded()
-    }
-
-    private func bars(
-        _ seconds: KeyPath<DailyAnalyticsPoint, Int>,
-        _ geometry: Geometry,
-        width: CGFloat,
-        offset: CGFloat
-    ) -> CGPath {
-        let path = CGMutablePath()
-        for (index, point) in points.enumerated() where point[keyPath: seconds] > 0 {
-            let top = min(geometry.y(point[keyPath: seconds]), geometry.area.maxY - 1)
-            let frame = CGRect(
-                x: geometry.midX(index) + offset, y: top, width: width, height: geometry.area.maxY - top
-            )
-            let radius = min(3, frame.width / 2, frame.height / 2)
-            path.addPath(UIBezierPath(
-                roundedRect: frame,
-                byRoundingCorners: [.topLeft, .topRight],
-                cornerRadii: CGSize(width: radius, height: radius)
-            ).cgPath)
+        guard let reveal, reveal.isPending else { return place(geometry) }
+        guard window != nil else { return }
+        guard UIView.areAnimationsEnabled else {
+            // Lists size and insert cells with animations off.
+            Task { [weak self] in self?.setNeedsLayout() }
+            return
         }
-        return path
+        reveal.isPending = false
+        Motion.animate(marksView) { self.place(geometry) }
     }
 
     override func didMoveToWindow() {
@@ -196,15 +161,61 @@ private final class DailyTimeSeriesPlotView: UIView {
         setNeedsLayout()
     }
 
-    private func revealIfNeeded() {
-        guard hasRevealed == false, window != nil, points.isEmpty == false, bounds.width > 0 else { return }
-        hasRevealed = true
-        guard UIAccessibility.isReduceMotionEnabled == false else { return }
-        let growth = CABasicAnimation(keyPath: "transform.scale.y")
-        growth.fromValue = 0
-        growth.duration = 0.6
-        growth.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        marks.add(growth, forKey: "reveal")
+    private func place(_ geometry: Geometry) {
+        marksView.frame = bounds
+        let wide = min(geometry.dayWidth * 0.62, 48)
+        let narrow = min(geometry.dayWidth * 0.38, 30)
+        let dot = min(8, geometry.dayWidth * 0.6)
+        let indices = Array(points.indices)
+        let keys = switch mode {
+        case .grossBars: indices.map { MarkKey(series: .gross, index: $0) }
+        case .grossAndWallBars, .wallBarsAndGrossLine:
+            indices.map { MarkKey(series: .wall, index: $0) } + indices.map { MarkKey(series: .gross, index: $0) }
+        }
+        marks.update(keys) { key, mark in
+            let midX = geometry.midX(key.index)
+            let isGross = key.series == .gross
+            let seconds = isGross ? points[key.index].grossSeconds : points[key.index].wallSeconds
+            mark.backgroundColor = isGross ? Theme.grossTime : Theme.wallTime
+            if isGross, mode == .wallBarsAndGrossLine {
+                mark.frame = CGRect(x: midX - dot / 2, y: geometry.y(seconds) - dot / 2, width: dot, height: dot)
+                mark.layer.cornerRadius = dot / 2
+                mark.layer.maskedCorners = [
+                    .layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner,
+                ]
+                return
+            }
+            let width = mode == .grossAndWallBars ? narrow : wide
+            let x = mode != .grossAndWallBars ? midX - width / 2 : (isGross ? midX - width : midX)
+            let height = seconds > 0 ? max(1, geometry.area.maxY - geometry.y(seconds)) : 0
+            mark.frame = CGRect(x: x, y: geometry.area.maxY - height, width: width, height: height)
+            mark.layer.cornerRadius = min(3, width / 2, height)
+            mark.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        } collapse: { mark in
+            mark.frame = CGRect(x: mark.frame.minX, y: geometry.area.maxY, width: mark.frame.width, height: 0)
+        }
+        placeLine(geometry)
+    }
+
+    private func placeLine(_ geometry: Geometry) {
+        let positions = mode == .wallBarsAndGrossLine ? points.indices.map { index in
+            CGPoint(x: geometry.midX(index), y: geometry.y(points[index].grossSeconds))
+        } : []
+        func path(_ positions: [CGPoint]) -> CGPath {
+            let path = CGMutablePath()
+            path.addLines(between: positions)
+            return path
+        }
+        line.frame = bounds
+        line.color = Theme.grossTime
+        if positions.count != linePointCount {
+            // Only paths of the same points can morph; a new one rises.
+            linePointCount = positions.count
+            UIView.performWithoutAnimation {
+                line.stroke(path(positions.map { CGPoint(x: $0.x, y: geometry.area.maxY) }), width: 2)
+            }
+        }
+        line.stroke(path(positions), width: 2)
     }
 
     // MARK: - Axes

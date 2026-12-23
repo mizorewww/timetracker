@@ -47,6 +47,8 @@ struct DetailRow: Hashable {
     var lines: [Line] = []
     var progress: Progress?
     var value: String?
+    /// Orders the value, so that a change rolls the way the number went.
+    var amount: Int?
     var isValueProminent = false
     var valueCaption: String?
     var spoken: Spoken?
@@ -90,7 +92,12 @@ final class DetailRowView: UIView {
     private let glyph = UIImageView()
     private let titleLabel = UILabel()
     private let progressView = UIProgressView()
-    private let valueLabel = UILabel()
+    private let rollingValue = RollingLabel()
+    private var valueLabel: UILabel {
+        rollingValue.label
+    }
+
+    private var lineLabels: [UILabel] = []
     private let captionLabel = UILabel()
     private var detail: DetailRow?
 
@@ -104,9 +111,12 @@ final class DetailRowView: UIView {
             label.adjustsFontForContentSizeCategory = true
             label.numberOfLines = 0
         }
-        valueLabel.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
-        valueLabel.setContentHuggingPriority(.required, for: .horizontal)
-        captionLabel.setContentHuggingPriority(.required, for: .horizontal)
+        for label in [valueLabel, captionLabel] {
+            // They share a width: the longer of the two must win over the
+            // shorter one's wish to stay narrow.
+            label.setContentHuggingPriority(.defaultLow + 1, for: .horizontal)
+            label.setContentCompressionResistancePriority(.required - 1, for: .horizontal)
+        }
         glyph.contentMode = .center
         glyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .subheadline)
             .applying(UIImage.SymbolConfiguration(weight: .semibold))
@@ -116,9 +126,10 @@ final class DetailRowView: UIView {
 
         texts.axis = .vertical
         texts.spacing = 3
+        for view in [titleLabel, progressView] { texts.addArrangedSubview(view) }
         values.axis = .vertical
         values.spacing = 2
-        for label in [valueLabel, captionLabel] { values.addArrangedSubview(label) }
+        for view in [rollingValue, captionLabel] { values.addArrangedSubview(view) }
         leading.spacing = 12
         leading.alignment = .top
         for view in [tile, glyph, texts] { leading.addArrangedSubview(view) }
@@ -136,6 +147,7 @@ final class DetailRowView: UIView {
 
     func configure(_ detail: DetailRow) {
         guard detail != self.detail else { return }
+        let previousAmount = self.detail?.amount
         self.detail = detail
         tile.isHidden = detail.icon == nil || detail.icon?.style == .plain
         glyph.isHidden = detail.icon?.style != .plain
@@ -149,19 +161,21 @@ final class DetailRowView: UIView {
         }
         titleLabel.text = detail.title
         leading.alignment = detail.lines.isEmpty && detail.progress == nil ? .center : .top
-        texts.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        texts.addArrangedSubview(titleLabel)
-        for line in detail.lines { texts.addArrangedSubview(Self.label(for: line)) }
+        show(detail.lines)
+        progressView.isHidden = detail.progress == nil
         if let progress = detail.progress {
-            progressView.progress = Float(progress.fraction)
+            progressView.setProgress(Float(progress.fraction), animated: UIView.areAnimationsEnabled)
             progressView.progressTintColor = progress.tint
-            texts.addArrangedSubview(progressView)
         }
         valueLabel.font = detail.isValueProminent
             ? Theme.font(.title3, weight: .semibold, monospacedDigits: true)
             : Theme.font(.body, monospacedDigits: true)
-        valueLabel.text = detail.value
-        valueLabel.isHidden = detail.value == nil
+        if let amount = detail.amount, let previousAmount, let value = detail.value {
+            valueLabel.setText(value, isIncrease: amount > previousAmount)
+        } else {
+            valueLabel.text = detail.value
+        }
+        rollingValue.isHidden = detail.value == nil
         captionLabel.text = detail.valueCaption
         captionLabel.isHidden = detail.valueCaption == nil
         values.isHidden = detail.value == nil && detail.valueCaption == nil
@@ -172,11 +186,25 @@ final class DetailRowView: UIView {
             ?? [detail.value, detail.valueCaption].compactMap(\.self).joined(separator: ", ")
     }
 
-    private static func label(for line: DetailRow.Line) -> UILabel {
-        let label = UILabel()
-        label.text = line.text
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
+    /// Lines keep their labels, so that only their text changes.
+    private func show(_ lines: [DetailRow.Line]) {
+        while lineLabels.count < lines.count {
+            let label = UILabel()
+            label.numberOfLines = 0
+            label.adjustsFontForContentSizeCategory = true
+            lineLabels.append(label)
+            texts.insertArrangedSubview(label, at: lineLabels.count)
+        }
+        for (index, label) in lineLabels.enumerated() {
+            label.isHidden = index >= lines.count
+            guard index < lines.count else { continue }
+            Self.style(label, for: lines[index])
+            guard label.text != lines[index].text else { continue }
+            Motion.crossfade(label) { label.text = lines[index].text }
+        }
+    }
+
+    private static func style(_ label: UILabel, for line: DetailRow.Line) {
         switch line {
         case .caption:
             label.font = Theme.font(.caption1, monospacedDigits: true)
@@ -186,18 +214,21 @@ final class DetailRowView: UIView {
             label.textColor = .secondaryLabel
         case .strong:
             label.font = Theme.font(.headline, weight: .semibold, monospacedDigits: true)
+            label.textColor = .label
         case .link:
             label.font = Theme.font(.subheadline, weight: .medium)
             label.textColor = .tintColor
         }
-        return label
     }
 
     private func updateAxis() {
         let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         stack.axis = stacks ? .vertical : .horizontal
         stack.alignment = stacks ? .fill : .center
-        values.alignment = stacks ? .leading : .trailing
-        for label in [valueLabel, captionLabel] { label.textAlignment = stacks ? .natural : .right }
+        for label in [valueLabel, captionLabel] {
+            label.textAlignment = stacks ? .natural : .right
+            // Beside the title the value keeps its width and the title wraps.
+            label.numberOfLines = stacks ? 0 : 1
+        }
     }
 }

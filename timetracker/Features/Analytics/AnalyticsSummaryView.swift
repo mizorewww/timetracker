@@ -39,11 +39,14 @@ final class AnalyticsSummaryView: UIStackView {
     }
 
     func configure(_ snapshot: AnalyticsSnapshot) {
-        gross.value = DurationFormatter.compact(snapshot.overview.grossSeconds)
-        wall.value = DurationFormatter.compact(snapshot.overview.wallSeconds)
-        focus.value = "\(snapshot.overview.pomodoroCount)"
-        average.value = DurationFormatter.compact(snapshot.rhythm.dailyAverageGrossSeconds)
-        overlap.value = "\(Int((snapshot.quality.overlapRatio * 100).rounded()))%"
+        let overview = snapshot.overview
+        let averageSeconds = snapshot.rhythm.dailyAverageGrossSeconds
+        let overlapPercent = Int((snapshot.quality.overlapRatio * 100).rounded())
+        gross.show(DurationFormatter.compact(overview.grossSeconds), amount: overview.grossSeconds)
+        wall.show(DurationFormatter.compact(overview.wallSeconds), amount: overview.wallSeconds)
+        focus.show("\(overview.pomodoroCount)", amount: overview.pomodoroCount)
+        average.show(DurationFormatter.compact(averageSeconds), amount: averageSeconds)
+        overlap.show("\(overlapPercent)%", amount: overlapPercent)
         accessibilityLabel = [gross, wall, focus, average, overlap].map(\.spokenText).joined(separator: ", ")
     }
 
@@ -61,8 +64,9 @@ final class AnalyticsSummaryView: UIStackView {
 }
 
 private final class MetricView: UIStackView {
-    private let valueLabel = UILabel()
+    private let rolling = RollingLabel()
     private let nameLabel = UILabel()
+    private var amount = 0
 
     init(
         font: UIFont = Theme.font(.body, weight: .semibold, monospacedDigits: true),
@@ -72,6 +76,7 @@ private final class MetricView: UIStackView {
         super.init(frame: .zero)
         axis = .vertical
         spacing = 2
+        let valueLabel = rolling.label
         valueLabel.font = font
         valueLabel.adjustsFontSizeToFitWidth = true
         valueLabel.minimumScaleFactor = 0.6
@@ -79,10 +84,8 @@ private final class MetricView: UIStackView {
         nameLabel.font = .preferredFont(forTextStyle: labelStyle)
         nameLabel.textColor = .secondaryLabel
         nameLabel.numberOfLines = 0
-        for label in [valueLabel, nameLabel] {
-            label.adjustsFontForContentSizeCategory = true
-            addArrangedSubview(label)
-        }
+        for label in [valueLabel, nameLabel] { label.adjustsFontForContentSizeCategory = true }
+        for view in [rolling, nameLabel] { addArrangedSubview(view) }
     }
 
     @available(*, unavailable)
@@ -90,8 +93,9 @@ private final class MetricView: UIStackView {
         fatalError("init(coder:) is not supported")
     }
 
-    var value = "" {
-        didSet { valueLabel.text = value }
+    func show(_ value: String, amount: Int) {
+        rolling.label.setText(value, isIncrease: amount > self.amount)
+        self.amount = amount
     }
 
     var isTrailing = false {
@@ -99,6 +103,6 @@ private final class MetricView: UIStackView {
     }
 
     var spokenText: String {
-        "\(value) \(nameLabel.text ?? "")"
+        [rolling.label.text, nameLabel.text].compactMap(\.self).joined(separator: " ")
     }
 }

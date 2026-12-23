@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// Tracked time per hour of one day, stacked by task, with the day's largest
@@ -25,7 +26,7 @@ final class HourlyActivityChartView: UIStackView {
     func configure(_ activity: [HourTaskActivity]) {
         guard activity != self.activity else { return }
         self.activity = activity
-        plot.activity = activity
+        plot.configure(activity)
         var tasks: [UUID: (slice: HourTaskSlice, seconds: Int)] = [:]
         for slice in activity.flatMap(\.slices) {
             tasks[slice.taskID, default: (slice, 0)].seconds += slice.seconds
@@ -33,33 +34,42 @@ final class HourlyActivityChartView: UIStackView {
         let largest = tasks.values.sorted { lhs, rhs in
             lhs.seconds == rhs.seconds ? lhs.slice.taskID < rhs.slice.taskID : lhs.seconds > rhs.seconds
         }
-        legend.items = largest.prefix(6).map { task in
+        let items = largest.prefix(6).map { task in
             ChartLegendItemView(color: UIColor(hex: task.slice.colorHex) ?? .systemBlue, title: task.slice.title)
         }
+        Motion.crossfade(legend) { self.legend.items = items }
     }
 }
 
 private final class HourlyActivityPlotView: UIView {
     private static let minimumUpperBoundSeconds = 3600
 
-    var activity: [HourTaskActivity] = [] {
-        didSet {
-            setNeedsLayout()
-            setNeedsDisplay()
-        }
+    private struct SliceKey: Hashable {
+        let hour: Int
+        let taskID: UUID
     }
+
+    private var activity: [HourTaskActivity] = []
+    private lazy var marks = ChartMarks<SliceKey, UIView>(in: self)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isOpaque = false
         contentMode = .redraw
         semanticContentAttribute = .forceLeftToRight
-        heightAnchor.constraint(equalToConstant: 176).isActive = true
+        snp.makeConstraints { $0.height.equalTo(176) }
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    func configure(_ activity: [HourTaskActivity]) {
+        Motion.animate(self) {
+            self.activity = activity
+            self.setNeedsLayout()
+        }
     }
 
     private var axisHeight: CGFloat {
@@ -74,20 +84,8 @@ private final class HourlyActivityPlotView: UIView {
 
     override func draw(_: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
-        let upperBound = max(Self.minimumUpperBoundSeconds, activity.map(\.totalSeconds).max() ?? 0)
-        for point in activity {
-            let column = column(point.hour)
-            context.fillRounded(column, radius: 4, color: UIColor.secondaryLabel.withAlphaComponent(0.12))
-            var bottom = column.maxY
-            for slice in point.slices where slice.seconds > 0 {
-                let height = column.height * CGFloat(slice.seconds) / CGFloat(upperBound)
-                context.fillRounded(
-                    CGRect(x: column.minX, y: bottom - height, width: column.width, height: height),
-                    radius: 3,
-                    color: UIColor(hex: slice.colorHex) ?? .systemBlue
-                )
-                bottom -= height
-            }
+        for hour in 0 ..< 24 {
+            context.fillRounded(column(hour), radius: 4, color: UIColor.secondaryLabel.withAlphaComponent(0.12))
         }
 
         let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
@@ -106,6 +104,7 @@ private final class HourlyActivityPlotView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        placeMarks()
         accessibilityElements = activity.filter { $0.totalSeconds > 0 }.map { point in
             let hour = AnalyticsHourLabelFormatter.string(for: point.hour, calendar: .current, locale: .current)
             let tasks = point.slices.filter { $0.seconds > 0 }.map { slice in
@@ -122,6 +121,34 @@ private final class HourlyActivityPlotView: UIView {
                 value: tasks.joined(separator: ", "),
                 frame: column(point.hour)
             )
+        }
+    }
+
+    private func placeMarks() {
+        let upperBound = max(Self.minimumUpperBoundSeconds, activity.map(\.totalSeconds).max() ?? 0)
+        var keys: [SliceKey] = []
+        var places: [SliceKey: (color: UIColor, frame: CGRect)] = [:]
+        for point in activity {
+            let column = column(point.hour)
+            var bottom = column.maxY
+            for slice in point.slices where slice.seconds > 0 {
+                let height = column.height * CGFloat(slice.seconds) / CGFloat(upperBound)
+                let key = SliceKey(hour: point.hour, taskID: slice.taskID)
+                keys.append(key)
+                places[key] = (UIColor(hex: slice.colorHex) ?? .systemBlue, CGRect(
+                    x: column.minX, y: bottom - height, width: column.width, height: height
+                ))
+                bottom -= height
+            }
+        }
+        let baseline = column(0).maxY
+        marks.update(keys) { key, mark in
+            guard let place = places[key] else { return }
+            mark.backgroundColor = place.color
+            mark.layer.cornerRadius = min(3, place.frame.width / 2, place.frame.height / 2)
+            mark.frame = place.frame
+        } collapse: { mark in
+            mark.frame = CGRect(x: mark.frame.minX, y: baseline, width: mark.frame.width, height: 0)
         }
     }
 }

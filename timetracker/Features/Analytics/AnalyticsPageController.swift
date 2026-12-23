@@ -11,8 +11,6 @@ class AnalyticsPageController: ListViewController {
         self.context = context
         self.session = session
         super.init()
-        // Another period replaces the figures; nothing moves.
-        animatesChanges = false
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -25,7 +23,8 @@ class AnalyticsPageController: ListViewController {
         clock.stop()
     }
 
-    /// `loaded` may belong to another period; its rows are then blanked.
+    /// `loaded` may still belong to the period shown before; its rows are then
+    /// stale.
     func contentSections(for _: AnalyticsLoadedSnapshot) -> [ListSection] {
         []
     }
@@ -49,7 +48,7 @@ class AnalyticsPageController: ListViewController {
         var sections = contentSections(for: loaded)
         if presentation.phase.obscuresLoadedMetrics {
             for section in sections.indices {
-                for row in sections[section].rows.indices { sections[section].rows[row].isBlank = true }
+                for row in sections[section].rows.indices { sections[section].rows[row].isStale = true }
             }
         }
         return [period] + sections
@@ -117,7 +116,7 @@ final class AnalyticsViewController: AnalyticsPageController {
                 footer: String(
                     format: AppStrings.localized("analytics.summary.periodFootnote"), session.periodTitle
                 ),
-                rows: [summaryRow(snapshot)]
+                rows: [summaryRow(loaded)]
             ),
             ListSection(
                 id: "review",
@@ -140,7 +139,8 @@ final class AnalyticsViewController: AnalyticsPageController {
         ]
     }
 
-    private func summaryRow(_ snapshot: AnalyticsSnapshot) -> ListRow {
+    private func summaryRow(_ loaded: AnalyticsLoadedSnapshot) -> ListRow {
+        let snapshot = loaded.snapshot
         guard snapshot.overview.grossSeconds > 0 || snapshot.overview.pomodoroCount > 0 else {
             return .text(
                 id: "summary.empty",
@@ -150,7 +150,7 @@ final class AnalyticsViewController: AnalyticsPageController {
                 identifier: "analytics.summary"
             )
         }
-        return ListRow(id: "summary", configuration: { _ in
+        return ListRow(id: "summary", content: loaded.request, configuration: { _ in
             ViewConfiguration<AnalyticsSummaryView>(make: { AnalyticsSummaryView() }) { $0.configure(snapshot) }
         })
     }

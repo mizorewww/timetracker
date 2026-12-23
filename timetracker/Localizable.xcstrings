@@ -19275,6 +19275,29 @@
         }
       }
     },
+    "task.quantity.row.targetFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal: %1$lld %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标 %1$lld %2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目標 %1$lld %2$@"
+          }
+        }
+      }
+    },
     "task.records.empty": {
       "extractionState": "manual",
       "localizations": {

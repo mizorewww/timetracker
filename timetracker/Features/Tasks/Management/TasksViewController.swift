@@ -6,10 +6,12 @@ final class TasksViewController: SearchableListViewController {
     private var store: TimeTrackerStore { context.store }
     private var expandedTaskIDs: Set<UUID> = []
     private var collapsedSectionIDs: Set<String> = []
+    private var revealedTaskID: UUID?
     private let addButton = UIBarButtonItem(image: UIImage(systemName: "plus"))
 
     init(context: SceneContext) {
         self.context = context
+        revealedTaskID = context.store.createdTaskID
         super.init()
         title = AppStrings.tasks
         addButton.accessibilityLabel = AppStrings.localized("tasks.add")
@@ -24,8 +26,16 @@ final class TasksViewController: SearchableListViewController {
     }
 
     override func updateProperties() {
+        let newTaskID = store.createdTaskID == revealedTaskID ? nil : store.createdTaskID
+        if let newTaskID {
+            store.reveal(newTaskID, expandedTaskIDs: &expandedTaskIDs, collapsedSectionIDs: &collapsedSectionIDs)
+        }
         super.updateProperties()
         addButton.menu = addMenu()
+        if let newTaskID {
+            revealedTaskID = newTaskID
+            scrollToRow(newTaskID.uuidString)
+        }
     }
 
     override func makeSections() -> [ListSection] {
@@ -91,49 +101,51 @@ final class TasksViewController: SearchableListViewController {
             ),
             rows: isExpanded ? section.rows.compactMap { model in
                 store.task(for: model.taskID).map { task in
-                    row(
-                        for: task,
-                        depth: model.depth,
-                        childCount: model.childCount,
-                        isExpanded: model.isExpanded,
-                        supplements: supplements
-                    )
+                    row(for: task, in: model, childCount: model.childCount, supplements: supplements)
                 }
             } : []
         )
     }
 
-    /// `depth` is nil outside the tree, where the row names its parent instead.
+    /// `model` is nil outside the tree, where the row names its parent instead.
     private func row(
         for task: TaskNode,
-        depth: Int? = nil,
+        in model: TaskTreeRowModel? = nil,
         childCount: Int,
-        isExpanded: Bool = false,
         supplements: TaskManagementRowSupplementProjection
     ) -> ListRow {
         let taskID = task.id
         let rollup = store.rollup(for: taskID)
         let progress = store.checklistProgress(for: taskID)
         var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
-        content.context = depth == nil ? .standard : .hierarchical
-        content.depth = depth ?? 0
-        if depth != nil {
-            content.disclosure = .init(hasChildren: childCount > 0, isExpanded: isExpanded)
+        content.context = model == nil ? .standard : .hierarchical
+        content.depth = model?.depth ?? 0
+        if let model {
+            content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
         }
         content.disclosureIdentifier = "tasks.disclosure.\(taskID.uuidString)"
-        content.checklist = progress.totalCount > 0 ? progress : nil
+        let isTemplate = supplements.recurrenceRoleByTaskID[taskID] == .template
+        content.checklist = progress.totalCount > 0 && isTemplate == false ? progress : nil
         content.workedSeconds = rollup?.workedSeconds ?? 0
-        content.isRunning = store.activeSegment(for: taskID) != nil
+        content.isRunning = model.map(store.showsRunningMark) ?? (store.activeSegment(for: taskID) != nil)
         content.note = supplements.recurrenceRoleByTaskID[taskID].map { .init(symbol: $0.systemImage, text: $0.title) }
         content.quantity = supplements.quantityProgressByTaskID[taskID].map {
-            String.localizedStringWithFormat(
-                AppStrings.localized("task.quantity.row.progressFormat"),
-                Int64($0.totalAmount), Int64($0.targetAmount), $0.unitLabel
-            )
+            isTemplate
+                ? .init(text: String.localizedStringWithFormat(
+                    AppStrings.localized("task.quantity.row.targetFormat"), $0.targetAmount, $0.unitLabel
+                ))
+                : .init(text: String.localizedStringWithFormat(
+                    AppStrings.localized("task.quantity.row.progressFormat"),
+                    $0.totalAmount, $0.targetAmount, $0.unitLabel
+                ), isReached: $0.remainingAmount == 0)
         }
         content.accessibilityValue = spokenValue(of: content, rollup: rollup, childCount: childCount)
         content.accessibilityHint = AppStrings.localized("tasks.openDetail")
-        content.timer = .init(kind: store.timerActionKind(for: task), identifier: "tasks.timer.\(taskID.uuidString)")
+        if store.isTaskAvailableForTracking(task) || store.activeSegment(for: taskID) != nil {
+            content.timer = .init(
+                kind: store.timerActionKind(for: task), identifier: "tasks.timer.\(taskID.uuidString)"
+            )
+        }
 
         return ListRow.task(
             content,
@@ -155,7 +167,7 @@ final class TasksViewController: SearchableListViewController {
         return ListFormatter.localizedString(byJoining: [
             identity.fullPath.localizedCaseInsensitiveCompare(identity.title) == .orderedSame ? nil : identity.fullPath,
             content.note?.text,
-            content.quantity,
+            content.quantity?.text,
             content.isRunning ? AppStrings.running : nil,
             content.workedSeconds.map(\.spokenWorkedTime),
             content.checklist?.spokenLabel,

@@ -26,6 +26,11 @@ struct TaskRowContent: Hashable {
         let text: String
     }
 
+    struct Quantity: Hashable {
+        let text: String
+        var isReached = false
+    }
+
     let identity: TaskIdentityPresentation
     /// `.standard` adds the parent path below the title.
     var context = TaskIdentityPresentation.Context.standard
@@ -43,7 +48,7 @@ struct TaskRowContent: Hashable {
     var isEnabled = true
     /// Facts on a last line, such as recurrence and quantity progress.
     var note: Note?
-    var quantity: String?
+    var quantity: Quantity?
     var timer: Timer?
     /// Counts up from here, before the timer button.
     var runningSince: Date?
@@ -386,17 +391,24 @@ final class TaskRowView: UIView {
 
     private func updateFacts() {
         let line = NSMutableAttributedString()
-        if let note = shown?.note {
-            let symbol = UIImage(
-                systemName: note.symbol,
+        func append(symbol: String, tint: UIColor) {
+            let image = UIImage(
+                systemName: symbol,
                 withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption1)
-            )?.withTintColor(.secondaryLabel)
-            if let symbol { line.append(NSAttributedString(attachment: NSTextAttachment(image: symbol))) }
+            )?.withTintColor(tint)
+            if let image { line.append(NSAttributedString(attachment: NSTextAttachment(image: image))) }
+        }
+        if let note = shown?.note {
+            append(symbol: note.symbol, tint: .secondaryLabel)
             line.append(NSAttributedString(string: " " + note.text))
         }
         if let quantity = shown?.quantity {
             if line.length > 0 { line.append(NSAttributedString(string: "   ")) }
-            line.append(NSAttributedString(string: quantity))
+            if quantity.isReached {
+                append(symbol: "checkmark.circle.fill", tint: .systemGreen)
+                line.append(NSAttributedString(string: " "))
+            }
+            line.append(NSAttributedString(string: quantity.text))
         }
         factsLabel.isHidden = line.length == 0
         line.addAttributes(

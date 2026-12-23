@@ -224,6 +224,16 @@ extension TimeTrackerStore {
         taskTreeReadIndex.sections(expandedTaskIDs: expandedTaskIDs)
     }
 
+    /// Opens the ancestors and the category of a task in a list that shows the tree.
+    func reveal(_ taskID: UUID, expandedTaskIDs: inout Set<UUID>, collapsedSectionIDs: inout Set<String>) {
+        guard let task = task(for: taskID) else { return }
+        expandedTaskIDs.formUnion(ancestorTaskIDs(for: taskID))
+        let rootID = rootTask(for: task).id
+        if let section = taskTreeReadIndex.sections.first(where: { $0.rootTaskIDs.contains(rootID) }) {
+            collapsedSectionIDs.remove(section.id)
+        }
+    }
+
     func taskSearchResults(matching query: String) -> [TaskNode] {
         taskTreeReadIndex.taskIDs(matching: query).compactMap { taskByID[$0] }
     }

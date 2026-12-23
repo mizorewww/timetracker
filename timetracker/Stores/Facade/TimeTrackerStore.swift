@@ -124,6 +124,8 @@ final class TimeTrackerStore {
     /// earlier day of a daily task was meant as such; any other day moves on.
     var chosenFocusTask: (taskID: UUID, isEarlierDay: Bool)?
     var chosenFocusPlanID: UUID?
+    /// The task made last, which lists of tasks open and scroll to.
+    var createdTaskID: UUID?
     var desktopDestination: DesktopDestination = .today
     var tasksRoute: TasksRoute?
     var todayTaskRoute: TasksRoute?

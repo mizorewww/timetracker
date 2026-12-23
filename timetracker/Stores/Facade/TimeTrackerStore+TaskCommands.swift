@@ -44,6 +44,7 @@ extension TimeTrackerStore {
             finishStoreScopedMutation(events: [.tasksChanged, .checklistChanged])
             if selectsSavedTask {
                 selectedTaskID = savedTaskID
+                createdTaskID = savedTaskID
             }
             if let returnDestination {
                 desktopDestination = returnDestination

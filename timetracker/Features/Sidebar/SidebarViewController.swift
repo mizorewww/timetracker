@@ -111,7 +111,7 @@ final class SidebarViewController: ListViewController {
         content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
         content.disclosureIdentifier = "sidebar.disclosure.\(taskID.uuidString)"
         content.checklist = progress.totalCount > 0 ? progress : nil
-        content.isRunning = store.activeSegment(for: taskID) != nil
+        content.isRunning = store.showsRunningMark(for: model)
         content.isOpen = taskID == selectedTaskID
         content.accessibilityValue = ListFormatter.localizedString(byJoining: [
             content.isRunning ? AppStrings.running : nil,
@@ -148,10 +148,7 @@ final class SidebarViewController: ListViewController {
         guard revealed?.taskID != taskID || revealed?.treeRevision != revision else { return }
         revealed = (taskID, revision)
         guard let taskID else { return }
-        expandedTaskIDs.formUnion(store.ancestorTaskIDs(for: taskID))
-        let section = store.taskTreeSections(expandedTaskIDs: expandedTaskIDs)
-            .first { $0.rows.contains { $0.taskID == taskID } }
-        if let section { collapsedSectionIDs.remove(section.id) }
+        store.reveal(taskID, expandedTaskIDs: &expandedTaskIDs, collapsedSectionIDs: &collapsedSectionIDs)
     }
 
     private func count(for destination: TimeTrackerStore.DesktopDestination) -> Int? {

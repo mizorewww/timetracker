@@ -54,6 +54,33 @@ struct TaskDetailAutosaveTests {
         #expect(fixture.autosave.unsavedChangesMessage != nil)
     }
 
+    private func makePage(
+        for taskID: UUID,
+        store: TimeTrackerStore,
+        feedback: AppSceneFeedbackRouter
+    ) throws -> TaskDetailViewController {
+        try TaskDetailViewController(
+            context: SceneContext(
+                store: store,
+                presentationRouter: AppPresentationRouter(feedbackRouter: feedback),
+                feedbackRouter: feedback
+            ),
+            task: #require(store.task(for: taskID)),
+            returnDestination: .tasks,
+            shell: .compact
+        )
+    }
+
+    private func show(_ page: UIViewController) throws -> UIWindow {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let navigation = UINavigationController(rootViewController: UIViewController())
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = navigation
+        window.isHidden = false
+        navigation.pushViewController(page, animated: false)
+        return window
+    }
+
     /// A page below a symbol picker is not told when the stack goes.
     @Test(arguments: [false, true])
     func leavingWithAnInvalidEditSaysSo(coversPage: Bool) async throws {
@@ -63,33 +90,58 @@ struct TaskDetailAutosaveTests {
         let store = makeTestStore()
         try store.configureIfNeeded(context: context)
         let feedback = AppSceneFeedbackRouter()
-        let page = try TaskDetailViewController(
-            context: SceneContext(
-                store: store,
-                presentationRouter: AppPresentationRouter(feedbackRouter: feedback),
-                feedbackRouter: feedback
-            ),
-            task: #require(store.task(for: task.id)),
-            returnDestination: .tasks,
-            shell: .compact
-        )
-        let navigation = UINavigationController(rootViewController: UIViewController())
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = navigation
-        window.isHidden = false
+        let page = try makePage(for: task.id, store: store, feedback: feedback)
+        let window = try show(page)
         defer { window.isHidden = true }
-        navigation.pushViewController(page, animated: false)
         #expect(await eventually { page.viewIfLoaded?.window != nil })
 
         page.session.draft.title = "  "
         if coversPage {
-            navigation.pushViewController(UIViewController(), animated: false)
+            page.navigationController?.pushViewController(UIViewController(), animated: false)
         } else {
-            navigation.popViewController(animated: true)
+            page.navigationController?.popViewController(animated: true)
         }
 
         #expect(await eventually { feedback.current != nil })
+    }
+
+    /// Nothing else saves or reports a symbol chosen while the task changed.
+    @Test(arguments: [false, true])
+    func aSymbolChosenBelowAPickerIsSavedOrReported(onlyAnIconChanged: Bool) async throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Original", parentID: nil, deviceID: "seed")
+        context.insert(task)
+        ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
+            .insert(.init(title: "Item", sortOrder: 0), taskID: task.id)
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        let feedback = AppSceneFeedbackRouter()
+        let page = try makePage(for: task.id, store: store, feedback: feedback)
+        let window = try show(page)
+        defer { window.isHidden = true }
+        #expect(await eventually { page.viewIfLoaded?.window != nil })
+        page.navigationController?.pushViewController(UIViewController(), animated: false)
+        #expect(await eventually { page.view.window == nil })
+
+        let other = ModelContext(context.container)
+        if onlyAnIconChanged {
+            let visual = try #require(other.fetch(FetchDescriptor<ChecklistItemVisual>()).first)
+            visual.iconName = "book"
+            visual.markMutated(at: Date(), deviceID: "other")
+        } else {
+            let stored = try #require(other.fetch(FetchDescriptor<TaskNode>()).first)
+            stored.title = "Elsewhere"
+            stored.markMutated(at: Date(), deviceID: "other")
+        }
+        try other.save()
+        try store.refresh()
+        page.session.draft.iconName = "paintbrush"
+        page.commitField()
+
+        let saved = try #require(ModelContext(context.container).fetch(FetchDescriptor<TaskNode>()).first)
+        #expect((saved.iconName == "paintbrush") == onlyAnIconChanged)
+        #expect((feedback.current == nil) == onlyAnIconChanged)
     }
 
     @Test

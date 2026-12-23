@@ -86,6 +86,10 @@ final class TaskDetailViewController: ListViewController {
         // An edit that cannot be saved is reported instead of vanishing. A
         // covered page reports now, because it is not told when it goes.
         guard isSaved == false, let message = autosave.unsavedChangesMessage else { return }
+        presentUnsavedChanges(message)
+    }
+
+    private func presentUnsavedChanges(_ message: String) {
         context.feedbackRouter.present(title: AppStrings.localized("task.autosave.failed"), message: message)
     }
 
@@ -120,8 +124,15 @@ final class TaskDetailViewController: ListViewController {
         autosave.update(with: request)
     }
 
-    private func commitField() {
+    func commitField() {
+        let knownMessage = autosave.unsavedChangesMessage
+        // Below a symbol picker the page does not follow the store by itself.
+        synchronizeSession()
         autosave.flush(session: session, isEnabled: store.isTaskDetailRouteValid(taskID))
+        // It may also never be seen again.
+        if view.window == nil, let message = autosave.unsavedChangesMessage, message != knownMessage {
+            presentUnsavedChanges(message)
+        }
         // Takes over what changed elsewhere while the field was edited.
         reload()
     }

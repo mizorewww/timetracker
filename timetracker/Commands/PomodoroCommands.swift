@@ -322,6 +322,7 @@ struct PomodoroCommandHandler {
         context: ModelContext,
         now: Date
     ) throws -> Bool {
+        guard run.completedFocusRounds == 0 else { return false }
         let trackedSeconds = try ledgerRepository(context).pomodoroSessionTrackedSeconds(sessionID, now: now)
         return trackedSeconds < PomodoroRun.minimumKeptSeconds(focusSecondsPlanned: run.focusSecondsPlanned)
     }

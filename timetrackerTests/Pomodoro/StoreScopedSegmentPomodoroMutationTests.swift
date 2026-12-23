@@ -121,6 +121,39 @@ struct StoreScopedSegmentPomodoroMutationTests {
         #expect(outcome.pomodoroChanges.count == 1)
     }
 
+    /// Stopping a later round early must not take the finished rounds with it.
+    @Test
+    func stoppingLaterRoundEarlyKeepsCompletedRounds() throws {
+        let context = try makeTestContext()
+        let container = context.container
+        let task = try makeTask(
+            "Second round",
+            repository: SwiftDataTaskRepository(context: context, deviceID: "fixture")
+        )
+        let startedAt = Date(timeIntervalSinceReferenceDate: 7_500_000)
+        let fixture = try insertFixture(
+            context: context,
+            task: task,
+            sessionStartedAt: startedAt,
+            activeSegmentStartedAt: startedAt
+        )
+        let seededRun = try #require(try pomodoroRepository(context).run(id: fixture.runID))
+        seededRun.targetRounds = 4
+        seededRun.completedFocusRounds = 1
+        try context.save()
+
+        _ = try StoreScopedTimerCommandCoordinator(
+            session: .testHarness(container),
+            deviceID: "coordinator",
+            nowProvider: { startedAt.addingTimeInterval(30) }
+        ).stop(segmentID: fixture.activeSegmentID)
+
+        let run = try #require(try pomodoroRepository(ModelContext(container)).run(id: fixture.runID))
+        #expect(run.state == .cancelled)
+        #expect(run.deletedAt == nil)
+        #expect(run.completedFocusRounds == 1)
+    }
+
     @Test
     func editingClosedSiblingRebindsWithoutCancellingActiveFocus() throws {
         let context = try makeTestContext()

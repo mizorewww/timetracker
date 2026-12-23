@@ -13456,29 +13456,6 @@
         }
       }
     },
-    "segment.editor.inconsistent.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time Record Can’t Be Edited"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法编辑时间记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法編輯時間記錄"
-          }
-        }
-      }
-    },
     "segment.editor.inconsistentSession": {
       "extractionState": "manual",
       "localizations": {
@@ -13544,29 +13521,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "放棄變更並重新載入"
-          }
-        }
-      }
-    },
-    "segment.editor.reload.error.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t Reload Time Record"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法重新载入时间记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法重新載入時間記錄"
           }
         }
       }

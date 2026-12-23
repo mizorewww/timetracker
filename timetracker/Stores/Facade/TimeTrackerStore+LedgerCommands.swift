@@ -33,14 +33,6 @@ extension TimeTrackerStore {
         }
     }
 
-    func refreshSegmentEditorReadModels() throws {
-        try refresh(
-            plan: StoreRefreshPlan(
-                scopes: [.tasks, .ledgerHistory, .pomodoro]
-            )
-        )
-    }
-
     /// A refused record command usually means that the record changed elsewhere,
     /// so its history is read again before the error reaches the editor.
     private func performRecordCommand(

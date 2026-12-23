@@ -132,18 +132,19 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     }
 
     private func handleFailure(_ error: any Error, titleKey: String) {
-        guard let recovery = SegmentEditorRecoveryError(error) else {
+        guard error as? SegmentMutationError == .staleDraft else {
             context.feedbackRouter.present(error, title: AppStrings.localized(titleKey))
             return
         }
-        try? context.store.refreshSegmentEditorReadModels()
-        let alert = UIAlertController(title: recovery.title, message: recovery.message, preferredStyle: .alert)
-        if recovery == .stale {
-            alert.addAction(UIAlertAction(
-                title: AppStrings.localized("segment.editor.reload"),
-                style: .destructive
-            ) { [weak self] _ in self?.reloadLatestDraft() })
-        }
+        let alert = UIAlertController(
+            title: AppStrings.localized("segment.editor.recovery.title"),
+            message: error.localizedDescription,
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(
+            title: AppStrings.localized("segment.editor.reload"),
+            style: .destructive
+        ) { [weak self] _ in self?.reloadLatestDraft() })
         alert.addAction(UIAlertAction(
             title: AppStrings.localized("segment.editor.discardAndClose"),
             style: .destructive
@@ -153,21 +154,17 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     }
 
     private func reloadLatestDraft() {
-        let feedbackRouter = context.feedbackRouter
-        feedbackRouter.perform(title: AppStrings.localized("segment.editor.reload.error.title")) {
-            try context.store.refreshSegmentEditorReadModels()
-            guard let latest = context.store.segmentEditorDraft(for: draft.segmentID) else {
-                dismiss(animated: true) {
-                    feedbackRouter.present(
-                        title: AppStrings.localized("segment.editor.deleted.title"),
-                        message: AppStrings.localized("segment.editor.deleted.message")
-                    )
-                }
-                return
+        guard let latest = context.store.segmentEditorDraft(for: draft.segmentID) else {
+            dismiss(animated: true) { [feedbackRouter = context.feedbackRouter] in
+                feedbackRouter.present(
+                    title: AppStrings.localized("segment.editor.deleted.title"),
+                    message: AppStrings.localized("segment.editor.deleted.message")
+                )
             }
-            initialDraft = latest
-            draft = latest
-            reload()
+            return
         }
+        initialDraft = latest
+        draft = latest
+        reload()
     }
 }

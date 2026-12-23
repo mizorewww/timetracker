@@ -156,6 +156,30 @@ struct EarlierDailyTaskTests {
     }
 
     @Test
+    func anInboxSuggestionFromAnEarlierDayGoesToTheLatest() throws {
+        let fixture = try makeFixture()
+        let inbox = StoreScopedInboxCommandCoordinator(
+            session: .testHarness(fixture.context.container), deviceID: "seed"
+        )
+        let itemID = try #require(try inbox.add(title: "Return the book").affectedItemIDs.first)
+        let context = ModelContext(fixture.context.container)
+        let item = try #require(try context.fetch(FetchDescriptor<InboxItem>()).first { $0.id == itemID })
+        _ = try inbox.storeGeneratedSuggestion(
+            itemID: itemID, requestedRevisionID: item.suggestionRevisionID,
+            result: LLMInboxSuggestionResult(
+                destination: .checklist(taskID: fixture.yesterday), reason: "Reading", iconName: "book",
+                colorHex: "1677FF", modelID: "model"
+            )
+        )
+        let suggestion = try #require(try context.fetch(FetchDescriptor<InboxSuggestion>()).first)
+
+        _ = try inbox.applySuggestion(baseline: InboxSuggestionApplyBaseline(item: item, suggestion: suggestion))
+
+        let added = try #require(try context.fetch(FetchDescriptor<ChecklistItem>()).first { $0.title == item.title })
+        #expect(added.taskID == fixture.today)
+    }
+
+    @Test
     func analyticsCountsTheDaysAsOneTask() async throws {
         let fixture = try makeFixture()
         // Midnight may lie between the two records, so the month is chosen by them.

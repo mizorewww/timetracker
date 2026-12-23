@@ -57,9 +57,22 @@ extension StoreScopedInboxCommandCoordinator {
                   let suggestion = try suggestions(for: item, context: context)
                       .first(where: { $0.id == baseline.suggestionID && $0.applies(to: item) }),
                   suggestion.clientMutationID == baseline.suggestionMutationID,
-                  let destination = suggestion.destination
+                  let destination = try suggestion.destination.map({ try onLatestDay($0, context: context) })
             else { throw StoreScopedInboxMutationError.inboxChanged }
             return try move(item, to: destination, suggestion: suggestion, context: context)
+        }
+    }
+
+    /// A suggestion may be older than today's task of the daily task it names.
+    private func onLatestDay(
+        _ destination: InboxManualRouteDestination,
+        context: ModelContext
+    ) throws -> InboxManualRouteDestination {
+        let recurrence = TaskRecurrenceService(context: context, deviceID: deviceID, now: Date())
+        return switch destination {
+        case let .childTask(taskID): try .childTask(parentTaskID: recurrence.latestTaskID(for: taskID))
+        case let .checklist(taskID): try .checklist(taskID: recurrence.latestTaskID(for: taskID))
+        case .category: destination
         }
     }
 

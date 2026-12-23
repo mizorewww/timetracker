@@ -23,10 +23,13 @@ struct DetailRow: Hashable {
         case strong(String)
         /// Names where the row leads.
         case link(String)
+        /// Text with its own styling, such as a before and after.
+        case attributed(NSAttributedString)
 
         var text: String {
             switch self {
             case let .caption(text), let .body(text), let .strong(text), let .link(text): text
+            case let .attributed(text): text.string
             }
         }
     }
@@ -198,6 +201,10 @@ final class DetailRowView: UIView {
         for (index, label) in lineLabels.enumerated() {
             label.isHidden = index >= lines.count
             guard index < lines.count else { continue }
+            if case let .attributed(text) = lines[index] {
+                Motion.crossfade(label) { label.attributedText = text }
+                continue
+            }
             Self.style(label, for: lines[index])
             guard label.text != lines[index].text else { continue }
             Motion.crossfade(label) { label.text = lines[index].text }
@@ -218,6 +225,8 @@ final class DetailRowView: UIView {
         case .link:
             label.font = Theme.font(.subheadline, weight: .medium)
             label.textColor = .tintColor
+        case .attributed:
+            break
         }
     }
 

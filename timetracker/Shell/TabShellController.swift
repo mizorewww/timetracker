@@ -7,7 +7,6 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate {
     init(context: SceneContext) {
         self.context = context
         super.init(nibName: nil, bundle: nil)
-        delegate = self
         tabBarMinimizeBehavior = .onScrollDown
         tabs = TimeTrackerStore.DesktopDestination.allCases.map { destination in
             UITab(
@@ -18,6 +17,10 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate {
                 PageFactory.page(for: destination, context: context, shell: .compact)
             }
         }
+        // The tab bar reports its first tab as selected when it has a delegate
+        // before it knows the store's destination.
+        selectedTab = tab(forIdentifier: context.store.desktopDestination.rawValue)
+        delegate = self
     }
 
     @available(*, unavailable)

@@ -29,7 +29,9 @@ final class SidebarViewController: ListViewController {
     override func makeSections() -> [ListSection] {
         // The Focus badge counts one day's rounds.
         clock.refresh(isLive: false)
-        let selectedTaskID = store.tasksRoute.map(\.taskID).flatMap { store.isTaskDetailRouteValid($0) ? $0 : nil }
+        // Another page keeps the Tasks route while it is open in the tab shell.
+        let openTaskID = store.desktopDestination == .tasks ? store.tasksRoute?.taskID : nil
+        let selectedTaskID = openTaskID.flatMap { store.isTaskDetailRouteValid($0) ? $0 : nil }
         revealIfNeeded(selectedTaskID)
 
         let destinations = TimeTrackerStore.DesktopDestination.allCases.map { destination in
@@ -133,7 +135,7 @@ final class SidebarViewController: ListViewController {
             },
             onSelect: { [store] in
                 // Selecting the open task again must not rebuild its detail.
-                guard store.tasksRoute?.taskID != taskID else { return }
+                guard taskID != selectedTaskID else { return }
                 store.openTaskDetail(taskID)
             }
         )

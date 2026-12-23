@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// A page or form drawn as a list. Subclasses describe the list in
@@ -37,18 +38,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         super.viewDidLoad()
         collectionView.delegate = self
         collectionView.keyboardDismissMode = .interactive
-        collectionView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(collectionView)
         // The list ends above the keyboard, which makes UIKit scroll the edited
         // row into view.
         if listAppearance == .grouped || listAppearance == .insetGrouped { view.backgroundColor = Theme.background }
         view.keyboardLayoutGuide.usesBottomSafeArea = false
-        NSLayoutConstraint.activate([
-            collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
-        ])
+        collectionView.snp.makeConstraints { make in
+            make.top.horizontalEdges.equalToSuperview()
+            make.bottom.equalTo(view.keyboardLayoutGuide.snp.top)
+        }
         setContentScrollView(collectionView)
     }
 
@@ -71,8 +69,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     private func apply(_ newSections: [ListSection]) {
         guard isMenuOpen == false else { return }
         let oldRows = rows
-        sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
-        rows = Dictionary(uniqueKeysWithValues: newSections.flatMap(\.rows).map { ($0.id, $0) })
+        let newRows = Dictionary(uniqueKeysWithValues: newSections.flatMap(\.rows).map { ($0.id, $0) })
 
         var snapshot = Snapshot()
         for section in newSections {
@@ -81,14 +78,23 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         }
         let structureChanged = Self.structure(snapshot) != Self.structure(dataSource.snapshot())
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { id in
-            guard let old = oldRows[id], let new = rows[id] else { return false }
+            guard let old = oldRows[id], let new = newRows[id] else { return false }
             return new.content == nil || new.content != old.content
         })
-        let animates = structureChanged && oldRows.isEmpty == false
-            && view.window != nil && UIAccessibility.isReduceMotionEnabled == false
-        dataSource.apply(snapshot, animatingDifferences: animates)
-        refreshVisibleSupplements()
-        synchronizeSelection()
+        // Rows without a `content` value refresh every time, so they say
+        // nothing about whether the list looks different.
+        let contentChanged = snapshot.reconfiguredItemIdentifiers.contains { newRows[$0]?.content != nil }
+        let selectionChanged = newRows.values.contains { $0.isSelected != (oldRows[$0.id]?.isSelected ?? false) }
+        let animates = oldRows.isEmpty == false && view.window != nil
+            && (structureChanged || contentChanged || selectionChanged)
+        let update = { [self] in
+            sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
+            rows = newRows
+            dataSource.apply(snapshot, animatingDifferences: animates && UIAccessibility.isReduceMotionEnabled == false)
+            refreshVisibleSupplements()
+            synchronizeSelection()
+        }
+        if animates { Motion.animate(collectionView, update) } else { update() }
     }
 
     private static func structure(_ snapshot: Snapshot) -> [[String]] {
@@ -139,7 +145,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     }
 
     private func makeDataSource() -> DataSource {
-        let cell = UICollectionView.CellRegistration<ListCell, String> { [weak self] cell, _, id in
+        let cell = UICollectionView.CellRegistration<RowCell, String> { [weak self] cell, _, id in
             self?.configure(cell, rowID: id)
         }
         let header = makeSupplementRegistration(UICollectionView.elementKindSectionHeader)
@@ -158,6 +164,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         }
         source.reorderingHandlers.didReorder = { [weak self] transaction in
             for change in transaction.sectionTransactions where change.difference.isEmpty == false {
+                UISelectionFeedbackGenerator().selectionChanged()
                 self?.sections[change.sectionIdentifier]?.onReorder?(change.finalSnapshot.items)
             }
         }
@@ -176,17 +183,24 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
         dataSource.snapshot().sectionIdentifier(containingItem: id).flatMap { sections[$0] }
     }
 
-    private func configure(_ cell: ListCell, rowID: String) {
+    private func configure(_ cell: RowCell, rowID: String) {
         guard let row = rows[rowID] else { return }
-        let tile = row.icon.map { icon in
-            let tile = IconTileView(size: 30)
-            // An accessory view has to be positioned by its frame.
-            tile.translatesAutoresizingMaskIntoConstraints = true
-            tile.frame.size = CGSize(width: 30, height: 30)
-            tile.configure(symbol: icon.symbol, tint: icon.tint, style: icon.style)
-            return UICellAccessory.customView(configuration: .init(customView: tile, placement: .leading()))
+        // Set once: taking the tile out and back in would make it slide in again.
+        var accessories = row.accessories
+        if let icon = row.icon {
+            cell.tile.configure(
+                symbol: icon.symbol,
+                tint: icon.tint,
+                style: icon.style,
+                animated: cell.shownRowID == rowID
+            )
+            accessories.insert(
+                .customView(configuration: .init(customView: cell.tile, placement: .leading())),
+                at: 0
+            )
         }
-        cell.accessories = [tile].compactMap(\.self) + row.accessories
+        cell.accessories = accessories
+        cell.shownRowID = rowID
         cell.indentationLevel = row.indentationLevel
         cell.accessibilityIdentifier = row.identifier
         cell.accessibilityHint = row.accessibilityHint
@@ -203,8 +217,14 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
             }
         }
         cell.configurationUpdateHandler = { [weak self] cell, state in
-            guard let cell = cell as? ListCell, let row = self?.rows[rowID] else { return }
-            cell.contentConfiguration = row.configuration(state)
+            guard let cell = cell as? RowCell, let row = self?.rows[rowID] else { return }
+            let update = { cell.contentConfiguration = row.configuration(state) }
+            // A value that changes while rows move fades instead of snapping.
+            if cell.contentView is UIListContentView, UIView.inheritedAnimationDuration > 0 {
+                Motion.crossfade(cell.contentView, update)
+            } else {
+                update()
+            }
             cell.alignSeparator()
             cell.backgroundConfiguration = row.background?(state)
                 ?? cell.defaultBackgroundConfiguration().updated(for: state)
@@ -307,7 +327,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate {
     }
 }
 
-private final class ListCell: UICollectionViewListCell {
+private final class RowCell: UICollectionViewListCell {
+    var shownRowID: String?
+    private(set) lazy var tile: IconTileView = {
+        let tile = IconTileView(size: 30)
+        // An accessory view has to be positioned by its frame.
+        tile.translatesAutoresizingMaskIntoConstraints = true
+        tile.frame.size = CGSize(width: 30, height: 30)
+        return tile
+    }()
+
     private var separatorLeading: NSLayoutConstraint?
 
     /// System content starts the separator below its text; custom content does

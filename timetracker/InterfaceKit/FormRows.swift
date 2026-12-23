@@ -261,7 +261,9 @@ extension ListRow {
                 make: { TitledControlView(control: make(), fillsRow: fillsRow) },
                 update: { view in
                     view.titleLabel.text = title
-                    view.subtitleLabel.text = subtitle
+                    if view.subtitleLabel.text != subtitle {
+                        Motion.crossfade(view.subtitleLabel) { view.subtitleLabel.text = subtitle }
+                    }
                     view.subtitleLabel.isHidden = subtitle == nil
                     update(view.control)
                 }

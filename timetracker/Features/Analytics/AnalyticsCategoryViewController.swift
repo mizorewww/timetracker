@@ -402,7 +402,6 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
     private func insights(_ insights: [AnalyticsInsight]) -> ListSection {
         var decisions = section("decisions", identifier: "analytics.decisionSummary", rows: insights.map { insight in
             let (symbol, tint): (String, UIColor) = switch insight.severity {
-            case .positive: ("checkmark.seal", .systemGreen)
             case .neutral: ("target", .systemBlue)
             case .warning: ("exclamationmark.triangle", .systemOrange)
             case .critical: ("exclamationmark.octagon", .systemRed)

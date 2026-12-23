@@ -19,7 +19,6 @@ nonisolated enum LLMReasoningEffort:
 }
 
 nonisolated enum AppPreferenceKey: String, CaseIterable {
-    case preferredColorScheme = "PreferredColorScheme"
     case pomodoroPlans = "PomodoroPlans"
     case allowParallelTimers = "AllowParallelTimers"
     case showGrossAndWallTogether = "ShowGrossAndWallTogether"
@@ -40,7 +39,6 @@ enum AppLocalPreferenceKey {
 }
 
 struct AppPreferences: Equatable {
-    var preferredColorScheme = "system"
     var pomodoroPlans = PomodoroPlan.defaultPlans
     var allowParallelTimers = true
     var showGrossAndWallTogether = true
@@ -81,9 +79,6 @@ struct AppPreferences: Equatable {
             value(default: [String]()).compactMap(UUID.init(uuidString:))
         }
         switch key {
-        case .preferredColorScheme:
-            let scheme = value(default: "system")
-            preferredColorScheme = ["light", "dark"].contains(scheme) ? scheme : "system"
         case .pomodoroPlans:
             pomodoroPlans = AppPreferenceValueSanitizer.pomodoroPlans(value(default: pomodoroPlans))
         case .allowParallelTimers:

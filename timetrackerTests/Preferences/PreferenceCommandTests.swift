@@ -26,7 +26,6 @@ struct PreferenceCommandTests {
     @Test @MainActor
     func unknownStoredValuesFallBackToTheDefaults() {
         let values: [(AppPreferenceKey, String)] = [
-            (.preferredColorScheme, "\"neon\""),
             (.todayHeatmapPeriod, "\"futurePeriod\""),
             (.allowParallelTimers, "\"yes\""),
             (.llmTaskPlanInstructions, "\"  \""),

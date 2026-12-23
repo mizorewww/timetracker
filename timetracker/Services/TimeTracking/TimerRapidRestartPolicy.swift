@@ -36,7 +36,7 @@ nonisolated enum TimerRapidRestartPolicy {
         switch source {
         case .timer, .shortcut, .watch, .widget, .liveActivity:
             true
-        case .manual, .pomodoro, .importCalendar:
+        case .manual, .pomodoro:
             false
         }
     }

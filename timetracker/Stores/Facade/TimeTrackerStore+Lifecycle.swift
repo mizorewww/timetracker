@@ -16,7 +16,6 @@ extension TimeTrackerStore {
         case pomodoroTaskSelectionRequired
         case invalidTimeRange
         case taskCategoryNameRequired
-        case invalidInboxSuggestion
         case taskTrackingUnavailable
         case llmConfigurationIncomplete
 
@@ -32,8 +31,6 @@ extension TimeTrackerStore {
                 Self.localized("time.endAfterStart")
             case .taskCategoryNameRequired:
                 Self.localized("taskCategory.nameRequired")
-            case .invalidInboxSuggestion:
-                Self.localized("inbox.suggestion.error.noValidTask")
             case .taskTrackingUnavailable:
                 Self.localized("task.archived.trackingUnavailable")
             case .llmConfigurationIncomplete:

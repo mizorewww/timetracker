@@ -5,7 +5,6 @@ nonisolated enum TimeSessionSource: String, Codable, CaseIterable, Sendable {
     case manual
     case timer
     case pomodoro
-    case importCalendar
     case shortcut
     case watch
     case widget
@@ -87,8 +86,6 @@ extension TimeSessionSource {
             AppStrings.localized("source.timer")
         case .pomodoro:
             AppStrings.pomodoro
-        case .importCalendar:
-            AppStrings.localized("source.calendar")
         case .shortcut:
             AppStrings.localized("source.shortcut")
         case .watch:

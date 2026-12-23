@@ -46,7 +46,6 @@ nonisolated struct AnalyticsQuality: Sendable {
 
 nonisolated struct AnalyticsInsight: Identifiable, Sendable {
     enum Severity: String, Sendable {
-        case positive
         case neutral
         case warning
         case critical

@@ -15,16 +15,15 @@ struct WatchCommandProcessor {
     /// failed usually means the Watch showed an outdated one.
     static func handle(_ command: WatchTimerCommand) -> WatchCommandResult {
         let container = AppModelContainerFactory.shared
+        // The emergency store is empty and must not replace what the Watch shows.
+        let sinks: Set<CommittedMutationSystemProjectionSink> = AppCloudSync.allowsUserWrites ? [.watch] : []
         do {
             let outcome = try WatchCommandProcessor(session: StoreMutationSession(container: container)).process(command)
-            SystemActionEffects.apply(container: container, events: outcome.events, forcedSinks: [.watch])
+            SystemActionEffects.apply(container: container, events: outcome.events, forcedSinks: sinks)
             return outcome.result
         } catch {
             logger.error("Watch command failed: \(error.localizedDescription, privacy: .public)")
-            // The emergency store is empty and must not replace what the Watch shows.
-            if AppCloudSync.allowsUserWrites {
-                SystemActionEffects.apply(container: container, events: [], forcedSinks: [.watch])
-            }
+            SystemActionEffects.apply(container: container, events: [], forcedSinks: sinks)
             return WatchCommandResult(commandID: command.id, status: .failed)
         }
     }

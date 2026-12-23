@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-extension timetrackerApp {
+extension AppModelContainerFactory {
     static func makeUnitTestHostModelContainer() throws -> ModelContainer {
         let configuration = ModelConfiguration(
             "TimeTrackerUnitTestHost",

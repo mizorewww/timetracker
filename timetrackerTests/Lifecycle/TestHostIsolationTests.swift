@@ -87,7 +87,7 @@ struct TestHostIsolationTests {
         let defaults = UserDefaults.standard
         let before = defaults.dictionaryWithValues(forKeys: keys) as NSDictionary
 
-        let container = try timetrackerApp.makeUnitTestHostModelContainer()
+        let container = try AppModelContainerFactory.makeUnitTestHostModelContainer()
 
         #expect(container.configurations.count == 1)
         #expect(before == defaults.dictionaryWithValues(forKeys: keys) as NSDictionary)

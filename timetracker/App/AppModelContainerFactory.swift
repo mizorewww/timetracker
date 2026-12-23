@@ -1,7 +1,10 @@
 import Foundation
 import SwiftData
 
-extension timetrackerApp {
+enum AppModelContainerFactory {
+    /// The process's one container, shared by the scene and App Intents.
+    static let shared = makeModelContainer()
+
     /// Opens the first store that works: demo, then CloudKit (when enabled),
     /// then the same file without CloudKit, then an in-memory emergency store
     /// that blocks writes. A failure never deletes the on-disk store.

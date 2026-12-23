@@ -290,7 +290,7 @@ struct TaskNodeEntityQuery: EntityStringQuery {
 @MainActor
 enum SystemActionContextProvider {
     static var container: ModelContainer {
-        timetrackerApp.applicationModelContainer
+        AppModelContainerFactory.shared
     }
 
     static func makeContext() -> ModelContext {

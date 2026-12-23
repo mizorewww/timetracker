@@ -46,7 +46,7 @@ final class TimeTrackerAppDelegate: NSObject, NSApplicationDelegate {
     private static func makeUITestWindow() -> NSWindow {
         let rootView = ContentView(store: timetrackerApp.applicationStore)
             .frame(minWidth: 680, minHeight: 500)
-            .modelContainer(timetrackerApp.applicationModelContainer)
+            .modelContainer(AppModelContainerFactory.shared)
             .environment(MacKeyboardShortcutSettings())
         let hostingController = NSHostingController(rootView: rootView)
         let window = NSWindow(

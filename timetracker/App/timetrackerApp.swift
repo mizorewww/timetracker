@@ -17,8 +17,7 @@ struct timetrackerApp: App {
     @State private var shortcutSettings = MacKeyboardShortcutSettings()
     #endif
 
-    static let applicationModelContainer = timetrackerApp.makeModelContainer()
-    var sharedModelContainer: ModelContainer = Self.applicationModelContainer
+    private let sharedModelContainer = AppModelContainerFactory.shared
 
     init() {
         #if os(iOS) && canImport(WatchConnectivity)

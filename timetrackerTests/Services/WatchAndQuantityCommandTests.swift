@@ -79,7 +79,7 @@ struct WatchAndQuantityCommandTests {
     }
 
     @Test
-    func quantityEntriesRejectInvalidAmountsAndReplayByEntryID() throws {
+    func quantityEntriesAreRecordedEditedAndDeleted() throws {
         let context = try makeTestContext()
         let store = makeTestStore()
         try store.configureIfNeeded(context: context)
@@ -91,63 +91,34 @@ struct WatchAndQuantityCommandTests {
             Issue.record("Goal save failed")
             return
         }
-        let entryID = UUID()
-
-        #expect(throws: (any Error).self) {
-            try store.recordTaskQuantity(taskID: taskID, amount: 0, entryID: UUID())
+        func shownEntries() -> [TaskQuantityEntrySnapshot] {
+            guard case let .available(detail) = store.taskQuantityDetail(for: taskID) else { return [] }
+            return detail.entries
         }
-        try store.recordTaskQuantity(taskID: taskID, amount: 2, entryID: entryID)
-        try? store.recordTaskQuantity(taskID: taskID, amount: 2, entryID: entryID)
 
-        let entries = try ModelContext(context.container)
-            .fetch(FetchDescriptor<TaskQuantityEntry>())
-            .filter { $0.deletedAt == nil }
-        #expect(entries.map(\.amount) == [2])
+        #expect(throws: TaskQuantityEntryMutationError.invalidAmount) {
+            try store.recordTaskQuantity(taskID: taskID, amount: 0)
+        }
+        try store.recordTaskQuantity(taskID: taskID, amount: 2)
+        let recorded = try #require(shownEntries().first)
+        #expect(shownEntries().map(\.amount) == [2])
 
-        let entry = try #require(entries.first)
-        let updateBaseline = TaskQuantityEntryMutationBaseline(entry: entry)
-        let updateOpID = UUID()
-        let updatedDate = entry.recordedAt.addingTimeInterval(60)
-        try store.updateTaskQuantityEntry(
-            baseline: updateBaseline,
-            amount: 5,
-            recordedAt: updatedDate,
-            operationID: updateOpID
-        )
-        // Replaying the same operationID with the same baseline is idempotent.
-        try store.updateTaskQuantityEntry(
-            baseline: updateBaseline,
-            amount: 5,
-            recordedAt: updatedDate,
-            operationID: updateOpID
-        )
+        let movedTo = recorded.recordedAt.addingTimeInterval(-60)
+        try store.updateTaskQuantityEntry(recorded, amount: 5, recordedAt: movedTo)
+        let updated = try #require(shownEntries().first)
+        #expect(updated.amount == 5)
+        #expect(updated.recordedAt == movedTo)
 
-        let updatedEntry = try #require(
-            try ModelContext(context.container)
-                .fetch(FetchDescriptor<TaskQuantityEntry>())
-                .first { $0.id == entryID }
-        )
-        #expect(updatedEntry.amount == 5)
-        #expect(updatedEntry.recordedAt == updatedDate)
+        // An editor opened before that change must not undo it.
+        #expect(throws: TaskQuantityEntryMutationError.entryChanged) {
+            try store.updateTaskQuantityEntry(recorded, amount: 9, recordedAt: movedTo)
+        }
 
-        let deleteBaseline = TaskQuantityEntryMutationBaseline(entry: updatedEntry)
-        let deleteOpID = UUID()
-        try store.deleteTaskQuantityEntry(
-            baseline: deleteBaseline,
-            operationID: deleteOpID
-        )
-        // Replaying the same delete operationID is idempotent.
-        try store.deleteTaskQuantityEntry(
-            baseline: deleteBaseline,
-            operationID: deleteOpID
-        )
-
-        let deletedEntry = try #require(
-            try ModelContext(context.container)
-                .fetch(FetchDescriptor<TaskQuantityEntry>())
-                .first { $0.id == entryID }
-        )
-        #expect(deletedEntry.deletedAt != nil)
+        try store.deleteTaskQuantityEntry(updated)
+        #expect(shownEntries().isEmpty)
+        #expect(throws: TaskQuantityEntryMutationError.entryUnavailable) {
+            try store.deleteTaskQuantityEntry(updated)
+        }
     }
 
     private func command(

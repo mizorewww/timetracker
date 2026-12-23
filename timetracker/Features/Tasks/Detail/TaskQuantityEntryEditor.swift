@@ -6,91 +6,34 @@ nonisolated struct TaskQuantityEntryEditorDraft: Equatable, Sendable {
     var recordedAt: Date
 
     var isValid: Bool {
-        TaskQuantityPolicy.valueRange.contains(amount) &&
-            PersistentDatePolicy.contains(recordedAt)
+        TaskQuantityPolicy.valueRange.contains(amount)
     }
 
     var validationMessage: String {
-        if TaskQuantityPolicy.valueRange.contains(amount) == false {
-            return TaskQuantityEntryMutationError.invalidAmount
-                .localizedDescription
-        }
-        return TaskQuantityEntryMutationError.invalidRecordedAt
-            .localizedDescription
+        TaskQuantityEntryMutationError.invalidAmount.localizedDescription
     }
 }
 
-nonisolated struct TaskQuantityEntryEditorRoute:
-    Identifiable,
-    Equatable,
-    Sendable
-{
-    nonisolated enum Mode: Equatable, Sendable {
-        case add(entryID: UUID)
-        case edit(
-            entryBaseline: TaskQuantityEntryMutationBaseline,
-            updateOperationID: UUID,
-            deleteOperationID: UUID
-        )
-    }
-
-    let id: UUID
+nonisolated struct TaskQuantityEntryEditorRoute: Identifiable, Equatable, Sendable {
+    let id = UUID()
     let taskID: UUID
-    let goalBaseline: TaskQuantityGoalMutationBaseline
     let unitLabel: String
     let initialDraft: TaskQuantityEntryEditorDraft
-    let mode: Mode
+    /// The entry being edited; nil when adding one.
+    let entry: TaskQuantityEntrySnapshot?
 
-    static func add(
-        detail: TaskQuantityDetailSnapshot,
-        now: Date = Date(),
-        routeID: UUID = UUID(),
-        entryID: UUID = UUID()
-    ) -> TaskQuantityEntryEditorRoute {
-        let remaining = detail.progress.remainingAmount
-        let amount = remaining > 0 ? Int(remaining) : 1
-        return TaskQuantityEntryEditorRoute(
-            id: routeID,
-            taskID: detail.progress.taskID,
-            goalBaseline: detail.progress.goalBaseline,
-            unitLabel: detail.progress.unitLabel,
-            initialDraft: TaskQuantityEntryEditorDraft(
-                amount: amount,
-                recordedAt: now
-            ),
-            mode: .add(entryID: entryID)
-        )
-    }
-
-    static func edit(
-        detail: TaskQuantityDetailSnapshot,
-        entry: TaskQuantityEntrySnapshot,
-        routeID: UUID = UUID(),
-        updateOperationID: UUID = UUID(),
-        deleteOperationID: UUID = UUID()
-    ) -> TaskQuantityEntryEditorRoute {
-        TaskQuantityEntryEditorRoute(
-            id: routeID,
-            taskID: detail.progress.taskID,
-            goalBaseline: detail.progress.goalBaseline,
-            unitLabel: detail.progress.unitLabel,
-            initialDraft: TaskQuantityEntryEditorDraft(
-                amount: entry.amount,
-                recordedAt: entry.recordedAt
-            ),
-            mode: .edit(
-                entryBaseline: entry.baseline,
-                updateOperationID: updateOperationID,
-                deleteOperationID: deleteOperationID
-            )
+    init(detail: TaskQuantityDetailSnapshot, entry: TaskQuantityEntrySnapshot? = nil) {
+        taskID = detail.progress.taskID
+        unitLabel = detail.progress.unitLabel
+        self.entry = entry
+        initialDraft = TaskQuantityEntryEditorDraft(
+            amount: entry?.amount ?? max(1, Int(detail.progress.remainingAmount)),
+            recordedAt: entry?.recordedAt ?? Date()
         )
     }
 
     var isEditing: Bool {
-        if case .edit = mode {
-            return true
-        }
-        return false
+        entry != nil
     }
 }
 
@@ -144,7 +87,6 @@ struct TaskQuantityEntryEditorSheet: View {
                             "task.quantity.entry.editor.date"
                         ),
                         selection: $draft.recordedAt,
-                        in: Self.allowedDateRange,
                         displayedComponents: [.date, .hourAndMinute]
                     )
                     .accessibilityIdentifier("task.detail.quantity.date")
@@ -239,11 +181,6 @@ struct TaskQuantityEntryEditorSheet: View {
         }
     }
 
-    private static var allowedDateRange: ClosedRange<Date> {
-        let maximumDate = PersistentDatePolicy.maximumDateExclusive.addingTimeInterval(-1)
-        return PersistentDatePolicy.minimumDate ... maximumDate
-    }
-
     private func requestCancel() {
         isAmountFocused = false
         if draft == route.initialDraft {
@@ -256,22 +193,13 @@ struct TaskQuantityEntryEditorSheet: View {
     private func save() {
         isAmountFocused = false
         let didCommit: Void? = feedbackRouter.perform {
-            switch route.mode {
-            case let .add(entryID):
+            if let entry = route.entry {
+                try store.updateTaskQuantityEntry(entry, amount: draft.amount, recordedAt: draft.recordedAt)
+            } else {
                 try store.recordTaskQuantity(
                     taskID: route.taskID,
-                    goalBaseline: route.goalBaseline,
                     amount: draft.amount,
-                    entryID: entryID,
                     recordedAt: draft.recordedAt
-                )
-            case let .edit(entryBaseline, operationID, _):
-                try store.updateTaskQuantityEntry(
-                    baseline: entryBaseline,
-                    goalBaseline: route.goalBaseline,
-                    amount: draft.amount,
-                    recordedAt: draft.recordedAt,
-                    operationID: operationID
                 )
             }
         }
@@ -281,15 +209,9 @@ struct TaskQuantityEntryEditorSheet: View {
     }
 
     private func delete() {
-        guard case let .edit(entryBaseline, _, operationID) = route.mode
-        else {
-            return
-        }
+        guard let entry = route.entry else { return }
         let didDelete: Void? = feedbackRouter.perform {
-            try store.deleteTaskQuantityEntry(
-                baseline: entryBaseline,
-                operationID: operationID
-            )
+            try store.deleteTaskQuantityEntry(entry)
         }
         if didDelete != nil {
             dismiss()

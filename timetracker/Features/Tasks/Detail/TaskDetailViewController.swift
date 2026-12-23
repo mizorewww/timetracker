@@ -98,7 +98,8 @@ final class TaskDetailViewController: ListViewController {
         super.updateProperties()
         let status = autosave.status
         defer { shownStatus = status }
-        if status == .conflicted, shownStatus != .conflicted { askAboutStaleDraft() }
+        // Another edit made below the question does not ask it again.
+        if status == .conflicted, shownStatus != .conflicted, session.pendingReloadDraft == nil { askAboutStaleDraft() }
     }
 
     // MARK: - Saving

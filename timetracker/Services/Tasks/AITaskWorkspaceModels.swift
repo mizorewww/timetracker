@@ -48,6 +48,8 @@ nonisolated struct AITaskWorkspaceTask: Encodable, Equatable, Identifiable, Send
     var quantityGoal: TaskQuantityGoalDraft?
     /// Whether amounts are recorded, which fixes the unit of the goal.
     var hasQuantityProgress = false
+    /// Whether a daily task generated it, which keeps it from repeating itself.
+    var isDailyOccurrence = false
     var dailyRecurrence: TaskDailyRecurrenceDraft?
 }
 
@@ -173,6 +175,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
         let taskIDsWithProgress = try Set(context.fetch(FetchDescriptor<TaskQuantityEntry>())
             .visibleDeduplicatedByID()
             .map(\.taskID))
+        let occurrenceTaskIDs = try Set(context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>()).map(\.generatedTaskID))
         let recurrenceRules = try context.fetch(FetchDescriptor<TaskRecurrenceRule>())
             .visibleDeduplicatedByID()
             .reduce(into: [:]) { $0[$1.templateTaskID] = TaskDailyRecurrenceDraft(rule: $1) }
@@ -217,6 +220,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
                     isArchived: task.isArchivedForLifecycle,
                     quantityGoal: quantityGoals[task.id],
                     hasQuantityProgress: taskIDsWithProgress.contains(task.id),
+                    isDailyOccurrence: occurrenceTaskIDs.contains(task.id),
                     dailyRecurrence: recurrenceRules[task.id]
                 )
             },

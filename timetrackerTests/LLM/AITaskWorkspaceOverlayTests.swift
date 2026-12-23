@@ -49,6 +49,33 @@ struct AITaskWorkspaceOverlayTests {
         #expect(try overlay.updateTask(id: before.id, changed).quantityGoal?.targetAmount == 120)
     }
 
+    /// Applying the plan would refuse these too, after it was paid for.
+    @Test
+    func aDailyRuleKeepsItsStartAndAGeneratedTaskGetsNone() throws {
+        let rule = TaskDailyRecurrenceDraft(startDayKey: "2026-01-05", timeZoneIdentifier: "Asia/Shanghai")
+        var template = try AITaskWorkspaceTask(id: UUID(), values: values(parentID: nil), sortOrder: 0)
+        template.dailyRecurrence = rule
+        var generated = try AITaskWorkspaceTask(id: UUID(), values: values(parentID: nil), sortOrder: 1)
+        generated.isDailyOccurrence = true
+        var overlay = AITaskWorkspaceOverlay(
+            snapshot: AITaskWorkspaceSnapshot(categories: [], tasks: [template, generated], checklistItems: [])
+        )
+        var changed = try values(parentID: nil)
+
+        changed.dailyRecurrence = TaskDailyRecurrenceDraft(
+            startDayKey: "2026-01-12", timeZoneIdentifier: rule.timeZoneIdentifier
+        )
+        #expect(throws: TaskRecurrenceMutationError.immutableRuleConfiguration) {
+            try overlay.updateTask(id: template.id, changed)
+        }
+        changed.dailyRecurrence = rule
+        #expect(throws: TaskRecurrenceMutationError.templateUnavailable) {
+            try overlay.updateTask(id: generated.id, changed)
+        }
+        changed.dailyRecurrence?.isEnabled = false
+        #expect(try overlay.updateTask(id: template.id, changed).dailyRecurrence?.isEnabled == false)
+    }
+
     /// The editor allows any colour, the model only those it was offered.
     @Test
     func anUpdateKeepsAColorTheModelCannotChoose() throws {

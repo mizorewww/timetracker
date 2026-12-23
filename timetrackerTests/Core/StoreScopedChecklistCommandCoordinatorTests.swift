@@ -30,6 +30,27 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         #expect(persisted.first?.deletedAt != nil)
     }
 
+    /// Saving a default in its place would outrank the icon once it syncs.
+    @Test
+    func savingATaskLeavesAnUnsyncedIconAlone() throws {
+        let context = try makeTestContext()
+        let task = try makeTask(in: context, title: "Checklist owner")
+        context.insert(ChecklistItem(taskID: task.id, title: "Item", isCompleted: false, sortOrder: 0, deviceID: "other"))
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+
+        var draft = try store.editorDraft(for: #require(store.task(for: task.id)))
+        draft.checklistItems[0].title = "Renamed"
+        guard case .saved = store.saveTaskDraftResult(draft) else {
+            Issue.record("The checklist could not be saved")
+            return
+        }
+
+        #expect(store.checklistItems(for: task.id).map(\.title) == ["Renamed"])
+        #expect(try ModelContext(context.container).fetch(FetchDescriptor<ChecklistItemVisual>()).isEmpty)
+    }
+
     @Test
     func siblingTaskTombstonePreventsQuickAddFromCreatingOrphans() throws {
         let context = try makeTestContext()

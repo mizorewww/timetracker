@@ -53,7 +53,10 @@ nonisolated struct ChecklistItemWriter {
         }
 
         guard let visual else {
-            insertVisual(values, itemID: item.id)
+            // The icon may not have synced yet and must not lose to the default.
+            if ChecklistVisualSanitizer.isDefault(iconName: values.iconName, colorHex: values.colorHex) == false {
+                insertVisual(values, itemID: item.id)
+            }
             return
         }
         let changesVisual = ChecklistVisualSanitizer.sanitizedIcon(visual.iconName) != values.iconName

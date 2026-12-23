@@ -329,6 +329,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         case .ended:
             isHoldingUpdates = false
             collectionView.endInteractiveMovement()
+            // Catches up with what changed meanwhile, or undoes a refused move.
+            reload()
         default:
             isHoldingUpdates = false
             collectionView.cancelInteractiveMovement()
@@ -361,6 +363,23 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     }
 
     // MARK: - UICollectionViewDelegate
+
+    /// A dragged row stays among the reorderable rows of its section.
+    func collectionView(
+        _: UICollectionView,
+        targetIndexPathForMoveOfItemFromOriginalIndexPath original: IndexPath,
+        atCurrentIndexPath _: IndexPath,
+        toProposedIndexPath proposed: IndexPath
+    ) -> IndexPath {
+        guard let sectionID = dataSource.sectionIdentifier(for: original.section), let section = sections[sectionID],
+              let first = section.rows.firstIndex(where: \.isReorderable),
+              let last = section.rows.lastIndex(where: \.isReorderable)
+        else { return original }
+        let item = proposed.section == original.section
+            ? min(max(proposed.item, first), last)
+            : proposed.section < original.section ? first : last
+        return IndexPath(item: item, section: original.section)
+    }
 
     func collectionView(_: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
         dataSource.itemIdentifier(for: indexPath).flatMap { rows[$0]?.onSelect } != nil

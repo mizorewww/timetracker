@@ -4,7 +4,6 @@ import UIKit
 /// the future, so the form follows the clock while it is open.
 class LedgerEditorViewController: EditorViewController {
     let context: SceneContext
-    private lazy var clock = PageClock { [weak self] in self?.reload() }
 
     var now: Date {
         clock.now
@@ -13,16 +12,6 @@ class LedgerEditorViewController: EditorViewController {
     init(context: SceneContext) {
         self.context = context
         super.init()
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        clock.start()
-    }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        clock.stop()
     }
 
     override func updateProperties() {

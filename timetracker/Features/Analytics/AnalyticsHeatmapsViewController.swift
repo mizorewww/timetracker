@@ -3,7 +3,6 @@ import UIKit
 /// The heatmaps chosen for Today, on a page of their own.
 final class AnalyticsHeatmapsViewController: ListViewController {
     private let context: SceneContext
-    private lazy var clock = PageClock { [weak self] in self?.reload() }
     private var heatmaps = ActivityHeatmapCache()
 
     init(context: SceneContext) {
@@ -11,16 +10,6 @@ final class AnalyticsHeatmapsViewController: ListViewController {
         super.init()
         title = AppStrings.localized("home.heatmap.title")
         navigationItem.largeTitleDisplayMode = .never
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        clock.start()
-    }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        clock.stop()
     }
 
     override func makeSections() -> [ListSection] {

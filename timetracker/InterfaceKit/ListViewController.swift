@@ -11,6 +11,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     private static let maximumContentWidth: CGFloat = 840
 
     let listAppearance: UICollectionLayoutListConfiguration.Appearance
+    /// For pages that show the time or something that runs.
+    private(set) lazy var clock = PageClock { [weak self] in self?.reload() }
     private(set) lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private lazy var dataSource = makeDataSource()
     private var sections: [String: ListSection] = [:]
@@ -63,6 +65,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
             gesture.delegate = self
             collectionView.addGestureRecognizer(gesture)
         }
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        clock.start()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        clock.stop()
     }
 
     override func updateProperties() {

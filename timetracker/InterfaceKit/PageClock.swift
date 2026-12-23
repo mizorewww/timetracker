@@ -1,7 +1,6 @@
 import UIKit
 
-/// The minute-granular clock of a page. Start it when the page appears and stop
-/// it when the page disappears. `onTick` runs at the next minute while
+/// The minute-granular clock of a page, running while the page shows. `onTick` runs at the next minute while
 /// something is live, otherwise at the next local day, and at once when the app
 /// returns to the foreground or the system clock changes.
 final class PageClock {

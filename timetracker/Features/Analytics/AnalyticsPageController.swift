@@ -5,22 +5,11 @@ import UIKit
 class AnalyticsPageController: ListViewController {
     let context: SceneContext
     let session: AnalyticsSession
-    private lazy var clock = PageClock { [weak self] in self?.reload() }
 
     init(context: SceneContext, session: AnalyticsSession) {
         self.context = context
         self.session = session
         super.init()
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        clock.start()
-    }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        clock.stop()
     }
 
     /// `loaded` may still belong to the period shown before; its rows are then

@@ -13,7 +13,6 @@ final class HomeListController: ListViewController {
     }
 
     private let context: SceneContext
-    private lazy var clock = PageClock { [weak self] in self?.reload() }
     private var heatmaps = ActivityHeatmapCache()
 
     private var store: TimeTrackerStore {
@@ -23,16 +22,6 @@ final class HomeListController: ListViewController {
     init(context: SceneContext) {
         self.context = context
         super.init()
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        clock.start()
-    }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        clock.stop()
     }
 
     override func makeSections() -> [ListSection] {

@@ -8,22 +8,11 @@ final class SidebarViewController: ListViewController {
     private var collapsedSectionIDs: Set<String> = []
     /// The route and tree the selected task was last revealed for.
     private var revealed: (taskID: UUID?, treeRevision: UInt64)?
-    private lazy var clock = PageClock { [weak self] in self?.reload() }
 
     init(context: SceneContext) {
         self.context = context
         super.init(appearance: .sidebar)
         title = AppStrings.appName
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        clock.start()
-    }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        clock.stop()
     }
 
     override func updateProperties() {

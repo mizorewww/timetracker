@@ -12,7 +12,6 @@ final class TaskDetailViewController: ListViewController {
     private var shownProblem: TaskDetailAutosaveController.Problem?
     private let registrationID = UUID()
     private lazy var form = TaskForm(context: context, session: session, page: self)
-    private(set) lazy var clock = PageClock { [weak self] in self?.reload() }
     var range = AnalyticsRange.week
 
     private lazy var addTimeItem = UIBarButtonItem(
@@ -67,7 +66,6 @@ final class TaskDetailViewController: ListViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        clock.start()
         context.presentationRouter.registerOpenTaskDetailSave(id: registrationID, taskID: taskID) { [weak self] in
             self?.saveNow() ?? true
         }
@@ -75,7 +73,6 @@ final class TaskDetailViewController: ListViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        clock.stop()
         let isSaved = saveNow()
         // Below a symbol picker the page is still in use.
         let stack = navigationController?.viewControllers ?? []

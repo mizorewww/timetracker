@@ -213,7 +213,10 @@ extension ListRow {
             field.onReturn = onReturn
             field.onEndEditing = onEndEditing
             field.placeholder = placeholder
+            // The field may come from another row. One being edited never does.
+            if field.isEditing == false { field.resetInputTraits() }
             configure(field)
+            if field.keyboardType != .numberPad { field.inputAccessoryView = nil }
             field.setTextIfNeeded(text)
         }
         guard let title else {
@@ -470,6 +473,14 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     func setTextIfNeeded(_ value: String) {
         guard markedTextRange == nil, echo.isNew(value), text != value else { return }
         text = value
+    }
+
+    func resetInputTraits() {
+        keyboardType = .default
+        textAlignment = .natural
+        clearButtonMode = .whileEditing
+        autocapitalizationType = .sentences
+        autocorrectionType = .default
     }
 
     /// The whole row takes the tap.

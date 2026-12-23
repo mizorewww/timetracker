@@ -7,8 +7,6 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     nonisolated static let staleAfter: TimeInterval = 15 * 60
 
     var generatedAt: Date
-    var todayGrossSeconds: Int
-    var todayWallSeconds: Int
     var activeTimers: [WidgetTimerSnapshot]
     var recentTasks: [WidgetRecentTaskSnapshot] = []
 

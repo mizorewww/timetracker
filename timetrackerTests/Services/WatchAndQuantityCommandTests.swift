@@ -23,11 +23,9 @@ struct WatchAndQuantityCommandTests {
         )
 
         #expect(first.result.status == .success)
-        let segmentID = try #require(first.result.relatedID)
-        #expect(retry.result.relatedID == segmentID)
-        let active = try SwiftDataTimeTrackingRepository(context: ModelContext(context.container))
-            .activeSegments()
-        #expect(active.map(\.id) == [segmentID])
+        #expect(retry.result.status == .success)
+        #expect(retry.events.isEmpty)
+        #expect(try runningSegments(in: context.container).map(\.taskID) == [task.id])
     }
 
     @Test
@@ -42,7 +40,7 @@ struct WatchAndQuantityCommandTests {
             command(.startTask, taskID: task.id, issuedAt: now), now: now
         )
         #expect(started.result.status == .success)
-        let segmentID = try #require(started.result.relatedID)
+        let segmentID = try #require(try runningSegments(in: context.container).first?.id)
 
         let stop = command(.stopSegment, segmentID: segmentID, issuedAt: now)
         let stopped = try processor.process(stop, now: now)
@@ -50,8 +48,7 @@ struct WatchAndQuantityCommandTests {
 
         #expect(stopped.result.status == .success)
         #expect(repeated.events.isEmpty)
-        #expect(try SwiftDataTimeTrackingRepository(context: ModelContext(context.container))
-            .activeSegments().isEmpty)
+        #expect(try runningSegments(in: context.container).isEmpty)
     }
 
     /// Every timer command moves such a timer, so open pages must hear of it.
@@ -175,8 +172,11 @@ struct WatchAndQuantityCommandTests {
             type: type,
             taskID: taskID,
             segmentID: segmentID,
-            issuedAt: issuedAt,
-            deviceID: "watch-test"
+            issuedAt: issuedAt
         )
+    }
+
+    private func runningSegments(in container: ModelContainer) throws -> [TimeSegment] {
+        try SwiftDataTimeTrackingRepository(context: ModelContext(container)).activeSegments()
     }
 }

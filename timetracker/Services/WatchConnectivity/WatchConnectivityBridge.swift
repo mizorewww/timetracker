@@ -2,14 +2,6 @@ import Foundation
 import OSLog
 import WatchConnectivity
 
-nonisolated enum WatchConnectivityDeliveryStatus: Equatable, Sendable {
-    case unavailable
-    case notActivated
-    case notReachable
-    case submitted
-    case failed(String)
-}
-
 /// Process-wide WatchConnectivity session owner.
 ///
 /// Commands arrive as direct messages; the result goes back in the reply.
@@ -41,68 +33,36 @@ final class WatchConnectivityBridge: NSObject {
         session.activate()
     }
 
-    @discardableResult
-    func updateApplicationContext(
-        _ snapshot: WatchStateSnapshot
-    ) -> WatchConnectivityDeliveryStatus {
-        guard let session else { return .unavailable }
-        guard session.activationState == .activated else { return .notActivated }
-        do {
-            try session.updateApplicationContext(
-                WatchConnectivityPayloadCodec.encode(state: snapshot)
-            )
-            return .submitted
-        } catch {
-            let message = recordFailure(
-                operation: "applicationContext",
-                error: error
-            )
-            return .failed(message)
-        }
-    }
-
-    @discardableResult
-    func sendReachableMessage(
-        _ snapshot: WatchStateSnapshot
-    ) -> WatchConnectivityDeliveryStatus {
-        guard let session else { return .unavailable }
-        guard session.isReachable else { return .notReachable }
-        session.sendMessage(
-            WatchConnectivityPayloadCodec.encode(state: snapshot),
-            replyHandler: nil,
-            errorHandler: { [weak self] error in
-                Task { @MainActor in
-                    self?.recordFailure(
-                        operation: "reachableMessage",
-                        error: error
-                    )
-                }
+    /// Leaves the newest state for the Watch app, which gets it at once while it
+    /// is open. Does nothing on a device that cannot have a Watch.
+    func send(_ snapshot: WatchStateSnapshot) throws {
+        guard let session else { return }
+        guard session.activationState == .activated else { throw WCError(.sessionNotActivated) }
+        let payload = WatchConnectivityPayloadCodec.encode(state: snapshot)
+        try session.updateApplicationContext(payload)
+        guard session.isReachable else { return }
+        session.sendMessage(payload, replyHandler: nil) { [weak self] error in
+            Task { @MainActor in
+                self?.recordFailure(operation: "reachableMessage", error: error)
             }
-        )
-        return .submitted
+        }
     }
 
     private func handle(
         _ payload: [String: Any],
-        replyHandler: (([String: Any]) -> Void)? = nil
+        replyHandler: ([String: Any]) -> Void
     ) {
         guard let command = WatchConnectivityPayloadCodec.decodeCommand(from: payload) else {
-            replyHandler?(["received": false])
+            replyHandler(["received": false])
             return
         }
-        replyHandler?(WatchConnectivityPayloadCodec.encode(result: WatchCommandProcessor.handle(command)))
+        replyHandler(WatchConnectivityPayloadCodec.encode(result: WatchCommandProcessor.handle(command)))
     }
 
-    @discardableResult
-    private func recordFailure(
-        operation: String,
-        error: Error
-    ) -> String {
-        let message = error.localizedDescription
+    private func recordFailure(operation: String, error: Error) {
         Self.logger.error(
-            "WatchConnectivity \(operation, privacy: .public) failed: \(message, privacy: .private)"
+            "WatchConnectivity \(operation, privacy: .public) failed: \(error.localizedDescription, privacy: .private)"
         )
-        return message
     }
 }
 
@@ -125,15 +85,6 @@ extension WatchConnectivityBridge: WCSessionDelegate {
 
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
         session.activate()
-    }
-
-    nonisolated func session(
-        _: WCSession,
-        didReceiveMessage message: [String: Any]
-    ) {
-        Task { @MainActor [weak self] in
-            self?.handle(message)
-        }
     }
 
     nonisolated func session(

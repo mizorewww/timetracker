@@ -21,7 +21,6 @@ final class WatchAppStore: NSObject {
         commandQueue.failedCommands
     }
 
-    @ObservationIgnored let deviceID: String
     @ObservationIgnored let confirmationTimeout: TimeInterval = 20
     @ObservationIgnored var confirmationTasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored var snapshotFreshnessTask: Task<Void, Never>?
@@ -30,11 +29,6 @@ final class WatchAppStore: NSObject {
         subsystem: Bundle.main.bundleIdentifier ?? "me.mezorewww.timetracker.watchkitapp",
         category: "WatchConnectivity"
     )
-
-    init(defaults: UserDefaults = .standard) {
-        deviceID = DeviceIdentity.loadOrCreate(in: defaults)
-        super.init()
-    }
 
     deinit {
         for task in confirmationTasks.values {

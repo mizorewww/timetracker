@@ -125,7 +125,7 @@ struct EarlierDailyTaskTests {
         let outcome = try WatchCommandProcessor(session: session).process(
             WatchTimerCommand(
                 id: UUID(), type: .startTask, taskID: fixture.today, segmentID: nil,
-                issuedAt: tomorrow, deviceID: "watch"
+                issuedAt: tomorrow
             ),
             now: tomorrow
         )

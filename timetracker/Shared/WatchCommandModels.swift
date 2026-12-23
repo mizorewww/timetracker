@@ -6,7 +6,6 @@ nonisolated struct WatchTimerCommand: Codable, Equatable, Identifiable, Sendable
     var taskID: UUID?
     var segmentID: UUID?
     var issuedAt: Date
-    var deviceID: String
 }
 
 nonisolated extension WatchTimerCommand {
@@ -32,8 +31,6 @@ nonisolated enum WatchTimerCommandType: String, Codable, Equatable, Sendable {
 nonisolated struct WatchCommandResult: Codable, Equatable, Identifiable, Sendable {
     var commandID: UUID
     var status: WatchCommandResultStatus
-    var completedAt: Date = .init()
-    var relatedID: UUID?
 
     var id: UUID {
         commandID
@@ -96,17 +93,9 @@ nonisolated struct WatchCommandQueueState: Equatable, Sendable {
     }
 
     @discardableResult
-    mutating func timeOut(
-        commandID: UUID,
-        completedAt: Date = Date()
-    ) -> WatchCommandResult? {
+    mutating func timeOut(commandID: UUID) -> WatchCommandResult? {
         guard pendingCommands.contains(where: { $0.id == commandID }) else { return nil }
-        let result = WatchCommandResult(
-            commandID: commandID,
-            status: .timeout,
-            completedAt: completedAt,
-            relatedID: nil
-        )
+        let result = WatchCommandResult(commandID: commandID, status: .timeout)
         resolve(result)
         return result
     }

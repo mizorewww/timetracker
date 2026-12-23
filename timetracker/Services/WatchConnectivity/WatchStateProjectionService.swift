@@ -46,8 +46,6 @@ nonisolated struct WatchStateProjectionService {
 
         return WatchStateSnapshot(
             generatedAt: widgetSnapshot.generatedAt,
-            todayGrossSeconds: widgetSnapshot.todayGrossSeconds,
-            todayWallSeconds: widgetSnapshot.todayWallSeconds,
             activeTimers: activeTimers,
             recentTasks: selected.values.sorted {
                 (usageRankByTaskID[$0.taskID] ?? .max) <

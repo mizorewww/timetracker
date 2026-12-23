@@ -34,22 +34,6 @@ nonisolated enum CommittedMutationSystemProjectionSink:
     }
 }
 
-private nonisolated enum CommittedMutationSystemProjectionError:
-    LocalizedError
-{
-    case watchNotActivated
-    case watchDeliveryFailed(String)
-
-    var errorDescription: String? {
-        switch self {
-        case .watchNotActivated:
-            "Watch connectivity is not activated."
-        case let .watchDeliveryFailed(message):
-            "Watch application-context delivery failed: \(message)"
-        }
-    }
-}
-
 /// Projects committed store facts to the Widget, Watch, and Live Activity
 /// without making a durable mutation wait for their I/O.
 ///
@@ -169,32 +153,9 @@ final class CommittedMutationSystemProjectionScheduler {
             // Projection failures never surface as command failures.
             try await widgetWriter.save(materialization.widgetSnapshot)
         case .watch:
-            try publishWatch(materialization.watchSnapshot)
+            try WatchConnectivityBridge.shared.send(materialization.watchSnapshot)
         case .liveActivity:
             try await publishLiveActivity(materialization.liveActivity)
-        }
-    }
-
-    private static func publishWatch(
-        _ snapshot: WatchStateSnapshot
-    ) throws {
-        let bridge = WatchConnectivityBridge.shared
-        let applicationContextStatus = bridge.updateApplicationContext(snapshot)
-        _ = bridge.sendReachableMessage(snapshot)
-
-        switch applicationContextStatus {
-        case .submitted, .unavailable:
-            return
-        case .notActivated:
-            throw CommittedMutationSystemProjectionError.watchNotActivated
-        case .notReachable:
-            // updateApplicationContext never reports this status. Treat it as
-            // retryable if a future implementation does.
-            throw CommittedMutationSystemProjectionError
-                .watchDeliveryFailed("Watch is not reachable.")
-        case let .failed(message):
-            throw CommittedMutationSystemProjectionError
-                .watchDeliveryFailed(message)
         }
     }
 

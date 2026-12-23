@@ -9,8 +9,7 @@ extension WatchAppStore {
                 type: .startTask,
                 taskID: taskID,
                 segmentID: nil,
-                issuedAt: Date(),
-                deviceID: deviceID
+                issuedAt: Date()
             )
         )
     }
@@ -22,8 +21,7 @@ extension WatchAppStore {
                 type: .stopSegment,
                 taskID: nil,
                 segmentID: segmentID,
-                issuedAt: Date(),
-                deviceID: deviceID
+                issuedAt: Date()
             )
         )
     }

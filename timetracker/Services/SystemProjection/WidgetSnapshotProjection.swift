@@ -2,24 +2,15 @@ import Foundation
 import WidgetKit
 
 nonisolated enum WidgetSnapshotProjection {
-    @MainActor
-    static func reloadTimelines() {
-        WidgetCenter.shared.reloadTimelines(ofKind: SharedWidgetSnapshotStore.widgetKind)
-    }
-
     nonisolated static func snapshot(
         activeSegments: [TimeSegment],
         taskByID: [UUID: TaskNode],
         taskParentPathByID: [UUID: String],
         recentTasks: [TaskNode] = [],
-        todayGrossSeconds: Int,
-        todayWallSeconds: Int,
         generatedAt: Date
     ) -> WidgetSnapshot {
         WidgetSnapshot(
             generatedAt: generatedAt,
-            todayGrossSeconds: todayGrossSeconds,
-            todayWallSeconds: todayWallSeconds,
             activeTimers: activeSegments.prefix(SystemSurfaceLimits.maximumActiveTimers).map { segment in
                 let task = taskByID[segment.taskID]
                 return WidgetTimerSnapshot(
@@ -51,40 +42,13 @@ nonisolated extension SystemSurfaceRecentTaskSnapshot {
     }
 }
 
-/// Serializes Widget payload encoding and App Group persistence away from
-/// MainActor. WidgetKit invalidation returns to MainActor only after the new
-/// immutable snapshot is durable.
+/// Encodes and stores the widget's snapshot away from the main actor. The
+/// widget reloads once the new one is stored.
 actor WidgetSnapshotProjectionWriter {
-    typealias Persistence = @Sendable (WidgetSnapshot) throws -> Void
-    typealias TimelineReloader = @MainActor @Sendable () -> Void
+    private let store = SharedWidgetSnapshotStore()
 
-    private let store: SharedWidgetSnapshotStore?
-    private let persistSnapshot: Persistence?
-    private let reloadTimelines: TimelineReloader
-
-    init() {
-        store = SharedWidgetSnapshotStore()
-        persistSnapshot = nil
-        reloadTimelines = {
-            WidgetSnapshotProjection.reloadTimelines()
-        }
-    }
-
-    init(
-        persist: @escaping Persistence,
-        reload: @escaping TimelineReloader = {}
-    ) {
-        store = nil
-        persistSnapshot = persist
-        reloadTimelines = reload
-    }
-
-    func save(_ snapshot: WidgetSnapshot) async throws {
-        if let persistSnapshot {
-            try persistSnapshot(snapshot)
-        } else {
-            try store?.save(snapshot)
-        }
-        await reloadTimelines()
+    func save(_ snapshot: WidgetSnapshot) throws {
+        try store.save(snapshot)
+        WidgetCenter.shared.reloadTimelines(ofKind: SharedWidgetSnapshotStore.widgetKind)
     }
 }

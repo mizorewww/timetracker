@@ -40,12 +40,9 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         )
         .materialize(now: now, calendar: calendar)
 
-        #expect(materialization.generatedAt == now)
         #expect(materialization.widgetSnapshot.generatedAt == now)
         #expect(materialization.widgetSnapshot.activeTimers.map(\.taskID) == [task.id])
         #expect(materialization.widgetSnapshot.activeTimers.map(\.title) == ["Running task"])
-        #expect(materialization.widgetSnapshot.todayGrossSeconds == 600)
-        #expect(materialization.widgetSnapshot.todayWallSeconds == 600)
         #expect(materialization.watchSnapshot.activeTimers.map(\.taskID) == [task.id])
         let liveActivity = materialization.liveActivity
         guard case let .active(state) = liveActivity else {
@@ -110,37 +107,12 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         .materialize(now: now, calendar: calendar)
 
         #expect(materialization.widgetSnapshot.activeTimers.map(\.id) == [readableSegment.id])
-        #expect(materialization.widgetSnapshot.todayGrossSeconds == 600)
         let liveActivity = materialization.liveActivity
         guard case let .active(state) = liveActivity else {
             Issue.record("The readable segment must remain the projected timer")
             return
         }
         #expect(state.segmentID == readableSegment.id.uuidString)
-    }
-
-    @Test
-    func emptyStoreMaterializesInactiveSurfaces() async throws {
-        let context = try makeTestContext()
-        let calendar = utcCalendar()
-        let now = try #require(calendar.date(from: DateComponents(
-            year: 2026,
-            month: 7,
-            day: 20,
-            hour: 12
-        )))
-
-        let materialization = try await CommittedMutationSystemSurfaceMaterializer(
-            modelContainer: context.container
-        )
-        .materialize(now: now, calendar: calendar)
-
-        #expect(materialization.generatedAt == now)
-        #expect(materialization.widgetSnapshot.activeTimers.isEmpty)
-        #expect(materialization.widgetSnapshot.todayGrossSeconds == 0)
-        #expect(materialization.widgetSnapshot.todayWallSeconds == 0)
-        #expect(materialization.watchSnapshot.activeTimers.isEmpty)
-        #expect(materialization.liveActivity == .inactive)
     }
 
     @Test
@@ -183,7 +155,6 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
             staleTask.id,
         ])
         #expect(materialization.widgetSnapshot.recentTasks.first?.taskID == recentTask.id)
-        #expect(materialization.widgetSnapshot.todayGrossSeconds == 0)
     }
 
     private func insertClosedSegment(

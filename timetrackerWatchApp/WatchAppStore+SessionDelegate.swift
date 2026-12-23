@@ -1,6 +1,4 @@
 import Foundation
-
-#if canImport(WatchConnectivity)
 import WatchConnectivity
 
 extension WatchAppStore: WCSessionDelegate {
@@ -47,16 +45,4 @@ extension WatchAppStore: WCSessionDelegate {
             applyPayload(message)
         }
     }
-
-    nonisolated func session(
-        _: WCSession,
-        didReceiveMessage message: [String: Any],
-        replyHandler: @escaping ([String: Any]) -> Void
-    ) {
-        Task { @MainActor in
-            applyPayload(message)
-            replyHandler(["received": true])
-        }
-    }
 }
-#endif

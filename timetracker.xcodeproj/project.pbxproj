@@ -20,7 +20,6 @@
 		E70000000000000000000002 /* timetracker/Shared/WatchStateSnapshotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70000000000000000000006 /* timetracker/Shared/WatchStateSnapshotModels.swift */; };
 		E70000000000000000000003 /* timetracker/Shared/WidgetSnapshotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6000000000000000000000E /* timetracker/Shared/WidgetSnapshotModels.swift */; };
 		E70000000000000000000004 /* timetracker/Services/WatchConnectivity/WatchConnectivityPayloadCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70000000000000000000007 /* timetracker/Services/WatchConnectivity/WatchConnectivityPayloadCodec.swift */; };
-		E70200000000000000000001 /* timetracker/Shared/DeviceIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70200000000000000000002 /* timetracker/Shared/DeviceIdentity.swift */; };
 		E70300000000000000000001 /* timetracker/Shared/PresentationSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70300000000000000000003 /* timetracker/Shared/PresentationSupport.swift */; };
 		E70300000000000000000002 /* timetracker/Shared/PresentationSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70300000000000000000003 /* timetracker/Shared/PresentationSupport.swift */; };
 		E70400000000000000000001 /* timetracker/Shared/HexColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70400000000000000000003 /* timetracker/Shared/HexColor.swift */; };
@@ -108,7 +107,6 @@
 		E70000000000000000000005 /* timetracker/Shared/WatchCommandModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Shared/WatchCommandModels.swift; sourceTree = "<group>"; };
 		E70000000000000000000006 /* timetracker/Shared/WatchStateSnapshotModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Shared/WatchStateSnapshotModels.swift; sourceTree = "<group>"; };
 		E70000000000000000000007 /* timetracker/Services/WatchConnectivity/WatchConnectivityPayloadCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Services/WatchConnectivity/WatchConnectivityPayloadCodec.swift; sourceTree = "<group>"; };
-		E70200000000000000000002 /* timetracker/Shared/DeviceIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Shared/DeviceIdentity.swift; sourceTree = "<group>"; };
 		E70300000000000000000003 /* timetracker/Shared/PresentationSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Shared/PresentationSupport.swift; sourceTree = "<group>"; };
 		E70400000000000000000003 /* timetracker/Shared/HexColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Shared/HexColor.swift; sourceTree = "<group>"; };
 		E90000000000000000000001 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Shared/SystemSurfaceSnapshotModels.swift; sourceTree = "<group>"; };
@@ -241,7 +239,6 @@
 				E70000000000000000000005 /* timetracker/Shared/WatchCommandModels.swift */,
 				E70000000000000000000006 /* timetracker/Shared/WatchStateSnapshotModels.swift */,
 				E70000000000000000000007 /* timetracker/Services/WatchConnectivity/WatchConnectivityPayloadCodec.swift */,
-				E70200000000000000000002 /* timetracker/Shared/DeviceIdentity.swift */,
 				E70300000000000000000003 /* timetracker/Shared/PresentationSupport.swift */,
 				E70400000000000000000003 /* timetracker/Shared/HexColor.swift */,
 				E90000000000000000000001 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift */,
@@ -600,7 +597,6 @@
 				E70000000000000000000003 /* timetracker/Shared/WidgetSnapshotModels.swift in Sources */,
 				E70000000000000000000004 /* timetracker/Services/WatchConnectivity/WatchConnectivityPayloadCodec.swift in Sources */,
 				E90000000000000000000003 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift in Sources */,
-				E70200000000000000000001 /* timetracker/Shared/DeviceIdentity.swift in Sources */,
 				E70300000000000000000002 /* timetracker/Shared/PresentationSupport.swift in Sources */,
 				E70400000000000000000002 /* timetracker/Shared/HexColor.swift in Sources */,
 			);

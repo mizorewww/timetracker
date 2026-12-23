@@ -70,8 +70,6 @@ struct ActiveTimerProvider: TimelineProvider {
     private static func previewSnapshot(now: Date = Date()) -> WidgetSnapshot {
         WidgetSnapshot(
             generatedAt: now,
-            todayGrossSeconds: 3900,
-            todayWallSeconds: 5100,
             activeTimers: [
                 WidgetTimerSnapshot(
                     id: UUID(uuidString: "E13DC2F2-4F2B-46A0-8FF0-7BA77252B86B")!,

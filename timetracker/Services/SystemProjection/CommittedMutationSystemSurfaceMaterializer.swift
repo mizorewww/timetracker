@@ -60,7 +60,6 @@ nonisolated struct CommittedMutationSystemProjectionMaterialization:
     let widgetSnapshot: WidgetSnapshot
     let watchSnapshot: WatchStateSnapshot
     let liveActivity: CommittedMutationLiveActivityProjection
-    let generatedAt: Date
 }
 
 /// Reads one fresh generation of committed SwiftData facts on its dedicated
@@ -118,18 +117,11 @@ actor CommittedMutationSystemSurfaceMaterializer {
             excluding: activeTaskIDs,
             limit: SystemSurfaceLimits.maximumWidgetRecentTasks
         )
-        let totals = todayTotals(
-            segments: readableSegments,
-            now: now,
-            calendar: calendar
-        )
         let widgetSnapshot = WidgetSnapshotProjection.snapshot(
             activeSegments: activeSegments,
             taskByID: tree.taskByID,
             taskParentPathByID: tree.taskParentPathByID,
             recentTasks: recentTasks,
-            todayGrossSeconds: totals.gross,
-            todayWallSeconds: totals.wall,
             generatedAt: now
         )
         let watchSnapshot = watchSnapshot(
@@ -148,14 +140,13 @@ actor CommittedMutationSystemSurfaceMaterializer {
         return CommittedMutationSystemProjectionMaterialization(
             widgetSnapshot: widgetSnapshot,
             watchSnapshot: watchSnapshot,
-            liveActivity: liveActivity,
-            generatedAt: now
+            liveActivity: liveActivity
         )
     }
 
     /// Running segments plus every segment that ended inside the activity
-    /// window. The window covers today's totals and bounds usage ranking, so a
-    /// timer start or stop never reads the whole ledger history.
+    /// window. The window bounds usage ranking, so a timer start or stop never
+    /// reads the whole ledger history.
     private func activitySegments(
         now: Date,
         calendar: Calendar
@@ -195,44 +186,6 @@ actor CommittedMutationSystemSurfaceMaterializer {
                     )
                 )
         }
-    }
-
-    private func todayTotals(
-        segments: [TimeSegment],
-        now: Date,
-        calendar: Calendar
-    ) -> (gross: Int, wall: Int) {
-        guard let interval = calendar.dateInterval(
-            of: .day,
-            for: now
-        ) else {
-            return (0, 0)
-        }
-        let visibleSegments = segments.filter {
-            TrackedTimePolicy.overlaps(
-                startedAt: $0.startedAt,
-                endedAt: $0.endedAt,
-                interval: interval,
-                now: now
-            )
-        }
-        let taskIDs = Set(visibleSegments.map(\.taskID))
-        return (
-            LedgerSummaryService.secondsInInterval(
-                taskIDs: taskIDs,
-                segments: visibleSegments,
-                interval: interval,
-                mode: .gross,
-                now: now
-            ),
-            LedgerSummaryService.secondsInInterval(
-                taskIDs: taskIDs,
-                segments: visibleSegments,
-                interval: interval,
-                mode: .wallClock,
-                now: now
-            )
-        )
     }
 
     private func quickStartTaskIDs(

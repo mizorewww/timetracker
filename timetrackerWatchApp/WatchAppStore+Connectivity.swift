@@ -1,25 +1,17 @@
 import Foundation
 import OSLog
-
-#if canImport(WatchConnectivity)
 import WatchConnectivity
-#endif
 
 extension WatchAppStore {
     func activate() {
-        #if canImport(WatchConnectivity)
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
         session.delegate = self
         session.activate()
         applyPayload(session.receivedApplicationContext)
         isReachable = session.isReachable
-        #endif
     }
-}
 
-#if canImport(WatchConnectivity)
-extension WatchAppStore {
     /// Sends a command as a direct message when the iPhone is reachable; an
     /// unreachable command stays pending until reachability returns or it
     /// times out.
@@ -104,4 +96,3 @@ extension WatchAppStore {
         )
     }
 }
-#endif

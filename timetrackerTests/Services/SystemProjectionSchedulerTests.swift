@@ -86,19 +86,14 @@ struct SystemProjectionSchedulerTests {
         return CommittedMutationSystemProjectionMaterialization(
             widgetSnapshot: WidgetSnapshot(
                 generatedAt: now,
-                todayGrossSeconds: 0,
-                todayWallSeconds: 0,
                 activeTimers: []
             ),
             watchSnapshot: WatchStateSnapshot(
                 generatedAt: now,
-                todayGrossSeconds: 0,
-                todayWallSeconds: 0,
                 activeTimers: [],
                 recentTasks: []
             ),
-            liveActivity: .inactive,
-            generatedAt: now
+            liveActivity: .inactive
         )
     }
 

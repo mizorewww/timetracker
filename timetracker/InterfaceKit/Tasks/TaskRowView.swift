@@ -101,7 +101,8 @@ extension ListRow {
 /// optional tree chevron before it and timer button after it.
 final class TaskRowView: UIView {
     enum Style {
-        /// Path and progress below the title, time at the trailing edge.
+        /// Path and progress below the title, time at the trailing edge or, in
+        /// a narrow list, beside the progress.
         case list
         /// One line, for the sidebar.
         case sidebar
@@ -126,6 +127,7 @@ final class TaskRowView: UIView {
     private let timerButton = TaskTimerButton()
     private let progressStack = UIStackView()
     private let statusStack = UIStackView()
+    private let detailLine = UIStackView()
     private let texts = UIStackView()
     private let summary = UIStackView()
     private let row = UIStackView()
@@ -146,10 +148,12 @@ final class TaskRowView: UIView {
         setUpStacks()
         disclosure.addAction(UIAction { [weak self] _ in self?.onToggleExpansion?() }, for: .primaryActionTriggered)
         timerButton.onTap = { [weak self] in self?.onTimer?() }
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
-            view.updateForContentSize()
+        registerForTraitChanges(
+            [UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]
+        ) { (view: Self, _) in
+            view.updateForTraits()
         }
-        updateForContentSize()
+        updateForTraits()
     }
 
     @available(*, unavailable)
@@ -208,6 +212,7 @@ final class TaskRowView: UIView {
         reveal(chosenIcon, content.isChosen)
         reveal(rollingWorked, content.workedSeconds != nil)
         reveal(statusStack, content.isRunning || content.isChosen || content.workedSeconds != nil)
+        updateDetailLine()
         updateFacts()
 
         if let start = content.runningSince {
@@ -286,7 +291,10 @@ final class TaskRowView: UIView {
     }
 
     private func setUpStacks() {
-        progressBar.widthAnchor.constraint(equalToConstant: 76).isActive = true
+        // A hidden bar still claims its width, which must not cost the time its own.
+        let progressWidth = progressBar.widthAnchor.constraint(equalToConstant: 76)
+        progressWidth.priority = .defaultHigh
+        progressWidth.isActive = true
         progressBar.isHidden = style == .sidebar
         progressStack.addArrangedSubviews([progressBar, rollingProgress])
         progressStack.spacing = 7
@@ -303,7 +311,12 @@ final class TaskRowView: UIView {
         texts.addArrangedSubviews([titleLabel, pathLabel])
         texts.axis = .vertical
         texts.spacing = 4
-        if style == .list { texts.addArrangedSubviews([progressStack, factsLabel]) }
+        if style == .list {
+            detailLine.addArrangedSubviews([progressStack, UIView()])
+            detailLine.spacing = 10
+            detailLine.alignment = .center
+            texts.addArrangedSubviews([detailLine, factsLabel])
+        }
 
         summary.addArrangedSubviews([icon, texts])
         if style == .sidebar {
@@ -326,14 +339,20 @@ final class TaskRowView: UIView {
         row.pin(to: self)
     }
 
-    private func updateForContentSize() {
+    private func updateForTraits() {
         let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let isNarrow = style == .list && traitCollection.horizontalSizeClass == .compact
         titleLabel.numberOfLines = isLarge ? 0 : (style == .list ? 2 : 1)
         pathLabel.numberOfLines = isLarge ? 0 : 2
         for label in [progressLabel, workedLabel] { label.numberOfLines = isLarge ? 0 : 1 }
         summary.alignment = isLarge ? .top : .center
         row.alignment = isLarge ? .top : .center
-        (isLarge ? texts : summary).addArrangedSubview(statusStack)
+        if isNarrow, isLarge == false {
+            detailLine.insertArrangedSubview(statusStack, at: 1)
+        } else {
+            (isLarge ? texts : summary).addArrangedSubview(statusStack)
+        }
+        updateDetailLine()
         placeElapsedLabel()
         updateFacts()
     }
@@ -345,6 +364,11 @@ final class TaskRowView: UIView {
         if isLarge { return texts.addArrangedSubview(elapsedLabel) }
         row.insertArrangedSubview(elapsedLabel, at: 2)
         row.setCustomSpacing(6, after: elapsedLabel)
+    }
+
+    private func updateDetailLine() {
+        let isEmpty = detailLine.arrangedSubviews.dropLast().allSatisfy(\.isHidden)
+        if detailLine.isHidden != isEmpty { detailLine.isHidden = isEmpty }
     }
 
     private func updateFacts() {

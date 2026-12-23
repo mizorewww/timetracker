@@ -106,6 +106,18 @@ final class ChecklistRowView: UIStackView {
         titleView.becomeFirstResponder()
     }
 
+    /// Saves a title still being typed without ending the editing.
+    func saveTypedTitle() {
+        guard titleView.isFirstResponder, let content, let title = typedTitle else { return }
+        content.onRename(title)
+    }
+
+    /// The trimmed title, unless it is empty or unchanged.
+    private var typedTitle: String? {
+        let title = titleView.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty || title == content?.title ? nil : title
+    }
+
     private func showTitle() {
         guard let content else { return }
         titleView.replaceText(content.title, isStruckThrough: content.isCompleted)
@@ -114,12 +126,7 @@ final class ChecklistRowView: UIStackView {
     private func commit() {
         titleView.isUserInteractionEnabled = false
         guard let content else { return }
-        let title = titleView.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if title.isEmpty || title == content.title {
-            showTitle()
-        } else {
-            content.onRename(title)
-        }
+        if let title = typedTitle { content.onRename(title) } else { showTitle() }
         content.onEndEditing?()
     }
 }

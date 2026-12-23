@@ -21,6 +21,14 @@ final class InboxViewController: ListViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.accessibilityIdentifier = "inbox.view"
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(saveTypedTitle), name: UIApplication.willResignActiveNotification, object: nil
+        )
+    }
+
+    /// The app may not come back to end the editing.
+    @objc private func saveTypedTitle() {
+        for cell in collectionView.visibleCells { cell.firstDescendant(InboxItemView.self)?.row.saveTypedTitle() }
     }
 
     override func makeSections() -> [ListSection] {
@@ -86,6 +94,8 @@ final class InboxViewController: ListViewController {
             // a new one, so it goes instead of being applied.
             let revisionID = item.suggestionRevisionID
             view.endEditing(true)
+            guard store.openInboxItems.first(where: { $0.id == item.id })?.suggestionRevisionID == revisionID
+            else { return }
             context.feedbackRouter.perform { try self.store.applyInboxSuggestion(baseline: baseline) }
         }
         let dismiss = { [weak self] in
@@ -94,8 +104,6 @@ final class InboxViewController: ListViewController {
                 store.clearInboxSuggestionFailure(item)
             } else {
                 context.feedbackRouter.perform { try self.store.discardInboxSuggestion(item) }
-            guard store.openInboxItems.first(where: { $0.id == item.id })?.suggestionRevisionID == revisionID
-            else { return }
             }
         }
         let actions = InboxItemView.Actions(
@@ -218,6 +226,7 @@ final class InboxViewController: ListViewController {
     }
 
     private func confirmDelete(_ item: InboxItem) {
+        view.endEditing(true)
         confirm(
             title: AppStrings.localized("inbox.delete.confirm.title"),
             message: AppStrings.localized("inbox.delete.confirm.message"),
@@ -226,7 +235,6 @@ final class InboxViewController: ListViewController {
             context.feedbackRouter.perform { try context.store.deleteInboxItem(item) }
         }
     }
-        view.endEditing(true)
 
     /// The baseline is taken before the picker opens, so an item changed
     /// meanwhile is not moved.

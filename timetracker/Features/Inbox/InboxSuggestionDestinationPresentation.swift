@@ -58,7 +58,7 @@ extension TimeTrackerStore {
         let fallbackTitle = AppStrings.localized(
             "inbox.suggestion.missingTarget"
         )
-        guard let destination = suggestion.manualRouteDestination else {
+        guard let destination = suggestion.destination else {
             return InboxSuggestionDestinationPresentation(
                 kind: nil,
                 targetTitle: fallbackTitle,

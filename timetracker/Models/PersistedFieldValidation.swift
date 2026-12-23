@@ -8,12 +8,6 @@ nonisolated enum PersistedField: Equatable {
     case iconName
     case colorHex
     case inboxTitle
-    case inboxNotes
-    case suggestionReason
-    case suggestionIcon
-    case suggestionColor
-    case suggestionModel
-    case suggestionTitle
     case ledgerNote
     case ledgerTitleSnapshot
 
@@ -25,12 +19,6 @@ nonisolated enum PersistedField: Equatable {
         case .iconName: "persistence.field.symbol"
         case .colorHex: "persistence.field.color"
         case .inboxTitle: "inbox.persistence.field.title"
-        case .inboxNotes: "inbox.persistence.field.notes"
-        case .suggestionReason: "inbox.persistence.field.reason"
-        case .suggestionIcon: "inbox.persistence.field.symbol"
-        case .suggestionColor: "inbox.persistence.field.color"
-        case .suggestionModel: "inbox.persistence.field.model"
-        case .suggestionTitle: "inbox.persistence.field.titleSnapshot"
         case .ledgerNote: "ledger.persistence.field.note"
         case .ledgerTitleSnapshot: "ledger.persistence.field.titleSnapshot"
         }

@@ -56,7 +56,7 @@ extension TimeTrackerStore {
         let request = InboxSuggestionRequest(
             itemID: item.id,
             requestedTitle: item.title,
-            requestedIdentity: item.suggestionIdentity,
+            requestedRevisionID: item.suggestionRevisionID,
             instructions: preferences.llmInboxSuggestionInstructions,
             configuration: preferences.llmRequestConfiguration,
             showsErrors: showsErrors
@@ -142,11 +142,8 @@ extension TimeTrackerStore {
     }
 
     private func shouldAutoSuggestInboxItem(_ item: InboxItem) -> Bool {
-        InboxSuggestionStateService.shouldAutoSuggest(
-            readModel: inboxItemReadModel(for: item),
-            suggestion: inboxSuggestionByItemID[item.id],
-            isInFlight: inboxSuggestionLifecycle.inFlightIDs.contains(item.id)
-        )
+        item.acceptsSuggestion && inboxSuggestion(for: item) == nil &&
+            inboxSuggestionLifecycle.inFlightIDs.contains(item.id) == false
     }
 
     func retryInboxSuggestion(_ item: InboxItem) {

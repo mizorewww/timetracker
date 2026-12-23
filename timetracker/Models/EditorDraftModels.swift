@@ -136,23 +136,6 @@ nonisolated struct TaskEditorDraft: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
-struct InboxSuggestionEditorDraft: Identifiable, Equatable {
-    let id = UUID()
-    let inboxItemID: UUID
-    var taskID: UUID?
-    var reason: String
-    var iconName: String
-    var colorHex: String
-
-    init(item: InboxItem, suggestion: InboxSuggestion? = nil, fallbackTaskID: UUID? = nil) {
-        inboxItemID = item.id
-        taskID = suggestion?.taskID ?? item.suggestedTaskID ?? fallbackTaskID
-        reason = suggestion?.reason ?? item.suggestionReason ?? ""
-        iconName = suggestion?.iconName ?? "checkmark.circle"
-        colorHex = suggestion?.colorHex ?? "1677FF"
-    }
-}
-
 struct ManualTimeDraft: Identifiable, Equatable {
     let id = UUID()
     var taskID: UUID?

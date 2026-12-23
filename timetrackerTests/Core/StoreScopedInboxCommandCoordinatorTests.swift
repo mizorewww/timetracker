@@ -15,12 +15,11 @@ struct StoreScopedInboxCommandCoordinatorTests {
         _ = try inbox.add(title: "Buy stamps")
         let item = try #require(try openItems(context.container).first)
 
-        let outcome = try inbox.route(
+        _ = try inbox.route(
             baseline: InboxManualRouteBaseline(item: item),
             destination: .checklist(taskID: task.id)
         )
 
-        #expect(outcome.didMutate)
         #expect(try openItems(context.container).isEmpty)
         let checklist = try ModelContext(context.container)
             .fetch(FetchDescriptor<ChecklistItem>())
@@ -94,13 +93,12 @@ struct StoreScopedInboxCommandCoordinatorTests {
         let task = try taskRepository.createTask(title: "Design", parentID: nil, colorHex: "1677FF", iconName: "paintbrush")
         let inboxItem = InboxItem(title: "Polish empty state", deviceID: "test")
         let suggestion = InboxSuggestion(
-            inboxItemID: inboxItem.id,
-            taskID: task.id,
+            item: inboxItem,
+            destination: .checklist(taskID: task.id),
             reason: "Same design project",
             iconName: "paintbrush",
             colorHex: "1677FF",
             modelID: "gpt-test",
-            titleSnapshot: inboxItem.title,
             deviceID: "test"
         )
         context.insert(inboxItem)
@@ -139,11 +137,10 @@ struct StoreScopedInboxCommandCoordinatorTests {
         // 1. Route to Category creates a root task assigned to that category.
         _ = try inbox.add(title: "Ship release")
         let routeItem = try #require(try openItems(context.container).first)
-        let routeOutcome = try inbox.route(
+        _ = try inbox.route(
             baseline: InboxManualRouteBaseline(item: routeItem),
             destination: .category(categoryID: category.id)
         )
-        #expect(routeOutcome.didMutate)
         let createdRoot = try #require(
             try ModelContext(context.container)
                 .fetch(FetchDescriptor<TaskNode>())
@@ -155,13 +152,12 @@ struct StoreScopedInboxCommandCoordinatorTests {
             .logicalWinnersByTaskID()
         #expect(assignments[createdRoot.id]?.categoryID == category.id)
 
-        // 2. Stale generated suggestion (mismatched title) is dropped without mutating.
+        // 2. Stale generated suggestion (for an earlier title) is dropped without mutating.
         _ = try inbox.add(title: "Write docs")
         let suggestionItem = try #require(try openItems(context.container).first)
         let staleOutcome = try inbox.storeGeneratedSuggestion(
             itemID: suggestionItem.id,
-            requestedTitle: "Outdated title",
-            requestedIdentity: suggestionItem.suggestionIdentity,
+            requestedRevisionID: UUID(),
             result: LLMInboxSuggestionResult(
                 destination: .category(categoryID: category.id),
                 reason: "Fits engineering",
@@ -175,8 +171,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         // 3. Matching suggestion stores, and discardSuggestion tombstones it and records dismissal.
         let storedOutcome = try inbox.storeGeneratedSuggestion(
             itemID: suggestionItem.id,
-            requestedTitle: "Write docs",
-            requestedIdentity: suggestionItem.suggestionIdentity,
+            requestedRevisionID: suggestionItem.suggestionRevisionID,
             result: LLMInboxSuggestionResult(
                 destination: .category(categoryID: category.id),
                 reason: "Fits engineering",
@@ -194,10 +189,40 @@ struct StoreScopedInboxCommandCoordinatorTests {
             try freshContext.fetch(FetchDescriptor<InboxItem>())
                 .first { $0.id == suggestionItem.id }
         )
-        #expect(updatedItem.isCurrentSuggestionRevisionDismissed)
+        #expect(updatedItem.acceptsSuggestion == false)
         let activeSuggestions = try freshContext.fetch(FetchDescriptor<InboxSuggestion>())
             .filter { $0.deletedAt == nil }
         #expect(activeSuggestions.isEmpty)
+    }
+
+    @Test
+    func renamingOffersANewSuggestionAfterADismissal() throws {
+        let context = try makeTestContext()
+        let inbox = coordinator(context.container)
+        _ = try inbox.add(title: "Vague")
+        let item = try #require(try openItems(context.container).first)
+        _ = try inbox.discardSuggestion(itemID: item.id)
+        #expect(try openItems(context.container).first?.acceptsSuggestion == false)
+
+        _ = try inbox.updateTitle(itemID: item.id, title: "Clear")
+
+        #expect(try openItems(context.container).first?.acceptsSuggestion == true)
+    }
+
+    @Test
+    func editsWinOverADeviceWhoseClockRunsAhead() throws {
+        let context = try makeTestContext()
+        let item = InboxItem(title: "From the future", deviceID: "ahead")
+        let future = Date(timeIntervalSinceNow: 3600)
+        item.updatedAt = future
+        context.insert(item)
+        try context.save()
+
+        _ = try coordinator(context.container).toggle(itemID: item.id)
+
+        let row = try #require(try ModelContext(context.container).fetch(FetchDescriptor<InboxItem>()).first)
+        #expect(row.isCompleted)
+        #expect(row.updatedAt > future)
     }
 
     private func coordinator(

@@ -37,14 +37,7 @@ nonisolated struct UserDataSnapshot: Encodable, Equatable, Sendable {
                 .sortedByID(),
             checklistItems: records(ChecklistItem.self, context, ChecklistItemRecord.init),
             checklistItemVisuals: records(ChecklistItemVisual.self, context, ChecklistItemVisualRecord.init),
-            inboxItems: InboxSuggestionIdentityService.physicalResolutions(
-                from: context.fetch(FetchDescriptor<InboxItem>())
-            ).map {
-                InboxItemRecord(
-                    $0.winner,
-                    mergedDismissedSuggestionRevisionID: $0.mergedDismissedSuggestionRevisionID
-                )
-            }.sortedByID(),
+            inboxItems: records(InboxItem.self, context, InboxItemRecord.init),
             inboxSuggestions: records(InboxSuggestion.self, context, InboxSuggestionRecord.init),
             taskRecurrenceRules: records(TaskRecurrenceRule.self, context, TaskRecurrenceRuleRecord.init),
             taskRecurrenceOccurrences: records(TaskRecurrenceOccurrence.self, context, TaskRecurrenceOccurrenceRecord.init),

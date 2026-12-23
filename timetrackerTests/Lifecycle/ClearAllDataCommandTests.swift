@@ -146,7 +146,7 @@ struct ClearAllDataCommandTests {
                 deviceID: deviceID
             ),
             inboxItem,
-            InboxSuggestion(inboxItemID: inboxItem.id, taskID: task.id, titleSnapshot: "Idea", deviceID: deviceID),
+            InboxSuggestion(item: inboxItem, destination: .checklist(taskID: task.id), deviceID: deviceID),
             rule,
             TaskRecurrenceOccurrence(
                 ruleID: rule.id,

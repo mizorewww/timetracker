@@ -104,17 +104,14 @@ extension TimeTrackerStore {
     }
 
     func refreshInboxDomain(plan: StoreRefreshPlan) throws {
-        let itemReadModels = try fetchInboxItemReadModels()
+        let items = try fetchInboxItems()
         if plan.affectedInboxItemIDs.isEmpty || inboxSuggestions.isEmpty {
-            try inboxDomainStore.refresh(
-                itemReadModels: itemReadModels,
-                suggestions: fetchInboxSuggestions()
-            )
+            try inboxDomainStore.refresh(items: items, suggestions: fetchInboxSuggestions())
         } else {
-            inboxDomainStore.refresh(itemReadModels: itemReadModels, suggestions: inboxSuggestions)
-            try inboxDomainStore.refreshSuggestionScoped(
-                inboxItemIDs: plan.affectedInboxItemIDs,
-                suggestions: fetchInboxSuggestions(inboxItemIDs: plan.affectedInboxItemIDs)
+            inboxDomainStore.refresh(items: items, suggestions: inboxSuggestions)
+            try inboxDomainStore.refreshSuggestions(
+                fetchInboxSuggestions(inboxItemIDs: plan.affectedInboxItemIDs),
+                for: plan.affectedInboxItemIDs
             )
         }
         cancelInvalidInboxSuggestionRequests()

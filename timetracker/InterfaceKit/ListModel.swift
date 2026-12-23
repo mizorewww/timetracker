@@ -72,6 +72,15 @@ struct ListRow {
         return row
     }
 
+    /// Offers `text` for copying from the row's menu.
+    func copyable(_ text: String) -> ListRow {
+        var row = self
+        row.menu.append(RowAction(title: AppStrings.localized("common.copy"), symbol: "doc.on.doc") {
+            UIPasteboard.general.string = text
+        })
+        return row
+    }
+
     func icon(_ visual: TaskVisualPresentation) -> ListRow {
         icon(visual.symbolName, UIColor(hex: visual.colorHex) ?? .systemBlue, style: .soft)
     }

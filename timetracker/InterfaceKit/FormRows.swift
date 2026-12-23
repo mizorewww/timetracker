@@ -55,7 +55,7 @@ extension ListRow {
                 return content.updated(for: state)
             },
             identifier: identifier
-        )
+        ).copyable(text)
     }
 
     /// A full-width action.

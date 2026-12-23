@@ -55,7 +55,7 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
     }
 
     private func value(_ id: String, _ title: String, _ value: String) -> ListRow {
-        .text(id: id, title: title, value: value)
+        .text(id: id, title: title, value: value).copyable(value)
     }
 
     private var appRow: ListRow {
@@ -72,7 +72,7 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
             content.imageProperties.maximumSize = CGSize(width: 58, height: 58)
             content.imageProperties.cornerRadius = 14
             return content.updated(for: state)
-        })
+        }).copyable(AppBuildInfo.versionSummary)
     }
 
     // MARK: - Destructive actions

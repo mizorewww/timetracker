@@ -28,7 +28,6 @@ nonisolated enum AppStrings {
     static let running = localized("status.running")
     static let wallTime = localized("metric.wallTime")
     static let grossTime = localized("metric.grossTime")
-    static let todayTracked = localized("metric.todayTracked")
 
     nonisolated static func localized(_ key: String) -> String {
         NSLocalizedString(key, comment: "")

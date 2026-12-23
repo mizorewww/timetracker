@@ -194,7 +194,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         }
         return section("hourDistribution", rows: [
             .detail(id: "hours.total", DetailRow(
-                title: AppStrings.todayTracked,
+                title: AppStrings.localized("analytics.hourDistribution.total"),
                 lines: [.caption(AppStrings.localized("analytics.hourDistribution.taskColorHint"))],
                 value: DurationFormatter.compact(totalSeconds),
                 amount: totalSeconds,

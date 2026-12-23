@@ -2583,19 +2583,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No task time today"
+            "value": "No task time on this day"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天还没有任务时间"
+            "value": "这一天没有任务时间"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天還沒有任務時間"
+            "value": "這一天沒有任務時間"
           }
         }
       }
@@ -3204,19 +3204,42 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today Distribution"
+            "value": "Hourly Distribution"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天时间分布"
+            "value": "时段分布"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天時間分布"
+            "value": "時段分布"
+          }
+        }
+      }
+    },
+    "analytics.hourDistribution.total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tracked Time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录时长"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記錄時長"
           }
         }
       }
@@ -5458,19 +5481,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No time records today"
+            "value": "No time records on this day"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天还没有时间记录"
+            "value": "这一天没有时间记录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天還沒有時間記錄"
+            "value": "這一天沒有時間記錄"
           }
         }
       }
@@ -5527,19 +5550,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today Timeline"
+            "value": "Timeline"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天时间轴"
+            "value": "时间轴"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天時間軸"
+            "value": "時間軸"
           }
         }
       }
@@ -11405,29 +11428,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "累計時間"
-          }
-        }
-      }
-    },
-    "metric.todayTracked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tracked Today"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今日记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今日記錄"
           }
         }
       }

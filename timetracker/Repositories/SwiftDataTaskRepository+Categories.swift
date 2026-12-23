@@ -152,6 +152,12 @@ nonisolated extension SwiftDataTaskRepository {
     /// included, so a device whose clock runs ahead cannot hide this change.
     func setCategoryAssignment(categoryID: UUID?, forRootTaskID taskID: UUID) throws {
         let rows = try categoryAssignmentRows(forRootTaskID: taskID)
+        // Left alone while unchanged, because its category may not have synced yet.
+        if let categoryID, let winner = rows.logicalWinnersByTaskID()[taskID],
+           winner.deletedAt == nil, winner.categoryID == categoryID
+        {
+            return
+        }
         let mutationDate = PersistentLWWMutationDate.strictlyDominating(
             preferred: Date(),
             observed: rows.map(\.updatedAt)

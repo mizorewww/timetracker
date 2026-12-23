@@ -321,7 +321,8 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
 
         if draft.parentID == nil,
            let categoryID = draft.categoryID,
-           try taskRepository.category(id: categoryID) == nil
+           try taskRepository.category(id: categoryID) == nil,
+           try existingTask.flatMap({ try taskRepository.categoryID(forRootTaskID: $0.id) }) != categoryID
         {
             throw TaskLifecycleMutationError.staleDraft
         }

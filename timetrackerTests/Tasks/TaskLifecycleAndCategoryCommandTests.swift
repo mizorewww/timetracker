@@ -64,6 +64,30 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(store.hasActiveTimer(inTaskSubtree: second.id))
     }
 
+    /// The category may be deleted elsewhere, or not have synced yet.
+    @Test
+    func aTaskInAnUnavailableCategoryStaysEditableAndAssigned() throws {
+        let context = try makeTestContext()
+        let created = try SwiftDataTaskRepository(context: context, deviceID: "seed")
+            .createTask(title: "Old title", parentID: nil)
+        let categoryID = UUID()
+        context.insert(TaskCategoryAssignment(taskID: created.id, categoryID: categoryID, deviceID: "other"))
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+
+        var draft = try store.editorDraft(for: #require(store.task(for: created.id)))
+        draft.title = "New title"
+        guard case .saved = store.saveTaskDraftResult(draft) else {
+            Issue.record("The title could not be saved")
+            return
+        }
+
+        #expect(try task(created.id, in: context.container).title == "New title")
+        let saved = SwiftDataTaskRepository(context: ModelContext(context.container), deviceID: "test")
+        #expect(try saved.categoryID(forRootTaskID: created.id) == categoryID)
+    }
+
     @Test
     func archiveSavesPendingDetailEditsFirst() throws {
         let context = try makeTestContext()

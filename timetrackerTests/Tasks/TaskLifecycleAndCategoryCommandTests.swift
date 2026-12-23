@@ -64,6 +64,30 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(store.hasActiveTimer(inTaskSubtree: second.id))
     }
 
+    @Test
+    func editingATaskWhoseParentHasNotSyncedKeepsItsSiblings() throws {
+        let context = try makeTestContext()
+        let missingID = UUID()
+        let edited = TaskNode(title: "Edited", parentID: missingID, deviceID: "other")
+        let sibling = TaskNode(title: "Sibling", parentID: missingID, deviceID: "other")
+        let below = TaskNode(title: "Below", parentID: sibling.id, deviceID: "other")
+        for task in [edited, sibling, below] { context.insert(task) }
+        try context.save()
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+
+        var draft = try store.editorDraft(for: #require(store.task(for: edited.id)))
+        draft.title = "Renamed"
+        guard case .saved = store.saveTaskDraftResult(draft) else {
+            Issue.record("The title could not be saved")
+            return
+        }
+
+        #expect(store.task(for: edited.id)?.title == "Renamed")
+        #expect(store.task(for: sibling.id) != nil)
+        #expect(store.task(for: below.id) != nil)
+    }
+
     /// The category may be deleted elsewhere, or not have synced yet.
     @Test
     func aTaskInAnUnavailableCategoryStaysEditableAndAssigned() throws {

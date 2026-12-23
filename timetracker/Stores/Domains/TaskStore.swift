@@ -41,16 +41,9 @@ struct TaskStore {
             fetchedTasks + (repository.tasks(ids: relatedTaskIDs))
         ).deduplicatedByID()
         let scopedTaskIDs = taskIDs.union(relatedTaskIDs)
-        let fetchedTaskIDs = Set(fetchedTasks.map(\.id))
-        let missingTaskIDs = scopedTaskIDs.subtracting(fetchedTaskIDs)
-        let childrenByParentID = Dictionary(grouping: tasks, by: \.parentID)
-        let removedTaskIDs = TaskTreeService.taskAndDescendantIDs(
-            for: missingTaskIDs,
-            childrenByParentID: childrenByParentID
-        )
-        let replacedTaskIDs = scopedTaskIDs.union(removedTaskIDs)
 
-        tasks = (tasks.filter { replacedTaskIDs.contains($0.id) == false } + fetchedTasks)
+        // Tasks below one that is gone or has not synced stay, as in a full refresh.
+        tasks = (tasks.filter { scopedTaskIDs.contains($0.id) == false } + fetchedTasks)
             .deduplicatedByID()
             .sorted(byKey: \.hierarchyOrderKey, by: <)
         categories = try repository.categories()

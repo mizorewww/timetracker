@@ -57,21 +57,9 @@ struct StoreScopedChecklistCommandCoordinator {
         ])[0].title
         return try withCanonicalTask(taskID: taskID) { context, _ in
             let existingItems = try visibleItems(taskID: taskID, context: context)
-            let item = ChecklistItem(
-                taskID: taskID,
-                title: preparedTitle,
-                isCompleted: false,
-                sortOrder: SortOrderPolicy.after(existingItems.map(\.sortOrder).max()),
-                deviceID: deviceID
-            )
-            context.insert(item)
-            context.insert(
-                ChecklistItemVisual(
-                    checklistItemID: item.id,
-                    iconName: ChecklistVisualSanitizer.defaultIcon,
-                    colorHex: ChecklistVisualSanitizer.defaultColor,
-                    deviceID: deviceID
-                )
+            let item = ChecklistItemWriter(context: context, deviceID: deviceID, now: nowProvider()).insert(
+                .init(title: preparedTitle, sortOrder: SortOrderPolicy.after(existingItems.map(\.sortOrder).max())),
+                taskID: taskID
             )
             return (item.id, true)
         }

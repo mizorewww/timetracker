@@ -43,20 +43,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             let subtreeIDs = TaskTreeService
                 .descendantIDs(of: taskID, tasks: tasks)
                 .union([taskID])
-            let timeRepository = SwiftDataTimeTrackingRepository(
-                context: context,
-                deviceID: deviceID
-            )
-            let pomodoroRepository = SwiftDataPomodoroRepository(
-                context: context,
-                timeRepository: timeRepository,
-                deviceID: deviceID
-            )
-            let hasActiveSegment = try timeRepository.activeSegments()
-                .contains { subtreeIDs.contains($0.taskID) }
-            let hasActivePomodoro = try pomodoroRepository.activeRuns()
-                .contains { subtreeIDs.contains($0.taskID) }
-            guard hasActiveSegment == false, hasActivePomodoro == false else {
+            guard try context.taskIDsWithActiveWork().isDisjoint(with: subtreeIDs) else {
                 throw TaskLifecycleMutationError.activeWorkMustStop
             }
 

@@ -1,8 +1,7 @@
 import Foundation
 import SwiftData
 
-@MainActor
-final class SwiftDataPomodoroRepository {
+final nonisolated class SwiftDataPomodoroRepository {
     private let context: ModelContext
     private let timeRepository: SwiftDataTimeTrackingRepository
     private let deviceID: String

@@ -52,7 +52,7 @@ nonisolated struct TaskRecurrenceService {
             guard templates.eligibleTaskIDs.contains(templateTaskID) else {
                 throw TaskRecurrenceMutationError.templateUnavailable
             }
-            guard try hasActiveWork(taskID: templateTaskID) == false else {
+            guard try context.taskIDsWithActiveWork().contains(templateTaskID) == false else {
                 throw TaskRecurrenceMutationError.templateHasActiveWork
             }
             rule = TaskRecurrenceRule(
@@ -154,15 +154,5 @@ nonisolated struct TaskRecurrenceService {
         goal.updatedAt = createdAt
         goal.clientMutationID = goal.id
         context.insert(goal)
-    }
-
-    private func hasActiveWork(taskID: UUID) throws -> Bool {
-        let segments = try context.fetch(
-            FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == taskID })
-        ).visibleDeduplicatedByID()
-        let runs = try context.fetch(
-            FetchDescriptor<PomodoroRun>(predicate: #Predicate { $0.taskID == taskID })
-        ).visibleDeduplicatedByID()
-        return segments.contains { $0.endedAt == nil } || runs.contains { $0.endedAt == nil }
     }
 }

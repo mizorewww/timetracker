@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-extension SwiftDataTimeTrackingRepository {
+nonisolated extension SwiftDataTimeTrackingRepository {
     /// Continues a timer that was stopped moments ago. A new segment replaces it
     /// in the same session: its new identity keeps a late stop command or a
     /// dismissed Live Activity of the old one from affecting it, and the

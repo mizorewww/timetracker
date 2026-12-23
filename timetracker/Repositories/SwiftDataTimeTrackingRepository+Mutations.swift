@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-extension SwiftDataTimeTrackingRepository {
+nonisolated extension SwiftDataTimeTrackingRepository {
     func updateSegment(segmentID: UUID, taskID: UUID, startedAt: Date, endedAt: Date?, note: String?) throws {
         let now = nowProvider()
         switch TrackedTimePolicy.validateWrite(startedAt: startedAt, endedAt: endedAt, now: now) {

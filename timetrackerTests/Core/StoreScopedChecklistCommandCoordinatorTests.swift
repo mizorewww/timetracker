@@ -15,12 +15,9 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         try store.addChecklistItem(taskID: task.id, title: "Delete elsewhere")
         let staleItem = try #require(store.checklistItems(for: task.id).first)
 
-        try ChecklistDraftService().save(
-            drafts: [],
-            taskID: task.id,
-            context: ModelContext(context.container),
-            deviceID: "sibling"
-        )
+        try StoreMutationSession.testHarness(context.container).withFreshMutationContext {
+            try ChecklistDraftService().save(drafts: [], taskID: task.id, context: $0, deviceID: "sibling")
+        }
 
         let error = #expect(throws: (any Error).self) {
             try store.toggleChecklistItem(staleItem)

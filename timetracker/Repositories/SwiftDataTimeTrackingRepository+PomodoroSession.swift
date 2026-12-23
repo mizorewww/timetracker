@@ -5,7 +5,7 @@ import SwiftData
 /// than the wall clock. Both the Pomodoro repository and general timer
 /// commands (widget, Watch, deep link, ledger edit) go through these, so a
 /// stop after a suspended deadline never records suspension as focus time.
-extension SwiftDataTimeTrackingRepository {
+nonisolated extension SwiftDataTimeTrackingRepository {
     /// The end date for a focus phase that expired at `deadline`: never before
     /// the latest live segment start, so no segment gets a negative duration.
     func pomodoroPhaseEndDate(sessionID: UUID, deadline: Date) throws -> Date {

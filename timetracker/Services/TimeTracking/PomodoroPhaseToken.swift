@@ -7,7 +7,6 @@ nonisolated struct PomodoroPhaseToken: Hashable, Sendable {
     let stateRaw: String
     let mutationID: UUID
 
-    @MainActor
     init(run: PomodoroRun) {
         runID = run.id
         stateRaw = run.stateRaw

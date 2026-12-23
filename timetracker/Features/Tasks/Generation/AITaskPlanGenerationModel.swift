@@ -12,7 +12,7 @@ final class AITaskPlanGenerationModel {
         case applying
     }
 
-    typealias CaptureBaseline = @MainActor () async throws -> AITaskAtomicMutationBaseline
+    typealias CaptureBaseline = @MainActor () async throws -> AITaskWorkspaceSnapshot
     typealias GeneratePlan = @MainActor (
         _ request: String,
         _ workspace: AITaskWorkspaceSnapshot,
@@ -39,7 +39,7 @@ final class AITaskPlanGenerationModel {
 
     convenience init(store: TimeTrackerStore) {
         self.init(
-            captureBaseline: { try await store.captureAITaskWorkspaceBaseline() },
+            captureBaseline: { try await store.captureAITaskWorkspaceSnapshot() },
             generatePlan: { request, workspace, onProgress in
                 try await LLMTaskWorkspacePlanningService().generate(
                     request: request,
@@ -63,7 +63,7 @@ final class AITaskPlanGenerationModel {
     func loadDisclosureCounts() async {
         guard disclosedCounts == nil else { return }
         do {
-            disclosedCounts = try await AITaskWorkspaceCounts(snapshot: captureBaseline().snapshot)
+            disclosedCounts = try await AITaskWorkspaceCounts(snapshot: captureBaseline())
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -79,8 +79,8 @@ final class AITaskPlanGenerationModel {
             do {
                 let baseline = try await captureBaseline()
                 guard isCurrent(generation) else { return }
-                disclosedCounts = AITaskWorkspaceCounts(snapshot: baseline.snapshot)
-                let plan = try await generatePlan(request, baseline.snapshot) { progress in
+                disclosedCounts = AITaskWorkspaceCounts(snapshot: baseline)
+                let plan = try await generatePlan(request, baseline) { progress in
                     guard self.isCurrent(generation) else { return }
                     self.progress = progress
                 }

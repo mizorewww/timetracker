@@ -5,20 +5,16 @@ import Testing
 
 @Suite(.serialized)
 @MainActor
-struct AITaskAtomicMutationExecutorTests {
-    private enum InjectedFailure: Error {
-        case checkpoint
-    }
-
+struct AITaskWorkspaceApplyTests {
     @Test
     func applyRejectsAStaleCompleteBaselineWithoutMutation() async throws {
         let context = try makeTestContext()
         let taskID = try seedTasks(count: 1, in: context)[0]
-        let coordinator = try StoreScopedAITaskAtomicMutationCoordinator(
+        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
             session: .testHarness(context.container),
             deviceID: "ai-stale-test"
         )
-        let baseline = try await coordinator.captureBaseline()
+        let baseline = try await coordinator.captureSnapshot()
         let operation = try updateOperation(
             taskID: taskID,
             title: "AI proposal",
@@ -34,56 +30,39 @@ struct AITaskAtomicMutationExecutorTests {
         externallyChanged.clientMutationID = UUID()
         try externalContext.save()
 
-        await #expect(throws: AITaskAtomicMutationError.workspaceChanged) {
-            try await coordinator.apply(
-                AITaskAtomicMutationPlan(
-                    baseline: baseline,
-                    operations: [operation]
-                )
-            )
+        await #expect(throws: AITaskWorkspaceError.workspaceChanged) {
+            try await coordinator.apply([operation], to: baseline)
         }
         #expect(try persistedTask(taskID, container: context.container)?.title == "External edit")
     }
 
     @Test
-    func checkpointFailureRollsBackEveryReviewedOperation() async throws {
+    func aFailingOperationRollsBackTheOnesBeforeIt() async throws {
         let context = try makeTestContext()
-        let taskIDs = try seedTasks(count: 2, in: context)
-        let coordinator = try StoreScopedAITaskAtomicMutationCoordinator(
+        let taskID = try seedTasks(count: 1, in: context)[0]
+        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
             session: .testHarness(context.container),
-            deviceID: "ai-rollback-test",
-            didReachCheckpoint: { checkpoint in
-                if checkpoint == .operationApplied(index: 0) {
-                    throw InjectedFailure.checkpoint
-                }
-            }
+            deviceID: "ai-rollback-test"
         )
-        let baseline = try await coordinator.captureBaseline()
-        let operations = try taskIDs.enumerated().map { index, taskID in
-            try updateOperation(
-                taskID: taskID,
-                title: "Proposed \(index)",
-                baseline: baseline
-            )
-        }
+        let baseline = try await coordinator.captureSnapshot()
+        let missingItem = AITaskWorkspaceChecklistItem(
+            id: UUID(),
+            taskID: taskID,
+            title: "Missing",
+            isCompleted: false,
+            iconName: ChecklistVisualSanitizer.defaultIcon,
+            colorHex: ChecklistVisualSanitizer.defaultColor,
+            sortOrder: 0
+        )
+        let operations = try [
+            updateOperation(taskID: taskID, title: "Proposed", baseline: baseline),
+            .deleteChecklistItem(missingItem),
+        ]
 
-        await #expect(throws: InjectedFailure.checkpoint) {
-            try await coordinator.apply(
-                AITaskAtomicMutationPlan(
-                    baseline: baseline,
-                    operations: operations
-                )
-            )
+        await #expect(throws: AITaskWorkspaceError.workspaceChanged) {
+            try await coordinator.apply(operations, to: baseline)
         }
-
-        let persistedTitles = try taskIDs.map {
-            let task = try persistedTask(
-                $0,
-                container: context.container
-            )
-            return try #require(task).title
-        }
-        #expect(persistedTitles == ["Task 0", "Task 1"])
+        #expect(try persistedTask(taskID, container: context.container)?.title == "Task 0")
     }
 
     @Test
@@ -115,13 +94,13 @@ struct AITaskAtomicMutationExecutorTests {
         )
         try context.save()
 
-        let coordinator = try StoreScopedAITaskAtomicMutationCoordinator(
+        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
             session: .testHarness(context.container),
             deviceID: "ai-archive-test"
         )
-        let baseline = try await coordinator.captureBaseline()
+        let baseline = try await coordinator.captureSnapshot()
         let before = try #require(
-            baseline.snapshot.tasks.first { $0.id == parent.id }
+            baseline.tasks.first { $0.id == parent.id }
         )
         var after = before
         after.isArchived = true
@@ -131,13 +110,8 @@ struct AITaskAtomicMutationExecutorTests {
             affectedDescendantIDs: [child.id]
         )
 
-        await #expect(throws: AITaskAtomicMutationError.activeWorkMustStop) {
-            try await coordinator.apply(
-                AITaskAtomicMutationPlan(
-                    baseline: baseline,
-                    operations: [archiveOperation]
-                )
-            )
+        await #expect(throws: AITaskWorkspaceError.activeWorkMustStop) {
+            try await coordinator.apply([archiveOperation], to: baseline)
         }
         #expect(
             try persistedTask(parent.id, container: context.container)?
@@ -165,10 +139,10 @@ struct AITaskAtomicMutationExecutorTests {
     private func updateOperation(
         taskID: UUID,
         title: String,
-        baseline: AITaskAtomicMutationBaseline
+        baseline: AITaskWorkspaceSnapshot
     ) throws -> AITaskWorkspaceOperation {
         let before = try #require(
-            baseline.snapshot.tasks.first { $0.id == taskID }
+            baseline.tasks.first { $0.id == taskID }
         )
         var after = before
         after.title = title

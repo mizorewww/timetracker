@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import timetracker
+import UIKit
 
 /// Task detail has no Save button, so an edit it fails to commit, or to report
 /// as uncommitted, is an edit the user loses.
@@ -51,6 +52,44 @@ struct TaskDetailAutosaveTests {
 
         #expect(try fixture.storedTitle() == "Original")
         #expect(fixture.autosave.unsavedChangesMessage != nil)
+    }
+
+    /// A page below a symbol picker is not told when the stack goes.
+    @Test(arguments: [false, true])
+    func leavingWithAnInvalidEditSaysSo(coversPage: Bool) async throws {
+        let context = try makeTestContext()
+        let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
+            .createTask(title: "Original", parentID: nil)
+        let store = makeTestStore()
+        try store.configureIfNeeded(context: context)
+        let feedback = AppSceneFeedbackRouter()
+        let page = try TaskDetailViewController(
+            context: SceneContext(
+                store: store,
+                presentationRouter: AppPresentationRouter(feedbackRouter: feedback),
+                feedbackRouter: feedback
+            ),
+            task: #require(store.task(for: task.id)),
+            returnDestination: .tasks,
+            shell: .compact
+        )
+        let navigation = UINavigationController(rootViewController: UIViewController())
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = navigation
+        window.isHidden = false
+        defer { window.isHidden = true }
+        navigation.pushViewController(page, animated: false)
+        #expect(await eventually { page.viewIfLoaded?.window != nil })
+
+        page.session.draft.title = "  "
+        if coversPage {
+            navigation.pushViewController(UIViewController(), animated: false)
+        } else {
+            navigation.popViewController(animated: true)
+        }
+
+        #expect(await eventually { feedback.current != nil })
     }
 
     @Test

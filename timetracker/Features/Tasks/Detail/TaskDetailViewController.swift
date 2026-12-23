@@ -79,9 +79,12 @@ final class TaskDetailViewController: ListViewController {
         clock.stop()
         let isSaved = saveNow()
         // Below a symbol picker the page is still in use.
-        if let top = navigationController?.topViewController, top !== self { return }
-        context.presentationRouter.unregisterOpenTaskDetailSave(id: registrationID)
-        // An edit that cannot be saved is reported instead of vanishing.
+        let stack = navigationController?.viewControllers ?? []
+        if stack.contains(self) == false || stack.last === self {
+            context.presentationRouter.unregisterOpenTaskDetailSave(id: registrationID)
+        }
+        // An edit that cannot be saved is reported instead of vanishing. A
+        // covered page reports now, because it is not told when it goes.
         guard isSaved == false, let message = autosave.unsavedChangesMessage else { return }
         context.feedbackRouter.present(title: AppStrings.localized("task.autosave.failed"), message: message)
     }

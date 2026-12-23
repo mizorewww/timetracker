@@ -52,7 +52,7 @@ extension TimeTrackerStore {
         } catch {
             startupErrors.append(error)
         }
-        reconcileActivePomodoro(now: Date())
+        reconcileActivePomodoro()
         startupConfigurationPhase = .completed
         // `.fullSync` republishes every system surface, including the Watch
         // state a terminal Watch command outcome may not have recorded.

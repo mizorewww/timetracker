@@ -183,25 +183,6 @@ nonisolated struct SegmentEditorDraftBaseline: Hashable, Sendable {
         self.sessionMutationID = sessionMutationID
         self.pomodoroPhase = pomodoroPhase
     }
-
-    @MainActor
-    func matches(
-        segment: TimeSegment,
-        sessionMutationID: UUID?,
-        pomodoroPhase: PomodoroPhaseToken?
-    ) -> Bool {
-        segmentID == segment.id &&
-            sessionID == segment.sessionID &&
-            taskID == segment.taskID &&
-            startedAt == segment.startedAt &&
-            endedAt == segment.endedAt &&
-            sourceRaw == segment.sourceRaw &&
-            updatedAt == segment.updatedAt &&
-            deviceID == segment.deviceID &&
-            deletedAt == segment.deletedAt &&
-            self.sessionMutationID == sessionMutationID &&
-            pomodoroPhase == self.pomodoroPhase
-    }
 }
 
 struct SegmentEditorDraft: Identifiable, Equatable {

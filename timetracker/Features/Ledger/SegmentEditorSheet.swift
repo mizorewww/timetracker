@@ -69,7 +69,7 @@ struct SegmentEditorSheet: View {
 
     private func delete(_ draft: SegmentEditorDraft) {
         do {
-            try store.commitSegmentDeletion(
+            try store.deleteSegment(
                 draft.segmentID,
                 expectedBaseline: draft.baseline
             )

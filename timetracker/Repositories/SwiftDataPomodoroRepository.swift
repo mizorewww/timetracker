@@ -30,25 +30,20 @@ final class SwiftDataPomodoroRepository {
             .sorted(byKey: \.creationOrderKey, by: DatedIdentityOrder.newestFirst)
     }
 
-    func runs(ids: Set<UUID>) throws -> [PomodoroRun] {
-        try canonicalRuns(ids: ids).sorted(byKey: \.creationOrderKey, by: DatedIdentityOrder.newestFirst)
+    /// The run, if it is still in the phase a scene was showing.
+    func run(in phase: PomodoroPhaseToken) throws -> PomodoroRun? {
+        guard let run = try run(id: phase.runID), run.endedAt == nil, PomodoroPhaseToken(run: run) == phase else {
+            return nil
+        }
+        return run
     }
 
-    /// Timer stop commands only need open runs attached to the sessions they
-    /// are actually closing. Fetching the open working set once avoids both a
-    /// user's entire Pomodoro history and one query per stopped session.
-    func openRuns(sessionIDs: Set<UUID>) throws -> [PomodoroRun] {
-        guard sessionIDs.isEmpty == false else { return [] }
+    /// Runs whose current focus is recorded in this session.
+    func openRuns(sessionID: UUID) throws -> [PomodoroRun] {
+        let target: UUID? = sessionID
         return try canonicalRuns(
-            nominating: FetchDescriptor<PomodoroRun>(
-                predicate: #Predicate {
-                    $0.endedAt == nil && $0.deletedAt == nil
-                }
-            ),
-            matching: {
-                $0.endedAt == nil &&
-                    $0.sessionID.map(sessionIDs.contains) == true
-            }
+            nominating: FetchDescriptor<PomodoroRun>(predicate: #Predicate { $0.sessionID == target }),
+            matching: { $0.endedAt == nil && $0.sessionID == target }
         )
     }
 
@@ -71,180 +66,115 @@ final class SwiftDataPomodoroRepository {
         )
     }
 
-    @discardableResult
-    func startPomodoro(taskID: UUID, focusSeconds: Int, breakSeconds: Int, longBreakSeconds: Int? = nil, targetRounds: Int) throws -> PomodoroRun {
-        try context.performAtomicMutation {
-            let now = nowProvider()
-            for existingRun in try activeRuns() {
-                if existingRun.phaseHasExpired(at: now),
-                   existingRun.state == .focusing || existingRun.state == .interrupted,
-                   let deadline = existingRun.phaseDeadline
-                {
-                    try completeFocusMutation(
-                        existingRun,
-                        endedAt: deadline,
-                        mutationDate: now
-                    )
-                }
-                if existingRun.state == .completed {
-                    continue
-                }
-                if let sessionID = existingRun.sessionID {
-                    try timeRepository.stopSession(sessionID: sessionID)
-                }
-                existingRun.state = .cancelled
-                existingRun.endedAt = existingRun.startedAt.map { max(now, $0) } ?? now
-                existingRun.markMutated(at: now, deviceID: deviceID)
-            }
-            for segment in try timeRepository.activeSegments().filter({ $0.taskID == taskID }) {
-                try timeRepository.stopSession(sessionID: segment.sessionID)
-            }
-
-            let run = PomodoroRun(
-                taskID: taskID,
-                focus: max(1, focusSeconds),
-                breakSeconds: max(1, breakSeconds),
-                longBreakSeconds: longBreakSeconds.map { max(1, $0) },
-                targetRounds: max(1, targetRounds),
-                deviceID: deviceID
-            )
-            let segment = try timeRepository.startTask(taskID: taskID, source: .pomodoro)
-            run.sessionID = segment.sessionID
-            run.startedAt = segment.startedAt
-            run.state = .focusing
-            run.createdAt = now
-            run.updatedAt = now
-            context.insert(run)
-            return run
-        }
+    /// Starts a run with its first focus and returns the segment recording it.
+    func start(
+        taskID: UUID,
+        focusSeconds: Int,
+        breakSeconds: Int,
+        longBreakSeconds: Int?,
+        targetRounds: Int
+    ) throws -> TimeSegment {
+        let segment = try timeRepository.startTask(taskID: taskID, source: .pomodoro)
+        let run = PomodoroRun(
+            taskID: taskID,
+            focus: max(1, focusSeconds),
+            breakSeconds: max(1, breakSeconds),
+            longBreakSeconds: longBreakSeconds.map { max(1, $0) },
+            targetRounds: max(1, targetRounds),
+            deviceID: deviceID
+        )
+        run.sessionID = segment.sessionID
+        run.startedAt = segment.startedAt
+        run.state = .focusing
+        run.createdAt = segment.startedAt
+        run.updatedAt = segment.startedAt
+        context.insert(run)
+        return segment
     }
 
-    @discardableResult
-    func completeFocus(
-        runID: UUID,
-        expectedState: PomodoroState,
-        endedAt requestedEndDate: Date
-    ) throws -> Bool {
-        guard expectedState == .focusing || expectedState == .interrupted else {
-            return false
-        }
-        return try context.performAtomicMutation {
-            guard let run = try run(id: runID),
-                  run.state == expectedState,
-                  run.deletedAt == nil,
-                  run.endedAt == nil
-            else {
-                return false
-            }
-            try completeFocusMutation(
-                run,
-                endedAt: requestedEndDate,
-                mutationDate: nowProvider()
-            )
-            return true
-        }
+    /// Ends the break and records the next focus in a new session.
+    func startNextFocus(_ run: PomodoroRun) throws -> TimeSegment {
+        let segment = try timeRepository.startTask(taskID: run.taskID, source: .pomodoro)
+        run.sessionID = segment.sessionID
+        run.startedAt = segment.startedAt
+        run.state = .focusing
+        run.markMutated(at: mutationDate(for: run), deviceID: deviceID)
+        return segment
     }
 
-    @discardableResult
-    func completeBreak(
-        runID: UUID,
-        expectedState: PomodoroState
-    ) throws -> Bool {
-        guard expectedState == .shortBreak || expectedState == .longBreak else {
-            return false
-        }
-        return try context.performAtomicMutation {
-            guard let run = try run(id: runID),
-                  run.state == expectedState,
-                  run.deletedAt == nil,
-                  run.endedAt == nil
-            else {
-                return false
-            }
-            let now = nowProvider()
-            let segment = try timeRepository.startTask(taskID: run.taskID, source: .pomodoro)
-            run.sessionID = segment.sessionID
-            run.startedAt = segment.startedAt
-            run.state = .focusing
-            run.endedAt = nil
-            run.markMutated(at: now, deviceID: deviceID)
-            return true
-        }
-    }
-
-    @discardableResult
-    func reconcileExpiredPhase(runID: UUID, now: Date) throws -> Bool {
-        guard let run = try run(id: runID),
-              run.state == .focusing || run.state == .interrupted,
+    /// Completes a focus whose deadline has passed, at that deadline, so time
+    /// the app spent suspended never counts as focus. Returns whether it did.
+    func completeExpiredFocus(_ run: PomodoroRun, observedAt: Date? = nil) throws -> Bool {
+        guard run.state == .focusing || run.state == .interrupted,
               let deadline = run.phaseDeadline,
-              deadline <= now
+              deadline <= observedAt ?? nowProvider()
         else {
             return false
         }
-        return try completeFocus(
-            runID: run.id,
-            expectedState: run.state,
-            endedAt: deadline
-        )
+        var endedAt = deadline
+        if let sessionID = run.sessionID {
+            endedAt = try timeRepository.pomodoroPhaseEndDate(sessionID: sessionID, deadline: deadline)
+            try timeRepository.endPomodoroSession(sessionID, at: endedAt)
+        }
+        run.completeFocusPhase(endedAt: endedAt, mutationDate: mutationDate(for: run), deviceID: deviceID)
+        return true
     }
 
-    func cancel(runID: UUID, discardRecord: Bool = false) throws {
-        guard var run = try run(id: runID),
-              run.deletedAt == nil,
-              run.endedAt == nil,
-              run.state != .completed,
-              run.state != .cancelled
+    /// Ends a run now. A first focus given up early is discarded with its
+    /// record; an expired one counts as completed first.
+    func cancel(_ run: PomodoroRun) throws {
+        _ = try completeExpiredFocus(run)
+        guard run.state != .completed else { return }
+        if let sessionID = run.sessionID {
+            let trackedSeconds = try timeRepository.pomodoroSessionTrackedSeconds(sessionID, now: nowProvider())
+            if run.completedFocusRounds == 0,
+               trackedSeconds < PomodoroRun.minimumKeptSeconds(focusSecondsPlanned: run.focusSecondsPlanned)
+            {
+                try discard(run)
+                return
+            }
+            try timeRepository.stopSession(sessionID: sessionID)
+        }
+        markCancelled(run, endedAt: nowProvider())
+    }
+
+    /// Ends the run of a record that an edit closed at `endedAt`. The record
+    /// stays however short it is, because someone just saved it.
+    func close(_ run: PomodoroRun, endedAt: Date) throws {
+        if try completeExpiredFocus(run, observedAt: endedAt) == false {
+            markCancelled(run, endedAt: endedAt)
+        }
+    }
+
+    /// Deletes the run with its current session, whatever its phase.
+    func discard(_ run: PomodoroRun) throws {
+        markCancelled(run, endedAt: nowProvider())
+        run.deletedAt = run.updatedAt
+        if let sessionID = run.sessionID {
+            try timeRepository.discardPomodoroSession(sessionID, endedAt: nowProvider())
+        }
+    }
+
+    /// Takes over the task and start of the session after it was edited.
+    func followEditedSession(_ run: PomodoroRun, taskID: UUID) throws {
+        guard let sessionID = run.sessionID,
+              let session = try timeRepository.canonicalSessions(ids: [sessionID]).first
         else {
             return
         }
-        try context.performAtomicMutation {
-            let now = nowProvider()
-            if run.state == .focusing || run.state == .interrupted,
-               let deadline = run.phaseDeadline,
-               deadline <= now
-            {
-                try completeFocusMutation(run, endedAt: deadline, mutationDate: now)
-                guard let reconciledRun = try self.run(id: runID), reconciledRun.state != .completed else {
-                    return
-                }
-                run = reconciledRun
-            }
-            if let sessionID = run.sessionID {
-                if discardRecord {
-                    try timeRepository.discardPomodoroSession(sessionID, endedAt: now, mutationDate: now)
-                } else {
-                    try timeRepository.stopSession(sessionID: sessionID)
-                }
-            }
-            run.state = .cancelled
-            run.endedAt = run.startedAt.map { max(now, $0) } ?? now
-            run.deletedAt = discardRecord ? now : nil
-            run.markMutated(at: now, deviceID: deviceID)
-        }
+        run.taskID = taskID
+        run.startedAt = session.startedAt
+        run.markMutated(at: mutationDate(for: run), deviceID: deviceID)
     }
 
-    private func completeFocusMutation(
-        _ run: PomodoroRun,
-        endedAt requestedEndDate: Date,
-        mutationDate: Date
-    ) throws {
-        var phaseEndDate = max(run.startedAt ?? run.updatedAt, requestedEndDate)
-        if let sessionID = run.sessionID {
-            phaseEndDate = try timeRepository.pomodoroPhaseEndDate(
-                sessionID: sessionID,
-                deadline: phaseEndDate
-            )
-            try timeRepository.endPomodoroSession(
-                sessionID,
-                at: phaseEndDate,
-                mutationDate: mutationDate
-            )
-        }
-        run.completeFocusPhase(
-            endedAt: phaseEndDate,
-            mutationDate: mutationDate,
-            deviceID: deviceID
-        )
+    private func markCancelled(_ run: PomodoroRun, endedAt: Date) {
+        run.state = .cancelled
+        run.endedAt = max(endedAt, run.startedAt ?? endedAt)
+        run.markMutated(at: mutationDate(for: run), deviceID: deviceID)
+    }
+
+    private func mutationDate(for run: PomodoroRun) -> Date {
+        PersistentLWWMutationDate.strictlyDominating(preferred: nowProvider(), observed: run.updatedAt)
     }
 
     private func canonicalRuns(ids: Set<UUID>) throws -> [PomodoroRun] {

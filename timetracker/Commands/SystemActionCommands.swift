@@ -20,15 +20,6 @@ enum SystemActionEffects {
     }
 }
 
-struct StopAllTimersOutcome: Equatable {
-    let stoppedSegmentIDs: [UUID]
-    let events: Set<StoreDomainEvent>
-
-    var didMutate: Bool {
-        stoppedSegmentIDs.isEmpty == false
-    }
-}
-
 enum SystemActionCommandError: LocalizedError, Equatable {
     case taskNotFound
 

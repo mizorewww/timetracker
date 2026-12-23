@@ -18,38 +18,35 @@ extension SwiftDataTimeTrackingRepository {
 
     /// Clips every live segment that runs past `endedAt`, then closes the
     /// session at its latest segment end.
-    func endPomodoroSession(_ sessionID: UUID, at endedAt: Date, mutationDate: Date) throws {
+    func endPomodoroSession(_ sessionID: UUID, at endedAt: Date) throws {
         let segments = try sessionSegments(sessionID).filter { $0.deletedAt == nil }
         for segment in segments where segment.endedAt.map({ $0 > endedAt }) ?? true {
             segment.endedAt = max(segment.startedAt, endedAt)
-            segment.updatedAt = mutationDate
-            segment.deviceID = deviceID
+            segment.markMutated(at: mutationDate(after: segment.updatedAt), deviceID: deviceID)
         }
-        guard let session = try canonicalSessions(ids: [sessionID]).first,
-              session.deletedAt == nil
-        else {
-            return
-        }
+        guard let session = try canonicalSessions(ids: [sessionID]).first else { return }
         let latestEnd = segments.compactMap(\.endedAt).max() ?? endedAt
         session.endedAt = max(session.startedAt, latestEnd)
-        session.markMutated(at: mutationDate, deviceID: deviceID)
+        session.markMutated(at: mutationDate(after: session.updatedAt), deviceID: deviceID)
     }
 
     /// Tombstones the session and all of its segments, closing open ones at
     /// `endedAt` first so the tombstoned rows keep a bounded range.
-    func discardPomodoroSession(_ sessionID: UUID, endedAt: Date, mutationDate: Date) throws {
+    func discardPomodoroSession(_ sessionID: UUID, endedAt: Date) throws {
         let segments = try sessionSegments(sessionID)
         for segment in segments {
             segment.endedAt = max(segment.startedAt, segment.endedAt ?? endedAt)
-            segment.deletedAt = mutationDate
-            segment.updatedAt = mutationDate
-            segment.deviceID = deviceID
+            segment.markMutated(at: mutationDate(after: segment.updatedAt), deviceID: deviceID)
+            segment.deletedAt = segment.updatedAt
         }
         guard let session = try canonicalSessions(ids: [sessionID]).first else { return }
-        let latestSegmentEnd = segments.compactMap(\.endedAt).max() ?? endedAt
-        session.endedAt = max(session.startedAt, session.endedAt ?? latestSegmentEnd)
-        session.deletedAt = mutationDate
-        session.markMutated(at: mutationDate, deviceID: deviceID)
+        session.endedAt = max(session.startedAt, segments.compactMap(\.endedAt).max() ?? endedAt)
+        session.markMutated(at: mutationDate(after: session.updatedAt), deviceID: deviceID)
+        session.deletedAt = session.updatedAt
+    }
+
+    private func mutationDate(after updatedAt: Date) -> Date {
+        PersistentLWWMutationDate.strictlyDominating(preferred: nowProvider(), observed: updatedAt)
     }
 
     func pomodoroSessionTrackedSeconds(_ sessionID: UUID, now: Date) throws -> Int {

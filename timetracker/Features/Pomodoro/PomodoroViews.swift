@@ -48,7 +48,7 @@ struct PomodoroView: View {
         .onAppear {
             normalizeSelectedPlan()
             normalizeFocusTaskSelection()
-            store.reconcileActivePomodoro(now: Date())
+            store.reconcileActivePomodoro()
         }
         .onChange(of: store.preferences.pomodoroPlans) { _, _ in
             normalizeSelectedPlan()

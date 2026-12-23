@@ -50,7 +50,7 @@ struct LedgerVisibilityIncrementalTests {
         #expect(store.allSegments.contains { $0.taskID == lateTaskID })
 
         let deleted = try #require(store.allSegments.last)
-        try store.commitSegmentDeletion(deleted.id, expectedBaseline: nil)
+        try store.deleteSegment(deleted.id, expectedBaseline: nil)
         try expectMatchesFreshStore(store, container: context.container)
     }
 

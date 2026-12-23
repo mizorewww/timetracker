@@ -27,68 +27,30 @@ extension TimeTrackerStore {
         longBreakSeconds: Int? = nil,
         targetRounds: Int = 1
     ) throws {
-        try performStoreCommand(
-            command: { session in
-                try StoreScopedPomodoroCommandCoordinator(
-                    session: session
-                ).start(
-                    taskID: taskID,
-                    focusSeconds: focusSeconds,
-                    breakSeconds: breakSeconds,
-                    longBreakSeconds: longBreakSeconds,
-                    targetRounds: targetRounds
-                )
-            },
-            finish: { outcome in
-                finishStoreScopedPomodoroMutation(
-                    events: outcome.events,
-                    referencedTaskIDs: outcome.referencedTaskIDs
-                )
-            }
-        )
-    }
-
-    @discardableResult
-    func resumeActivePomodoroAfterBreak(
-        phase: PomodoroPhaseToken
-    ) throws -> Bool {
-        try performStoreCommand(
-            command: { session in
-                try StoreScopedPomodoroCommandCoordinator(
-                    session: session
-                ).resume(
-                    phase: phase
-                )
-            },
-            finishResult: { outcome in
-                switch outcome {
-                case let .resumed(mutation):
-                    finishStoreScopedPomodoroMutation(
-                        events: mutation.events,
-                        referencedTaskIDs: mutation.referencedTaskIDs
-                    )
-                    return true
-                case .rejected:
-                    refreshStoreScopedPomodoroAdmissionReadModels()
-                    return false
-                }
-            }
-        )
-    }
-
-    func finishStoreScopedPomodoroMutation(
-        events: Set<StoreDomainEvent>,
-        referencedTaskIDs: Set<UUID>
-    ) {
-        refreshTasksIfAnyAreMissing(referencedTaskIDs)
-        finishStoreScopedMutation(events: events)
-    }
-
-    func refreshStoreScopedPomodoroAdmissionReadModels() {
-        refreshLoggingFailure(
-            plan: StoreRefreshPlan(
-                scopes: [.tasks, .ledgerVisible, .pomodoro]
+        try performLedgerCommand {
+            try StoreScopedPomodoroCommandCoordinator(session: $0).start(
+                taskID: taskID,
+                focusSeconds: focusSeconds,
+                breakSeconds: breakSeconds,
+                longBreakSeconds: longBreakSeconds,
+                targetRounds: targetRounds
             )
-        )
+        }
+    }
+
+    /// Returns false when the run had already left that break.
+    @discardableResult
+    func resumeActivePomodoroAfterBreak(phase: PomodoroPhaseToken) throws -> Bool {
+        try performLedgerCommand {
+            try StoreScopedPomodoroCommandCoordinator(session: $0).resume(phase: phase)
+        }.segmentID != nil
+    }
+
+    /// Returns false when the run had already left that phase.
+    @discardableResult
+    func cancelActivePomodoro(phase: PomodoroPhaseToken) throws -> Bool {
+        try performLedgerCommand {
+            try StoreScopedPomodoroCommandCoordinator(session: $0).cancel(phase: phase)
+        }.events.isEmpty == false
     }
 }

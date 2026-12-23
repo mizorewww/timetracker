@@ -25,12 +25,11 @@ struct StoreScopedTimerCommandCoordinatorTests {
         let first = try StoreScopedTimerCommandCoordinator(session: .testHarness(firstCaller.container)).start(taskID: task.id)
         let second = try StoreScopedTimerCommandCoordinator(session: .testHarness(secondCaller.container)).start(taskID: task.id)
 
-        #expect(first.subjectSegmentID != nil)
-        #expect(second.subjectSegmentID == first.subjectSegmentID)
-        #expect(first.createdSegment?.segmentID == first.subjectSegmentID)
-        #expect(second.didMutate == false)
+        #expect(first.segmentID != nil)
+        #expect(second.segmentID == first.segmentID)
+        #expect(second.events.isEmpty)
         let active = try freshTimeRepository(container).activeSegments()
-        #expect(active.map(\.id) == [first.subjectSegmentID])
+        #expect(active.map(\.id) == [first.segmentID])
     }
 
     @Test
@@ -58,9 +57,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
 
         let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(container)).start(taskID: task.id)
 
-        #expect(outcome.subjectSegmentID == older.id)
-        #expect(outcome.createdSegment == nil)
-        #expect(outcome.stoppedSegments.map(\.segmentID) == [newer.id])
+        #expect(outcome.segmentID == older.id)
         let freshRepository = freshTimeRepository(container)
         #expect(try freshRepository.activeSegments().map(\.id) == [older.id])
         #expect(
@@ -106,8 +103,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
 
         let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(container)).start(taskID: selectedTask.id)
 
-        #expect(outcome.subjectSegmentID == selected.id)
-        #expect(outcome.stoppedSegments.map(\.segmentID) == [other.id])
+        #expect(outcome.segmentID == selected.id)
         #expect(
             try freshTimeRepository(container).activeSegments().map(\.id)
                 == [selected.id]
@@ -135,8 +131,8 @@ struct StoreScopedTimerCommandCoordinatorTests {
         let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(container))
             .stop(segmentID: UUID())
 
-        #expect(outcome.subjectSegmentID == nil)
-        #expect(outcome.didMutate == false)
+        #expect(outcome.segmentID == nil)
+        #expect(outcome.events.isEmpty)
         #expect(
             try freshTimeRepository(container).activeSegments().map(\.id)
                 == [running.id]
@@ -144,44 +140,38 @@ struct StoreScopedTimerCommandCoordinatorTests {
     }
 
     @Test
-    func staleStopAfterReplacementCannotCloseTheReplacement() throws {
+    func aLateStopOfTheOldTimerDoesNotStopItsRestart() throws {
         let context = try makeTestContext()
-        let container = context.container
-        let task = try SwiftDataTaskRepository(
-            context: context,
-            deviceID: "test"
-        ).createTask(
-            title: "Replace safely",
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
-        )
-        let oldSegment = try SwiftDataTimeTrackingRepository(
-            context: context,
-            deviceID: "test"
-        ).startTask(taskID: task.id, source: .timer)
-        let coordinator = StoreScopedTimerCommandCoordinator(
-            session: .testHarness(container),
-            deviceID: "test"
-        )
+        let task = try SwiftDataTaskRepository(context: context, deviceID: "test")
+            .createTask(title: "Restarted", parentID: nil)
+        let coordinator = StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
+        let old = try coordinator.start(taskID: task.id)
+        _ = try coordinator.stop(segmentID: old.segmentID)
+        let restarted = try coordinator.start(taskID: task.id)
 
-        let replacement = try coordinator.start(
-            taskID: task.id,
-            sameTaskBehavior: .replaceAll
-        )
-        let staleStop = try coordinator.stop(segmentID: oldSegment.id)
+        let lateStop = try coordinator.stop(segmentID: old.segmentID)
 
-        let replacementID = try #require(replacement.subjectSegmentID)
-        #expect(replacementID != oldSegment.id)
-        #expect(staleStop.subjectSegmentID == nil)
+        #expect(restarted.segmentID != old.segmentID)
+        #expect(lateStop.segmentID == nil)
         #expect(
-            try freshTimeRepository(container).allSegments()
-                .first { $0.id == oldSegment.id }?.deletedAt == nil
+            try freshTimeRepository(context.container).activeSegments().map(\.id)
+                == [restarted.segmentID]
         )
-        #expect(
-            try freshTimeRepository(container).activeSegments().map(\.id)
-                == [replacementID]
-        )
+    }
+
+    @Test
+    func stopAllClosesEveryTimerInOneChange() throws {
+        let context = try makeTestContext()
+        let tasks = SwiftDataTaskRepository(context: context, deviceID: "test")
+        let timers = SwiftDataTimeTrackingRepository(context: context, deviceID: "test")
+        for title in ["One", "Two"] {
+            _ = try timers.startTask(taskID: tasks.createTask(title: title, parentID: nil).id, source: .timer)
+        }
+
+        let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).stopAll()
+
+        #expect(outcome.events.count == 2)
+        #expect(try freshTimeRepository(context.container).activeSegments().isEmpty)
     }
 
     private func freshTimeRepository(

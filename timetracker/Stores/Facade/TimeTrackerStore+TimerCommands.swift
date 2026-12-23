@@ -21,13 +21,9 @@ extension TimeTrackerStore {
         taskID: UUID,
         source: TimeSessionSource = .timer
     ) throws -> Bool {
-        try performStoreCommand(
-            command: { session in
-                try StoreScopedTimerCommandCoordinator(session: session)
-                    .start(taskID: taskID, source: source)
-            },
-            finishResult: finishStoreScopedTimerCommand
-        )
+        try performLedgerCommand {
+            try StoreScopedTimerCommandCoordinator(session: $0).start(taskID: taskID, source: source)
+        }.segmentID != nil
     }
 
     var timerPickerMode: TimerPickerMode {
@@ -58,12 +54,8 @@ extension TimeTrackerStore {
         segmentID: UUID? = nil,
         taskID: UUID? = nil
     ) throws -> Bool {
-        try performStoreCommand(
-            command: { session in
-                try StoreScopedTimerCommandCoordinator(session: session)
-                    .stop(segmentID: segmentID, taskID: taskID)
-            },
-            finishResult: finishStoreScopedTimerCommand
-        )
+        try performLedgerCommand {
+            try StoreScopedTimerCommandCoordinator(session: $0).stop(segmentID: segmentID, taskID: taskID)
+        }.segmentID != nil
     }
 }

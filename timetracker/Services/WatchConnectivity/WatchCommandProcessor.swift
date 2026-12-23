@@ -39,7 +39,7 @@ struct WatchCommandProcessor {
             do {
                 let outcome = try coordinator.start(taskID: taskID, source: .watch)
                 return (
-                    WatchCommandResult(commandID: command.id, status: .success, relatedID: outcome.subjectSegmentID),
+                    WatchCommandResult(commandID: command.id, status: .success, relatedID: outcome.segmentID),
                     outcome.events
                 )
             } catch SystemActionCommandError.taskNotFound {
@@ -47,7 +47,7 @@ struct WatchCommandProcessor {
             }
         case let (.stopSegment, _, segmentID?):
             let outcome = try coordinator.stop(segmentID: segmentID)
-            guard outcome.subjectSegmentID == segmentID else {
+            guard outcome.segmentID == segmentID else {
                 return (WatchCommandResult(commandID: command.id, status: .missingSegment, relatedID: segmentID), [])
             }
             return (

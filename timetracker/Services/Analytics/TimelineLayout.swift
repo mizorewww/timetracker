@@ -77,22 +77,24 @@ nonisolated struct TimelineLayout {
         }
     }
 
-    /// The first and the last time, and the full hours between them, as far as
-    /// they have room.
+    /// The first and the last time, the time after each long break, and the
+    /// full hours between them, as far as they have room.
     func ticks(spacing: CGFloat, calendar: Calendar = .current) -> [(date: Date, position: CGFloat)] {
         guard let first = dates.first, let last = dates.last else { return [] }
-        var ticks = [(date: first, position: CGFloat(0))]
+        let resumed = breaks.map { (date: $0.interval.end, position: $0.span.upperBound) }
+        var ticks = [(date: first, position: CGFloat(0))] + resumed.filter { length - $0.position >= spacing }
         calendar.enumerateDates(
             startingAfter: first, matching: DateComponents(minute: 0), matchingPolicy: .nextTime
         ) { date, _, stop in
             guard let date, date < last else { return stop = true }
             let position = position(of: date)
-            guard position - ticks.last!.position >= spacing, length - position >= spacing,
+            guard ticks.allSatisfy({ abs(position - $0.position) >= spacing }), length - position >= spacing,
                   breaks.contains(where: { $0.interval.start < date && date < $0.interval.end }) == false
             else { return }
             ticks.append((date, position))
         }
-        return length < spacing ? ticks : ticks + [(last, length)]
+        if length >= spacing { ticks.append((last, length)) }
+        return ticks.sorted(using: KeyPathComparator(\.position))
     }
 
     private func position(of date: Date) -> CGFloat {

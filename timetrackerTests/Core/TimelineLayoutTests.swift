@@ -53,4 +53,11 @@ struct TimelineLayoutTests {
         #expect(positions.isEmpty == false)
         #expect(zip(positions, positions.dropFirst()).allSatisfy { $1 - $0 >= 32 })
     }
+
+    @Test
+    func theTimeAfterALongBreakIsShown() {
+        let ticks = layout([0 ..< 9000, 30600 ..< 32000, 32000 ..< 45000]).ticks(spacing: 32)
+        #expect(ticks.contains { $0.date == midnight.addingTimeInterval(30600) })
+        #expect(zip(ticks, ticks.dropFirst()).allSatisfy { $1.position - $0.position >= 32 })
+    }
 }

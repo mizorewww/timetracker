@@ -5,7 +5,7 @@ import UIKit
 /// tasks named below.
 final class HourlyActivityChartView: UIStackView {
     private let plot = HourlyActivityPlotView()
-    private let legend = AdaptiveGridView()
+    private let legend = FlowView()
     private var activity: [HourTaskActivity] = []
 
     init() {

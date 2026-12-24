@@ -3,7 +3,7 @@ import UIKit
 /// Gross and wall time per day, with a legend.
 final class DailyTimeSeriesChartView: UIStackView {
     private let plot = DailyTimeSeriesPlotView()
-    private let legend = AdaptiveGridView()
+    private let legend = FlowView()
     private lazy var plotHeight = plot.heightAnchor.constraint(equalToConstant: 0)
     private var mode: DailyTimeSeriesChartMode?
 

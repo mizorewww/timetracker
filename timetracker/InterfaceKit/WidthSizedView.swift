@@ -42,11 +42,9 @@ class WidthSizedView: UIView {
     }
 }
 
-/// Lays its items out in as many equal columns as fit, one at accessibility
-/// text sizes.
-final class AdaptiveGridView: WidthSizedView {
-    var minimumColumnWidth: CGFloat = 130
-    var spacing: CGFloat = 8
+/// Lays its items out one after another, in lines like text.
+final class FlowView: WidthSizedView {
+    private static let spacing = CGSize(width: 16, height: 8)
 
     var items: [UIView] = [] {
         didSet {
@@ -57,7 +55,7 @@ final class AdaptiveGridView: WidthSizedView {
     }
 
     override func height(forWidth width: CGFloat) -> CGFloat {
-        frames(width: width).last?.maxY ?? 0
+        frames(width: width).map(\.maxY).max() ?? 0
     }
 
     override func layoutSubviews() {
@@ -75,34 +73,22 @@ final class AdaptiveGridView: WidthSizedView {
         }
     }
 
-    /// Items of a row share the row's height.
     private func frames(width: CGFloat) -> [CGRect] {
         guard width > 0 else { return [] }
-        let columns = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            ? 1
-            : max(1, Int((width + spacing) / (minimumColumnWidth + spacing)))
-        let itemWidth = (width - CGFloat(columns - 1) * spacing) / CGFloat(columns)
-        var result: [CGRect] = []
-        var top: CGFloat = 0
-        for start in stride(from: 0, to: items.count, by: columns) {
-            let row = items[start ..< min(start + columns, items.count)]
-            let height = row.map { item in
-                item.systemLayoutSizeFitting(
-                    CGSize(width: itemWidth, height: 0),
-                    withHorizontalFittingPriority: .required,
-                    verticalFittingPriority: .fittingSizeLevel
-                ).height
-            }.max() ?? 0
-            for column in row.indices {
-                result.append(CGRect(
-                    x: CGFloat(column - start) * (itemWidth + spacing),
-                    y: top,
-                    width: itemWidth,
-                    height: height
-                ))
+        var origin = CGPoint.zero
+        var lineHeight: CGFloat = 0
+        return items.map { item in
+            var size = item.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+            size.width = min(size.width, width)
+            if origin.x > 0, origin.x + size.width > width {
+                origin = CGPoint(x: 0, y: origin.y + lineHeight + Self.spacing.height)
+                lineHeight = 0
             }
-            top += height + spacing
+            defer {
+                origin.x += size.width + Self.spacing.width
+                lineHeight = max(lineHeight, size.height)
+            }
+            return CGRect(origin: origin, size: size)
         }
-        return result
     }
 }

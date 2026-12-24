@@ -80,6 +80,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         let b = try #require(items.first { $0.title == "B" })
 
         _ = try inbox.reorder(orderedItemIDs: [b.id, a.id])
+        #expect(try openItems(context.container).map(\.id) == [b.id, a.id])
         _ = try inbox.updateTitle(itemID: a.id, title: "A renamed")
         _ = try inbox.toggle(itemID: b.id)
         _ = try inbox.delete(itemID: a.id)

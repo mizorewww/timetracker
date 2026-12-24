@@ -7,6 +7,29 @@ import Testing
 @MainActor
 struct WatchAndQuantityCommandTests {
     @Test
+    func aWatchCommandWithoutAnAnswerCanBeRetried() throws {
+        var queue = WatchCommandQueueState()
+        let tap = Date()
+        let command = WatchTimerCommand(id: UUID(), type: .startTask, taskID: UUID(), segmentID: nil, issuedAt: tap)
+        var secondTap = command
+        secondTap.id = UUID()
+        let accepted = [queue.enqueue(command), queue.enqueue(secondTap)]
+        #expect(accepted == [true, false])
+
+        queue.timeOut(commandID: command.id)
+        #expect(queue.pendingCommands.isEmpty)
+        #expect(queue.failedCommands.map(\.command) == [command])
+        let retried = queue.retry(commandID: command.id, issuedAt: tap + 60)
+        #expect(retried?.issuedAt == tap + 60)
+        #expect(queue.failedCommands.isEmpty)
+
+        let payload = WatchConnectivityPayloadCodec.encode(result: .init(commandID: command.id, status: .success))
+        let answer = try #require(WatchConnectivityPayloadCodec.decodeCommandResult(from: payload))
+        queue.resolve(answer)
+        #expect(queue == WatchCommandQueueState())
+    }
+
+    @Test
     func repeatedWatchStartKeepsOneRunningSegment() throws {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")

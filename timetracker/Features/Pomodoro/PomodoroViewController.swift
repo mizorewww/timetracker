@@ -71,7 +71,7 @@ final class PomodoroViewController: ListViewController {
         )
         var rows = [
             ListRow.detail(id: "phase", DetailRow(
-                icon: .init(symbol: isBreak ? "cup.and.saucer.fill" : "flame.fill", tint: tint, style: .soft),
+                icon: .init(symbol: isBreak ? "cup.and.saucer.fill" : "flame.fill", tint: tint),
                 title: phaseTitle,
                 lines: [.body(store.pomodoroRounds(of: run))]
             ), identifier: "pomodoro.phase"),
@@ -224,7 +224,7 @@ final class PomodoroViewController: ListViewController {
             }
             let rounds = "\(run.completedFocusRounds)/\(run.targetRounds) \(AppStrings.localized("pomodoro.roundUnit"))"
             return ListRow.detail(id: "run.\(run.id)", DetailRow(
-                icon: .init(symbol: symbol, tint: tint, style: .plain),
+                icon: .init(symbol: symbol, tint: tint),
                 title: store.task(for: run.taskID).map(store.path(for:)) ?? store.taskTitle(for: run),
                 lines: [.caption("\(store.pomodoroStateLabel(for: run)) · \(rounds)")],
                 value: run.endedAt.map { TimeDisplayFormatter.monthDayHourMinute($0) }

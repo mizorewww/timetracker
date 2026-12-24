@@ -266,7 +266,7 @@ extension AITaskPlanChange {
         heading.add(localizedKind, tint, weight: .semibold)
         heading.add("  \(context)", .secondaryLabel)
         return DetailRow(
-            icon: .init(symbol: symbol, tint: tint, style: .plain),
+            icon: .init(symbol: symbol, tint: tint),
             title: title,
             lines: [.attributed(heading)] + fields.map { .attributed($0.line) },
             spoken: .init(

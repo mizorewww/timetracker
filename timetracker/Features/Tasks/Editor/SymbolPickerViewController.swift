@@ -11,7 +11,7 @@ extension ListRow {
         onSelect: @escaping () -> Void
     ) -> ListRow {
         let visual = TaskVisualPresentation(iconName: symbolName, colorHex: colorHex)
-        var row = ListRow.control(id: id, title: title, make: { IconTileView() }, update: { $0.configure(visual) })
+        var row = ListRow.control(id: id, title: title, make: { IconView() }, update: { $0.configure(visual) })
         row.content = [AnyHashable(title), AnyHashable(visual)]
         row.identifier = identifier
         row.accessories = [.disclosureIndicator()]
@@ -215,7 +215,7 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         var background = UIBackgroundConfiguration.clear()
         background.backgroundColor = state.isSelected
             ? color
-            : .secondaryLabel.withAlphaComponent(state.isHighlighted ? 0.2 : 0.1)
+            : (state.isHighlighted ? .quaternarySystemFill : .clear)
         background.cornerRadius = 10
         background.backgroundInsets = .init(top: 4, leading: 4, bottom: 4, trailing: 4)
         cell.backgroundConfiguration = background

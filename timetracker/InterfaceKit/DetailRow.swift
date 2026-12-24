@@ -5,16 +5,8 @@ import UIKit
 /// text sizes.
 struct DetailRow: Hashable {
     struct Icon: Hashable {
-        enum Style {
-            case soft
-            case solid
-            /// Just the tinted glyph.
-            case plain
-        }
-
         let symbol: String
         let tint: UIColor
-        var style: Style = .solid
     }
 
     enum Line: Hashable {
@@ -91,8 +83,7 @@ final class DetailRowView: UIView {
     private let leading = UIStackView()
     private let texts = UIStackView()
     private let values = UIStackView()
-    private let tile = IconTileView(size: 30)
-    private let glyph = UIImageView()
+    private let icon = IconView()
     private let titleLabel = UILabel()
     private let progressView = UIProgressView()
     private let rollingValue = RollingLabel()
@@ -120,13 +111,6 @@ final class DetailRowView: UIView {
             label.setContentHuggingPriority(.defaultLow + 1, for: .horizontal)
             label.setContentCompressionResistancePriority(.required - 1, for: .horizontal)
         }
-        glyph.contentMode = .center
-        glyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .subheadline)
-            .applying(UIImage.SymbolConfiguration(weight: .semibold))
-        // As wide as a tile, so that every title starts at the same place.
-        glyph.widthAnchor.constraint(greaterThanOrEqualToConstant: 30).isActive = true
-        glyph.setContentHuggingPriority(.required, for: .horizontal)
-        glyph.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         texts.axis = .vertical
         texts.spacing = 3
@@ -136,7 +120,7 @@ final class DetailRowView: UIView {
         for view in [rollingValue, captionLabel] { values.addArrangedSubview(view) }
         leading.spacing = 12
         leading.alignment = .top
-        for view in [tile, glyph, texts] { leading.addArrangedSubview(view) }
+        for view in [icon, texts] { leading.addArrangedSubview(view) }
         stack.spacing = 12
         for view in [leading, values] { stack.addArrangedSubview(view) }
         stack.pin(to: self)
@@ -153,16 +137,8 @@ final class DetailRowView: UIView {
         guard detail != self.detail else { return }
         let previousAmount = self.detail?.amount
         self.detail = detail
-        tile.hide(when: detail.icon == nil || detail.icon?.style == .plain)
-        glyph.hide(when: detail.icon?.style != .plain)
-        if let icon = detail.icon {
-            if icon.style == .plain {
-                glyph.image = UIImage(systemName: icon.symbol)
-                glyph.tintColor = icon.tint
-            } else {
-                tile.configure(symbol: icon.symbol, tint: icon.tint, style: icon.style == .solid ? .solid : .soft)
-            }
-        }
+        icon.hide(when: detail.icon == nil)
+        if let shown = detail.icon { icon.configure(symbol: shown.symbol, tint: shown.tint) }
         titleLabel.text = detail.title
         leading.alignment = detail.lines.isEmpty && detail.progress == nil ? .center : .top
         show(detail.lines)

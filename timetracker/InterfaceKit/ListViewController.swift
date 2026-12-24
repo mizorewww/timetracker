@@ -259,14 +259,14 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         // it slide in again, and close an open menu.
         var accessories = row.accessories
         if let icon = row.icon {
-            cell.tile.configure(
+            cell.icon.configure(
                 symbol: icon.symbol,
                 tint: icon.tint,
-                style: icon.style,
                 animated: cell.shownRowID == rowID
             )
+            cell.icon.frame.size = cell.icon.intrinsicContentSize
             accessories.insert(
-                .customView(configuration: .init(customView: cell.tile, placement: .leading())),
+                .customView(configuration: .init(customView: cell.icon, placement: .leading())),
                 at: 0
             )
         }
@@ -503,13 +503,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 }
 
 private final class RowCell: UICollectionViewListCell {
-    private(set) lazy var tile: IconTileView = {
-        let tile = IconTileView(size: 30)
-        // An accessory view has to be positioned by its frame.
-        tile.translatesAutoresizingMaskIntoConstraints = true
-        tile.frame.size = CGSize(width: 30, height: 30)
-        return tile
-    }()
+    let icon = IconView()
 
     private(set) lazy var menuButton: UIButton = {
         let button = UIButton(configuration: .plain())

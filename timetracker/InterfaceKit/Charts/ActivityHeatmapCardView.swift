@@ -2,7 +2,7 @@ import UIKit
 
 /// One task's heatmap with its name, total, date range and legend.
 final class ActivityHeatmapCardView: UIStackView {
-    private let icon = IconTileView(size: 30)
+    private let icon = IconView()
     private let titleLabel = UILabel()
     private let metricLabel = UILabel()
     private let valueLabel = UILabel()

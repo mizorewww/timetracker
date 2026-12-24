@@ -229,7 +229,7 @@ extension TaskDetailViewController {
             ]
             rows += (children > 0 ? snapshot.childBreakdown : []).map { item in
                 .detail(id: "analysis.child.\(item.id)", DetailRow(
-                    icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue, style: .soft),
+                    icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue),
                     title: item.title,
                     lines: [.caption(item.subtitle)],
                     value: DurationFormatter.compact(item.grossSeconds),

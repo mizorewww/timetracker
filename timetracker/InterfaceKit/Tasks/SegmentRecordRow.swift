@@ -126,7 +126,7 @@ final class SegmentRecordView: UIStackView {
         }
     }
 
-    private let icon = IconTileView(size: 28)
+    private let icon = IconView(.body)
     private let rangeLabel = UILabel()
     private let durationLabel = ElapsedTimeLabel()
     private let titleLabel = UILabel()

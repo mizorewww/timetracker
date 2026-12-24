@@ -83,7 +83,7 @@ final class HomeListController: ListViewController {
         return .detail(
             id: "break",
             DetailRow(
-                icon: .init(symbol: "cup.and.saucer.fill", tint: Theme.breakTime, style: .soft),
+                icon: .init(symbol: "cup.and.saucer.fill", tint: Theme.breakTime),
                 title: store.pomodoroStateLabel(for: run),
                 lines: [.caption(store.taskTitle(for: run))],
                 value: deadline > clock.now
@@ -166,7 +166,7 @@ final class HomeListController: ListViewController {
     private func overview(_ metrics: TrackedTimeTotals) -> ListSection {
         let showsWall = store.preferences.showGrossAndWallTogether
         var rows = [ListRow.detail(id: "overview.gross", DetailRow(
-            icon: .init(symbol: "square.stack.3d.up", tint: Theme.grossTime, style: .soft),
+            icon: .init(symbol: "square.stack.3d.up", tint: Theme.grossTime),
             title: AppStrings.grossTime,
             value: DurationFormatter.compact(metrics.grossSeconds),
             amount: metrics.grossSeconds,
@@ -174,7 +174,7 @@ final class HomeListController: ListViewController {
         ), identifier: "home.overview.gross")]
         if showsWall {
             rows.append(.detail(id: "overview.wall", DetailRow(
-                icon: .init(symbol: "timeline.selection", tint: Theme.wallTime, style: .soft),
+                icon: .init(symbol: "timeline.selection", tint: Theme.wallTime),
                 title: AppStrings.wallTime,
                 value: DurationFormatter.compact(metrics.wallSeconds),
                 amount: metrics.wallSeconds,
@@ -303,7 +303,7 @@ final class HomeListController: ListViewController {
         return .detail(
             id: "forecast.\(task.id)",
             DetailRow(
-                icon: .init(symbol: visual.symbolName, tint: tint, style: .soft),
+                icon: .init(symbol: visual.symbolName, tint: tint),
                 title: task.title,
                 lines: [
                     store.parentPath(for: task).map { .caption($0) },
@@ -337,7 +337,7 @@ final class HomeListController: ListViewController {
             ),
             rows: events.map { event in
                 .detail(id: "countdown.\(event.id)", DetailRow(
-                    icon: .init(symbol: "calendar", tint: .systemPurple, style: .soft),
+                    icon: .init(symbol: "calendar", tint: .systemPurple),
                     title: event.title,
                     lines: [.caption(event.date.formatted(.dateTime.year().month(.wide).day()))],
                     value: TimeDisplayFormatter.countdown(to: event.date)

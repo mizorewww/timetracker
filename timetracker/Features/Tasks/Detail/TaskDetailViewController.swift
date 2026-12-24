@@ -179,7 +179,7 @@ final class TaskDetailViewController: ListViewController {
                 .detail(
                     id: "autosave.failure",
                     DetailRow(
-                        icon: .init(symbol: "exclamationmark.triangle.fill", tint: .systemRed, style: .plain),
+                        icon: .init(symbol: "exclamationmark.triangle.fill", tint: .systemRed),
                         title: AppStrings.localized("task.autosave.failed"),
                         lines: [.body(message)]
                     ),

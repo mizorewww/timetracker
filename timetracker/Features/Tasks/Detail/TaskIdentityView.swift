@@ -28,7 +28,7 @@ final class TaskIdentityView: UIStackView {
     }
 
     private let symbolButton = PressableButton()
-    private let tile = IconTileView(size: 44)
+    private let icon = IconView(.title1)
     private let titleView = FormTextView()
     private let pathLabel = UILabel()
     private let noteLabel = UILabel()
@@ -38,8 +38,7 @@ final class TaskIdentityView: UIStackView {
 
     init() {
         super.init(frame: .zero)
-        tile.isUserInteractionEnabled = false
-        tile.pin(to: symbolButton)
+        icon.pin(to: symbolButton)
         symbolButton.accessibilityLabel = AppStrings.localized("editor.task.symbolColor")
         symbolButton.accessibilityIdentifier = "task.detail.icon.edit"
 
@@ -81,7 +80,7 @@ final class TaskIdentityView: UIStackView {
     }
 
     func configure(_ content: Content) {
-        tile.configure(content.visual)
+        icon.configure(content.visual)
         symbolButton.onlyAction(for: .primaryActionTriggered, content.onSymbol)
         titleView.onChange = content.onTitleChange
         titleView.onEndEditing = content.onTitleEnd

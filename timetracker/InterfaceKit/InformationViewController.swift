@@ -35,7 +35,7 @@ final class InformationViewController: UIViewController {
         if let summary = page.summary { add(summary, font: .body) }
         for item in page.items {
             add(DetailRow(
-                icon: .init(symbol: item.symbol, tint: .tintColor, style: .plain),
+                icon: .init(symbol: item.symbol, tint: .tintColor),
                 title: item.title,
                 lines: [.body(item.body)]
             ))

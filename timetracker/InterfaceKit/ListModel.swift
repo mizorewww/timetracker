@@ -47,8 +47,8 @@ struct ListRow {
     var content: AnyHashable?
     var configuration: (UICellConfigurationState) -> any UIContentConfiguration
     var accessories: [UICellAccessory] = []
-    /// A tile drawn before the content.
-    var icon: (symbol: String, tint: UIColor, style: IconTileView.Style)?
+    /// Drawn before the content.
+    var icon: (symbol: String, tint: UIColor)?
     var identifier: String?
     var accessibilityHint: String?
     /// For a row that shows or hides the rows below it; draws a chevron.
@@ -73,9 +73,9 @@ struct ListRow {
     /// A pointer cannot swipe, so a row without a menu offers its swipe actions.
     var contextMenu: [RowAction] { menu.isEmpty ? leadingSwipe + trailingSwipe : menu }
 
-    func icon(_ symbol: String, _ tint: UIColor, style: IconTileView.Style = .solid) -> ListRow {
+    func icon(_ symbol: String, _ tint: UIColor) -> ListRow {
         var row = self
-        row.icon = (symbol, tint, style)
+        row.icon = (symbol, tint)
         row.content = content.map { [$0, symbol, tint] as [AnyHashable] }
         return row
     }
@@ -90,7 +90,7 @@ struct ListRow {
     }
 
     func icon(_ visual: TaskVisualPresentation) -> ListRow {
-        icon(visual.symbolName, UIColor.task(hex: visual.colorHex) ?? .systemBlue, style: .soft)
+        icon(visual.symbolName, UIColor.task(hex: visual.colorHex) ?? .systemBlue)
     }
 }
 

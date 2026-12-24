@@ -139,7 +139,7 @@ final class AITaskPlanViewController: EditorViewController {
     private var configurationSection: ListSection {
         ListSection(id: "configuration", rows: [
             .detail(id: "configurationRequired", DetailRow(
-                icon: .init(symbol: "sparkles", tint: .systemPurple, style: .plain),
+                icon: .init(symbol: "sparkles", tint: .systemPurple),
                 title: AppStrings.localized("aiTaskPlan.configurationRequired.title"),
                 lines: [.body(AppStrings.localized("aiTaskPlan.configurationRequired.message"))]
             )),
@@ -225,12 +225,12 @@ final class AITaskPlanViewController: EditorViewController {
             footer: AppStrings.localized("aiTaskPlan.privacy.footer"),
             rows: [
                 .detail(id: "privacy", DetailRow(
-                    icon: .init(symbol: "network", tint: .systemPurple, style: .plain),
+                    icon: .init(symbol: "network", tint: .systemPurple),
                     title: AppStrings.localized("aiTaskPlan.privacy.title"),
                     lines: [.body(counts ?? AppStrings.localized("aiTaskPlan.privacy.loading"))]
                 ), identifier: "aiTaskPlan.privacy"),
                 .detail(id: "excluded", DetailRow(
-                    icon: .init(symbol: "lock.shield", tint: .systemGreen, style: .plain),
+                    icon: .init(symbol: "lock.shield", tint: .systemGreen),
                     title: AppStrings.localized("aiTaskPlan.privacy.excluded")
                 )),
             ]
@@ -264,7 +264,7 @@ final class AITaskPlanViewController: EditorViewController {
             footer: AppStrings.localized("aiTaskPlan.preview.workspaceFooter"),
             rows: [
                 .detail(id: "changeSummary", DetailRow(
-                    icon: .init(symbol: "checklist.checked", tint: .systemPurple, style: .plain),
+                    icon: .init(symbol: "checklist.checked", tint: .systemPurple),
                     title: AppStrings.localized("aiTaskPlan.preview.workspaceNotice"),
                     lines: [.body(plan.localizedSummary)]
                 ), identifier: "aiTaskPlan.changeSummary"),
@@ -292,7 +292,7 @@ final class AITaskPlanViewController: EditorViewController {
         }
         if plan.mutationCount == 0 {
             rows.append(.detail(id: "noChanges", DetailRow(
-                icon: .init(symbol: "checkmark.circle", tint: .secondaryLabel, style: .plain),
+                icon: .init(symbol: "checkmark.circle", tint: .secondaryLabel),
                 title: AppStrings.localized("aiTaskPlan.noChanges.title"),
                 lines: [.body(AppStrings.localized("aiTaskPlan.noChanges.message"))]
             ), identifier: "aiTaskPlan.noChanges"))

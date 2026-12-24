@@ -146,7 +146,7 @@ final class TaskRowView: UIView {
     private let style: Style
     private let disclosure = TreeDisclosureButton()
     private let disclosureSlot = UIView()
-    private let icon: IconTileView
+    private let icon: IconView
     private let titleLabel = UILabel()
     private let pathLabel = UILabel()
     private let progressBar = UIProgressView(progressViewStyle: .default)
@@ -174,7 +174,7 @@ final class TaskRowView: UIView {
 
     init(style: Style) {
         self.style = style
-        icon = IconTileView(size: style == .list ? 34 : 26)
+        icon = IconView(style == .list ? .title3 : .callout)
         super.init(frame: .zero)
         setUpLabels()
         setUpStacks()
@@ -218,7 +218,7 @@ final class TaskRowView: UIView {
             animated: previous != nil
         )
 
-        icon.configure(content.identity.visual, style: style == .sidebar ? .plain : .soft)
+        icon.configure(content.identity.visual)
         titleLabel.text = text.primary
         pathLabel.text = text.secondary
         pathLabel.hide(when: text.secondary == nil)

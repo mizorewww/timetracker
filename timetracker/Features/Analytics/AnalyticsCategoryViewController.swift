@@ -242,8 +242,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 DetailRow(
                     icon: .init(
                         symbol: entry.visual.symbolName,
-                        tint: UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue,
-                        style: .soft
+                        tint: UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue
                     ),
                     title: entry.title,
                     lines: entry.path.isEmpty ? [] : [.caption(entry.path)],
@@ -361,7 +360,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
     private func rows(for distribution: AnalyticsDistribution, prefix: String) -> [ListRow] {
         distribution.items.map { item in
             .detail(id: "\(prefix).\(item.id)", DetailRow(
-                icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue, style: .plain),
+                icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue),
                 title: item.title,
                 lines: item.subtitle.isEmpty ? [] : [.caption(item.subtitle)],
                 value: DurationFormatter.compact(item.grossSeconds),
@@ -432,7 +431,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             return .detail(
                 id: "forecast.\(item.taskID.uuidString)",
                 DetailRow(
-                    icon: .init(symbol: visual.symbolName, tint: tint, style: .soft),
+                    icon: .init(symbol: visual.symbolName, tint: tint),
                     title: task.title,
                     progress: .init(fraction: item.rollup.completionFraction, tint: tint),
                     value: item.rollup.remainingDisplayText,
@@ -502,7 +501,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             ListRow.detail(
                 id: "overlap.\(index)",
                 DetailRow(
-                    icon: .init(symbol: "rectangle.2.swap", tint: .systemOrange, style: .plain),
+                    icon: .init(symbol: "rectangle.2.swap", tint: .systemOrange),
                     title: overlap.participantText,
                     lines: [.caption(overlap.timeRangeText), .caption(overlap.concurrencyText)],
                     value: DurationFormatter.chart(overlap.excessDurationSeconds),

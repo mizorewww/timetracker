@@ -1,20 +1,12 @@
 import UIKit
 
 enum AnalyticsCategory: String, CaseIterable, Hashable, Identifiable {
-    case overview
     case time
     case tasks
     case pomodoro
     case decisions
     case quality
-
-    static let reviewCategories: [AnalyticsCategory] = [.decisions, .quality]
-    static let exploreCategories: [AnalyticsCategory] = [
-        .time,
-        .tasks,
-        .pomodoro,
-        .overview,
-    ]
+    case overview
 
     var id: String {
         rawValue
@@ -34,23 +26,6 @@ enum AnalyticsCategory: String, CaseIterable, Hashable, Identifiable {
             AppStrings.localized("analytics.category.decisions.title")
         case .quality:
             AppStrings.localized("analytics.category.quality.title")
-        }
-    }
-
-    var questionTitle: String {
-        switch self {
-        case .overview:
-            AppStrings.localized("analytics.question.overview")
-        case .time:
-            AppStrings.localized("analytics.question.time")
-        case .tasks:
-            AppStrings.localized("analytics.question.tasks")
-        case .pomodoro:
-            AppStrings.localized("analytics.question.pomodoro")
-        case .decisions:
-            AppStrings.localized("analytics.question.decisions")
-        case .quality:
-            AppStrings.localized("analytics.question.quality")
         }
     }
 
@@ -88,77 +63,33 @@ enum AnalyticsCategory: String, CaseIterable, Hashable, Identifiable {
         }
     }
 
-    func answerPreview(from snapshot: AnalyticsSnapshot) -> String {
-        guard snapshot.overview.grossSeconds > 0 ||
-            (self == .pomodoro && snapshot.overview.pomodoroCount > 0)
-        else {
-            return AppStrings.localized("analytics.question.answer.noRecordedTime")
-        }
-
+    /// The number that stands for the page on the start page, and what it means.
+    func keyFigure(in snapshot: AnalyticsSnapshot, range: AnalyticsRange) -> (meaning: String, value: String)? {
         switch self {
-        case .overview:
-            return String(
-                format: AppStrings.localized("analytics.question.answer.totalFormat"),
-                DurationFormatter.compact(snapshot.overview.grossSeconds)
-            )
         case .time:
-            guard let peakHour = snapshot.rhythm.peakHour else {
-                return AppStrings.localized("analytics.question.answer.noPeak")
+            snapshot.rhythm.peakHour.map { hour in
+                (
+                    AppStrings.localized("analytics.rhythm.peakHour"),
+                    AnalyticsHourLabelFormatter.string(for: hour, calendar: .current, locale: .current)
+                )
             }
-            return String(
-                format: AppStrings.localized("analytics.question.answer.peakFormat"),
-                peakHour,
-                DurationFormatter.compact(snapshot.rhythm.peakHourSeconds)
-            )
         case .tasks:
-            guard let topTask = snapshot.taskBreakdown.first else {
-                return AppStrings.localized("analytics.question.answer.noTask")
-            }
-            return String(
-                format: AppStrings.localized(
-                    "analytics.question.answer.taskCategoryFormat"
-                ),
-                topTask.title,
-                DurationFormatter.compact(topTask.grossSeconds)
-            )
+            snapshot.taskBreakdown.first.map { ($0.title, DurationFormatter.compact($0.grossSeconds)) }
         case .pomodoro:
-            let formatKey = snapshot.overview.pomodoroCount == 1
-                ? "analytics.question.answer.focusSingularFormat"
-                : "analytics.question.answer.focusFormat"
-            return String(
-                format: AppStrings.localized(formatKey),
-                snapshot.overview.pomodoroCount
-            )
+            (AppStrings.localized("pomodoro.state.completed"), "\(snapshot.overview.pomodoroCount)")
         case .decisions:
-            guard let insight = priorityInsight(from: snapshot.insights) else {
-                return AppStrings.localized("analytics.question.answer.noSignal")
-            }
-            return String(
-                format: AppStrings.localized("analytics.question.answer.signalFormat"),
-                insight.title,
-                insight.value
-            )
+            (snapshot.insights.first { $0.id == "comparison" } ?? snapshot.insights.first).map { ($0.title, $0.value) }
         case .quality:
-            return String(
-                format: AppStrings.localized("analytics.question.answer.overlapFormat"),
-                Int((snapshot.quality.overlapRatio * 100).rounded())
+            (
+                AppStrings.localized("analytics.quality.overlapRatio"),
+                "\(Int((snapshot.quality.overlapRatio * 100).rounded()))%"
+            )
+        case .overview:
+            // The average of a single day is its total.
+            range == .today ? nil : (
+                AppStrings.localized("analytics.summary.dailyAverage"),
+                DurationFormatter.compact(snapshot.rhythm.dailyAverageGrossSeconds)
             )
         }
-    }
-
-    var openLabel: String {
-        String(
-            format: AppStrings.localized("analytics.question.openFormat"),
-            destinationTitle
-        )
-    }
-
-    private func priorityInsight(from insights: [AnalyticsInsight]) -> AnalyticsInsight? {
-        if let warning = insights.first(where: {
-            $0.severity == .warning || $0.severity == .critical
-        }) {
-            return warning
-        }
-        return insights.first(where: { $0.id == "comparison" }) ?? insights.first
     }
 }

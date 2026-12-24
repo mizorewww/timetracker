@@ -1,7 +1,6 @@
 import UIKit
 
-/// The period at a glance: gross and wall time, focus rounds, daily average
-/// and overlap.
+/// The period at a glance: gross and wall time.
 final class AnalyticsSummaryView: UIStackView {
     private let gross = MetricView(
         font: Theme.font(.largeTitle, weight: .semibold, monospacedDigits: true),
@@ -13,20 +12,11 @@ final class AnalyticsSummaryView: UIStackView {
         label: "metric.wallTime",
         labelStyle: .footnote
     )
-    private let focus = MetricView(label: "analytics.summary.focusRuns")
-    private let average = MetricView(label: "analytics.summary.dailyAverage")
-    private let overlap = MetricView(label: "analytics.quality.overlapRatio")
-    private let headline = UIStackView()
-    private let details = UIStackView()
 
     init() {
         super.init(frame: .zero)
-        axis = .vertical
-        spacing = 14
-        for view in [gross, wall] { headline.addArrangedSubview(view) }
-        for view in [focus, average, overlap] { details.addArrangedSubview(view) }
+        for view in [gross, wall] { addArrangedSubview(view) }
         wall.setContentHuggingPriority(.required, for: .horizontal)
-        for view in [headline, details] { addArrangedSubview(view) }
         isAccessibilityElement = true
         accessibilityIdentifier = "analytics.summary"
         updateAxis()
@@ -38,27 +28,17 @@ final class AnalyticsSummaryView: UIStackView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(_ snapshot: AnalyticsSnapshot) {
-        let overview = snapshot.overview
-        let averageSeconds = snapshot.rhythm.dailyAverageGrossSeconds
-        let overlapPercent = Int((snapshot.quality.overlapRatio * 100).rounded())
+    func configure(_ overview: AnalyticsOverview) {
         gross.show(DurationFormatter.compact(overview.grossSeconds), amount: overview.grossSeconds)
         wall.show(DurationFormatter.compact(overview.wallSeconds), amount: overview.wallSeconds)
-        focus.show("\(overview.pomodoroCount)", amount: overview.pomodoroCount)
-        average.show(DurationFormatter.compact(averageSeconds), amount: averageSeconds)
-        overlap.show("\(overlapPercent)%", amount: overlapPercent)
-        accessibilityLabel = [gross, wall, focus, average, overlap].map(\.spokenText).joined(separator: ", ")
+        accessibilityLabel = [gross, wall].map(\.spokenText).joined(separator: ", ")
     }
 
     private func updateAxis() {
         let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        headline.axis = stacks ? .vertical : .horizontal
-        headline.alignment = stacks ? .leading : .lastBaseline
-        headline.spacing = stacks ? 14 : 12
-        details.axis = stacks ? .vertical : .horizontal
-        details.alignment = stacks ? .leading : .top
-        details.distribution = stacks ? .fill : .fillEqually
-        details.spacing = stacks ? 8 : 14
+        axis = stacks ? .vertical : .horizontal
+        alignment = stacks ? .leading : .lastBaseline
+        spacing = stacks ? 14 : 12
         wall.isTrailing = stacks == false
     }
 }
@@ -69,9 +49,9 @@ private final class MetricView: UIStackView {
     private var amount = 0
 
     init(
-        font: UIFont = Theme.font(.body, weight: .semibold, monospacedDigits: true),
+        font: UIFont,
         label: String,
-        labelStyle: UIFont.TextStyle = .caption2
+        labelStyle: UIFont.TextStyle
     ) {
         super.init(frame: .zero)
         axis = .vertical

@@ -60,8 +60,8 @@ extension ListRow {
     }
 }
 
-/// The Analytics page: a summary of the period and the questions that lead to
-/// the detail pages.
+/// The Analytics page: the total of the period and the pages behind it, each
+/// with its most telling number.
 final class AnalyticsViewController: AnalyticsPageController {
     init(context: SceneContext) {
         super.init(context: context, session: AnalyticsSession(store: context.store))
@@ -74,18 +74,12 @@ final class AnalyticsViewController: AnalyticsPageController {
     }
 
     override func makeSections() -> [ListSection] {
+        // Its range comes from Settings, not from the period above.
         let heatmaps = ListRow.detail(
             id: "heatmaps",
             DetailRow(
                 icon: .init(symbol: "square.grid.3x3.fill", tint: .systemIndigo),
-                title: AppStrings.localized("analytics.question.heatmaps"),
-                lines: [
-                    .body(AppStrings.localized("analytics.question.answer.heatmaps")),
-                    .link(String(
-                        format: AppStrings.localized("analytics.question.openFormat"),
-                        AppStrings.localized("home.heatmap.title")
-                    )),
-                ]
+                title: AppStrings.localized("home.heatmap.title")
             ),
             showsDisclosure: true,
             identifier: "analytics.standalone.heatmaps"
@@ -98,56 +92,37 @@ final class AnalyticsViewController: AnalyticsPageController {
 
     override func contentSections(for loaded: AnalyticsLoadedSnapshot) -> [ListSection] {
         let snapshot = loaded.snapshot
-        return [
-            ListSection(
-                id: "summary",
-                header: AppStrings.localized("analytics.summary.title"),
-                rows: [summaryRow(loaded)]
-            ),
-            ListSection(
-                id: "review",
-                headerConfiguration: SectionHeaderView.configuration(
-                    title: AppStrings.localized("analytics.review.title"),
-                    subtitle: AppStrings.localized("analytics.review.subtitle"),
-                    identifier: "analytics.section.review"
-                ),
-                rows: AnalyticsCategory.reviewCategories.map { row(for: $0, snapshot: snapshot) }
-            ),
-            ListSection(
-                id: "explore",
-                headerConfiguration: SectionHeaderView.configuration(
-                    title: AppStrings.localized("analytics.categories.title"),
-                    subtitle: AppStrings.localized("analytics.categories.subtitle"),
-                    identifier: "analytics.section.explore"
-                ),
-                rows: AnalyticsCategory.exploreCategories.map { row(for: $0, snapshot: snapshot) }
-            ),
-        ]
-    }
-
-    private func summaryRow(_ loaded: AnalyticsLoadedSnapshot) -> ListRow {
-        let snapshot = loaded.snapshot
+        let header = AppStrings.localized("analytics.summary.title")
         guard snapshot.overview.grossSeconds > 0 || snapshot.overview.pomodoroCount > 0 else {
-            return .text(
+            return [ListSection(id: "summary", header: header, rows: [.text(
                 id: "summary.empty",
                 title: AppStrings.localized("analytics.summary.emptyTitle"),
                 subtitle: AppStrings.localized("analytics.summary.emptyMessage"),
                 symbol: "clock",
                 identifier: "analytics.summary"
-            )
+            )])]
         }
-        return ListRow(id: "summary", content: loaded.request, configuration: { _ in
-            ViewConfiguration<AnalyticsSummaryView>(make: { AnalyticsSummaryView() }) { $0.configure(snapshot) }
+        let summary = ListRow(id: "summary", content: loaded.request, configuration: { _ in
+            ViewConfiguration<AnalyticsSummaryView>(make: { AnalyticsSummaryView() }) {
+                $0.configure(snapshot.overview)
+            }
         })
+        return [
+            ListSection(id: "summary", header: header, rows: [summary]),
+            ListSection(id: "categories", rows: AnalyticsCategory.allCases.map { category in
+                row(for: category, figure: category.keyFigure(in: snapshot, range: loaded.request.range))
+            }),
+        ]
     }
 
-    private func row(for category: AnalyticsCategory, snapshot: AnalyticsSnapshot) -> ListRow {
+    private func row(for category: AnalyticsCategory, figure: (meaning: String, value: String)?) -> ListRow {
         .detail(
             id: category.rawValue,
             DetailRow(
                 icon: .init(symbol: category.systemImage, tint: category.tint),
-                title: category.questionTitle,
-                lines: [.body(category.answerPreview(from: snapshot)), .link(category.openLabel)]
+                title: category.destinationTitle,
+                lines: figure.map { [.caption($0.meaning)] } ?? [],
+                value: figure?.value
             ),
             showsDisclosure: true,
             identifier: "analytics.category.\(category.rawValue)"

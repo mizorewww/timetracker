@@ -13,14 +13,12 @@ struct DetailRow: Hashable {
         case caption(String)
         case body(String)
         case strong(String)
-        /// Names where the row leads.
-        case link(String)
         /// Text with its own styling, such as a before and after.
         case attributed(NSAttributedString)
 
         var text: String {
             switch self {
-            case let .caption(text), let .body(text), let .strong(text), let .link(text): text
+            case let .caption(text), let .body(text), let .strong(text): text
             case let .attributed(text): text.string
             }
         }
@@ -201,9 +199,6 @@ final class DetailRowView: UIView {
         case .strong:
             label.font = Theme.font(.headline, weight: .semibold, monospacedDigits: true)
             label.textColor = .label
-        case .link:
-            label.font = Theme.font(.subheadline, weight: .medium)
-            label.textColor = .tintColor
         case .attributed:
             break
         }

@@ -35,6 +35,7 @@ final class InboxItemView: UIStackView {
         menuButton.showsMenuAsPrimaryAction = true
         menuButton.accessibilityLabel = AppStrings.localized("common.more")
         menuButton.toolTip = menuButton.accessibilityLabel
+        menuButton.maximumContentSizeCategory = IconView.maximumContentSizeCategory
         menuButton.snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }
         row.trailing.addArrangedSubview(menuButton)
         for view in [row, details] { addArrangedSubview(view) }

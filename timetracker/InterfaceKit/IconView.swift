@@ -4,13 +4,15 @@ import UIKit
 final class IconView: UIImageView {
     private let textStyle: UIFont.TextStyle
     private var symbol: String?
+    /// Controls in the place of an icon stop growing there too.
+    static let maximumContentSizeCategory = UIContentSizeCategory.accessibilityMedium
 
     init(_ textStyle: UIFont.TextStyle = .title3) {
         self.textStyle = textStyle
         super.init(frame: .zero)
         contentMode = .center
         preferredSymbolConfiguration = Self.symbolConfiguration(textStyle)
-        maximumContentSizeCategory = .accessibilityMedium
+        maximumContentSizeCategory = Self.maximumContentSizeCategory
         for axis in [NSLayoutConstraint.Axis.horizontal, .vertical] {
             setContentHuggingPriority(.required, for: axis)
             setContentCompressionResistancePriority(.required, for: axis)
@@ -31,7 +33,7 @@ final class IconView: UIImageView {
         return CGSize(width: side, height: side)
     }
 
-    fileprivate static func side(_ textStyle: UIFont.TextStyle, compatibleWith traits: UITraitCollection?) -> CGFloat {
+    static func side(_ textStyle: UIFont.TextStyle = .title3, compatibleWith traits: UITraitCollection?) -> CGFloat {
         (UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits).pointSize * 1.6).rounded(.up)
     }
 

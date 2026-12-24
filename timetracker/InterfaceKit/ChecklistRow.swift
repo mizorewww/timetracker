@@ -6,15 +6,28 @@ final class CompletionButton: PressableButton {
     init() {
         super.init(frame: .zero)
         configuration = .bare
-        // In the middle of the icons of other rows, whose titles start 12 points later.
-        configuration?.contentInsets = .init(top: 0, leading: 0, bottom: 0, trailing: 12)
-        snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }
+        configuration?.contentInsets = .init(top: 0, leading: 0, bottom: 0, trailing: Self.spacing)
+        maximumContentSizeCategory = IconView.maximumContentSizeCategory
+        setContentHuggingPriority(.required, for: .horizontal)
+        setContentCompressionResistancePriority(.required, for: .horizontal)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.invalidateIntrinsicContentSize()
+        }
         accessibilityLabel = AppStrings.localized("editor.checklist.completionControl")
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    /// Between an icon and its title in other rows.
+    private static let spacing: CGFloat = 12
+
+    /// The circle and the title are where other rows have their icon and title.
+    override var intrinsicContentSize: CGSize {
+        let side = max(IconView.side(compatibleWith: traitCollection) + Self.spacing, Theme.minimumTarget)
+        return CGSize(width: side, height: side)
     }
 
     /// `animated` is for the user's own change; a reused row just shows its state.

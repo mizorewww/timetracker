@@ -115,14 +115,14 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             ),
             rows: [
                 metric(
-                    "wall", title: AppStrings.wallTime, value: DurationFormatter.compact(overview.wallSeconds),
-                    amount: overview.wallSeconds,
-                    footnote: delta(comparison.wallDeltaSeconds), symbol: "clock", tint: Theme.wallTime
-                ),
-                metric(
                     "gross", title: AppStrings.grossTime, value: DurationFormatter.compact(overview.grossSeconds),
                     amount: overview.grossSeconds,
                     footnote: delta(comparison.grossDeltaSeconds), symbol: "square.stack.3d.up", tint: Theme.grossTime
+                ),
+                metric(
+                    "wall", title: AppStrings.wallTime, value: DurationFormatter.compact(overview.wallSeconds),
+                    amount: overview.wallSeconds,
+                    footnote: delta(comparison.wallDeltaSeconds), symbol: "clock", tint: Theme.wallTime
                 ),
                 metric(
                     "overlap", title: AppStrings.localized("analytics.metric.overlap"),

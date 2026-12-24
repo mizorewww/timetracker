@@ -57,7 +57,7 @@ enum AnalyticsCategory: String, CaseIterable, Hashable, Identifiable {
         case .pomodoro:
             Theme.focus
         case .decisions:
-            .systemYellow
+            .systemOrange
         case .quality:
             .systemGreen
         }

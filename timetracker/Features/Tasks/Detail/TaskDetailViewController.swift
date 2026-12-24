@@ -176,10 +176,16 @@ final class TaskDetailViewController: ListViewController {
         let draft = session.draft
         let kind = store.timerActionKind(for: task)
         let showsTimer = kind == .stop || store.isTaskAvailableForTracking(task)
+        let segment = store.activeSegment(for: taskID)
+        let note = segment.flatMap(store.focusRun(of:)).map {
+            TaskRowContent.Note(symbol: "flame.fill", text: store.pomodoroProgressText(for: $0))
+        } ?? store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
         return .taskIdentity(.init(
             visual: TaskVisualPresentation(iconName: draft.iconName, colorHex: draft.colorHex),
             title: draft.title,
             path: draft.parentID.flatMap(store.task(for:)).map(store.path(for:)) ?? AppStrings.localized("task.root"),
+            note: note,
+            runningSince: segment?.startedAt,
             timer: showsTimer ? (kind, shell == .compact ? .iconOnly : .labeled) : nil,
             onTitleChange: { [session] in session.draft.title = $0 },
             onTitleEnd: { [weak self] in self?.commitField() },

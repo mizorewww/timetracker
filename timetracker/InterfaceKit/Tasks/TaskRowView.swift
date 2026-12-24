@@ -24,6 +24,14 @@ struct TaskRowContent: Hashable {
     struct Note: Hashable {
         let symbol: String
         let text: String
+
+        /// Shows the symbol before the text, in the color of the label.
+        var attributedText: NSAttributedString {
+            let line = NSMutableAttributedString()
+            line.append(symbol: symbol, tint: .secondaryLabel)
+            line.append(NSAttributedString(string: " " + text))
+            return line
+        }
     }
 
     struct Quantity: Hashable {
@@ -391,21 +399,11 @@ final class TaskRowView: UIView {
 
     private func updateFacts() {
         let line = NSMutableAttributedString()
-        func append(symbol: String, tint: UIColor) {
-            let image = UIImage(
-                systemName: symbol,
-                withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption1)
-            )?.withTintColor(tint)
-            if let image { line.append(NSAttributedString(attachment: NSTextAttachment(image: image))) }
-        }
-        if let note = shown?.note {
-            append(symbol: note.symbol, tint: .secondaryLabel)
-            line.append(NSAttributedString(string: " " + note.text))
-        }
+        if let note = shown?.note { line.append(note.attributedText) }
         if let quantity = shown?.quantity {
             if line.length > 0 { line.append(NSAttributedString(string: "   ")) }
             if quantity.isReached {
-                append(symbol: "checkmark.circle.fill", tint: .systemGreen)
+                line.append(symbol: "checkmark.circle.fill", tint: .systemGreen)
                 line.append(NSAttributedString(string: " "))
             }
             line.append(NSAttributedString(string: quantity.text))
@@ -417,6 +415,16 @@ final class TaskRowView: UIView {
         )
         factsLabel.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 0 : 1
         factsLabel.attributedText = line
+    }
+}
+
+private extension NSMutableAttributedString {
+    func append(symbol: String, tint: UIColor) {
+        let image = UIImage(
+            systemName: symbol,
+            withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption1)
+        )?.withTintColor(tint)
+        if let image { append(NSAttributedString(attachment: NSTextAttachment(image: image))) }
     }
 }
 

@@ -43,6 +43,11 @@ enum TaskManagementRecurrenceRole: Equatable {
     }
 
     @MainActor
+    var note: TaskRowContent.Note {
+        .init(symbol: systemImage, text: title)
+    }
+
+    @MainActor
     static func index(
         rules: [TaskRecurrenceRule],
         occurrences: [TaskRecurrenceOccurrence],

@@ -55,7 +55,6 @@ enum TaskTimerActionKind: Hashable {
 }
 
 extension TimeTrackerStore {
-    /// `stop` for a running task, otherwise start or switch.
     /// A closed row also stands for what runs below it. The break of a focus
     /// does not count: no timer runs then.
     func showsRunningMark(for row: TaskTreeRowModel) -> Bool {
@@ -65,6 +64,7 @@ extension TimeTrackerStore {
         }
     }
 
+    /// `stop` for a running task, otherwise start or switch.
     func timerActionKind(for task: TaskNode) -> TaskTimerActionKind {
         guard activeSegment(for: task.id) == nil else { return .stop }
         return timerPickerMode == .switchTimer ? .switchTimer : .start

@@ -15,6 +15,10 @@ final class TaskIdentityView: UIStackView {
         let visual: TaskVisualPresentation
         let title: String
         let path: String
+        /// The state of its focus, or its part in a daily repeat.
+        let note: TaskRowContent.Note?
+        /// Counts up from here, before the button.
+        let runningSince: Date?
         /// Nil hides the button.
         let timer: (kind: TaskTimerActionKind, style: TaskTimerButton.Style)?
         let onTitleChange: (String) -> Void
@@ -27,6 +31,8 @@ final class TaskIdentityView: UIStackView {
     private let tile = IconTileView(size: 44)
     private let titleView = FormTextView()
     private let pathLabel = UILabel()
+    private let noteLabel = UILabel()
+    private let elapsedLabel = ElapsedTimeLabel()
     private let timerButton = TaskTimerButton()
 
     init() {
@@ -43,17 +49,25 @@ final class TaskIdentityView: UIStackView {
         pathLabel.font = .preferredFont(forTextStyle: .subheadline)
         pathLabel.textColor = .secondaryLabel
         pathLabel.accessibilityIdentifier = "task.detail.identity"
-        pathLabel.numberOfLines = 0
-        pathLabel.adjustsFontForContentSizeCategory = true
+        noteLabel.font = Theme.font(.caption1, monospacedDigits: true)
+        noteLabel.textColor = .secondaryLabel
+        noteLabel.accessibilityIdentifier = "task.detail.note"
+        for label in [pathLabel, noteLabel] {
+            label.numberOfLines = 0
+            label.adjustsFontForContentSizeCategory = true
+        }
+        elapsedLabel.font = Theme.font(.title3, weight: .semibold, monospacedDigits: true)
+        elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
+        elapsedLabel.accessibilityIdentifier = "task.detail.elapsed"
         timerButton.accessibilityIdentifier = "task.detail.timer"
 
-        let texts = UIStackView(arrangedSubviews: [titleView, pathLabel])
+        let texts = UIStackView(arrangedSubviews: [titleView, pathLabel, noteLabel])
         texts.axis = .vertical
         texts.spacing = 3
         let identity = UIStackView(arrangedSubviews: [symbolButton, texts])
         identity.alignment = .center
         identity.spacing = 14
-        for view in [identity, timerButton] { addArrangedSubview(view) }
+        for view in [identity, elapsedLabel, timerButton] { addArrangedSubview(view) }
         spacing = 12
         updateAxis()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.updateAxis() }
@@ -71,6 +85,14 @@ final class TaskIdentityView: UIStackView {
         titleView.onEndEditing = content.onTitleEnd
         titleView.setTextIfNeeded(content.title)
         pathLabel.text = content.path
+        noteLabel.attributedText = content.note?.attributedText
+        noteLabel.isHidden = content.note == nil
+        if let start = content.runningSince {
+            elapsedLabel.configure(startedAt: start, endedAt: nil)
+        } else {
+            elapsedLabel.stop()
+        }
+        elapsedLabel.isHidden = content.runningSince == nil
         timerButton.isHidden = content.timer == nil
         if let timer = content.timer {
             timerButton.configure(kind: timer.kind, taskTitle: content.title, style: timer.style)

@@ -519,12 +519,12 @@ private final class RowCell: UICollectionViewListCell {
     var shownRowID: String?
     private var separatorLeading: NSLayoutConstraint?
 
-    /// Every row starts its separator where its content starts. Left to the
-    /// system, it runs out of the card after an update.
+    /// Every separator starts at the same place, whatever its row holds. Left to
+    /// the system, it runs out of the card after an update.
     func alignSeparator() {
         separatorLeading?.isActive = false
         separatorLeading = separatorLayoutGuide.leadingAnchor
-            .constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor)
+            .constraint(equalTo: layoutMarginsGuide.leadingAnchor)
         separatorLeading?.isActive = true
     }
 }

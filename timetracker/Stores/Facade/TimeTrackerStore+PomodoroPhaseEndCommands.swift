@@ -64,7 +64,8 @@ extension TimeTrackerStore {
         let delay = min(max(0, deadline.timeIntervalSince(now)), 24 * 60 * 60)
         pomodoroReconciliationTask = Task { @MainActor [weak self] in
             do {
-                try await Task.sleep(for: .seconds(delay))
+                // Otherwise the system may round a long wait up by seconds.
+                try await Task.sleep(for: .seconds(delay), tolerance: .zero)
             } catch {
                 return
             }

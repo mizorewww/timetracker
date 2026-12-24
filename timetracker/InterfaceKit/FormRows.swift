@@ -472,6 +472,14 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         return false
     }
 
+    /// Behind right-aligned text the caret would lie outside the field, which
+    /// cuts it off.
+    override func caretRect(for position: UITextPosition) -> CGRect {
+        var caret = super.caretRect(for: position)
+        caret.origin.x = min(caret.minX, editingRect(forBounds: bounds).maxX - caret.width)
+        return caret
+    }
+
     /// The whole row takes the tap.
     override var intrinsicContentSize: CGSize {
         var size = super.intrinsicContentSize

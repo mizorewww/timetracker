@@ -15,9 +15,11 @@ nonisolated struct AnalyticsOverview: Sendable {
     let wallSeconds: Int
     let pomodoroCount: Int
 
-    /// The difference of the two as they are shown, in whole minutes.
+    /// The difference of the two as they are shown, in whole minutes, unless
+    /// seconds are shown.
     var overlapSeconds: Int {
-        (grossSeconds / 60 - wallSeconds / 60) * 60
+        let difference = grossSeconds - wallSeconds
+        return min(difference, wallSeconds) < 60 ? difference : (grossSeconds / 60 - wallSeconds / 60) * 60
     }
 }
 

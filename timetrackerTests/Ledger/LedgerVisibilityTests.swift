@@ -24,7 +24,7 @@ struct LedgerVisibilityTests {
             )
         }
         try sibling.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         try expectMatchesFreshStore(store, container: context.container)
 
@@ -71,7 +71,7 @@ struct LedgerVisibilityTests {
         _ store: TimeTrackerStore,
         container: ModelContainer
     ) throws {
-        let fresh = makeTestStore()
+        let fresh = TimeTrackerStore()
         try fresh.configureIfNeeded(context: ModelContext(container))
         #expect(Set(store.ledgerDomainStore.readableSnapshots.map(\.id))
             == Set(fresh.ledgerDomainStore.readableSnapshots.map(\.id)))

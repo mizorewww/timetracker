@@ -13,7 +13,7 @@ struct RunningRecordTests {
         let first = try tasks.createTask(title: "First", parentID: nil).id
         let second = try tasks.createTask(title: "Second", parentID: nil).id
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         try store.startTask(taskID: first)
         let segment = try #require(store.activeSegment(for: first))

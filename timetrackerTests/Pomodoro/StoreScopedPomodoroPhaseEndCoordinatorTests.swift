@@ -250,7 +250,7 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
         now: Date
     ) -> StoreScopedPomodoroCommandCoordinator {
         StoreScopedPomodoroCommandCoordinator(
-            session: .testHarness(container),
+            session: StoreMutationSession(container: container),
             nowProvider: { now }
         )
     }

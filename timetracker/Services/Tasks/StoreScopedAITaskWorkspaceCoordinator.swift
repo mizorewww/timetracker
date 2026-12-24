@@ -22,7 +22,7 @@ actor StoreScopedAITaskWorkspaceCoordinator {
         _ operations: [AITaskWorkspaceOperation],
         to baseline: AITaskWorkspaceSnapshot
     ) async throws -> Set<StoreDomainEvent> {
-        try await session.writeAuthorization.requireUserWritesAllowed()
+        try await AppCloudSync.requireUserWritesAllowed()
         return try PerformanceSignpost.interval("AI workspace atomic apply") {
             try session.withLockedFreshContext { context in
                 try context.performAtomicMutation(author: .localMutation) {

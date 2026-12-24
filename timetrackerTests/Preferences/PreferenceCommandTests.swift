@@ -9,7 +9,7 @@ struct PreferenceCommandTests {
     func writtenValuesAreReadBack() throws {
         let context = try makeTestContext()
         let taskID = UUID()
-        try StoreScopedPreferenceCommandCoordinator(session: .testHarness(context.container)).set([
+        try StoreScopedPreferenceCommandCoordinator(session: StoreMutationSession(container: context.container)).set([
             (.allowParallelTimers, false),
             (.quickStartTaskIDs, [taskID]),
             (.todayHeatmapPeriod, ActivityHeatmapPeriod.oneMonth),
@@ -30,11 +30,10 @@ struct PreferenceCommandTests {
         let store = TimeTrackerStore(
             llmCredentialStore: InMemoryCredentialStore(
                 LLMCredential(apiKey: "secret", endpoint: "https://api.example.com/v1")
-            ),
-            writeAuthorization: .isolatedTestHarness
+            )
         )
         try store.configureIfNeeded(context: context)
-        let otherDevice = StoreScopedPreferenceCommandCoordinator(session: .testHarness(context.container))
+        let otherDevice = StoreScopedPreferenceCommandCoordinator(session: StoreMutationSession(container: context.container))
 
         try otherDevice.set([(.llmEndpoint, "https://api.example.com/v2")])
         try store.refreshPreferenceDomain()
@@ -96,7 +95,7 @@ struct PreferenceCommandTests {
             }
             try context.save()
 
-            try StoreScopedPreferenceCommandCoordinator(session: .testHarness(context.container))
+            try StoreScopedPreferenceCommandCoordinator(session: StoreMutationSession(container: context.container))
                 .set([(key, "model-new")])
 
             let stored = try ModelContext(context.container).fetch(FetchDescriptor<SyncedPreference>())

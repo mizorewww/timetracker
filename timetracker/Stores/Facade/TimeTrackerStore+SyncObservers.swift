@@ -54,12 +54,11 @@ extension TimeTrackerStore {
     }
 
     func installSyncObservers() {
+        // A unit test refreshes its own store.
+        guard AppRuntimeEnvironment.isUnitTestHost == false else { return }
         installStoreMutationObserverIfNeeded()
-        guard syncObservers.isEmpty else { return }
-        // UI tests use an isolated in-memory container and inject deterministic
-        // sync states explicitly. Remote-store callbacks from that container
-        // can otherwise race the injected route and erase it after launch.
-        guard AppCloudSync.persistenceMode != AppCloudSync.modeUITest else { return }
+        // The store of a UI test never syncs.
+        guard syncObservers.isEmpty, AppRuntimeEnvironment.isUITesting == false else { return }
         let center = NotificationCenter.default
         let names: [Notification.Name] = [
             .NSPersistentStoreRemoteChange,

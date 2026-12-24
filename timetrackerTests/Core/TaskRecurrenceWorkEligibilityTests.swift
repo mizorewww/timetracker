@@ -99,7 +99,7 @@ struct TaskRecurrenceWorkEligibilityTests {
             deviceID: "seed"
         ))
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         #expect(store.tasks.contains { $0.parentID == template.id } == false)
 
@@ -117,7 +117,7 @@ struct TaskRecurrenceWorkEligibilityTests {
         let other = TaskNode(title: "Other", parentID: nil, deviceID: "seed")
         context.insert(other)
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         #expect(try store.isTaskAvailableForTracking(#require(store.task(for: fixture.templateTaskID))) == false)
 
@@ -135,7 +135,7 @@ struct TaskRecurrenceWorkEligibilityTests {
     func timerPomodoroAndManualTimeRejectTemplateAndAcceptGeneratedOccurrence() throws {
         let fixture = try makeFixture()
         let timer = StoreScopedTimerCommandCoordinator(
-            session: .testHarness(fixture.container),
+            session: StoreMutationSession(container: fixture.container),
             nowProvider: { fixture.now }
         )
 
@@ -147,7 +147,7 @@ struct TaskRecurrenceWorkEligibilityTests {
         _ = try timer.stop(segmentID: timerOutcome.segmentID)
 
         let pomodoro = StoreScopedPomodoroCommandCoordinator(
-            session: .testHarness(fixture.container),
+            session: StoreMutationSession(container: fixture.container),
             nowProvider: { fixture.now }
         )
         #expect(throws: SystemActionCommandError.taskNotFound) {
@@ -279,7 +279,7 @@ private extension TaskRecurrenceWorkEligibilityTests {
         in container: ModelContainer,
         now: Date
     ) throws -> Set<StoreDomainEvent> {
-        try StoreMutationSession.testHarness(container).withFreshMutationContext {
+        try StoreMutationSession(container: container).withFreshMutationContext {
             try TaskRecurrenceService(context: $0, deviceID: "recurrence", now: now).save(
                 TaskDailyRecurrenceDraft(
                     isEnabled: isEnabled,
@@ -292,7 +292,7 @@ private extension TaskRecurrenceWorkEligibilityTests {
     }
 
     func generateToday(in container: ModelContainer, now: Date) throws -> Set<StoreDomainEvent> {
-        try StoreMutationSession.testHarness(container).withFreshMutationContext {
+        try StoreMutationSession(container: container).withFreshMutationContext {
             try TaskRecurrenceService(context: $0, deviceID: "recurrence", now: now).generateToday()
         }
     }

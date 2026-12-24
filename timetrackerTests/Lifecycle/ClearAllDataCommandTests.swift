@@ -23,8 +23,7 @@ struct ClearAllDataCommandTests {
         let credentialStore = InMemoryCredentialStore(Self.credential)
         AppDefaults.shared.set(false, forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled)
         let store = TimeTrackerStore(
-            llmCredentialStore: credentialStore,
-            writeAuthorization: .isolatedTestHarness
+            llmCredentialStore: credentialStore
         )
         store.configureRepositoriesIfNeeded(context: context)
 
@@ -54,8 +53,7 @@ struct ClearAllDataCommandTests {
         context.insert(TaskNode(title: "Live", parentID: nil, deviceID: "seed"))
         try context.save()
         let store = TimeTrackerStore(
-            llmCredentialStore: InMemoryCredentialStore(nil),
-            writeAuthorization: .isolatedTestHarness
+            llmCredentialStore: InMemoryCredentialStore(nil)
         )
         store.configureRepositoriesIfNeeded(context: context)
 
@@ -83,8 +81,7 @@ struct ClearAllDataCommandTests {
         let credentialStore = InMemoryCredentialStore(Self.credential)
         AppDefaults.shared.set(false, forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled)
         let store = TimeTrackerStore(
-            llmCredentialStore: credentialStore,
-            writeAuthorization: .isolatedTestHarness
+            llmCredentialStore: credentialStore
         )
         store.configureRepositoriesIfNeeded(context: context)
 

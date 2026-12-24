@@ -17228,29 +17228,6 @@
         }
       }
     },
-    "sync.storage.uiTest": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "UI test storage"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "UI 测试存储"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "UI 測試儲存"
-          }
-        }
-      }
-    },
     "sync.temporaryStoreError": {
       "extractionState": "manual",
       "localizations": {

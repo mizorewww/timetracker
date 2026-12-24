@@ -57,7 +57,7 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         try context.save()
         let start = Date()
         let coordinator = StoreScopedPomodoroCommandCoordinator(
-            session: .testHarness(context.container), nowProvider: { start }
+            session: StoreMutationSession(container: context.container), nowProvider: { start }
         )
         _ = try coordinator.start(
             taskID: task.id, focusSeconds: 1500, breakSeconds: 300, longBreakSeconds: nil, targetRounds: 2

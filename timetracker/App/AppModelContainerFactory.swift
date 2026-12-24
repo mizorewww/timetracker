@@ -7,23 +7,13 @@ enum AppModelContainerFactory {
 
     /// Opens the first store that works: demo, then CloudKit (when enabled),
     /// then the same file without CloudKit, then an in-memory emergency store
-    /// that blocks writes. A failure never deletes the on-disk store.
+    /// that blocks writes. A failure never deletes the on-disk store. Tests get
+    /// a store in memory.
     static func makeModelContainer() -> ModelContainer {
-        #if DEBUG
-        if AppRuntimeEnvironment.isUITesting {
-            do {
-                return try makeUITestModelContainer()
-            } catch {
-                fatalError("Could not create UI test ModelContainer: \(error)")
-            }
-        }
-        #endif
-        if AppRuntimeEnvironment.isUnitTestHost {
-            do {
-                return try makeUnitTestHostModelContainer()
-            } catch {
-                preconditionFailure("Could not create unit-test host ModelContainer: \(error)")
-            }
+        if AppRuntimeEnvironment.isTestHost {
+            return openOrEmergency(
+                ModelConfiguration("TimeTrackerTests", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            )
         }
 
         let storeURL = AppCloudSync.persistentStoreURL

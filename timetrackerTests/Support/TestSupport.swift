@@ -20,13 +20,6 @@ func makeTestContext() throws -> ModelContext {
     return ModelContext(container)
 }
 
-@MainActor
-func makeTestStore() -> TimeTrackerStore {
-    TimeTrackerStore(
-        writeAuthorization: .isolatedTestHarness
-    )
-}
-
 extension TimeTrackerStore {
     /// Turns automatic suggestions on for this scene only. Requests go to the
     /// services the store was made with.
@@ -39,20 +32,12 @@ extension TimeTrackerStore {
     }
 }
 
-extension StoreMutationSession {
-    /// A session for in-memory fixtures that never consults the developer's
-    /// real write-safety state.
-    static func testHarness(_ container: ModelContainer) -> StoreMutationSession {
-        StoreMutationSession(container: container, writeAuthorization: .isolatedTestHarness)
-    }
-}
-
 @MainActor
 func setTestAllowParallelTimers(
     _ isEnabled: Bool,
     context: ModelContext
 ) throws {
-    try StoreScopedPreferenceCommandCoordinator(session: .testHarness(context.container))
+    try StoreScopedPreferenceCommandCoordinator(session: StoreMutationSession(container: context.container))
         .set([(.allowParallelTimers, isEnabled)])
 }
 

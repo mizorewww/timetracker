@@ -12,7 +12,7 @@ struct LiveTimerConvergenceTests {
     @Test
     func segmentClosedElsewhereReachesRollupsThroughLiveConvergence() throws {
         let context = try makeTestContext()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let task = try SwiftDataTaskRepository(
             context: context,
@@ -73,7 +73,7 @@ struct LiveTimerConvergenceTests {
             startedAt: Date().addingTimeInterval(-3600)
         ))
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         #expect(store.activeSegment(for: task.id) == nil)
 

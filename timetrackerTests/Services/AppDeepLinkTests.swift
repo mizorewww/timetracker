@@ -33,7 +33,7 @@ struct AppDeepLinkTests {
 
     @Test
     func settingsLinkPresentsSettingsWithoutChangingThePage() {
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         store.desktopDestination = .tasks
         let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
 
@@ -49,7 +49,7 @@ struct AppDeepLinkTests {
 
     @Test
     func settingsLinkWaitsWhileAnotherSheetIsPresented() {
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
         router.present(.startTaskPicker)
 

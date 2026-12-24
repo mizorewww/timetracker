@@ -5,11 +5,9 @@ extension TimeTrackerStore {
     /// Runs once per scene. Throws the first startup step failure, after every
     /// step has run, so that the scene can present it.
     func configureIfNeeded(context: ModelContext) throws {
-        guard writeAuthorization.writeSafety == .ready, taskRepository == nil else { return }
+        guard AppCloudSync.allowsUserWrites, taskRepository == nil else { return }
         configureRepositoriesIfNeeded(context: context)
-        if writeAuthorization.usesApplicationState {
-            installSyncObservers()
-        }
+        installSyncObservers()
 
         var startupErrors: [Error] = []
         #if DEBUG
@@ -31,7 +29,7 @@ extension TimeTrackerStore {
         // `.fullSync` republishes every system surface, including the Watch
         // state a terminal Watch command outcome may not have recorded.
         enqueueCommittedMutationSystemProjections(events: [.fullSync])
-        if writeAuthorization.usesApplicationState, AppCloudSync.checksCloudAccountAutomatically {
+        if AppCloudSync.checksCloudAccountAutomatically {
             Task {
                 await refreshCloudAccountStatus()
             }

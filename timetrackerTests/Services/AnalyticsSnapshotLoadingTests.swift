@@ -28,7 +28,7 @@ struct AnalyticsSnapshotLoadingTests {
         }
 
         let context = try makeTestContext()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let taskRepository = SwiftDataTaskRepository(context: context, deviceID: "seed")
         let category = try taskRepository.createCategory(title: "Work")

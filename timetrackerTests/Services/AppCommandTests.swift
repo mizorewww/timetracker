@@ -141,7 +141,7 @@ struct AppCommandTests {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Reading", parentID: nil)
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         store.selectedTaskID = nil
         return (SceneContext(testing: store), task.id)

@@ -18,7 +18,7 @@ struct LocalEditStampTests {
         let child = try repository.createTask(title: "Child", parentID: moved.id)
         let grandchild = try repository.createTask(title: "Grandchild", parentID: child.id)
         let before = [child, grandchild].map(\.clientMutationID)
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         var draft = try store.editorDraft(for: #require(store.task(for: moved.id)))
@@ -53,7 +53,7 @@ struct LocalEditStampTests {
         event.updatedAt = future
         inboxItem.updatedAt = future
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         var draft = try store.editorDraft(for: #require(store.task(for: task.id)))

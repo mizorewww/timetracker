@@ -24,7 +24,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         newer.startedAt = Date(timeIntervalSinceReferenceDate: 200)
         try context.save()
 
-        let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(container)).start(taskID: task.id)
+        let outcome = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: container)).start(taskID: task.id)
 
         #expect(outcome.segmentID == older.id)
         let freshRepository = freshTimeRepository(container)
@@ -57,7 +57,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         try context.save()
         try setTestAllowParallelTimers(false, context: context)
 
-        let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(container)).start(taskID: selectedTask.id)
+        let outcome = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: container)).start(taskID: selectedTask.id)
 
         #expect(outcome.segmentID == selected.id)
         #expect(
@@ -72,7 +72,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         let task = try SwiftDataTaskRepository(context: context, deviceID: "test")
             .createTask(title: "Restarted", parentID: nil)
         try context.save()
-        let coordinator = StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
+        let coordinator = StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container))
         let old = try coordinator.start(taskID: task.id)
         _ = try coordinator.stop(segmentID: old.segmentID)
         let restarted = try coordinator.start(taskID: task.id)
@@ -97,7 +97,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         }
         try context.save()
 
-        let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).stopAll()
+        let outcome = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container)).stopAll()
 
         #expect(outcome.events.count == 2)
         #expect(try freshTimeRepository(context.container).activeSegments().isEmpty)
@@ -112,11 +112,11 @@ struct StoreScopedTimerCommandCoordinatorTests {
         try context.save()
         let now = Date()
         let focus = try StoreScopedPomodoroCommandCoordinator(
-            session: .testHarness(context.container), nowProvider: { now - 3600 }
+            session: StoreMutationSession(container: context.container), nowProvider: { now - 3600 }
         ).start(taskID: task.id, focusSeconds: 1500, breakSeconds: 300, longBreakSeconds: nil, targetRounds: 2)
 
         let outcome = try StoreScopedTimerCommandCoordinator(
-            session: .testHarness(context.container), nowProvider: { now }
+            session: StoreMutationSession(container: context.container), nowProvider: { now }
         ).start(taskID: task.id)
 
         #expect(outcome.segmentID != nil && outcome.segmentID != focus.segmentID)
@@ -134,11 +134,11 @@ struct StoreScopedTimerCommandCoordinatorTests {
         try context.save()
         let now = Date()
         let focus = try StoreScopedPomodoroCommandCoordinator(
-            session: .testHarness(context.container), nowProvider: { now - 3600 }
+            session: StoreMutationSession(container: context.container), nowProvider: { now - 3600 }
         ).start(taskID: task.id, focusSeconds: 1500, breakSeconds: 300, longBreakSeconds: nil, targetRounds: 1)
 
         _ = try StoreScopedTimerCommandCoordinator(
-            session: .testHarness(context.container), nowProvider: { now }
+            session: StoreMutationSession(container: context.container), nowProvider: { now }
         ).stop(segmentID: focus.segmentID)
 
         let segments = try freshTimeRepository(context.container).allSegments()
@@ -167,7 +167,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         // Nor does it block what a running timer blocks.
         #expect(try context.taskIDsWithActiveWork().isEmpty)
 
-        let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
+        let outcome = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container))
             .start(taskID: task.id)
 
         #expect(outcome.segmentID != nil && outcome.segmentID != lost.id)
@@ -192,7 +192,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         session.markMutated(at: Date(), deviceID: "other")
         try context.save()
 
-        _ = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).stopAll()
+        _ = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container)).stopAll()
 
         let stored = try #require(freshTimeRepository(context.container).allSegments().first { $0.id == moved.id })
         #expect(stored.endedAt != nil && stored.taskID == other.id)
@@ -210,7 +210,7 @@ struct StoreScopedTimerCommandCoordinatorTests {
         context.insert(segment)
         try context.save()
 
-        let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
+        let outcome = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container))
             .start(taskID: task.id)
 
         #expect(outcome.segmentID == segment.id)

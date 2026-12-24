@@ -41,10 +41,7 @@ extension TimeTrackerStore {
     /// `StoreError.notConfigured` when the store has not been configured yet.
     func requireMutationSession() throws -> StoreMutationSession {
         guard let modelContext else { throw StoreError.notConfigured }
-        return StoreMutationSession(
-            container: modelContext.container,
-            writeAuthorization: writeAuthorization
-        )
+        return StoreMutationSession(container: modelContext.container)
     }
 
     /// Logs a failure that has no initiating view to present it: lifecycle,
@@ -149,7 +146,7 @@ extension TimeTrackerStore {
     func enqueueCommittedMutationSystemProjections(
         events: Set<StoreDomainEvent>
     ) {
-        guard writeAuthorization.usesApplicationState else { return }
+        guard AppRuntimeEnvironment.isUnitTestHost == false else { return }
         CommittedMutationSystemProjectionScheduler.shared.enqueue(events: events)
     }
 }

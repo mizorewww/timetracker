@@ -8,7 +8,7 @@ struct ForegroundRefreshTests {
     @Test
     func returningToTheForegroundShowsAnotherProcessesWrite() async throws {
         let container = try makeDiskContainer()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: ModelContext(container))
 
         let widgetContext = ModelContext(container)

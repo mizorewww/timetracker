@@ -110,7 +110,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         try context.save()
 
         _ = try StoreScopedInboxCommandCoordinator(
-            session: .testHarness(context.container)
+            session: StoreMutationSession(container: context.container)
         ).applySuggestion(
             baseline: InboxSuggestionApplyBaseline(item: inboxItem, suggestion: suggestion)
         )
@@ -250,8 +250,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
             inboxSuggestionService: LLMInboxSuggestionService { _, _ in
                 try await Task.sleep(for: .seconds(3600))
                 throw LLMClientError.timeout
-            },
-            writeAuthorization: .isolatedTestHarness
+            }
         )
         try store.configureIfNeeded(context: context)
         for title in ["One", "Two", "Three", "Four"] {
@@ -284,8 +283,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
             inboxSuggestionService: LLMInboxSuggestionService { _, _ in
                 requests.withLock { $0 += 1 }
                 throw LLMClientError.timeout
-            },
-            writeAuthorization: .isolatedTestHarness
+            }
         )
         try store.configureIfNeeded(context: context)
         try store.addInboxItem(title: "Before")
@@ -301,7 +299,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
     }
 
     private func coordinator(_ container: ModelContainer) -> StoreScopedInboxCommandCoordinator {
-        StoreScopedInboxCommandCoordinator(session: .testHarness(container))
+        StoreScopedInboxCommandCoordinator(session: StoreMutationSession(container: container))
     }
 
     private func openItems(_ container: ModelContainer) throws -> [InboxItem] {

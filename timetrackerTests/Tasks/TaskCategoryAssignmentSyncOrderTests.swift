@@ -38,7 +38,7 @@ struct TaskCategoryAssignmentSyncOrderTests {
 
         #expect(try repository.categoryID(forRootTaskID: root.id) == nil)
 
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         #expect(store.taskCategoryIDByRootTaskID[root.id] == nil)
         let storedRoot = try #require(store.taskByID[root.id])

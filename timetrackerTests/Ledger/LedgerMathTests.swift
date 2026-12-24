@@ -71,10 +71,10 @@ struct LedgerMathTests {
             .createTask(title: "Rapid restart", parentID: nil)
         try context.save()
 
-        let started = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).start(taskID: task.id)
+        let started = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container)).start(taskID: task.id)
         let firstID = try #require(started.segmentID)
-        _ = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).stop(segmentID: firstID)
-        let restarted = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).start(taskID: task.id)
+        _ = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container)).stop(segmentID: firstID)
+        let restarted = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container)).start(taskID: task.id)
 
         let readContext = ModelContext(context.container)
         let active = try SwiftDataTimeTrackingRepository(context: readContext).activeSegments()

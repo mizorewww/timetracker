@@ -12,7 +12,7 @@ struct WatchAndQuantityCommandTests {
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Walk", parentID: nil)
         try context.save()
-        let processor = WatchCommandProcessor(session: .testHarness(context.container))
+        let processor = WatchCommandProcessor(session: StoreMutationSession(container: context.container))
         let now = Date()
 
         let first = try processor.process(
@@ -34,7 +34,7 @@ struct WatchAndQuantityCommandTests {
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read", parentID: nil)
         try context.save()
-        let processor = WatchCommandProcessor(session: .testHarness(context.container))
+        let processor = WatchCommandProcessor(session: StoreMutationSession(container: context.container))
         let now = Date()
         let started = try processor.process(
             command(.startTask, taskID: task.id, issuedAt: now), now: now
@@ -66,7 +66,7 @@ struct WatchAndQuantityCommandTests {
         try context.save()
 
         let now = Date()
-        let outcome = try WatchCommandProcessor(session: .testHarness(context.container))
+        let outcome = try WatchCommandProcessor(session: StoreMutationSession(container: context.container))
             .process(command(.stopSegment, segmentID: UUID(), issuedAt: now), now: now)
 
         #expect(outcome.result.status == .missingSegment)
@@ -76,7 +76,7 @@ struct WatchAndQuantityCommandTests {
     @Test
     func staleOrUnknownWatchCommandsDoNotWrite() throws {
         let context = try makeTestContext()
-        let processor = WatchCommandProcessor(session: .testHarness(context.container))
+        let processor = WatchCommandProcessor(session: StoreMutationSession(container: context.container))
         let now = Date()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Old tap", parentID: nil)
@@ -102,7 +102,7 @@ struct WatchAndQuantityCommandTests {
     @Test
     func quantityEntriesAreRecordedEditedAndDeleted() throws {
         let context = try makeTestContext()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Water", parentID: nil)

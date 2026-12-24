@@ -65,7 +65,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
     ) throws -> UUID {
         // Authorization must reject a read-only store before any draft
         // validation work; the session re-checks it before taking the lock.
-        try session.writeAuthorization.requireUserWritesAllowed()
+        try AppCloudSync.requireUserWritesAllowed()
         let preparedProgress = try TaskProgressDraftPersistencePolicy
             .prepare(
                 quantityGoal: draft.quantityGoal,

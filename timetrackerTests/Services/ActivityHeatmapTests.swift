@@ -14,7 +14,7 @@ struct ActivityHeatmapTests {
         let now = try #require(calendar.date(from: DateComponents(year: 2024, month: 3, day: 13, hour: 12)))
         let yesterday = now.addingTimeInterval(-86400)
         let context = try makeTestContext()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let tasks = SwiftDataTaskRepository(context: context, deviceID: "seed")
         let timed = try tasks.createTask(title: "Timed", parentID: nil)

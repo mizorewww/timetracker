@@ -23,7 +23,7 @@ final class RootViewController: UIViewController {
 
     /// Called once the scene's store is configured.
     func showContent() {
-        let safety = context.store.writeAuthorization.writeSafety
+        let safety = AppCloudSync.persistenceWriteSafety
         showsShell = safety == .ready
         setContent(showsShell
             ? ShellController(context: context)

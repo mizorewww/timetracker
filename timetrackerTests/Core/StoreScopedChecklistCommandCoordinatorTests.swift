@@ -15,7 +15,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         let task = try makeTask(in: context, title: "Checklist owner")
         context.insert(ChecklistItem(taskID: task.id, title: "Item", isCompleted: false, sortOrder: 0, deviceID: "other"))
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         var draft = try store.editorDraft(for: #require(store.task(for: task.id)))
@@ -45,7 +45,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
             try context.save()
         }
 
-        let isStored = try StoreScopedChecklistCommandCoordinator(session: .testHarness(context.container))
+        let isStored = try StoreScopedChecklistCommandCoordinator(session: StoreMutationSession(container: context.container))
             .applyVisualSuggestion(
                 baseline: baseline,
                 result: LLMChecklistVisualSuggestionResult(iconName: "book", colorHex: "16A34A", modelID: "test-model")
@@ -64,7 +64,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         let task = try makeTask(in: context, title: "Visual owner")
         context.insert(ChecklistItem(taskID: task.id, title: "Item", isCompleted: false, sortOrder: 0, deviceID: "other"))
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         store.enableTestSuggestions()
 
@@ -94,8 +94,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
                 "content":"{\"iconName\":\"book\",\"colorHex\":\"16A34A\"}"}}]}
                 """#
                 return try JSONDecoder().decode(ChatResult.self, from: Data(body.utf8))
-            },
-            writeAuthorization: .isolatedTestHarness
+            }
         )
         store.configureRepositoriesIfNeeded(context: ModelContext(container))
         try store.refresh()

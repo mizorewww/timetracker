@@ -16,7 +16,7 @@ struct TodayTimelineSnapshotTests {
         now: Date
     ) throws -> (TimeTrackerStore, TaskNode, TimeSegment) {
         let context = try makeTestContext()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let task = try SwiftDataTaskRepository(
             context: context,
@@ -109,7 +109,7 @@ struct TodayTimelineSnapshotTests {
         context.insert(session)
         context.insert(segment)
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         var elsewhere = Calendar.current
         elsewhere.timeZone = try #require(TimeZone(
@@ -149,7 +149,7 @@ struct TodayTimelineSnapshotTests {
         record(from: noon - 1200, to: noon - 600, isDeleted: true)
         record(from: noon + 600, to: noon + 1200)
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         let metrics = store.todaySnapshot(now: noon).live.metrics

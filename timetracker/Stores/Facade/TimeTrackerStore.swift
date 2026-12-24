@@ -9,13 +9,11 @@ final class TimeTrackerStore {
     let llmCredentialStore: any LLMCredentialStoring
     let inboxSuggestionService: LLMInboxSuggestionService
     let checklistVisualSuggestionService: LLMChecklistVisualSuggestionService
-    let writeAuthorization: StoreWriteAuthorization
 
     init(
         llmCredentialStore: (any LLMCredentialStoring)? = nil,
         inboxSuggestionService: LLMInboxSuggestionService? = nil,
-        checklistVisualSuggestionService: LLMChecklistVisualSuggestionService? = nil,
-        writeAuthorization: StoreWriteAuthorization = .applicationState
+        checklistVisualSuggestionService: LLMChecklistVisualSuggestionService? = nil
     ) {
         self.llmCredentialStore =
             llmCredentialStore ?? Self.defaultLLMCredentialStore()
@@ -23,7 +21,6 @@ final class TimeTrackerStore {
         self.checklistVisualSuggestionService =
             checklistVisualSuggestionService ??
             LLMChecklistVisualSuggestionService()
-        self.writeAuthorization = writeAuthorization
     }
 
     private static func defaultLLMCredentialStore()

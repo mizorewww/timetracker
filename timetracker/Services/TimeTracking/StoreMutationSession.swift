@@ -12,7 +12,6 @@ nonisolated struct StoreMutationSession: Sendable {
     private static let lock = NSRecursiveLock()
 
     let container: ModelContainer
-    var writeAuthorization: StoreWriteAuthorization = .applicationState
 
     /// Authorizes the write and runs the operation in a fresh context committed
     /// with one atomic save.
@@ -21,7 +20,7 @@ nonisolated struct StoreMutationSession: Sendable {
         author: TimeTrackerHistoryAuthor = .localMutation,
         _ operation: (ModelContext) throws -> Result
     ) throws -> Result {
-        try writeAuthorization.requireUserWritesAllowed()
+        try AppCloudSync.requireUserWritesAllowed()
         return try withLockedFreshContext { context in
             try context.performAtomicMutation(author: author) {
                 try operation(context)

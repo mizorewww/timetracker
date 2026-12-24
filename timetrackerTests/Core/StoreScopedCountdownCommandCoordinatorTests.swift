@@ -11,10 +11,10 @@ struct StoreScopedCountdownCommandCoordinatorTests {
     @Test
     func anEventIsAddedEditedAndDeleted() throws {
         let context = try makeTestContext()
-        try StoreScopedCountdownCommandCoordinator(session: .testHarness(context.container)).add()
+        try StoreScopedCountdownCommandCoordinator(session: StoreMutationSession(container: context.container)).add()
         let added = try #require(try allEvents(in: context.container).only)
         let newDate = Date(timeIntervalSinceReferenceDate: 900_000)
-        let editor = StoreScopedCountdownCommandCoordinator(session: .testHarness(context.container))
+        let editor = StoreScopedCountdownCommandCoordinator(session: StoreMutationSession(container: context.container))
 
         try editor.update(eventID: added.id, title: "  Launch day  ", date: newDate)
         #expect(throws: (any Error).self) {
@@ -33,7 +33,7 @@ struct StoreScopedCountdownCommandCoordinatorTests {
     @Test
     func anEditReachesThePagesThatShowTheEvent() throws {
         let context = try makeTestContext()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         try store.addCountdownEvent()
         let isTold = Mutex(false)
@@ -52,7 +52,7 @@ struct StoreScopedCountdownCommandCoordinatorTests {
     @Test
     func mutationAgainstATombstonedEventFailsAsUnavailable() throws {
         let context = try makeTestContext()
-        let coordinator = StoreScopedCountdownCommandCoordinator(session: .testHarness(context.container))
+        let coordinator = StoreScopedCountdownCommandCoordinator(session: StoreMutationSession(container: context.container))
         try coordinator.add()
         let added = try #require(try allEvents(in: context.container).only)
         let eventID = added.id

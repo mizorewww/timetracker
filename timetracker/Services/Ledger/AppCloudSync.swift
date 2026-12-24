@@ -22,7 +22,6 @@ enum AppCloudSync {
     nonisolated static let modeLocalFallback = "Local fallback"
     nonisolated static let modeInMemoryFallback =
         "In-memory fallback"
-    nonisolated static let modeUITest = "UI Test"
     nonisolated static let modeDemoData = "Demo data"
 
     /// Named apart from the pre-UIKit "TimeTracker" store, which stays on disk
@@ -67,11 +66,9 @@ enum AppCloudSync {
     }
 
     /// Whether to check the iCloud account automatically: every launch except
-    /// unit-test, UI-test and demo ones, whose stores never sync.
+    /// test and demo ones, whose stores never sync.
     static var checksCloudAccountAutomatically: Bool {
-        AppRuntimeEnvironment.isUnitTestHost == false &&
-            persistenceMode != modeUITest &&
-            persistenceMode != modeDemoData
+        AppRuntimeEnvironment.isTestHost == false && persistenceMode != modeDemoData
     }
 
     static func setEnabled(_ isEnabled: Bool) {

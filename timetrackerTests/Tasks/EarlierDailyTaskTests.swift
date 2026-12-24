@@ -36,7 +36,7 @@ struct EarlierDailyTaskTests {
         let template = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read", parentID: nil).id
         try context.save()
-        let session = StoreMutationSession.testHarness(context.container)
+        let session = StoreMutationSession(container: context.container)
         try session.withFreshMutationContext {
             _ = try TaskRecurrenceService(context: $0, deviceID: "seed", now: dayBefore).save(
                 TaskDailyRecurrenceDraft(
@@ -65,7 +65,7 @@ struct EarlierDailyTaskTests {
             )
         }
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         return Fixture(
             store: store, context: context, template: template, yesterday: yesterday, today: today, now: now
@@ -117,7 +117,7 @@ struct EarlierDailyTaskTests {
     func aStartFromOutsideTheAppCreatesAndStartsTodaysTask() async throws {
         let fixture = try makeFixture()
         let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: fixture.now))
-        let session = StoreMutationSession.testHarness(fixture.context.container)
+        let session = StoreMutationSession(container: fixture.context.container)
         let offered = try await CommittedMutationSystemSurfaceMaterializer(modelContainer: fixture.context.container)
             .materialize(now: tomorrow)
         #expect(offered.watchSnapshot.recentTasks.map(\.taskID) == [fixture.today])
@@ -160,7 +160,7 @@ struct EarlierDailyTaskTests {
     func anInboxSuggestionFromAnEarlierDayGoesToTheLatest() throws {
         let fixture = try makeFixture()
         let inbox = StoreScopedInboxCommandCoordinator(
-            session: .testHarness(fixture.context.container)
+            session: StoreMutationSession(container: fixture.context.container)
         )
         #expect(try inbox.add(title: "Return the book"))
         let context = ModelContext(fixture.context.container)

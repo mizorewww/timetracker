@@ -40,7 +40,7 @@ struct AITaskPlanReviewTests {
 
     @Test
     func closingTheSheetCancelsTheRequest() async {
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         let (started, start) = AsyncStream.makeStream(of: Void.self)
         let model = AITaskPlanGenerationModel(
             captureBaseline: { Self.workspace([]) },

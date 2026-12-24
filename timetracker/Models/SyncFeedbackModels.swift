@@ -25,8 +25,6 @@ struct SyncStatus {
             AppStrings.localized("sync.storage.localFallback")
         case AppCloudSync.modeInMemoryFallback:
             AppStrings.localized("sync.storage.temporary")
-        case AppCloudSync.modeUITest:
-            AppStrings.localized("sync.storage.uiTest")
         default:
             mode
         }

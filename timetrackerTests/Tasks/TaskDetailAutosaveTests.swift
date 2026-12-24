@@ -72,7 +72,7 @@ struct TaskDetailAutosaveTests {
                 writer.insert(.init(title: title, sortOrder: Double(index)), taskID: task.id)
             }
             try modelContext.save()
-            let store = makeTestStore()
+            let store = TimeTrackerStore()
             try store.configureIfNeeded(context: modelContext)
             context = SceneContext(testing: store)
             page = try TaskDetailViewController(
@@ -295,7 +295,7 @@ struct TaskDetailAutosaveTests {
             let task = try SwiftDataTaskRepository(context: context, deviceID: "test")
                 .createTask(title: "Original", parentID: nil)
             taskID = task.id
-            store = makeTestStore()
+            store = TimeTrackerStore()
             try store.configureIfNeeded(context: context)
             session = try TaskEditorSession(
                 store: store,

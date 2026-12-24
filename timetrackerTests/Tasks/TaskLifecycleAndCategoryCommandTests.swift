@@ -13,8 +13,8 @@ struct TaskLifecycleAndCategoryCommandTests {
         let parent = try repository.createTask(title: "Project", parentID: nil)
         let child = try repository.createTask(title: "Subtask", parentID: parent.id)
         try context.save()
-        let timer = StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
-        let lifecycle = StoreScopedTaskLifecycleCommandCoordinator(session: .testHarness(context.container))
+        let timer = StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container))
+        let lifecycle = StoreScopedTaskLifecycleCommandCoordinator(session: StoreMutationSession(container: context.container))
         let started = try timer.start(taskID: child.id)
 
         #expect(throws: TaskLifecycleMutationError.activeWorkMustStop) {
@@ -35,7 +35,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let created = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Side project", parentID: nil)
         try context.save()
-        let lifecycle = StoreScopedTaskLifecycleCommandCoordinator(session: .testHarness(context.container))
+        let lifecycle = StoreScopedTaskLifecycleCommandCoordinator(session: StoreMutationSession(container: context.container))
 
         _ = try lifecycle.archive(taskID: created.id)
         #expect(try lifecycle.archive(taskID: created.id) == false)
@@ -44,7 +44,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let restored = try task(created.id, in: context.container)
         #expect(restored.archivedAt == nil)
         #expect(restored.deletedAt == nil)
-        let started = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container))
+        let started = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container))
             .start(taskID: created.id)
         #expect(started.segmentID != nil)
     }
@@ -57,10 +57,10 @@ struct TaskLifecycleAndCategoryCommandTests {
         let first = try repository.createTask(title: "First", parentID: nil)
         let second = try repository.createTask(title: "Second", parentID: first.id)
         try context.save()
-        _ = try StoreScopedTimerCommandCoordinator(session: .testHarness(context.container)).start(taskID: second.id)
+        _ = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container)).start(taskID: second.id)
         first.parentID = second.id
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         #expect(store.hasActiveTimer(inTaskSubtree: first.id))
@@ -75,7 +75,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let below = TaskNode(title: "Below first", parentID: first.id, deviceID: "test", sortOrder: 1)
         for task in [second, below, first] { context.insert(task) }
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         let order = [first.id, below.id, second.id]
@@ -107,7 +107,7 @@ struct TaskLifecycleAndCategoryCommandTests {
             context.insert(segment)
         }
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         #expect(store.forecastDisplayItems().isEmpty == false)
@@ -131,7 +131,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let single = TaskNode(title: "Single", parentID: nil, deviceID: "test")
         for task in [parent, child, single] { context.insert(task) }
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         try store.startTask(parent)
         try store.startTask(single)
@@ -154,7 +154,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         context.insert(goal)
         context.insert(entry)
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         #expect(store.taskQuantityProgressReadState(for: task.id) == .none)
 
@@ -186,7 +186,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         context.insert(task)
         context.insert(goal)
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let session = try TaskEditorSession(
             store: store, initialDraft: store.editorDraft(for: #require(store.task(for: task.id)))
@@ -214,7 +214,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let below = TaskNode(title: "Below", parentID: sibling.id, deviceID: "other")
         for task in [edited, sibling, below] { context.insert(task) }
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         var draft = try store.editorDraft(for: #require(store.task(for: edited.id)))
@@ -238,7 +238,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let categoryID = UUID()
         context.insert(TaskCategoryAssignment(taskID: created.id, categoryID: categoryID, deviceID: "other"))
         try context.save()
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         var draft = try store.editorDraft(for: #require(store.task(for: created.id)))
@@ -258,7 +258,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let context = try makeTestContext()
         let created = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Draft title", parentID: nil)
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
         var archivedWhenSaved: Bool?
@@ -281,7 +281,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let parent = try repository.createTask(title: "Parent", parentID: nil)
         let edited = try repository.createTask(title: "Edited", parentID: parent.id)
         let other = try repository.createTask(title: "Other", parentID: nil)
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let router = AppPresentationRouter(feedbackRouter: AppSceneFeedbackRouter())
         let detail = UUID()
@@ -306,7 +306,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let context = try makeTestContext()
         let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
         let root = try repository.createTask(title: "Work", parentID: nil)
-        let categories = StoreScopedTaskCategoryCommandCoordinator(session: .testHarness(context.container))
+        let categories = StoreScopedTaskCategoryCommandCoordinator(session: StoreMutationSession(container: context.container))
         var draft = TaskCategoryEditorDraft()
         draft.title = "Career"
         _ = try categories.save(draft: draft)
@@ -325,7 +325,7 @@ struct TaskLifecycleAndCategoryCommandTests {
     @Test
     func reorderingWithAStaleCategorySetIsRejected() throws {
         let context = try makeTestContext()
-        let categories = StoreScopedTaskCategoryCommandCoordinator(session: .testHarness(context.container))
+        let categories = StoreScopedTaskCategoryCommandCoordinator(session: StoreMutationSession(container: context.container))
         var draft = TaskCategoryEditorDraft()
         draft.title = "A"
         _ = try categories.save(draft: draft)
@@ -354,7 +354,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
         let edited = try repository.createTask(title: "Draft", parentID: nil)
         let other = try repository.createTask(title: "Other", parentID: nil)
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         store.selectedTaskID = other.id
         store.desktopDestination = .today
@@ -384,7 +384,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         context.insert(orphan)
         try context.save()
 
-        let store = makeTestStore()
+        let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
         let rootIDs = Set(store.rootTasks().map(\.id))

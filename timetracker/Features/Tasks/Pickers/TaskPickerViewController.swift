@@ -166,13 +166,15 @@ final class TaskPickerViewController: SearchableListViewController {
         } else {
             content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
         }
+        // A timer is chosen below a list of those that run.
+        if mode != .timer { content.isRunning = tree.map(store.showsRunningMark) ?? isRunning }
         content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
         content.isChosen = isSelected
         content.isEnabled = isEnabled
         content.accessibilityValue = ListFormatter.localizedString(byJoining: [
             content.identity.fullPath,
             content.note?.text,
-            mode != .timer && isRunning ? AppStrings.running : nil,
+            content.isRunning ? AppStrings.running : nil,
             mode.allowsMultipleSelection
                 ? AppStrings.localized(isSelected ? "taskPicker.selection.selected" : "taskPicker.selection.notSelected")
                 : nil,
@@ -187,7 +189,6 @@ final class TaskPickerViewController: SearchableListViewController {
 
         let select: () -> Void
         if let selection = mode.selectionContext {
-            content.isRunning = isRunning
             content.accessibilityHint = isLimitReached
                 ? mode.limitReachedHint
                 : (isEnabled ? selection.selectionHint : unavailableReason)

@@ -70,7 +70,7 @@ enum AnalyticsCategory: String, CaseIterable, Hashable, Identifiable {
             snapshot.rhythm.peakHour.map { hour in
                 (
                     AppStrings.localized("analytics.rhythm.peakHour"),
-                    AnalyticsHourLabelFormatter.string(for: hour, calendar: .current, locale: .current)
+                    String(format: "%02d:00", hour)
                 )
             }
         case .tasks:

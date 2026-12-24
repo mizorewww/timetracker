@@ -1,6 +1,7 @@
 import CoreGraphics
 
 enum DailyTimeSeriesChartMode {
+    case grossBars
     case grossAndWallBars
     case wallBarsAndGrossLine
 }

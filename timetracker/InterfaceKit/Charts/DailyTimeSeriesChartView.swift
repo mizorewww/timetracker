@@ -39,6 +39,7 @@ final class DailyTimeSeriesChartView: UIStackView {
         let gross = ChartLegendItemView(color: Theme.grossTime, title: AppStrings.grossTime)
         let wall = ChartLegendItemView(color: Theme.wallTime, title: AppStrings.wallTime)
         legend.items = switch mode {
+        case .grossBars: []
         case .grossAndWallBars: [gross, wall]
         case .wallBarsAndGrossLine: [wall, gross]
         }
@@ -145,7 +146,7 @@ private final class DailyTimeSeriesPlotView: UIView {
         let narrow = min(geometry.dayWidth * 0.38, 30)
         let dot = min(8, geometry.dayWidth * 0.6)
         let indices = Array(points.indices)
-        let keys = indices.map { MarkKey(series: .wall, index: $0) }
+        let keys = (mode == .grossBars ? [] : indices.map { MarkKey(series: .wall, index: $0) })
             + indices.map { MarkKey(series: .gross, index: $0) }
         marks.update(keys) { key, mark in
             let midX = geometry.midX(key.index)
@@ -247,6 +248,7 @@ private final class DailyTimeSeriesPlotView: UIView {
             let gross = "\(AppStrings.grossTime), \(DurationFormatter.spoken(point.grossSeconds))"
             let wall = "\(AppStrings.wallTime), \(DurationFormatter.spoken(point.wallSeconds))"
             let value = switch mode {
+            case .grossBars: gross
             case .grossAndWallBars: "\(gross), \(wall)"
             case .wallBarsAndGrossLine: "\(wall), \(gross)"
             }

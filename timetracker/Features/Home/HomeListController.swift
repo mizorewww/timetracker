@@ -195,8 +195,10 @@ final class HomeListController: ListViewController {
 
     private func week() -> ListSection {
         let week = store.weeklyGrossTimeSnapshot(now: clock.now)
+        let showsWall = store.preferences.showGrossAndWallTogether
         func totals(_ key: String, _ format: (Int) -> String) -> String {
-            String.localizedStringWithFormat(
+            guard showsWall else { return format(week.totalGrossSeconds) }
+            return String.localizedStringWithFormat(
                 AppStrings.localized(key), format(week.totalGrossSeconds), format(week.totalWallSeconds)
             )
         }
@@ -206,7 +208,7 @@ final class HomeListController: ListViewController {
                 ViewConfiguration<DailyTimeSeriesChartView>(make: { DailyTimeSeriesChartView() }) { chart in
                     chart.configure(
                         points: week.daily,
-                        mode: .grossAndWallBars,
+                        mode: showsWall ? .grossAndWallBars : .grossBars,
                         height: 180,
                         accessibilityTitle: title,
                         accessibilitySummary: totals("home.weeklyGross.accessibilitySummaryFormat") {
@@ -228,7 +230,7 @@ final class HomeListController: ListViewController {
                 title: title,
                 subtitle: week.hasTrackedTime ? totals("home.weeklyGross.totalFormat") { DurationFormatter.chart($0) } : nil,
                 identifier: "home.weeklyGross.header",
-                info: .weeklyGross,
+                info: showsWall ? .weeklyGross : nil,
                 presenter: self
             ),
             rows: [row]

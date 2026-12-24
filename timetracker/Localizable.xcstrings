@@ -9437,19 +9437,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start a task and its Gross and Wall Time will appear here by day."
+            "value": "Start a task and its time will appear here by day."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始一个任务后，这里会按天显示累计时间和实际时间。"
+            "value": "开始一个任务后，这里会按天显示时间。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始一個任務後，這裡會按天顯示累計時間和實際時間。"
+            "value": "開始一個任務後，這裡會按天顯示時間。"
           }
         }
       }

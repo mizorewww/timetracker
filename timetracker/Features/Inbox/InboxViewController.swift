@@ -169,7 +169,6 @@ final class InboxViewController: ListViewController {
                 self?.cell(forRow: id)?.firstDescendant(InboxItemView.self)?.row.beginEditing()
             }
         )
-        row.menu = menu
         if let destination, destination.isAvailable {
             row.leadingSwipe = [RowAction(
                 title: destination.applyTitle, symbol: "checkmark", tint: .tintColor, handler: apply
@@ -178,14 +177,18 @@ final class InboxViewController: ListViewController {
         row.trailingSwipe = [RowAction(
             title: AppStrings.delete, symbol: "trash", isDestructive: true, allowsFullSwipe: false
         ) { [weak self] in self?.confirmDelete(item) }]
+        // A pointer cannot swipe, so the menu offers these as well.
+        row.menu = row.leadingSwipe + menu
         if suggestion != nil {
-            row.trailingSwipe.append(RowAction(
+            let discard = RowAction(
                 title: AppStrings.localized("inbox.suggestion.discard"),
                 swipeTitle: AppStrings.localized("common.dismiss"),
                 symbol: "xmark",
                 tint: .systemGray,
                 handler: dismiss
-            ))
+            )
+            row.trailingSwipe.append(discard)
+            row.menu.insert(discard, at: row.leadingSwipe.count)
         }
         return row
     }

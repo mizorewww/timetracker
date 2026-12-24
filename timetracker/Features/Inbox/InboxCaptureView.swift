@@ -22,11 +22,10 @@ final class InboxCaptureView: UIStackView {
 
     init() {
         super.init(frame: .zero)
-        spacing = 10
+        spacing = 12
         alignment = .center
-        let plus = UIImageView(image: UIImage(systemName: "plus.circle.fill"))
-        plus.preferredSymbolConfiguration = .init(pointSize: 22)
-        plus.setContentHuggingPriority(.required, for: .horizontal)
+        let plus = IconView()
+        plus.configure(symbol: "plus.circle.fill", tint: .tintColor)
 
         field.placeholder = AppStrings.localized("inbox.addPlaceholder")
         field.accessibilityLabel = field.placeholder

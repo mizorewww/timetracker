@@ -9,8 +9,7 @@ final class IconView: UIImageView {
         self.textStyle = textStyle
         super.init(frame: .zero)
         contentMode = .center
-        preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: textStyle)
-            .applying(UIImage.SymbolConfiguration(weight: .medium))
+        preferredSymbolConfiguration = Self.symbolConfiguration(textStyle)
         maximumContentSizeCategory = .accessibilityMedium
         for axis in [NSLayoutConstraint.Axis.horizontal, .vertical] {
             setContentHuggingPriority(.required, for: axis)
@@ -28,9 +27,16 @@ final class IconView: UIImageView {
 
     /// The same for every symbol, so that the titles beside them line up.
     override var intrinsicContentSize: CGSize {
-        let font = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traitCollection)
-        let side = (font.pointSize * 1.6).rounded(.up)
+        let side = Self.side(textStyle, compatibleWith: traitCollection)
         return CGSize(width: side, height: side)
+    }
+
+    fileprivate static func side(_ textStyle: UIFont.TextStyle, compatibleWith traits: UITraitCollection?) -> CGFloat {
+        (UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits).pointSize * 1.6).rounded(.up)
+    }
+
+    fileprivate static func symbolConfiguration(_ textStyle: UIFont.TextStyle) -> UIImage.SymbolConfiguration {
+        .init(textStyle: textStyle).applying(UIImage.SymbolConfiguration(weight: .medium))
     }
 
     func configure(symbol: String, tint: UIColor, animated: Bool = false) {
@@ -52,5 +58,16 @@ final class IconView: UIImageView {
     func bounce() {
         guard UIAccessibility.isReduceMotionEnabled == false else { return }
         addSymbolEffect(.bounce)
+    }
+}
+
+extension UIListContentConfiguration {
+    /// Shows a symbol where rows with an `IconView` have theirs.
+    mutating func showIcon(_ symbol: String?, tint: UIColor? = nil, for state: UICellConfigurationState) {
+        image = symbol.flatMap { UIImage(systemName: $0) }
+        imageProperties.tintColor = tint
+        imageProperties.preferredSymbolConfiguration = IconView.symbolConfiguration(.title3)
+        imageProperties.reservedLayoutSize.width = IconView.side(.title3, compatibleWith: state.traitCollection)
+        imageToTextPadding = 12
     }
 }

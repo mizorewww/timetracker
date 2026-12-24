@@ -6,9 +6,8 @@ final class CompletionButton: PressableButton {
     init() {
         super.init(frame: .zero)
         configuration = .plain()
-        configuration?.contentInsets = .zero
-        // The circle lines up with the content of other rows.
-        contentHorizontalAlignment = .leading
+        // In the middle of the icons of other rows, whose titles start 12 points later.
+        configuration?.contentInsets = .init(top: 0, leading: 0, bottom: 0, trailing: 12)
         snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }
         accessibilityLabel = AppStrings.localized("editor.checklist.completionControl")
     }
@@ -27,7 +26,7 @@ final class CompletionButton: PressableButton {
         )
         configuration?.image = UIImage(
             systemName: isCompleted ? "checkmark.circle.fill" : "circle",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 22)
+            withConfiguration: UIImage.SymbolConfiguration(textStyle: .title3)
         )
         configuration?.symbolContentTransition = animated ? Motion.symbolReplacement : nil
         configuration?.baseForegroundColor = isCompleted

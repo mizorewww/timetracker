@@ -521,11 +521,11 @@ private final class RowCell: UICollectionViewListCell {
     var shownRowID: String?
     private var separatorLeading: NSLayoutConstraint?
 
-    /// System content starts the separator below its text; custom content does
-    /// the same here instead of starting it below the icon.
+    /// Every row starts its separator where its content starts. Left to the
+    /// system, it runs out of the card after an update.
     func alignSeparator() {
         separatorLeading?.isActive = false
-        separatorLeading = contentView is UIListContentView ? nil : separatorLayoutGuide.leadingAnchor
+        separatorLeading = separatorLayoutGuide.leadingAnchor
             .constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor)
         separatorLeading?.isActive = true
     }

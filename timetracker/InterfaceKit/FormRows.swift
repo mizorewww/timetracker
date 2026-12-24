@@ -21,7 +21,7 @@ extension ListRow {
                 var content = value == nil ? UIListContentConfiguration.subtitleCell() : .valueCell()
                 content.text = title
                 content.secondaryText = value ?? subtitle
-                content.image = symbol.flatMap { UIImage(systemName: $0) }
+                content.showIcon(symbol, for: state)
                 content.textProperties.color = titleColor
                 content.secondaryTextProperties.color = .secondaryLabel
                 return content.updated(for: state)
@@ -75,9 +75,8 @@ extension ListRow {
             configuration: { state in
                 var content = UIListContentConfiguration.cell()
                 content.text = title
-                content.image = symbol.flatMap { UIImage(systemName: $0) }
+                content.showIcon(symbol, tint: color, for: state)
                 content.textProperties.color = color
-                content.imageProperties.tintColor = color
                 return content.updated(for: state)
             },
             identifier: identifier,

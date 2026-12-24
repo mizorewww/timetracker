@@ -48,9 +48,7 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
             configuration: { state in
                 var content = UIListContentConfiguration.cell()
                 content.text = title
-                content.image = UIImage(systemName: symbol)
-                content.imageProperties.tintColor = color
-                content.imageProperties.reservedLayoutSize.width = 28
+                content.showIcon(symbol, tint: color, for: state)
                 return content.updated(for: state)
             },
             identifier: "inbox.categoryTask.categoryPicker.select.\(id.uuidString)",

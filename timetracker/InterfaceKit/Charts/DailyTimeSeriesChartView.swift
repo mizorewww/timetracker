@@ -40,8 +40,7 @@ final class DailyTimeSeriesChartView: UIStackView {
         let wall = ChartLegendItemView(color: Theme.wallTime, title: AppStrings.wallTime)
         legend.items = switch mode {
         case .grossBars: []
-        case .grossAndWallBars: [gross, wall]
-        case .wallBarsAndGrossLine: [wall, gross]
+        case .grossAndWallBars, .wallBarsAndGrossLine: [gross, wall]
         }
     }
 }
@@ -214,12 +213,6 @@ private final class DailyTimeSeriesPlotView: UIView {
             )
             guard x >= occupied + 4 else { continue }
             occupied = x + text.size.width
-            if mode == .wallBarsAndGrossLine {
-                context.strokeLineSegments(between: [
-                    CGPoint(x: geometry.midX(index), y: geometry.area.minY),
-                    CGPoint(x: geometry.midX(index), y: geometry.area.maxY),
-                ])
-            }
             text.string.draw(at: CGPoint(x: x, y: bounds.height - geometry.labelHeight))
         }
     }
@@ -249,8 +242,7 @@ private final class DailyTimeSeriesPlotView: UIView {
             let wall = "\(AppStrings.wallTime), \(DurationFormatter.spoken(point.wallSeconds))"
             let value = switch mode {
             case .grossBars: gross
-            case .grossAndWallBars: "\(gross), \(wall)"
-            case .wallBarsAndGrossLine: "\(wall), \(gross)"
+            case .grossAndWallBars, .wallBarsAndGrossLine: "\(gross), \(wall)"
             }
             return chartElement(
                 label: point.date.formatted(.dateTime.weekday(.wide).month(.wide).day()),

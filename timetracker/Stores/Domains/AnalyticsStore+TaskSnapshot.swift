@@ -14,14 +14,14 @@ nonisolated extension AnalyticsStore {
     ) -> TaskAnalyticsSnapshot {
         let items = boundedSegments(segments, in: interval, now: now)
         let itemsByTaskID = Dictionary(grouping: items, by: \.segment.taskID)
-        let overview = overview(items: items)
+        let totals = totals(of: items)
         let directSeconds = (itemsByTaskID[task.id] ?? []).reduce(0) { $0 + $1.durationSeconds }
         return TaskAnalyticsSnapshot(
-            overview: overview,
+            totals: totals,
             rhythm: rhythm(items: items, calendar: calendar),
             quality: quality(items: items),
             directSeconds: directSeconds,
-            descendantSeconds: overview.grossSeconds - directSeconds,
+            descendantSeconds: totals.grossSeconds - directSeconds,
             childBreakdown: taskChildBreakdown(
                 task: task, tasks: tasks, itemsByTaskID: itemsByTaskID, dayText: dayText
             )

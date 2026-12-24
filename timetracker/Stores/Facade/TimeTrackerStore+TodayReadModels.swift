@@ -10,7 +10,7 @@ struct TodaySnapshot {
 
 /// The clock-dependent half of Today: totals and the timeline.
 struct TodayLiveSnapshot {
-    let metrics: TodayMetricsSnapshot
+    let metrics: TrackedTimeTotals
     let timeline: AnalyticsTimelineSnapshot
     /// Timeline entries newest first, for the rows under the chart.
     let rows: [AnalyticsTimelineEntry]
@@ -116,7 +116,9 @@ extension TimeTrackerStore {
             )
         })
         let live = TodayLiveSnapshot(
-            metrics: todayMetrics(now: now, calendar: calendar),
+            metrics: analyticsDomainStore.totals(of: analyticsDomainStore.boundedSegments(
+                segments.map(analyticsRecord), in: dayInterval, now: now
+            )),
             timeline: timeline,
             rows: timeline.entries.reversed(),
             segmentByID: segments.latestByID(),
@@ -126,65 +128,6 @@ extension TimeTrackerStore {
         )
         todayReadModelCache.live = (key, live)
         return live
-    }
-
-    private func todayMetrics(
-        now: Date,
-        calendar: Calendar
-    ) -> TodayMetricsSnapshot {
-        guard let todayInterval = calendar.dateInterval(of: .day, for: now),
-              let previousDate = calendar.date(byAdding: .day, value: -1, to: now),
-              let previousInterval = calendar.dateInterval(of: .day, for: previousDate)
-        else {
-            return TodayMetricsSnapshot(
-                grossSeconds: 0,
-                wallSeconds: 0,
-                previousGrossSeconds: 0,
-                previousWallSeconds: 0
-            )
-        }
-
-        let combinedInterval = DateInterval(start: previousInterval.start, end: todayInterval.end)
-        let segments = visibleSegments(overlapping: combinedInterval, now: now)
-        var todayGrossSeconds = 0
-        var previousGrossSeconds = 0
-        var todayIntervals: [DateInterval] = []
-        var previousIntervals: [DateInterval] = []
-
-        for segment in segments {
-            if let interval = TrackedTimePolicy.interval(
-                startedAt: segment.startedAt,
-                endedAt: segment.endedAt,
-                now: now,
-                clippedTo: todayInterval
-            ) {
-                todayGrossSeconds += Int(interval.duration)
-                todayIntervals.append(interval)
-            }
-
-            if let interval = TrackedTimePolicy.interval(
-                startedAt: segment.startedAt,
-                endedAt: segment.endedAt,
-                now: now,
-                clippedTo: previousInterval
-            ) {
-                previousGrossSeconds += Int(interval.duration)
-                previousIntervals.append(interval)
-            }
-        }
-
-        func wallSeconds(for intervals: [DateInterval]) -> Int {
-            TimeAggregationService.mergeOverlappingIntervals(intervals).reduce(0) {
-                $0 + Int($1.duration)
-            }
-        }
-
-        return TodayMetricsSnapshot(
-            grossSeconds: todayGrossSeconds,
-            wallSeconds: wallSeconds(for: todayIntervals),
-            previousGrossSeconds: previousGrossSeconds,
-            previousWallSeconds: wallSeconds(for: previousIntervals)
-        )
     }
 
     func weeklyGrossTimeSnapshot(

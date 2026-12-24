@@ -163,7 +163,7 @@ final class HomeListController: ListViewController {
 
     // MARK: - Time
 
-    private func overview(_ metrics: TodayMetricsSnapshot) -> ListSection {
+    private func overview(_ metrics: TrackedTimeTotals) -> ListSection {
         let showsWall = store.preferences.showGrossAndWallTogether
         var rows = [ListRow.detail(id: "overview.gross", DetailRow(
             icon: .init(symbol: "square.stack.3d.up", tint: Theme.grossTime, style: .soft),

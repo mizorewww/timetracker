@@ -27,7 +27,7 @@ nonisolated extension AnalyticsStore {
     }
 
     func quality(items: [AnalyticsBoundedSegment]) -> AnalyticsQuality {
-        let overview = overview(items: items)
+        let totals = totals(of: items)
         // Whole records: a running one is not short yet, nor is one that the
         // period cuts.
         let durations = items.compactMap { item in
@@ -45,8 +45,8 @@ nonisolated extension AnalyticsStore {
         }
 
         return AnalyticsQuality(
-            overlapRatio: overview.grossSeconds > 0
-                ? Double(overview.overlapSeconds) / Double(overview.grossSeconds)
+            overlapRatio: totals.grossSeconds > 0
+                ? Double(totals.overlapSeconds) / Double(totals.grossSeconds)
                 : 0,
             switchCount: switchCount,
             shortSegmentCount: shortCount,

@@ -1,25 +1,12 @@
 import Foundation
 
 nonisolated extension AnalyticsStore {
-    func overview(
-        items: [AnalyticsBoundedSegment],
-        completedFocusRoundCount: Int? = nil
-    ) -> AnalyticsOverview {
-        let gross = items.reduce(0) { $0 + $1.durationSeconds }
-        let intervals = items.map(\.interval)
-        let wall = TimeAggregationService.mergeOverlappingIntervals(intervals).reduce(0) {
-            $0 + Int($1.end.timeIntervalSince($1.start))
-        }
-        let focusItems = items.filter { $0.segment.source == .pomodoro }
-
-        return AnalyticsOverview(
-            grossSeconds: gross,
-            wallSeconds: wall,
-            overlapSeconds: max(0, gross - wall),
-            pomodoroCount: completedFocusRoundCount ?? focusItems.filter { item in
-                guard let endedAt = item.segment.endedAt else { return false }
-                return endedAt > item.interval.start && endedAt <= item.interval.end
-            }.count
+    func totals(of items: [AnalyticsBoundedSegment]) -> TrackedTimeTotals {
+        TrackedTimeTotals(
+            grossSeconds: items.reduce(0) { $0 + $1.durationSeconds },
+            wallSeconds: TimeAggregationService.mergeOverlappingIntervals(items.map(\.interval)).reduce(0) {
+                $0 + Int($1.duration)
+            }
         )
     }
 
@@ -86,11 +73,11 @@ nonisolated extension AnalyticsStore {
         days(in: interval, calendar: calendar)
             .filter { $0.start < max(cutoff, interval.start) }
             .map { day in
-                let overview = overview(items: boundedSegments(segments, in: day, now: cutoff))
+                let totals = totals(of: boundedSegments(segments, in: day, now: cutoff))
                 return DailyAnalyticsPoint(
                     date: day.start,
-                    grossSeconds: overview.grossSeconds,
-                    wallSeconds: overview.wallSeconds,
+                    grossSeconds: totals.grossSeconds,
+                    wallSeconds: totals.wallSeconds,
                     label: dayLabel(for: day.start, range: range, calendar: calendar)
                 )
             }

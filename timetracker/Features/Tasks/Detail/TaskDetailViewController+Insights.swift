@@ -158,11 +158,11 @@ extension TaskDetailViewController {
         ListSection(id: "summary", header: AppStrings.localized("analytics.summary.title"), rows: [
             rangeRow,
             timeRow(
-                "summary.gross", AppStrings.grossTime, snapshot.overview.grossSeconds,
+                "summary.gross", AppStrings.grossTime, snapshot.totals.grossSeconds,
                 symbol: "square.stack.3d.up", tint: Theme.grossTime
             ),
             timeRow(
-                "summary.wall", AppStrings.wallTime, snapshot.overview.wallSeconds,
+                "summary.wall", AppStrings.wallTime, snapshot.totals.wallSeconds,
                 symbol: "timeline.selection", tint: Theme.wallTime
             ),
             timeRow(
@@ -193,7 +193,7 @@ extension TaskDetailViewController {
 
     private func analysisSection(_ snapshot: TaskAnalyticsSnapshot) -> ListSection {
         var rows: [ListRow] = []
-        let total = snapshot.overview.grossSeconds
+        let total = snapshot.totals.grossSeconds
         if total == 0 {
             var empty = ListRow.empty(id: "analysis.empty", key: "task.detail.emptyRange", symbol: "chart.bar")
             empty.identifier = "task.detail.analysis.empty"

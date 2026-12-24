@@ -15,8 +15,8 @@ nonisolated extension AnalyticsStore {
             calendar: calendar
         )
 
-        let current = overview(items: boundedSegments(segments, in: window.current, now: window.current.end))
-        let previous = overview(items: boundedSegments(segments, in: window.previous, now: window.previous.end))
+        let current = totals(of: boundedSegments(segments, in: window.current, now: window.current.end))
+        let previous = totals(of: boundedSegments(segments, in: window.previous, now: window.previous.end))
         return AnalyticsComparison(
             window: window,
             currentGrossSeconds: current.grossSeconds,

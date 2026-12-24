@@ -156,8 +156,6 @@ struct TodayTimelineSnapshotTests {
 
         #expect(metrics.grossSeconds == 1800 + 1800 + 2700)
         #expect(metrics.wallSeconds == 1800 + 3600)
-        #expect(metrics.previousGrossSeconds == 3600 + 5400)
-        #expect(metrics.previousWallSeconds == 7200)
     }
 
     @Test

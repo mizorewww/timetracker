@@ -46,13 +46,6 @@ struct TodayHomeContent {
     }
 }
 
-nonisolated struct TodayMetricsSnapshot: Equatable, Sendable {
-    let grossSeconds: Int
-    let wallSeconds: Int
-    let previousGrossSeconds: Int
-    let previousWallSeconds: Int
-}
-
 struct WeeklyGrossTimeSnapshot {
     let interval: DateInterval
     let daily: [DailyAnalyticsPoint]

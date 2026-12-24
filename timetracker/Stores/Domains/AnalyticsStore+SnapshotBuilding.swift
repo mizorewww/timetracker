@@ -17,7 +17,13 @@ nonisolated extension AnalyticsStore {
                 evaluatedAt: input.evaluatedAt,
                 cancelledPomodoroSessionIDs: input.cancelledPomodoroSessionIDs
             )
-            let overview = overview(items: items, completedFocusRoundCount: focusRoundSegmentIDs.count)
+            let totals = totals(of: items)
+            let overview = AnalyticsOverview(
+                grossSeconds: totals.grossSeconds,
+                wallSeconds: totals.wallSeconds,
+                overlapSeconds: totals.overlapSeconds,
+                pomodoroCount: focusRoundSegmentIDs.count
+            )
             let taskBreakdown = taskBreakdown(items: items, input: input)
             let comparison = comparison(
                 segments: input.segments,

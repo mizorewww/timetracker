@@ -1,5 +1,15 @@
 import Foundation
 
+nonisolated struct TrackedTimeTotals: Sendable {
+    let grossSeconds: Int
+    /// Counts time with several timers once.
+    let wallSeconds: Int
+
+    var overlapSeconds: Int {
+        max(0, grossSeconds - wallSeconds)
+    }
+}
+
 nonisolated struct AnalyticsOverview: Sendable {
     let grossSeconds: Int
     let wallSeconds: Int

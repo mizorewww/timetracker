@@ -31,7 +31,7 @@ nonisolated struct AnalyticsGroupBreakdownPoint: Identifiable, Sendable {
 }
 
 nonisolated struct TaskAnalyticsSnapshot {
-    let overview: AnalyticsOverview
+    let totals: TrackedTimeTotals
     let rhythm: AnalyticsRhythm
     let quality: AnalyticsQuality
     let directSeconds: Int

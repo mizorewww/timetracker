@@ -651,19 +651,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It will sync when your iPhone is available."
+            "value": "Your iPhone is out of reach. This is sent only if it connects within a few seconds."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 可连接后会自动同步。"
+            "value": "iPhone 暂时无法连接。只有在几秒内恢复连接时才会发送。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 可連接後會自動同步。"
+            "value": "iPhone 暫時無法連接。只有在幾秒內恢復連接時才會傳送。"
           }
         }
       }

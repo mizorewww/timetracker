@@ -80,8 +80,10 @@ final class SegmentEditorViewController: LedgerEditorViewController {
                     title: AppStrings.localized(isFocus ? "segment.keepFocusing" : "segment.keepRunning"),
                     symbol: "play.circle"
                 ) { [weak self] in
-                    self?.draft.isActive = true
-                    self?.reload()
+                    guard let self else { return }
+                    draft.isActive = true
+                    draft.endedAt = initialDraft.endedAt
+                    reload()
                 })
             }
         }

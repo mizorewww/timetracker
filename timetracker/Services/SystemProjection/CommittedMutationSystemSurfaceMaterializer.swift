@@ -58,13 +58,9 @@ actor CommittedMutationSystemSurfaceMaterializer {
         calendar: Calendar = .current
     ) throws -> CommittedMutationSystemProjectionMaterialization {
         let catalog = try TrackableTaskCatalog(context: modelContext)
-        let segments = try activitySegments(now: now, calendar: calendar)
-        let sessionIDs = Array(Set(segments.map(\.sessionID)))
-        let sessions = try modelContext
-            .fetch(FetchDescriptor<TimeSession>(
-                predicate: #Predicate { sessionIDs.contains($0.id) }
-            ))
-            .visibleDeduplicatedByID()
+        let ledger = SwiftDataTimeTrackingRepository(context: modelContext)
+        let segments = try activitySegments(in: ledger, now: now, calendar: calendar)
+        let sessions = try ledger.sessions(ids: Set(segments.map(\.sessionID)))
         let preferences = try modelContext
             .fetch(FetchDescriptor<SyncedPreference>())
             .deduplicatedByID()
@@ -98,7 +94,10 @@ actor CommittedMutationSystemSurfaceMaterializer {
             excluding: Set(pinnedTasks.map(\.id)),
             limit: SystemSurfaceLimits.maximumQuickStartTasks - pinnedTasks.count
         )
-        let phases = try openPomodoroPhases()
+        // Also those whose time is up.
+        let phases: [OpenPhase] = try SwiftDataPomodoroRepository(context: modelContext, timeRepository: ledger)
+            .activeRuns()
+            .compactMap { run in run.phaseDeadline.map { (run, $0) } }
         let focusEndBySessionID = Dictionary(
             phases.compactMap { phase in phase.run.sessionID.map { ($0, phase.end) } },
             uniquingKeysWith: min
@@ -133,18 +132,6 @@ actor CommittedMutationSystemSurfaceMaterializer {
 
     private typealias OpenPhase = (run: PomodoroRun, end: Date)
 
-    /// The focuses and breaks that were not ended, also those whose time is up.
-    private func openPomodoroPhases() throws -> [OpenPhase] {
-        let candidateIDs = try modelContext
-            .fetch(FetchDescriptor<PomodoroRun>(predicate: #Predicate { $0.endedAt == nil }))
-            .map(\.id)
-        // Re-read by ID, as below.
-        return try modelContext
-            .fetch(FetchDescriptor<PomodoroRun>(predicate: #Predicate { candidateIDs.contains($0.id) }))
-            .visibleDeduplicatedByID()
-            .compactMap { run in run.phaseDeadline.map { (run, $0) } }
-    }
-
     private func phaseEnd(_ phases: [OpenPhase], tree: TaskTreeIndexes, now: Date) -> PomodoroPhaseEnd? {
         guard let phase = phases.filter({ $0.end > now }).min(by: { $0.end < $1.end }) else { return nil }
         let isBreak = phase.run.state == .shortBreak || phase.run.state == .longBreak
@@ -159,6 +146,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
     /// window. The window bounds usage ranking, so a timer start or stop never
     /// reads the whole ledger history.
     private func activitySegments(
+        in ledger: SwiftDataTimeTrackingRepository,
         now: Date,
         calendar: Calendar
     ) throws -> [TimeSegment] {
@@ -167,20 +155,10 @@ actor CommittedMutationSystemSurfaceMaterializer {
             value: -Self.activityWindowDays,
             to: calendar.startOfDay(for: now)
         ) ?? now
-        let candidateIDs = try Array(Set(modelContext
-                .fetch(FetchDescriptor<TimeSegment>(
-                    predicate: #Predicate {
-                        ($0.endedAt ?? now) > windowStart
-                    }
-                ))
-                .map(\.id)))
-        // Re-read by ID so last-writer-wins sees every duplicate row of a
-        // candidate before tombstones are filtered.
-        return try modelContext
-            .fetch(FetchDescriptor<TimeSegment>(
-                predicate: #Predicate { candidateIDs.contains($0.id) }
-            ))
-            .visibleDeduplicatedByID()
+        // A clock of another device may be ahead, so a running segment can
+        // start after `now`, where the range does not reach.
+        return try ledger.activeSegments()
+            + ledger.segments(from: windowStart, to: now, now: now).filter { $0.endedAt != nil }
     }
 
     private func taskActivityByTaskID(

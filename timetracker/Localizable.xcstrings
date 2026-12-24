@@ -8471,19 +8471,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose the default range and tasks shown in Today. Every selection includes its subtasks. Repeating occurrences roll up to their parent; ordinary parent and child selections remain separate Heatmaps."
+            "value": "Choose the default range and the tasks shown in Today. Every selection includes its subtasks. Daily tasks count for their daily template; ordinary parent tasks and subtasks can still have separate heatmaps."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择“今日”中热力图的默认范围和任务。每项选择都会包含其子任务；重复生成的子任务汇总到父任务，普通父子任务仍可分别显示热力图。"
+            "value": "选择“今日”中热力图的默认范围和任务。每项选择都会包含其子任务；每日任务汇总到每日模板，普通父子任务仍可分别显示热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇「今日」中熱力圖的預設範圍和任務。每項選擇都會包含其子任務；重複產生的子任務會彙總到父任務，普通父子任務仍可分別顯示熱力圖。"
+            "value": "選擇「今日」中熱力圖的預設範圍和任務。每項選擇都會包含其子任務；每日任務會彙總到每日範本，普通父子任務仍可分別顯示熱力圖。"
           }
         }
       }
@@ -17648,19 +17648,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Work stays recorded on this occurrence. Its repeating parent owns the Heatmap and combines every occurrence."
+            "value": "Work stays recorded on this day’s task. The heatmap belongs to the daily template and combines every day."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "工作仍记录在当前重复子任务中；热力图归属于重复父任务，并汇总每次生成的子任务。"
+            "value": "工作仍记录在当天的任务上；热力图归属于每日模板，并汇总每一天。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "工作仍記錄在目前的重複子任務中；熱力圖歸屬於重複父任務，並彙總每次產生的子任務。"
+            "value": "工作仍記錄在當天的任務上；熱力圖歸屬於每日範本，並彙總每一天。"
           }
         }
       }
@@ -17671,19 +17671,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Repeating Parent in Today"
+            "value": "Show Daily Template in Today"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在“今日”中显示重复父任务"
+            "value": "在“今日”中显示每日模板"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在「今日」中顯示重複父任務"
+            "value": "在「今日」中顯示每日範本"
           }
         }
       }
@@ -17740,19 +17740,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Heatmap is temporarily unavailable while the repeating task relationship is incomplete."
+            "value": "This heatmap is temporarily unavailable until its daily template has synced."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重复任务关系尚未完整同步，当前暂时无法配置此热力图。"
+            "value": "每日模板尚未同步完成，暂时无法设置此热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重複任務關係尚未完整同步，目前暫時無法設定此熱力圖。"
+            "value": "每日範本尚未同步完成，暫時無法設定此熱力圖。"
           }
         }
       }
@@ -19258,19 +19258,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time Tracker creates only today’s child task. Record work on the generated task."
+            "value": "Time Tracker creates only today’s task. Record work on that task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间追踪只生成今天的子任务；请在生成的子任务上记录工作。"
+            "value": "时间追踪只创建今天的任务；请在今天的任务上记录工作。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間追蹤只產生今天的子任務；請在產生的子任務上記錄工作。"
+            "value": "時間追蹤只建立今天的任務；請在今天的任務上記錄工作。"
           }
         }
       }
@@ -19327,19 +19327,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on Repeat Daily to create today’s child task."
+            "value": "Turn on Repeat Daily to create today’s task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启每天重复后，将生成今天的子任务。"
+            "value": "开启每天重复后，将创建今天的任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開啟每天重複後，將產生今天的子任務。"
+            "value": "開啟每天重複後，將建立今天的任務。"
           }
         }
       }
@@ -19350,19 +19350,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Repeating is paused. Existing generated tasks are kept; resuming creates only today’s task."
+            "value": "Repeating is paused. Earlier daily tasks are kept; resuming creates only today’s task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重复已暂停。已有子任务会保留；恢复后只生成今天的任务。"
+            "value": "重复已暂停。已有的每日任务会保留；恢复后只创建今天的任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重複已暫停。已有子任務會保留；恢復後只產生今天的任務。"
+            "value": "重複已暫停。已有的每日任務會保留；恢復後只建立今天的任務。"
           }
         }
       }
@@ -19373,19 +19373,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today’s generated child task copies the %1$lld %2$@ goal. Record progress on that task."
+            "value": "Today’s task copies the %1$lld %2$@ goal. Record progress on that task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天生成的子任务会复制 %1$lld %2$@的目标；请在该子任务上记录进度。"
+            "value": "今天的任务会复制 %1$lld %2$@的目标；请在今天的任务上记录进度。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天產生的子任務會複製 %1$lld %2$@的目標；請在該子任務上記錄進度。"
+            "value": "今天的任務會複製 %1$lld %2$@的目標；請在今天的任務上記錄進度。"
           }
         }
       }
@@ -19511,19 +19511,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop this task’s active timer or focus before making it recurring."
+            "value": "Stop this task’s active timer or focus before turning on repeating."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将此任务设为重复任务前，请先停止正在进行的计时或专注。"
+            "value": "开启每天重复前，请先停止此任务正在进行的计时或专注。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將此任務設為重複任務前，請先停止正在進行的計時或專注。"
+            "value": "開啟每天重複前，請先停止此任務正在進行的計時或專注。"
           }
         }
       }
@@ -19557,19 +19557,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Generated Task"
+            "value": "Daily Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "生成的任务"
+            "value": "每日任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "產生的任務"
+            "value": "每日任務"
           }
         }
       }
@@ -19580,19 +19580,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Generated · %1$@"
+            "value": "Daily Task · %1$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "生成 · %1$@"
+            "value": "每日任务 · %1$@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "產生 · %1$@"
+            "value": "每日任務 · %1$@"
           }
         }
       }

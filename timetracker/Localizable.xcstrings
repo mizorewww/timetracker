@@ -720,19 +720,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This plan includes an archive, deletion, or progress reset. Review the affected paths before continuing. The entire batch is still applied atomically."
+            "value": "This plan includes an archive, deletion, or progress reset. Review the affected paths before continuing. All changes are applied together."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此计划包含归档、删除或进度重置。继续前请检查受影响的路径。整批更改仍会原子应用。"
+            "value": "此计划包含归档、删除或进度重置。继续前请检查受影响的路径。所有更改会一起应用。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此計畫包含封存、刪除或進度重設。繼續前請檢查受影響的路徑。整批變更仍會以原子方式套用。"
+            "value": "此計畫包含封存、刪除或進度重設。繼續前請檢查受影響的路徑。所有變更會一起套用。"
           }
         }
       }
@@ -1272,19 +1272,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop the active timer or Pomodoro before archiving the affected task."
+            "value": "Stop the active timer or focus before archiving the affected task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "归档受影响的任务前，请先停止正在运行的计时或番茄钟。"
+            "value": "归档受影响的任务前，请先停止正在运行的计时或专注。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "封存受影響的任務前，請先停止正在執行的計時或番茄鐘。"
+            "value": "封存受影響的任務前，請先停止正在執行的計時或專注。"
           }
         }
       }
@@ -1778,19 +1778,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This preview is read-only. The full batch is revalidated and applied atomically; any stale or invalid change writes nothing."
+            "value": "This preview is read-only. All changes are checked again and applied together. If one is out of date or invalid, nothing changes."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此预览为只读。整批更改会再次验证并原子应用；任何过期或无效更改都不会产生写入。"
+            "value": "此预览为只读。所有更改会再次检查并一起应用；只要有一项过期或无效，就什么都不会更改。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此預覽為唯讀。整批變更會再次驗證並以原子方式套用；任何過期或無效變更都不會產生寫入。"
+            "value": "此預覽為唯讀。所有變更會再次檢查並一起套用；只要有一項過期或無效，就什麼都不會變更。"
           }
         }
       }
@@ -2261,7 +2261,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each row is a completed Pomodoro focus segment in this date range."
+            "value": "Each row is a focus round completed in this date range."
           }
         },
         "zh-Hans": {
@@ -2451,13 +2451,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "蓝色柱显示每天的墙钟时间，绿色线显示累计时间；今天使用小时活动。"
+            "value": "蓝色柱显示每天的实际时间，绿色线显示累计时间；今天使用小时活动。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "藍色柱顯示每天的牆鐘時間，綠色線顯示累計時間；今天使用小時活動。"
+            "value": "藍色柱顯示每天的實際時間，綠色線顯示累計時間；今天使用小時活動。"
           }
         }
       }
@@ -2721,19 +2721,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current Task Forecasts"
+            "value": "Task Forecasts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前任务预测"
+            "value": "任务预测"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "目前任務預測"
+            "value": "任務預測"
           }
         }
       }
@@ -6401,19 +6401,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This permanently deletes tasks, time records, pomodoro runs, countdowns, inbox items, categories, synced preferences, the local LLM API key, and this device’s automatic-suggestion consent. If iCloud sync is enabled, the deletion may sync to iCloud. This cannot be undone."
+            "value": "This permanently deletes tasks, time records, focus sessions, countdowns, inbox items, categories, synced preferences, the local LLM API key, and this device’s automatic-suggestion consent. If iCloud sync is enabled, the deletion may sync to iCloud. This cannot be undone."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这会永久删除任务、时间记录、番茄钟、倒计时、收件箱内容、分类、已同步设置、本机保存的 LLM API 密钥，以及此设备上的自动建议授权。如果已开启 iCloud 同步，删除可能会同步到 iCloud。此操作不可撤销。"
+            "value": "这会永久删除任务、时间记录、专注记录、倒计时、收件箱内容、分类、已同步设置、本机保存的 LLM API 密钥，以及此设备上的自动建议授权。如果已开启 iCloud 同步，删除可能会同步到 iCloud。此操作不可撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這會永久刪除任務、時間記錄、番茄鐘、倒數日、收件匣內容、分類、已同步設定、本機儲存的 LLM API 金鑰，以及此裝置上的自動建議同意狀態。如果已開啟 iCloud 同步，刪除可能會同步到 iCloud。此操作無法復原。"
+            "value": "這會永久刪除任務、時間記錄、專注記錄、倒數日、收件匣內容、分類、已同步設定、本機儲存的 LLM API 金鑰，以及此裝置上的自動建議同意狀態。如果已開啟 iCloud 同步，刪除可能會同步到 iCloud。此操作無法復原。"
           }
         }
       }
@@ -6890,13 +6890,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该预计时长只覆盖当前任务自身；子任务会单独汇总。"
+            "value": "预计时长只覆盖此任务自身；子任务会单独汇总。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "該預估時長只涵蓋目前任務本身；子任務會另外彙總。"
+            "value": "預估時長只涵蓋此任務本身；子任務會另外彙總。"
           }
         }
       }
@@ -7551,19 +7551,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "About 1h 30m left"
+            "value": "Left 1 hr, 30 min"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "约剩余 1h 30m"
+            "value": "剩余 1小时30分钟"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "約剩餘 1h 30m"
+            "value": "剩餘 1小時30分鐘"
           }
         }
       }
@@ -8155,13 +8155,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前任务"
+            "value": "此任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "目前任務"
+            "value": "此任務"
           }
         }
       }
@@ -11185,19 +11185,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start Pomodoro"
+            "value": "Start Focus"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始番茄钟"
+            "value": "开始专注"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始番茄鐘"
+            "value": "開始專注"
           }
         }
       }
@@ -11392,19 +11392,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pomodoro"
+            "value": "Focus"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "番茄钟"
+            "value": "专注"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "番茄鐘"
+            "value": "專注"
           }
         }
       }
@@ -11967,19 +11967,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No pomodoro records yet"
+            "value": "No focus sessions yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有番茄钟记录"
+            "value": "还没有专注记录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "還沒有番茄鐘記錄"
+            "value": "還沒有專注記錄"
           }
         }
       }
@@ -11990,19 +11990,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No pomodoro plans yet"
+            "value": "No focus plans yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有番茄钟计划"
+            "value": "还没有专注计划"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "還沒有番茄鐘計畫"
+            "value": "還沒有專注計畫"
           }
         }
       }
@@ -12289,19 +12289,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recent Pomodoros"
+            "value": "Recent Focus Sessions"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最近的番茄钟"
+            "value": "最近的专注"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "最近的番茄鐘"
+            "value": "最近的專注"
           }
         }
       }
@@ -12749,19 +12749,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop Pomodoro"
+            "value": "Stop Focus"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止番茄钟"
+            "value": "停止专注"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止番茄鐘"
+            "value": "停止專注"
           }
         }
       }
@@ -12795,19 +12795,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop This Pomodoro?"
+            "value": "Stop This Focus Session?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止当前番茄钟？"
+            "value": "停止当前专注？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止目前番茄鐘？"
+            "value": "停止目前專注？"
           }
         }
       }
@@ -14451,19 +14451,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pomodoro plans and intervals"
+            "value": "Focus plans and intervals"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "番茄钟计划与间隔"
+            "value": "专注计划与间隔"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "番茄鐘計畫與間隔"
+            "value": "專注計畫與間隔"
           }
         }
       }
@@ -15193,13 +15193,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Endpoint"
+            "value": "端点"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Endpoint"
+            "value": "端點"
           }
         }
       }
@@ -16199,19 +16199,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pomodoro plans sync through iCloud with the rest of your settings."
+            "value": "Focus plans sync through iCloud with the rest of your settings."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "番茄钟计划会和其他设置一起通过 iCloud 同步。"
+            "value": "专注计划会和其他设置一起通过 iCloud 同步。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "番茄鐘計劃會和其他設定一起透過 iCloud 同步。"
+            "value": "專注計畫會和其他設定一起透過 iCloud 同步。"
           }
         }
       }
@@ -16268,7 +16268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Actual and Total Time"
+            "value": "Show Wall and Gross Time"
           }
         },
         "zh-Hans": {
@@ -17654,13 +17654,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "默认包含当前任务和所有子任务。"
+            "value": "默认包含此任务和所有子任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "預設包含目前任務和所有子任務。"
+            "value": "預設包含此任務和所有子任務。"
           }
         }
       }
@@ -17723,13 +17723,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前任务"
+            "value": "此任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "目前任務"
+            "value": "此任務"
           }
         }
       }
@@ -17999,13 +17999,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来自当前任务及其子任务的最近记录。"
+            "value": "来自此任务及其子任务的最近记录。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "來自目前任務及其子任務的最近記錄。"
+            "value": "來自此任務及其子任務的最近記錄。"
           }
         }
       }
@@ -19396,19 +19396,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop this task’s active timer or Pomodoro before turning on repeating."
+            "value": "Stop this task’s active timer or focus before turning on repeating."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启重复前，请先停止此任务正在进行的计时或番茄钟。"
+            "value": "开启重复前，请先停止此任务正在进行的计时或专注。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開啟重複前，請先停止此任務正在進行的計時或番茄鐘。"
+            "value": "開啟重複前，請先停止此任務正在進行的計時或專注。"
           }
         }
       }
@@ -19718,19 +19718,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop this task’s active timer or Pomodoro before making it recurring."
+            "value": "Stop this task’s active timer or focus before making it recurring."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将此任务设为重复任务前，请先停止正在进行的计时或番茄钟。"
+            "value": "将此任务设为重复任务前，请先停止正在进行的计时或专注。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將此任務設為重複任務前，請先停止正在進行的計時或番茄鐘。"
+            "value": "將此任務設為重複任務前，請先停止正在進行的計時或專注。"
           }
         }
       }

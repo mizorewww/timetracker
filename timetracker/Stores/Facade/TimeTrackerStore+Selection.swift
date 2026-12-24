@@ -53,11 +53,12 @@ extension TimeTrackerStore {
         desktopDestination = destination
     }
 
-    /// Shows a page itself, not the task last opened from it.
+    /// Shows a page itself, not the task last opened from it. Asking for the
+    /// page that is open returns it to its start.
     func showDestination(_ destination: DesktopDestination) {
         openTaskIDs[destination] = nil
+        if desktopDestination == destination { returnsToStart[destination, default: 0] += 1 }
         desktopDestination = destination
-        destinationRequestCount += 1
     }
 
     func isTaskDetailRouteValid(_ taskID: UUID) -> Bool {

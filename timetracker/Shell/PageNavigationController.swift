@@ -7,7 +7,7 @@ final class PageNavigationController: UINavigationController, UINavigationContro
     private let makeDetail: (TaskNode) -> UIViewController
     private let store: TimeTrackerStore
     private var detail: (taskID: UUID, page: UIViewController)?
-    private var shownRequestCount: Int
+    private var returnsToStart: Int
     private var isOnScreen = false
 
     init(
@@ -20,7 +20,7 @@ final class PageNavigationController: UINavigationController, UINavigationContro
         self.destination = destination
         self.store = store
         self.makeDetail = makeDetail
-        shownRequestCount = store.destinationRequestCount
+        returnsToStart = store.returnsToStart[destination, default: 0]
         super.init(nibName: nil, bundle: nil)
         viewControllers = [root]
         navigationBar.prefersLargeTitles = prefersLargeTitles
@@ -44,17 +44,14 @@ final class PageNavigationController: UINavigationController, UINavigationContro
 
     override func updateProperties() {
         super.updateProperties()
-        let requestCount = store.destinationRequestCount
-        // Asking for the open page again closes what it opened.
-        let returnsToStart = requestCount != shownRequestCount && isOnScreen
-            && store.desktopDestination == destination
-        shownRequestCount = requestCount
+        let goesToStart = store.returnsToStart[destination, default: 0] != returnsToStart
+        returnsToStart = store.returnsToStart[destination, default: 0]
         let taskID = store.openTaskIDs[destination]
-        guard returnsToStart || taskID != detail?.taskID else { return }
+        guard goesToStart || taskID != detail?.taskID else { return }
 
         var pages = viewControllers
         if let index = pages.firstIndex(where: { $0 === detail?.page }) { pages.removeSubrange(index...) }
-        if returnsToStart { pages = [pages[0]] }
+        if goesToStart { pages = [pages[0]] }
         let previous = detail
         detail = taskID.flatMap(store.task(for:)).map { ($0.id, makeDetail($0)) }
         if let detail { pages.append(detail.page) }

@@ -28,8 +28,12 @@ nonisolated extension AnalyticsStore {
 
     func quality(items: [AnalyticsBoundedSegment]) -> AnalyticsQuality {
         let overview = overview(items: items)
-        let durations = items.map(\.durationSeconds).filter { $0 > 0 }
-        let shortCount = durations.filter { $0 < 5 * 60 }.count
+        // Whole records: a running one is not short yet, nor is one that the
+        // period cuts.
+        let durations = items.compactMap { item in
+            item.segment.endedAt.map { $0.timeIntervalSince(item.segment.startedAt) }
+        }
+        let shortCount = durations.count { $0 < 5 * 60 }
         let sorted = items.sorted {
             if $0.interval.start == $1.interval.start {
                 return $0.segment.id < $1.segment.id

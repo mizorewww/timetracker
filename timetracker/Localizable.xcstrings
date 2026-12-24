@@ -4262,19 +4262,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Short Records"
+            "value": "Records Under 5 Minutes"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "短记录"
+            "value": "不足 5 分钟的记录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "短記錄"
+            "value": "不足 5 分鐘的記錄"
           }
         }
       }

@@ -508,11 +508,11 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             )
         }
         if presentation.hiddenWindowCount > 0 {
-            rows.append(.text(
+            rows.append(.message(
                 id: "overlap.hidden",
-                title: presentation.hiddenSummary,
-                symbol: "ellipsis.circle",
-                titleColor: .secondaryLabel,
+                text: presentation.hiddenSummary,
+                symbol: nil,
+                color: .secondaryLabel,
                 identifier: "analytics.overlap.hiddenSummary"
             ))
         }

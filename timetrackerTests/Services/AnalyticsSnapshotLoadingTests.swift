@@ -111,6 +111,26 @@ struct AnalyticsSnapshotLoadingTests {
         #expect(cached.taskBreakdown.map(\.taskID) == snapshot.taskBreakdown.map(\.taskID))
     }
 
+    /// Two minutes before midnight belong to an hour of work.
+    @Test
+    func aRecordCutByMidnightIsNotShort() async throws {
+        let fixture = try makeFixture()
+        let context = try #require(fixture.store.modelContext)
+        let midnight = try #require(fixture.calendar.dateInterval(of: .day, for: fixture.referenceDate)).end
+        try SwiftDataTimeTrackingRepository(context: context, deviceID: "seed").addManualSegment(
+            taskID: fixture.reading.id, startedAt: midnight - 120, endedAt: midnight + 3600, note: nil
+        )
+        try fixture.store.refresh()
+        let snapshot = try #require(await fixture.store.loadAnalyticsSnapshot(
+            for: .today,
+            evaluation: AnalyticsRange.today.evaluation(
+                referenceDate: fixture.referenceDate, liveNow: Date(), calendar: fixture.calendar
+            ),
+            calendar: fixture.calendar
+        ))
+        #expect(snapshot.quality.shortSegmentCount == 0)
+    }
+
     /// Two devices can each put one of two tasks under the other. The task list
     /// shows one of them as the root, and the statistics follow it.
     @Test

@@ -10696,29 +10696,6 @@
         }
       }
     },
-    "live.timer.defaultPath": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time Record"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "时间记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "時間記錄"
-          }
-        }
-      }
-    },
     "liveActivity.settings.footer": {
       "extractionState": "manual",
       "localizations": {

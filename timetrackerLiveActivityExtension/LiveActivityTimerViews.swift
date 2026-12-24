@@ -98,17 +98,13 @@ struct ActivityTaskSummary: View {
                         : "liveActivity.expanded.title"
                 )
 
-            if showsPath {
-                ViewThatFits(in: .horizontal) {
-                    Text(state.taskPath)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Text(state.taskPathAbbreviated)
-                }
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.66))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .privacySensitive()
+            if showsPath, state.taskPath.isEmpty == false {
+                Text(state.taskPath)
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.66))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .privacySensitive()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

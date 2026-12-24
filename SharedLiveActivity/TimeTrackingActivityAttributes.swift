@@ -3,8 +3,8 @@ import Foundation
 /// What the Live Activity shows of the running timer.
 nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     var taskTitle: String
+    /// The tasks above it; empty for a root task.
     var taskPath: String
-    var taskPathAbbreviated: String
     var iconName: String
     var colorHex: String
     var startedAt: Date

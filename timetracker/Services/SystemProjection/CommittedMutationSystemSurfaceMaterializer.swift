@@ -19,33 +19,14 @@ nonisolated enum CommittedMutationLiveActivityProjection:
         guard let segment = activeSegments.first(where: { $0.startedAt <= now }) else { return .inactive }
         let task = indexes.taskByID[segment.taskID]
         let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
-        let paths = paths(of: task, in: indexes)
         return .active(segmentID: segment.id.uuidString, LiveActivityTimer(
             taskTitle: SystemSurfaceLimits.title(task?.title ?? AppStrings.activeTimers),
-            taskPath: SystemSurfaceLimits.path(paths.full),
-            taskPathAbbreviated: SystemSurfaceLimits.path(paths.initials),
+            taskPath: SystemSurfaceLimits.path(indexes.taskParentPathByID[segment.taskID] ?? ""),
             iconName: visual.symbolName,
             colorHex: visual.colorHex,
             startedAt: segment.startedAt,
             endsAt: focusEndBySessionID[segment.sessionID]
         ))
-    }
-
-    /// A long way to a task loses its middle.
-    private static func paths(of task: TaskNode?, in indexes: TaskTreeIndexes) -> (full: String, initials: String) {
-        guard let task else {
-            let text = AppStrings.localized("live.timer.defaultPath")
-            return (text, text)
-        }
-        let parents = TaskTreeService.ancestorIDs(of: task.id, taskByID: indexes.taskByID)
-            .reversed().compactMap { indexes.taskByID[$0]?.title }
-        guard parents.isEmpty == false else { return (AppStrings.rootTask, AppStrings.rootTask) }
-        var titles = parents + [task.title]
-        if titles.count > 4 { titles.replaceSubrange(1 ..< titles.count - 2, with: ["…"]) }
-        return (
-            "/" + titles.joined(separator: "/"),
-            "/" + titles.map { String($0.prefix(1)) }.joined(separator: "/")
-        )
     }
 }
 

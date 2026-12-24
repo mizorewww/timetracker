@@ -296,7 +296,7 @@ final class HomeListController: ListViewController {
         let visual = store.taskIdentityPresentation(for: task).visual
         let tint = UIColor(hex: visual.colorHex) ?? .systemBlue
         let days = rollup.projectedDays == nil ? rollup.confidence.displayName : rollup.projectedDaysDisplayText
-        let basis = [rollup.forecastSourceLabel, rollup.historicalPaceDisplayText].compactMap(\.self)
+        let pace = rollup.historicalPaceDisplayText
         let progress = rollup.checklistProgress.totalCount > 0 ? rollup.checklistProgress.label : nil
         return .detail(
             id: "forecast.\(task.id)",
@@ -309,7 +309,8 @@ final class HomeListController: ListViewController {
                         rollup.remainingDisplayText, rollup.projectedDays == nil ? nil : days,
                     ].compactMap(\.self).joined(separator: " · ")),
                     .caption(rollup.reason),
-                ].compactMap(\.self) + (basis.isEmpty ? [] : [.caption(basis.joined(separator: " · "))]),
+                    pace.map { .caption($0) },
+                ].compactMap(\.self),
                 progress: .init(fraction: rollup.completionFraction, tint: tint),
                 value: progress,
                 spoken: .init(label: task.title, value: ListFormatter.localizedString(byJoining: [
@@ -317,7 +318,9 @@ final class HomeListController: ListViewController {
                         AppStrings.localized("forecast.accessibilityValueFormat"),
                         rollup.remainingDisplayText, days, rollup.reason
                     ),
-                ] + basis + [progress].compactMap(\.self)))
+                    pace,
+                    progress,
+                ].compactMap(\.self)))
             ),
             hint: AppStrings.localized("tasks.openDetail")
         ) { [weak self] in self?.openTask(task.id) }

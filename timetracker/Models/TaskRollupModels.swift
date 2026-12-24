@@ -73,7 +73,6 @@ struct TaskRollup: Equatable {
     let forecastSourceTaskCount: Int
     /// The task a forecast comes from when it is only one.
     let forecastSourceTaskID: UUID?
-    let forecastSourceLabel: String?
 
     var estimatedTotalSeconds: Int? {
         remainingSeconds.map { workedSeconds + $0 }

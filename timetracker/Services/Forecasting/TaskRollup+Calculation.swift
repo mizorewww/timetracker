@@ -19,13 +19,11 @@ extension TaskRollup {
             ? OwnForecast(task: task, workedSeconds: ownWorkedSeconds, progress: progress)
             : .disabled
         var sourceCount = forecast.remainingSeconds == nil ? 0 : 1
-        var sourceLabel = sourceCount == 0 ? nil : AppStrings.localized("forecast.source.currentTask")
         var sourceTaskID = sourceCount == 0 ? nil : task.id
         let forecastChildren = isForecastEligible ? children.filter(\.isDisplayableForecast) : []
         if forecastChildren.isEmpty == false {
             sourceCount += forecastChildren.reduce(0) { $0 + $1.forecastSourceTaskCount }
             sourceTaskID = sourceCount == 1 ? forecastChildren.first?.forecastSourceTaskID : nil
-            sourceLabel = String(format: AppStrings.localized("forecast.source.aggregate"), sourceCount)
             forecast = OwnForecast(
                 remainingSeconds: forecastChildren.compactMap(\.remainingSeconds)
                     .reduce(forecast.remainingSeconds ?? 0, +),
@@ -52,7 +50,6 @@ extension TaskRollup {
         forecastState = forecast.state
         forecastSourceTaskCount = sourceCount
         forecastSourceTaskID = sourceTaskID
-        forecastSourceLabel = sourceLabel
     }
 }
 

@@ -152,9 +152,9 @@ final class TaskForm {
                 title: AppStrings.localized("editor.task.estimateMinutes"),
                 value: draft.estimatedMinutes ?? 0,
                 placeholder: AppStrings.localized("editor.task.notSet"),
-                maximumDigits: 3,
+                maximumDigits: 4,
                 onChange: { [self] in
-                    draft.estimatedMinutes = $0 == 0 ? nil : min($0, TaskEstimatePolicy.minuteRange.upperBound)
+                    draft.estimatedMinutes = $0 == 0 ? nil : $0
                 },
                 onEndEditing: onCommit
             ),

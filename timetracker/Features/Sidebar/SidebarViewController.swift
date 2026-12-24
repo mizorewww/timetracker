@@ -6,8 +6,8 @@ final class SidebarViewController: ListViewController {
     private var store: TimeTrackerStore { context.store }
     private var expandedTaskIDs: Set<UUID> = []
     private var collapsedSectionIDs: Set<String> = []
-    /// The route and tree the selected task was last revealed for.
-    private var revealed: (taskID: UUID?, treeRevision: UInt64)?
+    /// The selected task and what was above it when it was last revealed.
+    private var revealed: (taskID: UUID?, place: [UUID])?
     private var revealedNewTaskID: UUID?
 
     init(context: SceneContext) {
@@ -153,9 +153,10 @@ final class SidebarViewController: ListViewController {
     private func revealIfNeeded(_ taskID: UUID?) {
         // Read the tree first: only that is observed.
         _ = store.taskTreeReadIndex
-        let revision = store.taskTreeReadIndexRevision
-        guard revealed?.taskID != taskID || revealed?.treeRevision != revision else { return }
-        revealed = (taskID, revision)
+        let categoryID = taskID.flatMap(store.task(for:)).flatMap(store.effectiveCategory(for:))?.id
+        let place = (taskID.map(store.ancestorTaskIDs(for:)) ?? []) + [categoryID].compactMap(\.self)
+        guard revealed?.taskID != taskID || revealed?.place != place else { return }
+        revealed = (taskID, place)
         guard let taskID else { return }
         store.reveal(taskID, expandedTaskIDs: &expandedTaskIDs, collapsedSectionIDs: &collapsedSectionIDs)
     }

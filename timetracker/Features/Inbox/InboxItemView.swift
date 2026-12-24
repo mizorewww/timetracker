@@ -49,7 +49,7 @@ final class InboxItemView: UIStackView {
 
     func configure(
         _ content: ChecklistRowView.Content,
-        menu: UIMenu,
+        menu: UIMenu?,
         suggestion: Suggestion?,
         actions: Actions
     ) {

@@ -155,7 +155,7 @@ final class InboxViewController: ListViewController {
             },
             onToggle: { [weak self] in self?.toggle(item) }
         )
-        let menu = menu(for: item)
+        let menu = menuActions(for: item)
         var row = ListRow(
             id: id,
             content: [item.clientMutationID, item.title, item.isCompleted, suggestion, ready?.clientMutationID]
@@ -163,12 +163,13 @@ final class InboxViewController: ListViewController {
             configuration: { _ in
                 ViewConfiguration<InboxItemView>(
                     insets: .init(top: 2, leading: 6, bottom: 2, trailing: 6), make: { InboxItemView() }
-                ) { $0.configure(content, menu: menu, suggestion: suggestion, actions: actions) }
+                ) { $0.configure(content, menu: RowAction.menu(menu), suggestion: suggestion, actions: actions) }
             },
             onSelect: { [weak self] in
                 self?.cell(forRow: id)?.firstDescendant(InboxItemView.self)?.row.beginEditing()
             }
         )
+        row.menu = menu
         if let destination, destination.isAvailable {
             row.leadingSwipe = [RowAction(
                 title: destination.applyTitle, symbol: "checkmark", tint: .tintColor, handler: apply
@@ -207,14 +208,14 @@ final class InboxViewController: ListViewController {
         )
     }
 
-    private func menu(for item: InboxItem) -> UIMenu {
+    private func menuActions(for item: InboxItem) -> [RowAction] {
         let id = item.id.uuidString
-        var groups = [[RowAction(
+        var actions = [RowAction(
             title: AppStrings.localized(item.isCompleted ? "inbox.markOpen" : "inbox.markCompleted"),
             symbol: item.isCompleted ? "circle" : "checkmark.circle"
-        ) { [weak self] in self?.toggle(item) }]]
+        ) { [weak self] in self?.toggle(item) }]
         if item.isCompleted == false {
-            groups.append([
+            actions += [
                 RowAction(
                     title: AppStrings.localized("inbox.route.childTask"),
                     symbol: "arrow.turn.down.right",
@@ -234,14 +235,12 @@ final class InboxViewController: ListViewController {
                 ) { [weak self] in
                     self?.chooseTask(for: item, context: .inboxChecklistTarget) { .checklist(taskID: $0) }
                 },
-            ])
+            ]
         }
-        groups.append([RowAction(title: AppStrings.delete, symbol: "trash", isDestructive: true) { [weak self] in
+        actions.append(RowAction(title: AppStrings.delete, symbol: "trash", isDestructive: true) { [weak self] in
             self?.confirmDelete(item)
-        }])
-        return UIMenu(children: groups.map { group in
-            UIMenu(options: .displayInline, children: group.map(\.menuElement))
         })
+        return actions
     }
 
     // MARK: - Commands

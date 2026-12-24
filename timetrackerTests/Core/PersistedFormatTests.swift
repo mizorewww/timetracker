@@ -1,0 +1,47 @@
+import CryptoKit
+import Foundation
+import SwiftData
+import Testing
+@testable import timetracker
+
+/// Other devices and later versions read what is stored now. A failure here
+/// means that synced rows would get duplicates or lose values: change the code
+/// back, or add a schema version and a migration.
+struct PersistedFormatTests {
+    private let id = UUID(uuidString: "3F2504E0-4F89-41D3-9A0C-0305E82C3301")!
+
+    @Test
+    func derivedIDsStayTheSame() {
+        let derived = [
+            TaskProgressIdentity.recurrenceRuleID(templateTaskID: id),
+            TaskProgressIdentity.recurrenceOccurrenceID(ruleID: id, dayKey: "2026-12-24"),
+            TaskProgressIdentity.generatedTaskID(ruleID: id, dayKey: "2026-12-24"),
+            TaskProgressIdentity.quantityGoalID(taskID: id),
+            TimerRapidRestartPolicy.replacementSegmentID(predecessorSegmentID: id),
+        ]
+        #expect(derived.map(\.uuidString) == [
+            "F6A37019-099E-8969-82C2-DF38559D17F5",
+            "F40F7102-3089-8E08-9C4D-CA7497E4AEFA",
+            "B31ABEA0-47A9-8583-B686-CD8271BD1D3D",
+            "C5C4798A-CDA4-8757-8E28-A3CEF6DFA8FA",
+            "CC932AC3-40BC-8470-8666-ADCDD0BBAAC1",
+        ])
+    }
+
+    @Test
+    func storedStatesStayReadable() {
+        let states = ["planned", "focusing", "shortBreak", "longBreak", "completed", "cancelled", "interrupted"]
+        #expect(states.compactMap(PomodoroState.init).count == states.count)
+        let sources = ["manual", "timer", "pomodoro", "shortcut", "watch", "widget", "liveActivity"]
+        #expect(sources.compactMap(TimeSessionSource.init).count == sources.count)
+    }
+
+    @Test
+    func publishedSchemaKeepsItsShape() {
+        let columns = Schema(versionedSchema: TimeTrackerSchemaV1.self).entities.flatMap { entity in
+            entity.properties.map { "\(entity.name).\($0.name): \($0.valueType)" }
+        }
+        let digest = SHA256.hash(data: Data(columns.sorted().joined(separator: "\n").utf8))
+        #expect(digest.prefix(8).map { String(format: "%02x", $0) }.joined() == "169068d1e8bcbdd9")
+    }
+}

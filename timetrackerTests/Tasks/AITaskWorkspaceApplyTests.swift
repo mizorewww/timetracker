@@ -36,6 +36,46 @@ struct AITaskWorkspaceApplyTests {
     }
 
     @Test
+    func anAppliedPlanIsWhatTheReviewShowed() async throws {
+        let context = try makeTestContext()
+        let taskIDs = try seedTasks(count: 2, in: context)
+        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+            session: StoreMutationSession(container: context.container)
+        )
+        let baseline = try await coordinator.captureSnapshot()
+        var plan = AITaskWorkspaceOverlay(snapshot: baseline)
+        let icon = "book"
+        let color = try #require(TaskColorPalette.hexValues.first)
+        let category = try plan.createCategory(
+            .init(title: "Study", iconName: icon, colorHex: color, includesInForecast: false)
+        )
+        var values = AITaskWorkspaceTask.Values(
+            title: "Course", categoryID: category.id, notes: "", estimatedMinutes: 90,
+            dueAt: Date(timeIntervalSinceReferenceDate: 900_000_000), iconName: icon, colorHex: color,
+            quantityGoal: TaskQuantityGoalDraft(targetAmount: 12, unitLabel: "chapters")
+        )
+        _ = try plan.updateTask(id: taskIDs[0], values)
+        values = AITaskWorkspaceTask.Values(
+            title: "Read", parentID: taskIDs[0], notes: "Every day", iconName: icon, colorHex: color,
+            dailyRecurrence: TaskDailyRecurrenceDraft(startDayKey: "2026-01-05", timeZoneIdentifier: "UTC")
+        )
+        let child = try plan.createTask(values)
+        _ = try plan.createChecklistItem(
+            taskID: child.id, .init(title: "Buy the book", isCompleted: true, iconName: icon, colorHex: color)
+        )
+        _ = try plan.archiveTask(id: taskIDs[1])
+
+        _ = try await coordinator.apply(plan.operations, to: baseline)
+
+        let saved = try await coordinator.captureSnapshot()
+        #expect(saved.categories == plan.snapshot.categories)
+        // The daily task has made the one for today as well.
+        #expect(saved.tasks.filter { $0.isDailyOccurrence == false } == plan.snapshot.tasks)
+        #expect(saved.checklistItems == plan.snapshot.checklistItems)
+        #expect(try persistedTask(taskIDs[0], container: context.container)?.notes == nil)
+    }
+
+    @Test
     func anIconSuggestedMeanwhileDoesNotSpoilThePlan() async throws {
         let context = try makeTestContext()
         let taskID = try seedTasks(count: 1, in: context)[0]

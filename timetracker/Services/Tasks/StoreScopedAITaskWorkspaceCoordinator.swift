@@ -86,7 +86,7 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
                 categoryID: task.categoryID,
                 colorHex: task.colorHex,
                 iconName: task.iconName,
-                notes: task.notes,
+                notes: task.notes.nilIfEmpty,
                 estimatedSeconds: task.estimatedMinutes.map { $0 * 60 },
                 dueAt: task.dueAt
             )
@@ -108,7 +108,7 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
                 categoryID: after.categoryID == before.categoryID ? storedCategoryID : after.categoryID,
                 colorHex: after.colorHex,
                 iconName: after.iconName,
-                notes: after.notes,
+                notes: after.notes.nilIfEmpty,
                 estimatedSeconds: after.estimatedMinutes.map { $0 * 60 },
                 dueAt: after.dueAt
             )

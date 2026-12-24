@@ -4,7 +4,7 @@ import Testing
 struct UserTextTests {
     @Test
     func namesAreOneTrimmedLineAndNeverBlank() throws {
-        #expect(try UserText.name("  Plan\n\n the trip ", of: .task) == "Plan the trip")
+        #expect(try UserText.name("  Plan\n\n the\ttrip ", of: .task) == "Plan the trip")
         #expect(throws: MissingNameError.inboxItem) { try UserText.name(" \n ", of: .inboxItem) }
     }
 

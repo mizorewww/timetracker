@@ -532,6 +532,7 @@ final class FormTextView: UITextView, UITextViewDelegate {
     var onChange: ((String) -> Void)?
     var onEndEditing: (() -> Void)?
     /// Return ends editing, or runs `onReturn`, instead of starting a new line.
+    /// Tab ends it too.
     var isSingleParagraph = false {
         didSet { returnKeyType = isSingleParagraph ? .done : .default }
     }
@@ -583,8 +584,10 @@ final class FormTextView: UITextView, UITextViewDelegate {
     }
 
     func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText: String) -> Bool {
-        guard isSingleParagraph, replacementText.contains(where: \.isNewline) else { return true }
-        if replacementText == "\n" {
+        guard isSingleParagraph, replacementText.contains(where: { $0.isNewline || $0 == "\t" }) else { return true }
+        if replacementText == "\t" {
+            resignFirstResponder()
+        } else if replacementText == "\n" {
             if let onReturn { onReturn() } else { resignFirstResponder() }
         } else if let start = position(from: beginningOfDocument, offset: range.location),
                   let end = position(from: start, offset: range.length),

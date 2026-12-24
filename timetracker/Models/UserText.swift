@@ -16,7 +16,7 @@ nonisolated enum UserText {
     }
 
     static func singleLine(_ text: String) -> String {
-        text.split(whereSeparator: \.isNewline)
+        text.split(whereSeparator: { $0.isNewline || $0 == "\t" })
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { $0.isEmpty == false }
             .joined(separator: " ")

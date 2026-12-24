@@ -48,9 +48,9 @@ final class PomodoroViewController: ListViewController {
         let store = store
         let task = store.task(for: run.taskID)
         let title = task?.title ?? store.taskTitle(for: run)
-        let tint = UIColor(hex: task?.colorHex) ?? .tintColor
         let phase = PomodoroPhaseToken(run: run)
         let isBreak = run.state == .shortBreak || run.state == .longBreak
+        let tint = isBreak ? Theme.breakTime : UIColor(hex: task?.colorHex) ?? .tintColor
         let isBreakOver = isBreak && store.pomodoroRemainingSeconds(for: run) == 0
         let phaseTitle = isBreakOver ? AppStrings.localized("pomodoro.breakEnded") : store.pomodoroStateLabel(for: run)
         let dial = PomodoroDialView.Content(
@@ -218,7 +218,7 @@ final class PomodoroViewController: ListViewController {
             case .completed: ("checkmark.circle.fill", .systemGreen)
             case .cancelled: ("xmark.circle.fill", .systemRed)
             case .focusing: ("flame.fill", Theme.focus)
-            case .shortBreak, .longBreak: ("cup.and.saucer.fill", .systemOrange)
+            case .shortBreak, .longBreak: ("cup.and.saucer.fill", Theme.breakTime)
             case .planned: ("timer", .secondaryLabel)
             case .interrupted: ("exclamationmark.circle.fill", .secondaryLabel)
             }

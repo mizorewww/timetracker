@@ -83,7 +83,7 @@ final class HomeListController: ListViewController {
         return .detail(
             id: "break",
             DetailRow(
-                icon: .init(symbol: "cup.and.saucer.fill", tint: .systemOrange, style: .soft),
+                icon: .init(symbol: "cup.and.saucer.fill", tint: Theme.breakTime, style: .soft),
                 title: store.pomodoroStateLabel(for: run),
                 lines: [.caption(store.taskTitle(for: run))],
                 value: deadline > clock.now

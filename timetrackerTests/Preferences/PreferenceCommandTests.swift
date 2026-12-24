@@ -62,7 +62,6 @@ struct PreferenceCommandTests {
     @Test @MainActor
     func settingLogicalKeySupersedesActiveAndDeletedPhysicalSiblings() throws {
         let base = Date(timeIntervalSinceReferenceDate: 250_000)
-        let mutationDate = base.addingTimeInterval(100)
         let key = AppPreferenceKey.llmSelectedModel
 
         for reverseInsertionOrder in [false, true] {
@@ -97,9 +96,8 @@ struct PreferenceCommandTests {
             }
             try context.save()
 
-            try StoreScopedPreferenceCommandCoordinator(
-                session: .testHarness(context.container), nowProvider: { mutationDate }
-            ).set([(key, "model-new")])
+            try StoreScopedPreferenceCommandCoordinator(session: .testHarness(context.container))
+                .set([(key, "model-new")])
 
             let stored = try ModelContext(context.container).fetch(FetchDescriptor<SyncedPreference>())
             let winner = try #require(SyncedPreferenceService.latestByKey(stored)[key.rawValue])

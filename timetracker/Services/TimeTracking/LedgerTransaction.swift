@@ -14,12 +14,11 @@ extension StoreMutationSession {
     /// Runs one ledger command in a single transaction. The closure returns the
     /// segment the command was about.
     func withLedger(
-        deviceID: String?,
         now: Date,
         _ operation: (LedgerTransaction) throws -> UUID?
     ) throws -> LedgerCommandResult {
         try withFreshMutationContext { context in
-            let ledger = LedgerTransaction(context: context, deviceID: deviceID ?? DeviceIdentity.current, now: now)
+            let ledger = LedgerTransaction(context: context, now: now)
             let segmentID = try operation(ledger)
             return LedgerCommandResult(segmentID: segmentID, events: ledger.events)
         }
@@ -37,17 +36,12 @@ final class LedgerTransaction {
     private(set) var events: Set<StoreDomainEvent> = []
     private let context: ModelContext
 
-    fileprivate init(context: ModelContext, deviceID: String, now: Date) {
+    fileprivate init(context: ModelContext, now: Date) {
         self.context = context
         self.now = now
-        tasks = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-        time = SwiftDataTimeTrackingRepository(context: context, deviceID: deviceID, nowProvider: { now })
-        pomodoro = SwiftDataPomodoroRepository(
-            context: context,
-            timeRepository: time,
-            deviceID: deviceID,
-            nowProvider: { now }
-        )
+        tasks = SwiftDataTaskRepository(context: context)
+        time = SwiftDataTimeTrackingRepository(context: context, nowProvider: { now })
+        pomodoro = SwiftDataPomodoroRepository(context: context, timeRepository: time, nowProvider: { now })
     }
 
     /// Records that scenes must re-read this segment. Call it with the old

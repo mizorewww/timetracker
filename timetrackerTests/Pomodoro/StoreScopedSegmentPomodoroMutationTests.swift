@@ -147,7 +147,6 @@ struct StoreScopedSegmentPomodoroMutationTests {
 
         _ = try StoreScopedTimerCommandCoordinator(
             session: .testHarness(container),
-            deviceID: "coordinator",
             nowProvider: { startedAt.addingTimeInterval(30) }
         ).stop(segmentID: fixture.activeSegmentID)
 
@@ -275,7 +274,6 @@ struct StoreScopedSegmentPomodoroMutationTests {
     ) -> StoreScopedSegmentCommandCoordinator {
         StoreScopedSegmentCommandCoordinator(
             session: .testHarness(container),
-            deviceID: "coordinator",
             nowProvider: { now }
         )
     }

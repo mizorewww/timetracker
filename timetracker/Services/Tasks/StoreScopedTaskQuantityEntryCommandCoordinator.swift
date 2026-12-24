@@ -6,8 +6,6 @@ import SwiftData
 @MainActor
 struct StoreScopedTaskQuantityEntryCommandCoordinator {
     let session: StoreMutationSession
-    var deviceID = DeviceIdentity.current
-    var nowProvider: () -> Date = Date.init
 
     /// Fails when the goal is no longer the one shown, as its unit may differ.
     func record(_ shown: TaskQuantityProgressSnapshot, amount: Int, recordedAt: Date) throws {
@@ -21,8 +19,8 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
                 taskID: shown.taskID,
                 amount: amount,
                 recordedAt: recordedAt,
-                createdAt: nowProvider(),
-                deviceID: deviceID
+                createdAt: Date(),
+                deviceID: DeviceIdentity.current
             ))
         }
     }
@@ -33,14 +31,14 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
             _ = try recordableGoal(taskID: entry.taskID, amount: amount, in: context)
             entry.amount = amount
             entry.recordedAt = recordedAt
-            entry.markMutated(at: nowProvider(), deviceID: deviceID)
+            entry.markMutated(at: Date(), deviceID: DeviceIdentity.current)
         }
     }
 
     func delete(_ shown: TaskQuantityEntrySnapshot) throws {
         try session.withFreshMutationContext { context in
             let entry = try currentEntry(shown, in: context)
-            entry.markDeleted(at: nowProvider(), deviceID: deviceID)
+            entry.markDeleted(at: Date(), deviceID: DeviceIdentity.current)
         }
     }
 
@@ -70,7 +68,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
         guard TaskQuantityPolicy.valueRange.contains(amount) else {
             throw TaskQuantityEntryMutationError.invalidAmount
         }
-        guard try SwiftDataTaskRepository(context: context, deviceID: deviceID).directWorkTask(id: taskID) != nil else {
+        guard try SwiftDataTaskRepository(context: context).directWorkTask(id: taskID) != nil else {
             throw TaskQuantityEntryMutationError.taskUnavailable
         }
         let goalID = TaskProgressIdentity.quantityGoalID(taskID: taskID)

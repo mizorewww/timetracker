@@ -24,8 +24,6 @@ enum StoreScopedInboxMutationError: LocalizedError, Equatable {
 @MainActor
 struct StoreScopedInboxCommandCoordinator {
     let session: StoreMutationSession
-    var deviceID = DeviceIdentity.current
-    var nowProvider: () -> Date = Date.init
 
     func add(title: String) throws -> Bool {
         guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return false }
@@ -34,7 +32,7 @@ struct StoreScopedInboxCommandCoordinator {
             let item = try InboxItem(
                 title: title,
                 sortOrder: SortOrderPolicy.after(openItems(context: context).map(\.sortOrder).max()),
-                deviceID: deviceID
+                deviceID: DeviceIdentity.current
             )
             context.insert(item)
             return true
@@ -94,7 +92,7 @@ struct StoreScopedInboxCommandCoordinator {
             for (index, id) in orderedItemIDs.enumerated() {
                 guard let item = itemByID[id], item.sortOrder != SortOrderPolicy.position(index) else { continue }
                 item.sortOrder = SortOrderPolicy.position(index)
-                item.markMutated(at: nowProvider(), deviceID: deviceID)
+                item.markMutated(at: Date(), deviceID: DeviceIdentity.current)
                 didMove = true
             }
             return didMove
@@ -117,7 +115,7 @@ struct StoreScopedInboxCommandCoordinator {
 
     func tombstoneSuggestions(for item: InboxItem, context: ModelContext, now: Date) throws {
         for suggestion in try suggestions(for: item, context: context) {
-            suggestion.markDeleted(at: now, deviceID: deviceID)
+            suggestion.markDeleted(at: now, deviceID: DeviceIdentity.current)
         }
     }
 
@@ -135,9 +133,9 @@ struct StoreScopedInboxCommandCoordinator {
             guard let item = try visibleItem(id: itemID, context: context) else {
                 throw StoreScopedInboxMutationError.inboxChanged
             }
-            let now = nowProvider()
+            let now = Date()
             guard try change(item, context, now) else { return false }
-            item.markMutated(at: now, deviceID: deviceID)
+            item.markMutated(at: now, deviceID: DeviceIdentity.current)
             return true
         }
     }

@@ -251,7 +251,6 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
     ) -> StoreScopedPomodoroCommandCoordinator {
         StoreScopedPomodoroCommandCoordinator(
             session: .testHarness(container),
-            deviceID: "test",
             nowProvider: { now }
         )
     }

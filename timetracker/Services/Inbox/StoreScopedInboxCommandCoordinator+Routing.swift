@@ -49,12 +49,12 @@ extension StoreScopedInboxCommandCoordinator {
         suggestion: InboxSuggestion?,
         context: ModelContext
     ) throws -> InboxManualRouteOutcome {
-        let now = nowProvider()
+        let now = Date()
         let outcome: InboxManualRouteOutcome
         switch destination {
         case let .childTask(parentTaskID):
             try requireTrackableTask(parentTaskID, context: context)
-            let task = try SwiftDataTaskRepository(context: context, deviceID: deviceID).createTask(
+            let task = try SwiftDataTaskRepository(context: context).createTask(
                 title: item.title,
                 parentID: parentTaskID,
                 colorHex: suggestion?.colorHex,
@@ -64,7 +64,7 @@ extension StoreScopedInboxCommandCoordinator {
             outcome = InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
 
         case let .category(categoryID):
-            let repository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+            let repository = SwiftDataTaskRepository(context: context)
             guard try repository.category(id: categoryID) != nil else {
                 throw StoreScopedInboxMutationError.categoryUnavailable
             }
@@ -85,12 +85,12 @@ extension StoreScopedInboxCommandCoordinator {
         }
 
         try tombstoneSuggestions(for: item, context: context, now: now)
-        item.markDeleted(at: now, deviceID: deviceID)
+        item.markDeleted(at: now, deviceID: DeviceIdentity.current)
         return outcome
     }
 
     func trackableTaskIDs(context: ModelContext) throws -> Set<UUID> {
-        let tasks = try SwiftDataTaskRepository(context: context, deviceID: deviceID).allNodes()
+        let tasks = try SwiftDataTaskRepository(context: context).allNodes()
         return TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
     }
 
@@ -115,7 +115,7 @@ extension StoreScopedInboxCommandCoordinator {
             title: item.title,
             isCompleted: false,
             sortOrder: SortOrderPolicy.after(existingItems.map(\.sortOrder).max()),
-            deviceID: deviceID
+            deviceID: DeviceIdentity.current
         )
         context.insert(checklistItem)
         context.insert(ChecklistItemVisual(
@@ -125,7 +125,7 @@ extension StoreScopedInboxCommandCoordinator {
             suggestionTitleSnapshot: suggestion.map { _ in item.title },
             suggestionModelID: suggestion?.modelID,
             suggestionGeneratedAt: suggestion.map { _ in now },
-            deviceID: deviceID
+            deviceID: DeviceIdentity.current
         ))
     }
 }

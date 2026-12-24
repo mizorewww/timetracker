@@ -4,11 +4,10 @@ import Foundation
 @MainActor
 struct StoreScopedSegmentCommandCoordinator {
     let session: StoreMutationSession
-    var deviceID: String?
     var nowProvider: () -> Date = Date.init
 
     func addManualTime(draft: ManualTimeDraft, taskID: UUID) throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             let segment = try ledger.time.addManualSegment(
                 taskID: taskID,
                 startedAt: draft.startedAt,
@@ -21,7 +20,7 @@ struct StoreScopedSegmentCommandCoordinator {
     }
 
     func update(draft: SegmentEditorDraft, taskID: UUID) throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             let (segment, run) = try target(draft.segmentID, expecting: draft.baseline, in: ledger)
             if draft.isActive {
                 guard draft.startedAt <= ledger.now else {
@@ -55,7 +54,7 @@ struct StoreScopedSegmentCommandCoordinator {
     /// Deletes a record. A Pomodoro run cannot outlive the record it belongs
     /// to, so it is deleted with its whole session.
     func delete(segmentID: UUID, expectedBaseline: SegmentEditorDraftBaseline?) throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             let (segment, run) = try target(segmentID, expecting: expectedBaseline, in: ledger)
             try noteSession(of: segment, in: ledger)
             if let run {

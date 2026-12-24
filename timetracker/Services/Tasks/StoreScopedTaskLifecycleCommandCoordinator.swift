@@ -7,23 +7,11 @@ import SwiftData
 @MainActor
 struct StoreScopedTaskLifecycleCommandCoordinator {
     let session: StoreMutationSession
-    let deviceID: String?
-
-    init(
-        session: StoreMutationSession,
-        deviceID: String? = nil
-    ) {
-        self.session = session
-        self.deviceID = deviceID
-    }
 
     /// Returns whether the task was not archived before.
     func archive(taskID: UUID) throws -> Bool {
         try session.withFreshMutationContext { context in
-            let taskRepository = SwiftDataTaskRepository(
-                context: context,
-                deviceID: deviceID
-            )
+            let taskRepository = SwiftDataTaskRepository(context: context)
             let tasks = try taskRepository.allNodes()
             guard let task = tasks.first(where: { $0.id == taskID }) else {
                 throw TaskLifecycleMutationError.taskNotFound
@@ -46,10 +34,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
     /// Returns whether the task was archived before.
     func unarchive(taskID: UUID) throws -> Bool {
         try session.withFreshMutationContext { context in
-            let taskRepository = SwiftDataTaskRepository(
-                context: context,
-                deviceID: deviceID
-            )
+            let taskRepository = SwiftDataTaskRepository(context: context)
             let tasks = try taskRepository.allNodes()
             guard let task = tasks.first(where: { $0.id == taskID }) else {
                 throw TaskLifecycleMutationError.taskNotFound
@@ -88,11 +73,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 confirmsQuantityProgressReset: draft.confirmsQuantityProgressReset
             )
         return try session.withFreshMutationContext { context in
-            let resolvedDeviceID = deviceID ?? DeviceIdentity.current
-            let taskRepository = SwiftDataTaskRepository(
-                context: context,
-                deviceID: resolvedDeviceID
-            )
+            let taskRepository = SwiftDataTaskRepository(context: context)
             let tasksBeforeSave = try taskRepository.allNodes()
             let existingTask: TaskNode?
             if let taskID = draft.taskID {
@@ -147,11 +128,11 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 drafts: draft.checklistItems,
                 taskID: savedTaskID,
                 context: context,
-                deviceID: resolvedDeviceID
+                deviceID: DeviceIdentity.current
             )
             try TaskDraftProgressMutationService(
                 context: context,
-                deviceID: resolvedDeviceID
+                deviceID: DeviceIdentity.current
             ).apply(
                 preparedProgress,
                 to: savedTaskID,

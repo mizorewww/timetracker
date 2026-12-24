@@ -3,7 +3,6 @@ import Foundation
 @MainActor
 struct StoreScopedPomodoroCommandCoordinator {
     let session: StoreMutationSession
-    var deviceID: String?
     var nowProvider: () -> Date = Date.init
 
     func start(
@@ -13,7 +12,7 @@ struct StoreScopedPomodoroCommandCoordinator {
         longBreakSeconds: Int?,
         targetRounds: Int
     ) throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             guard try ledger.tasks.directWorkTask(id: taskID) != nil else {
                 throw SystemActionCommandError.taskNotFound
             }
@@ -38,7 +37,7 @@ struct StoreScopedPomodoroCommandCoordinator {
 
     /// Starts the next focus round after a break.
     func resume(phase: PomodoroPhaseToken) throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             guard let run = try ledger.pomodoro.run(in: phase),
                   run.state == .shortBreak || run.state == .longBreak
             else {
@@ -52,7 +51,7 @@ struct StoreScopedPomodoroCommandCoordinator {
     }
 
     func cancel(phase: PomodoroPhaseToken) throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             guard let run = try ledger.pomodoro.run(in: phase) else { return nil }
             ledger.note(run)
             try ledger.pomodoro.cancel(run)
@@ -64,7 +63,7 @@ struct StoreScopedPomodoroCommandCoordinator {
     /// when someone starts the next round, so returning from suspension never
     /// backdates a focus.
     func completeExpiredFocuses() throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             for run in try ledger.pomodoro.activeRuns() where try ledger.pomodoro.completeExpiredFocus(run) {
                 ledger.note(run)
             }

@@ -160,7 +160,7 @@ struct EarlierDailyTaskTests {
     func anInboxSuggestionFromAnEarlierDayGoesToTheLatest() throws {
         let fixture = try makeFixture()
         let inbox = StoreScopedInboxCommandCoordinator(
-            session: .testHarness(fixture.context.container), deviceID: "seed"
+            session: .testHarness(fixture.context.container)
         )
         #expect(try inbox.add(title: "Return the book"))
         let context = ModelContext(fixture.context.container)

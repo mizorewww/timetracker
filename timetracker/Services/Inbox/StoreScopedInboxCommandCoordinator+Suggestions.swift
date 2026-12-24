@@ -33,7 +33,7 @@ extension StoreScopedInboxCommandCoordinator {
                   try isAvailable(result.destination, context: context)
             else { return false }
 
-            let now = nowProvider()
+            let now = Date()
             try tombstoneSuggestions(for: item, context: context, now: now)
             context.insert(InboxSuggestion(
                 item: item,
@@ -43,7 +43,7 @@ extension StoreScopedInboxCommandCoordinator {
                 colorHex: ChecklistVisualSanitizer.sanitizedColor(result.colorHex),
                 modelID: result.modelID,
                 generatedAt: now,
-                deviceID: deviceID
+                deviceID: DeviceIdentity.current
             ))
             return true
         }
@@ -68,7 +68,7 @@ extension StoreScopedInboxCommandCoordinator {
         _ destination: InboxManualRouteDestination,
         context: ModelContext
     ) throws -> InboxManualRouteDestination {
-        let recurrence = TaskRecurrenceService(context: context, deviceID: deviceID, now: Date())
+        let recurrence = TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: Date())
         return switch destination {
         case let .childTask(taskID): try .childTask(parentTaskID: recurrence.latestTaskID(for: taskID))
         case let .checklist(taskID): try .checklist(taskID: recurrence.latestTaskID(for: taskID))
@@ -84,7 +84,7 @@ extension StoreScopedInboxCommandCoordinator {
         case let .childTask(taskID), let .checklist(taskID):
             try trackableTaskIDs(context: context).contains(taskID)
         case let .category(categoryID):
-            try SwiftDataTaskRepository(context: context, deviceID: deviceID).category(id: categoryID) != nil
+            try SwiftDataTaskRepository(context: context).category(id: categoryID) != nil
         }
     }
 }

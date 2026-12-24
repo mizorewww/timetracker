@@ -136,7 +136,6 @@ struct TaskRecurrenceWorkEligibilityTests {
         let fixture = try makeFixture()
         let timer = StoreScopedTimerCommandCoordinator(
             session: .testHarness(fixture.container),
-            deviceID: "timer",
             nowProvider: { fixture.now }
         )
 
@@ -149,7 +148,6 @@ struct TaskRecurrenceWorkEligibilityTests {
 
         let pomodoro = StoreScopedPomodoroCommandCoordinator(
             session: .testHarness(fixture.container),
-            deviceID: "pomodoro",
             nowProvider: { fixture.now }
         )
         #expect(throws: SystemActionCommandError.taskNotFound) {

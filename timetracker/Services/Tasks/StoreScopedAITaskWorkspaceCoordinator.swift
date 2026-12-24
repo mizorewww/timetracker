@@ -5,12 +5,9 @@ import SwiftData
 /// reviewed. Both cover every task, so they run off the main actor.
 actor StoreScopedAITaskWorkspaceCoordinator {
     private let session: StoreMutationSession
-    private let deviceID: String
 
-    @MainActor
-    init(session: StoreMutationSession, deviceID: String = DeviceIdentity.current) {
+    init(session: StoreMutationSession) {
         self.session = session
-        self.deviceID = deviceID
     }
 
     func captureSnapshot() throws -> AITaskWorkspaceSnapshot {
@@ -53,8 +50,8 @@ actor StoreScopedAITaskWorkspaceCoordinator {
 
 private extension StoreScopedAITaskWorkspaceCoordinator {
     func apply(_ operation: AITaskWorkspaceOperation, in context: ModelContext) throws {
-        let repository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-        let checklist = ChecklistItemWriter(context: context, deviceID: deviceID, now: Date())
+        let repository = SwiftDataTaskRepository(context: context)
+        let checklist = ChecklistItemWriter(context: context, deviceID: DeviceIdentity.current, now: Date())
         switch operation {
         case .useExistingCategory:
             return
@@ -141,7 +138,7 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
             dailyRecurrence: task.dailyRecurrence,
             confirmsQuantityProgressReset: true
         )
-        _ = try TaskDraftProgressMutationService(context: context, deviceID: deviceID)
+        _ = try TaskDraftProgressMutationService(context: context, deviceID: DeviceIdentity.current)
             .apply(draft, to: task.id, now: Date())
     }
 

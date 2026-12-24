@@ -61,7 +61,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         _ = try scene.add(title: "Stale")
         let item = try #require(try openItems(context.container).first)
         let baseline = InboxManualRouteBaseline(item: item)
-        _ = try coordinator(context.container, deviceID: "sibling").delete(itemID: item.id)
+        _ = try coordinator(context.container).delete(itemID: item.id)
 
         #expect(throws: StoreScopedInboxMutationError.inboxChanged) {
             try scene.route(baseline: baseline, destination: .checklist(taskID: task.id))
@@ -110,8 +110,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         try context.save()
 
         _ = try StoreScopedInboxCommandCoordinator(
-            session: .testHarness(context.container),
-            deviceID: "test"
+            session: .testHarness(context.container)
         ).applySuggestion(
             baseline: InboxSuggestionApplyBaseline(item: inboxItem, suggestion: suggestion)
         )
@@ -301,11 +300,8 @@ struct StoreScopedInboxCommandCoordinatorTests {
         #expect(requests.withLock { $0 } == 1)
     }
 
-    private func coordinator(
-        _ container: ModelContainer,
-        deviceID: String = "scene"
-    ) -> StoreScopedInboxCommandCoordinator {
-        StoreScopedInboxCommandCoordinator(session: .testHarness(container), deviceID: deviceID)
+    private func coordinator(_ container: ModelContainer) -> StoreScopedInboxCommandCoordinator {
+        StoreScopedInboxCommandCoordinator(session: .testHarness(container))
     }
 
     private func openItems(_ container: ModelContainer) throws -> [InboxItem] {

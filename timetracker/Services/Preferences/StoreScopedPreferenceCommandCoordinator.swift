@@ -9,14 +9,13 @@ struct StoreScopedPreferenceCommandCoordinator {
     typealias Value = (key: AppPreferenceKey, value: any Encodable)
 
     let session: StoreMutationSession
-    var nowProvider: () -> Date = Date.init
 
     /// `applyingLocalMutation` couples a synchronous device-local change (a
     /// Keychain write) with the synced one: neither happens without the other.
     func set(_ values: [Value], applyingLocalMutation: () throws -> Void = {}) throws {
         try session.withFreshMutationContext { context in
             try applyingLocalMutation()
-            let now = nowProvider()
+            let now = Date()
             for (key, value) in values {
                 try set(key.rawValue, to: PreferenceJSON.encode(value), at: now, in: context)
             }

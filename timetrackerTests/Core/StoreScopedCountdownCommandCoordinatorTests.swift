@@ -11,10 +11,10 @@ struct StoreScopedCountdownCommandCoordinatorTests {
     @Test
     func anEventIsAddedEditedAndDeleted() throws {
         let context = try makeTestContext()
-        try makeCoordinator(container: context.container).add()
+        try StoreScopedCountdownCommandCoordinator(session: .testHarness(context.container)).add()
         let added = try #require(try allEvents(in: context.container).only)
         let newDate = Date(timeIntervalSinceReferenceDate: 900_000)
-        let editor = makeCoordinator(container: context.container)
+        let editor = StoreScopedCountdownCommandCoordinator(session: .testHarness(context.container))
 
         try editor.update(eventID: added.id, title: "  Launch day  ", date: newDate)
         #expect(throws: (any Error).self) {
@@ -52,20 +52,17 @@ struct StoreScopedCountdownCommandCoordinatorTests {
     @Test
     func mutationAgainstATombstonedEventFailsAsUnavailable() throws {
         let context = try makeTestContext()
-        let coordinator = makeCoordinator(container: context.container)
+        let coordinator = StoreScopedCountdownCommandCoordinator(session: .testHarness(context.container))
         try coordinator.add()
         let added = try #require(try allEvents(in: context.container).only)
         let eventID = added.id
-        let tombstonedAt = Date(timeIntervalSinceReferenceDate: 500_000)
 
         let siblingContext = ModelContext(context.container)
         let siblingEvent = try #require(
             try siblingContext.fetch(FetchDescriptor<CountdownEvent>())
                 .first { $0.id == added.id }
         )
-        siblingEvent.deletedAt = tombstonedAt
-        siblingEvent.updatedAt = tombstonedAt
-        siblingEvent.clientMutationID = UUID()
+        siblingEvent.markDeleted(at: Date(), deviceID: "other")
         try siblingContext.save()
 
         #expect(throws: StoreScopedCountdownMutationError.eventUnavailable) {
@@ -76,19 +73,8 @@ struct StoreScopedCountdownCommandCoordinatorTests {
         }
 
         let persisted = try #require(try allEvents(in: context.container).only)
-        #expect(persisted.deletedAt == tombstonedAt)
+        #expect(persisted.clientMutationID == siblingEvent.clientMutationID)
         #expect(persisted.title == added.title)
-    }
-
-    private func makeCoordinator(
-        container: ModelContainer,
-        now: Date = Date(timeIntervalSinceReferenceDate: 100_000)
-    ) -> StoreScopedCountdownCommandCoordinator {
-        StoreScopedCountdownCommandCoordinator(
-            session: .testHarness(container),
-            deviceID: "test",
-            nowProvider: { now }
-        )
     }
 
     private func allEvents(in container: ModelContainer) throws -> [CountdownEvent] {

@@ -11,8 +11,7 @@ struct AITaskWorkspaceApplyTests {
         let context = try makeTestContext()
         let taskID = try seedTasks(count: 1, in: context)[0]
         let coordinator = StoreScopedAITaskWorkspaceCoordinator(
-            session: .testHarness(context.container),
-            deviceID: "ai-stale-test"
+            session: .testHarness(context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
         let operation = try updateOperation(
@@ -44,8 +43,7 @@ struct AITaskWorkspaceApplyTests {
             .insert(.init(title: "Item", sortOrder: 0), taskID: taskID)
         try context.save()
         let coordinator = StoreScopedAITaskWorkspaceCoordinator(
-            session: .testHarness(context.container),
-            deviceID: "ai-icon-test"
+            session: .testHarness(context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
         let rename = try updateOperation(taskID: taskID, title: "Renamed", baseline: baseline)
@@ -74,8 +72,7 @@ struct AITaskWorkspaceApplyTests {
         let context = try makeTestContext()
         let taskID = try seedTasks(count: 1, in: context)[0]
         let coordinator = StoreScopedAITaskWorkspaceCoordinator(
-            session: .testHarness(context.container),
-            deviceID: "ai-rollback-test"
+            session: .testHarness(context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
         let missingItem = AITaskWorkspaceChecklistItem(
@@ -110,8 +107,7 @@ struct AITaskWorkspaceApplyTests {
         context.insert(TaskCategoryAssignment(taskID: root.id, categoryID: missingID, deviceID: "seed"))
         try context.save()
         let coordinator = StoreScopedAITaskWorkspaceCoordinator(
-            session: .testHarness(context.container),
-            deviceID: "ai-unsynced-test"
+            session: .testHarness(context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
 
@@ -139,8 +135,7 @@ struct AITaskWorkspaceApplyTests {
         context.insert(category)
         try context.save()
         let coordinator = StoreScopedAITaskWorkspaceCoordinator(
-            session: .testHarness(context.container),
-            deviceID: "ai-cycle-test"
+            session: .testHarness(context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
         let before = try #require(baseline.tasks.first { $0.parentID == nil })
@@ -183,8 +178,7 @@ struct AITaskWorkspaceApplyTests {
         try context.save()
 
         let coordinator = StoreScopedAITaskWorkspaceCoordinator(
-            session: .testHarness(context.container),
-            deviceID: "ai-archive-test"
+            session: .testHarness(context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
         let before = try #require(

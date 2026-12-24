@@ -6,7 +6,6 @@ import Foundation
 @MainActor
 struct StoreScopedTimerCommandCoordinator {
     let session: StoreMutationSession
-    var deviceID: String?
     var nowProvider: () -> Date = Date.init
 
     /// Starts a timer, or keeps the one already running for the task. The
@@ -17,7 +16,7 @@ struct StoreScopedTimerCommandCoordinator {
         source: TimeSessionSource = .timer,
         movesToToday: Bool = false
     ) throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             let taskID = movesToToday ? try ledger.currentTaskID(for: taskID) : taskID
             guard try ledger.tasks.directWorkTask(id: taskID) != nil else {
                 throw SystemActionCommandError.taskNotFound
@@ -50,7 +49,7 @@ struct StoreScopedTimerCommandCoordinator {
     /// Stops one timer: the given one, the task's only one, or the only one
     /// running. Stops nothing when that does not identify exactly one.
     func stop(segmentID: UUID? = nil, taskID: UUID? = nil) throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             let matches = try ledger.activeSegments().filter {
                 (segmentID == nil || $0.id == segmentID) && (taskID == nil || $0.taskID == taskID)
             }
@@ -61,7 +60,7 @@ struct StoreScopedTimerCommandCoordinator {
     }
 
     func stopAll() throws -> LedgerCommandResult {
-        try session.withLedger(deviceID: deviceID, now: nowProvider()) { ledger in
+        try session.withLedger(now: nowProvider()) { ledger in
             for segment in try ledger.activeSegments() {
                 try ledger.stop(segment)
             }

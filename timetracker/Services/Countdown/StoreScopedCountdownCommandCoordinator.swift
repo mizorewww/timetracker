@@ -18,18 +18,6 @@ enum StoreScopedCountdownMutationError: LocalizedError, Equatable {
 @MainActor
 struct StoreScopedCountdownCommandCoordinator {
     let session: StoreMutationSession
-    let deviceID: String
-    let nowProvider: () -> Date
-
-    init(
-        session: StoreMutationSession,
-        deviceID: String = DeviceIdentity.current,
-        nowProvider: @escaping () -> Date = Date.init
-    ) {
-        self.session = session
-        self.deviceID = deviceID
-        self.nowProvider = nowProvider
-    }
 
     func add() throws {
         let title = AppStrings.localized("task.newEvent")
@@ -37,7 +25,7 @@ struct StoreScopedCountdownCommandCoordinator {
             context.insert(CountdownEvent(
                 title: title,
                 date: Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date(),
-                deviceID: deviceID
+                deviceID: DeviceIdentity.current
             ))
         }
     }
@@ -79,9 +67,9 @@ struct StoreScopedCountdownCommandCoordinator {
             else {
                 throw StoreScopedCountdownMutationError.eventUnavailable
             }
-            let now = nowProvider()
+            let now = Date()
             operation(event, now)
-            event.markMutated(at: now, deviceID: deviceID)
+            event.markMutated(at: now, deviceID: DeviceIdentity.current)
         }
     }
 }

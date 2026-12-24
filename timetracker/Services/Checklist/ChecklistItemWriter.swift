@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// Writes a checklist item together with its icon, inside a store transaction.
-/// The task editor, the inbox and AI plans all save items through here.
+/// The task editor and AI plans save items through here.
 nonisolated struct ChecklistItemWriter {
     struct Values {
         var title: String

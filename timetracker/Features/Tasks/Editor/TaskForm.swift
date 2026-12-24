@@ -118,7 +118,8 @@ final class TaskForm {
 
     private func openParentPicker() {
         page.view.endEditing(true)
-        let choose = { [self] (parentID: UUID?) in
+        // Keeps the page while the picker is open, even when a deletion elsewhere closes both.
+        let choose = { [self, page] (parentID: UUID?) in
             draft.parentID = parentID
             onCommit()
             page.navigationController?.popToViewController(page, animated: true)

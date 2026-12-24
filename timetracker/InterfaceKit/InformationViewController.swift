@@ -33,6 +33,8 @@ final class InformationViewController: ListViewController {
     /// is no room for one.
     static func presented(_ page: InformationPage, from source: UIView) -> UIViewController {
         let navigation = UINavigationController(rootViewController: InformationViewController(page))
+        // The popover and the sheet bring their own surface.
+        navigation.view.backgroundColor = .clear
         navigation.modalPresentationStyle = .popover
         if let popover = navigation.popoverPresentationController {
             popover.sourceItem = source
@@ -52,7 +54,6 @@ final class InformationViewController: ListViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // The popover and the sheet bring their own surface.
         view.backgroundColor = .clear
         collectionView.backgroundColor = .clear
         collectionView.accessibilityIdentifier = page.viewIdentifier

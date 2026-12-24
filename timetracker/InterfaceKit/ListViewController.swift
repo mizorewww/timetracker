@@ -190,6 +190,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         UICollectionViewCompositionalLayout { [weak self] index, environment in
             guard let self else { return nil }
             var configuration = UICollectionLayoutListConfiguration(appearance: listAppearance)
+            // The page draws it, or what the page is presented in.
+            configuration.backgroundColor = .clear
             if let id = dataSource.sectionIdentifier(for: index), let section = sections[id] {
                 let hasHeader = section.header != nil || section.headerConfiguration != nil
                 configuration.headerMode = hasHeader ? .supplementary : .none

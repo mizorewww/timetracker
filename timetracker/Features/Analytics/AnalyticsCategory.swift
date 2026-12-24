@@ -78,7 +78,7 @@ enum AnalyticsCategory: String, CaseIterable, Hashable, Identifiable {
         case .pomodoro:
             (AppStrings.localized("pomodoro.state.completed"), "\(snapshot.overview.pomodoroCount)")
         case .decisions:
-            (snapshot.insights.first { $0.id == "comparison" } ?? snapshot.insights.first).map { ($0.title, $0.value) }
+            snapshot.insights.first { $0.id == "comparison" }.map { ($0.title, $0.value) }
         case .quality:
             (
                 AppStrings.localized("analytics.quality.overlapRatio"),

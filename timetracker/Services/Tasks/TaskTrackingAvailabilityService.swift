@@ -1,10 +1,5 @@
 import Foundation
 
-nonisolated enum TaskParentChangeBlocker: Equatable {
-    case archived
-    case unavailable
-}
-
 /// Which tasks take part. An archived task hides everything below it, and
 /// hidden tasks receive neither time nor subtasks.
 nonisolated enum TaskTrackingAvailabilityService {
@@ -51,17 +46,5 @@ nonisolated enum TaskTrackingAvailabilityService {
                     result[day.generatedTaskID] = latest.generatedTaskID
                 }
             }
-    }
-
-    /// A task can leave an unavailable ancestor branch as long as its own
-    /// lifecycle still accepts edits.
-    static func parentChangeBlocker(for task: TaskNode) -> TaskParentChangeBlocker? {
-        if task.deletedAt != nil {
-            return .unavailable
-        }
-        if task.isArchivedForLifecycle {
-            return .archived
-        }
-        return nil
     }
 }

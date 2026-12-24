@@ -39,7 +39,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             guard let task = tasks.first(where: { $0.id == taskID }) else {
                 throw TaskLifecycleMutationError.taskNotFound
             }
-            guard task.deletedAt == nil, task.isArchivedForLifecycle else { return false }
+            guard task.isArchivedForLifecycle else { return false }
             let ancestorIDs = TaskTreeService.ancestorIDs(of: taskID, parentIDs: TaskTreeService.parentIDs(of: tasks))
             guard tasks.contains(where: { ancestorIDs.contains($0.id) && $0.isArchivedForLifecycle }) == false else {
                 throw TaskLifecycleMutationError.archivedAncestorMustRestoreFirst
@@ -118,9 +118,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
 
     private static func validateParent(_ parentID: UUID?, of task: TaskNode?, tasks: [TaskNode]) throws {
         guard parentID != task?.parentID else { return }
-        if let task, let blocker = TaskTrackingAvailabilityService.parentChangeBlocker(for: task) {
-            throw TaskLifecycleMutationError.parentChangeBlocked(blocker)
-        }
+        if task?.isArchivedForLifecycle == true { throw TaskLifecycleMutationError.archivedCannotMove }
         if let parentID, TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks).contains(parentID) == false {
             throw TaskLifecycleMutationError.parentUnavailable
         }

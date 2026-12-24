@@ -74,15 +74,12 @@ struct ClearAllDataCommandTests {
     func failedClearRestoresTheAPIKeyAndAutomaticSuggestionSetting() throws {
         let savedDefaults = Self.saveLocalDefaults()
         defer { Self.restoreLocalDefaults(savedDefaults) }
-        let storeURL = try makeStoreDirectory().appending(path: "clear-all.store")
-        let schema = TimeTrackerModelRegistry.currentSchema
         let taskID = UUID()
-        try initializeWritableStore(at: storeURL, schema: schema) { context in
+        let context = try ModelContext(makeReadOnlyContainer { context in
             let task = TaskNode(title: "Keep", parentID: nil, deviceID: "seed")
             task.id = taskID
             context.insert(task)
-        }
-        let context = try ModelContext(makeReadOnlyContainer(at: storeURL, schema: schema))
+        })
         let credentialStore = InMemoryCredentialStore(Self.credential)
         AppDefaults.shared.set(false, forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled)
         let store = TimeTrackerStore(

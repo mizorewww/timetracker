@@ -74,11 +74,8 @@ struct SheetKeyboardTests {
         _ editor: Editor,
         _ body: (SheetNavigationController, UIViewController) async throws -> Void
     ) async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
         let host = UIViewController()
-        window.rootViewController = host
-        window.isHidden = false
+        let window = try showInWindow(host)
         defer { window.isHidden = true }
         let sheet = SheetNavigationController(rootViewController: editor)
         host.present(sheet, animated: false)

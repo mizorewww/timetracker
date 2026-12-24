@@ -7,7 +7,7 @@ import Testing
 struct RemoteChangeHistoryCursorTests {
     @Test
     func catchUpRefreshesOnlyScopesOfModelsChangedSinceThePreviousCall() throws {
-        let container = try makeFileBackedContainer()
+        let container = try makeDiskContainer()
         let readerContext = ModelContext(container)
         let cursor = RemoteChangeHistoryCursor(baselineDate: Date())
 
@@ -25,7 +25,7 @@ struct RemoteChangeHistoryCursorTests {
 
     @Test
     func catchUpSkipsThisProcessesStoreMutationsButNotOtherWriters() throws {
-        let container = try makeFileBackedContainer()
+        let container = try makeDiskContainer()
         let readerContext = ModelContext(container)
         let cursor = RemoteChangeHistoryCursor(baselineDate: Date())
 
@@ -58,27 +58,6 @@ struct RemoteChangeHistoryCursorTests {
         #expect(
             RemoteChangeHistoryCursor.scopes(forChangedEntityNames: ["RetiredModel"])
                 == StoreRefreshScope.full
-        )
-    }
-
-    private func makeFileBackedContainer() throws -> ModelContainer {
-        // SwiftData may close SQLite sidecars asynchronously; the sandbox temp
-        // directory is left to operating-system cleanup.
-        let directory = FileManager.default.temporaryDirectory.appending(
-            path: "RemoteChangeHistoryCursorTests-\(UUID().uuidString)",
-            directoryHint: .isDirectory
-        )
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let schema = TimeTrackerModelRegistry.currentSchema
-        let configuration = ModelConfiguration(
-            "RemoteChangeHistoryCursorTests-\(UUID().uuidString)",
-            schema: schema,
-            url: directory.appending(path: "history.store"),
-            cloudKitDatabase: .none
-        )
-        return try ModelContainer(
-            for: schema,
-            configurations: [configuration]
         )
     }
 }

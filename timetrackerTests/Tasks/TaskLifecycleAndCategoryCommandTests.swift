@@ -135,15 +135,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         try store.configureIfNeeded(context: context)
         try store.startTask(parent)
         try store.startTask(single)
-        let feedback = AppSceneFeedbackRouter()
-        let picker = TaskPickerViewController(
-            context: SceneContext(
-                store: store,
-                presentationRouter: AppPresentationRouter(feedbackRouter: feedback),
-                feedbackRouter: feedback
-            ),
-            mode: .timer
-        )
+        let picker = TaskPickerViewController(context: SceneContext(testing: store), mode: .timer)
 
         let sections = picker.makeSections()
         #expect(sections.first?.rows.count == 2)

@@ -144,11 +144,6 @@ struct AppCommandTests {
         let store = makeTestStore()
         try store.configureIfNeeded(context: context)
         store.selectedTaskID = nil
-        let feedbackRouter = AppSceneFeedbackRouter()
-        return (SceneContext(
-            store: store,
-            presentationRouter: AppPresentationRouter(feedbackRouter: feedbackRouter),
-            feedbackRouter: feedbackRouter
-        ), task.id)
+        return (SceneContext(testing: store), task.id)
     }
 }

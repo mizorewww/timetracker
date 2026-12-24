@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import timetracker
+import UIKit
 
 @MainActor
 func makeTestContext() throws -> ModelContext {
@@ -55,53 +56,59 @@ func setTestAllowParallelTimers(
         .set([(.allowParallelTimers, isEnabled)])
 }
 
-/// Creates and seeds a disk store, then closes it so tests can reopen it
-/// read-only to exercise save-failure paths.
+/// History and failing saves need a store on disk. SwiftData may close its
+/// files late, so they are left to the system's cleanup.
 @MainActor
-func initializeWritableStore(
-    at url: URL,
-    schema: Schema,
-    seed: (ModelContext) throws -> Void
-) throws {
-    let configuration = ModelConfiguration(
-        "WritableTestStore-\(UUID().uuidString)",
+func makeDiskContainer(at url: URL? = nil, allowsSave: Bool = true) throws -> ModelContainer {
+    let directory = FileManager.default.temporaryDirectory.appending(
+        path: "TimeTrackerTestStore-\(UUID().uuidString)", directoryHint: .isDirectory
+    )
+    if url == nil {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+    let schema = TimeTrackerModelRegistry.currentSchema
+    return try ModelContainer(for: schema, configurations: [ModelConfiguration(
+        "TimeTrackerTests-\(UUID().uuidString)",
         schema: schema,
-        url: url,
+        url: url ?? directory.appending(path: "test.store"),
+        allowsSave: allowsSave,
         cloudKitDatabase: .none
-    )
-    let container = try ModelContainer(
-        for: schema,
-        configurations: [configuration]
-    )
-    let context = ModelContext(container)
-    try seed(context)
-    try context.save()
+    )])
 }
 
+/// A seeded store in which every later save fails.
 @MainActor
-func makeReadOnlyContainer(at url: URL, schema: Schema) throws -> ModelContainer {
-    let configuration = ModelConfiguration(
-        "ReadOnlyTestStore-\(UUID().uuidString)",
-        schema: schema,
-        url: url,
-        allowsSave: false,
-        cloudKitDatabase: .none
-    )
-    return try ModelContainer(
-        for: schema,
-        configurations: [configuration]
-    )
+func makeReadOnlyContainer(seed: (ModelContext) throws -> Void) throws -> ModelContainer {
+    func makeSeededStore() throws -> URL? {
+        let container = try makeDiskContainer()
+        let context = ModelContext(container)
+        try seed(context)
+        try context.save()
+        return container.configurations.first?.url
+    }
+    let url = try #require(try makeSeededStore())
+    return try makeDiskContainer(at: url, allowsSave: false)
 }
 
-/// SwiftData may close SQLite sidecars asynchronously, so disk stores live in
-/// unique sandbox temp directories left for operating-system cleanup.
-func makeStoreDirectory() throws -> URL {
-    let url = FileManager.default.temporaryDirectory.appending(
-        path: "TimeTrackerTestStore-\(UUID().uuidString)",
-        directoryHint: .isDirectory
-    )
-    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    return url
+/// Shows a page the way a scene does; hide the window when done.
+@MainActor
+func showInWindow(_ rootViewController: UIViewController) throws -> UIWindow {
+    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    window.rootViewController = rootViewController
+    window.isHidden = false
+    return window
+}
+
+extension SceneContext {
+    init(testing store: TimeTrackerStore) {
+        let feedback = AppSceneFeedbackRouter()
+        self.init(
+            store: store,
+            presentationRouter: AppPresentationRouter(feedbackRouter: feedback),
+            feedbackRouter: feedback
+        )
+    }
 }
 
 /// Yields the main actor until `condition` holds or `timeout` elapses, then

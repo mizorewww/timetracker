@@ -54,63 +54,71 @@ struct TaskDetailAutosaveTests {
         #expect(fixture.autosave.problem == .invalid)
     }
 
-    private func makePageWithChecklist(
-        _ titles: [String]
-    ) throws -> (page: TaskDetailViewController, store: TimeTrackerStore, container: ModelContainer) {
-        let context = try makeTestContext()
-        let task = TaskNode(title: "Original", parentID: nil, deviceID: "seed")
-        context.insert(task)
-        let writer = ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
-        for (index, title) in titles.enumerated() {
-            writer.insert(.init(title: title, sortOrder: Double(index)), taskID: task.id)
+    /// A shown page of a task with these checklist items.
+    private struct Page {
+        let page: TaskDetailViewController
+        let context: SceneContext
+        let container: ModelContainer
+        let window: UIWindow
+
+        @MainActor
+        init(checklist titles: [String]) async throws {
+            let modelContext = try makeTestContext()
+            container = modelContext.container
+            let task = TaskNode(title: "Original", parentID: nil, deviceID: "seed")
+            modelContext.insert(task)
+            let writer = ChecklistItemWriter(context: modelContext, deviceID: "seed", now: Date())
+            for (index, title) in titles.enumerated() {
+                writer.insert(.init(title: title, sortOrder: Double(index)), taskID: task.id)
+            }
+            try modelContext.save()
+            let store = makeTestStore()
+            try store.configureIfNeeded(context: modelContext)
+            context = SceneContext(testing: store)
+            page = try TaskDetailViewController(
+                context: context,
+                task: #require(store.task(for: task.id)),
+                returnDestination: .tasks,
+                shell: .compact
+            )
+            let navigation = UINavigationController(rootViewController: UIViewController())
+            window = try showInWindow(navigation)
+            navigation.pushViewController(page, animated: false)
+            let page = page
+            #expect(await eventually { page.viewIfLoaded?.window != nil })
         }
-        try context.save()
-        let store = makeTestStore()
-        try store.configureIfNeeded(context: context)
-        let page = try makePage(for: task.id, store: store, feedback: AppSceneFeedbackRouter())
-        return (page, store, context.container)
-    }
 
-    private func makePage(
-        for taskID: UUID,
-        store: TimeTrackerStore,
-        feedback: AppSceneFeedbackRouter
-    ) throws -> TaskDetailViewController {
-        try TaskDetailViewController(
-            context: SceneContext(
-                store: store,
-                presentationRouter: AppPresentationRouter(feedbackRouter: feedback),
-                feedbackRouter: feedback
-            ),
-            task: #require(store.task(for: taskID)),
-            returnDestination: .tasks,
-            shell: .compact
-        )
-    }
+        /// Another device changes a row, and this one receives it.
+        @MainActor
+        func changeElsewhere<Model: SoftDeletablePersistentUUIDModel & PersistentModel>(
+            _: Model.Type, where matches: (Model) -> Bool = { _ in true }, _ change: (Model) -> Void
+        ) throws {
+            let other = ModelContext(container)
+            let found = try other.fetch(FetchDescriptor<Model>()).first(where: matches)
+            let row = try #require(found)
+            change(row)
+            row.markMutated(at: Date(), deviceID: "other")
+            try other.save()
+            try context.store.refresh()
+        }
 
-    private func show(_ page: UIViewController) throws -> UIWindow {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let navigation = UINavigationController(rootViewController: UIViewController())
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = navigation
-        window.isHidden = false
-        navigation.pushViewController(page, animated: false)
-        return window
+        @MainActor
+        func rowID(of title: String) throws -> String {
+            try #require(page.session.draft.checklistItems.first { $0.title == title }).id.uuidString
+        }
+
+        @MainActor
+        func savedItems() throws -> [ChecklistItem] {
+            try ModelContext(container).fetch(FetchDescriptor<ChecklistItem>())
+        }
     }
 
     /// A page below a symbol picker is not told when the stack goes.
     @Test(arguments: [false, true])
     func leavingWithAnInvalidEditSaysSo(coversPage: Bool) async throws {
-        let context = try makeTestContext()
-        let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
-            .createTask(title: "Original", parentID: nil)
-        let store = makeTestStore()
-        try store.configureIfNeeded(context: context)
-        let feedback = AppSceneFeedbackRouter()
-        let page = try makePage(for: task.id, store: store, feedback: feedback)
-        let window = try show(page)
-        defer { window.isHidden = true }
-        #expect(await eventually { page.viewIfLoaded?.window != nil })
+        let shown = try await Page(checklist: [])
+        defer { shown.window.isHidden = true }
+        let page = shown.page
 
         page.session.draft.title = "  "
         if coversPage {
@@ -119,98 +127,70 @@ struct TaskDetailAutosaveTests {
             page.navigationController?.popViewController(animated: true)
         }
 
-        #expect(await eventually { feedback.current != nil })
+        #expect(await eventually { shown.context.feedbackRouter.current != nil })
     }
 
     /// Nothing else saves or reports a symbol chosen while the task changed.
     @Test(arguments: [false, true])
     func aSymbolChosenBelowAPickerIsSavedOrReported(onlyAnIconChanged: Bool) async throws {
-        let context = try makeTestContext()
-        let task = TaskNode(title: "Original", parentID: nil, deviceID: "seed")
-        context.insert(task)
-        ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
-            .insert(.init(title: "Item", sortOrder: 0), taskID: task.id)
-        try context.save()
-        let store = makeTestStore()
-        try store.configureIfNeeded(context: context)
-        let feedback = AppSceneFeedbackRouter()
-        let page = try makePage(for: task.id, store: store, feedback: feedback)
-        let window = try show(page)
-        defer { window.isHidden = true }
-        #expect(await eventually { page.viewIfLoaded?.window != nil })
+        let shown = try await Page(checklist: ["Item"])
+        defer { shown.window.isHidden = true }
+        let page = shown.page
         page.navigationController?.pushViewController(UIViewController(), animated: false)
         #expect(await eventually { page.view.window == nil })
 
-        let other = ModelContext(context.container)
         if onlyAnIconChanged {
-            let visual = try #require(other.fetch(FetchDescriptor<ChecklistItemVisual>()).first)
-            visual.iconName = "book"
-            visual.markMutated(at: Date(), deviceID: "other")
+            try shown.changeElsewhere(ChecklistItemVisual.self) { $0.iconName = "book" }
         } else {
-            let stored = try #require(other.fetch(FetchDescriptor<TaskNode>()).first)
-            stored.title = "Elsewhere"
-            stored.markMutated(at: Date(), deviceID: "other")
+            try shown.changeElsewhere(TaskNode.self) { $0.title = "Elsewhere" }
         }
-        try other.save()
-        try store.refresh()
         page.session.draft.iconName = "paintbrush"
         page.commitField()
 
-        let saved = try #require(ModelContext(context.container).fetch(FetchDescriptor<TaskNode>()).first)
+        let saved = try #require(ModelContext(shown.container).fetch(FetchDescriptor<TaskNode>()).first)
         #expect((saved.iconName == "paintbrush") == onlyAnIconChanged)
-        #expect((feedback.current == nil) == onlyAnIconChanged)
+        #expect((shown.context.feedbackRouter.current == nil) == onlyAnIconChanged)
     }
 
     /// The icon of the item before arrives while the next one is typed.
     @Test
     func anAutomaticIconDoesNotBlockANewItem() async throws {
-        let (page, store, container) = try makePageWithChecklist(["First"])
-        let window = try show(page)
-        defer { window.isHidden = true }
-        #expect(await eventually { page.viewIfLoaded?.window != nil })
+        let shown = try await Page(checklist: ["First"])
+        defer { shown.window.isHidden = true }
+        let page = shown.page
         page.session.draft.checklistItems.append(ChecklistEditorDraft(title: "Typed"))
 
-        let other = ModelContext(container)
-        let visual = try #require(other.fetch(FetchDescriptor<ChecklistItemVisual>()).first)
-        visual.iconName = "book"
-        visual.markMutated(at: Date(), deviceID: "other")
-        try other.save()
-        try store.refresh()
+        try shown.changeElsewhere(ChecklistItemVisual.self) { $0.iconName = "book" }
         page.reload()
         page.updatePropertiesIfNeeded()
 
         #expect(page.saveNow())
-        let saved = try ModelContext(container).fetch(FetchDescriptor<ChecklistItem>())
-        #expect(Set(saved.map(\.title)) == ["First", "Typed"])
+        #expect(try Set(shown.savedItems().map(\.title)) == ["First", "Typed"])
         #expect(page.session.draft.checklistItems.first?.iconName == "book")
     }
 
     @Test(arguments: [false, true])
     func completingAnItemWhoseTitleIsEditedKeepsAChangeFromElsewhere(wasAddedHere: Bool) async throws {
-        let (page, store, container) = try makePageWithChecklist(wasAddedHere ? ["Second"] : ["First", "Second"])
-        let window = try show(page)
-        defer { window.isHidden = true }
-        #expect(await eventually { page.viewIfLoaded?.window != nil })
+        let shown = try await Page(checklist: wasAddedHere ? ["Second"] : ["First", "Second"])
+        defer { shown.window.isHidden = true }
+        let page = shown.page
         if wasAddedHere {
             page.session.draft.checklistItems.append(ChecklistEditorDraft(title: "First"))
             #expect(page.saveNow())
             page.reload()
         }
-        let rowID = try #require(page.session.draft.checklistItems.first { $0.title == "First" }).id.uuidString
-        page.beginEditing(row: rowID)
+        let row = try shown.rowID(of: "First")
+        page.beginEditing(row: row)
         #expect(page.isEditingText)
 
-        let other = ModelContext(container)
-        let second = try #require(other.fetch(FetchDescriptor<ChecklistItem>()).first { $0.title == "Second" })
-        second.title = "Renamed elsewhere"
-        second.markMutated(at: Date(), deviceID: "other")
-        try other.save()
-        try store.refresh()
-        page.cell(forRow: rowID)?.firstDescendant(CompletionButton.self)?.sendActions(for: .primaryActionTriggered)
+        try shown.changeElsewhere(ChecklistItem.self, where: { $0.title == "Second" }) { $0.title = "Renamed elsewhere" }
+        page.cell(forRow: row)?.firstDescendant(CompletionButton.self)?.sendActions(for: .primaryActionTriggered)
 
         #expect(page.saveNow())
-        let saved = try ModelContext(container).fetch(FetchDescriptor<ChecklistItem>())
+        let saved = try shown.savedItems()
         #expect(saved.first { $0.title == "First" }?.isCompleted == true)
+        // The heatmap counts the item on this day.
+        #expect(saved.first { $0.title == "First" }?.completedAt != nil)
         #expect(Set(saved.map(\.title)) == ["First", "Renamed elsewhere"])
     }
 
@@ -218,28 +198,16 @@ struct TaskDetailAutosaveTests {
     /// moving on to the changed item must not end that.
     @Test(arguments: [false, true])
     func movingTheCaretToAnItemRenamedElsewhereKeepsTheNewTitle(types: Bool) async throws {
-        let context = try makeTestContext()
-        let task = TaskNode(title: "Original", parentID: nil, deviceID: "seed")
-        context.insert(task)
-        let writer = ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
-        let first = writer.insert(.init(title: "First", sortOrder: 0), taskID: task.id)
-        let second = writer.insert(.init(title: "Second", sortOrder: 1), taskID: task.id)
-        try context.save()
-        let store = makeTestStore()
-        try store.configureIfNeeded(context: context)
-        let page = try makePage(for: task.id, store: store, feedback: AppSceneFeedbackRouter())
-        let window = try show(page)
-        defer { window.isHidden = true }
-        #expect(await eventually { page.viewIfLoaded?.window != nil })
+        let shown = try await Page(checklist: ["First", "Second"])
+        defer { shown.window.isHidden = true }
+        let page = shown.page
+        let second = try shown.rowID(of: "Second")
 
-        page.beginEditing(row: first.id.uuidString)
+        try page.beginEditing(row: shown.rowID(of: "First"))
         #expect(page.isEditingText)
-        second.title = "Renamed elsewhere"
-        second.markMutated(at: Date(), deviceID: "other")
-        try context.save()
-        try store.refresh()
-        page.beginEditing(row: second.id.uuidString)
-        let field = try #require(page.cell(forRow: second.id.uuidString)?.firstDescendant(FormTextView.self))
+        try shown.changeElsewhere(ChecklistItem.self, where: { $0.title == "Second" }) { $0.title = "Renamed elsewhere" }
+        page.beginEditing(row: second)
+        let field = try #require(page.cell(forRow: second)?.firstDescendant(FormTextView.self))
         #expect(field.isFirstResponder)
         page.reload()
         page.updatePropertiesIfNeeded()
@@ -247,9 +215,7 @@ struct TaskDetailAutosaveTests {
         page.view.endEditing(true)
         page.saveNow()
 
-        let itemID = second.id
-        let saved = try ModelContext(context.container).fetch(FetchDescriptor<ChecklistItem>()).first { $0.id == itemID }
-        #expect(saved?.title == "Renamed elsewhere")
+        #expect(try shown.savedItems().first { $0.id.uuidString == second }?.title == "Renamed elsewhere")
     }
 
     @Test

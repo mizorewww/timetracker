@@ -7,7 +7,7 @@ import Testing
 struct ForegroundRefreshTests {
     @Test
     func returningToTheForegroundShowsAnotherProcessesWrite() async throws {
-        let container = try makeHistoryBackedContainer()
+        let container = try makeDiskContainer()
         let store = makeTestStore()
         try store.configureIfNeeded(context: ModelContext(container))
 
@@ -21,20 +21,5 @@ struct ForegroundRefreshTests {
         await store.refreshForForeground()
 
         #expect(store.countdownEvents.map(\.title) == ["Launch"])
-    }
-
-    /// Persistent history needs a store on disk.
-    private func makeHistoryBackedContainer() throws -> ModelContainer {
-        let schema = TimeTrackerModelRegistry.currentSchema
-        let configuration = try ModelConfiguration(
-            "ForegroundRefreshTests-\(UUID().uuidString)",
-            schema: schema,
-            url: makeStoreDirectory().appending(path: "foreground.store"),
-            cloudKitDatabase: .none
-        )
-        return try ModelContainer(
-            for: schema,
-            configurations: [configuration]
-        )
     }
 }

@@ -41,12 +41,6 @@ struct AITaskPlanReviewTests {
     @Test
     func closingTheSheetCancelsTheRequest() async {
         let store = makeTestStore()
-        let feedback = AppSceneFeedbackRouter()
-        let context = SceneContext(
-            store: store,
-            presentationRouter: AppPresentationRouter(feedbackRouter: feedback),
-            feedbackRouter: feedback
-        )
         let (started, start) = AsyncStream.makeStream(of: Void.self)
         let model = AITaskPlanGenerationModel(
             captureBaseline: { Self.workspace([]) },
@@ -56,7 +50,7 @@ struct AITaskPlanReviewTests {
                 return Self.plan(Self.workspace([]), AITaskWorkspaceOverlay(snapshot: Self.workspace([])))
             }
         )
-        var sheet: AITaskPlanViewController? = AITaskPlanViewController(context: context, model: model) {}
+        var sheet: AITaskPlanViewController? = AITaskPlanViewController(context: SceneContext(testing: store), model: model) {}
         sheet?.loadViewIfNeeded()
         sheet?.updatePropertiesIfNeeded()
         let request = model.generate(request: "Plan my week")

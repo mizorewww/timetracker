@@ -73,6 +73,7 @@ struct CompactTimerSurface: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(minimumScaleFactor)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: maxWidth)
                 .accessibilityHidden(true)
         }

@@ -45,6 +45,8 @@ struct TimerText: View {
             .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.72)
+            // A time with an end fills the width it gets.
+            .multilineTextAlignment(.trailing)
             .frame(
                 minWidth: style == .lockScreen ? 78 : 64,
                 idealWidth: style == .lockScreen ? 88 : 72,

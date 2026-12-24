@@ -49,11 +49,7 @@ struct TimerText: View {
             .accessibilityLabel(String(localized: "live.timer.elapsed"))
             .accessibilityValue(stopwatchText)
             .accessibilityAddTraits(.updatesFrequently)
-            .accessibilityIdentifier(
-                style == .lockScreen
-                    ? "liveActivity.lockScreen.timer"
-                    : "liveActivity.expanded.timer"
-            )
+            .accessibilityIdentifier(style == .lockScreen ? "liveActivity.lockScreen.timer" : "")
     }
 
     private var stopwatchText: Text {

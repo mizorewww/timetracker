@@ -55,7 +55,6 @@ struct WatchDashboardView: View {
                     onDiscardCommand: onDiscardCommand
                 )
                 .tag(WatchDashboardPage.activeTimers)
-                .accessibilityIdentifier("watch.page.active")
 
                 WatchTaskListView(
                     kind: .quickStart,
@@ -71,7 +70,6 @@ struct WatchDashboardView: View {
                     attentionButton
                 }
                 .tag(WatchDashboardPage.quickStart)
-                .accessibilityIdentifier("watch.page.quickStart")
 
                 WatchTaskListView(
                     kind: .allTasks,
@@ -87,7 +85,6 @@ struct WatchDashboardView: View {
                     attentionButton
                 }
                 .tag(WatchDashboardPage.allTasks)
-                .accessibilityIdentifier("watch.page.allTasks")
             }
             .tabViewStyle(.verticalPage)
             .navigationTitle(selectedPage.titleKey)

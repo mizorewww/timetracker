@@ -92,11 +92,7 @@ struct ActivityTaskSummary: View {
                 .foregroundStyle(.white)
                 .lineLimit(allowsWrapping ? 2 : 1)
                 .privacySensitive()
-                .accessibilityIdentifier(
-                    showsPath
-                        ? "liveActivity.lockScreen.title"
-                        : "liveActivity.expanded.title"
-                )
+                .accessibilityIdentifier(showsPath ? "liveActivity.lockScreen.title" : "")
 
             if showsPath, state.taskPath.isEmpty == false {
                 Text(state.taskPath)

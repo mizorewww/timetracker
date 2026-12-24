@@ -14,12 +14,7 @@ final class WatchConnectivityBridge: NSObject {
         category: "WatchConnectivity"
     )
 
-    private let session: WCSession?
-
-    init(session: WCSession? = WCSession.isSupported() ? .default : nil) {
-        self.session = session
-        super.init()
-    }
+    private let session: WCSession? = WCSession.isSupported() ? .default : nil
 
     /// What changed before the session was active could not be sent.
     private func sendCurrentState() {

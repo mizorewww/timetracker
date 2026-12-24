@@ -35,20 +35,18 @@ struct TimeTrackerLiveActivityWidget: Widget {
                     .frame(maxWidth: 62, alignment: .leading)
                 }
                 .accessibilityLabel(context.state.taskTitle)
-                .accessibilityIdentifier("liveActivity.compact.leading")
             } compactTrailing: {
                 CompactTimerSurface(
                     context: context,
                     maxWidth: 50,
-                    minimumScaleFactor: 0.7,
-                    accessibilityIdentifier: "liveActivity.compact.timer"
+                    minimumScaleFactor: 0.7
                 )
+                .accessibilityIdentifier("liveActivity.compact.timer")
             } minimal: {
                 CompactTimerSurface(
                     context: context,
                     maxWidth: 45,
-                    minimumScaleFactor: 0.55,
-                    accessibilityIdentifier: "liveActivity.minimal.timer"
+                    minimumScaleFactor: 0.55
                 )
             }
             .keylineTint(Color(hex: context.state.colorHex) ?? .blue)
@@ -58,12 +56,11 @@ struct TimeTrackerLiveActivityWidget: Widget {
 }
 
 /// Compact/minimal Dynamic Island timer region: one stopwatch surface shared by
-/// the trailing and minimal slots, differing only in width, scale and a11y id.
+/// the trailing and minimal slots, differing only in width and scale.
 struct CompactTimerSurface: View {
     let context: ActivityViewContext<TimeTrackingActivityAttributes>
     let maxWidth: CGFloat
     let minimumScaleFactor: CGFloat
-    let accessibilityIdentifier: String
 
     var body: some View {
         let timer = liveActivityStopwatchText(context.state)
@@ -80,6 +77,5 @@ struct CompactTimerSurface: View {
         .accessibilityLabel(String(localized: "live.timer.elapsed"))
         .accessibilityValue(timer)
         .accessibilityAddTraits(.updatesFrequently)
-        .accessibilityIdentifier(accessibilityIdentifier)
     }
 }

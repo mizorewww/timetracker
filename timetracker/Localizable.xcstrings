@@ -8005,29 +8005,6 @@
         }
       }
     },
-    "home.heatmap.chart.week": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Week"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "周"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "週"
-          }
-        }
-      }
-    },
     "home.heatmap.checklistValueFormat": {
       "extractionState": "manual",
       "localizations": {

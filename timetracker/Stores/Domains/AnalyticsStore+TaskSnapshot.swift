@@ -28,21 +28,6 @@ nonisolated extension AnalyticsStore {
         )
     }
 
-    func taskAndDescendantIDs(
-        for rootTaskID: UUID,
-        childrenByParentID: [UUID?: [AnalyticsTaskRecord]]
-    ) -> Set<UUID> {
-        var result = Set<UUID>()
-        var pending = [rootTaskID]
-
-        while let taskID = pending.popLast() {
-            guard result.insert(taskID).inserted else { continue }
-            pending.append(contentsOf: (childrenByParentID[taskID] ?? []).map(\.id))
-        }
-
-        return result
-    }
-
     func taskChildBreakdown(
         task: AnalyticsTaskRecord,
         tasks: [AnalyticsTaskRecord],
@@ -67,10 +52,7 @@ nonisolated extension AnalyticsStore {
         }
 
         for child in childrenByParentID[task.id] ?? [] {
-            let childIDs = taskAndDescendantIDs(
-                for: child.id,
-                childrenByParentID: childrenByParentID
-            )
+            let childIDs = TaskTreeService.withDescendants([child.id], childrenByParentID: childrenByParentID)
             let items = childIDs.flatMap { itemsByTaskID[$0] ?? [] }
             guard !items.isEmpty else { continue }
             points.append(

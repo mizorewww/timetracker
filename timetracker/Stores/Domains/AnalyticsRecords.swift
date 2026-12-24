@@ -25,7 +25,7 @@ nonisolated struct AnalyticsSegmentRecord: Sendable {
     }
 }
 
-nonisolated struct AnalyticsTaskRecord: Sendable {
+nonisolated struct AnalyticsTaskRecord: Identifiable, Sendable {
     let id: UUID
     let parentID: UUID?
     let title: String

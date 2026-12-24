@@ -7,7 +7,7 @@ nonisolated extension SwiftDataTaskRepository {
         guard TaskTrackingAvailabilityService.parentChangeBlocker(for: node) == nil else { return false }
         guard let newParentID else { return true }
         return canReceiveSubtasks(newParentID, in: nodes)
-            && TaskTreeService.descendantIDs(of: nodeID, tasks: nodes).union([nodeID]).contains(newParentID) == false
+            && TaskTreeService.subtreeIDs(of: nodeID, tasks: nodes).contains(newParentID) == false
     }
 
     func canReceiveSubtasks(_ taskID: UUID, in nodes: [TaskNode]) -> Bool {

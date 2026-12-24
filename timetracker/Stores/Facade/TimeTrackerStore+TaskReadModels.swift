@@ -157,7 +157,7 @@ extension TimeTrackerStore {
     }
 
     func validParentTasks(for taskID: UUID?) -> [TaskNode] {
-        let ownIDs = taskID.map { TaskTreeService.descendantIDs(of: $0, tasks: tasks).union([$0]) } ?? []
+        let ownIDs = taskID.map { TaskTreeService.subtreeIDs(of: $0, tasks: tasks) } ?? []
         return visibleTasks.filter { ownIDs.contains($0.id) == false }
     }
 
@@ -344,7 +344,7 @@ extension TimeTrackerStore {
     }
 
     func taskAndDescendantIDs(for taskID: UUID) -> Set<UUID> {
-        TaskTreeService.taskAndDescendantIDs(for: taskID, childrenByParentID: childrenByParentID)
+        TaskTreeService.withDescendants([taskID], childrenByParentID: childrenByParentID)
     }
 
     func forecastEligibleTaskIDs() -> Set<UUID> {

@@ -10,14 +10,13 @@ nonisolated enum TaskParentChangeBlocker: Equatable {
 nonisolated enum TaskTrackingAvailabilityService {
     static func visibleTaskIDs(tasks: [TaskNode]) -> Set<UUID> {
         let canonicalTasks = tasks.deduplicatedByID()
-        let hiddenTaskIDs = descendantClosure(
-            startingWith: Set(
+        let hiddenTaskIDs = TaskTreeService.withDescendants(
+            Set(
                 canonicalTasks.lazy
                     .filter { $0.deletedAt != nil || $0.isArchivedForLifecycle }
                     .map(\.id)
             ),
-            childIDsByParentID: Dictionary(grouping: canonicalTasks, by: \TaskNode.parentID)
-                .mapValues { $0.map(\.id) }
+            childrenByParentID: Dictionary(grouping: canonicalTasks, by: \.parentID)
         )
         return Set(canonicalTasks.map(\.id)).subtracting(hiddenTaskIDs)
     }
@@ -88,23 +87,5 @@ nonisolated enum TaskTrackingAvailabilityService {
             cursor = parent
         }
         return false
-    }
-
-    private static func descendantClosure(
-        startingWith seedIDs: Set<UUID>,
-        childIDsByParentID: [UUID?: [UUID]]
-    ) -> Set<UUID> {
-        var result = seedIDs
-        var pending = Array(seedIDs)
-
-        while let taskID = pending.popLast() {
-            for childID in childIDsByParentID[taskID] ?? [] {
-                if result.insert(childID).inserted {
-                    pending.append(childID)
-                }
-            }
-        }
-
-        return result
     }
 }

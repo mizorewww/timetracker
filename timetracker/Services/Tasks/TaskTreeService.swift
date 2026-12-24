@@ -85,11 +85,12 @@ nonisolated enum TaskTreeService {
         return cursor
     }
 
-    static func taskAndDescendantIDs(
-        for taskID: UUID,
-        childrenByParentID: [UUID?: [TaskNode]]
-    ) -> Set<UUID> {
-        var pending = [taskID]
+    /// The tasks and everything below them.
+    static func withDescendants<Row: Identifiable>(
+        _ taskIDs: Set<UUID>,
+        childrenByParentID: [UUID?: [Row]]
+    ) -> Set<UUID> where Row.ID == UUID {
+        var pending = Array(taskIDs)
         var result = Set<UUID>()
         while let currentID = pending.popLast() {
             guard result.insert(currentID).inserted else { continue }
@@ -98,17 +99,9 @@ nonisolated enum TaskTreeService {
         return result
     }
 
-    static func descendantIDs(of taskID: UUID, tasks: [TaskNode]) -> Set<UUID> {
-        let visibleTasks = tasks.deduplicatedByID().filter { $0.deletedAt == nil }
-        let childIDsByParentID = Dictionary(grouping: visibleTasks, by: \.parentID)
-            .mapValues { $0.map(\.id) }
-        var pending = childIDsByParentID[taskID] ?? []
-        var descendants = Set<UUID>()
-        while let candidateID = pending.popLast() {
-            guard candidateID != taskID, descendants.insert(candidateID).inserted else { continue }
-            pending.append(contentsOf: childIDsByParentID[candidateID] ?? [])
-        }
-        return descendants
+    /// The task and everything stored below it, also in a cycle.
+    static func subtreeIDs(of taskID: UUID, tasks: [TaskNode]) -> Set<UUID> {
+        withDescendants([taskID], childrenByParentID: Dictionary(grouping: tasks, by: \.parentID))
     }
 
     private static func displayPath(components: [String], wasTruncated: Bool) -> String {

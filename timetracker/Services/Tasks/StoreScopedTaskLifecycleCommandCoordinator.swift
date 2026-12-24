@@ -19,9 +19,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
 
             guard task.archivedAt == nil else { return false }
 
-            let subtreeIDs = TaskTreeService
-                .descendantIDs(of: taskID, tasks: tasks)
-                .union([taskID])
+            let subtreeIDs = TaskTreeService.subtreeIDs(of: taskID, tasks: tasks)
             guard try context.taskIDsWithActiveWork().isDisjoint(with: subtreeIDs) else {
                 throw TaskLifecycleMutationError.activeWorkMustStop
             }

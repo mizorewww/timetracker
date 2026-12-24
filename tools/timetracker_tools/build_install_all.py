@@ -48,9 +48,7 @@ def require_app_bundle(path: Path, label: str) -> None:
 def available_ios_devices_json(json_path: Path) -> None:
     flt = (
         "(State BEGINSWITH 'available' OR State BEGINSWITH 'connected') "
-        "AND hardwareProperties.platform == 'iOS' "
-        "AND hardwareProperties.reality == 'physical' "
-        "AND deviceProperties.developerModeStatus == 'enabled'"
+        "AND Platform == 'iOS' AND Reality == 'physical'"
     )
     run(
         ["xcrun", "devicectl", "list", "devices", "--filter", flt,
@@ -98,16 +96,10 @@ def install_on_available_ios_devices(
     exclusions: set[str],
 ) -> None:
     print("==> Looking for available or connected physical iOS/iPadOS development devices")
-    with tempfile.NamedTemporaryFile(prefix="timetracker-devices.", suffix=".json", delete=False) as tmp:
-        json_path = Path(tmp.name)
-    try:
+    with tempfile.TemporaryDirectory() as directory:
+        json_path = Path(directory) / "devices.json"
         available_ios_devices_json(json_path)
         entries = device_entries_from_json(json_path)
-    finally:
-        try:
-            json_path.unlink()
-        except OSError:
-            pass
 
     if not entries:
         print("No available physical iOS/iPadOS development devices found. Skipping device install.")
@@ -129,7 +121,7 @@ def report_device_failures(failures: list[str], allow_failures: bool) -> None:
     for entry in failures:
         print(f"  - {entry}", file=sys.stderr)
     if not allow_failures:
-        raise SystemExit(1)
+        raise SystemExit("ALLOW_DEVICE_FAILURES=1 accepts these failures.")
 
 
 def copy_mac_app_to_applications(mac_app: Path) -> Path:
@@ -151,9 +143,7 @@ def copy_mac_app_to_applications(mac_app: Path) -> Path:
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     # Release by default: this target installs onto the user's real devices and
-    # /Applications. A Debug binary there defines DEBUG, which unlocks the demo
-    # data and cloud smoke-test entry points against the production CloudKit
-    # store. Pass CONFIGURATION=Debug explicitly to opt back in.
+    # /Applications.
     configuration = os.environ.get("CONFIGURATION", "Release")
     team_id = os.environ.get("DEVELOPMENT_TEAM", "LT98S43NKA")
     launch_after_install = os.environ.get("LAUNCH_AFTER_INSTALL", "0") == "1"
@@ -207,9 +197,7 @@ def main() -> int:
         "The paired Apple Watch installs the embedded companion when Automatic App Install "
         "is enabled in the iPhone Watch app.\n\n"
         "Tips:\n"
-        "  CONFIGURATION=Debug make build-install-all   # unlocks demo/smoke-test entry points\n"
         "  LAUNCH_AFTER_INSTALL=1 make build-install-all\n"
-        "  ALLOW_DEVICE_FAILURES=1 make build-install-all\n"
         f"  在 {DEVICE_EXCLUSION_FILE} 写入设备 identifier/名称可永久排除该设备\n"
     )
     return 0

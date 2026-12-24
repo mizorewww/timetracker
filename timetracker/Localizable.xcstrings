@@ -3618,7 +3618,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active days: %d"
+            "value": "Tracked days: %d"
           }
         },
         "zh-Hans": {
@@ -4929,7 +4929,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active Days"
+            "value": "Tracked Days"
           }
         },
         "zh-Hans": {
@@ -5395,13 +5395,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间轴"
+            "value": "时间线"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間軸"
+            "value": "時間線"
           }
         }
       }
@@ -7195,7 +7195,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始計時，或從任務中補錄時間來建立今天的時間軸。"
+            "value": "開始計時，或從任務中補錄時間來建立今天的時間線。"
           }
         }
       }
@@ -8615,13 +8615,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 项选择"
+            "value": "已选 %lld 项"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 項選擇"
+            "value": "已選 %lld 項"
           }
         }
       }
@@ -9403,7 +9403,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日時間軸"
+            "value": "今日時間線"
           }
         }
       }
@@ -19948,7 +19948,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Include tasks in forecasts"
+            "value": "Include Tasks in Forecasts"
           }
         },
         "zh-Hans": {
@@ -19994,7 +19994,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inherited from parent: %@"
+            "value": "Category from parent: %@"
           }
         },
         "zh-Hans": {

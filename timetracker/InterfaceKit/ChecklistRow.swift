@@ -5,7 +5,7 @@ import UIKit
 final class CompletionButton: PressableButton {
     init() {
         super.init(frame: .zero)
-        configuration = .plain()
+        configuration = .bare
         // In the middle of the icons of other rows, whose titles start 12 points later.
         configuration?.contentInsets = .init(top: 0, leading: 0, bottom: 0, trailing: 12)
         snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }

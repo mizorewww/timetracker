@@ -1,6 +1,18 @@
 import SnapKit
 import UIKit
 
+extension UIButton.Configuration {
+    /// Text or a symbol without a background. The system cuts both to the
+    /// button's rounded corners, and so the edges off the outer letters.
+    static var bare: Self {
+        var configuration = plain()
+        configuration.contentInsets = .zero
+        configuration.cornerStyle = .fixed
+        configuration.background.cornerRadius = 0
+        return configuration
+    }
+}
+
 /// The app's visual tokens.
 enum Theme {
     static let background = UIColor.systemGroupedBackground

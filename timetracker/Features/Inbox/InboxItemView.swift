@@ -17,7 +17,7 @@ final class InboxItemView: UIStackView {
     }
 
     let row = ChecklistRowView()
-    private let menuButton = UIButton(configuration: .plain())
+    private let menuButton = UIButton(configuration: .bare)
     private let details = UIStackView()
     private var shown: (itemID: UUID, suggestion: Suggestion?)?
     private var actions: Actions?
@@ -32,7 +32,6 @@ final class InboxItemView: UIStackView {
         details.directionalLayoutMargins = .init(top: 0, leading: Theme.minimumTarget + 4, bottom: 10, trailing: 8)
         menuButton.configuration?.image = UIImage(systemName: "ellipsis")
         menuButton.configuration?.baseForegroundColor = .secondaryLabel
-        menuButton.configuration?.contentInsets = .zero
         menuButton.showsMenuAsPrimaryAction = true
         menuButton.accessibilityLabel = AppStrings.localized("common.more")
         menuButton.toolTip = menuButton.accessibilityLabel

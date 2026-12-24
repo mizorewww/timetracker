@@ -8,7 +8,7 @@ final class TaskCategoryHeaderView: UIView {
     private let symbolView = UIImageView()
     private let titleLabel = UILabel()
     private let forecastIcon = UIImageView(image: UIImage(systemName: "chart.line.downtrend.xyaxis"))
-    private let menuButton = UIButton(configuration: .plain())
+    private let menuButton = UIButton(configuration: .bare)
     private var onToggle: (() -> Void)?
     private var shownSectionID: String?
 
@@ -33,7 +33,6 @@ final class TaskCategoryHeaderView: UIView {
 
         menuButton.configuration?.image = UIImage(systemName: "ellipsis.circle")
         menuButton.configuration?.baseForegroundColor = .secondaryLabel
-        menuButton.configuration?.contentInsets = .zero
         menuButton.showsMenuAsPrimaryAction = true
         menuButton.setContentHuggingPriority(.required, for: .horizontal)
         NSLayoutConstraint.activate([

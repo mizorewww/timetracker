@@ -139,8 +139,7 @@ final class TaskTimerButton: PressableButton {
         var configuration: UIButton.Configuration
         switch style {
         case .iconOnly:
-            configuration = .plain()
-            configuration.contentInsets = .zero
+            configuration = .bare
             // The inherited tint turns monochrome on a half-height glass sheet.
             configuration.baseForegroundColor = UIColor(resource: .accent)
             configuration.image = UIImage(systemName: kind.compactSystemImage)

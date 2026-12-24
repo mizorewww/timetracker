@@ -463,8 +463,7 @@ final class TaskForm {
 private final class ChecklistSymbolButton: PressableButton {
     init() {
         super.init(frame: .zero)
-        configuration = .plain()
-        configuration?.contentInsets = .zero
+        configuration = .bare
         configuration?.preferredSymbolConfigurationForImage = .init(pointSize: 19)
         contentHorizontalAlignment = .trailing
         accessibilityLabel = AppStrings.localized("editor.task.symbolColor")

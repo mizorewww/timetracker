@@ -106,7 +106,7 @@ extension ListRow {
         onChange: @escaping (Value) -> Void
     ) -> ListRow {
         control(id: id, title: title, make: {
-            var configuration = UIButton.Configuration.plain()
+            var configuration = UIButton.Configuration.bare
             configuration.contentInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
             let button = UIButton(configuration: configuration)
             button.showsMenuAsPrimaryAction = true

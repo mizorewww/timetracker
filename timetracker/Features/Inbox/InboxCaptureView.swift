@@ -4,7 +4,7 @@ import UIKit
 /// several thoughts can be typed in a row.
 final class InboxCaptureView: UIStackView {
     private let field = FormTextField()
-    private let addButton = UIButton(configuration: .plain())
+    private let addButton = UIButton(configuration: .bare)
     /// Returns whether the item was added.
     var onSubmit: ((String) -> Bool)?
     /// Receives the text after every change.
@@ -39,7 +39,6 @@ final class InboxCaptureView: UIStackView {
         field.onReturn = { [weak self] in self?.submit() }
 
         addButton.configuration?.title = AppStrings.localized("inbox.capture.submit")
-        addButton.configuration?.contentInsets = .zero
         addButton.setContentHuggingPriority(.required, for: .horizontal)
         addButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         addButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.submit() }

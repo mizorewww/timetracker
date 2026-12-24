@@ -6,7 +6,7 @@ final class SectionHeaderView: UIView {
     private let labels = UIView()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
-    private let button = UIButton(configuration: .plain())
+    private let button = UIButton(configuration: .bare)
     private let stack = UIStackView()
 
     override init(frame: CGRect) {
@@ -58,9 +58,8 @@ final class SectionHeaderView: UIView {
             header.show(title: title, subtitle: subtitle, identifier: identifier)
             header.button.hide(when: info == nil)
             guard let info else { return }
-            var configuration = UIButton.Configuration.plain()
+            var configuration = UIButton.Configuration.bare
             configuration.image = UIImage(systemName: "info.circle")
-            configuration.contentInsets = .zero
             configuration.baseForegroundColor = .secondaryLabel
             header.button.configuration = configuration
             header.button.accessibilityLabel = String.localizedStringWithFormat(
@@ -77,9 +76,8 @@ final class SectionHeaderView: UIView {
     static func configuration(title: String, button: RowAction) -> ViewConfiguration<SectionHeaderView> {
         ViewConfiguration(insets: .init(top: 0, leading: 16, bottom: 0, trailing: 16)) { header in
             header.show(title: title, subtitle: nil)
-            var configuration = UIButton.Configuration.plain()
+            var configuration = UIButton.Configuration.bare
             configuration.title = button.swipeTitle ?? button.title
-            configuration.contentInsets = .zero
             header.button.configuration = configuration
             header.button.isHidden = false
             header.button.accessibilityLabel = button.title

@@ -540,6 +540,9 @@ final class FormTextView: UITextView, UITextViewDelegate {
         adjustsFontForContentSizeCategory = true
         backgroundColor = .clear
         isScrollEnabled = false
+        // One flashed while the view changed its width.
+        showsHorizontalScrollIndicator = false
+        showsVerticalScrollIndicator = false
         textContainerInset = .zero
         textContainer.lineFragmentPadding = 0
         // Markdown stays as typed: "---" is a line, not a dash.

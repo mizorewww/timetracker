@@ -1,27 +1,41 @@
 import SnapKit
 import UIKit
 
-/// The Today page: one list, or two side by side where there is room, so that
-/// Quick Start stays in reach while the day scrolls.
+/// The Today page: one list, or beside the sidebar two where there is room, so
+/// that Quick Start stays in reach while the day scrolls.
 final class HomeViewController: UIViewController {
     private let main: HomeListController
     private let side: HomeListController
-    private var showsSide: Bool?
-    private static let sideShare: CGFloat = 0.4
+    private let columns = UIStackView()
+    private let shell: RootLayoutPolicy.Shell
 
     init(context: SceneContext, shell: RootLayoutPolicy.Shell) {
         main = HomeListController(context: context)
         side = HomeListController(context: context)
+        side.sections = .side
+        self.shell = shell
         super.init(nibName: nil, bundle: nil)
         title = AppStrings.today
-        guard shell == .compact else { return }
-        let settings = UIBarButtonItem(
-            title: AppStrings.settings,
-            image: UIImage(systemName: "gearshape"),
-            primaryAction: UIAction { _ in context.presentationRouter.present(.settings(nil)) }
-        )
-        settings.accessibilityIdentifier = "settings.open"
-        navigationItem.rightBarButtonItem = settings
+        switch shell {
+        case .compact:
+            let settings = UIBarButtonItem(
+                title: AppStrings.settings,
+                image: UIImage(systemName: "gearshape"),
+                primaryAction: UIAction { _ in context.presentationRouter.present(.settings(nil)) }
+            )
+            settings.accessibilityIdentifier = "settings.open"
+            navigationItem.rightBarButtonItem = settings
+        case .regular:
+            // Two lists share the bar, and the fade of one would cut it in two.
+            let bar = UINavigationBarAppearance()
+            bar.configureWithOpaqueBackground()
+            bar.backgroundColor = Theme.background
+            navigationItem.standardAppearance = bar
+            let restingBar = bar.copy()
+            restingBar.shadowColor = .clear
+            navigationItem.scrollEdgeAppearance = restingBar
+            for list in [main, side] { list.collectionView.topEdgeEffect.isHidden = true }
+        }
     }
 
     @available(*, unavailable)
@@ -32,61 +46,32 @@ final class HomeViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Theme.background
+        columns.pin(to: view)
         add(main)
-        // The main list reaches behind the side list, so that its fade under the
-        // title spans the whole bar.
-        main.view.snp.makeConstraints { $0.edges.equalToSuperview() }
         main.collectionView.accessibilityIdentifier = "home.view"
         setContentScrollView(main.collectionView)
     }
 
     private func add(_ list: HomeListController) {
         addChild(list)
-        view.addSubview(list.view)
+        columns.addArrangedSubview(list.view)
         list.didMove(toParent: self)
-    }
-
-    private func showSide() {
-        side.sections = .side
-        add(side)
-        side.view.snp.makeConstraints { make in
-            make.trailing.verticalEdges.equalToSuperview()
-            make.width.equalTo(view.safeAreaLayoutGuide).multipliedBy(Self.sideShare)
-        }
-        side.view.backgroundColor = .clear
-        side.collectionView.backgroundColor = .clear
-    }
-
-    private func hideSide() {
-        side.willMove(toParent: nil)
-        side.view.removeFromSuperview()
-        side.removeFromParent()
     }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        let isLargeText = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         // The page also reaches below the sidebar.
-        let width = view.safeAreaLayoutGuide.layoutFrame.width
-        let hasRoom = width >= 760 && isLargeText == false
-        main.additionalSafeAreaInsets.right = hasRoom ? width * Self.sideShare : 0
-        guard hasRoom != showsSide else { return }
-        if hasRoom { showSide() } else if showsSide == true { hideSide() }
-        showsSide = hasRoom
+        let hasRoom = shell == .regular && view.safeAreaLayoutGuide.layoutFrame.width >= 760
+            && traitCollection.preferredContentSizeCategory.isAccessibilityCategory == false
+        guard hasRoom != (side.parent != nil) else { return }
         main.sections = hasRoom ? .main : .all
-        // The cards keep the width they had otherwise.
-        main.collectionView.collectionViewLayout.invalidateLayout()
-        // Two lists share the bar, so its title cannot follow either of them,
-        // and the fade of one would cut it in two.
-        navigationItem.largeTitleDisplayMode = hasRoom ? .never : .automatic
-        let bar = UINavigationBarAppearance()
-        bar.configureWithOpaqueBackground()
-        bar.backgroundColor = Theme.background
-        navigationItem.standardAppearance = hasRoom ? bar : nil
-        let restingBar = bar.copy()
-        restingBar.shadowColor = .clear
-        navigationItem.scrollEdgeAppearance = hasRoom ? restingBar : nil
-        main.collectionView.topEdgeEffect.isHidden = hasRoom
-        side.collectionView.topEdgeEffect.isHidden = true
+        if hasRoom {
+            add(side)
+            side.view.snp.makeConstraints { $0.width.equalTo(view.safeAreaLayoutGuide).multipliedBy(0.4) }
+        } else {
+            side.willMove(toParent: nil)
+            side.view.removeFromSuperview()
+            side.removeFromParent()
+        }
     }
 }

@@ -39,6 +39,28 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         setNeedsUpdateProperties()
     }
 
+    /// Until the list has arrived there.
+    private var isScrollingToTop = false
+
+    func scrollToTop() {
+        isScrollingToTop = true
+        collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: true)
+    }
+
+    /// The large title unfolds on the way and moves the top.
+    func scrollViewDidChangeAdjustedContentInset(_: UIScrollView) {
+        if isScrollingToTop { scrollToTop() }
+    }
+
+    /// Also reported for an animation that the next one replaces.
+    func scrollViewDidEndScrollingAnimation(_: UIScrollView) {
+        if collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top { isScrollingToTop = false }
+    }
+
+    func scrollViewWillBeginDragging(_: UIScrollView) {
+        isScrollingToTop = false
+    }
+
     /// Drags a row by touch.
     private let press = UILongPressGestureRecognizer()
 

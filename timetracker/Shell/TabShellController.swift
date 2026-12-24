@@ -45,7 +45,7 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
            navigation.viewControllers.count == 1,
            let scrollView = navigation.topViewController?.contentScrollView(for: .top)
         {
-            scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
+            (scrollView.delegate as? ListViewController)?.scrollToTop()
         }
         return true
     }

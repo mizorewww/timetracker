@@ -55,13 +55,13 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         let isFocus = draft.baseline.pomodoroPhase != nil
         var rows = [
             dateRow("segment.start", draft.startedAt) { [weak self] in self?.draft.startedAt = $0 },
-            .text(
-                id: "status",
-                title: AppStrings.localized("segment.status"),
-                value: AppStrings.localized(draft.isActive ? "segment.active" : "segment.finished")
-            ),
         ]
         if draft.isActive {
+            rows.append(.text(
+                id: "status",
+                title: AppStrings.localized("segment.status"),
+                value: AppStrings.localized("segment.active")
+            ))
             rows.append(.button(
                 id: "endNow",
                 title: AppStrings.localized(isFocus ? "segment.endFocusNow" : "segment.endTimerNow"),

@@ -12881,29 +12881,6 @@
         }
       }
     },
-    "segment.finished": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finished"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已结束"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已結束"
-          }
-        }
-      }
-    },
     "segment.keepFocusing": {
       "extractionState": "manual",
       "localizations": {

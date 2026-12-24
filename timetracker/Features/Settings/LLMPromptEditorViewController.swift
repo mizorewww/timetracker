@@ -56,7 +56,6 @@ final class LLMPromptEditorViewController: EditorViewController {
         [
             ListSection(
                 id: "instructions",
-                header: AppStrings.localized(kind.settingsTitleKey),
                 footer: [kind.settingsFooterKey, "settings.llm.prompt.footer"]
                     .map(AppStrings.localized).joined(separator: "\n\n"),
                 rows: instructionRows

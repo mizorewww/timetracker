@@ -37,13 +37,16 @@ final class AnalyticsHeatmapsViewController: ListViewController {
 }
 
 extension ListSection {
-    /// One section per heatmap.
+    /// One section per heatmap. The page's own title is not repeated.
     static func heatmaps(_ snapshots: [TaskActivityHeatmapSnapshot], presenter: UIViewController) -> [ListSection] {
+        let title = AppStrings.localized("home.heatmap.title")
+        let taskCount = String.localizedStringWithFormat(
+            AppStrings.localized("home.heatmap.taskCount"), Int64(snapshots.count)
+        )
+        let isOwnPage = presenter.title == title
         let header = SectionHeaderView.configuration(
-            title: AppStrings.localized("home.heatmap.title"),
-            subtitle: String.localizedStringWithFormat(
-                AppStrings.localized("home.heatmap.taskCount"), Int64(snapshots.count)
-            ),
+            title: isOwnPage ? taskCount : title,
+            subtitle: isOwnPage ? nil : taskCount,
             info: .heatmaps(snapshots),
             presenter: presenter
         )

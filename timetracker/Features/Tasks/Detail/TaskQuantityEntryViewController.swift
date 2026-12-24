@@ -80,9 +80,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
                 self?.reload()
             },
         ]
-        var sections = [ListSection(
-            id: "entry", header: AppStrings.localized("task.quantity.entry.editor.section"), rows: rows
-        )]
+        var sections = [ListSection(id: "entry", rows: rows)]
         if let entry {
             sections.append(ListSection(id: "delete", rows: [.button(
                 id: "delete",

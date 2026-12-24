@@ -48,7 +48,7 @@ final class TaskCategoryEditorViewController: EditorViewController {
         ) { [weak self] in self?.openSymbolPicker() })
 
         var sections = [
-            ListSection(id: "info", header: AppStrings.localized("taskCategory.editor.info"), rows: info),
+            ListSection(id: "info", rows: info),
             ListSection(
                 id: "forecast",
                 footer: AppStrings.localized("taskCategory.includesForecast.footer"),

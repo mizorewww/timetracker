@@ -17780,29 +17780,6 @@
         }
       }
     },
-    "task.quantity.entry.editor.section": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Progress Entry"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "进度记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "進度記錄"
-          }
-        }
-      }
-    },
     "task.quantity.entry.editor.unit": {
       "extractionState": "manual",
       "localizations": {
@@ -18834,29 +18811,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "編輯分類"
-          }
-        }
-      }
-    },
-    "taskCategory.editor.info": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Category"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分类"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分類"
           }
         }
       }

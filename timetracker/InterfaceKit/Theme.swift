@@ -45,12 +45,13 @@ extension UIColor {
         self.init(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
     }
 
-    /// Black or white, whichever reads better on `UIColor(hex:)`.
-    static func contrasting(withHex hex: String) -> UIColor {
-        guard let rgb = TaskColorPalette.sRGBComponents(for: hex) else { return .white }
-        return UIColor { traits in
-            rgb.adapted(forDarkBackground: traits.userInterfaceStyle == .dark).prefersDarkForeground ? .black : .white
-        }
+    /// Text on `UIColor(hex:)`, which is dark enough for white on a light
+    /// background and light enough for black on a dark one.
+    static let onTaskColor = UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
+
+    /// Black or white, whichever reads better on `UIColor(swatchHex:)`.
+    static func contrasting(withSwatchHex hex: String) -> UIColor {
+        TaskColorPalette.sRGBComponents(for: hex)?.prefersDarkForeground == true ? .black : .white
     }
 }
 

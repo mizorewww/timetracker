@@ -390,7 +390,7 @@ private final class TimelineBarView: UIView {
         self.entry = entry
         backgroundColor = UIColor(hex: entry.visual.colorHex) ?? .systemBlue
         icon.image = UIImage(systemName: entry.visual.symbolName)
-        icon.tintColor = .contrasting(withHex: entry.visual.colorHex)
+        icon.tintColor = .onTaskColor
         title.text = entry.title
         title.textColor = icon.tintColor
         accessibilityLabel = entry.title

@@ -63,7 +63,7 @@ final class ColorPaletteViewController: UIViewController {
         configuration.cornerStyle = .fixed
         configuration.image = isSelected ? UIImage(systemName: "checkmark") : nil
         configuration.preferredSymbolConfigurationForImage = .init(pointSize: 13, weight: .bold)
-        configuration.baseForegroundColor = .contrasting(withHex: hex)
+        configuration.baseForegroundColor = .contrasting(withSwatchHex: hex)
         let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
             UISelectionFeedbackGenerator().selectionChanged()
             self?.onSelect(hex)

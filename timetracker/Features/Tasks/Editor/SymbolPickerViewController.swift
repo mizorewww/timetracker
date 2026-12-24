@@ -202,7 +202,7 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
             view.contentMode = .center
             view.preferredSymbolConfiguration = .init(pointSize: 20)
             view.image = UIImage(systemName: symbol)
-            view.tintColor = state.isSelected ? .contrasting(withHex: hex) : color
+            view.tintColor = state.isSelected ? .onTaskColor : color
             view.transform = state.isSelected ? CGAffineTransform(scaleX: 1.15, y: 1.15) : .identity
         }
         var background = UIBackgroundConfiguration.clear()

@@ -108,13 +108,8 @@ extension ListRow {
         control(id: id, title: title, make: {
             var configuration = UIButton.Configuration.bare
             configuration.contentInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
-            // By itself the arrow can stay grey after an alert has dimmed the page.
-            configuration.indicatorColorTransformer = .init { _ in .tintColor }
-            let button = UIButton(configuration: configuration)
-            button.showsMenuAsPrimaryAction = true
-            button.changesSelectionAsPrimaryAction = true
-            return button
-        }, update: { (button: UIButton) in
+            return PopUpButton(configuration: configuration)
+        }, update: { (button: PopUpButton) in
             button.isEnabled = isEnabled
             button.accessibilityLabel = title
             button.accessibilityValue = options.first { $0.value == selection }?.title
@@ -503,6 +498,22 @@ final class FormTextField: UITextField, UITextFieldDelegate {
 
     func textFieldDidEndEditing(_: UITextField) {
         onEndEditing?()
+    }
+}
+
+/// Shows the choice made in its menu.
+final class PopUpButton: UIButton {
+    convenience init(configuration: UIButton.Configuration) {
+        self.init(configuration: configuration, primaryAction: nil)
+        showsMenuAsPrimaryAction = true
+        changesSelectionAsPrimaryAction = true
+    }
+
+    /// By itself only the title follows, and the arrow stays grey after an alert
+    /// has dimmed the page.
+    override func tintColorDidChange() {
+        super.tintColorDidChange()
+        configuration?.baseForegroundColor = tintColor
     }
 }
 

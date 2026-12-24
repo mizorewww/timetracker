@@ -9,7 +9,7 @@ final class AnalyticsPeriodControl: UIView {
     private let stack = UIStackView()
     private let navigator = UIStackView()
     private let segments = UISegmentedControl()
-    private let rangeMenu = UIButton(configuration: .bordered())
+    private let rangeMenu = PopUpButton(configuration: .bordered())
     private let previousButton = AnalyticsPeriodControl.button("chevron.backward", label: "analytics.period.previous")
     private let nextButton = AnalyticsPeriodControl.button("chevron.forward", label: "analytics.period.next")
     private let todayButton = UIButton(configuration: .plain())
@@ -30,8 +30,6 @@ final class AnalyticsPeriodControl: UIView {
         }
         // One character alone makes a small target.
         segments.snp.makeConstraints { $0.width.greaterThanOrEqualTo(200) }
-        rangeMenu.showsMenuAsPrimaryAction = true
-        rangeMenu.changesSelectionAsPrimaryAction = true
         for control in [segments, rangeMenu] {
             control.accessibilityLabel = AppStrings.localized("analytics.range")
         }

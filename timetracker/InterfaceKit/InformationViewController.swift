@@ -159,7 +159,7 @@ extension InformationPage {
         return InformationPage(
             title: AppStrings.localized("home.heatmap.title"),
             summary: AppStrings.localized("home.heatmap.section.footer"),
-            items: general + snapshots.map { snapshot in
+            items: general + snapshots.filter(\.hasActivity).map { snapshot in
                 let key = switch snapshot.metric {
                 case .trackedDuration: "home.heatmap.footer.durationFormat"
                 case .checklistCompletions: "home.heatmap.footer.checklistFormat"

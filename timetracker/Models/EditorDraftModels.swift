@@ -21,7 +21,7 @@ nonisolated struct TaskEditorDraft: Equatable, Sendable {
         self.parentID = parentID
         self.categoryID = parentID == nil ? categoryID : nil
         colorHex = "1677FF"
-        iconName = "checkmark.circle"
+        iconName = TaskVisualPresentation.newTaskSymbolName
         notes = ""
         estimatedMinutes = nil
         dueAt = nil

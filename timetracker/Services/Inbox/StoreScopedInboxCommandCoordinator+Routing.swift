@@ -58,7 +58,7 @@ extension StoreScopedInboxCommandCoordinator {
                 title: item.title,
                 parentID: parentTaskID,
                 colorHex: suggestion?.colorHex,
-                iconName: suggestion?.iconName,
+                iconName: suggestion?.iconName ?? TaskVisualPresentation.newTaskSymbolName,
                 notes: item.notes
             )
             outcome = InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
@@ -73,7 +73,7 @@ extension StoreScopedInboxCommandCoordinator {
                 parentID: nil,
                 categoryID: categoryID,
                 colorHex: suggestion?.colorHex,
-                iconName: suggestion?.iconName,
+                iconName: suggestion?.iconName ?? TaskVisualPresentation.newTaskSymbolName,
                 notes: item.notes
             )
             outcome = InboxManualRouteOutcome(taskID: task.id, isNewTask: true)

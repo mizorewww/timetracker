@@ -6,6 +6,9 @@ nonisolated struct TaskIdentityText: Equatable, Sendable {
 }
 
 nonisolated struct TaskVisualPresentation: Hashable, Sendable {
+    /// Of a new task. The checkmark of the checklist would look done.
+    static let newTaskSymbolName = "target"
+
     let symbolName: String
     let colorHex: String
 

@@ -114,8 +114,7 @@ final class HomeListController: ListViewController {
             title: title,
             parentPath: path,
             fullPath: path.isEmpty ? title : "\(path) / \(title)",
-            visual: TaskVisualPresentation(iconName: nil, colorHex: nil),
-            breadcrumb: .root(title: title)
+            visual: TaskVisualPresentation(iconName: nil, colorHex: nil)
         )
     }
 

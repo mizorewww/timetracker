@@ -26,8 +26,6 @@ nonisolated enum TaskTreeService {
         var parentPathCache: [UUID: String] = [:]
         var componentCache: [UUID: [String]] = [:]
         var pathWasTruncatedByTaskID: [UUID: Bool] = [:]
-        var breadcrumbAccumulatorByTaskID: [UUID: TaskBreadcrumbAccumulator] = [:]
-        var breadcrumbByTaskID: [UUID: TaskBreadcrumbPresentation] = [:]
         var pending = childrenByParentID[nil] ?? []
         var cursor = 0
         var visited = Set<UUID>()
@@ -48,16 +46,6 @@ nonisolated enum TaskTreeService {
             pathWasTruncatedByTaskID[task.id] = wasTruncated
             parentPathCache[task.id] = parentID.flatMap { pathCache[$0] } ?? ""
             pathCache[task.id] = Self.displayPath(components: components, wasTruncated: wasTruncated)
-
-            let breadcrumbAccumulator: TaskBreadcrumbAccumulator = if let parentID,
-                                                                      let parentBreadcrumb = breadcrumbAccumulatorByTaskID[parentID]
-            {
-                parentBreadcrumb.appending(task.title)
-            } else {
-                .root(task.title)
-            }
-            breadcrumbAccumulatorByTaskID[task.id] = breadcrumbAccumulator
-            breadcrumbByTaskID[task.id] = breadcrumbAccumulator.presentation
             pending.append(contentsOf: childrenByParentID[task.id] ?? [])
         }
 
@@ -66,8 +54,7 @@ nonisolated enum TaskTreeService {
             childrenByParentID: childrenByParentID,
             taskIDsToDisplayAsRoots: repairPlan.taskIDsToDisplayAsRoots,
             taskPathByID: pathCache,
-            taskParentPathByID: parentPathCache,
-            taskBreadcrumbByID: breadcrumbByTaskID
+            taskParentPathByID: parentPathCache
         )
     }
 
@@ -157,48 +144,5 @@ nonisolated enum TaskTreeService {
             return lhs.createdAt < rhs.createdAt
         }
         return lhs.id < rhs.id
-    }
-}
-
-private nonisolated struct TaskBreadcrumbAccumulator {
-    static let maximumExactComponentCount = 4
-
-    let firstComponent: String
-    let recentComponents: [String]
-    let exactComponents: [String]?
-    let componentCount: Int
-
-    static func root(_ title: String) -> TaskBreadcrumbAccumulator {
-        TaskBreadcrumbAccumulator(
-            firstComponent: title,
-            recentComponents: [title],
-            exactComponents: [title],
-            componentCount: 1
-        )
-    }
-
-    func appending(_ component: String) -> TaskBreadcrumbAccumulator {
-        let updatedExactComponents: [String]? = if let exactComponents,
-                                                   exactComponents.count < Self.maximumExactComponentCount
-        {
-            exactComponents + [component]
-        } else {
-            nil
-        }
-        return TaskBreadcrumbAccumulator(
-            firstComponent: firstComponent,
-            recentComponents: Array((recentComponents + [component]).suffix(2)),
-            exactComponents: updatedExactComponents,
-            componentCount: componentCount + 1
-        )
-    }
-
-    var presentation: TaskBreadcrumbPresentation {
-        let visibleComponents = exactComponents ??
-            [firstComponent, "…"] + recentComponents
-        return TaskBreadcrumbPresentation(
-            visibleComponents: visibleComponents,
-            totalComponentCount: componentCount
-        )
     }
 }

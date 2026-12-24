@@ -94,9 +94,9 @@ struct ActivityTaskSummary: View {
 
             if showsPath {
                 ViewThatFits(in: .horizontal) {
-                    Text(path(for: state))
+                    Text(state.taskPath)
                         .fixedSize(horizontal: true, vertical: false)
-                    Text(abbreviatedPath(for: state))
+                    Text(state.taskPathAbbreviated)
                 }
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.66))

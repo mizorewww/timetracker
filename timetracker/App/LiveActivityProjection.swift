@@ -29,31 +29,31 @@ nonisolated struct LiveActivityProjectionService {
         fallbackTitle: String
     ) -> LiveActivityTaskProjection {
         let task = indexes.taskByID[taskID]
-        let presentation = indexes.taskIdentityPresentation(for: taskID)
-        let visual = presentation?.visual ?? TaskVisualPresentation(
-            iconName: task?.iconName ?? "timer",
-            colorHex: task?.colorHex ?? "0A84FF"
-        )
-        let paths = projectedPaths(for: presentation)
-
+        let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
+        let paths = paths(of: task, in: indexes)
         return LiveActivityTaskProjection(
-            title: SystemSurfaceLimits.title(presentation?.title ?? task?.title ?? fallbackTitle),
-            path: SystemSurfaceLimits.path(paths.readable),
-            abbreviatedPath: SystemSurfaceLimits.path(paths.abbreviated),
+            title: SystemSurfaceLimits.title(task?.title ?? fallbackTitle),
+            path: SystemSurfaceLimits.path(paths.full),
+            abbreviatedPath: SystemSurfaceLimits.path(paths.initials),
             iconName: visual.symbolName,
             colorHex: visual.colorHex
         )
     }
 
-    private func projectedPaths(
-        for presentation: TaskIdentityPresentation?
-    ) -> (readable: String, abbreviated: String) {
-        guard let breadcrumb = presentation?.breadcrumb else {
-            let defaultPath = AppStrings.localized("live.timer.defaultPath")
-            return (defaultPath, defaultPath)
+    /// A long way to a task loses its middle.
+    private func paths(of task: TaskNode?, in indexes: TaskTreeIndexes) -> (full: String, initials: String) {
+        guard let task else {
+            let text = AppStrings.localized("live.timer.defaultPath")
+            return (text, text)
         }
-        return breadcrumb.isRoot
-            ? (AppStrings.rootTask, AppStrings.rootTask)
-            : (breadcrumb.readable, breadcrumb.abbreviated)
+        let parents = TaskTreeService.ancestorIDs(of: task.id, taskByID: indexes.taskByID)
+            .reversed().compactMap { indexes.taskByID[$0]?.title }
+        guard parents.isEmpty == false else { return (AppStrings.rootTask, AppStrings.rootTask) }
+        var titles = parents + [task.title]
+        if titles.count > 4 { titles.replaceSubrange(1 ..< titles.count - 2, with: ["…"]) }
+        return (
+            "/" + titles.joined(separator: "/"),
+            "/" + titles.map { String($0.prefix(1)) }.joined(separator: "/")
+        )
     }
 }

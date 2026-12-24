@@ -2,19 +2,6 @@ import ActivityKit
 import Foundation
 import SwiftUI
 
-func path(for state: TimeTrackingActivityAttributes.ContentState) -> String {
-    state.taskPath.isEmpty ? String(localized: "live.timer.defaultPath") : state.taskPath
-}
-
-func abbreviatedPath(for state: TimeTrackingActivityAttributes.ContentState) -> String {
-    guard let abbreviated = state.taskPathAbbreviated,
-          abbreviated.isEmpty == false
-    else {
-        return path(for: state)
-    }
-    return abbreviated
-}
-
 func activityForegroundColor(_ hex: String) -> Color {
     guard let components = HexColorParser.components(for: hex) else { return .white }
     let luminance = 0.2126 * linearSRGB(components.red)

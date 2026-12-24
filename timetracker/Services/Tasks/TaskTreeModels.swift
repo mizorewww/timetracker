@@ -6,8 +6,7 @@ nonisolated struct TaskTreeIndexes {
         childrenByParentID: [:],
         taskIDsToDisplayAsRoots: [],
         taskPathByID: [:],
-        taskParentPathByID: [:],
-        taskBreadcrumbByID: [:]
+        taskParentPathByID: [:]
     )
 
     let taskByID: [UUID: TaskNode]
@@ -15,7 +14,6 @@ nonisolated struct TaskTreeIndexes {
     let taskIDsToDisplayAsRoots: Set<UUID>
     let taskPathByID: [UUID: String]
     let taskParentPathByID: [UUID: String]
-    let taskBreadcrumbByID: [UUID: TaskBreadcrumbPresentation]
 
     /// Every task, each followed by its subtasks.
     var tasksInListOrder: [TaskNode] {

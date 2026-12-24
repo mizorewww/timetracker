@@ -82,7 +82,7 @@ final class HomeListController: ListViewController {
                 title: AppStrings.localized("home.now.title"), identifier: "home.activeTimers"
             ),
             footer: segments.isEmpty ? AppStrings.localized("timer.chooseTaskFooter") : nil,
-            rows: timers + [breakRow()].compactMap(\.self) + [startRow(id: "start")]
+            rows: timers + [breakRow()].compactMap(\.self) + [startRow]
         )
     }
 
@@ -106,10 +106,10 @@ final class HomeListController: ListViewController {
         ) { [store] in store.showDestination(.pomodoro) }
     }
 
-    private func startRow(id: String) -> ListRow {
+    private var startRow: ListRow {
         let mode = store.timerPickerMode
         return .button(
-            id: id, title: mode.title, symbol: mode.systemImage
+            id: "start", title: mode.title, symbol: mode.systemImage
         ) { [context] in context.presentationRouter.present(.startTaskPicker) }
     }
 
@@ -173,9 +173,7 @@ final class HomeListController: ListViewController {
                 title: AppStrings.quickStart, info: .quickStart, presenter: self
             ),
             footer: tasks.isEmpty ? AppStrings.localized("quickStart.empty.description") : nil,
-            rows: (rows.isEmpty
-                ? [startRow(id: "quickStart.start")]
-                : rows) + [edit]
+            rows: rows + [edit]
         )
     }
 

@@ -108,7 +108,7 @@ private struct TimelineChartGeometry {
             labelWidths: gapTexts.mapValues { $0.size.width + 2 * gapLabelPadding.width }
         )
         let gapLabelHeight = (gapTexts.values.map(\.size.height).max() ?? 0) + 2 * gapLabelPadding.height
-        let plotHeight = layout.horizontalPlotHeight(laneCount: bars.laneCount)
+        let (plotHeight, laneOrigins) = layout.horizontalLanes(count: bars.laneCount)
         let axisTop = plotHeight + layout.horizontalGapAnnotationHeight(
             rowCount: gapLayout.rowCount, labelHeight: gapLabelHeight
         )
@@ -124,12 +124,11 @@ private struct TimelineChartGeometry {
             width: width,
             height: axisTop + max(layout.horizontalAxisLabelHeight, sample.height + 4)
         ))
-        let lanes = layout.lanes(axis: .horizontal, crossExtent: plotHeight, laneCount: bars.laneCount)
         geometry.bars = content.entries.compactMap { entry in
             guard let bar = bars.placementByID[entry.id] else { return nil }
             let frame = CGRect(
-                x: bar.axisOrigin, y: lanes.offset(for: bar.lane),
-                width: bar.axisExtent, height: lanes.laneExtent
+                x: bar.axisOrigin, y: laneOrigins[bar.lane],
+                width: bar.axisExtent, height: layout.horizontalLaneExtent
             )
             return Bar(entry: entry, frame: frame.insetBy(dx: 1, dy: 0))
         }
@@ -164,13 +163,15 @@ private struct TimelineChartGeometry {
     static func vertical(_ content: AnalyticsTimelineSnapshot, width: CGFloat, minimumHeight: CGFloat) -> Self {
         let layout = TimelineChartLayout.self
         let gaps = content.compression.omittedGaps
-        let height = layout.verticalTimelineHeight(minimumHeight: minimumHeight, gapLabelCount: gaps.count)
-        let bars = layout.bars(entries: content.entries, compression: content.compression, axisLength: height)
         let gapTexts = gapTexts(content)
         let gapLabelHeight = max(
             layout.verticalGapLabelHeight,
             (gapTexts.values.map(\.size.height).max() ?? 0) + 2 * gapLabelPadding.height
         )
+        let height = layout.verticalTimelineHeight(
+            minimumHeight: minimumHeight, gapLabelCount: gaps.count, gapLabelHeight: gapLabelHeight
+        )
+        let bars = layout.bars(entries: content.entries, compression: content.compression, axisLength: height)
         let sample = tickText(content.displayInterval.start, isBoundary: true).size
         let gutter = max(
             sample.width + 8,
@@ -194,10 +195,10 @@ private struct TimelineChartGeometry {
         let laneCounts = layout.sharedLaneCounts(bars.placementByID.values)
         geometry.bars = content.entries.compactMap { entry in
             guard let bar = bars.placementByID[entry.id], let laneCount = laneCounts[entry.id] else { return nil }
-            let lanes = layout.lanes(axis: .vertical, crossExtent: plotWidth, laneCount: laneCount)
+            let lane = layout.verticalLane(bar.lane, of: laneCount, plotWidth: plotWidth)
             let frame = CGRect(
-                x: gutter + lanes.offset(for: bar.lane), y: bar.axisOrigin,
-                width: lanes.laneExtent, height: bar.axisExtent
+                x: gutter + lane.origin, y: bar.axisOrigin,
+                width: lane.extent, height: bar.axisExtent
             )
             return Bar(entry: entry, frame: frame.insetBy(dx: 0, dy: 1))
         }

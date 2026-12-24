@@ -232,13 +232,17 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
                 self?.swipeActions(at: $0, side: \.trailingSwipe)
             }
             let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
-            // A label and its value stay close together in a wide window.
-            // The insets count what the sidebar covers.
-            let insets = section.contentInsets
-            let width = environment.container.contentSize.width - insets.leading - insets.trailing
-            if listAppearance == .insetGrouped, width > Self.maximumContentWidth {
-                section.contentInsets.leading += (width - Self.maximumContentWidth) / 2
-                section.contentInsets.trailing += (width - Self.maximumContentWidth) / 2
+            if listAppearance == .insetGrouped {
+                // The list's own insets can stay at an old value when the page
+                // gets another width.
+                let covered = environment.container.effectiveContentInsets
+                let margins = systemMinimumLayoutMargins
+                let width = environment.container.contentSize.width
+                    - covered.leading - margins.leading - covered.trailing - margins.trailing
+                // A label and its value stay close together in a wide window.
+                let spare = max(0, width - Self.maximumContentWidth) / 2
+                section.contentInsets.leading = covered.leading + margins.leading + spare
+                section.contentInsets.trailing = covered.trailing + margins.trailing + spare
             }
             return section
         }

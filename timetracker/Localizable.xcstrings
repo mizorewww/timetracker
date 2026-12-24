@@ -893,7 +893,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "預計時間"
+            "value": "預估時長"
           }
         }
       }
@@ -2572,7 +2572,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定預計時長，或完成清單項並記錄時間後，會顯示預測"
+            "value": "設定預估時長，或完成清單項並記錄時間後，會顯示預測"
           }
         }
       }
@@ -7195,7 +7195,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "預計天數"
+            "value": "預估天數"
           }
         }
       }
@@ -7356,7 +7356,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定預計時長或新增清單項後，這個任務才能開始預測。"
+            "value": "設定預估時長或新增清單項後，這個任務才能開始預測。"
           }
         }
       }

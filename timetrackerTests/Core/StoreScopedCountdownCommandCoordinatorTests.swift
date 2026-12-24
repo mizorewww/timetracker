@@ -38,7 +38,7 @@ struct StoreScopedCountdownCommandCoordinatorTests {
         try store.addCountdownEvent()
         let isTold = Mutex(false)
         withObservationTracking {
-            _ = store.todaySnapshot(now: Date()).content.countdownEvents.map(\.title)
+            _ = store.countdownEvents.map(\.title)
         } onChange: {
             isTold.withLock { $0 = true }
         }
@@ -46,7 +46,7 @@ struct StoreScopedCountdownCommandCoordinatorTests {
         try store.updateCountdownEvent(#require(store.countdownEvents.first), title: "Renamed")
 
         #expect(isTold.withLock { $0 })
-        #expect(store.todaySnapshot(now: Date()).content.countdownEvents.map(\.title) == ["Renamed"])
+        #expect(store.countdownEvents.map(\.title) == ["Renamed"])
     }
 
     @Test

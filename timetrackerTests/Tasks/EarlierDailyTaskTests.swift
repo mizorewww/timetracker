@@ -92,7 +92,7 @@ struct EarlierDailyTaskTests {
         let fixture = try makeFixture()
         try fixture.store.setQuickStartTaskIDs([fixture.yesterday])
 
-        #expect(fixture.store.todaySnapshot(now: fixture.now).content.quickStartTasks.map(\.id) == [fixture.today])
+        #expect(fixture.store.quickStartTasks(limit: 4).map(\.id) == [fixture.today])
     }
 
     @Test

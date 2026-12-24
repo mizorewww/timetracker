@@ -36,21 +36,21 @@ final class HomeListController: ListViewController {
     }
 
     override func makeSections() -> [ListSection] {
+        guard sections != .side else {
+            // The days left of an event change with the day only.
+            clock.refresh(isLive: false)
+            return [quickStartSection(limit: 6)] + plans()
+        }
         // The clock stands still while nothing runs, which a timer just started ends.
-        let today = store.todaySnapshot(now: max(clock.now, Date()), quickStartLimit: sections == .all ? 4 : 6)
+        let today = store.todaySnapshot(now: max(clock.now, Date()))
         clock.refresh(
-            isLive: today.live.isLive || store.activePomodoroRun != nil,
-            showsSeconds: today.live.isLive && today.live.metrics.wallSeconds < 60
+            isLive: today.isLive || store.activePomodoroRun != nil,
+            showsSeconds: today.isLive && today.metrics.wallSeconds < 60
         )
-        let content = today.content
-        let quickStart = quickStartSection(quickStartTasks(from: content.quickStartTasks))
-        let plans = [forecasts(store.forecastDisplayItems(limit: 3)), countdowns(content.countdownEvents)].compactMap(\.self)
-        if sections == .side { return [quickStart] + plans }
-
-        let current = [now(content.activeSegments), overview(today.live.metrics), week()]
+        let current = [now(store.activeSegments), overview(today.metrics), week()]
             + ListSection.heatmaps(heatmaps.snapshots(from: store, now: clock.now), presenter: self)
-        let timeline = timeline(today.live)
-        return sections == .main ? current + [timeline] : current + [quickStart, timeline] + plans
+        let timeline = timeline(today)
+        return sections == .main ? current + [timeline] : current + [quickStartSection(limit: 4), timeline] + plans()
     }
 
     private func openTask(_ taskID: UUID) {
@@ -130,7 +130,8 @@ final class HomeListController: ListViewController {
         )
     }
 
-    private func quickStartTasks(from suggested: [TaskNode]) -> [TaskNode] {
+    private func quickStartTasks(limit: Int) -> [TaskNode] {
+        let suggested = store.quickStartTasks(limit: limit)
         let pinnedIDs = store.quickStartTaskIDs
         if let quickStart, quickStart.pinnedIDs == pinnedIDs {
             let tasks = quickStart.taskIDs.compactMap { store.task(for: store.latestTaskID(for: $0)) }
@@ -142,7 +143,8 @@ final class HomeListController: ListViewController {
     }
 
     /// It only starts timers. One that runs is stopped above, under Now.
-    private func quickStartSection(_ tasks: [TaskNode]) -> ListSection {
+    private func quickStartSection(limit: Int) -> ListSection {
+        let tasks = quickStartTasks(limit: limit)
         let rows = tasks.map { task in
             let isRunning = store.activeSegment(for: task.id) != nil
             return ListRow.task(
@@ -253,9 +255,9 @@ final class HomeListController: ListViewController {
         )
     }
 
-    private func timeline(_ live: TodayLiveSnapshot) -> ListSection {
-        var rows = live.rows.compactMap { entry -> ListRow? in
-            guard let segment = live.segmentByID[entry.id] else { return nil }
+    private func timeline(_ today: TodaySnapshot) -> ListSection {
+        var rows = today.rows.compactMap { entry -> ListRow? in
+            guard let segment = today.segmentByID[entry.id] else { return nil }
             return .segmentRecord(
                 id: "record.\(entry.id.uuidString)",
                 segment: segment,
@@ -264,7 +266,7 @@ final class HomeListController: ListViewController {
                 presenter: self
             ) { [weak self] in self?.openTask($0) }
         }
-        if live.rows.isEmpty {
+        if today.rows.isEmpty {
             rows = [.text(
                 id: "timeline.empty",
                 title: AppStrings.noTodaySegments,
@@ -274,7 +276,7 @@ final class HomeListController: ListViewController {
         } else {
             rows.insert(ListRow(id: "timeline.chart", configuration: { [context] _ in
                 ViewConfiguration<TimelineChartView> { chart in
-                    chart.configure(live.timeline) {
+                    chart.configure(today.timeline) {
                         context.presentationRouter.presentEditSegment($0, using: context.store)
                     }
                     chart.accessibilityIdentifier = "home.timeline.chart"
@@ -289,6 +291,10 @@ final class HomeListController: ListViewController {
     }
 
     // MARK: - Plans
+
+    private func plans() -> [ListSection] {
+        [forecasts(store.forecastDisplayItems(limit: 3)), countdowns(store.countdownEvents)].compactMap(\.self)
+    }
 
     private func forecasts(_ forecasts: [ForecastDisplayItem]) -> ListSection? {
         let rows = forecasts.compactMap { item in

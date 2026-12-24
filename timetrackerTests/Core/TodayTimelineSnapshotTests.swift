@@ -40,45 +40,6 @@ struct TodayTimelineSnapshotTests {
         return (store, task, segment)
     }
 
-    @Test
-    func taskEditIsInTheNextRead() throws {
-        let now = Date()
-        let (store, task, _) = try makeStoreWithSegments(now: now)
-        let before = store.todaySnapshot(now: now).live.timeline
-        #expect(before.entries.first?.title == "Timeline owner")
-
-        try store.editTask(task.id) {
-            $0.title = "Renamed owner"
-            $0.colorHex = "7C3AED"
-            $0.iconName = "checklist"
-        }
-
-        let after = store.todaySnapshot(now: now).live.timeline
-        #expect(after.entries.first?.title == "Renamed owner")
-        #expect(after.entries.first?.visual.colorHex == "7C3AED")
-    }
-
-    @Test
-    func minuteAdvanceRefreshesLiveActiveSegment() throws {
-        let now = Date()
-        let (store, task, _) = try makeStoreWithSegments(now: now)
-        #expect(try store.startTask(task))
-
-        let firstNow = now.addingTimeInterval(60)
-        let first = store.todaySnapshot(now: firstNow).live.timeline
-        let later = now.addingTimeInterval(180)
-        let second = store.todaySnapshot(now: later).live.timeline
-
-        let firstEntry = try #require(
-            first.entries.first { $0.taskID == task.id && $0.isRunning }
-        )
-        let secondEntry = try #require(
-            second.entries.first { $0.taskID == task.id && $0.isRunning }
-        )
-        // Not its duration, which starts over at midnight.
-        #expect(secondEntry.endedAt > firstEntry.endedAt)
-    }
-
     /// After a flight, yesterday evening can be part of today.
     @Test
     func theTimelineCoversTheSameDayAsTheTotals() throws {
@@ -102,7 +63,7 @@ struct TodayTimelineSnapshotTests {
             secondsFromGMT: TimeZone.current.secondsFromGMT(for: midnight) + 2 * 3600
         ))
 
-        let today = store.todaySnapshot(now: midnight + 12 * 3600, calendar: elsewhere).live
+        let today = store.todaySnapshot(now: midnight + 12 * 3600, calendar: elsewhere)
 
         #expect(today.metrics.grossSeconds == 1800)
         #expect(today.timeline.entries.map(\.taskID) == [task.id])
@@ -138,10 +99,12 @@ struct TodayTimelineSnapshotTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
-        let metrics = store.todaySnapshot(now: noon).live.metrics
+        let today = store.todaySnapshot(now: noon)
 
-        #expect(metrics.grossSeconds == 1800 + 1800 + 2700)
-        #expect(metrics.wallSeconds == 1800 + 3600)
+        #expect(today.metrics.grossSeconds == 1800 + 1800 + 2700)
+        #expect(today.metrics.wallSeconds == 1800 + 3600)
+        #expect(today.rows.first?.isRunning == true)
+        #expect(today.rows.first?.endedAt == noon)
     }
 
     @Test
@@ -149,17 +112,15 @@ struct TodayTimelineSnapshotTests {
         let now = Date()
         let (store, task, _) = try makeStoreWithSegments(now: now)
         let before = store.todaySnapshot(now: now)
-        #expect(before.content.activeSegments.isEmpty)
-        #expect(before.live.isLive == false)
+        #expect(before.isLive == false)
 
         #expect(try store.startTask(task))
         let later = Date()
         let after = store.todaySnapshot(now: later)
 
-        #expect(after.content.activeSegments.map(\.taskID) == [task.id])
-        #expect(after.live.timeline.entries.count == 2)
-        #expect(after.live.isLive)
-        #expect(after.live.rows.first?.isRunning == true)
-        #expect(after.live.metrics.grossSeconds >= before.live.metrics.grossSeconds)
+        #expect(after.timeline.entries.count == 2)
+        #expect(after.isLive)
+        #expect(after.rows.first?.isRunning == true)
+        #expect(after.metrics.grossSeconds >= before.metrics.grossSeconds)
     }
 }

@@ -1,13 +1,7 @@
 import Foundation
 
-/// Everything the Today page derives from the store.
+/// Today's totals and timeline.
 struct TodaySnapshot {
-    let content: TodayHomeContent
-    let live: TodayLiveSnapshot
-}
-
-/// The clock-dependent half of Today: totals and the timeline.
-struct TodayLiveSnapshot {
     let metrics: TrackedTimeTotals
     let timeline: AnalyticsTimelineSnapshot
     /// Timeline entries newest first, for the rows under the chart.
@@ -18,22 +12,41 @@ struct TodayLiveSnapshot {
     let isLive: Bool
 }
 
+struct WeeklyGrossTimeSnapshot {
+    let interval: DateInterval
+    let daily: [DailyAnalyticsPoint]
+
+    var totalGrossSeconds: Int {
+        daily.reduce(0) { $0 + $1.grossSeconds }
+    }
+
+    var totalWallSeconds: Int {
+        daily.reduce(0) { $0 + $1.wallSeconds }
+    }
+
+    var hasTrackedTime: Bool {
+        daily.contains { $0.grossSeconds > 0 }
+    }
+}
+
 extension TimeTrackerStore {
-    func todaySnapshot(
-        now: Date,
-        quickStartLimit: Int = 4,
-        calendar: Calendar = .current
-    ) -> TodaySnapshot {
+    /// Every pinned task, filled up to `limit` with suggestions.
+    func quickStartTasks(limit: Int) -> [TaskNode] {
         // Changes of the ledger and of a task in place publish only these.
         _ = analyticsRevision
         _ = taskReadModelRevision
-        return TodaySnapshot(
-            content: TodayHomeContent(store: self, quickStartLimit: quickStartLimit),
-            live: todayLive(now: now, calendar: calendar)
+        let pinned = quickStartTaskIDs
+            .compactMap { task(for: $0) }
+            .filter(isTaskAvailableForTracking)
+            .deduplicatedByID()
+        return pinned + frequentRecentTasks(
+            excluding: Set(pinned.map(\.id)), limit: max(0, limit - pinned.count)
         )
     }
 
-    private func todayLive(now: Date, calendar: Calendar) -> TodayLiveSnapshot {
+    func todaySnapshot(now: Date, calendar: Calendar = .current) -> TodaySnapshot {
+        _ = analyticsRevision
+        _ = taskReadModelRevision
         let dayInterval = calendar.dateInterval(of: .day, for: now)
             ?? DateInterval(start: calendar.startOfDay(for: now), duration: 86400)
         let segments = visibleSegments(overlapping: dayInterval, now: now)
@@ -52,7 +65,7 @@ extension TimeTrackerStore {
                 day: dayInterval
             )
         })
-        return TodayLiveSnapshot(
+        return TodaySnapshot(
             metrics: analyticsDomainStore.totals(of: analyticsDomainStore.boundedSegments(
                 segments.map(analyticsRecord), in: dayInterval, now: now
             )),

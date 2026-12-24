@@ -296,6 +296,7 @@ final class TaskRowView: UIView {
             label.textColor = .secondaryLabel
         }
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.showsExpansionTextWhenTruncated = true
     }
 
     private func setUpStacks() {

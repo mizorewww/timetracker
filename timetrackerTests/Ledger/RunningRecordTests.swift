@@ -25,4 +25,39 @@ struct RunningRecordTests {
         #expect(store.activeSegment(for: first) == nil)
         #expect(store.activeSegment(for: second)?.id == segment.id)
     }
+
+    /// Neither a new nor an edited record may end before it starts or lie ahead.
+    @Test(arguments: [
+        (-600.0, -1200.0, TimeTrackingRepositoryError.invalidTimeRange),
+        (-600, 600, .futureTime),
+    ])
+    func aRecordOfImpossibleTimesIsRefused(
+        start: TimeInterval, end: TimeInterval, error: TimeTrackingRepositoryError
+    ) throws {
+        let context = try makeTestContext()
+        let taskID = try SwiftDataTaskRepository(context: context, deviceID: "seed")
+            .createTask(title: "Task", parentID: nil).id
+        try context.save()
+        let now = Date()
+        let records = StoreScopedSegmentCommandCoordinator(
+            session: StoreMutationSession(container: context.container), nowProvider: { now }
+        )
+        var manual = ManualTimeDraft(taskID: taskID)
+        manual.startedAt = now.addingTimeInterval(-3600)
+        manual.endedAt = now.addingTimeInterval(-1800)
+        _ = try records.addManualTime(draft: manual, taskID: taskID)
+        let segment = try #require(try context.fetch(FetchDescriptor<TimeSegment>()).first)
+        let session = try #require(try context.fetch(FetchDescriptor<TimeSession>()).first)
+        var edited = SegmentEditorDraft(segment: segment, note: "", sessionMutationID: session.clientMutationID)
+
+        manual.startedAt = now.addingTimeInterval(start)
+        manual.endedAt = now.addingTimeInterval(end)
+        edited.startedAt = manual.startedAt
+        edited.endedAt = manual.endedAt
+
+        #expect(throws: error) { try records.addManualTime(draft: manual, taskID: taskID) }
+        #expect(throws: error) { try records.update(draft: edited, taskID: taskID) }
+        let stored = try ModelContext(context.container).fetch(FetchDescriptor<TimeSegment>())
+        #expect(stored.map(\.endedAt) == [now.addingTimeInterval(-1800)])
+    }
 }

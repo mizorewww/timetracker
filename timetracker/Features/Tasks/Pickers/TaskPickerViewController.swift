@@ -222,8 +222,7 @@ final class TaskPickerViewController: SearchableListViewController {
         if let segment = store.activeSegment(for: taskID) {
             context.stop(segment)
         } else {
-            let isStarted = context.feedbackRouter.perform { try store.startTask(task) }
-            if isStarted == true { onDismiss() }
+            context.start(task, onStart: onDismiss)
         }
     }
 

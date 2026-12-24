@@ -43,7 +43,7 @@ struct TaskActions {
                 tint: .tintColor
             ) {
                 TaskTimerButton.playFeedback()
-                feedback.perform { try store.startTask(task) }
+                context.start(task)
             }
         }
 

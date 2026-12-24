@@ -150,6 +150,25 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(sections.dropFirst().flatMap(\.rows).map(\.id) == [parent.id.uuidString])
     }
 
+    @Test
+    func aFocusIsNotGivenUpForAnotherTimerUnasked() throws {
+        let context = try makeTestContext()
+        let tasks = ["Focus", "Other"].map { TaskNode(title: $0, parentID: nil, deviceID: "test") }
+        tasks.forEach(context.insert)
+        try context.save()
+        try setTestAllowParallelTimers(false, context: context)
+        let store = TimeTrackerStore()
+        try store.configureIfNeeded(context: context)
+        let scene = SceneContext(testing: store)
+        try store.startPomodoro(taskID: tasks[0].id)
+
+        scene.start(tasks[1])
+        #expect(store.activeSegments.map(\.taskID) == [tasks[0].id])
+
+        try #require(scene.feedbackRouter.current?.confirmation).action()
+        #expect(store.activeSegments.map(\.taskID) == [tasks[1].id])
+    }
+
     /// Another device recorded it before it saw the goal go.
     @Test
     func anAmountThatOutlivesItsGoalDoesNotBlockTheTask() throws {

@@ -78,8 +78,20 @@ extension SceneContext {
         if let segment = store.activeSegment(for: task.id) {
             stop(segment)
         } else {
-            feedbackRouter.perform { try store.startTask(task) }
+            start(task)
         }
+    }
+
+    /// Starts a task's timer. Where only one may run, that ends a focus session,
+    /// so it is asked first.
+    func start(_ task: TaskNode, onStart: @escaping () -> Void = {}) {
+        let start = { [feedbackRouter, store] in
+            if feedbackRouter.perform({ try store.startTask(task) }) == true { onStart() }
+        }
+        guard store.preferences.allowParallelTimers == false,
+              store.activeSegments.contains(where: { store.focusRun(of: $0) != nil })
+        else { return start() }
+        confirmFocusEnd(actionTitle: TaskTimerActionKind.switchTimer.title, action: start)
     }
 
     /// Stops a timer. A focus session ends with its timer, so that is asked
@@ -90,12 +102,16 @@ extension SceneContext {
             return
         }
         let phase = PomodoroPhaseToken(run: run)
+        confirmFocusEnd(actionTitle: AppStrings.localized("pomodoro.stop")) { [feedbackRouter, store] in
+            feedbackRouter.perform { try store.cancelActivePomodoro(phase: phase) }
+        }
+    }
+
+    private func confirmFocusEnd(actionTitle: String, action: @escaping () -> Void) {
         feedbackRouter.present(AppSceneFeedback(
             title: AppStrings.localized("pomodoro.stop.confirm.title"),
             message: AppStrings.localized("pomodoro.stop.confirm.message"),
-            confirmation: (AppStrings.localized("pomodoro.stop"), { [feedbackRouter, store] in
-                feedbackRouter.perform { try store.cancelActivePomodoro(phase: phase) }
-            })
+            confirmation: (actionTitle, action)
         ))
     }
 }

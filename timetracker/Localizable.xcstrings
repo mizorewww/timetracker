@@ -16590,19 +16590,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Includes this task and all subtasks by default."
+            "value": "Includes this task and all subtasks."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "默认包含此任务和所有子任务。"
+            "value": "包含此任务和所有子任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "預設包含此任務和所有子任務。"
+            "value": "包含此任務和所有子任務。"
           }
         }
       }

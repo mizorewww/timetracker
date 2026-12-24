@@ -264,7 +264,12 @@ final class TaskRowView: UIView {
 
         summary.accessibilityIdentifier = content.summaryIdentifier
         summary.accessibilityLabel = content.identity.title
-        summary.accessibilityValue = content.accessibilityValue ?? visibleFacts(content, path: text.secondary)
+        let value = content.accessibilityValue ?? visibleFacts(content, path: text.secondary)
+        summary.accessibilityValueBlock = { [weak self] in
+            // The time is part of the summary at large text sizes.
+            guard let self, elapsedLabel.isDescendant(of: summary), elapsedLabel.isHidden == false else { return value }
+            return [value, elapsedLabel.text].compactMap(\.self).joined(separator: ", ")
+        }
         summary.accessibilityHint = content.accessibilityHint
         summary.accessibilityTraits = content.isButton ? .button : .none
         if content.isEnabled == false { summary.accessibilityTraits.insert(.notEnabled) }

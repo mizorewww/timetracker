@@ -131,7 +131,8 @@ enum WatchSyncStatus: Equatable {
 
 struct WatchStatusRow: View {
     let status: WatchSyncStatus
-    let snapshotDate: Date
+    /// Nil until the iPhone has sent something.
+    let snapshotDate: Date?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -151,7 +152,7 @@ struct WatchStatusRow: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if status == .connectionError {
+            if status == .connectionError, let snapshotDate {
                 HStack(spacing: 3) {
                     Text("watch.status.lastUpdated")
                     Text(snapshotDate, style: .relative)

@@ -19,7 +19,7 @@ struct WatchActiveTimersPage: View {
 
             if let status {
                 Section {
-                    WatchStatusRow(status: status, snapshotDate: generatedAt)
+                    WatchStatusRow(status: status, snapshotDate: hasReceivedSnapshot ? generatedAt : nil)
                 }
             }
 

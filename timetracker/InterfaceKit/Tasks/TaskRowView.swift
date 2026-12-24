@@ -56,7 +56,8 @@ struct TaskRowContent: Hashable {
     var isEnabled = true
     /// Whether the row does something when tapped; tells VoiceOver.
     var isButton = true
-    /// Facts on a last line, such as recurrence and quantity progress.
+    /// Facts on a last line, such as recurrence and quantity progress. The
+    /// sidebar shows only the symbol of the note.
     var note: Note?
     var quantity: Quantity?
     var timer: Timer?
@@ -153,6 +154,7 @@ final class TaskRowView: UIView {
     private let runningIcon = UIImageView(image: UIImage(systemName: "timer.circle.fill"))
     private let rollingWorked = RollingLabel()
     private let factsLabel = UILabel()
+    private let noteIcon = UIImageView()
     private let elapsedLabel = ElapsedTimeLabel()
     private let timerButton = TaskTimerButton()
     private let progressStack = UIStackView()
@@ -237,6 +239,8 @@ final class TaskRowView: UIView {
                 animated: previous != nil
             )
         }
+        noteIcon.image = content.note.flatMap { UIImage(systemName: $0.symbol) }
+        noteIcon.isHidden = content.note == nil
         reveal(progressStack, content.checklist != nil)
         reveal(runningIcon, content.isRunning)
         reveal(rollingWorked, content.workedSeconds != nil)
@@ -346,7 +350,11 @@ final class TaskRowView: UIView {
 
         summary.addArrangedSubviews([icon, texts])
         if style == .sidebar {
-            summary.addArrangedSubview(progressStack)
+            noteIcon.preferredSymbolConfiguration = .init(textStyle: .caption1)
+            noteIcon.adjustsImageSizeForAccessibilityContentSizeCategory = true
+            noteIcon.tintColor = .secondaryLabel
+            noteIcon.setContentHuggingPriority(.required, for: .horizontal)
+            summary.addArrangedSubviews([noteIcon, progressStack])
         }
         summary.spacing = 12
         summary.isAccessibilityElement = true

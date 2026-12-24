@@ -116,9 +116,13 @@ final class SidebarViewController: ListViewController {
         content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
         content.disclosureIdentifier = "sidebar.disclosure.\(taskID.uuidString)"
         content.checklist = store.checklistProgress(for: task)
+        // The task of today has the name of its template.
+        let role = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]
+        if role == .template { content.note = role?.note }
         content.isRunning = store.showsRunningMark(for: model)
         content.isOpen = taskID == selectedTaskID
         content.accessibilityValue = ListFormatter.localizedString(byJoining: [
+            content.note?.text,
             content.isRunning ? AppStrings.running : nil,
             content.checklist?.label,
             model.childCount > 0

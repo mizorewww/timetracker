@@ -45,17 +45,21 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         }
     }
 
-    /// `name` selects the section's title and subtitle.
+    /// `name` selects the section's title and subtitle. The page's own title is
+    /// not repeated.
     private func section(
         _ name: String,
         info: InformationPage? = nil,
         rows: [ListRow]
     ) -> ListSection {
-        ListSection(
+        let sectionTitle = AppStrings.localized("analytics.\(name).title")
+        let subtitle = AppStrings.localized("analytics.\(name).subtitle")
+        guard sectionTitle != title else { return ListSection(id: name, footer: subtitle, rows: rows) }
+        return ListSection(
             id: name,
             headerConfiguration: SectionHeaderView.configuration(
-                title: AppStrings.localized("analytics.\(name).title"),
-                subtitle: AppStrings.localized("analytics.\(name).subtitle"),
+                title: sectionTitle,
+                subtitle: subtitle,
                 info: info,
                 presenter: self
             ),

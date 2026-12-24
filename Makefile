@@ -13,8 +13,7 @@ TEST_ONLY        ?= timetrackerTests
 SWIFT_ROOTS      := timetracker timetrackerTests timetrackerUITests timetrackerWatchApp \
                     timetrackerWidgetExtension timetrackerLiveActivityExtension SharedLiveActivity
 LOCALIZATION_FLAGS ?=
-UI_TEST_DEVICE_TYPE ?= com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro
-UI_TEST_RUNTIME ?= com.apple.CoreSimulator.SimRuntime.iOS-27-0
+UI_TEST_DEVICE_TYPE ?= com.apple.CoreSimulator.SimDeviceType.iPhone-Duo
 UI_TEST_ONLY ?= timetrackerUITests/AdaptiveShellUITests
 UI_TEST_RESULT_ROOT ?= build/UITestResults
 
@@ -75,8 +74,7 @@ test-ui-ios: ## 在自清理的临时 iOS 模拟器中运行所选 XCUITest
 	  mkdir -p "$$result_root"; \
 	  simulator_udid="$$(xcrun simctl create \
 	    "TimeTracker UI $$run_id" \
-	    "$(UI_TEST_DEVICE_TYPE)" \
-	    "$(UI_TEST_RUNTIME)")"; \
+	    "$(UI_TEST_DEVICE_TYPE)")"; \
 	  cleanup_ui_test() { \
 	    xcrun simctl terminate "$$simulator_udid" me.mezorewww.timetracker >/dev/null 2>&1 || true; \
 	    xcrun simctl shutdown "$$simulator_udid" >/dev/null 2>&1 || true; \

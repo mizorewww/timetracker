@@ -9,7 +9,7 @@ final class InboxViewController: ListViewController {
     private var captureDraft = ""
     /// Where the last filed item went. It says so in the item's place until the
     /// page is left, so that no other row moves.
-    private var filed: (outcome: InboxManualRouteOutcome, previousItemIDs: [UUID])?
+    private var filed: (title: String, outcome: InboxManualRouteOutcome, previousItemIDs: [UUID])?
 
     private var store: TimeTrackerStore {
         context.store
@@ -49,7 +49,7 @@ final class InboxViewController: ListViewController {
             // Below the nearest item above it that is still open.
             let previous = filed.previousItemIDs.reversed().lazy
                 .compactMap { id in open.firstIndex { $0.id == id } }.first
-            rows.insert(filedRow(task, isNew: filed.outcome.isNewTask), at: previous.map { $0 + 1 } ?? 0)
+            rows.insert(filedRow(filed.title, in: task, isNew: filed.outcome.isNewTask), at: previous.map { $0 + 1 } ?? 0)
         }
         if rows.isEmpty == false {
             sections.append(ListSection(id: "open", rows: rows, onReorder: { [weak self] in self?.reorder($0) }))
@@ -80,13 +80,13 @@ final class InboxViewController: ListViewController {
         return sections
     }
 
-    private func filedRow(_ task: TaskNode, isNew: Bool) -> ListRow {
+    private func filedRow(_ title: String, in task: TaskNode, isNew: Bool) -> ListRow {
         var row = ListRow.text(
             id: "filed",
             title: String(
                 format: AppStrings.localized(isNew ? "inbox.filed.taskFormat" : "inbox.filed.checklistFormat"), task.title
             ),
-            subtitle: store.parentPath(for: task) ?? store.effectiveCategory(for: task)?.title,
+            subtitle: isNew ? store.parentPath(for: task) ?? store.effectiveCategory(for: task)?.title : title,
             symbol: "checkmark.circle",
             showsDisclosure: true
         ) { [store] in store.openTaskDetail(task.id, in: .inbox) }
@@ -97,9 +97,10 @@ final class InboxViewController: ListViewController {
     /// Files an item and says in its place where it went.
     @discardableResult
     private func file(_ itemID: UUID, by command: () throws -> InboxManualRouteOutcome) -> Bool {
+        let title = store.openInboxItems.first { $0.id == itemID }?.title ?? ""
         let previous = store.openInboxItems.prefix { $0.id != itemID }.map(\.id)
         guard let outcome = context.feedbackRouter.perform(command) else { return false }
-        filed = (outcome, previous)
+        filed = (title, outcome, previous)
         reload()
         return true
     }

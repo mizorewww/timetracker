@@ -100,7 +100,7 @@ final class TimelineChartView: WidthSizedView {
         context.setLineDash(phase: 0, lengths: [4, 4])
         let rows = timeline.breaks.map(breakRow)
         for (row, text) in zip(rows, breakTexts) {
-            let side = (row.width - text.size.width) / 2 - 8
+            let side = max(0, (row.width - text.size.width) / 2 - 8)
             context.strokeLineSegments(between: [
                 CGPoint(x: row.minX, y: row.midY), CGPoint(x: row.minX + side, y: row.midY),
                 CGPoint(x: row.maxX - side, y: row.midY), CGPoint(x: row.maxX, y: row.midY),

@@ -6,13 +6,21 @@ struct ChartText {
     let size: CGSize
 
     init(_ text: String, font: UIFont, color: UIColor) {
-        string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        string = NSAttributedString(
+            string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style]
+        )
         let measured = string.size()
         size = CGSize(width: measured.width.rounded(.up), height: measured.height.rounded(.up))
     }
 
+    /// Shortens a text wider than `rect`.
     func draw(centeredIn rect: CGRect) {
-        string.draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
+        let width = min(size.width, rect.width)
+        string.draw(in: CGRect(
+            x: rect.midX - width / 2, y: rect.midY - size.height / 2, width: width, height: size.height
+        ))
     }
 }
 

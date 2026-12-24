@@ -83,7 +83,7 @@ final class SidebarViewController: ListViewController {
                 }
             },
             identifier: "sidebar.\(destination.rawValue)",
-            onSelect: { [store] in store.showDestination(destination) }
+            onSelect: { [store] in store.chooseDestination(destination) }
         )
         row.isSelected = isSelected
         return row

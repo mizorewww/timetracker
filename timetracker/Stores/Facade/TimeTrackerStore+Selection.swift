@@ -53,6 +53,17 @@ extension TimeTrackerStore {
         desktopDestination = destination
     }
 
+    /// A page chosen in the sidebar or the menu is as it was left. A task open
+    /// on the Tasks page has a row of its own in the sidebar, so the row of the
+    /// page always leads to the list.
+    func chooseDestination(_ destination: DesktopDestination) {
+        if destination == desktopDestination || destination == .tasks {
+            showDestination(destination)
+        } else {
+            desktopDestination = destination
+        }
+    }
+
     /// Shows a page itself, not the task last opened from it. Asking for the
     /// page that is open returns it to its start.
     func showDestination(_ destination: DesktopDestination) {

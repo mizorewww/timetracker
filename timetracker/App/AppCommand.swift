@@ -155,7 +155,7 @@ extension AppCommand {
             router.archiveTask(task.id, using: store)
         case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics:
             guard let destination else { return }
-            store.showDestination(destination)
+            store.chooseDestination(destination)
         case .refreshData:
             store.refreshQuietly()
         }

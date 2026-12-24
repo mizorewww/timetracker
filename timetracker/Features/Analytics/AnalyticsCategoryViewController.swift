@@ -139,7 +139,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     symbol: "timer", tint: Theme.focus
                 ),
                 metric(
-                    "dailyPace", title: AppStrings.localized("analytics.metric.dailyPace"),
+                    "dailyPace", title: AppStrings.localized("analytics.summary.dailyAverage"),
                     value: DurationFormatter.compact(snapshot.rhythm.dailyAverageGrossSeconds),
                     amount: snapshot.rhythm.dailyAverageGrossSeconds,
                     footnote: String(

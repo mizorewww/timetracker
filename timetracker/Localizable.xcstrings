@@ -3658,29 +3658,6 @@
         }
       }
     },
-    "analytics.metric.dailyPace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daily Pace"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日均节奏"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日均節奏"
-          }
-        }
-      }
-    },
     "analytics.metric.deltaCompleteFootnoteFormat": {
       "extractionState": "manual",
       "localizations": {

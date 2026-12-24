@@ -117,20 +117,10 @@ struct ActivityIconView: View {
     let size: CGFloat
 
     var body: some View {
-        let shape = RoundedRectangle(
-            cornerRadius: size * 0.24,
-            style: .continuous
-        )
-        ZStack {
-            shape
-                .fill((Color(hex: state.colorHex) ?? .blue).gradient)
-            shape
-                .stroke(activityForegroundColor(state.colorHex).opacity(0.24), lineWidth: 1)
-            Image(systemName: state.iconName)
-                .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(activityForegroundColor(state.colorHex))
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        Image(systemName: state.iconName)
+            .font(.system(size: size * 0.7, weight: .medium))
+            .foregroundStyle(Color(hex: state.colorHex) ?? .blue)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }

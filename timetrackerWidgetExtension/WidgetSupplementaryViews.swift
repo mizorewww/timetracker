@@ -104,10 +104,9 @@ struct TaskGlyph: View {
 
     var body: some View {
         Image(systemName: iconName?.isEmpty == false ? iconName ?? "timer" : "timer")
-            .font(.headline)
+            .font(.title3.weight(.medium))
             .foregroundStyle(color)
-            .padding(6)
-            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(minWidth: 28)
             .accessibilityHidden(true)
     }
 

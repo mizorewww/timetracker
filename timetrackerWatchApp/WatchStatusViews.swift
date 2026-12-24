@@ -166,19 +166,15 @@ struct WatchStatusRow: View {
     }
 }
 
-struct WatchIconTile: View {
+struct WatchTaskIcon: View {
     let systemImage: String
     let tint: Color
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.title3.weight(.semibold))
+            .font(.title3.weight(.medium))
             .foregroundStyle(tint)
-            .frame(width: 34, height: 36)
-            .background(
-                tint.opacity(0.16),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
+            .frame(minWidth: 30)
             .accessibilityHidden(true)
     }
 }

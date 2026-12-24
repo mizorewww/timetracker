@@ -55,7 +55,7 @@ struct WatchActiveTimerRow: View {
     }
 
     private var timerIcon: some View {
-        WatchIconTile(systemImage: timer.iconName ?? "timer", tint: tint)
+        WatchTaskIcon(systemImage: timer.iconName ?? "timer", tint: tint)
     }
 
     private var timerTitle: some View {

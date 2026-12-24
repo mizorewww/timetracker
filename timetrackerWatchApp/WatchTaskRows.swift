@@ -69,7 +69,7 @@ struct WatchTaskShortcutRow: View {
     }
 
     private var taskIcon: some View {
-        WatchIconTile(systemImage: task.iconName ?? "play.fill", tint: tint)
+        WatchTaskIcon(systemImage: task.iconName ?? "play.fill", tint: tint)
     }
 
     private var taskTitle: some View {

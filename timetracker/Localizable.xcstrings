@@ -2629,7 +2629,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task A and Task B both run from 9:00 to 9:30. Gross Time is 1h, Wall Time is 30m, and Overlap Excess is 30m."
+            "value": "Task A and Task B both run from 9:00 to 9:30. Gross Time is 1 hr, Wall Time is 30 min, and Overlap Excess is 30 min."
           }
         },
         "zh-Hans": {
@@ -6930,7 +6930,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Left 1 hr, 30 min"
+            "value": "1 hr, 30 min left"
           }
         },
         "zh-Hans": {
@@ -7436,7 +7436,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Left %@"
+            "value": "%@ left"
           }
         },
         "zh-Hans": {

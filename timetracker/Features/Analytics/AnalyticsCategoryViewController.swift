@@ -25,8 +25,8 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 ? [
                     hourDistribution(snapshot.todayActivity, request), rhythm(snapshot.rhythm, isDay: true),
                     timeline(snapshot.timeline, request),
-                ]
-                : [dailyTrend(snapshot.daily, request), rhythm(snapshot.rhythm, isDay: false)]
+                ].compactMap(\.self)
+                : [dailyTrend(snapshot.daily, request), rhythm(snapshot.rhythm, isDay: false)].compactMap(\.self)
         case .tasks:
             return [
                 group(snapshot.categoryBreakdown, request, name: "categoryUsage"),
@@ -41,7 +41,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             )
             return [insights(snapshot.insights)] + (isCurrent ? [forecasts] : [])
         case .quality:
-            return [quality(snapshot.quality), overlaps(snapshot.overlaps)]
+            return [quality(snapshot), overlaps(snapshot.overlaps)]
         }
     }
 
@@ -425,7 +425,9 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     // MARK: - Quality
 
-    private func rhythm(_ rhythm: AnalyticsRhythm, isDay: Bool) -> ListSection {
+    /// Without records the sections beside it already say so.
+    private func rhythm(_ rhythm: AnalyticsRhythm, isDay: Bool) -> ListSection? {
+        guard rhythm.segmentCount > 0 else { return nil }
         let peak = rhythm.peakHour.map { hour in
             String(
                 format: AppStrings.localized("analytics.rhythm.peakHourFormat"),
@@ -441,7 +443,13 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         ].compactMap(\.self))
     }
 
-    private func quality(_ quality: AnalyticsQuality) -> ListSection {
+    private func quality(_ snapshot: AnalyticsSnapshot) -> ListSection {
+        guard snapshot.rhythm.segmentCount > 0 else {
+            return section("quality", rows: [
+                .empty(id: "quality.empty", key: "analytics.summary.emptyTitle", symbol: "checkmark.seal"),
+            ])
+        }
+        let quality = snapshot.quality
         func percent(_ value: Double) -> String {
             "\(Int((value * 100).rounded()))%"
         }

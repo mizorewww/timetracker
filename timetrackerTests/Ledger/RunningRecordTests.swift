@@ -26,6 +26,29 @@ struct RunningRecordTests {
         #expect(store.activeSegment(for: second)?.id == segment.id)
     }
 
+    /// Two can still run without the setting, after it was turned off or when
+    /// two devices each started one.
+    @Test
+    func aNewNoteStopsNoOtherTimer() throws {
+        let context = try makeTestContext()
+        let tasks = SwiftDataTaskRepository(context: context, deviceID: "seed")
+        let first = try tasks.createTask(title: "First", parentID: nil).id
+        let second = try tasks.createTask(title: "Second", parentID: nil).id
+        try context.save()
+        let store = TimeTrackerStore()
+        try store.configureIfNeeded(context: context)
+        try store.startTask(taskID: first)
+        try store.startTask(taskID: second)
+        try setTestAllowParallelTimers(false, context: context)
+
+        let segment = try #require(store.activeSegment(for: first))
+        var draft = try #require(store.segmentEditorDraft(for: segment))
+        draft.note = "Edited"
+        try store.commitSegmentDraft(draft)
+
+        #expect(Set(store.activeSegments.map(\.taskID)) == [first, second])
+    }
+
     /// Neither a new nor an edited record may end before it starts or lie ahead.
     @Test(arguments: [
         (-600.0, -1200.0, TimeTrackingRepositoryError.invalidTimeRange),

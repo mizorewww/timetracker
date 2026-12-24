@@ -26,7 +26,7 @@ struct StoreScopedSegmentCommandCoordinator {
                 guard draft.startedAt <= ledger.now else {
                     throw SegmentMutationError.activeTimerStartInFuture
                 }
-                try ledger.stopOthers(than: segment, for: taskID)
+                if taskID != segment.taskID { try ledger.stopOthers(than: segment, for: taskID) }
             }
 
             // Moving a record to another task moves its whole session.

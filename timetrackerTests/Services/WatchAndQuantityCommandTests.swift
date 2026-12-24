@@ -142,6 +142,9 @@ struct WatchAndQuantityCommandTests {
         try store.recordTaskQuantity(shownProgress(), amount: 2)
         let recorded = try #require(shownEntries().first)
         #expect(shownEntries().map(\.amount) == [2])
+        try store.recordTaskQuantity(shownProgress(), amount: 3)
+        #expect(try shownProgress().totalAmount == 5)
+        try store.deleteTaskQuantityEntry(#require(shownEntries().first { $0.id != recorded.id }))
 
         let movedTo = recorded.recordedAt.addingTimeInterval(-60)
         try store.updateTaskQuantityEntry(recorded, amount: 5, recordedAt: movedTo)

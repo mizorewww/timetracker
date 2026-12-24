@@ -7,14 +7,9 @@ import Testing
 @MainActor
 struct ClearAllDataCommandTests {
     private static let credential = LLMCredential(apiKey: "secret", endpoint: "https://api.example.com/v1")
-    private static let localDefaultsKeys = [
-        AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled,
-    ]
 
     @Test
     func clearAllDataTombstonesEveryRowOfEveryCurrentModelAndLocalSettings() throws {
-        let savedDefaults = Self.saveLocalDefaults()
-        defer { Self.restoreLocalDefaults(savedDefaults) }
         let context = try makeTestContext()
         try insertOneRowOfEveryModel(into: context)
         for model in TimeTrackerModelRegistry.currentModels {
@@ -41,8 +36,6 @@ struct ClearAllDataCommandTests {
 
     @Test
     func clearAllDataLeavesExistingTombstonesUntouched() throws {
-        let savedDefaults = Self.saveLocalDefaults()
-        defer { Self.restoreLocalDefaults(savedDefaults) }
         let context = try makeTestContext()
         let deletedAt = Date(timeIntervalSinceReferenceDate: 100_000)
         let deletedTask = TaskNode(title: "Old", parentID: nil, deviceID: "original-device")
@@ -70,8 +63,7 @@ struct ClearAllDataCommandTests {
 
     @Test
     func failedClearRestoresTheAPIKeyAndAutomaticSuggestionSetting() throws {
-        let savedDefaults = Self.saveLocalDefaults()
-        defer { Self.restoreLocalDefaults(savedDefaults) }
+        defer { AppDefaults.shared.removeObject(forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled) }
         let taskID = UUID()
         let context = try ModelContext(makeReadOnlyContainer { context in
             let task = TaskNode(title: "Keep", parentID: nil, deviceID: "seed")
@@ -164,22 +156,6 @@ struct ClearAllDataCommandTests {
     ) throws -> [any SoftDeletablePersistentUUIDModel] {
         try context.fetch(FetchDescriptor<Model>()).map { model in
             try #require(model as? any SoftDeletablePersistentUUIDModel)
-        }
-    }
-
-    private static func saveLocalDefaults() -> [String: Any] {
-        localDefaultsKeys.reduce(into: [:]) { result, key in
-            result[key] = AppDefaults.shared.object(forKey: key)
-        }
-    }
-
-    private static func restoreLocalDefaults(_ values: [String: Any]) {
-        for key in localDefaultsKeys {
-            if let value = values[key] {
-                AppDefaults.shared.set(value, forKey: key)
-            } else {
-                AppDefaults.shared.removeObject(forKey: key)
-            }
         }
     }
 }

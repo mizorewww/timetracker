@@ -267,7 +267,7 @@ final class InboxViewController: ListViewController {
     private func confirmDelete(_ item: InboxItem) {
         view.endEditing(true)
         confirm(
-            title: AppStrings.localized("inbox.delete.confirm.title"),
+            title: String(format: AppStrings.localized("common.deleteNamedFormat"), item.title),
             message: AppStrings.localized("inbox.delete.confirm.message"),
             actionTitle: AppStrings.delete
         ) { [context] in

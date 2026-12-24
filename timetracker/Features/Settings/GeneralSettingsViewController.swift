@@ -236,7 +236,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
     private func confirmDeletion(of event: CountdownEvent) {
         view.endEditing(true)
         confirm(
-            title: AppStrings.localized("settings.countdown.delete.confirm.title"),
+            title: String(format: AppStrings.localized("common.deleteNamedFormat"), event.title),
             message: AppStrings.localized("settings.countdown.delete.confirm.message"),
             actionTitle: AppStrings.delete
         ) { [weak self] in

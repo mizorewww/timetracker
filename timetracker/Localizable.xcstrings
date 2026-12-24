@@ -9040,29 +9040,6 @@
         }
       }
     },
-    "inbox.delete.confirm.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Inbox Item?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除收件箱项目？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除收件箱項目？"
-          }
-        }
-      }
-    },
     "inbox.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -14027,29 +14004,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此事件將從所有同步裝置的「今天」頁面移除。"
-          }
-        }
-      }
-    },
-    "settings.countdown.delete.confirm.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Countdown Event?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除倒计时事件？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除倒數事件？"
           }
         }
       }

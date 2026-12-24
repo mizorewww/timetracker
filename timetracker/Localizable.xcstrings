@@ -15526,29 +15526,6 @@
         }
       }
     },
-    "settings.llm.prompt.checklistVisual.editorTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checklist Visual Rules"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清单视觉规则"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清單視覺規則"
-          }
-        }
-      }
-    },
     "settings.llm.prompt.checklistVisual.footer": {
       "extractionState": "manual",
       "localizations": {
@@ -15710,29 +15687,6 @@
         }
       }
     },
-    "settings.llm.prompt.inboxRouting.editorTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inbox Routing Rules"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收件箱路由规则"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收件匣路由規則"
-          }
-        }
-      }
-    },
     "settings.llm.prompt.inboxRouting.footer": {
       "extractionState": "manual",
       "localizations": {
@@ -15821,29 +15775,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "編輯任務規劃指令"
-          }
-        }
-      }
-    },
-    "settings.llm.prompt.taskPlan.editorTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Task Planning Rules"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任务规划规则"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任務規劃規則"
           }
         }
       }

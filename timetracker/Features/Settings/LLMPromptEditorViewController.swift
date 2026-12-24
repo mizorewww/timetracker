@@ -29,7 +29,7 @@ final class LLMPromptEditorViewController: EditorViewController {
         initialInstructions = AppPreferenceValueSanitizer.llmPromptInstructions(instructions, for: kind)
         draft = initialInstructions
         super.init()
-        title = AppStrings.localized(kind.settingsEditorTitleKey)
+        title = AppStrings.localized(kind.settingsTitleKey)
     }
 
     /// The draft as it would be saved.

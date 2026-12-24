@@ -9,10 +9,6 @@ extension LLMPromptKind {
         "settings.llm.prompt.\(rawValue).edit"
     }
 
-    var settingsEditorTitleKey: String {
-        "settings.llm.prompt.\(rawValue).editorTitle"
-    }
-
     var settingsFooterKey: String {
         "settings.llm.prompt.\(rawValue).footer"
     }

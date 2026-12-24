@@ -10,16 +10,12 @@ extension TimeTrackerStore {
         checklistDomainStore.visual(for: item.id)
     }
 
-    func checklistProgress(for taskID: UUID) -> ChecklistProgress {
-        if let cached = rollupDomainStore.rollup(for: taskID)?.checklistProgress {
-            return cached
-        }
-        let items = checklistItems(for: taskID)
-        return ChecklistProgress(
-            taskID: taskID,
-            totalCount: items.count,
-            completedCount: items.lazy.filter(\.isCompleted).count
-        )
+    /// What a row shows of a task's checklist. Nobody ticks off the one of a
+    /// daily task itself.
+    func checklistProgress(for task: TaskNode) -> ChecklistProgress? {
+        guard let progress = rollup(for: task.id)?.checklistProgress, progress.totalCount > 0,
+              isTaskRecurrenceTemplate(task) == false else { return nil }
+        return progress
     }
 
     func addCountdownEvent() throws {

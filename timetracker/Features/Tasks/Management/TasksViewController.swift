@@ -115,7 +115,6 @@ final class TasksViewController: SearchableListViewController {
     ) -> ListRow {
         let taskID = task.id
         let rollup = store.rollup(for: taskID)
-        let progress = store.checklistProgress(for: taskID)
         var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
         content.context = model == nil ? .standard : .hierarchical
         content.depth = model?.depth ?? 0
@@ -123,13 +122,12 @@ final class TasksViewController: SearchableListViewController {
             content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
         }
         content.disclosureIdentifier = "tasks.disclosure.\(taskID.uuidString)"
-        let isTemplate = supplements.recurrenceRoleByTaskID[taskID] == .template
-        content.checklist = progress.totalCount > 0 && isTemplate == false ? progress : nil
+        content.checklist = store.checklistProgress(for: task)
         content.workedSeconds = rollup?.workedSeconds ?? 0
         content.isRunning = model.map(store.showsRunningMark) ?? (store.activeSegment(for: taskID) != nil)
         content.note = supplements.recurrenceRoleByTaskID[taskID].map { .init(symbol: $0.systemImage, text: $0.title) }
         content.quantity = supplements.quantityProgressByTaskID[taskID].map {
-            isTemplate
+            supplements.recurrenceRoleByTaskID[taskID] == .template
                 ? .init(text: String.localizedStringWithFormat(
                     AppStrings.localized("task.quantity.row.targetFormat"), $0.targetAmount, $0.unitLabel
                 ))

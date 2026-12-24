@@ -117,13 +117,12 @@ final class SidebarViewController: ListViewController {
     private func taskRow(_ model: TaskTreeRowModel, selectedTaskID: UUID?) -> ListRow? {
         guard let task = store.task(for: model.taskID) else { return nil }
         let taskID = task.id
-        let progress = store.checklistProgress(for: taskID)
         var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
         content.context = .hierarchical
         content.depth = model.depth
         content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
         content.disclosureIdentifier = "sidebar.disclosure.\(taskID.uuidString)"
-        content.checklist = progress.totalCount > 0 ? progress : nil
+        content.checklist = store.checklistProgress(for: task)
         content.isRunning = store.showsRunningMark(for: model)
         content.isOpen = taskID == selectedTaskID
         content.accessibilityValue = ListFormatter.localizedString(byJoining: [

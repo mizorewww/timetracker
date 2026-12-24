@@ -487,7 +487,7 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     func textField(_: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
         guard keyboardType == .numberPad else { return true }
         let room = max(0, maximumDigits - (text ?? "").utf16.count + range.length)
-        let digits = String(string.filter { $0.wholeNumberValue != nil }.prefix(room))
+        let digits = String(string.filter { $0.unicodeScalars.allSatisfy(CharacterSet.decimalDigits.contains) }.prefix(room))
         guard digits != string else { return true }
         if digits.isEmpty == false { insertText(digits) }
         return false

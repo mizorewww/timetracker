@@ -161,10 +161,12 @@ final class TaskPickerViewController: SearchableListViewController {
         }
         content.checklist = store.checklistProgress(for: task)
         content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
+        content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
         content.isChosen = isSelected
         content.isEnabled = isEnabled
         content.accessibilityValue = ListFormatter.localizedString(byJoining: [
             content.identity.fullPath,
+            content.note?.text,
             mode != .timer && isRunning ? AppStrings.running : nil,
             mode.allowsMultipleSelection
                 ? AppStrings.localized(isSelected ? "taskPicker.selection.selected" : "taskPicker.selection.notSelected")

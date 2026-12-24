@@ -71,7 +71,11 @@ final class DonutChartView: UIView {
         let gap = slices.count > 1 ? 3 / (2 * .pi * radius) : 0
         let total = CGFloat(max(1, slices.reduce(0) { $0 + $1.value }))
         var places: [String: (color: UIColor, extent: ClosedRange<CGFloat>)] = [:]
-        var elements: [Any] = []
+        var elements = [chartElement(
+            label: captionLabel.text ?? "",
+            value: rollingTotal.label.text ?? "",
+            frame: CGRect(origin: center, size: .zero).insetBy(dx: thickness - outer, dy: thickness - outer)
+        )]
         var start: CGFloat = 0
         for slice in slices {
             let share = CGFloat(slice.value) / total

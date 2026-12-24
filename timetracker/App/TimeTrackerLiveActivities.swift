@@ -108,7 +108,7 @@ final class LiveActivityCoordinator {
         let ignoresRemoval = ignoresRemoval
         self.ignoresRemoval = false
         let activities = Activity<TimeTrackingActivityAttributes>.activities
-        guard case let .active(timer) = projection else {
+        guard case let .active(segmentID, timer) = projection else {
             for activity in activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
@@ -117,20 +117,8 @@ final class LiveActivityCoordinator {
             return
         }
 
-        let content = ActivityContent(
-            state: TimeTrackingActivityAttributes.ContentState(
-                taskTitle: timer.taskTitle,
-                taskPath: timer.taskPath,
-                taskPathAbbreviated: timer.taskPathAbbreviated,
-                iconName: timer.iconName,
-                colorHex: timer.colorHex,
-                startedAt: timer.startedAt
-            ),
-            staleDate: nil
-        )
-        let timerActivities = activities.filter {
-            $0.attributes.segmentID == timer.segmentID
-        }
+        let content = ActivityContent(state: timer, staleDate: nil)
+        let timerActivities = activities.filter { $0.attributes.segmentID == segmentID }
         let current = timerActivities.first {
             [.pending, .active, .stale].contains($0.activityState)
         }
@@ -141,11 +129,11 @@ final class LiveActivityCoordinator {
         }
         if let current {
             await current.update(content)
-            if requestedSegmentID != timer.segmentID {
+            if requestedSegmentID != segmentID {
                 // Requested before this launch, at the earliest with the timer.
                 systemEndDate = timer.startedAt.addingTimeInterval(Self.maximumActivityDuration)
             }
-            requestedSegmentID = timer.segmentID
+            requestedSegmentID = segmentID
             status = .active
             return
         }
@@ -156,25 +144,22 @@ final class LiveActivityCoordinator {
             self.ignoresRemoval = true
             return
         }
-        let wasRequested = requestedSegmentID == timer.segmentID
+        let wasRequested = requestedSegmentID == segmentID
         let mayHaveExpired = wasRequested && systemEndDate.map { $0 <= Date() } == true
         let wasRemoved = mayHaveExpired == false && (wasDismissed || (wasRequested && timerActivities.isEmpty))
         guard wasRemoved == false || ignoresRemoval else {
-            requestedSegmentID = timer.segmentID
+            requestedSegmentID = segmentID
             systemEndDate = nil
             status = .removed
             return
         }
         do {
             _ = try Activity.request(
-                attributes: TimeTrackingActivityAttributes(
-                    segmentID: timer.segmentID,
-                    taskID: timer.taskID
-                ),
+                attributes: TimeTrackingActivityAttributes(segmentID: segmentID),
                 content: content,
                 pushType: nil
             )
-            requestedSegmentID = timer.segmentID
+            requestedSegmentID = segmentID
             systemEndDate = Date().addingTimeInterval(Self.maximumActivityDuration)
             status = .active
         } catch {

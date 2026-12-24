@@ -1,54 +1,49 @@
 import Foundation
 import SwiftData
 
-nonisolated struct CommittedMutationLiveActivityState:
-    Equatable,
-    Sendable
-{
-    let segmentID: String
-    let taskID: String
-    let taskTitle: String
-    let taskPath: String
-    let taskPathAbbreviated: String
-    let iconName: String
-    let colorHex: String
-    let startedAt: Date
-}
-
 nonisolated enum CommittedMutationLiveActivityProjection:
     Equatable,
     Sendable
 {
     case inactive
-    case active(CommittedMutationLiveActivityState)
+    case active(segmentID: String, LiveActivityTimer)
 
+    /// Shows the timer that has run the longest. `activeSegments` are in ledger
+    /// order.
     static func materialize(
         activeSegments: [TimeSegment],
         indexes: TaskTreeIndexes,
         now: Date
     ) -> Self {
-        let projectionService = LiveActivityProjectionService()
-        guard let primary = projectionService.primarySegment(
-            from: activeSegments,
-            now: now
-        ) else {
-            return .inactive
-        }
-        let task = projectionService.taskProjection(
-            taskID: primary.taskID,
-            indexes: indexes,
-            fallbackTitle: AppStrings.activeTimers
-        )
-        return .active(CommittedMutationLiveActivityState(
-            segmentID: primary.id.uuidString,
-            taskID: primary.taskID.uuidString,
-            taskTitle: task.title,
-            taskPath: task.path,
-            taskPathAbbreviated: task.abbreviatedPath,
-            iconName: task.iconName,
-            colorHex: task.colorHex,
-            startedAt: primary.startedAt
+        guard let segment = activeSegments.first(where: { $0.startedAt <= now }) else { return .inactive }
+        let task = indexes.taskByID[segment.taskID]
+        let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
+        let paths = paths(of: task, in: indexes)
+        return .active(segmentID: segment.id.uuidString, LiveActivityTimer(
+            taskTitle: SystemSurfaceLimits.title(task?.title ?? AppStrings.activeTimers),
+            taskPath: SystemSurfaceLimits.path(paths.full),
+            taskPathAbbreviated: SystemSurfaceLimits.path(paths.initials),
+            iconName: visual.symbolName,
+            colorHex: visual.colorHex,
+            startedAt: segment.startedAt
         ))
+    }
+
+    /// A long way to a task loses its middle.
+    private static func paths(of task: TaskNode?, in indexes: TaskTreeIndexes) -> (full: String, initials: String) {
+        guard let task else {
+            let text = AppStrings.localized("live.timer.defaultPath")
+            return (text, text)
+        }
+        let parents = TaskTreeService.ancestorIDs(of: task.id, taskByID: indexes.taskByID)
+            .reversed().compactMap { indexes.taskByID[$0]?.title }
+        guard parents.isEmpty == false else { return (AppStrings.rootTask, AppStrings.rootTask) }
+        var titles = parents + [task.title]
+        if titles.count > 4 { titles.replaceSubrange(1 ..< titles.count - 2, with: ["…"]) }
+        return (
+            "/" + titles.joined(separator: "/"),
+            "/" + titles.map { String($0.prefix(1)) }.joined(separator: "/")
+        )
     }
 }
 

@@ -46,7 +46,7 @@ final class InboxViewController: ListViewController {
         var sections = [ListSection(id: "capture", rows: [captureRow])]
         var rows = open.map(row)
         if let filed, let task = store.task(for: filed.outcome.taskID) {
-            // The nearest one, because the others may have been dragged elsewhere.
+            // Below the nearest item above it that is still open.
             let previous = filed.previousItemIDs.reversed().lazy
                 .compactMap { id in open.firstIndex { $0.id == id } }.first
             rows.insert(filedRow(task, isNew: filed.outcome.isNewTask), at: previous.map { $0 + 1 } ?? 0)
@@ -259,8 +259,12 @@ final class InboxViewController: ListViewController {
     }
 
     private func reorder(_ rowIDs: [String]) {
-        let ids = rowIDs.compactMap { UUID(uuidString: String($0.dropFirst("item.".count))) }
-        context.feedbackRouter.perform { try store.reorderInboxItems(ids) }
+        func itemIDs(_ rowIDs: some Sequence<String>) -> [UUID] {
+            rowIDs.compactMap { UUID(uuidString: String($0.dropFirst("item.".count))) }
+        }
+        // The note stays where the drop left it.
+        if let note = rowIDs.firstIndex(of: "filed") { filed?.previousItemIDs = itemIDs(rowIDs[..<note]) }
+        context.feedbackRouter.perform { try store.reorderInboxItems(itemIDs(rowIDs)) }
     }
 
     private func confirmDelete(_ item: InboxItem) {

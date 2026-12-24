@@ -15,11 +15,11 @@ final class DataSettingsViewController: SettingsPageViewController, UIDocumentPi
         var rows = [
             ListRow.button(
                 id: "export",
-                title: AppStrings.localized("settings.exportJSON"),
-                symbol: "curlybraces.square"
+                title: AppStrings.localized("settings.exportJSON")
             ) { [weak self] in
                 self?.export()
-            },
+            }
+            .icon("curlybraces.square", .tintColor),
         ]
         if hasExported {
             rows.append(.message(
@@ -78,11 +78,11 @@ final class DataSettingsViewController: SettingsPageViewController, UIDocumentPi
                 .button(
                     id: "check",
                     title: AppStrings.localized(isCheckingSync ? "settings.checking" : "settings.checkSync"),
-                    symbol: "arrow.clockwise",
                     isEnabled: isCheckingSync == false
                 ) { [weak self] in
                     self?.checkSync()
-                },
+                }
+                .icon("arrow.clockwise", isCheckingSync ? .tertiaryLabel : .tintColor),
             ]
         )
     }

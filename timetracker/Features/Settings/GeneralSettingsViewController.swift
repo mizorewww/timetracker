@@ -147,11 +147,11 @@ final class GeneralSettingsViewController: SettingsPageViewController {
             rows: [
                 .button(
                     id: "countdown.add",
-                    title: AppStrings.localized("settings.countdown.add"),
-                    symbol: "calendar.badge.plus"
+                    title: AppStrings.localized("settings.countdown.add")
                 ) { [weak self] in
                     self?.addEvent()
-                },
+                }
+                .icon("calendar.badge.plus", .tintColor),
             ]
         )
         return [add] + store.countdownEvents.map(section(for:))
@@ -203,11 +203,11 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         rows.append(.button(
             id: "\(id).delete",
             title: AppStrings.delete,
-            symbol: "trash",
             isDestructive: true
         ) { [weak self] in
             self?.confirmDeletion(of: event)
-        })
+        }
+        .icon("trash", .systemRed))
         return ListSection(id: id, rows: rows)
     }
 

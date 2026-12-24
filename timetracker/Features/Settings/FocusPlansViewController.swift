@@ -10,11 +10,11 @@ final class FocusPlansViewController: SettingsPageViewController {
         let add = ListSection(id: "add", footer: AppStrings.localized("settings.pomodoro.footer"), rows: [
             .button(
                 id: "add",
-                title: AppStrings.localized("pomodoro.addPlan"),
-                symbol: "plus.circle.fill"
+                title: AppStrings.localized("pomodoro.addPlan")
             ) { [weak self] in
                 self?.addPlan()
-            },
+            }
+            .icon("plus.circle.fill", .tintColor),
         ])
         // The Focus page always offers one.
         return plans.map { section(for: $0, canDelete: plans.count > 1) } + [add]
@@ -69,11 +69,11 @@ final class FocusPlansViewController: SettingsPageViewController {
         let delete = ListRow.button(
             id: "\(id).delete",
             title: AppStrings.localized("pomodoro.deletePlan"),
-            symbol: "trash",
             isDestructive: true
         ) { [weak self] in
             self?.confirmDeletion(of: plan)
         }
+        .icon("trash", .systemRed)
         return ListSection(id: id, rows: canDelete ? rows + [delete] : rows)
     }
 

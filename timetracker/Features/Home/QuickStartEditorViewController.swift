@@ -70,11 +70,11 @@ final class QuickStartEditorViewController: EditorViewController {
             .button(
                 id: "clear",
                 title: AppStrings.localized("quickStart.clearPinned"),
-                symbol: "xmark.circle",
                 isDestructive: true
             ) { [weak self] in
                 self?.select([])
-            },
+            }
+            .icon("xmark.circle", .systemRed),
         ])
         return [pinnedSection, clearSection, availableSection]
     }
@@ -83,10 +83,10 @@ final class QuickStartEditorViewController: EditorViewController {
         .text(
             id: titleKey,
             title: AppStrings.localized(titleKey),
-            symbol: symbol,
             titleColor: .secondaryLabel,
             identifier: identifier
         )
+        .icon(symbol, .tintColor)
     }
 
     private func pinnedRow(_ task: TaskNode, order: Int) -> ListRow {

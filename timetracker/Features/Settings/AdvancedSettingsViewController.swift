@@ -95,7 +95,6 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
         .button(
             id: titleKey,
             title: AppStrings.localized(titleKey),
-            symbol: symbol,
             isDestructive: true
         ) { [weak self] in
             self?.confirm(
@@ -107,5 +106,6 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
                 context.feedbackRouter.perform { try action(context.store) }
             }
         }
+        .icon(symbol, .systemRed)
     }
 }

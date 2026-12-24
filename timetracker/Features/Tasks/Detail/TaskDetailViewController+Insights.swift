@@ -130,7 +130,8 @@ extension TaskDetailViewController {
             ),
             footer: store.task(for: taskID).map(store.isForecastOnTodaysTask) == true
                 ? AppStrings.localized("forecast.reason.dailyTask")
-                : rollup.reason,
+                : [rollup.reason, item == nil ? nil : rollup.historicalPaceDisplayText]
+                .compactMap(\.self).joined(separator: "\n"),
             rows: rows
         )
     }

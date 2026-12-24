@@ -6694,29 +6694,6 @@
         }
       }
     },
-    "forecast.accessibilityValueFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, %@. %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@，%@。%@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@，%@。%@"
-          }
-        }
-      }
-    },
     "forecast.confidence": {
       "extractionState": "manual",
       "localizations": {

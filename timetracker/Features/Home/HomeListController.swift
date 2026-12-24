@@ -308,32 +308,14 @@ final class HomeListController: ListViewController {
     private func forecastRow(_ task: TaskNode, rollup: TaskRollup) -> ListRow {
         let visual = store.taskIdentityPresentation(for: task).visual
         let tint = UIColor.task(hex: visual.colorHex) ?? .systemBlue
-        let days = rollup.projectedDays == nil ? rollup.confidence.displayName : rollup.projectedDaysDisplayText
-        let pace = rollup.historicalPaceDisplayText
-        let progress = rollup.checklistProgress.totalCount > 0 ? rollup.checklistProgress.label : nil
+        let days = rollup.projectedDays == nil ? nil : rollup.projectedDaysDisplayText
         return .detail(
             id: "forecast.\(task.id)",
             DetailRow(
                 icon: .init(symbol: visual.symbolName, tint: tint),
                 title: task.title,
-                lines: [
-                    store.parentPath(for: task).map { .caption($0) },
-                    .strong([
-                        rollup.remainingDisplayText, rollup.projectedDays == nil ? nil : days,
-                    ].compactMap(\.self).joined(separator: " · ")),
-                    .caption(rollup.reason),
-                    pace.map { .caption($0) },
-                ].compactMap(\.self),
-                progress: .init(fraction: rollup.completionFraction, tint: tint),
-                value: progress,
-                spoken: .init(label: task.title, value: ListFormatter.localizedString(byJoining: [
-                    String.localizedStringWithFormat(
-                        AppStrings.localized("forecast.accessibilityValueFormat"),
-                        rollup.remainingDisplayText, days, rollup.reason
-                    ),
-                    pace,
-                    progress,
-                ].compactMap(\.self)))
+                lines: [.caption([rollup.remainingDisplayText, days].compactMap(\.self).joined(separator: " · "))],
+                progress: .init(fraction: rollup.completionFraction, tint: tint)
             ),
             hint: AppStrings.localized("tasks.openDetail")
         ) { [weak self] in self?.openTask(task.id) }

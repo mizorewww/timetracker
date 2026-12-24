@@ -28,7 +28,8 @@ enum AppBuildInfo {
     }
 
     static var buildDate: String {
-        buildInfo["BuildDate"] ?? "unknown"
+        guard let text = buildInfo["BuildDate"] else { return "unknown" }
+        return (try? Date(text, strategy: .iso8601))?.formatted(date: .abbreviated, time: .shortened) ?? text
     }
 
     static var isDirtyBuild: Bool {
@@ -49,14 +50,12 @@ enum AppBuildInfo {
 
 extension UIImage {
     static var appIcon: UIImage? {
-        guard let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
-              let primaryIcon = icons["CFBundlePrimaryIcon"] as? [String: Any],
-              let iconFiles = primaryIcon["CFBundleIconFiles"] as? [String],
-              let iconName = iconFiles.last
-        else {
-            return nil
-        }
-
-        return UIImage(named: iconName)
+        #if targetEnvironment(macCatalyst)
+        Bundle.main.path(forResource: "AppIcon", ofType: "icns").flatMap(UIImage.init(contentsOfFile:))
+        #else
+        let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any]
+        let primaryIcon = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+        return (primaryIcon?["CFBundleIconFiles"] as? [String])?.last.flatMap(UIImage.init(named:))
+        #endif
     }
 }

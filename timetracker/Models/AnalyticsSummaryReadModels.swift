@@ -13,8 +13,12 @@ nonisolated struct TrackedTimeTotals: Sendable {
 nonisolated struct AnalyticsOverview: Sendable {
     let grossSeconds: Int
     let wallSeconds: Int
-    let overlapSeconds: Int
     let pomodoroCount: Int
+
+    /// The difference of the two as they are shown, in whole minutes.
+    var overlapSeconds: Int {
+        max(0, grossSeconds / 60 - wallSeconds / 60) * 60
+    }
 }
 
 nonisolated struct AnalyticsComparison: Sendable {

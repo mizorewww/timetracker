@@ -21,7 +21,6 @@ nonisolated extension AnalyticsStore {
             let overview = AnalyticsOverview(
                 grossSeconds: totals.grossSeconds,
                 wallSeconds: totals.wallSeconds,
-                overlapSeconds: totals.overlapSeconds,
                 pomodoroCount: focusRoundSegmentIDs.count
             )
             let taskBreakdown = taskBreakdown(items: items, input: input)

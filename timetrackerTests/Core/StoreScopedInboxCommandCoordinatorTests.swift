@@ -221,7 +221,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         let id = UUID()
         func content(_ title: String) -> ChecklistRowView.Content {
             ChecklistRowView.Content(
-                id: id, title: title, isCompleted: false, placeholder: "", identifierPrefix: "test",
+                id: id, title: title, isCompleted: false, placeholder: "",
                 onRename: { renames.append($0) }, onToggle: {}
             )
         }

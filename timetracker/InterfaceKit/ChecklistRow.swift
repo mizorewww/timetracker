@@ -44,8 +44,8 @@ final class ChecklistRowView: UIStackView {
         let isCompleted: Bool
         var colorHex = ChecklistVisualSanitizer.defaultColor
         let placeholder: String
-        /// "<prefix>.<id>" names the title, "<prefix>.completion.<id>" the circle.
-        let identifierPrefix: String
+        /// For UI tests: "<prefix>.<id>" is the title, "<prefix>.completion.<id>" the circle.
+        var identifierPrefix: String?
         /// Receives the trimmed, changed, non-empty title.
         let onRename: (String) -> Void
         let onToggle: () -> Void
@@ -95,6 +95,8 @@ final class ChecklistRowView: UIStackView {
         completionButton.configure(
             isCompleted: content.isCompleted, colorHex: content.colorHex, animated: isSameItem && window != nil
         )
+        completionButton.accessibilityIdentifier = content.identifierPrefix.map { "\($0).completion.\(content.id)" }
+        titleView.accessibilityIdentifier = content.identifierPrefix.map { "\($0).\(content.id)" }
         titleView.accessibilityLabel = content.placeholder
         titleView.onReturn = content.onReturn
         titleView.onDeleteEmpty = content.onDeleteEmpty

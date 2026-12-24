@@ -348,7 +348,6 @@ final class TaskForm {
             isCompleted: item.isCompleted,
             colorHex: item.colorHex,
             placeholder: AppStrings.localized("editor.checklist.itemPlaceholder"),
-            identifierPrefix: "task.editor.checklist",
             onRename: { [session] title in session.updateChecklistItem(id: id) { $0.title = title } },
             onToggle: { [session] in session.toggleChecklistItem(id: id) },
             onType: { [session] text in session.updateChecklistItem(id: id) { $0.title = text } },

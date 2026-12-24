@@ -245,7 +245,9 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     ),
                     title: entry.title,
                     lines: entry.path.isEmpty ? [] : [.caption(entry.path)],
-                    value: DurationFormatter.chart(entry.durationSeconds),
+                    value: entry.isRunning
+                        ? DurationFormatter.compact(entry.durationSeconds)
+                        : DurationFormatter.chart(entry.durationSeconds),
                     valueCaption: entry.timeRange
                 ),
                 identifier: "analytics.timeline.entry.\(entry.id.uuidString)",

@@ -6,6 +6,12 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
     private(set) var query = ""
     private let search = UISearchController()
 
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // Rows must not show through the search field.
+        collectionView.topEdgeEffect.style = .hard
+    }
+
     func installSearch(prompt: String, identifier: String? = nil) {
         search.searchResultsUpdater = self
         search.updatesWhenEditingEnds()

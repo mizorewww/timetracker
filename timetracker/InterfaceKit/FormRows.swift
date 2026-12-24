@@ -538,6 +538,14 @@ final class FormTextView: UITextView, UITextViewDelegate {
     var onReturn: (() -> Void)?
     var onDeleteEmpty: (() -> Void)?
 
+    /// Shift+Tab does not arrive as text.
+    override var keyCommands: [UIKeyCommand]? {
+        guard isSingleParagraph else { return super.keyCommands }
+        let back = UIKeyCommand(input: "\t", modifierFlags: .shift, action: #selector(resignFirstResponder))
+        back.wantsPriorityOverSystemBehavior = true
+        return (super.keyCommands ?? []) + [back]
+    }
+
     override func deleteBackward() {
         if text.isEmpty, let onDeleteEmpty { onDeleteEmpty() } else { super.deleteBackward() }
     }

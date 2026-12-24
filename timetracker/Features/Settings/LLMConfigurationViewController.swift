@@ -97,7 +97,12 @@ final class LLMConfigurationViewController: EditorViewController {
             credentialRow("settings.llm.endpoint", \.endpoint, placeholder: "https://api.openai.com/v1") {
                 $0.keyboardType = .URL
             },
-            credentialRow("settings.llm.apiKey", \.apiKey, isSecure: true),
+            credentialRow(
+                "settings.llm.apiKey",
+                \.apiKey,
+                placeholder: AppStrings.localized("common.required"),
+                isSecure: true
+            ),
             test,
         ]
         if let testResult {
@@ -114,7 +119,7 @@ final class LLMConfigurationViewController: EditorViewController {
     private func credentialRow(
         _ titleKey: String,
         _ value: WritableKeyPath<LLMConfigurationDraft, String>,
-        placeholder: String = "",
+        placeholder: String,
         isSecure: Bool = false,
         configure: @escaping (UITextField) -> Void = { _ in }
     ) -> ListRow {
@@ -127,6 +132,7 @@ final class LLMConfigurationViewController: EditorViewController {
             configure: { field in
                 field.autocapitalizationType = .none
                 field.autocorrectionType = .no
+                field.textAlignment = .right
                 configure(field)
             },
             onChange: { [weak self] text in

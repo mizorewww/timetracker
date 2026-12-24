@@ -95,6 +95,8 @@ final class TaskIdentityView: UIStackView {
             elapsedLabel.stop()
         }
         elapsedLabel.hide(when: content.runningSince == nil)
+        // It moves across the button while it goes.
+        elapsedLabel.alpha = content.runningSince == nil ? 0 : 1
         timerButton.hide(when: content.timer == nil)
         if let timer = content.timer {
             timerButton.configure(kind: timer.kind, taskTitle: content.title, style: timer.style)

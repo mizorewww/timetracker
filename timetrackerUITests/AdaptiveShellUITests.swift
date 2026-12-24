@@ -2,10 +2,8 @@ import XCTest
 
 /// Proves the shell the user actually sees follows the available width.
 ///
-/// `RootLayoutPolicy` unit tests cover the decision itself; these cover the
-/// wiring — that the shell root (`ShellController`) builds and presents
-/// the shell it claims to. Run on an iPhone destination and an iPad or Mac
-/// destination to cover both widths.
+/// Run on an iPhone destination and an iPad or Mac destination to cover both
+/// widths.
 ///
 /// The shells are identified by the navigation affordance each one owns rather
 /// than by a container identifier, which the iOS 26+ floating tab bar does not

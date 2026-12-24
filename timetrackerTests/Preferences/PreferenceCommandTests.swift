@@ -12,13 +12,14 @@ struct PreferenceCommandTests {
         try StoreScopedPreferenceCommandCoordinator(session: .testHarness(context.container)).set([
             (.allowParallelTimers, false),
             (.quickStartTaskIDs, [taskID]),
-            (.todayHeatmapPeriod, ActivityHeatmapPeriod.standard),
+            (.todayHeatmapPeriod, ActivityHeatmapPeriod.oneMonth),
             (.llmTaskPlanInstructions, "Plan small steps"),
         ])
 
         let preferences = try AppPreferences(syncedPreferences: context.fetch(FetchDescriptor<SyncedPreference>()))
         #expect(preferences.allowParallelTimers == false)
         #expect(preferences.quickStartTaskIDs == [taskID])
+        #expect(preferences.todayHeatmapPeriod == .oneMonth)
         #expect(preferences.llmTaskPlanInstructions == "Plan small steps")
     }
 

@@ -91,7 +91,7 @@ extension SceneContext {
         guard store.preferences.allowParallelTimers == false,
               store.activeSegments.contains(where: { store.focusRun(of: $0) != nil })
         else { return start() }
-        confirmFocusEnd(actionTitle: TaskTimerActionKind.switchTimer.title, action: start)
+        confirmFocusEnd(message: nil, actionTitle: TaskTimerActionKind.switchTimer.title, action: start)
     }
 
     /// Stops a timer. A focus session ends with its timer, so that is asked
@@ -102,15 +102,18 @@ extension SceneContext {
             return
         }
         let phase = PomodoroPhaseToken(run: run)
-        confirmFocusEnd(actionTitle: AppStrings.localized("pomodoro.stop")) { [feedbackRouter, store] in
+        confirmFocusEnd(
+            message: AppStrings.localized("pomodoro.stop.confirm.message"),
+            actionTitle: AppStrings.localized("pomodoro.stop")
+        ) { [feedbackRouter, store] in
             feedbackRouter.perform { try store.cancelActivePomodoro(phase: phase) }
         }
     }
 
-    private func confirmFocusEnd(actionTitle: String, action: @escaping () -> Void) {
+    private func confirmFocusEnd(message: String?, actionTitle: String, action: @escaping () -> Void) {
         feedbackRouter.present(AppSceneFeedback(
             title: AppStrings.localized("pomodoro.stop.confirm.title"),
-            message: AppStrings.localized("pomodoro.stop.confirm.message"),
+            message: message,
             confirmation: (actionTitle, action)
         ))
     }

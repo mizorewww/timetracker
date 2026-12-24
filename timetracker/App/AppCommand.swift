@@ -171,6 +171,8 @@ extension AppCommand {
         for menu in [UIMenu.Identifier.newItem, .document, .print] {
             builder.remove(menu: menu)
         }
+        // There is no help book, only the menu's search field.
+        builder.replaceChildren(ofMenu: .help) { _ in [] }
         builder.insertChild(group([.newTask, .addTime]), atStartOfMenu: .file)
 
         let settings = group([.settings], identifier: .preferences)

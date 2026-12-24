@@ -8,7 +8,7 @@ struct RollupStore {
     private(set) var taskRollups: [UUID: TaskRollup] = [:]
 
     mutating func refresh(
-        tasks: [TaskNode],
+        tree: TaskTreeIndexes,
         records: [LedgerSegmentSnapshot],
         checklistItems: [ChecklistItem],
         forecastEligibleTaskIDs: Set<UUID>? = nil,
@@ -16,40 +16,22 @@ struct RollupStore {
         calendar: Calendar = .current
     ) {
         PerformanceSignpost.interval("Rollup service calculation") {
-            // As in the task tree, so that no task of a cycle counts itself.
-            let rootTaskIDs = TaskHierarchyRepairPlan(canonicalTasks: tasks).taskIDsToDisplayAsRoots
-            let taskByID = tasks.latestByID()
-            let parentByID = tasks.reduce(into: [UUID: UUID]()) { result, task in
-                guard rootTaskIDs.contains(task.id) == false, let parentID = task.parentID,
-                      taskByID[parentID] != nil
-                else { return }
-                result[task.id] = parentID
-            }
-            let childrenByParent = Dictionary(grouping: tasks) { parentByID[$0.id] }
-
-            // Parents before their subtasks, then turned around.
-            var order = (childrenByParent[nil] ?? []).map(\.id)
-            var next = 0
-            while next < order.count {
-                order += (childrenByParent[order[next]] ?? []).map(\.id)
-                next += 1
-            }
-            order.reverse()
-
+            // Subtasks before their parents.
+            let order = tree.tasksInTreeOrder.reversed()
             let workedSeconds = records.reduce(into: [UUID: Int]()) {
                 $0[$1.taskID, default: 0] += $1.elapsedSeconds(at: now)
             }
             let itemsByTaskID = Dictionary(grouping: checklistItems, by: \.taskID)
             let paces = Self.paces(
-                records: records, order: order, parentByID: parentByID, now: now, calendar: calendar
+                records: records, order: order.map(\.id), parentIDs: tree.parentIDs, now: now, calendar: calendar
             )
-            taskRollups = order.reduce(into: [:]) { rollups, taskID in
-                guard let task = taskByID[taskID] else { return }
+            taskRollups = order.reduce(into: [:]) { rollups, task in
+                let taskID = task.id
                 rollups[taskID] = TaskRollup(
                     task: task,
                     ownWorkedSeconds: workedSeconds[taskID] ?? 0,
                     checklistItems: itemsByTaskID[taskID] ?? [],
-                    children: (childrenByParent[taskID] ?? []).compactMap { rollups[$0.id] },
+                    children: (tree.childrenByParentID[taskID] ?? []).compactMap { rollups[$0.id] },
                     pace: paces[taskID],
                     isForecastEligible: forecastEligibleTaskIDs?.contains(taskID) ?? true
                 )
@@ -65,7 +47,7 @@ struct RollupStore {
     private static func paces(
         records: [LedgerSegmentSnapshot],
         order: [UUID],
-        parentByID: [UUID: UUID],
+        parentIDs: [UUID: UUID],
         now: Date,
         calendar: Calendar
     ) -> [UUID: (averageSeconds: Int, activeDayCount: Int)] {
@@ -82,7 +64,7 @@ struct RollupStore {
             TimeAggregationService.secondsByDay(intervals: $0, calendar: calendar)
         }
         for taskID in order {
-            guard let parentID = parentByID[taskID], let days = daysByTaskID[taskID] else { continue }
+            guard let parentID = parentIDs[taskID], let days = daysByTaskID[taskID] else { continue }
             daysByTaskID[parentID, default: [:]].merge(days, uniquingKeysWith: +)
         }
         return daysByTaskID.compactMapValues { days in

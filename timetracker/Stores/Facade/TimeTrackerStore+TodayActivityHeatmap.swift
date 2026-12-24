@@ -91,12 +91,10 @@ extension TimeTrackerStore {
         now: Date,
         calendar: Calendar
     ) -> (metric: ActivityHeatmapMetric, valueByDay: [Date: Int], goalByDay: [Date: Int]) {
-        var taskIDs = Set<UUID>()
-        var pending = [taskID] + (todayHeatmapRecurrenceProjection.generatedTaskIDsByTemplateTaskID[taskID] ?? [])
-        while let next = pending.popLast() {
-            guard taskIDs.insert(next).inserted else { continue }
-            pending += (childrenByParentID[next] ?? []).map(\.id)
-        }
+        let generatedTaskIDs = todayHeatmapRecurrenceProjection.generatedTaskIDsByTemplateTaskID[taskID] ?? []
+        let taskIDs = TaskTreeService.withDescendants(
+            Set([taskID] + generatedTaskIDs), childrenByParentID: childrenByParentID
+        )
         func day(of date: Date?) -> Date? {
             guard let date, date <= now, interval.contains(date) else { return nil }
             return calendar.startOfDay(for: date)

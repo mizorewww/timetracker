@@ -72,7 +72,7 @@ extension TimeTrackerStore {
 
     func refreshRollupDomain() {
         rollupDomainStore.refresh(
-            tasks: tasks,
+            tree: taskTreeIndexes,
             records: ledgerDomainStore.readableSnapshots,
             checklistItems: checklistItems,
             forecastEligibleTaskIDs: forecastEligibleTaskIDs(),

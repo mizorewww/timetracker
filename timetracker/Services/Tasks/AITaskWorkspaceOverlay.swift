@@ -357,26 +357,21 @@ private nonisolated extension AITaskWorkspaceOverlay {
 
     // MARK: Tree
 
-    /// The task and its ancestors, nearest first. Synced data may hold a cycle.
+    /// The task and its ancestors, nearest first.
     func path(to taskID: UUID) -> [AITaskWorkspaceTask] {
-        var result: [AITaskWorkspaceTask] = []
-        var visited = Set<UUID>()
-        var next = task(id: taskID)
-        while let task = next, visited.insert(task.id).inserted {
-            result.append(task)
-            next = task.parentID.flatMap(self.task(id:))
-        }
-        return result
+        Array(sequence(state: task(id: taskID)) { next in
+            defer { next = next?.parentID.flatMap(self.task(id:)) }
+            return next
+        })
     }
 
     /// The task, then its children, then theirs.
     func subtreeLevels(of taskID: UUID) -> [[UUID]] {
         var levels: [[UUID]] = []
-        var visited: Set<UUID> = [taskID]
         var level = [taskID]
         while level.isEmpty == false {
             levels.append(level)
-            level = level.flatMap { index.childIDs[$0] ?? [] }.filter { visited.insert($0).inserted }
+            level = level.flatMap { index.childIDs[$0] ?? [] }
         }
         return levels
     }

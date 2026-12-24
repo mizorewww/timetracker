@@ -115,11 +115,7 @@ extension TimeTrackerStore {
     }
 
     func hasArchivedAncestor(for task: TaskNode) -> Bool {
-        TaskTrackingAvailabilityService.hasArchivedAncestor(
-            of: task,
-            taskByID: taskByID,
-            taskIDsToDisplayAsRoots: taskTreeIndexes.taskIDsToDisplayAsRoots
-        )
+        ancestorTaskIDs(for: task.id).contains { taskByID[$0]?.isArchivedForLifecycle == true }
     }
 
     func task(for id: UUID) -> TaskNode? {
@@ -136,7 +132,7 @@ extension TimeTrackerStore {
     }
 
     func rootTask(for task: TaskNode) -> TaskNode {
-        TaskTreeService.rootTask(for: task, taskByID: taskByID)
+        ancestorTaskIDs(for: task.id).last.flatMap { taskByID[$0] } ?? task
     }
 
     func effectiveCategory(for task: TaskNode) -> TaskCategory? {
@@ -198,16 +194,7 @@ extension TimeTrackerStore {
                     }
                     .map(\.taskID)
             )
-        var taskIDs = Set<UUID>()
-        taskIDs.reserveCapacity(activeRunTaskIDs.count * 3)
-        for activeTaskID in activeRunTaskIDs {
-            // A task has an active timer in its subtree iff it is the running
-            // task itself or one of its ancestors. Synced data may hold a cycle.
-            var currentID: UUID? = activeTaskID
-            while let id = currentID, taskIDs.insert(id).inserted {
-                currentID = taskByID[id]?.parentID
-            }
-        }
+        let taskIDs = activeRunTaskIDs.union(activeRunTaskIDs.flatMap(ancestorTaskIDs))
         taskIDsWithActiveTimerInSubtreeCache = (
             taskRevision: taskReadModelRevision,
             analyticsRevision: analyticsRevision,

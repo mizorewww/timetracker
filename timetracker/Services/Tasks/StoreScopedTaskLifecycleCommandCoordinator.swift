@@ -19,8 +19,10 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
 
             guard task.archivedAt == nil else { return false }
 
-            let subtreeIDs = TaskTreeService.subtreeIDs(of: taskID, tasks: tasks)
-            guard try context.taskIDsWithActiveWork().isDisjoint(with: subtreeIDs) else {
+            let branch = TaskTreeService.withDescendants(
+                [taskID], childrenByParentID: TaskTreeService.indexes(tasks: tasks).childrenByParentID
+            )
+            guard try context.taskIDsWithActiveWork().isDisjoint(with: branch) else {
                 throw TaskLifecycleMutationError.activeWorkMustStop
             }
 
@@ -38,13 +40,8 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
                 throw TaskLifecycleMutationError.taskNotFound
             }
             guard task.deletedAt == nil, task.isArchivedForLifecycle else { return false }
-            let taskByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
-            let repairPlan = TaskHierarchyRepairPlan(canonicalTasks: tasks)
-            guard TaskTrackingAvailabilityService.hasArchivedAncestor(
-                of: task,
-                taskByID: taskByID,
-                taskIDsToDisplayAsRoots: repairPlan.taskIDsToDisplayAsRoots
-            ) == false else {
+            let ancestorIDs = TaskTreeService.ancestorIDs(of: taskID, parentIDs: TaskTreeService.parentIDs(of: tasks))
+            guard tasks.contains(where: { ancestorIDs.contains($0.id) && $0.isArchivedForLifecycle }) == false else {
                 throw TaskLifecycleMutationError.archivedAncestorMustRestoreFirst
             }
 

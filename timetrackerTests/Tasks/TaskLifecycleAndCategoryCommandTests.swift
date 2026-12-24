@@ -49,22 +49,30 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(started.segmentID != nil)
     }
 
-    /// Two devices can each move one of two tasks under the other.
+    /// Two devices can each move one of two tasks under the other. One of them is
+    /// shown at the top, and only what is shown below a task is archived with it.
     @Test
-    func aTimerInsideASyncedParentCycleIsFoundInBothTasks() throws {
+    func aTaskInAParentCycleIsArchivedWithoutTheOneShownAboveIt() throws {
         let context = try makeTestContext()
-        let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
-        let first = try repository.createTask(title: "First", parentID: nil)
-        let second = try repository.createTask(title: "Second", parentID: first.id)
-        try context.save()
-        _ = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container)).start(taskID: second.id)
+        let first = TaskNode(title: "First", parentID: nil, deviceID: "test")
+        let second = TaskNode(title: "Second", parentID: first.id, deviceID: "other")
         first.parentID = second.id
+        context.insert(first)
+        context.insert(second)
         try context.save()
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
+        let top = try #require(store.rootTasks().first)
+        let below = try #require(store.children(of: top).first)
+        try store.startTask(top)
+        #expect(store.hasActiveTimer(inTaskSubtree: below.id) == false)
 
-        #expect(store.hasActiveTimer(inTaskSubtree: first.id))
-        #expect(store.hasActiveTimer(inTaskSubtree: second.id))
+        try store.archiveSelectedTask(taskID: below.id)
+
+        #expect(store.visibleTaskIDs == [top.id])
+        let timer = StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container))
+        #expect(throws: SystemActionCommandError.taskNotFound) { try timer.start(taskID: below.id) }
+        #expect(try timer.start(taskID: top.id).segmentID == store.activeSegments.first?.id)
     }
 
     @Test

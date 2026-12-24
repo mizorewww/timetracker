@@ -52,9 +52,7 @@ struct TaskTreeReadIndex: Equatable {
     private func rows(below rootTaskIDs: [UUID], expandedTaskIDs: Set<UUID>) -> [TaskTreeRowModel] {
         var rows: [TaskTreeRowModel] = []
         var pending = rootTaskIDs.reversed().map { (taskID: $0, depth: 0) }
-        var visited = Set<UUID>()
         while let current = pending.popLast() {
-            guard visited.insert(current.taskID).inserted else { continue }
             let children = visibleChildIDsByParentID[current.taskID] ?? []
             let isExpanded = expandedTaskIDs.contains(current.taskID)
             rows.append(TaskTreeRowModel(

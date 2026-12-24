@@ -5,20 +5,16 @@ nonisolated enum TaskParentChangeBlocker: Equatable {
     case unavailable
 }
 
-/// Which tasks take part. An archived or deleted task hides everything below
-/// it, and hidden tasks receive neither time nor subtasks.
+/// Which tasks take part. An archived task hides everything below it, and
+/// hidden tasks receive neither time nor subtasks.
 nonisolated enum TaskTrackingAvailabilityService {
     static func visibleTaskIDs(tasks: [TaskNode]) -> Set<UUID> {
-        let canonicalTasks = tasks.deduplicatedByID()
+        let parentIDs = TaskTreeService.parentIDs(of: tasks)
         let hiddenTaskIDs = TaskTreeService.withDescendants(
-            Set(
-                canonicalTasks.lazy
-                    .filter { $0.deletedAt != nil || $0.isArchivedForLifecycle }
-                    .map(\.id)
-            ),
-            childrenByParentID: Dictionary(grouping: canonicalTasks, by: \.parentID)
+            Set(tasks.filter(\.isArchivedForLifecycle).map(\.id)),
+            childrenByParentID: Dictionary(grouping: tasks) { parentIDs[$0.id] }
         )
-        return Set(canonicalTasks.map(\.id)).subtracting(hiddenTaskIDs)
+        return Set(tasks.map(\.id)).subtracting(hiddenTaskIDs)
     }
 
     /// Tasks that can receive newly recorded time. A recurrence template is a
@@ -67,25 +63,5 @@ nonisolated enum TaskTrackingAvailabilityService {
             return .archived
         }
         return nil
-    }
-
-    static func hasArchivedAncestor(
-        of task: TaskNode,
-        taskByID: [UUID: TaskNode],
-        taskIDsToDisplayAsRoots: Set<UUID>
-    ) -> Bool {
-        var visited = Set<UUID>()
-        var cursor = task
-        while taskIDsToDisplayAsRoots.contains(cursor.id) == false,
-              let currentID = cursor.parentID,
-              visited.insert(currentID).inserted,
-              let parent = taskByID[currentID]
-        {
-            if parent.isArchivedForLifecycle {
-                return true
-            }
-            cursor = parent
-        }
-        return false
     }
 }

@@ -53,10 +53,7 @@ extension TimeTrackerStore {
 
     /// The task under the parent the task tree shows it with.
     func analyticsRecord(of task: TaskNode) -> AnalyticsTaskRecord {
-        AnalyticsTaskRecord(
-            task,
-            parentID: taskTreeIndexes.taskIDsToDisplayAsRoots.contains(task.id) ? nil : task.parentID
-        )
+        AnalyticsTaskRecord(task, parentID: taskTreeIndexes.parentIDs[task.id])
     }
 
     func analyticsRecord(of segment: TimeSegment) -> AnalyticsSegmentRecord {

@@ -21,7 +21,7 @@ struct TaskRollupServiceTests {
 
         var store = RollupStore()
         store.refresh(
-            tasks: [parent, child],
+            tree: TaskTreeService.indexes(tasks: [parent, child]),
             records: [LedgerSegmentSnapshot(segment)],
             checklistItems: [],
             now: now
@@ -50,7 +50,7 @@ struct TaskRollupServiceTests {
 
         var store = RollupStore()
         store.refresh(
-            tasks: [parent, plan, template, today],
+            tree: TaskTreeService.indexes(tasks: [parent, plan, template, today]),
             records: [],
             checklistItems: [],
             forecastEligibleTaskIDs: [parent.id, plan.id, today.id],
@@ -69,7 +69,7 @@ struct TaskRollupServiceTests {
 
         var store = RollupStore()
         store.refresh(
-            tasks: [task],
+            tree: TaskTreeService.indexes(tasks: [task]),
             records: [],
             checklistItems: items,
             now: now
@@ -90,7 +90,7 @@ struct TaskRollupServiceTests {
 
         var store = RollupStore()
         store.refresh(
-            tasks: [task],
+            tree: TaskTreeService.indexes(tasks: [task]),
             records: [],
             checklistItems: [],
             forecastEligibleTaskIDs: [],
@@ -122,7 +122,7 @@ struct TaskRollupServiceTests {
 
         var store = RollupStore()
         store.refresh(
-            tasks: [child, parent],
+            tree: TaskTreeService.indexes(tasks: [child, parent]),
             records: [
                 record(parent, daysAgo: 1, seconds: 100),
                 record(child, daysAgo: 1, seconds: 200),

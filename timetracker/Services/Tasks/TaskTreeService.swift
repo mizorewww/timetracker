@@ -3,24 +3,39 @@ import Foundation
 nonisolated enum TaskTreeService {
     static let maximumDisplayedPathComponents = 6
 
+    /// The parent each task is shown under, and thereby counted and archived
+    /// with. A task whose parent is not here is shown at the top. So is one of
+    /// every cycle, which two devices make by moving tasks under each other; it
+    /// is the same one on every device.
+    static func parentIDs(of tasks: [TaskNode]) -> [UUID: UUID] {
+        let taskIDs = Set(tasks.map(\.id))
+        var parentIDs = tasks.reduce(into: [UUID: UUID]()) { result, task in
+            if let parentID = task.parentID, taskIDs.contains(parentID) { result[task.id] = parentID }
+        }
+        var checkedIDs = Set<UUID>()
+        for taskID in taskIDs {
+            var branch: [UUID] = []
+            var next: UUID? = taskID
+            while let current = next, checkedIDs.insert(current).inserted {
+                branch.append(current)
+                next = parentIDs[current]
+            }
+            if let next, let start = branch.firstIndex(of: next), let top = branch[start...].min() {
+                parentIDs[top] = nil
+            }
+        }
+        return parentIDs
+    }
+
+    /// Parents from the nearest up.
+    static func ancestorIDs(of taskID: UUID, parentIDs: [UUID: UUID]) -> [UUID] {
+        Array(sequence(first: taskID) { parentIDs[$0] }.dropFirst())
+    }
+
     static func indexes(tasks: [TaskNode]) -> TaskTreeIndexes {
-        let tasks = tasks.deduplicatedByID()
-        let taskByID = tasks.reduce(into: [UUID: TaskNode]()) { result, task in
-            result[task.id] = task
-        }
-        let repairPlan = TaskHierarchyRepairPlan(canonicalTasks: tasks)
-        let effectiveParentIDByTaskID = tasks.reduce(into: [UUID: UUID?]()) { result, task in
-            result[task.id] = repairPlan.taskIDsToDisplayAsRoots.contains(task.id) ? nil : task.parentID
-        }
-
-        var grouped: [UUID?: [TaskNode]] = [:]
-        for task in tasks where task.deletedAt == nil {
-            grouped[effectiveParentIDByTaskID[task.id] ?? nil, default: []].append(task)
-        }
-
-        let childrenByParentID = grouped.mapValues { children in
-            children.sorted(by: Self.siblingDisplayOrder)
-        }
+        let parentIDs = parentIDs(of: tasks)
+        let childrenByParentID = Dictionary(grouping: tasks) { parentIDs[$0.id] }
+            .mapValues { $0.sorted(by: siblingDisplayOrder) }
 
         var pathCache: [UUID: String] = [:]
         var parentPathCache: [UUID: String] = [:]
@@ -28,14 +43,12 @@ nonisolated enum TaskTreeService {
         var pathWasTruncatedByTaskID: [UUID: Bool] = [:]
         var pending = childrenByParentID[nil] ?? []
         var cursor = 0
-        var visited = Set<UUID>()
 
         while cursor < pending.count {
             let task = pending[cursor]
             cursor += 1
-            guard visited.insert(task.id).inserted else { continue }
 
-            let parentID = effectiveParentIDByTaskID[task.id] ?? nil
+            let parentID = parentIDs[task.id]
             let parentComponents = parentID.flatMap { componentCache[$0] } ?? []
             let inheritedTruncation = parentID.flatMap { pathWasTruncatedByTaskID[$0] } ?? false
             let unboundedComponents = parentComponents + [task.title]
@@ -50,39 +63,12 @@ nonisolated enum TaskTreeService {
         }
 
         return TaskTreeIndexes(
-            taskByID: taskByID,
+            taskByID: tasks.latestByID(),
+            parentIDs: parentIDs,
             childrenByParentID: childrenByParentID,
-            taskIDsToDisplayAsRoots: repairPlan.taskIDsToDisplayAsRoots,
             taskPathByID: pathCache,
             taskParentPathByID: parentPathCache
         )
-    }
-
-    /// Parents from the nearest up. A cycle ends where it would repeat.
-    static func ancestorIDs(of taskID: UUID, taskByID: [UUID: TaskNode]) -> [UUID] {
-        var result: [UUID] = []
-        var visited = Set<UUID>()
-        var cursor = taskByID[taskID]?.parentID
-        while let current = cursor, visited.insert(current).inserted {
-            result.append(current)
-            cursor = taskByID[current]?.parentID
-        }
-        return result
-    }
-
-    static func rootTask(
-        for task: TaskNode,
-        taskByID: [UUID: TaskNode]
-    ) -> TaskNode {
-        var cursor = task
-        var visited: Set<UUID> = [task.id]
-        while let parentID = cursor.parentID,
-              visited.insert(parentID).inserted,
-              let parent = taskByID[parentID]
-        {
-            cursor = parent
-        }
-        return cursor
     }
 
     /// The tasks and everything below them.
@@ -99,7 +85,8 @@ nonisolated enum TaskTreeService {
         return result
     }
 
-    /// The task and everything stored below it, also in a cycle.
+    /// The task and everything stored below it, also in a cycle: where the task
+    /// cannot be moved to.
     static func subtreeIDs(of taskID: UUID, tasks: [TaskNode]) -> Set<UUID> {
         withDescendants([taskID], childrenByParentID: Dictionary(grouping: tasks, by: \.parentID))
     }

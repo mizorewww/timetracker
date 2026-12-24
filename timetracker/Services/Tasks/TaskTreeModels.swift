@@ -3,15 +3,16 @@ import Foundation
 nonisolated struct TaskTreeIndexes {
     static let empty = TaskTreeIndexes(
         taskByID: [:],
+        parentIDs: [:],
         childrenByParentID: [:],
-        taskIDsToDisplayAsRoots: [],
         taskPathByID: [:],
         taskParentPathByID: [:]
     )
 
     let taskByID: [UUID: TaskNode]
+    /// See `TaskTreeService.parentIDs(of:)`.
+    let parentIDs: [UUID: UUID]
     let childrenByParentID: [UUID?: [TaskNode]]
-    let taskIDsToDisplayAsRoots: Set<UUID>
     let taskPathByID: [UUID: String]
     let taskParentPathByID: [UUID: String]
 

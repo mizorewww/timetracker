@@ -19,18 +19,14 @@ nonisolated extension SwiftDataTaskRepository {
     func directWorkTask(id: UUID) throws -> TaskNode? {
         guard let task = try task(id: id) else { return nil }
 
-        var visitedTaskIDs = Set<UUID>()
-        var cursor: TaskNode? = task
-        while let current = cursor {
-            guard visitedTaskIDs.insert(current.id).inserted else { break }
-            guard current.isArchivedForLifecycle == false else {
-                return nil
-            }
-            guard let parentID = current.parentID else { break }
-            cursor = try self.task(id: parentID)
+        var branch = [task]
+        while let parentID = branch.last?.parentID, branch.contains(where: { $0.id == parentID }) == false,
+              let parent = try self.task(id: parentID)
+        {
+            branch.append(parent)
         }
-
-        guard try taskRecurrenceRules(taskID: id).isEmpty,
+        guard TaskTrackingAvailabilityService.visibleTaskIDs(tasks: branch).contains(id),
+              try taskRecurrenceRules(taskID: id).isEmpty,
               try taskRecurrenceOccurrences(templateTaskID: id).isEmpty
         else { return nil }
         return task

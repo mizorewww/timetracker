@@ -24,9 +24,8 @@ extension TaskTreeService {
         )
         var searchEntries: [TaskTreeSearchEntry] = []
         var pending = Array(sections.flatMap(\.rootTaskIDs).reversed())
-        var visited = Set<UUID>()
         while let taskID = pending.popLast() {
-            guard visited.insert(taskID).inserted, let task = indexes.taskByID[taskID] else { continue }
+            guard let task = indexes.taskByID[taskID] else { continue }
             searchEntries.append(TaskTreeSearchEntry(
                 taskID: taskID,
                 title: task.title,

@@ -89,7 +89,7 @@ nonisolated struct TaskRecurrenceService {
         let eligibleTaskIDs: Set<UUID>
 
         init(context: ModelContext) throws {
-            tasks = try context.fetch(FetchDescriptor<TaskNode>()).deduplicatedByID()
+            tasks = try SwiftDataTaskRepository(context: context).allNodes()
             eligibleTaskIDs = try TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
                 .subtracting(context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>()).map(\.generatedTaskID))
         }

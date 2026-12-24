@@ -67,6 +67,6 @@ extension TimeTrackerStore {
     }
 
     func ancestorTaskIDs(for taskID: UUID) -> [UUID] {
-        TaskTreeService.ancestorIDs(of: taskID, taskByID: taskByID)
+        TaskTreeService.ancestorIDs(of: taskID, parentIDs: taskTreeIndexes.parentIDs)
     }
 }

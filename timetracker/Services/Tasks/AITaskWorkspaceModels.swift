@@ -157,18 +157,12 @@ nonisolated struct AITaskWorkspaceSnapshot: Encodable, Equatable, Sendable {
             && compared(checklistItems) == compared(baseline.checklistItems)
     }
 
-    /// "Grandparent / Parent / Task" for each task. Synced data may hold a cycle.
+    /// "Grandparent / Parent / Task" for each task.
     private static func paths(of tasks: [AITaskWorkspaceTask]) -> [UUID: String] {
         let taskByID = tasks.reduce(into: [UUID: AITaskWorkspaceTask]()) { $0[$1.id] = $1 }
         return taskByID.mapValues { task in
-            var titles: [String] = []
-            var visited = Set<UUID>()
-            var next: AITaskWorkspaceTask? = task
-            while let current = next, visited.insert(current.id).inserted {
-                titles.append(current.title)
-                next = current.parentID.flatMap { taskByID[$0] }
-            }
-            return titles.reversed().joined(separator: " / ")
+            sequence(first: task) { $0.parentID.flatMap { taskByID[$0] } }
+                .map(\.title).reversed().joined(separator: " / ")
         }
     }
 }
@@ -180,7 +174,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
         let categoryIDs = Set(categories.map(\.id))
         let tasks = try context.fetch(FetchDescriptor<TaskNode>()).visibleDeduplicatedByID()
         let taskIDs = Set(tasks.map(\.id))
-        let rootTaskIDs = TaskHierarchyRepairPlan(canonicalTasks: tasks).taskIDsToDisplayAsRoots
+        let parentIDs = TaskTreeService.parentIDs(of: tasks)
         let categoryAssignments = try context.fetch(FetchDescriptor<TaskCategoryAssignment>())
             .deduplicatedByID()
             .logicalWinners(by: \.taskID)
@@ -214,7 +208,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
                 )
             },
             tasks: tasks.map { task in
-                let parentID = rootTaskIDs.contains(task.id) ? nil : task.parentID
+                let parentID = parentIDs[task.id]
                 let assignment = parentID == nil ? categoryAssignments[task.id] : nil
                 return AITaskWorkspaceTask(
                     id: task.id,

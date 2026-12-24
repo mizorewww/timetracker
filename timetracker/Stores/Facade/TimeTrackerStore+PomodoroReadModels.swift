@@ -25,13 +25,15 @@ extension TimeTrackerStore {
         activePomodoroRun.flatMap { $0.sessionID == segment.sessionID ? $0 : nil }
     }
 
-    func completedPomodoroCount(on day: Date, calendar: Calendar = .current) -> Int {
-        guard let interval = calendar.dateInterval(of: .day, for: day) else { return 0 }
-        return pomodoroRuns.count { run in
-            run.state == .completed &&
-                run.deletedAt == nil &&
-                interval.contains(run.endedAt ?? run.updatedAt)
-        }
+    /// The focus rounds finished on the day of `now`, counted as Analytics does.
+    func completedFocusRoundCount(now: Date, calendar: Calendar = .current) -> Int {
+        guard let day = calendar.dateInterval(of: .day, for: now) else { return 0 }
+        return analyticsDomainStore.completedFocusRoundSegmentIDs(
+            in: visibleSegments(overlapping: day, now: now).map(analyticsRecord),
+            period: day,
+            evaluatedAt: now,
+            cancelledPomodoroSessionIDs: cancelledPomodoroSessionIDs
+        ).count
     }
 
     func activePomodoroRun(for taskID: UUID) -> PomodoroRun? {

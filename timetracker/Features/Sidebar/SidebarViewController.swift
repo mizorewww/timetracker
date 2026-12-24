@@ -161,7 +161,7 @@ final class SidebarViewController: ListViewController {
         case .today: store.activeSegments.count
         case .inbox: store.openInboxItemCount
         case .tasks: store.visibleTaskCount
-        case .pomodoro: store.completedPomodoroCount(on: clock.now)
+        case .pomodoro: store.completedFocusRoundCount(now: clock.now)
         case .analytics: 0
         }
         return count == 0 ? nil : count

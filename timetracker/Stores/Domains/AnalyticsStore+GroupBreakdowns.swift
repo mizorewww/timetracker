@@ -13,8 +13,7 @@ nonisolated extension AnalyticsStore {
                     kind: .rootTask,
                     title: input.title(ofTask: taskID),
                     subtitle: root == nil ? AppStrings.localized("task.unavailable.path") : "",
-                    iconName: root?.iconName ?? "checkmark.circle",
-                    colorHex: root?.colorHex ?? "0A84FF",
+                    visual: TaskVisualPresentation(iconName: root?.iconName, colorHex: root?.colorHex),
                     items: items
                 )
             }
@@ -37,8 +36,9 @@ nonisolated extension AnalyticsStore {
                 kind: .category,
                 title: category?.title ?? AppStrings.localized("taskCategory.uncategorized"),
                 subtitle: AppStrings.localized("analytics.group.category"),
-                iconName: category?.iconName ?? "tray",
-                colorHex: category?.colorHex ?? "8E8E93",
+                visual: TaskVisualPresentation(
+                    iconName: category?.iconName ?? "tray", colorHex: category?.colorHex ?? "8E8E93"
+                ),
                 items: items
             )
         }
@@ -50,8 +50,7 @@ nonisolated extension AnalyticsStore {
         kind: AnalyticsGroupBreakdownPoint.GroupKind,
         title: String,
         subtitle: String,
-        iconName: String,
-        colorHex: String,
+        visual: TaskVisualPresentation,
         items: [AnalyticsBoundedSegment]
     ) -> AnalyticsGroupBreakdownPoint {
         let gross = items.reduce(0) { $0 + $1.durationSeconds }
@@ -63,8 +62,8 @@ nonisolated extension AnalyticsStore {
             kind: kind,
             title: title,
             subtitle: subtitle,
-            iconName: iconName,
-            colorHex: colorHex,
+            iconName: visual.symbolName,
+            colorHex: visual.colorHex,
             grossSeconds: gross,
             wallSeconds: wall
         )

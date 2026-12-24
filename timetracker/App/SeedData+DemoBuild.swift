@@ -32,7 +32,7 @@ extension SeedData {
 
         let client = try taskRepository.createTask(title: "Client Work", parentID: nil, categoryID: workCategory.id, colorHex: "F97316", iconName: "briefcase")
         let meeting = try taskRepository.createTask(title: "Team Meeting", parentID: client.id, colorHex: "F97316", iconName: "person.2")
-        let review = try taskRepository.createTask(title: "Requirements Review", parentID: client.id, colorHex: "EF4444", iconName: "doc.text.magnifyingglass")
+        let review = try taskRepository.createTask(title: "Requirements Review", parentID: client.id, colorHex: "EF4444", iconName: "text.page.badge.magnifyingglass")
 
         let study = try taskRepository.createTask(title: "Study", parentID: nil, categoryID: studyCategory.id, colorHex: "16A34A", iconName: "book")
         let hig = try taskRepository.createTask(title: "Read Apple HIG", parentID: study.id, colorHex: "16A34A", iconName: "book.pages")

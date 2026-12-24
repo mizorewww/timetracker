@@ -44,8 +44,7 @@ nonisolated extension AnalyticsStore {
                     kind: .rootTask,
                     title: task.title,
                     subtitle: AppStrings.localized("task.detail.directTime"),
-                    iconName: task.iconName ?? "checkmark.circle",
-                    colorHex: task.colorHex ?? "0A84FF",
+                    visual: TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex),
                     items: directItems
                 )
             )
@@ -61,8 +60,7 @@ nonisolated extension AnalyticsStore {
                     kind: .rootTask,
                     title: child.title,
                     subtitle: dayText(child.id) ?? AppStrings.localized("task.detail.childBranch"),
-                    iconName: child.iconName ?? "checkmark.circle",
-                    colorHex: child.colorHex ?? "0A84FF",
+                    visual: TaskVisualPresentation(iconName: child.iconName, colorHex: child.colorHex),
                     items: items
                 )
             )

@@ -266,7 +266,7 @@ struct TaskDetailAutosaveTests {
     }
 
     @Test
-    func tickingAnItemWritesNothingElse() throws {
+    func tickingOrDeletingAnItemWritesNothingElse() throws {
         let fixture = try Fixture()
         let session = fixture.session
         session.draft.checklistItems = ["One", "Two", "Three"].map { ChecklistEditorDraft(title: $0) }
@@ -283,6 +283,11 @@ struct TaskDetailAutosaveTests {
 
         session.toggleChecklistItem(id: first)
         #expect(session.orderedChecklistItems.map(\.title) == ["One", "Two", "Three"])
+
+        session.deleteChecklistItem(id: first)
+        #expect(fixture.autosave.save())
+        let last = try fixture.storedMutationIDs()
+        #expect(last.filter { after[$0.key] != $0.value }.map(\.key) == [first])
     }
 
     @Test

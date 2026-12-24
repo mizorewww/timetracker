@@ -42,13 +42,19 @@ nonisolated struct ChecklistDraftService {
         ).deduplicatedByID().logicalWinners(by: \.checklistItemID)
         let writer = ChecklistItemWriter(context: context, deviceID: deviceID, now: Date())
 
-        for (index, draft) in preparedDrafts.enumerated() {
+        var last: Double?
+        for draft in preparedDrafts {
+            // An item that still comes after the one above it keeps its
+            // position, so that adding or deleting one leaves the others alone.
+            let stored = items[draft.id]?.sortOrder
+            let sortOrder = stored.flatMap { $0 > last ?? -.infinity ? $0 : nil } ?? SortOrderPolicy.after(last)
+            last = sortOrder
             let values = ChecklistItemWriter.Values(
                 title: draft.title,
                 isCompleted: draft.isCompleted,
                 iconName: draft.iconName,
                 colorHex: draft.colorHex,
-                sortOrder: SortOrderPolicy.position(index)
+                sortOrder: sortOrder
             )
             if let item = items[draft.id] {
                 writer.update(item, visual: visuals[item.id], to: values)

@@ -58,9 +58,11 @@ struct LedgerVisibilityTests {
         try expectMatchesFreshStore(store, container: context.container)
 
         // A staged import delivers a segment and session before their task.
+        // Of today, also just after midnight: this refresh reads no other day.
         let lateTaskID = UUID()
-        let lateStart = now.addingTimeInterval(-600)
-        insertSegment(taskID: lateTaskID, startedAt: lateStart, endedAt: lateStart.addingTimeInterval(300), into: sibling)
+        insertSegment(
+            taskID: lateTaskID, startedAt: Calendar.current.startOfDay(for: now), endedAt: now, into: sibling
+        )
         try sibling.save()
         store.refreshStoreScopedTimerReadModels()
         try expectMatchesFreshStore(store, container: context.container)

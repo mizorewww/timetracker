@@ -39,7 +39,7 @@ struct TaskActions {
             let kind = store.timerActionKind(for: task)
             let switches = kind == .switchTimer
             timer = RowAction(
-                title: switches ? kind.title : AppStrings.localized("task.action.startTimer"),
+                title: AppStrings.localized(switches ? "home.switchTimer" : "task.action.startTimer"),
                 swipeTitle: switches ? kind.title : AppStrings.localized("task.swipe.start"),
                 symbol: kind.labeledSystemImage,
                 tint: .tintColor

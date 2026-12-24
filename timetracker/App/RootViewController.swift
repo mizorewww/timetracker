@@ -42,6 +42,7 @@ final class RootViewController: UIViewController {
     override func validate(_ command: UICommand) {
         super.validate(command)
         guard let appCommand = AppCommand(command) else { return }
+        command.title = appCommand.title(in: context)
         command.attributes = appCommand.isEnabled(in: context) ? [] : .disabled
     }
 

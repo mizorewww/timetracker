@@ -10374,6 +10374,29 @@
         }
       }
     },
+    "menu.switchToSelectedTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Selected Task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换到所选任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換到所選任務"
+          }
+        }
+      }
+    },
     "menu.task": {
       "extractionState": "manual",
       "localizations": {

@@ -46,6 +46,14 @@ enum AppCommand: String, CaseIterable {
         }
     }
 
+    /// The title while the menu is open.
+    func title(in context: SceneContext) -> String {
+        let store = context.store
+        return self == .startSelectedTask && store.openTask.map(store.timerActionKind) == .switchTimer
+            ? AppStrings.localized("menu.switchToSelectedTask")
+            : title
+    }
+
     private var shortcut: (input: String, modifiers: UIKeyModifierFlags)? {
         switch self {
         case .newTask: ("n", .command)

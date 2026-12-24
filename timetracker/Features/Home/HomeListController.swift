@@ -30,7 +30,7 @@ final class HomeListController: ListViewController {
         clock.refresh(isLive: today.live.isLive || store.activePomodoroRun != nil)
         let content = today.content
         let quickStart = quickStart(content.quickStartTasks)
-        let plans = [forecasts(content.forecasts), countdowns(content.countdownEvents)].compactMap(\.self)
+        let plans = [forecasts(store.forecastDisplayItems(limit: 3)), countdowns(content.countdownEvents)].compactMap(\.self)
         if sections == .side { return [quickStart] + plans }
 
         let current = [now(content.activeSegments), overview(today.live.metrics), week()]

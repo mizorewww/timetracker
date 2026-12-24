@@ -4,6 +4,9 @@ import UIKit
 final class ShellController: UIViewController {
     private let context: SceneContext
     private var shell: RootLayoutPolicy.Shell?
+    /// Moves worked times and forecasts on; every page that shows them follows
+    /// the store.
+    private lazy var clock = PageClock { [store = context.store] in store.advanceRollups() }
 
     init(context: SceneContext) {
         self.context = context
@@ -13,6 +16,16 @@ final class ShellController: UIViewController {
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        clock.start()
+    }
+
+    override func updateProperties() {
+        super.updateProperties()
+        clock.refresh(isLive: context.store.activeSegments.isEmpty == false)
     }
 
     override func viewWillLayoutSubviews() {

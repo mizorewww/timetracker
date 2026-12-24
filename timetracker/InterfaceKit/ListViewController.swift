@@ -12,7 +12,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     let listAppearance: UICollectionLayoutListConfiguration.Appearance
     /// For pages that show the time or something that runs.
-    private(set) lazy var clock = PageClock { [weak self] in self?.clockTicked() }
+    private(set) lazy var clock = PageClock { [weak self] in self?.reload() }
     private(set) lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private lazy var dataSource = makeDataSource()
     private var sections: [String: ListSection] = [:]
@@ -37,11 +37,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     func reload() {
         setNeedsUpdateProperties()
-    }
-
-    /// Runs whenever `clock` moves on.
-    func clockTicked() {
-        reload()
     }
 
     /// Drags a row by touch.

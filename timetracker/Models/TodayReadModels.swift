@@ -4,7 +4,6 @@ import Foundation
 struct TodayHomeContent {
     let activeSegments: [TimeSegment]
     let quickStartTasks: [TaskNode]
-    let forecasts: [ForecastDisplayItem]
     let countdownEvents: [CountdownEvent]
 
     @MainActor
@@ -28,7 +27,6 @@ struct TodayHomeContent {
                 .prefix(max(0, quickStartLimit))
         )
 
-        forecasts = store.forecastDisplayItems(limit: 3)
         countdownEvents = Self.sortedCountdownEvents(store.countdownEvents)
     }
 

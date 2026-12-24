@@ -16906,52 +16906,6 @@
         }
       }
     },
-    "sync.state.offline.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Current status: %@. Changes stay on this device until iCloud is available."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前状态：%@。在 iCloud 可用前，改动会保留在这台设备上。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目前狀態：%@。在 iCloud 可用前，改動會保留在這台裝置上。"
-          }
-        }
-      }
-    },
-    "sync.state.offline.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local storage is active"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在使用本地存储"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在使用本機儲存"
-          }
-        }
-      }
-    },
     "sync.state.recent.title": {
       "extractionState": "manual",
       "localizations": {

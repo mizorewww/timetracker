@@ -126,18 +126,10 @@ struct SyncStatus {
             }
         }
 
-        if isCloudBacked {
-            return SyncFeedback(
-                state: .available,
-                title: AppStrings.localized("sync.state.available.title"),
-                message: String(format: AppStrings.localized("sync.state.available.message"), accountStatus)
-            )
-        }
-
         return SyncFeedback(
-            state: .offline,
-            title: AppStrings.localized("sync.state.offline.title"),
-            message: String(format: AppStrings.localized("sync.state.offline.message"), accountStatus)
+            state: .available,
+            title: AppStrings.localized("sync.state.available.title"),
+            message: String(format: AppStrings.localized("sync.state.available.message"), accountStatus)
         )
     }
 }

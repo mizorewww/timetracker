@@ -136,6 +136,10 @@ struct WatchAndQuantityCommandTests {
         #expect(shownEntries().map(\.amount) == [2])
         try store.recordTaskQuantity(shownProgress(), amount: 3)
         #expect(try shownProgress().totalAmount == 5)
+        // Five litres must not turn into five cups.
+        #expect(throws: TaskProgressDraftMutationError.unitChangeRequiresProgressReset) {
+            try store.editTask(taskID) { $0.quantityGoal?.unitLabel = "cups" }
+        }
         try store.deleteTaskQuantityEntry(#require(shownEntries().first { $0.id != recorded.id }))
 
         let movedTo = recorded.recordedAt.addingTimeInterval(-60)

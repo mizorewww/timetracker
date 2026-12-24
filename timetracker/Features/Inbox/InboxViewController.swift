@@ -166,8 +166,10 @@ final class InboxViewController: ListViewController {
         let menu = menuActions(for: item)
         var row = ListRow(
             id: id,
-            content: [item.clientMutationID, item.title, item.isCompleted, suggestion, ready?.clientMutationID]
-                as [AnyHashable?],
+            content: [
+                item.clientMutationID, item.title, item.isCompleted, suggestion, ready?.clientMutationID,
+                menu.map(\.title),
+            ] as [AnyHashable?],
             configuration: { _ in
                 ViewConfiguration<InboxItemView>(
                     insets: .init(top: 2, leading: 6, bottom: 2, trailing: 6), make: { InboxItemView() }

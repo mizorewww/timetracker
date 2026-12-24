@@ -28,6 +28,7 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
     private var colorHex: String
     private let onChange: (_ symbolName: String, _ colorHex: String) -> Void
     private let search = UISearchController()
+    private var hasShownSelection = false
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: Self.makeLayout())
     private lazy var dataSource = makeDataSource()
     private lazy var colorButton = UIBarButtonItem(primaryAction: UIAction { [weak self] _ in self?.openPalette() })
@@ -79,9 +80,11 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         updateColorButton()
     }
 
-    override func viewIsAppearing(_ animated: Bool) {
-        super.viewIsAppearing(animated)
-        view.layoutIfNeeded()
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // The page appears before the grid has a size to scroll in.
+        guard hasShownSelection == false, collectionView.bounds.isEmpty == false else { return }
+        hasShownSelection = true
         guard let indexPath = dataSource.indexPath(for: symbolName) else { return }
         collectionView.selectItem(at: indexPath, animated: false, scrollPosition: .centeredVertically)
     }
@@ -178,7 +181,9 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
     private func configureHeader(_ header: UICollectionViewListCell) {
         var content = UIListContentConfiguration.header()
         content.text = AppStrings.localized("editor.symbol.sfSymbols")
-        content.secondaryText = "\(dataSource.snapshot().numberOfItems) / \(SymbolCatalog.symbolNames.count)"
+        if search.searchBar.text?.isEmpty == false {
+            content.secondaryText = dataSource.snapshot().numberOfItems.formatted()
+        }
         content.prefersSideBySideTextAndSecondaryText = true
         header.contentConfiguration = content
     }

@@ -24,13 +24,8 @@ extension AnalyticsOverlapPresentation {
                     : "analytics.overlap.hiddenSummaryFormat"
             ),
             hiddenWindowCount,
-            Self.duration(hiddenExcessSeconds)
+            DurationFormatter.chart(hiddenExcessSeconds)
         )
-    }
-
-    /// Spells out durations a compact format would round down to zero.
-    static func duration(_ seconds: Int) -> String {
-        seconds > 0 && seconds < 60 ? DurationFormatter.spoken(seconds) : DurationFormatter.compact(seconds)
     }
 }
 
@@ -76,7 +71,7 @@ extension OverlapAnalyticsPoint {
             concurrencyText,
             String.localizedStringWithFormat(
                 AppStrings.localized("analytics.overlap.excessFormat"),
-                AnalyticsOverlapPresentation.duration(excessDurationSeconds)
+                DurationFormatter.chart(excessDurationSeconds)
             )
         )
     }

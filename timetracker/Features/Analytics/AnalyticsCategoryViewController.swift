@@ -505,7 +505,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     icon: .init(symbol: "rectangle.2.swap", tint: .systemOrange, style: .plain),
                     title: overlap.participantText,
                     lines: [.caption(overlap.timeRangeText), .caption(overlap.concurrencyText)],
-                    value: AnalyticsOverlapPresentation.duration(overlap.excessDurationSeconds),
+                    value: DurationFormatter.chart(overlap.excessDurationSeconds),
                     valueCaption: AppStrings.localized("analytics.overlap.excess.label"),
                     spoken: .init(label: overlap.participantText, value: overlap.spokenValue)
                 ),

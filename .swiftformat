@@ -6,5 +6,5 @@
 --indent 4
 --allman false
 --ifdef no-indent
---exclude build/, .venv/, timetracker.xcodeproj/
+--exclude build/, timetracker.xcodeproj/
 --disable organizeDeclarations, opaqueGenericParameters, noForceUnwrapInTests, preferKeyPath

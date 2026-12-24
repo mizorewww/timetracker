@@ -28,7 +28,6 @@ def main() -> int:
 
     branch = git_text(srcroot, "branch", "--show-current") or "detached"
 
-    commit_full = git_text(srcroot, "rev-parse", "HEAD") or "unknown"
     commit_short = git_text(srcroot, "rev-parse", "--short=12", "HEAD") or "unknown"
 
     dirty = "false"
@@ -39,7 +38,6 @@ def main() -> int:
 
     payload = {
         "GitBranch": branch,
-        "GitCommitFull": commit_full,
         "GitCommitShort": commit_short,
         "GitDirty": dirty,
         "BuildDate": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

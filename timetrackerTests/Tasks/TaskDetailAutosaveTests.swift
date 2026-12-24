@@ -266,6 +266,26 @@ struct TaskDetailAutosaveTests {
     }
 
     @Test
+    func tickingAnItemWritesNothingElse() throws {
+        let fixture = try Fixture()
+        let session = fixture.session
+        session.draft.checklistItems = ["One", "Two", "Three"].map { ChecklistEditorDraft(title: $0) }
+        #expect(fixture.autosave.save())
+        let before = try fixture.storedMutationIDs()
+        let first = session.draft.checklistItems[0].id
+
+        session.toggleChecklistItem(id: first)
+        #expect(session.orderedChecklistItems.map(\.title) == ["Two", "Three", "One"])
+        #expect(fixture.autosave.save())
+        // Newer edits of the other rows may still be on their way from another device.
+        let after = try fixture.storedMutationIDs()
+        #expect(after.filter { before[$0.key] != $0.value }.map(\.key) == [first])
+
+        session.toggleChecklistItem(id: first)
+        #expect(session.orderedChecklistItems.map(\.title) == ["One", "Two", "Three"])
+    }
+
+    @Test
     func draggedChecklistItemsKeepCompletedOnesLast() throws {
         let session = try Fixture().session
         session.draft.checklistItems = ["One", "Two", "Done"].map {
@@ -318,6 +338,14 @@ struct TaskDetailAutosaveTests {
                 parentCandidateIDs: store.validParentTasks(for: taskID).map(\.id),
                 isEditing: isEditing
             )
+        }
+
+        /// Of the task and its checklist items.
+        func storedMutationIDs() throws -> [UUID: UUID] {
+            let context = ModelContext(container)
+            let rows = try context.fetch(FetchDescriptor<TaskNode>()).map { ($0.id, $0.clientMutationID) }
+                + context.fetch(FetchDescriptor<ChecklistItem>()).map { ($0.id, $0.clientMutationID) }
+            return Dictionary(uniqueKeysWithValues: rows)
         }
 
         func storedTitle() throws -> String? {

@@ -33,30 +33,9 @@ extension TaskEditorSession {
         deleteChecklistItem(id: id)
     }
 
+    /// The item keeps its place, so only the item itself is written.
     func toggleChecklistItem(id: UUID) {
-        guard let sourceIndex = draft.checklistItems.firstIndex(where: {
-            $0.id == id
-        }) else {
-            return
-        }
-
-        var item = draft.checklistItems.remove(at: sourceIndex)
-        item.isCompleted.toggle()
-        if item.isCompleted {
-            preCompletionChecklistIndices[id] = sourceIndex
-            draft.checklistItems.append(item)
-        } else {
-            // Restore the original position when it is still inside the
-            // incomplete group; fall back to the group end otherwise.
-            let incompleteEnd = draft.checklistItems.firstIndex(where: {
-                $0.isCompleted
-            }) ?? draft.checklistItems.endIndex
-            let restoredIndex = preCompletionChecklistIndices.removeValue(
-                forKey: id
-            )
-            let insertionIndex = min(restoredIndex ?? incompleteEnd, incompleteEnd)
-            draft.checklistItems.insert(item, at: insertionIndex)
-        }
+        updateChecklistItem(id: id) { $0.isCompleted.toggle() }
     }
 
     /// Takes over a dragged order. Completed items stay below the open ones
@@ -69,23 +48,14 @@ extension TaskEditorSession {
     }
 
     func deleteChecklistItem(id: UUID) {
-        guard let index = draft.checklistItems.firstIndex(where: {
-            $0.id == id
-        }) else {
-            return
-        }
-        draft.checklistItems.remove(at: index)
-        preCompletionChecklistIndices.removeValue(forKey: id)
+        draft.checklistItems.removeAll { $0.id == id }
     }
 
     /// Adds an item below the given one, or as the last open item.
     func addChecklistItem(after id: UUID? = nil) -> UUID {
         let newItem = ChecklistEditorDraft()
-        var items = orderedChecklistItems
-        let openCount = items.firstIndex(where: \.isCompleted) ?? items.count
-        let index = items.firstIndex { $0.id == id }.map { $0 + 1 } ?? openCount
-        items.insert(newItem, at: min(index, openCount))
-        draft.checklistItems = items
+        let previous = draft.checklistItems.firstIndex { $0.id == id && $0.isCompleted == false }
+        draft.checklistItems.insert(newItem, at: previous.map { $0 + 1 } ?? draft.checklistItems.endIndex)
         return newItem.id
     }
 }

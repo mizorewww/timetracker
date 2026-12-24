@@ -289,7 +289,7 @@ private nonisolated extension AITaskWorkspaceOverlay {
     ) throws -> AITaskWorkspaceChecklistItem.Values {
         try requireVisual(icon: (values.iconName, before?.iconName), color: (values.colorHex, before?.colorHex))
         var values = values
-        values.title = try UserText.name(values.title, of: .checklistItem(1))
+        values.title = try UserText.name(values.title, of: .checklistItem)
         return values
     }
 

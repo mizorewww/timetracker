@@ -29,8 +29,7 @@ nonisolated enum MissingNameError: LocalizedError, Equatable {
     case category
     case inboxItem
     case countdownEvent
-    /// Counted from 1.
-    case checklistItem(Int)
+    case checklistItem
 
     var errorDescription: String? {
         switch self {
@@ -38,8 +37,7 @@ nonisolated enum MissingNameError: LocalizedError, Equatable {
         case .category: Self.required("persistence.field.categoryName")
         case .inboxItem: Self.required("inbox.persistence.field.title")
         case .countdownEvent: AppStrings.localized("settings.countdown.title.error.empty")
-        case let .checklistItem(number):
-            String(format: AppStrings.localized("checklist.draft.error.titleRequiredFormat"), number)
+        case .checklistItem: AppStrings.localized("checklist.draft.error.titleRequired")
         }
     }
 

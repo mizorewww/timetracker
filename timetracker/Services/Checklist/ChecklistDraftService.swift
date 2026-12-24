@@ -3,10 +3,10 @@ import SwiftData
 
 nonisolated enum ChecklistDraftPersistencePolicy {
     static func prepare(_ drafts: [ChecklistEditorDraft]) throws -> [PreparedChecklistDraft] {
-        try drafts.enumerated().map { index, draft in
+        try drafts.map { draft in
             try PreparedChecklistDraft(
                 id: draft.id,
-                title: UserText.name(draft.title, of: .checklistItem(index + 1)),
+                title: UserText.name(draft.title, of: .checklistItem),
                 isCompleted: draft.isCompleted,
                 iconName: ChecklistVisualSanitizer.sanitizedIcon(draft.iconName),
                 colorHex: ChecklistVisualSanitizer.sanitizedColor(draft.colorHex)

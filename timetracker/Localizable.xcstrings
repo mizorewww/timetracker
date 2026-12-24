@@ -5498,25 +5498,25 @@
         }
       }
     },
-    "checklist.draft.error.titleRequiredFormat": {
+    "checklist.draft.error.titleRequired": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checklist item %d needs a title."
+            "value": "Every checklist item needs a title."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清单第 %d 项需要填写标题。"
+            "value": "每个清单项都需要填写标题。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "清單第 %d 項需要填寫標題。"
+            "value": "每個清單項都需要填寫標題。"
           }
         }
       }

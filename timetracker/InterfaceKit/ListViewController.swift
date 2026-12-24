@@ -558,9 +558,7 @@ private final class RowCell: UICollectionViewListCell {
     /// A ring that keeps clear of the round corners of a card.
     override var focusEffect: UIFocusEffect? {
         get {
-            isSelected ? nil : UIFocusHaloEffect(
-                roundedRect: bounds.insetBy(dx: 4, dy: 4), cornerRadius: 12, curve: .continuous
-            )
+            UIFocusHaloEffect(roundedRect: bounds.insetBy(dx: 4, dy: 4), cornerRadius: 12, curve: .circular)
         }
         set {}
     }

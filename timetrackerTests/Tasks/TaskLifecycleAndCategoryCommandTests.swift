@@ -220,6 +220,24 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(store.task(for: below.id) != nil)
     }
 
+    /// A sync can move or archive the parent after it was chosen.
+    @Test
+    func aTaskDoesNotMoveBelowItselfOrAnArchivedTask() throws {
+        let context = try makeTestContext()
+        let repository = SwiftDataTaskRepository(context: context, deviceID: "seed")
+        let moved = try repository.createTask(title: "Moved", parentID: nil)
+        let below = try repository.createTask(title: "Below", parentID: moved.id)
+        let archived = try repository.createTask(title: "Archived", parentID: nil)
+        try repository.archiveTask(taskID: archived.id)
+        let store = TimeTrackerStore()
+        try store.configureIfNeeded(context: context)
+
+        for parentID in [below.id, archived.id] {
+            #expect(throws: (any Error).self) { try store.editTask(moved.id) { $0.parentID = parentID } }
+            #expect(try task(moved.id, in: context.container).parentID == nil)
+        }
+    }
+
     /// The category may be deleted elsewhere, or not have synced yet.
     @Test
     func aTaskInAnUnavailableCategoryStaysEditableAndAssigned() throws {

@@ -85,6 +85,7 @@ final class AnalyticsSession {
         if isCurrent {
             // Another period can take this one's place in the cache, so coming
             // back may have to load it again.
+            loading?.cancel()
             loadingRequest = nil
         } else if loadingRequest != request {
             loadingRequest = request

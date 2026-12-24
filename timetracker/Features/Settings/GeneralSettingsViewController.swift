@@ -69,13 +69,15 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                 title: AppStrings.localized("liveActivity.settings.openSystemSettings")
             ) {
                 UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
-            })
+            }
+            .icon("gear", .tintColor))
         case .removed, .failed:
             rows.append(.button(
                 id: "liveActivity.retry",
                 title: AppStrings.localized("liveActivity.settings.retry"),
                 action: coordinator.retry
-            ))
+            )
+            .icon("arrow.clockwise", .tintColor))
         case .ready, .active:
             break
         }

@@ -15,8 +15,8 @@ nonisolated struct TaskTreeIndexes {
     let taskPathByID: [UUID: String]
     let taskParentPathByID: [UUID: String]
 
-    /// Every task, each followed by its subtasks.
-    var tasksInListOrder: [TaskNode] {
+    /// Every task, each followed by its subtasks. Categories do not count.
+    var tasksInTreeOrder: [TaskNode] {
         var pending = Array((childrenByParentID[nil] ?? []).reversed())
         var tasks: [TaskNode] = []
         while let task = pending.popLast() {

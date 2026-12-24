@@ -18,6 +18,8 @@ enum Theme {
     static let background = UIColor.systemGroupedBackground
     static let grossTime = UIColor.systemGreen
     static let wallTime = UIColor.systemBlue
+    static let directTime = UIColor.systemIndigo
+    static let subtaskTime = UIColor.systemTeal
     static let focus = UIColor.systemPink
     static let breakTime = UIColor.systemMint
 

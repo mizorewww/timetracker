@@ -160,11 +160,11 @@ extension TaskDetailViewController {
             ),
             timeRow(
                 "summary.direct", AppStrings.localized("task.detail.direct"), snapshot.directSeconds,
-                symbol: "smallcircle.filled.circle", tint: .systemIndigo
+                symbol: "smallcircle.filled.circle", tint: Theme.directTime
             ),
             timeRow(
                 "summary.children", AppStrings.localized("task.detail.children"), snapshot.descendantSeconds,
-                symbol: "point.3.connected.trianglepath.dotted", tint: .systemTeal
+                symbol: "point.3.connected.trianglepath.dotted", tint: Theme.subtaskTime
             ),
         ])
     }
@@ -288,7 +288,7 @@ extension TaskDetailViewController {
 
 /// How much of a task's time was its own and how much its subtasks'.
 private final class TaskContributionView: UIStackView {
-    private static let series: [(id: String, color: UIColor)] = [("direct", .systemBlue), ("children", .systemGreen)]
+    private static let series = [(id: "direct", color: Theme.directTime), (id: "children", color: Theme.subtaskTime)]
 
     private let bar = StackedBarView(height: 14)
     private let legend = UIStackView()

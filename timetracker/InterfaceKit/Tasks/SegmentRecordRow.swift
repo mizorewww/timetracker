@@ -8,6 +8,7 @@ extension ListRow {
         id: String,
         segment: TimeSegment,
         entry: AnalyticsTimelineEntry? = nil,
+        showsDate: Bool = false,
         context: SceneContext,
         presenter: UIViewController,
         openTask: @escaping (UUID) -> Void
@@ -29,7 +30,8 @@ extension ListRow {
             source: source.title,
             sourceTint: source.tint,
             startedAt: entry?.startedAt ?? segment.startedAt,
-            endedAt: entry.map { $0.isRunning ? nil : $0.endedAt } ?? segment.endedAt
+            endedAt: entry.map { $0.isRunning ? nil : $0.endedAt } ?? segment.endedAt,
+            showsDate: showsDate
         )
         // Left alone while nothing it shows changes, so an open menu stays open.
         let row = ListRow(
@@ -110,13 +112,17 @@ final class SegmentRecordView: UIStackView {
         let startedAt: Date
         /// Nil while running.
         let endedAt: Date?
+        let showsDate: Bool
 
         var timeRange: String {
             let isOpen = endedAt.map { $0 > Date() } ?? true
             let end = isOpen
                 ? AppStrings.localized("common.now")
                 : TimeDisplayFormatter.hourMinute(endedAt ?? startedAt)
-            return "\(TimeDisplayFormatter.hourMinute(startedAt)) - \(end)"
+            let start = showsDate
+                ? TimeDisplayFormatter.monthDayHourMinute(startedAt)
+                : TimeDisplayFormatter.hourMinute(startedAt)
+            return "\(start) - \(end)"
         }
     }
 

@@ -32,8 +32,11 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             return [metrics(snapshot), glossary]
         case .time:
             return request.range == .today
-                ? [hourDistribution(snapshot.todayActivity, request), timeline(snapshot.timeline, request)]
-                : [dailyTrend(snapshot.daily, request)]
+                ? [
+                    hourDistribution(snapshot.todayActivity, request), rhythm(snapshot.rhythm),
+                    timeline(snapshot.timeline, request),
+                ]
+                : [dailyTrend(snapshot.daily, request), rhythm(snapshot.rhythm)]
         case .tasks:
             return [
                 group(
@@ -44,14 +47,14 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 group(snapshot.rootBreakdown, request, name: "rootUsage"),
             ]
         case .pomodoro:
-            return [focusRounds(snapshot.completedFocusRoundSegmentIDs)]
+            return [focusRounds(snapshot.completedFocusRoundSegmentIDs, showsDate: request.range != .today)]
         case .decisions:
             let isCurrent = request.range.isCurrentPeriod(
                 request.evaluationKey.interval.start, liveNow: session.now
             )
             return [insights(snapshot.insights)] + (isCurrent ? [forecasts] : [])
         case .quality:
-            return [rhythm(snapshot.rhythm), quality(snapshot.quality), overlaps(snapshot.overlaps)]
+            return [quality(snapshot.quality), overlaps(snapshot.overlaps)]
         }
     }
 
@@ -368,7 +371,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     // MARK: - Pomodoro
 
-    private func focusRounds(_ segmentIDs: [UUID]) -> ListSection {
+    private func focusRounds(_ segmentIDs: [UUID], showsDate: Bool) -> ListSection {
         let store = context.store
         let segments = store.completedFocusRoundSegments(
             segmentIDs: Array(segmentIDs.prefix(Self.maximumFocusRounds))
@@ -389,7 +392,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         )
         return section("category.pomodoro", rows: [summary] + segments.map { segment in
             .segmentRecord(
-                id: segment.id.uuidString, segment: segment, context: context, presenter: self,
+                id: segment.id.uuidString, segment: segment, showsDate: showsDate, context: context, presenter: self,
                 openTask: store.openTaskDetail
             )
         })

@@ -68,8 +68,6 @@ extension ListRow {
             id: id,
             content: [title, symbol, isDestructive.description, isEnabled.description] as [String?],
             configuration: { state in
-                // The keyboard focus fills the row with the accent color.
-                let color = state.isFocused ? .label : color
                 var content = UIListContentConfiguration.cell()
                 content.text = title
                 content.showIcon(symbol, tint: color, for: state)

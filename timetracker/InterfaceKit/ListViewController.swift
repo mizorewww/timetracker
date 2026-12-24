@@ -322,15 +322,19 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         }
         // The list adds the swipe actions.
         cell.accessibilityCustomActions = reorderingActions(rowID: rowID)
+        cell.automaticallyUpdatesBackgroundConfiguration = false
         cell.configurationUpdateHandler = { [weak self] cell, state in
             guard let cell = cell as? RowCell, let row = self?.rows[rowID] else { return }
             let update = {
                 cell.contentConfiguration = row.configuration(state)
                 cell.alignSeparator()
-                var background = row.background?(state)
-                    ?? cell.defaultBackgroundConfiguration().updated(for: state)
-                // The system may tint a selected row, which would hide the
-                // row's own colors.
+                // The system fills a selected row and one with the keyboard
+                // focus with the accent color, which would hide the row's own
+                // colors. The focus has a ring.
+                var unfocused = state
+                unfocused.isFocused = false
+                var background = row.background?(unfocused)
+                    ?? cell.defaultBackgroundConfiguration().updated(for: unfocused)
                 if state.isSelected { background.backgroundColor = .quaternarySystemFill }
                 cell.backgroundConfiguration = background
                 cell.contentView.alpha = row.isStale ? 0.35 : 1
@@ -550,6 +554,16 @@ private final class RowCell: UICollectionViewListCell {
 
     var shownRowID: String?
     private var separatorLeading: NSLayoutConstraint?
+
+    /// A ring that keeps clear of the round corners of a card.
+    override var focusEffect: UIFocusEffect? {
+        get {
+            isSelected ? nil : UIFocusHaloEffect(
+                roundedRect: bounds.insetBy(dx: 4, dy: 4), cornerRadius: 12, curve: .continuous
+            )
+        }
+        set {}
+    }
 
     /// Every separator starts at the same place, whatever its row holds. Left to
     /// the system, it runs out of the card after an update.

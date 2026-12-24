@@ -229,7 +229,7 @@ struct AnalyticsSnapshotLoadingTests {
 
         #expect(snapshot.overview.grossSeconds == 7200)
         #expect(snapshot.overview.wallSeconds == 5400)
-        #expect(snapshot.timeline.entries.map(\.durationSeconds).sorted() == [3600, 3600])
+        #expect(snapshot.timeline.entries.map(\.interval.duration).sorted() == [3600, 3600])
         #expect(snapshot.todayActivity.count == 24)
         #expect(snapshot.todayActivity[9].totalSeconds == 5400)
         #expect(snapshot.todayActivity[10].totalSeconds == 1800)
@@ -266,9 +266,9 @@ struct AnalyticsSnapshotLoadingTests {
 
         let before = try #require(await entry(on: start))
         #expect(before.isRunning == false)
-        #expect(before.durationSeconds == 3600)
+        #expect(before.interval.duration == 3600)
         let after = try #require(await entry(on: now))
         #expect(after.isRunning)
-        #expect(after.durationSeconds == 1800)
+        #expect(after.interval.duration == 1800)
     }
 }

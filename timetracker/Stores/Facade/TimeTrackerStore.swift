@@ -163,7 +163,6 @@ final class TimeTrackerStore {
     /// paths); the facade exposes them as read-through properties.
     var taskTreeIndexes = TaskTreeIndexes.empty
     var taskTreeReadIndex = TaskTreeReadIndex.empty
-    @ObservationIgnored var taskTreeReadIndexRevision: UInt64 = 0
     var taskReadModelRevision: UInt64 = 0
     @ObservationIgnored var todayHeatmapRecurrenceProjection =
         TodayHeatmapRecurrenceProjection()
@@ -171,7 +170,7 @@ final class TimeTrackerStore {
     var trackableTaskIDs: Set<UUID> = []
     /// The earlier days of daily tasks, each with the latest one.
     var latestDailyTaskIDByEarlierID: [UUID: UUID] = [:]
-    @ObservationIgnored var trackableTasksCache: (taskRevision: UInt64, treeRevision: UInt64, tasks: [TaskNode])?
+    @ObservationIgnored var trackableTasksCache: (revision: UInt64, tasks: [TaskNode])?
     @ObservationIgnored var scheduledSyncRefreshTask: Task<Void, Never>?
     @ObservationIgnored var pendingSyncActivity: SyncActivityOutcome?
     @ObservationIgnored let remoteChangeHistory = RemoteChangeHistoryCursor()

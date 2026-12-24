@@ -46,8 +46,4 @@ nonisolated struct AnalyticsTimelineEntry: Identifiable, Equatable, Sendable {
     var endedAt: Date {
         interval.end
     }
-
-    var durationSeconds: Int {
-        Int(interval.duration)
-    }
 }

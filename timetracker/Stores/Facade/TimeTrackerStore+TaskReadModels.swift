@@ -49,13 +49,9 @@ extension TimeTrackerStore {
     var trackableTasks: [TaskNode] {
         // Read the tree first: only that is observed.
         let visibleTasks = visibleTasks
-        if let cached = trackableTasksCache,
-           cached.taskRevision == taskReadModelRevision, cached.treeRevision == taskTreeReadIndexRevision
-        {
-            return cached.tasks
-        }
+        if let cached = trackableTasksCache, cached.revision == taskReadModelRevision { return cached.tasks }
         let trackable = visibleTasks.filter(isTaskAvailableForTracking)
-        trackableTasksCache = (taskReadModelRevision, taskTreeReadIndexRevision, trackable)
+        trackableTasksCache = (taskReadModelRevision, trackable)
         return trackable
     }
 
@@ -342,8 +338,6 @@ extension TimeTrackerStore {
             categories: taskCategories,
             categoryIDByRootTaskID: taskCategoryIDByRootTaskID
         )
-        guard nextIndex != taskTreeReadIndex else { return }
-        taskTreeReadIndex = nextIndex
-        taskTreeReadIndexRevision &+= 1
+        if nextIndex != taskTreeReadIndex { taskTreeReadIndex = nextIndex }
     }
 }

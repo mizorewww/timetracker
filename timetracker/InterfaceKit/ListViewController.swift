@@ -326,15 +326,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         cell.configurationUpdateHandler = { [weak self] cell, state in
             guard let cell = cell as? RowCell, let row = self?.rows[rowID] else { return }
             let update = {
-                cell.contentConfiguration = row.configuration(state)
-                cell.alignSeparator()
                 // The system fills a selected row and one with the keyboard
                 // focus with the accent color, which would hide the row's own
                 // colors. The focus has a ring.
-                var unfocused = state
-                unfocused.isFocused = false
-                var background = row.background?(unfocused)
-                    ?? cell.defaultBackgroundConfiguration().updated(for: unfocused)
+                var state = state
+                state.isFocused = false
+                cell.contentConfiguration = row.configuration(state)
+                cell.alignSeparator()
+                var background = row.background?(state)
+                    ?? cell.defaultBackgroundConfiguration().updated(for: state)
                 if state.isSelected { background.backgroundColor = .quaternarySystemFill }
                 cell.backgroundConfiguration = background
                 cell.contentView.alpha = row.isStale ? 0.35 : 1

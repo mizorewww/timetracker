@@ -476,7 +476,9 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     /// cuts it off.
     override func caretRect(for position: UITextPosition) -> CGRect {
         var caret = super.caretRect(for: position)
-        caret.origin.x = min(caret.minX, editingRect(forBounds: bounds).maxX - caret.width)
+        if textAlignment == .right {
+            caret.origin.x = min(caret.minX, editingRect(forBounds: bounds).maxX - caret.width)
+        }
         return caret
     }
 

@@ -288,7 +288,8 @@ extension TaskDetailViewController {
             DetailRow(
                 title: "\(TimeDisplayFormatter.monthDayHourMinute(record.startedAt)) - \(end)",
                 lines: task.map { [.caption(store.path(for: $0))] } ?? [],
-                value: DurationFormatter.chart(seconds),
+                // Seconds would stand still between two minutes.
+                value: record.endedAt == nil ? DurationFormatter.compact(seconds) : DurationFormatter.chart(seconds),
                 amount: seconds
             ),
             identifier: "task.detail.history.\(record.id.uuidString)",

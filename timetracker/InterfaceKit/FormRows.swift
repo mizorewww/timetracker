@@ -108,6 +108,8 @@ extension ListRow {
         control(id: id, title: title, make: {
             var configuration = UIButton.Configuration.bare
             configuration.contentInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
+            // By itself the arrow can stay grey after an alert has dimmed the page.
+            configuration.indicatorColorTransformer = .init { _ in .tintColor }
             let button = UIButton(configuration: configuration)
             button.showsMenuAsPrimaryAction = true
             button.changesSelectionAsPrimaryAction = true

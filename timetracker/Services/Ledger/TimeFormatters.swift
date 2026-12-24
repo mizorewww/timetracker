@@ -1,36 +1,18 @@
 import Foundation
 
 enum DurationFormatter {
+    /// Hours and minutes, and seconds only below one minute.
     nonisolated static func compact(
         _ seconds: Int,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        let safeSeconds = max(0, seconds)
-        let wholeMinutes = safeSeconds / 60
-        let duration = Duration.seconds(wholeMinutes * 60)
-        return duration.formatted(
+        let isShort = 1 ..< 60 ~= seconds
+        let units: Set<Duration.UnitsFormatStyle.Unit> = isShort ? [.seconds] : [.hours, .minutes]
+        return Duration.seconds(isShort ? seconds : max(0, seconds) / 60 * 60).formatted(
             .units(
-                allowed: [.hours, .minutes],
+                allowed: units,
                 width: .abbreviated,
                 maximumUnitCount: 2
-            )
-            .locale(locale)
-        )
-    }
-
-    nonisolated static func chart(
-        _ seconds: Int,
-        locale: Locale = .autoupdatingCurrent
-    ) -> String {
-        let safeSeconds = max(0, seconds)
-        guard safeSeconds < 60 else {
-            return compact(safeSeconds, locale: locale)
-        }
-        return Duration.seconds(safeSeconds).formatted(
-            .units(
-                allowed: [.seconds],
-                width: .abbreviated,
-                maximumUnitCount: 1
             )
             .locale(locale)
         )
@@ -44,7 +26,7 @@ enum DurationFormatter {
         // The other marks name the unit.
         guard safeSeconds > 0 else { return 0.formatted(.number.locale(locale)) }
         guard safeSeconds % 60 != 0 else {
-            return chart(safeSeconds, locale: locale)
+            return compact(safeSeconds, locale: locale)
         }
         return Duration.seconds(safeSeconds).formatted(
             .units(

@@ -8,7 +8,7 @@ enum ActivityHeatmapValueFormatter {
     ) -> String {
         switch metric {
         case .trackedDuration:
-            DurationFormatter.chart(value, locale: locale)
+            DurationFormatter.compact(value, locale: locale)
         case .checklistCompletions:
             String.localizedStringWithFormat(
                 AppStrings.localized("home.heatmap.checklistValueFormat"),

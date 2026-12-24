@@ -61,6 +61,6 @@ final class ElapsedTimeLabel: UILabel {
         let seconds = TrackedTimePolicy.elapsedSeconds(
             startedAt: interval.start, endedAt: interval.end, now: Date()
         )
-        text = isOver ? DurationFormatter.chart(seconds) : DurationFormatter.clock(seconds)
+        text = isOver ? DurationFormatter.compact(seconds) : DurationFormatter.clock(seconds)
     }
 }

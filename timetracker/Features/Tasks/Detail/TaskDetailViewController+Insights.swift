@@ -275,8 +275,7 @@ extension TaskDetailViewController {
             DetailRow(
                 title: "\(TimeDisplayFormatter.monthDayHourMinute(record.startedAt)) – \(end)",
                 lines: task.map { [.caption(store.path(for: $0))] } ?? [],
-                // Seconds would stand still between two minutes.
-                value: record.endedAt == nil ? DurationFormatter.compact(seconds) : DurationFormatter.chart(seconds),
+                value: DurationFormatter.compact(seconds),
                 amount: seconds
             ),
             hint: AppStrings.localized("timeline.editSegment")

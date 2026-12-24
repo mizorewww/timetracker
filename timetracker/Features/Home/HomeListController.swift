@@ -242,7 +242,7 @@ final class HomeListController: ListViewController {
             id: "week",
             headerConfiguration: SectionHeaderView.configuration(
                 title: title,
-                subtitle: week.hasTrackedTime ? totals("home.weeklyGross.totalFormat") { DurationFormatter.chart($0) } : nil,
+                subtitle: week.hasTrackedTime ? totals("home.weeklyGross.totalFormat") { DurationFormatter.compact($0) } : nil,
                 info: showsWall ? .weeklyGross : nil,
                 presenter: self
             ),

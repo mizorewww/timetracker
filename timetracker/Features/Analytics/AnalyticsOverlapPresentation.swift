@@ -24,7 +24,7 @@ extension AnalyticsOverlapPresentation {
                     : "analytics.overlap.hiddenSummaryFormat"
             ),
             hiddenWindowCount,
-            DurationFormatter.chart(hiddenExcessSeconds)
+            DurationFormatter.compact(hiddenExcessSeconds)
         )
     }
 }
@@ -71,7 +71,7 @@ extension OverlapAnalyticsPoint {
             concurrencyText,
             String.localizedStringWithFormat(
                 AppStrings.localized("analytics.overlap.excessFormat"),
-                DurationFormatter.chart(excessDurationSeconds)
+                DurationFormatter.compact(excessDurationSeconds)
             )
         )
     }

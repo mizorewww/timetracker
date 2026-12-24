@@ -40,8 +40,7 @@ nonisolated enum TrackedTimePolicy {
     }
 
     static func elapsedSeconds(startedAt: Date, endedAt: Date?, now: Date) -> Int {
-        interval(startedAt: startedAt, endedAt: endedAt, now: now)
-            .map { max(0, Int($0.duration)) } ?? 0
+        interval(startedAt: startedAt, endedAt: endedAt, now: now)?.wholeSeconds ?? 0
     }
 
     static func overlaps(

@@ -113,14 +113,15 @@ struct AnalyticsSnapshotLoadingTests {
     }
 
     /// A switch ends one record at the same fraction of a second at which it
-    /// starts the next. Cut one by one, they would add up to less than Wall Time.
+    /// starts the next. Cut one by one, they would add up to less than Wall Time,
+    /// and the rows of the records to less than Gross Time.
     @Test
     func tasksThatFollowEachOtherHaveEqualGrossAndWallTime() async throws {
         let fixture = try makeFixture()
         let context = try #require(fixture.store.modelContext)
         let ledger = SwiftDataTimeTrackingRepository(context: context, deviceID: "seed")
         let day = fixture.referenceDate.addingTimeInterval(2 * 86400)
-        for index in 0 ..< 4 {
+        let records = try (0 ..< 4).map { index in
             try ledger.addManualSegment(
                 taskID: index.isMultiple(of: 2) ? fixture.reading.id : fixture.draft.id,
                 startedAt: day.addingTimeInterval(Double(index) * 600.5),
@@ -138,6 +139,9 @@ struct AnalyticsSnapshotLoadingTests {
         ))
         #expect(snapshot.overview.grossSeconds == 2402)
         #expect(snapshot.overview.wallSeconds == 2402)
+        #expect(records.map {
+            TrackedTimePolicy.elapsedSeconds(startedAt: $0.startedAt, endedAt: $0.endedAt, now: Date())
+        }.reduce(0, +) == 2402)
         #expect(snapshot.timeline.entries.count == 4)
         #expect(snapshot.timeline.entries.contains(where: \.isRunning) == false)
     }

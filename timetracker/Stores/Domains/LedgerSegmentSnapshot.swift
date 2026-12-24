@@ -18,7 +18,7 @@ struct LedgerSegmentSnapshot: Equatable {
     }
 
     func elapsedSeconds(at now: Date) -> Int {
-        TrackedTimePolicy.interval(startedAt: startedAt, endedAt: endedAt, now: now)?.wholeSeconds ?? 0
+        TrackedTimePolicy.elapsedSeconds(startedAt: startedAt, endedAt: endedAt, now: now)
     }
 
     func overlaps(_ interval: DateInterval, at now: Date) -> Bool {

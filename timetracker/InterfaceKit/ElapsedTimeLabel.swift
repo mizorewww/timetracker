@@ -58,9 +58,14 @@ final class ElapsedTimeLabel: UILabel {
 
     private func refresh() {
         guard let interval else { return }
-        let seconds = TrackedTimePolicy.elapsedSeconds(
-            startedAt: interval.start, endedAt: interval.end, now: Date()
-        )
-        text = isOver ? DurationFormatter.compact(seconds) : DurationFormatter.clock(seconds)
+        let now = Date()
+        if isOver {
+            text = DurationFormatter.compact(TrackedTimePolicy.elapsedSeconds(
+                startedAt: interval.start, endedAt: interval.end, now: now
+            ))
+        } else {
+            // Counts from the start itself, as the Live Activity does.
+            text = DurationFormatter.clock(max(0, Int(now.timeIntervalSince(interval.start))))
+        }
     }
 }

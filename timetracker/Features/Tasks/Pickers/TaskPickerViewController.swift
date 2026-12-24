@@ -65,8 +65,14 @@ final class TaskPickerViewController: SearchableListViewController {
             return availableTaskIDs.contains(taskID) || selected.contains(taskID)
         }
         func row(for taskID: UUID, in tree: TaskTreeRowModel? = nil) -> ListRow? {
-            store.task(for: taskID).map {
-                self.row(for: $0, in: tree, mode: mode, isAvailable: availableTaskIDs.contains(taskID))
+            store.task(for: taskID).map { task in
+                self.row(
+                    for: task,
+                    in: tree,
+                    hasChildren: store.children(of: task).contains { isShown($0.id, isInTree: true) },
+                    mode: mode,
+                    isAvailable: availableTaskIDs.contains(taskID)
+                )
             }
         }
 
@@ -123,7 +129,11 @@ final class TaskPickerViewController: SearchableListViewController {
 
     /// `tree` is nil outside the tree, where the row names its parent instead.
     private func row(
-        for task: TaskNode, in tree: TaskTreeRowModel?, mode: TaskHierarchyPickerMode, isAvailable: Bool
+        for task: TaskNode,
+        in tree: TaskTreeRowModel?,
+        hasChildren: Bool,
+        mode: TaskHierarchyPickerMode,
+        isAvailable: Bool
     ) -> ListRow {
         let taskID = task.id
         let isRunning = store.activeSegment(for: taskID) != nil
@@ -137,7 +147,7 @@ final class TaskPickerViewController: SearchableListViewController {
         if let tree {
             content.context = .hierarchical
             content.depth = tree.depth
-            content.disclosure = .init(hasChildren: tree.hasChildren, isExpanded: tree.isExpanded)
+            content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
             content.disclosureIdentifier = "taskHierarchy.disclosure.\(taskID.uuidString)"
         }
         content.checklist = store.checklistProgress(for: task)

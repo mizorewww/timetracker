@@ -94,9 +94,10 @@ final class TaskCategoryEditorViewController: EditorViewController {
     }
 
     private func confirmDeletion() {
-        guard let baseline = draft.baseline else { return }
+        guard let baseline = draft.baseline,
+              let category = context.store.taskCategory(for: baseline.categoryID) else { return }
         confirm(
-            title: AppStrings.localized("taskCategory.delete.confirm.title"),
+            title: String(format: AppStrings.localized("common.deleteNamedFormat"), category.title),
             message: AppStrings.localized("taskCategory.delete.confirm.message"),
             actionTitle: AppStrings.localized("taskCategory.delete")
         ) { [weak self] in

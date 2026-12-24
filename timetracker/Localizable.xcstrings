@@ -6142,6 +6142,29 @@
         }
       }
     },
+    "common.deleteNamedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete “%@”?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除“%@”？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除「%@」？"
+          }
+        }
+      }
+    },
     "common.dismiss": {
       "extractionState": "manual",
       "localizations": {
@@ -11934,29 +11957,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此計畫將從所有同步裝置移除。"
-          }
-        }
-      }
-    },
-    "pomodoro.deletePlan.confirm.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Pomodoro Plan?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除此番茄钟计划？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除此番茄鐘計畫？"
           }
         }
       }
@@ -20076,29 +20076,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "分類中的任務會保留，並變成未分類。"
-          }
-        }
-      }
-    },
-    "taskCategory.delete.confirm.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Category?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除分类？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除分類？"
           }
         }
       }

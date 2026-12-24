@@ -74,7 +74,7 @@ final class FocusPlansViewController: SettingsPageViewController {
                 symbol: "trash",
                 isDestructive: true
             ) { [weak self] in
-                self?.confirmDeletion(of: plan.id)
+                self?.confirmDeletion(of: plan)
             },
         ])
     }
@@ -116,14 +116,14 @@ final class FocusPlansViewController: SettingsPageViewController {
         navigationController?.pushViewController(picker, animated: true)
     }
 
-    private func confirmDeletion(of planID: UUID) {
+    private func confirmDeletion(of plan: PomodoroPlan) {
         view.endEditing(true)
         confirm(
-            title: AppStrings.localized("pomodoro.deletePlan.confirm.title"),
+            title: String(format: AppStrings.localized("common.deleteNamedFormat"), plan.displayName),
             message: AppStrings.localized("pomodoro.deletePlan.confirm.message"),
             actionTitle: AppStrings.localized("pomodoro.deletePlan")
         ) { [weak self] in
-            self?.updatePlans { $0.removeAll { $0.id == planID } }
+            self?.updatePlans { $0.removeAll { $0.id == plan.id } }
         }
     }
 

@@ -222,7 +222,7 @@ final class TasksViewController: SearchableListViewController {
                 router.present(.taskCategoryEditor(TaskCategoryEditorDraft(category: category)))
             },
             RowAction(title: AppStrings.localized("taskCategory.delete"), symbol: "trash", isDestructive: true) {
-                [weak self] in self?.confirmDeletion(of: category.id)
+                [weak self] in self?.confirmDeletion(of: category)
             },
         ]
         return actions
@@ -236,9 +236,10 @@ final class TasksViewController: SearchableListViewController {
         )
     }
 
-    private func confirmDeletion(of categoryID: UUID) {
+    private func confirmDeletion(of category: TaskCategory) {
+        let categoryID = category.id
         confirm(
-            title: AppStrings.localized("taskCategory.delete.confirm.title"),
+            title: String(format: AppStrings.localized("common.deleteNamedFormat"), category.title),
             message: AppStrings.localized("taskCategory.delete.confirm.message"),
             actionTitle: AppStrings.localized("taskCategory.delete")
         ) { [context] in

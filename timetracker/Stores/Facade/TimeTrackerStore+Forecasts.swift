@@ -15,9 +15,12 @@ extension TimeTrackerStore {
         if activeSegments.isEmpty == false { refreshRollupDomain() }
     }
 
-    /// The forecast of a task, or of the one subtask it comes from.
+    /// The forecast of a task, or of the one subtask it comes from. A daily
+    /// task leaves it to today's.
     func forecastDisplayItem(for taskID: UUID) -> ForecastDisplayItem? {
-        guard let rollup = rollup(for: taskID), rollup.isDisplayableForecast else { return nil }
+        guard let task = task(for: taskID), isForecastOnTodaysTask(task) == false,
+              let rollup = rollup(for: taskID), rollup.isDisplayableForecast
+        else { return nil }
         if rollup.checklistProgress.totalCount == 0,
            let sourceID = rollup.forecastSourceTaskID, let source = self.rollup(for: sourceID)
         {

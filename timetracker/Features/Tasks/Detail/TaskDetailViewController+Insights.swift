@@ -106,8 +106,7 @@ extension TaskDetailViewController {
 
 extension TaskDetailViewController {
     var forecastSection: ListSection? {
-        let isOnTodaysTask = store.task(for: taskID).map(store.isForecastOnTodaysTask) == true
-        let item = isOnTodaysTask ? nil : store.forecastDisplayItem(for: taskID)
+        let item = store.forecastDisplayItem(for: taskID)
         guard let rollup = item?.rollup ?? store.rollup(for: taskID) else { return nil }
         func value(_ name: String, _ value: String) -> ListRow {
             .text(id: "forecast.\(name)", title: AppStrings.localized("forecast.\(name)"), value: value)
@@ -136,7 +135,7 @@ extension TaskDetailViewController {
                 info: .forecast,
                 presenter: self
             ),
-            footer: isOnTodaysTask
+            footer: store.task(for: taskID).map(store.isForecastOnTodaysTask) == true
                 ? AppStrings.localized("forecast.reason.dailyTask")
                 : rollup.reason,
             rows: rows

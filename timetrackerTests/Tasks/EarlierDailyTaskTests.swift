@@ -52,6 +52,9 @@ struct EarlierDailyTaskTests {
         }
         let yesterday = Self.task(of: template, on: dayBefore)
         let today = Self.task(of: template, on: now)
+        context.insert(ChecklistItem(
+            taskID: template, title: "Step", isCompleted: false, sortOrder: 0, deviceID: "seed"
+        ))
         let ledger = SwiftDataTimeTrackingRepository(context: context, deviceID: "seed")
         for (id, minutes) in [(yesterday, 60), (today, 15)] {
             for (title, isCompleted) in [("Done", true), ("Open", false)] {

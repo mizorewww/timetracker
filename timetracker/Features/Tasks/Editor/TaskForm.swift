@@ -196,15 +196,15 @@ final class TaskForm {
     var quantitySection: ListSection {
         let state = draft.taskID.map { store.taskQuantityProgressReadState(for: $0) } ?? TaskQuantityProgressReadState.none
         let isIncomplete = state == .incomplete
-        var isUnitLocked = false
-        if case let .available(progress) = state { isUnitLocked = progress.entryCount > 0 }
+        var hasProgress = false
+        if case let .available(progress) = state { hasProgress = progress.entryCount > 0 }
 
         var rows = [ListRow.toggle(
             id: "quantity.toggle",
             title: AppStrings.localized("task.quantity.editor.toggle"),
             isOn: draft.quantityGoal != nil,
             isEnabled: isIncomplete == false
-        ) { [self] in setQuantityEnabled($0) }]
+        ) { [self] in setQuantityEnabled($0, hasProgress: hasProgress) }]
         if let goal = draft.quantityGoal {
             rows.append(.numberField(
                 id: "quantity.target",
@@ -214,7 +214,7 @@ final class TaskForm {
                 onEndEditing: onCommit
             ))
             let unit = AppStrings.localized("task.quantity.editor.unit")
-            rows.append(isUnitLocked
+            rows.append(hasProgress
                 ? .text(id: "quantity.unit.locked", title: unit, value: goal.unitLabel)
                 : .textField(
                     id: "quantity.unit",
@@ -239,18 +239,18 @@ final class TaskForm {
             id: "quantity",
             header: AppStrings.localized("task.quantity.editor.section"),
             footer: AppStrings.localized(
-                isUnitLocked ? "task.quantity.editor.unitLockedFooter" : "task.quantity.editor.footer"
+                hasProgress ? "task.quantity.editor.unitLockedFooter" : "task.quantity.editor.footer"
             ),
             rows: rows
         )
     }
 
-    private func setQuantityEnabled(_ isEnabled: Bool) {
+    private func setQuantityEnabled(_ isEnabled: Bool, hasProgress: Bool) {
         if isEnabled {
             draft.quantityGoal = TaskQuantityGoalDraft(
                 unitLabel: AppStrings.localized("task.quantity.editor.defaultUnit")
             )
-        } else if session.stored.quantityGoal == nil {
+        } else if hasProgress == false {
             draft.quantityGoal = nil
         } else {
             // The switch goes back on until the removal is confirmed.

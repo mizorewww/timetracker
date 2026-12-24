@@ -7,17 +7,14 @@ enum DailyTimeSeriesChartMode {
 }
 
 nonisolated enum DailyTimeSeriesXAxisPolicy {
+    /// Evenly spaced from the first point on.
     static func labelIndices(
         pointCount: Int,
         maximumLabelCount: Int
     ) -> [Int] {
         guard pointCount > 0, maximumLabelCount > 0 else { return [] }
-        let labelCount = min(pointCount, maximumLabelCount)
-        guard labelCount > 1 else { return [0] }
-
-        return (0 ..< labelCount).map { position in
-            position * (pointCount - 1) / (labelCount - 1)
-        }
+        let step = (pointCount + maximumLabelCount - 1) / maximumLabelCount
+        return Array(stride(from: 0, to: pointCount, by: step))
     }
 }
 

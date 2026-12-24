@@ -60,7 +60,6 @@ struct WatchTaskShortcutRow: View {
         }
         .buttonStyle(.plain)
         .disabled(commandState == .pending)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint(Text(taskHintKey))
     }

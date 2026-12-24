@@ -45,7 +45,6 @@ struct WatchActiveTimerRow: View {
         }
         .buttonStyle(.plain)
         .disabled(commandState == .pending)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(elapsedText)
         .accessibilityHint(Text(commandState.timerHintKey))

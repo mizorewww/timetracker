@@ -17,7 +17,7 @@ final class ArchivedTasksViewController: SettingsPageViewController {
             subtitle: AppStrings.localized("settings.archivedTasks.empty.description"),
             identifier: "settings.archivedTasks.empty"
         )
-        .icon("archivebox", .systemGray)
+        .icon("archivebox", .systemOrange)
     }
 
     private func row(for task: TaskNode) -> ListRow {

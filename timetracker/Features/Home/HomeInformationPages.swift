@@ -3,6 +3,7 @@ extension InformationPage {
         var items = [
             Item(
                 symbol: "square.stack.3d.up",
+                tint: Theme.grossTime,
                 title: AppStrings.grossTime,
                 body: AppStrings.localized("analytics.glossary.gross")
             ),
@@ -10,6 +11,7 @@ extension InformationPage {
         if showsWallTime {
             items.append(Item(
                 symbol: "timeline.selection",
+                tint: Theme.wallTime,
                 title: AppStrings.wallTime,
                 body: AppStrings.localized("analytics.glossary.wall")
             ))

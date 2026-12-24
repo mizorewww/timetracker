@@ -23,7 +23,7 @@ enum SettingsCategory: String, CaseIterable {
         case .focus: ("timer", Theme.focus)
         case .dataAndSync: ("externaldrive.badge.icloud", .systemCyan)
         case .intelligence: ("sparkles", .systemPurple)
-        case .advanced: ("gearshape.2", .systemGray)
+        case .advanced: ("gearshape.2", .systemIndigo)
         }
     }
 }

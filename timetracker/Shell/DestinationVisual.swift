@@ -5,7 +5,7 @@ struct DestinationVisual {
     let symbolName: String
     let tint: UIColor
 
-    static let settings = DestinationVisual(symbolName: "gearshape.fill", tint: .systemGray)
+    static let settings = DestinationVisual(symbolName: "gearshape.fill", tint: .systemTeal)
 }
 
 extension TimeTrackerStore.DesktopDestination {

@@ -42,7 +42,7 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
                     )
                     .icon("chevron.left.forwardslash.chevron.right", .systemOrange),
                     value("built", AppStrings.localized("settings.about.built"), AppBuildInfo.buildDate)
-                        .icon("hammer", .systemGray),
+                        .icon("hammer", .systemBrown),
                 ]
             ),
         ]

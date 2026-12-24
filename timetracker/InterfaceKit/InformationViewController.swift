@@ -5,6 +5,7 @@ import UIKit
 struct InformationPage {
     struct Item {
         let symbol: String
+        let tint: UIColor
         let title: String
         let body: String
     }
@@ -35,7 +36,7 @@ final class InformationViewController: UIViewController {
         if let summary = page.summary { add(summary, font: .body) }
         for item in page.items {
             add(DetailRow(
-                icon: .init(symbol: item.symbol, tint: .tintColor),
+                icon: .init(symbol: item.symbol, tint: item.tint),
                 title: item.title,
                 lines: [.body(item.body)]
             ))
@@ -110,9 +111,10 @@ final class InformationViewController: UIViewController {
 
 extension InformationPage {
     static var forecast: InformationPage {
-        func item(_ name: String, symbol: String) -> Item {
+        func item(_ name: String, symbol: String, tint: UIColor) -> Item {
             Item(
                 symbol: symbol,
+                tint: tint,
                 title: AppStrings.localized("forecast.info.\(name).title"),
                 body: AppStrings.localized("forecast.info.\(name).body")
             )
@@ -121,10 +123,10 @@ extension InformationPage {
             title: AppStrings.localized("forecast.info.title"),
             buttonIdentifier: "forecast.info.open",
             items: [
-                item("requirements", symbol: "checklist"),
-                item("formula", symbol: "function"),
-                item("children", symbol: "folder.badge.gearshape"),
-                item("history", symbol: "archivebox"),
+                item("requirements", symbol: "checklist", tint: .systemBlue),
+                item("formula", symbol: "function", tint: .systemPurple),
+                item("children", symbol: "folder.badge.gearshape", tint: .systemOrange),
+                item("history", symbol: "archivebox", tint: .systemGreen),
             ],
             example: (AppStrings.localized("forecast.info.example.title"), DetailRow(
                 title: AppStrings.localized("forecast.info.example.body"),
@@ -136,20 +138,23 @@ extension InformationPage {
     }
 
     static func heatmaps(_ snapshots: [TaskActivityHeatmapSnapshot]) -> InformationPage {
-        func item(_ symbol: String, title: String, body: String) -> Item {
-            Item(symbol: symbol, title: AppStrings.localized(title), body: AppStrings.localized(body))
+        func item(_ symbol: String, _ tint: UIColor, title: String, body: String) -> Item {
+            Item(
+                symbol: symbol, tint: tint,
+                title: AppStrings.localized(title), body: AppStrings.localized(body)
+            )
         }
         let general = [
             item(
-                "timer",
+                "timer", .systemBlue,
                 title: "home.heatmap.metric.duration", body: "home.heatmap.info.duration"
             ),
             item(
-                "checklist",
+                "checklist", .systemGreen,
                 title: "home.heatmap.metric.checklist", body: "home.heatmap.info.checklist"
             ),
             item(
-                "number",
+                "number", .systemOrange,
                 title: "home.heatmap.info.quantity.title", body: "home.heatmap.info.quantity"
             ),
         ]
@@ -165,6 +170,7 @@ extension InformationPage {
                 }
                 return Item(
                     symbol: snapshot.iconName,
+                    tint: UIColor.task(hex: snapshot.colorHex) ?? .systemBlue,
                     title: snapshot.title,
                     body: String.localizedStringWithFormat(
                         AppStrings.localized(key),

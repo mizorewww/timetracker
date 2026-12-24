@@ -292,7 +292,7 @@ final class AITaskPlanViewController: EditorViewController {
         }
         if plan.mutationCount == 0 {
             rows.append(.detail(id: "noChanges", DetailRow(
-                icon: .init(symbol: "checkmark.circle", tint: .secondaryLabel),
+                icon: .init(symbol: "checkmark.circle", tint: .systemGreen),
                 title: AppStrings.localized("aiTaskPlan.noChanges.title"),
                 lines: [.body(AppStrings.localized("aiTaskPlan.noChanges.message"))]
             ), identifier: "aiTaskPlan.noChanges"))

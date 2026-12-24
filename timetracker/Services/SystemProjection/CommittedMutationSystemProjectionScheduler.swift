@@ -40,17 +40,10 @@ nonisolated enum CommittedMutationSystemProjectionSink:
 ///
 /// Requests only mark sinks dirty. One drain task reads the committed store
 /// once per pass and publishes to every sink that was dirty when the pass
-/// began, so a burst of mutations collapses into one read. A sink whose read
-/// or publication fails is retried with the next request; it never blocks its
-/// siblings or the command that triggered it.
+/// began, so a burst of mutations collapses into one read. A failure blocks
+/// neither the other sinks nor the command; the next change publishes again.
 @MainActor
 final class CommittedMutationSystemProjectionScheduler {
-    typealias Materialize = @MainActor () async throws -> CommittedMutationSystemProjectionMaterialization
-    typealias Publish = @MainActor (
-        CommittedMutationSystemProjectionSink,
-        CommittedMutationSystemProjectionMaterialization
-    ) async throws -> Void
-
     private static let logger = Logger(
         subsystem: AppIdentity.loggingSubsystem,
         category: "CommittedMutationProjection"
@@ -60,23 +53,8 @@ final class CommittedMutationSystemProjectionScheduler {
     /// Shared by every scene and system action.
     static let shared = CommittedMutationSystemProjectionScheduler()
 
-    private let materialize: Materialize
-    private let publish: Publish
     private var dirtySinks: Set<CommittedMutationSystemProjectionSink> = []
-    private var failedSinks: Set<CommittedMutationSystemProjectionSink> = []
     private var drainTask: Task<Void, Never>?
-
-    init(
-        materialize: @escaping Materialize = {
-            try await CommittedMutationSystemProjectionScheduler
-                .materializeCommittedFacts(AppModelContainerFactory.shared)
-        },
-        publish: @escaping Publish =
-            CommittedMutationSystemProjectionScheduler.publish
-    ) {
-        self.materialize = materialize
-        self.publish = publish
-    }
 
     func enqueue(
         events: Set<StoreDomainEvent>,
@@ -87,8 +65,6 @@ final class CommittedMutationSystemProjectionScheduler {
             .union(forcedSinks)
         guard sinks.isEmpty == false else { return }
         dirtySinks.formUnion(sinks)
-        dirtySinks.formUnion(failedSinks)
-        failedSinks.removeAll()
         guard drainTask == nil else { return }
         drainTask = Task { [weak self] in
             await self?.drain()
@@ -111,9 +87,8 @@ final class CommittedMutationSystemProjectionScheduler {
     ) async {
         let materialization: CommittedMutationSystemProjectionMaterialization
         do {
-            materialization = try await materialize()
+            materialization = try await Self.materializeCommittedFacts(AppModelContainerFactory.shared)
         } catch {
-            failedSinks.formUnion(sinks)
             Self.logger.error(
                 "System projection read failed: \(error.localizedDescription, privacy: .public)"
             )
@@ -123,9 +98,8 @@ final class CommittedMutationSystemProjectionScheduler {
             where sinks.contains(sink)
         {
             do {
-                try await publish(sink, materialization)
+                try await Self.publish(sink, materialization)
             } catch {
-                failedSinks.insert(sink)
                 Self.logger.error(
                     "System projection publish failed: \(error.localizedDescription, privacy: .public)"
                 )
@@ -136,7 +110,7 @@ final class CommittedMutationSystemProjectionScheduler {
     /// A model actor created on the main actor reads on the main thread, so
     /// the materializer is created off it.
     @concurrent
-    nonisolated static func materializeCommittedFacts(
+    private nonisolated static func materializeCommittedFacts(
         _ container: ModelContainer
     ) async throws -> CommittedMutationSystemProjectionMaterialization {
         try await CommittedMutationSystemSurfaceMaterializer(
@@ -145,7 +119,7 @@ final class CommittedMutationSystemProjectionScheduler {
         .materialize(now: Date())
     }
 
-    static func publish(
+    private static func publish(
         _ sink: CommittedMutationSystemProjectionSink,
         _ materialization: CommittedMutationSystemProjectionMaterialization
     ) async throws {

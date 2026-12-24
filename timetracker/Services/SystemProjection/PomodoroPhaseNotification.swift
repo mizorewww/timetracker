@@ -39,7 +39,10 @@ enum PomodoroPhaseNotification {
             identifier: identifier,
             content: content,
             trigger: UNCalendarNotificationTrigger(
-                dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date),
+                // With the time zone the date stays right after a flight.
+                dateMatching: Calendar.current.dateComponents(
+                    [.timeZone, .year, .month, .day, .hour, .minute, .second], from: date
+                ),
                 repeats: false
             )
         ))

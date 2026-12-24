@@ -19,7 +19,7 @@ enum Theme {
     static let grossTime = UIColor.systemGreen
     static let wallTime = UIColor.systemBlue
     static let focus = UIColor.systemPink
-    static let breakTime = UIColor.systemOrange
+    static let breakTime = UIColor.systemMint
 
     static let minimumTarget: CGFloat = 44
 

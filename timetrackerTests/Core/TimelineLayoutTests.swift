@@ -13,8 +13,7 @@ struct TimelineLayoutTests {
         let entries = records.map { record in
             let interval = DateInterval(start: time(record.lowerBound), end: time(record.upperBound))
             return AnalyticsTimelineEntry(
-                id: UUID(), taskID: UUID(), title: "", path: "",
-                visual: TaskVisualPresentation(iconName: nil, colorHex: nil),
+                id: UUID(), taskID: UUID(), title: "", visual: TaskVisualPresentation(iconName: nil, colorHex: nil),
                 recordEnd: interval.end, interval: interval, day: DateInterval(start: midnight, end: time(86400))
             )
         }

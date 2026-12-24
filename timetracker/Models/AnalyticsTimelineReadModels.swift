@@ -16,7 +16,6 @@ nonisolated struct AnalyticsTimelineEntry: Identifiable, Equatable, Sendable {
     let id: UUID
     let taskID: UUID
     let title: String
-    let path: String
     let visual: TaskVisualPresentation
     /// The record still runs, so its end is now. On an earlier day it is midnight.
     let isRunning: Bool
@@ -27,7 +26,6 @@ nonisolated struct AnalyticsTimelineEntry: Identifiable, Equatable, Sendable {
         id: UUID,
         taskID: UUID,
         title: String,
-        path: String,
         visual: TaskVisualPresentation,
         recordEnd: Date?,
         interval: DateInterval,
@@ -36,7 +34,6 @@ nonisolated struct AnalyticsTimelineEntry: Identifiable, Equatable, Sendable {
         self.id = id
         self.taskID = taskID
         self.title = title
-        self.path = path
         self.visual = visual
         isRunning = interval.end < day.end && (recordEnd ?? .distantFuture) > interval.end
         self.interval = interval
@@ -52,10 +49,5 @@ nonisolated struct AnalyticsTimelineEntry: Identifiable, Equatable, Sendable {
 
     var durationSeconds: Int {
         Int(interval.duration)
-    }
-
-    var timeRange: String {
-        let end = isRunning ? AppStrings.localized("common.now") : TimeDisplayFormatter.hourMinute(endedAt)
-        return "\(TimeDisplayFormatter.hourMinute(startedAt)) - \(end)"
     }
 }

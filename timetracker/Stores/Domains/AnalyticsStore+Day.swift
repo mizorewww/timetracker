@@ -45,9 +45,6 @@ nonisolated extension AnalyticsStore {
                 id: segment.id,
                 taskID: segment.taskID,
                 title: input.title(ofTask: segment.taskID),
-                path: task == nil
-                    ? AppStrings.localized("task.unavailable.path")
-                    : input.taskParentPathByID[segment.taskID] ?? "",
                 visual: TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex),
                 recordEnd: segment.endedAt,
                 interval: item.interval,

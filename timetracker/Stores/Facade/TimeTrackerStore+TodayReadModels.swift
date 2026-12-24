@@ -108,7 +108,6 @@ extension TimeTrackerStore {
                 id: segment.id,
                 taskID: segment.taskID,
                 title: displayTitle(for: segment),
-                path: displayPath(for: segment),
                 visual: TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex),
                 recordEnd: segment.endedAt,
                 interval: interval,

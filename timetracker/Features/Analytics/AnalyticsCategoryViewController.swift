@@ -234,30 +234,15 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 }
             }
         })
-        let entries = timeline.entries.map { entry in
-            // An archived task has no page to open.
-            let hasPage = context.store.isTaskDetailRouteValid(entry.taskID)
-            return ListRow.detail(
-                id: entry.id.uuidString,
-                DetailRow(
-                    icon: .init(
-                        symbol: entry.visual.symbolName,
-                        tint: UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue
-                    ),
-                    title: entry.title,
-                    lines: entry.path.isEmpty ? [] : [.caption(entry.path)],
-                    value: entry.isRunning
-                        ? DurationFormatter.compact(entry.durationSeconds)
-                        : DurationFormatter.chart(entry.durationSeconds),
-                    valueCaption: entry.timeRange
-                ),
-                identifier: "analytics.timeline.entry.\(entry.id.uuidString)",
-                hint: hasPage ? AppStrings.localized("tasks.openDetail") : nil,
-                onSelect: hasPage ? { context.store.openTaskDetail(entry.taskID, in: .analytics) } : nil
-            )
-            .recordMenu(for: entry.id, taskID: entry.taskID, context: context, presenter: self)
+        let records = timeline.entries.reversed().compactMap { entry in
+            context.store.ledgerDomainStore.segment(for: entry.id).map { segment in
+                ListRow.segmentRecord(
+                    id: entry.id.uuidString, segment: segment, entry: entry, context: context, presenter: self,
+                    openTask: { context.store.openTaskDetail($0, in: .analytics) }
+                )
+            }
         }
-        return section("timeline", identifier: "analytics.timeline.section", rows: [chart] + entries)
+        return section("timeline", identifier: "analytics.timeline.section", rows: [chart] + records)
     }
 
     private func dailyTrend(_ daily: [DailyAnalyticsPoint], _ request: AnalyticsSnapshotRequest) -> ListSection {

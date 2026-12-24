@@ -49,6 +49,7 @@ final class ActivityHeatmapCardView: UIStackView {
         legend.setContentHuggingPriority(.required, for: .horizontal)
         for view in [rangeLabel, legend] { footer.addArrangedSubview(view) }
         footer.spacing = 8
+        footer.distribution = .equalSpacing
 
         for view in [header, grid, footer, emptyLabel] { addArrangedSubview(view) }
         updateFooterAxis()

@@ -6,16 +6,8 @@ nonisolated extension AnalyticsStore {
         currentInterval: DateInterval,
         calendar: Calendar
     ) -> DateInterval {
-        let component: Calendar.Component = switch range {
-        case .today:
-            .day
-        case .week:
-            .weekOfYear
-        case .month:
-            .month
-        }
-        let start = calendar.date(byAdding: component, value: -1, to: currentInterval.start)
-        return DateInterval(start: start ?? currentInterval.start, end: currentInterval.start)
+        range.interval(containing: currentInterval.start - 1, calendar: calendar)
+            ?? DateInterval(start: currentInterval.start, duration: 0)
     }
 
     func comparisonWindow(

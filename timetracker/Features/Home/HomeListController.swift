@@ -9,11 +9,17 @@ final class HomeListController: ListViewController {
     }
 
     var sections = Sections.all {
-        didSet { reload() }
+        didSet {
+            quickStart = nil
+            reload()
+        }
     }
 
     private let context: SceneContext
     private var heatmaps = ActivityHeatmapCache()
+    /// The tasks of Quick Start and the pins they go with. They stay as long as
+    /// the page does, so that no row moves away under the pointer.
+    private var quickStart: (pinnedIDs: [UUID], taskIDs: [UUID])?
 
     private var store: TimeTrackerStore {
         context.store
@@ -24,12 +30,17 @@ final class HomeListController: ListViewController {
         super.init()
     }
 
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        quickStart = nil
+    }
+
     override func makeSections() -> [ListSection] {
         // The clock stands still while nothing runs, which a timer just started ends.
         let today = store.todaySnapshot(now: max(clock.now, Date()), quickStartLimit: sections == .all ? 4 : 6)
         clock.refresh(isLive: today.live.isLive || store.activePomodoroRun != nil)
         let content = today.content
-        let quickStart = quickStart(content.quickStartTasks)
+        let quickStart = quickStartSection(quickStartTasks(from: content.quickStartTasks))
         let plans = [forecasts(store.forecastDisplayItems(limit: 3)), countdowns(content.countdownEvents)].compactMap(\.self)
         if sections == .side { return [quickStart] + plans }
 
@@ -118,19 +129,31 @@ final class HomeListController: ListViewController {
         )
     }
 
-    private func quickStart(_ tasks: [TaskNode]) -> ListSection {
+    private func quickStartTasks(from suggested: [TaskNode]) -> [TaskNode] {
+        let pinnedIDs = store.quickStartTaskIDs
+        if let quickStart, quickStart.pinnedIDs == pinnedIDs {
+            let tasks = quickStart.taskIDs.compactMap { store.task(for: store.latestTaskID(for: $0)) }
+                .filter(store.isTaskAvailableForTracking)
+            if tasks.count == suggested.count { return tasks }
+        }
+        quickStart = (pinnedIDs, suggested.map(\.id))
+        return suggested
+    }
+
+    /// It only starts timers. One that runs is stopped above, under Now.
+    private func quickStartSection(_ tasks: [TaskNode]) -> ListSection {
         let rows = tasks.map { task in
-            let segment = store.activeSegment(for: task.id)
+            let isRunning = store.activeSegment(for: task.id) != nil
             return ListRow.task(
                 TaskRowContent(
                     identity: store.taskIdentityPresentation(for: task),
                     timer: .init(
-                        kind: store.timerActionKind(for: task),
-                        identifier: "home.quickStart.timer.\(task.id.uuidString)"
+                        kind: isRunning ? .running : store.timerActionKind(for: task),
+                        identifier: "home.quickStart.timer.\(task.id.uuidString)",
+                        isEnabled: isRunning == false
                     ),
-                    runningSince: segment?.startedAt,
                     summaryIdentifier: "home.quickStart.task.\(task.id.uuidString)",
-                    accessibilityValue: segment == nil ? nil : AppStrings.localized("status.running"),
+                    accessibilityValue: isRunning ? AppStrings.localized("status.running") : nil,
                     accessibilityHint: AppStrings.localized("tasks.openDetail")
                 ),
                 id: "quickStart.\(task.id)",

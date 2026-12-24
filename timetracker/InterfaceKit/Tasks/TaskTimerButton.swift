@@ -4,14 +4,15 @@ import UIKit
 enum TaskTimerActionKind: Hashable {
     case start
     case switchTimer
-    case alreadyRunning
+    /// Only says that the timer runs.
+    case running
     case stop
 
     var compactSystemImage: String {
         switch self {
         case .start: "play.circle.fill"
         case .switchTimer: "arrow.left.arrow.right.circle.fill"
-        case .alreadyRunning: "checkmark.circle.fill"
+        case .running: "timer.circle.fill"
         case .stop: "stop.circle.fill"
         }
     }
@@ -20,7 +21,7 @@ enum TaskTimerActionKind: Hashable {
         switch self {
         case .start: "play.fill"
         case .switchTimer: "arrow.left.arrow.right"
-        case .alreadyRunning: "checkmark"
+        case .running: "timer"
         case .stop: "stop.fill"
         }
     }
@@ -29,7 +30,7 @@ enum TaskTimerActionKind: Hashable {
         switch self {
         case .start: AppStrings.localized("timer.picker.action.start")
         case .switchTimer: AppStrings.localized("timer.picker.action.switch")
-        case .alreadyRunning: AppStrings.running
+        case .running: AppStrings.running
         case .stop: AppStrings.localized("timer.action.stop")
         }
     }
@@ -38,7 +39,7 @@ enum TaskTimerActionKind: Hashable {
         let key = switch self {
         case .start: "timer.picker.startTaskFormat"
         case .switchTimer: "timer.picker.switchTaskFormat"
-        case .alreadyRunning: "timer.picker.runningTaskFormat"
+        case .running: "timer.picker.runningTaskFormat"
         case .stop: "timer.action.stopTaskFormat"
         }
         return String(format: AppStrings.localized(key), taskTitle)
@@ -48,7 +49,7 @@ enum TaskTimerActionKind: Hashable {
         switch self {
         case .start: AppStrings.localized("timer.task.startHint")
         case .switchTimer: AppStrings.localized("timer.task.switchHint")
-        case .alreadyRunning: AppStrings.localized("timer.picker.runningHint")
+        case .running: AppStrings.localized("timer.picker.runningHint")
         case .stop: AppStrings.localized("timer.task.stopHint")
         }
     }
@@ -143,6 +144,10 @@ final class TaskTimerButton: PressableButton {
             // The inherited tint turns monochrome on a half-height glass sheet.
             configuration.baseForegroundColor = UIColor(resource: .accent)
             configuration.image = UIImage(systemName: kind.compactSystemImage)
+            if kind == .running {
+                // The button is off then, which would turn the mark gray.
+                configuration.image = configuration.image?.withTintColor(.systemGreen, renderingMode: .alwaysOriginal)
+            }
             configuration.preferredSymbolConfigurationForImage = .init(textStyle: .title1)
         case .labeled:
             configuration = .tinted()

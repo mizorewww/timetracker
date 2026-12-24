@@ -72,6 +72,29 @@ extension ListRow {
         if showsDisclosure { row.accessories = [.disclosureIndicator()] }
         return row
     }
+
+    static func forecast(
+        of task: TaskNode,
+        _ rollup: TaskRollup,
+        showsDisclosure: Bool = false,
+        onSelect: @escaping () -> Void
+    ) -> ListRow {
+        let visual = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
+        let tint = UIColor.task(hex: visual.colorHex) ?? .systemBlue
+        let days = rollup.projectedDays == nil ? nil : rollup.projectedDaysDisplayText
+        return .detail(
+            id: "forecast.\(task.id)",
+            DetailRow(
+                icon: .init(symbol: visual.symbolName, tint: tint),
+                title: task.title,
+                lines: [.caption([rollup.remainingDisplayText, days].compactMap(\.self).joined(separator: " · "))],
+                progress: .init(fraction: rollup.completionFraction, tint: tint)
+            ),
+            showsDisclosure: showsDisclosure,
+            hint: AppStrings.localized("tasks.openDetail"),
+            onSelect: onSelect
+        )
+    }
 }
 
 final class DetailRowView: UIView {

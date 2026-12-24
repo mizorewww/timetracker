@@ -398,23 +398,11 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     private var forecasts: ListSection {
         let store = context.store
-        let rows = store.forecastDisplayItems(limit: Self.maximumForecasts).compactMap { item -> ListRow? in
-            guard let task = store.task(for: item.taskID) else { return nil }
-            let visual = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
-            let tint = UIColor.task(hex: visual.colorHex) ?? .systemBlue
-            return .detail(
-                id: "forecast.\(item.taskID.uuidString)",
-                DetailRow(
-                    icon: .init(symbol: visual.symbolName, tint: tint),
-                    title: task.title,
-                    progress: .init(fraction: item.rollup.completionFraction, tint: tint),
-                    value: item.rollup.remainingDisplayText,
-                    valueCaption: item.rollup.projectedDays == nil ? nil : item.rollup.projectedDaysDisplayText
-                ),
-                showsDisclosure: true,
-                hint: AppStrings.localized("tasks.openDetail")
-            ) {
-                store.openTaskDetail(item.taskID, in: .analytics)
+        let rows = store.forecastDisplayItems(limit: Self.maximumForecasts).compactMap { item in
+            store.task(for: item.taskID).map { task in
+                ListRow.forecast(of: task, item.rollup, showsDisclosure: true) {
+                    store.openTaskDetail(task.id, in: .analytics)
+                }
             }
         }
         guard rows.isEmpty == false else {

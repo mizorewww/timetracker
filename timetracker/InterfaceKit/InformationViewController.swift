@@ -131,8 +131,7 @@ extension InformationPage {
             example: (AppStrings.localized("forecast.info.example.title"), DetailRow(
                 title: AppStrings.localized("forecast.info.example.remaining"),
                 lines: [.body(AppStrings.localized("forecast.info.example.body"))],
-                progress: .init(fraction: 0.25, tint: .tintColor),
-                value: "1/4"
+                progress: .init(fraction: 0.25, tint: .tintColor)
             ))
         )
     }

@@ -289,7 +289,9 @@ final class HomeListController: ListViewController {
 
     private func forecasts(_ forecasts: [ForecastDisplayItem]) -> ListSection? {
         let rows = forecasts.compactMap { item in
-            store.task(for: item.taskID).map { forecastRow($0, rollup: item.rollup) }
+            store.task(for: item.taskID).map { task in
+                ListRow.forecast(of: task, item.rollup) { [weak self] in self?.openTask(task.id) }
+            }
         }
         guard rows.isEmpty == false else { return nil }
         return ListSection(
@@ -301,22 +303,6 @@ final class HomeListController: ListViewController {
             ),
             rows: rows
         )
-    }
-
-    private func forecastRow(_ task: TaskNode, rollup: TaskRollup) -> ListRow {
-        let visual = store.taskIdentityPresentation(for: task).visual
-        let tint = UIColor.task(hex: visual.colorHex) ?? .systemBlue
-        let days = rollup.projectedDays == nil ? nil : rollup.projectedDaysDisplayText
-        return .detail(
-            id: "forecast.\(task.id)",
-            DetailRow(
-                icon: .init(symbol: visual.symbolName, tint: tint),
-                title: task.title,
-                lines: [.caption([rollup.remainingDisplayText, days].compactMap(\.self).joined(separator: " · "))],
-                progress: .init(fraction: rollup.completionFraction, tint: tint)
-            ),
-            hint: AppStrings.localized("tasks.openDetail")
-        ) { [weak self] in self?.openTask(task.id) }
     }
 
     private func countdowns(_ events: [CountdownEvent]) -> ListSection? {

@@ -108,6 +108,7 @@ extension ListRow {
             indentationLevel: min(content.depth, 6) * (style == .list ? 2 : 1),
             onSelect: content.isEnabled ? onSelect : nil
         )
+        if content.isChosen { row.accessories = [.checkmark()] }
         row.menu = actions?.menu ?? []
         row.leadingSwipe = actions?.leadingSwipe ?? []
         row.trailingSwipe = actions?.trailingSwipe ?? []
@@ -137,8 +138,7 @@ final class TaskRowView: UIView {
     private let pathLabel = UILabel()
     private let progressBar = UIProgressView(progressViewStyle: .default)
     private let rollingProgress = RollingLabel()
-    private let runningIcon = TaskRowView.statusIcon("timer.circle.fill", tint: .systemGreen)
-    private let chosenIcon = TaskRowView.statusIcon("checkmark.circle.fill", tint: .tintColor)
+    private let runningIcon = UIImageView(image: UIImage(systemName: "timer.circle.fill"))
     private let rollingWorked = RollingLabel()
     private let factsLabel = UILabel()
     private let elapsedLabel = ElapsedTimeLabel()
@@ -227,9 +227,8 @@ final class TaskRowView: UIView {
         }
         reveal(progressStack, content.checklist != nil)
         reveal(runningIcon, content.isRunning)
-        reveal(chosenIcon, content.isChosen)
         reveal(rollingWorked, content.workedSeconds != nil)
-        reveal(statusStack, content.isRunning || content.isChosen || content.workedSeconds != nil)
+        reveal(statusStack, content.isRunning || content.workedSeconds != nil)
         updateDetailLine()
         updateFacts()
 
@@ -283,15 +282,6 @@ final class TaskRowView: UIView {
 
     // MARK: - Views
 
-    private static func statusIcon(_ symbol: String, tint: UIColor) -> UIImageView {
-        let view = UIImageView(image: UIImage(systemName: symbol))
-        view.preferredSymbolConfiguration = .init(font: Theme.font(.subheadline, weight: .semibold))
-        view.adjustsImageSizeForAccessibilityContentSizeCategory = true
-        view.tintColor = tint
-        view.setContentHuggingPriority(.required, for: .horizontal)
-        return view
-    }
-
     private func setUpLabels() {
         titleLabel.font = Theme.font(.body, weight: style == .list ? .medium : .regular)
         pathLabel.font = .preferredFont(forTextStyle: .caption1)
@@ -317,7 +307,11 @@ final class TaskRowView: UIView {
         progressStack.addArrangedSubviews([progressBar, rollingProgress])
         progressStack.spacing = 7
         progressStack.alignment = .center
-        statusStack.addArrangedSubviews([runningIcon, chosenIcon, rollingWorked])
+        runningIcon.preferredSymbolConfiguration = .init(font: Theme.font(.subheadline, weight: .semibold))
+        runningIcon.adjustsImageSizeForAccessibilityContentSizeCategory = true
+        runningIcon.tintColor = .systemGreen
+        runningIcon.setContentHuggingPriority(.required, for: .horizontal)
+        statusStack.addArrangedSubviews([runningIcon, rollingWorked])
         statusStack.spacing = 6
         statusStack.alignment = .center
         // The title gets the rest of the row.

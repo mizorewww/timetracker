@@ -46,6 +46,8 @@ struct TaskRowContent: Hashable {
     /// tells VoiceOver.
     var isOpen = false
     var isEnabled = true
+    /// Whether the row does something when tapped; tells VoiceOver.
+    var isButton = true
     /// Facts on a last line, such as recurrence and quantity progress.
     var note: Note?
     var quantity: Quantity?
@@ -83,6 +85,8 @@ extension ListRow {
         onTimer: (() -> Void)? = nil,
         onSelect: (() -> Void)? = nil
     ) -> ListRow {
+        var content = content
+        content.isButton = onSelect != nil
         let swipes = (actions?.leadingSwipe ?? []) + (actions?.trailingSwipe ?? [])
         var row = ListRow(
             id: id ?? content.identity.id.uuidString,
@@ -250,7 +254,8 @@ final class TaskRowView: UIView {
         summary.accessibilityLabel = content.identity.title
         summary.accessibilityValue = content.accessibilityValue ?? visibleFacts(content, path: text.secondary)
         summary.accessibilityHint = content.accessibilityHint
-        summary.accessibilityTraits = content.isEnabled ? .button : [.button, .notEnabled]
+        summary.accessibilityTraits = content.isButton ? .button : .none
+        if content.isEnabled == false { summary.accessibilityTraits.insert(.notEnabled) }
         if content.isChosen || content.isOpen { summary.accessibilityTraits.insert(.selected) }
     }
 

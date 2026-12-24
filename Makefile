@@ -17,8 +17,6 @@ UI_TEST_DEVICE_TYPE ?= com.apple.CoreSimulator.SimDeviceType.iPhone-Duo
 UI_TEST_ONLY ?= timetrackerUITests/AdaptiveShellUITests
 UI_TEST_RESULT_ROOT ?= build/UITestResults
 
--include .env
-
 # Xcode 构建阶段与 GUI git 客户端的 PATH 不含 Homebrew(swiftformat)。
 export PATH := /opt/homebrew/bin:/usr/local/bin:$(PATH)
 TOOL := PYTHONPATH=$(CURDIR)/tools python3 -m timetracker_tools

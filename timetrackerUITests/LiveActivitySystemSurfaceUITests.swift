@@ -20,7 +20,7 @@ final class LiveActivitySystemSurfaceUITests: XCTestCase {
         #if targetEnvironment(simulator)
         let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? ""
         guard Self.dynamicIslandModels.contains(model) else {
-            throw XCTSkip("Run on a single-screen Dynamic Island iPhone simulator.")
+            throw XCTSkip("Needs a single-screen iPhone with a Dynamic Island: make test-ui-ios UI_TEST_DEVICE_TYPE=…")
         }
         XCUIDevice.shared.orientation = .portrait
 

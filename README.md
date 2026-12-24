@@ -29,6 +29,7 @@
 ```sh
 make help                # 列出全部目标
 make test                # Mac Catalyst 单元测试(默认验证入口;TEST_ONLY=timetrackerTests/Suite 聚焦,CONFIGURATION=Release 收集性能证据)
+make test-ui-ios         # 在临时 iOS 模拟器中运行界面测试(UI_TEST_ONLY 选择,UI_TEST_DEVICE_TYPE 换机型);make test-ui-macos 在 Mac 上运行
 make build-macos         # Mac app 构建(Mac Catalyst)
 make build-ios           # iOS app 构建(generic/platform=iOS,含扩展)
 make build-install-all   # 构建并安装 iOS+Watch 与 Mac app(默认 Release,复制到 /Applications;.device-install-exclusions 可排除设备)

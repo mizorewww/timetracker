@@ -6,6 +6,8 @@ struct TodayHomeContent {
     let quickStartTasks: [TaskNode]
     let countdownEvents: [CountdownEvent]
 
+    /// Every pinned task is shown; `quickStartLimit` is for the suggestions
+    /// that fill up the rest.
     @MainActor
     init(
         store: TimeTrackerStore,
@@ -21,11 +23,7 @@ struct TodayHomeContent {
             excluding: Set(pinnedTasks.map(\.id)),
             limit: max(0, quickStartLimit - pinnedTasks.count)
         )
-        quickStartTasks = Array(
-            (pinnedTasks + recentTasks)
-                .deduplicatedByID()
-                .prefix(max(0, quickStartLimit))
-        )
+        quickStartTasks = pinnedTasks + recentTasks
 
         countdownEvents = Self.sortedCountdownEvents(store.countdownEvents)
     }

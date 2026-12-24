@@ -17,7 +17,7 @@ final class ManualTimeViewController: LedgerEditorViewController {
     }
 
     override var canSave: Bool {
-        isValid(taskID: draft.taskID, start: draft.startedAt, end: draft.endedAt, note: draft.note)
+        isValid(taskID: draft.taskID, start: draft.startedAt, end: draft.endedAt)
     }
 
     override func save() {

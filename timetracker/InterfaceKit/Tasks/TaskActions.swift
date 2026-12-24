@@ -1,20 +1,5 @@
 import UIKit
 
-/// What a task allows right now.
-struct TaskRowActionEligibility {
-    let activeSegment: TimeSegment?
-    let isAvailableForTracking: Bool
-    let isEligibleAsParent: Bool
-    let hasActiveTimerInSubtree: Bool
-
-    init(store: TimeTrackerStore, task: TaskNode) {
-        activeSegment = store.activeSegment(for: task.id)
-        isAvailableForTracking = store.isTaskAvailableForTracking(task)
-        isEligibleAsParent = store.isTaskVisible(task)
-        hasActiveTimerInSubtree = store.hasActiveTimer(inTaskSubtree: task.id)
-    }
-}
-
 /// Everything a task's row or menu offers.
 struct TaskActions {
     /// Every action, in menu order.
@@ -37,10 +22,11 @@ struct TaskActions {
         let router = context.presentationRouter
         let feedback = context.feedbackRouter
         let taskID = task.id
-        let eligibility = TaskRowActionEligibility(store: store, task: task)
+        let isAvailableForTracking = store.isTaskAvailableForTracking(task)
+        let isVisible = store.isTaskVisible(task)
 
         var timer: RowAction?
-        if let segment = eligibility.activeSegment {
+        if let segment = store.activeSegment(for: taskID) {
             timer = RowAction(
                 title: AppStrings.localized("timer.action.stop"),
                 symbol: "stop.fill",
@@ -49,7 +35,7 @@ struct TaskActions {
                 TaskTimerButton.playFeedback()
                 context.stop(segment)
             }
-        } else if eligibility.isAvailableForTracking {
+        } else if isAvailableForTracking {
             timer = RowAction(
                 title: AppStrings.localized("task.action.startTimer"),
                 swipeTitle: AppStrings.localized("task.swipe.start"),
@@ -61,7 +47,7 @@ struct TaskActions {
             }
         }
 
-        let subtask = eligibility.isEligibleAsParent ? RowAction(
+        let subtask = isVisible ? RowAction(
             title: AppStrings.localized("task.action.newSubtask"),
             swipeTitle: AppStrings.localized("task.swipe.subtask"),
             symbol: "plus",
@@ -70,13 +56,13 @@ struct TaskActions {
             router.presentNewTask(using: store, parentID: taskID, preservingDestination: preservingDestination)
         } : nil
 
-        let addTime = eligibility.isAvailableForTracking ? RowAction(
+        let addTime = isAvailableForTracking ? RowAction(
             title: AppStrings.addTime,
             symbol: "calendar.badge.plus"
         ) { router.presentManualTime(taskID: taskID, using: store) } : nil
 
-        let isArchiveBlocked = eligibility.hasActiveTimerInSubtree
-        let archive = store.isTaskVisible(task) && (isArchiveBlocked == false || showsBlockedArchive) ? RowAction(
+        let isArchiveBlocked = store.hasActiveTimer(inTaskSubtree: taskID)
+        let archive = isVisible && (isArchiveBlocked == false || showsBlockedArchive) ? RowAction(
             title: AppStrings.localized("task.action.archive"),
             symbol: "archivebox",
             isEnabled: isArchiveBlocked == false,

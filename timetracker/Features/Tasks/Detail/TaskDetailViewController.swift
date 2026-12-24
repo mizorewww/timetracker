@@ -168,7 +168,7 @@ final class TaskDetailViewController: ListViewController {
             [form.recurrenceSection],
             [availabilitySection(task), forecastSection].compactMap(\.self),
             analyticsSections(task),
-            [heatmapSection(task)],
+            [heatmapSection()],
         ].flatMap(\.self)
     }
 
@@ -235,7 +235,7 @@ final class TaskDetailViewController: ListViewController {
         }
     }
 
-    private func heatmapSection(_: TaskNode) -> ListSection {
+    private func heatmapSection() -> ListSection {
         let ownerID = store.todayHeatmapOwnerTaskID(for: taskID)
         let selected = store.todayHeatmapSelectedTaskIDs
         let isTracking = ownerID.map(selected.contains) ?? false

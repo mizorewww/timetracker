@@ -35,17 +35,8 @@ final class AppSceneFeedbackRouter {
         current = feedback
     }
 
-    @discardableResult
-    func present(
-        title: String,
-        message: String
-    ) -> UUID {
-        let feedback = AppSceneFeedback(
-            title: title,
-            message: message
-        )
-        present(feedback)
-        return feedback.id
+    func present(title: String, message: String) {
+        present(AppSceneFeedback(title: title, message: message))
     }
 
     /// Presents a failed command's error under the generic error title.

@@ -76,15 +76,6 @@ extension TimeTrackerStore {
         destinationRequestCount += 1
     }
 
-    func closeTaskDetailNavigation() {
-        tasksRoute = nil
-    }
-
-    func closeTaskDetailNavigation(ifMatching taskID: UUID) {
-        guard tasksRoute?.taskID == taskID else { return }
-        tasksRoute = nil
-    }
-
     func isTaskDetailRouteValid(_ taskID: UUID) -> Bool {
         guard let task = task(for: taskID) else { return false }
         return isTaskVisible(task)

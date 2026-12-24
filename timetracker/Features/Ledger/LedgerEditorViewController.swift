@@ -98,7 +98,7 @@ class LedgerEditorViewController: EditorViewController {
         return ListSection(id: "notes", header: AppStrings.localized("segment.notes"), rows: rows)
     }
 
-    func isValid(taskID: UUID?, start: Date, end: Date?, note _: String) -> Bool {
+    func isValid(taskID: UUID?, start: Date, end: Date?) -> Bool {
         taskID != nil
             && TrackedTimePolicy.validateWrite(startedAt: start, endedAt: end, now: now) == .valid
     }

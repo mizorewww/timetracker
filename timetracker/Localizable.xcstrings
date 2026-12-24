@@ -461,29 +461,6 @@
         }
       }
     },
-    "action.refresh": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Refresh"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刷新"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新整理"
-          }
-        }
-      }
-    },
     "action.startTimer": {
       "extractionState": "manual",
       "localizations": {
@@ -7150,29 +7127,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "符號與顏色"
-          }
-        }
-      }
-    },
-    "empty.noActiveTimers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No timers are running."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有正在运行的计时。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "沒有正在執行的計時。"
           }
         }
       }

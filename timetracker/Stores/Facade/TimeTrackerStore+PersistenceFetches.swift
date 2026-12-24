@@ -4,17 +4,7 @@ import SwiftData
 extension TimeTrackerStore {
     func fetchSyncedPreferences() throws -> [SyncedPreference] {
         guard let modelContext else { return [] }
-        let descriptor = FetchDescriptor<SyncedPreference>(
-            sortBy: [
-                SortDescriptor(\.key),
-                SortDescriptor(\.updatedAt, order: .reverse),
-            ]
-        )
-        let all = try modelContext.fetch(descriptor)
-        return all.deduplicatedByID().logicalWinners(by: \.key)
-            .values
-            .filter { $0.deletedAt == nil && AppPreferenceKey(rawValue: $0.key) != nil }
-            .sorted { $0.key < $1.key }
+        return try modelContext.fetch(FetchDescriptor<SyncedPreference>()).deduplicatedByID()
     }
 
     func fetchChecklistItems() throws -> [ChecklistItem] {

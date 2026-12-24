@@ -25,20 +25,7 @@ struct TodayHomeContent {
         )
         quickStartTasks = pinnedTasks + recentTasks
 
-        countdownEvents = Self.sortedCountdownEvents(store.countdownEvents)
-    }
-
-    static func sortedCountdownEvents(_ events: [CountdownEvent]) -> [CountdownEvent] {
-        events.sorted { lhs, rhs in
-            if lhs.date != rhs.date {
-                return lhs.date < rhs.date
-            }
-            let titleComparison = lhs.title.localizedStandardCompare(rhs.title)
-            if titleComparison != .orderedSame {
-                return titleComparison == .orderedAscending
-            }
-            return lhs.id < rhs.id
-        }
+        countdownEvents = store.countdownEvents
     }
 }
 

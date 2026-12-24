@@ -54,20 +54,12 @@ final class TimeTrackerStore {
     var pomodoroRuns: [PomodoroRun] = []
     @ObservationIgnored var pomodoroReconciliationTask: Task<Void, Never>?
     var countdownEvents: [CountdownEvent] = []
-    var syncedPreferences: [SyncedPreference] {
-        preferenceDomainStore.syncedPreferences
-    }
-
     var checklistItems: [ChecklistItem] {
         checklistDomainStore.items
     }
 
     var inboxItems: [InboxItem] {
         inboxDomainStore.items
-    }
-
-    var inboxSuggestions: [InboxSuggestion] {
-        inboxDomainStore.suggestions
     }
 
     @ObservationIgnored let inboxSuggestionLifecycle =

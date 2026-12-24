@@ -8,6 +8,7 @@ final class TaskPickerViewController: SearchableListViewController {
     private var store: TimeTrackerStore { context.store }
     private let mode: () -> TaskHierarchyPickerMode
     private let onSelect: (UUID) -> Void
+    private let onSelectNone: (() -> Void)?
     private let onDismiss: () -> Void
     private let onCreateTask: (() -> Void)?
     private var expandedTaskIDs: Set<UUID> = []
@@ -16,6 +17,7 @@ final class TaskPickerViewController: SearchableListViewController {
     /// - Parameters:
     ///   - onSelect: receives the tapped task; not called in timer mode, which
     ///     starts the task itself.
+    ///   - onSelectNone: adds a row for no task at all.
     ///   - onDismiss: closes the sheet, on Cancel and after a timer started.
     init(
         context: SceneContext,
@@ -23,12 +25,14 @@ final class TaskPickerViewController: SearchableListViewController {
         showsCancel: Bool = true,
         onDismiss: @escaping () -> Void = {},
         onCreateTask: (() -> Void)? = nil,
+        onSelectNone: (() -> Void)? = nil,
         onSelect: @escaping (UUID) -> Void = { _ in }
     ) {
         self.context = context
         self.mode = mode
         self.onDismiss = onDismiss
         self.onCreateTask = onCreateTask
+        self.onSelectNone = onSelectNone
         self.onSelect = onSelect
         super.init()
         navigationItem.largeTitleDisplayMode = .never
@@ -99,6 +103,18 @@ final class TaskPickerViewController: SearchableListViewController {
                 rows: matches.filter { isShown($0, isInTree: false) }.compactMap { row(for: $0) }
             ))
         } else {
+            if let onSelectNone {
+                var none = ListRow.text(
+                    id: "none",
+                    title: AppStrings.localized("editor.task.rootLevel"),
+                    identifier: "taskHierarchy.none"
+                ) {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    onSelectNone()
+                }
+                if selected.isEmpty { none.accessories = [.checkmark()] }
+                sections.append(ListSection(id: "none", rows: [none]))
+            }
             sections += store.taskTreeSections(expandedTaskIDs: expandedTaskIDs).map { section in
                 ListSection(
                     id: section.id,

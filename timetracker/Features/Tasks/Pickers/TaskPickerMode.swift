@@ -6,6 +6,7 @@ enum TaskHierarchyPickerSelectionContext: Equatable {
     case inboxChildTaskParent
     case inboxChecklistTarget
     case todayHeatmap
+    case taskParent(candidateIDs: Set<UUID>)
 }
 
 enum TaskHierarchyPickerMode: Equatable {
@@ -45,6 +46,8 @@ private extension TaskHierarchyPickerSelectionContext {
             store.todayHeatmapSelectableTaskIDs
         case .inboxChildTaskParent, .inboxChecklistTarget:
             store.visibleTaskIDs
+        case let .taskParent(candidateIDs):
+            store.visibleTaskIDs.intersection(candidateIDs)
         }
     }
 }
@@ -62,6 +65,8 @@ extension TaskHierarchyPickerSelectionContext {
             AppStrings.localized("inbox.route.checklistItem.title")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.title")
+        case .taskParent:
+            AppStrings.localized("editor.task.parent")
         }
     }
 
@@ -77,6 +82,8 @@ extension TaskHierarchyPickerSelectionContext {
             "inbox.checklistItem.taskPicker"
         case .todayHeatmap:
             "settings.todayHeatmap.taskPicker"
+        case .taskParent:
+            "task.editor.parentPicker"
         }
     }
 
@@ -92,6 +99,8 @@ extension TaskHierarchyPickerSelectionContext {
             AppStrings.localized("inbox.route.checklistItem.selectionHint")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.selectionHint")
+        case .taskParent:
+            AppStrings.localized("task.parent.selectionHint")
         }
     }
 
@@ -99,7 +108,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.noTasks.title")
-        case .timeRecord, .inboxChildTaskParent, .inboxChecklistTarget, .todayHeatmap:
+        case .timeRecord, .inboxChildTaskParent, .inboxChecklistTarget, .todayHeatmap, .taskParent:
             AppStrings.localized("tasks.empty.title")
         }
     }
@@ -108,7 +117,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.noTasks.description")
-        case .timeRecord:
+        case .timeRecord, .taskParent:
             AppStrings.localized("tasks.empty.description")
         case .inboxChildTaskParent:
             AppStrings.localized("inbox.route.childTask.emptyDescription")

@@ -112,8 +112,6 @@ extension ListRow {
         options: [(value: Value, title: String)],
         selection: Value,
         isEnabled: Bool = true,
-        isOptionEnabled: @escaping (Value) -> Bool = { _ in true },
-        optionSubtitle: @escaping (Value) -> String? = { _ in nil },
         identifier: String? = nil,
         onChange: @escaping (Value) -> Void
     ) -> ListRow {
@@ -132,8 +130,6 @@ extension ListRow {
             button.menu = UIMenu(options: .singleSelection, children: options.map { option in
                 UIAction(
                     title: option.title,
-                    subtitle: optionSubtitle(option.value),
-                    attributes: isOptionEnabled(option.value) ? [] : .disabled,
                     state: option.value == selection ? .on : .off
                 ) { _ in onChange(option.value) }
             })

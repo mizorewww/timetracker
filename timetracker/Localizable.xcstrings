@@ -18217,25 +18217,25 @@
         }
       }
     },
-    "task.parent.unavailableFormat": {
+    "task.parent.selectionHint": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ — Unavailable"
+            "value": "Makes this the parent task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@（不可用）"
+            "value": "将此任务设为父任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@（無法使用）"
+            "value": "將此任務設為父任務。"
           }
         }
       }

@@ -96,36 +96,44 @@ final class TaskForm {
     }
 
     private func parentRow(isEnabled: Bool) -> ListRow {
-        let parentID = draft.parentID
-        let candidates = session.parentCandidates
-        let available = Set(candidates.filter(store.isTaskVisible).map(\.id))
-        var options: [(value: UUID?, title: String)] = [(nil, AppStrings.localized("editor.task.rootLevel"))]
-        for task in candidates {
-            let format = task.id == parentID ? "task.parent.currentUnavailableFormat" : "task.parent.unavailableFormat"
-            options.append((task.id, available.contains(task.id)
-                    ? task.title
-                    : String.localizedStringWithFormat(AppStrings.localized(format), task.title)))
-        }
-        // Where each candidate is itself, which tells tasks of one name apart.
-        let locations = Dictionary(uniqueKeysWithValues: candidates.map { task in
-            (task.id, task.parentID.flatMap(store.task(for:)).map(store.path(for:)))
-        })
-        if let parentID, candidates.contains(where: { $0.id == parentID }) == false {
+        let value: String = if draft.parentID == nil {
+            AppStrings.localized("editor.task.rootLevel")
+        } else if let parent = session.parentCandidates.first(where: { $0.id == draft.parentID }) {
+            store.isTaskVisible(parent) ? parent.title : String.localizedStringWithFormat(
+                AppStrings.localized("task.parent.currentUnavailableFormat"), parent.title
+            )
+        } else {
             // The parent has not synced yet.
-            options.append((parentID, AppStrings.localized("task.parent.currentMissing")))
+            AppStrings.localized("task.parent.currentMissing")
         }
-        var row = ListRow.picker(
+        return .text(
             id: "parent",
             title: AppStrings.localized("editor.task.parent"),
-            options: options,
-            selection: parentID,
-            isEnabled: isEnabled,
-            isOptionEnabled: { $0 == nil || $0 == parentID || $0.map(available.contains) == true },
-            optionSubtitle: { $0.flatMap { locations[$0] ?? nil } },
-            identifier: "task.editor.parent"
-        ) { [self] in draft.parentID = $0 }
-        row.content = [parentID, isEnabled, options.map(\.title), locations] as [AnyHashable?]
-        return row
+            value: value,
+            showsDisclosure: isEnabled,
+            identifier: "task.editor.parent",
+            onSelect: isEnabled ? { [self] in openParentPicker() } : nil
+        )
+    }
+
+    private func openParentPicker() {
+        page.view.endEditing(true)
+        let choose = { [self] (parentID: UUID?) in
+            draft.parentID = parentID
+            onCommit()
+            page.navigationController?.popToViewController(page, animated: true)
+        }
+        let mode = TaskHierarchyPickerMode.singleSelection(
+            selectedTaskID: draft.parentID,
+            context: .taskParent(candidateIDs: Set(session.parentCandidates.map(\.id)))
+        )
+        page.show(TaskPickerViewController(
+            context: context,
+            mode: mode,
+            showsCancel: false,
+            onSelectNone: { choose(nil) },
+            onSelect: { choose($0) }
+        ), sender: nil)
     }
 
     private var categoryRow: ListRow {

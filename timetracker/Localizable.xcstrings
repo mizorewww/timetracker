@@ -2445,19 +2445,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wall Time bars and a Gross Time line show each elapsed day. Today uses hourly activity."
+            "value": "Bars show each day’s Wall Time, the line its Gross Time."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "蓝色柱显示每天的实际时间，绿色线显示累计时间；今天使用小时活动。"
+            "value": "蓝色柱是每天的实际时间，绿色线是累计时间。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "藍色柱顯示每天的實際時間，綠色線顯示累計時間；今天使用小時活動。"
+            "value": "藍色柱是每天的實際時間，綠色線是累計時間。"
           }
         }
       }
@@ -3290,52 +3290,6 @@
         }
       }
     },
-    "analytics.insight.comparison.newCompleteBody": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This complete period has activity while the previous complete period had none."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这个完整周期有记录，上一个完整周期没有记录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這個完整週期有記錄，上一個完整週期沒有記錄。"
-          }
-        }
-      }
-    },
-    "analytics.insight.comparison.newMatchedBody": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This period has activity so far; the previous period had none at the same point."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前周期已有记录，而上一周期同期没有记录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目前週期已有記錄，而上一週期同期沒有記錄。"
-          }
-        }
-      }
-    },
     "analytics.insight.comparison.steadyCompleteBody": {
       "extractionState": "manual",
       "localizations": {
@@ -3388,19 +3342,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Range Change"
+            "value": "Versus Previous Period"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "范围变化"
+            "value": "与上一周期相比"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "範圍變化"
+            "value": "與上一週期相比"
           }
         }
       }
@@ -3520,6 +3474,29 @@
         }
       }
     },
+    "analytics.insight.quality.fragmentedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d%% short records"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "短记录占 %d%%"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "短記錄占 %d%%"
+          }
+        }
+      }
+    },
     "analytics.insight.quality.overlapBody": {
       "extractionState": "manual",
       "localizations": {
@@ -3539,6 +3516,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "並行計時正在抬高累計時間，做決策前建議先檢查重疊。"
+          }
+        }
+      }
+    },
+    "analytics.insight.quality.overlapFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d%% overlap"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重叠占 %d%%"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重疊占 %d%%"
           }
         }
       }

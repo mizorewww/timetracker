@@ -38,7 +38,6 @@ nonisolated extension AnalyticsStore {
                 insights: insights(
                     overview: overview,
                     comparison: comparison,
-                    rhythm: rhythm,
                     quality: quality,
                     taskBreakdown: taskBreakdown
                 ),

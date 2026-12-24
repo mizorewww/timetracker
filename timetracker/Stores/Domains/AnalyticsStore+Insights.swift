@@ -4,7 +4,6 @@ nonisolated extension AnalyticsStore {
     func insights(
         overview: AnalyticsOverview,
         comparison: AnalyticsComparison,
-        rhythm _: AnalyticsRhythm,
         quality: AnalyticsQuality,
         taskBreakdown: [TaskAnalyticsPoint]
     ) -> [AnalyticsInsight] {
@@ -40,23 +39,25 @@ nonisolated extension AnalyticsStore {
             )
         }
 
-        result.append(
-            AnalyticsInsight(
-                id: "comparison",
-                title: AppStrings.localized("analytics.insight.comparison.title"),
-                value: deltaText(comparison.grossDeltaSeconds),
-                body: comparisonBody(for: comparison),
-                severity: .neutral,
-                taskID: nil
+        if comparison.previousGrossSeconds > 0 {
+            result.append(
+                AnalyticsInsight(
+                    id: "comparison",
+                    title: AppStrings.localized("analytics.insight.comparison.title"),
+                    value: deltaText(comparison.grossDeltaSeconds),
+                    body: comparisonBody(for: comparison),
+                    severity: .neutral,
+                    taskID: nil
+                )
             )
-        )
+        }
 
         if quality.overlapRatio >= 0.15 {
             result.append(
                 AnalyticsInsight(
                     id: "quality-overlap",
                     title: AppStrings.localized("analytics.insight.quality.title"),
-                    value: percentText(quality.overlapRatio),
+                    value: percentText("analytics.insight.quality.overlapFormat", quality.overlapRatio),
                     body: AppStrings.localized("analytics.insight.quality.overlapBody"),
                     severity: quality.overlapRatio >= 0.3 ? .critical : .warning,
                     taskID: nil
@@ -67,7 +68,7 @@ nonisolated extension AnalyticsStore {
                 AnalyticsInsight(
                     id: "quality-fragmented",
                     title: AppStrings.localized("analytics.insight.quality.title"),
-                    value: percentText(quality.shortSegmentRatio),
+                    value: percentText("analytics.insight.quality.fragmentedFormat", quality.shortSegmentRatio),
                     body: AppStrings.localized("analytics.insight.quality.fragmentedBody"),
                     severity: .warning,
                     taskID: nil
@@ -88,13 +89,6 @@ nonisolated extension AnalyticsStore {
 
     func comparisonBody(for comparison: AnalyticsComparison) -> String {
         let matchedProgress = comparison.window.basis == .matchedProgress
-        if comparison.previousGrossSeconds == 0, comparison.currentGrossSeconds > 0 {
-            return AppStrings.localized(
-                matchedProgress
-                    ? "analytics.insight.comparison.newMatchedBody"
-                    : "analytics.insight.comparison.newCompleteBody"
-            )
-        }
         if abs(comparison.grossDeltaSeconds) < 10 * 60 {
             return AppStrings.localized(
                 matchedProgress
@@ -116,7 +110,7 @@ nonisolated extension AnalyticsStore {
         )
     }
 
-    func percentText(_ value: Double) -> String {
-        "\(Int((value * 100).rounded()))%"
+    private func percentText(_ formatKey: String, _ value: Double) -> String {
+        String(format: AppStrings.localized(formatKey), Int((value * 100).rounded()))
     }
 }

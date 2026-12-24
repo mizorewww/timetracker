@@ -81,17 +81,22 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
         var rows: [ListRow] = []
         #if DEBUG
         if AppDemoDataConfiguration.usesDemoStore {
-            rows.append(destructiveRow("settings.rebuildDemoData", "arrow.clockwise", .rebuildDemo))
+            rows.append(destructiveRow("settings.rebuildDemoData", "arrow.clockwise", dialog: "dialog.rebuildDemo") {
+                try $0.replaceWithDemoData()
+            })
         }
         #endif
-        rows.append(destructiveRow("settings.resetData", "trash.slash", .resetAllData))
+        rows.append(destructiveRow("settings.resetData", "trash.slash", dialog: "dialog.resetData") {
+            try $0.clearAllData()
+        })
         return rows
     }
 
     private func destructiveRow(
         _ titleKey: String,
         _ symbol: String,
-        _ confirmation: SettingsDestructiveConfirmation
+        dialog: String,
+        perform action: @escaping (TimeTrackerStore) throws -> Void
     ) -> ListRow {
         .button(
             id: titleKey,
@@ -100,22 +105,12 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
             isDestructive: true
         ) { [weak self] in
             self?.confirm(
-                title: AppStrings.localized(confirmation.titleKey),
-                message: AppStrings.localized(confirmation.messageKey),
-                actionTitle: AppStrings.localized(confirmation.confirmKey)
+                title: AppStrings.localized("\(dialog).title"),
+                message: AppStrings.localized("\(dialog).message"),
+                actionTitle: AppStrings.localized("\(dialog).confirm")
             ) {
-                self?.run(confirmation)
-            }
-        }
-    }
-
-    private func run(_ confirmation: SettingsDestructiveConfirmation) {
-        context.feedbackRouter.perform {
-            switch confirmation {
-            #if DEBUG
-            case .rebuildDemo: try store.replaceWithDemoData()
-            #endif
-            case .resetAllData: try store.clearAllData()
+                guard let context = self?.context else { return }
+                context.feedbackRouter.perform { try action(context.store) }
             }
         }
     }

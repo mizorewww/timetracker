@@ -47,21 +47,13 @@ def check_xcstrings(path: Path) -> tuple[int, dict[str, list[str]]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--repo-root",
-        default="",
-        help="仓库根目录(默认按本文件位置定位)",
-    )
-    parser.add_argument(
         "--quiet",
         action="store_true",
         help="仅在不一致时输出(OK 项静默)",
     )
     args = parser.parse_args()
 
-    repo = Path(args.repo_root).resolve() if args.repo_root else Path(__file__).resolve().parents[2]
-    if not repo.is_dir():
-        raise SystemExit(f"Repo root not found: {repo}")
-
+    repo = Path(__file__).resolve().parents[2]
     fails: list[tuple[str, str, str]] = []
     ok_count = 0
 
@@ -83,11 +75,11 @@ def main() -> int:
                     print(f"OK   {target}/{resource}.xcstrings ({key_count} keys)")
 
     total = ok_count + len(fails)
-    print()
     if fails:
-        print(f"Localization parity: FAIL ({len(fails)}/{total} resource(s) mismatched)")
+        print(f"\nLocalization parity: FAIL ({len(fails)}/{total} resource(s) mismatched)")
         return 1
-    print(f"Localization parity: OK ({ok_count}/{total} resource(s))")
+    if not args.quiet:
+        print(f"\nLocalization parity: OK ({ok_count}/{total} resource(s))")
     return 0
 
 

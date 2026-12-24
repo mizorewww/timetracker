@@ -58,14 +58,22 @@ nonisolated extension SwiftDataTaskRepository {
             throw TaskRepositoryError.invalidMove
         }
 
-        node.title = title
-        node.parentID = parentID
-        node.colorHex = colorHex
-        node.iconName = iconName
-        node.notes = notes
-        node.estimatedSeconds = TaskEstimatePolicy.normalized(seconds: estimatedSeconds)
-        node.dueAt = dueAt
-        node.markMutated(at: Date(), deviceID: deviceID)
+        let estimatedSeconds = TaskEstimatePolicy.normalized(seconds: estimatedSeconds)
+        // An unchanged task is left alone, so it keeps losing to newer edits
+        // from other devices.
+        if node.title != title || node.parentID != parentID || node.colorHex != colorHex
+            || node.iconName != iconName || node.notes != notes
+            || node.estimatedSeconds != estimatedSeconds || node.dueAt != dueAt
+        {
+            node.title = title
+            node.parentID = parentID
+            node.colorHex = colorHex
+            node.iconName = iconName
+            node.notes = notes
+            node.estimatedSeconds = estimatedSeconds
+            node.dueAt = dueAt
+            node.markMutated(at: Date(), deviceID: deviceID)
+        }
         try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id)
     }
 

@@ -10,7 +10,7 @@ extension InformationPage {
         ]
         if showsWallTime {
             items.append(Item(
-                symbol: "timeline.selection",
+                symbol: "clock",
                 tint: Theme.wallTime,
                 title: AppStrings.wallTime,
                 body: AppStrings.localized("analytics.glossary.wall")

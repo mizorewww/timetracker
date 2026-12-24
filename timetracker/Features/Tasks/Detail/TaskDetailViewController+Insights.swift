@@ -163,7 +163,7 @@ extension TaskDetailViewController {
             ),
             timeRow(
                 "summary.wall", AppStrings.wallTime, snapshot.totals.wallSeconds,
-                symbol: "timeline.selection", tint: Theme.wallTime
+                symbol: "clock", tint: Theme.wallTime
             ),
             timeRow(
                 "summary.direct", AppStrings.localized("task.detail.direct"), snapshot.directSeconds,

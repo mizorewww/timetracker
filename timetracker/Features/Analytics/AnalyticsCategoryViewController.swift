@@ -117,7 +117,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 metric(
                     "wall", title: AppStrings.wallTime, value: DurationFormatter.compact(overview.wallSeconds),
                     amount: overview.wallSeconds,
-                    footnote: delta(comparison.wallDeltaSeconds), symbol: "timeline.selection", tint: Theme.wallTime
+                    footnote: delta(comparison.wallDeltaSeconds), symbol: "clock", tint: Theme.wallTime
                 ),
                 metric(
                     "gross", title: AppStrings.grossTime, value: DurationFormatter.compact(overview.grossSeconds),

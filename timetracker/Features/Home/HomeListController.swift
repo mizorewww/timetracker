@@ -174,7 +174,7 @@ final class HomeListController: ListViewController {
         ), identifier: "home.overview.gross")]
         if showsWall {
             rows.append(.detail(id: "overview.wall", DetailRow(
-                icon: .init(symbol: "timeline.selection", tint: Theme.wallTime),
+                icon: .init(symbol: "clock", tint: Theme.wallTime),
                 title: AppStrings.wallTime,
                 value: DurationFormatter.compact(metrics.wallSeconds),
                 amount: metrics.wallSeconds,

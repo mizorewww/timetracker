@@ -257,7 +257,7 @@ final class HomeListController: ListViewController {
         } else {
             rows.insert(ListRow(id: "timeline.chart", configuration: { [context] _ in
                 ViewConfiguration<TimelineChartView> { chart in
-                    chart.configure(live.timeline, verticalHeight: 340) {
+                    chart.configure(live.timeline) {
                         context.presentationRouter.presentEditSegment($0, using: context.store)
                     }
                     chart.accessibilityIdentifier = "home.timeline.chart"

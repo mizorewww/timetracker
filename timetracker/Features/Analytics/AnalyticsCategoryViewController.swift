@@ -229,7 +229,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         let context = context
         let chart = ListRow(id: "timeline.chart", content: request, configuration: { _ in
             ViewConfiguration<TimelineChartView> {
-                $0.configure(timeline, verticalHeight: 520) {
+                $0.configure(timeline) {
                     context.presentationRouter.presentEditSegment($0, using: context.store)
                 }
             }

@@ -55,7 +55,7 @@ nonisolated extension AnalyticsStore {
                     calendar: input.calendar
                 ),
                 todayActivity: isDay ? hourlyActivity(items: items, input: input) : [],
-                timeline: isDay ? timeline(items: items, input: input) : .empty,
+                timeline: isDay ? timeline(items: items, input: input) : AnalyticsTimelineSnapshot(entries: []),
                 completedFocusRoundSegmentIDs: focusRoundSegmentIDs,
                 taskBreakdown: taskBreakdown,
                 rootBreakdown: rootBreakdown(items: items, input: input),

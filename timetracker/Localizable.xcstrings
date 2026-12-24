@@ -5366,19 +5366,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bars show position and duration. Long idle gaps are folded so recorded time stays readable."
+            "value": "Bars show when and how long. Long breaks are folded and very short records drawn larger, so that all stay readable."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "条形只表达时间位置和长度；长时间空白会被折叠，避免记录被挤得看不清。"
+            "value": "条形表示起止时间和长短。较长的空白会折叠，很短的记录会放大，方便看清。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "條形只表達時間位置和長度；長時間空白會被折疊，避免記錄被擠得看不清。"
+            "value": "條形表示起訖時間和長短。較長的空白會折疊，很短的記錄會放大，方便看清。"
           }
         }
       }

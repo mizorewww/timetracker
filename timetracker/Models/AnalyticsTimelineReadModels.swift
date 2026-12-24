@@ -3,23 +3,11 @@ import Foundation
 /// The records of one day in order.
 nonisolated struct AnalyticsTimelineSnapshot: Equatable, Sendable {
     let entries: [AnalyticsTimelineEntry]
-    let compression: TimelineAxisCompression
-
-    static let empty = AnalyticsTimelineSnapshot(entries: [])
 
     init(entries: [AnalyticsTimelineEntry]) {
         self.entries = entries.sorted {
             ($0.startedAt, $0.endedAt, $0.id.uuidString) < ($1.startedAt, $1.endedAt, $1.id.uuidString)
         }
-        let start = entries.map(\.startedAt).min() ?? .distantPast
-        let end = entries.map(\.endedAt).max() ?? start.addingTimeInterval(1)
-        compression = TimelineAxisCompression(
-            displayInterval: DateInterval(start: start, end: end), busyIntervals: entries.map(\.interval)
-        )
-    }
-
-    var displayInterval: DateInterval {
-        compression.displayInterval
     }
 }
 

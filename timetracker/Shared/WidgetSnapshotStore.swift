@@ -4,48 +4,6 @@ nonisolated enum WidgetSnapshotStoreError: Error, Equatable, Sendable {
     case sharedContainerUnavailable
 }
 
-nonisolated enum WidgetSnapshotLoadResult: Equatable, Sendable {
-    case snapshot(WidgetSnapshot, freshness: WidgetSnapshotFreshness)
-    case sharedContainerUnavailable
-    case missing
-    case corrupted
-}
-
-nonisolated enum WidgetTimelineReloadDecision: Equatable, Sendable {
-    case after(Date)
-    case never
-}
-
-nonisolated struct WidgetSnapshotTimelinePolicy: Sendable {
-    static let minimumRetryDelay: TimeInterval = 60
-
-    func reloadDecision(
-        for result: WidgetSnapshotLoadResult,
-        at now: Date
-    ) -> WidgetTimelineReloadDecision {
-        switch result {
-        case let .snapshot(snapshot, .current):
-            let staleDate = snapshot.generatedAt.addingTimeInterval(WidgetSnapshot.staleAfter)
-            let minimumReloadDate = now.addingTimeInterval(Self.minimumRetryDelay)
-            return .after(max(staleDate, minimumReloadDate))
-        case .snapshot(_, .stale):
-            // The host explicitly reloads timelines after every snapshot write.
-            // A stale snapshot cannot become fresh by polling it again.
-            return .never
-        case let .snapshot(snapshot, .clockAdjusted):
-            let earliestRetry = now.addingTimeInterval(Self.minimumRetryDelay)
-            let clockRecoveryDate = snapshot.generatedAt.addingTimeInterval(
-                -SystemSurfaceLimits.maximumFutureClockSkew
-            )
-            // Schedule once at the earliest time the snapshot can be current.
-            // This avoids spending WidgetKit's refresh budget on fixed polling.
-            return .after(max(earliestRetry, clockRecoveryDate))
-        case .sharedContainerUnavailable, .missing, .corrupted:
-            return .never
-        }
-    }
-}
-
 nonisolated struct SharedWidgetSnapshotStore {
     static let suiteName = "group.me.mezorewww.timetracker"
     static let testSuiteName = "me.mezorewww.timetracker.widgetsnapshot.tests"
@@ -79,14 +37,7 @@ nonisolated struct SharedWidgetSnapshotStore {
         try defaults.set(JSONEncoder().encode(snapshot), forKey: Self.snapshotKey)
     }
 
-    func loadResult(at now: Date = Date()) -> WidgetSnapshotLoadResult {
-        guard let defaults else { return .sharedContainerUnavailable }
-        guard defaults.object(forKey: Self.snapshotKey) != nil else { return .missing }
-        guard let data = defaults.data(forKey: Self.snapshotKey),
-              let snapshot = try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
-        else {
-            return .corrupted
-        }
-        return .snapshot(snapshot, freshness: snapshot.freshness(at: now))
+    func load() -> WidgetSnapshot? {
+        defaults?.data(forKey: Self.snapshotKey).flatMap { try? JSONDecoder().decode(WidgetSnapshot.self, from: $0) }
     }
 }

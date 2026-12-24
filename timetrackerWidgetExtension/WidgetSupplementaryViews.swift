@@ -3,11 +3,10 @@ import SwiftUI
 struct MediumWidgetContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let snapshot: WidgetSnapshot
-    let now: Date
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            SmallWidgetContent(snapshot: snapshot, now: now)
+            SmallWidgetContent(snapshot: snapshot)
         } else {
             regularContent
         }
@@ -19,9 +18,7 @@ struct MediumWidgetContent: View {
                 if let timer = snapshot.activeTimers.first {
                     ActiveTimerContent(
                         timer: timer,
-                        count: snapshot.activeTimers.count,
-                        freshness: snapshot.freshness(at: now),
-                        generatedAt: snapshot.generatedAt
+                        count: snapshot.activeTimers.count
                     )
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
@@ -35,10 +32,6 @@ struct MediumWidgetContent: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
-                        SnapshotFreshnessLabel(
-                            freshness: snapshot.freshness(at: now),
-                            generatedAt: snapshot.generatedAt
-                        )
                     }
                 }
             }
@@ -82,48 +75,18 @@ struct MediumWidgetContent: View {
     }
 }
 
-struct SnapshotFreshnessLabel: View {
-    let freshness: WidgetSnapshotFreshness
-    let generatedAt: Date
-
-    var body: some View {
-        switch freshness {
-        case .current:
-            EmptyView()
-        case .stale:
-            HStack(spacing: 4) {
-                Image(systemName: "exclamationmark.clock")
-                    .accessibilityHidden(true)
-                Text(generatedAt, style: .relative)
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text(localized("widget.stale.label")))
-            .accessibilityValue(Text(generatedAt, style: .relative))
-        case .clockAdjusted:
-            Label(localized("widget.clockAdjusted.label"), systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-    }
-}
-
-struct WidgetIssueContent: View {
-    let issue: WidgetDataIssue
-
+/// Shown until the app has written its data.
+struct WidgetUnavailableContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: issue == .corrupted ? "exclamationmark.triangle" : "arrow.triangle.2.circlepath")
+            Image(systemName: "arrow.triangle.2.circlepath")
                 .font(.title2)
                 .foregroundStyle(.orange)
                 .accessibilityHidden(true)
-            Text(localized(titleKey))
+            Text(localized("widget.unavailable.title"))
                 .font(.headline)
                 .lineLimit(2)
-            Text(localized(messageKey))
+            Text(localized("widget.unavailable.message"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
@@ -132,14 +95,6 @@ struct WidgetIssueContent: View {
                 .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private var titleKey: String {
-        issue == .corrupted ? "widget.corrupted.title" : "widget.unavailable.title"
-    }
-
-    private var messageKey: String {
-        issue == .corrupted ? "widget.corrupted.message" : "widget.unavailable.message"
     }
 }
 

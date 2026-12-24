@@ -94,7 +94,6 @@ enum WatchSyncStatus: Equatable {
     case waitingForFirstSnapshot
     case sending
     case queued
-    case stale
     case connectionError
 
     var titleKey: LocalizedStringKey {
@@ -102,7 +101,6 @@ enum WatchSyncStatus: Equatable {
         case .waitingForFirstSnapshot: "watch.status.waiting"
         case .sending: "watch.status.sending"
         case .queued: "watch.status.queued"
-        case .stale: "watch.status.stale"
         case .connectionError: "watch.status.error"
         }
     }
@@ -112,7 +110,6 @@ enum WatchSyncStatus: Equatable {
         case .waitingForFirstSnapshot: "watch.status.waiting.message"
         case .sending: "watch.status.sending.message"
         case .queued: "watch.status.queued.message"
-        case .stale: "watch.status.stale.message"
         case .connectionError: "watch.status.error.message"
         }
     }
@@ -122,7 +119,6 @@ enum WatchSyncStatus: Equatable {
         case .waitingForFirstSnapshot: "iphone.and.arrow.forward"
         case .sending: "arrow.up.circle"
         case .queued: "tray.and.arrow.up"
-        case .stale: "exclamationmark.clock"
         case .connectionError: "wifi.exclamationmark"
         }
     }
@@ -130,13 +126,9 @@ enum WatchSyncStatus: Equatable {
     var tint: Color {
         switch self {
         case .waitingForFirstSnapshot, .sending: .blue
-        case .queued, .stale: .yellow
+        case .queued: .yellow
         case .connectionError: .red
         }
-    }
-
-    var showsLastUpdated: Bool {
-        self == .stale || self == .connectionError
     }
 }
 
@@ -162,7 +154,7 @@ struct WatchStatusRow: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if status.showsLastUpdated {
+            if status == .connectionError {
                 HStack(spacing: 3) {
                     Text("watch.status.lastUpdated")
                     Text(snapshotDate, style: .relative)

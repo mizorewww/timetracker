@@ -15,24 +15,13 @@ struct ActiveTimerWidgetView: View {
 
     @ViewBuilder
     private var content: some View {
-        switch entry.state {
-        case let .placeholder(snapshot):
-            widgetContent(snapshot: snapshot)
-                .redacted(reason: .placeholder)
-        case let .snapshot(snapshot):
-            widgetContent(snapshot: snapshot)
-        case let .unavailable(issue):
-            WidgetIssueContent(issue: issue)
-        }
-    }
-
-    @ViewBuilder
-    private func widgetContent(snapshot: WidgetSnapshot) -> some View {
-        switch family {
-        case .systemMedium:
-            MediumWidgetContent(snapshot: snapshot, now: entry.date)
-        default:
-            SmallWidgetContent(snapshot: snapshot, now: entry.date)
+        if let snapshot = entry.snapshot {
+            switch family {
+            case .systemMedium: MediumWidgetContent(snapshot: snapshot)
+            default: SmallWidgetContent(snapshot: snapshot)
+            }
+        } else {
+            WidgetUnavailableContent()
         }
     }
 }
@@ -40,15 +29,12 @@ struct ActiveTimerWidgetView: View {
 struct SmallWidgetContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let snapshot: WidgetSnapshot
-    let now: Date
 
     var body: some View {
         if let timer = snapshot.activeTimers.first {
             ActiveTimerContent(
                 timer: timer,
-                count: snapshot.activeTimers.count,
-                freshness: snapshot.freshness(at: now),
-                generatedAt: snapshot.generatedAt
+                count: snapshot.activeTimers.count
             )
         } else {
             VStack(alignment: .leading, spacing: 8) {
@@ -89,11 +75,6 @@ struct SmallWidgetContent: View {
                         .font(.caption.weight(.semibold))
                         .lineLimit(1)
                 }
-
-                SnapshotFreshnessLabel(
-                    freshness: snapshot.freshness(at: now),
-                    generatedAt: snapshot.generatedAt
-                )
             }
         }
     }
@@ -103,8 +84,6 @@ struct ActiveTimerContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let timer: WidgetTimerSnapshot
     let count: Int
-    let freshness: WidgetSnapshotFreshness
-    let generatedAt: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -147,13 +126,9 @@ struct ActiveTimerContent: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-
-            SnapshotFreshnessLabel(freshness: freshness, generatedAt: generatedAt)
         }
     }
 
-    /// Counts on in a stale snapshot too: a record that still runs is the
-    /// usual reason why nothing newer came. The label below says how old it is.
     private var elapsedText: Text {
         Text(timer.startedAt, style: .timer)
     }

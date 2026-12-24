@@ -737,52 +737,6 @@
         }
       }
     },
-    "watch.status.stale": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update delayed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新延迟"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新延遲"
-          }
-        }
-      }
-    },
-    "watch.status.stale.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Time Tracker on your iPhone to refresh."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在 iPhone 上打开“时间追踪”进行刷新。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請在 iPhone 上開啟「時間追蹤」重新整理。"
-          }
-        }
-      }
-    },
     "watch.status.waiting": {
       "extractionState": "manual",
       "localizations": {

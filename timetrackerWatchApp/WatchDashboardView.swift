@@ -28,7 +28,6 @@ struct WatchDashboardView: View {
     let hasReceivedSnapshot: Bool
     let pendingCommands: [WatchTimerCommand]
     let failedCommands: [WatchFailedCommand]
-    let isSnapshotStale: Bool
     let hasConnectivityError: Bool
     let onStopTimer: (UUID) -> Void
     let onStartTask: (UUID) -> Void
@@ -134,13 +133,7 @@ struct WatchDashboardView: View {
         if !pendingCommands.isEmpty {
             return isReachable && !hasConnectivityError ? .sending : .queued
         }
-        if hasConnectivityError {
-            return .connectionError
-        }
-        if isSnapshotStale {
-            return .stale
-        }
-        return nil
+        return hasConnectivityError ? .connectionError : nil
     }
 
     private func showActiveTimers() {

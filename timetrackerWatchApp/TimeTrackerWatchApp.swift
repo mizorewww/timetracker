@@ -17,7 +17,6 @@ struct TimeTrackerWatchApp: App {
             hasReceivedSnapshot: store.hasReceivedSnapshot,
             pendingCommands: store.pendingCommands,
             failedCommands: store.failedCommands,
-            isSnapshotStale: store.isSnapshotStale,
             hasConnectivityError: store.hasConnectivityError,
             onStopTimer: store.stopTimer,
             onStartTask: store.startTask,

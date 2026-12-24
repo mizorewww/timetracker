@@ -4,25 +4,7 @@ typealias WidgetTimerSnapshot = SystemSurfaceTimerSnapshot
 typealias WidgetRecentTaskSnapshot = SystemSurfaceRecentTaskSnapshot
 
 nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
-    nonisolated static let staleAfter: TimeInterval = 15 * 60
-
     var generatedAt: Date
     var activeTimers: [WidgetTimerSnapshot]
     var recentTasks: [WidgetRecentTaskSnapshot] = []
-
-    nonisolated func freshness(
-        at now: Date,
-        staleAfter threshold: TimeInterval = WidgetSnapshot.staleAfter
-    ) -> WidgetSnapshotFreshness {
-        if generatedAt.timeIntervalSince(now) > SystemSurfaceLimits.maximumFutureClockSkew {
-            return .clockAdjusted
-        }
-        return now.timeIntervalSince(generatedAt) > threshold ? .stale : .current
-    }
-}
-
-nonisolated enum WidgetSnapshotFreshness: Equatable, Sendable {
-    case current
-    case stale
-    case clockAdjusted
 }

@@ -10,7 +10,6 @@ final class WatchAppStore: NSObject {
     var hasReceivedSnapshot = false
     var commandQueue = WatchCommandQueueState()
 
-    var isSnapshotStale = false
     var hasConnectivityError = false
 
     var pendingCommands: [WatchTimerCommand] {
@@ -23,7 +22,6 @@ final class WatchAppStore: NSObject {
 
     @ObservationIgnored let confirmationTimeout: TimeInterval = 20
     @ObservationIgnored var confirmationTasks: [UUID: Task<Void, Never>] = [:]
-    @ObservationIgnored var snapshotFreshnessTask: Task<Void, Never>?
 
     static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "me.mezorewww.timetracker.watchkitapp",
@@ -34,6 +32,5 @@ final class WatchAppStore: NSObject {
         for task in confirmationTasks.values {
             task.cancel()
         }
-        snapshotFreshnessTask?.cancel()
     }
 }

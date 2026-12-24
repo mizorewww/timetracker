@@ -57,30 +57,6 @@ extension WatchAppStore {
         snapshot = state
         hasReceivedSnapshot = true
         hasConnectivityError = false
-        scheduleSnapshotFreshness(for: state)
-    }
-
-    func scheduleSnapshotFreshness(for state: WatchStateSnapshot) {
-        snapshotFreshnessTask?.cancel()
-        snapshotFreshnessTask = nil
-        let delay = state.generatedAt
-            .addingTimeInterval(WatchStateSnapshot.staleAfter)
-            .timeIntervalSinceNow
-        guard delay > 0 else {
-            isSnapshotStale = true
-            return
-        }
-
-        isSnapshotStale = false
-        snapshotFreshnessTask = Task { @MainActor [weak self] in
-            do {
-                try await Task.sleep(for: .seconds(delay))
-            } catch {
-                return
-            }
-            self?.isSnapshotStale = true
-            self?.snapshotFreshnessTask = nil
-        }
     }
 
     func resumePendingCommands() {

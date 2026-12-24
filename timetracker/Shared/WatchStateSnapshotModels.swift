@@ -10,8 +10,6 @@ typealias WatchActiveTimerSnapshot = SystemSurfaceTimerSnapshot
 typealias WatchRecentTaskSnapshot = SystemSurfaceRecentTaskSnapshot
 
 nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
-    static let staleAfter: TimeInterval = 15 * 60
-
     var generatedAt: Date
     var activeTimers: [WatchActiveTimerSnapshot]
     var recentTasks: [WatchRecentTaskSnapshot]

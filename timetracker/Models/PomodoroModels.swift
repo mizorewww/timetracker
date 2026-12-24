@@ -192,6 +192,11 @@ extension PomodoroRun {
         set { stateRaw = newValue.rawValue }
     }
 
+    /// Neither finished nor given up.
+    var isOpen: Bool {
+        deletedAt == nil && endedAt == nil && state != .completed && state != .cancelled
+    }
+
     /// The current phase deadline is derived from persisted phase state instead
     /// of a view-owned timer. `startedAt` intentionally means the start of the
     /// active focus or break phase.

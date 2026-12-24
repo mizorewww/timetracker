@@ -184,16 +184,7 @@ extension TimeTrackerStore {
             return cached.taskIDs
         }
         let activeRunTaskIDs = Set(activeSegments.map(\.taskID))
-            .union(
-                pomodoroRuns
-                    .filter {
-                        $0.deletedAt == nil &&
-                            $0.endedAt == nil &&
-                            $0.state != .completed &&
-                            $0.state != .cancelled
-                    }
-                    .map(\.taskID)
-            )
+            .union(pomodoroRuns.filter(\.isOpen).map(\.taskID))
         let taskIDs = activeRunTaskIDs.union(activeRunTaskIDs.flatMap(ancestorTaskIDs))
         taskIDsWithActiveTimerInSubtreeCache = (
             taskRevision: taskReadModelRevision,

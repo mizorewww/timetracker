@@ -73,10 +73,6 @@ extension TimeTrackerStore {
     }
 
     private var activeFocusPomodoroRuns: [PomodoroRun] {
-        pomodoroRuns.filter { run in
-            run.deletedAt == nil &&
-                run.endedAt == nil &&
-                (run.state == .focusing || run.state == .interrupted)
-        }
+        pomodoroRuns.filter { $0.isOpen && ($0.state == .focusing || $0.state == .interrupted) }
     }
 }

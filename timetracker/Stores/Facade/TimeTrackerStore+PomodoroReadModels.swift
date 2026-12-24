@@ -13,11 +13,7 @@ extension TimeTrackerStore {
     }
 
     var activePomodoroRun: PomodoroRun? {
-        pomodoroRuns.first { run in
-            run.deletedAt == nil &&
-                run.endedAt == nil &&
-                [.planned, .focusing, .shortBreak, .longBreak, .interrupted].contains(run.state)
-        }
+        pomodoroRuns.first(where: \.isOpen)
     }
 
     /// The focus session a running timer belongs to.
@@ -37,12 +33,7 @@ extension TimeTrackerStore {
     }
 
     func activePomodoroRun(for taskID: UUID) -> PomodoroRun? {
-        pomodoroRuns.first { run in
-            run.taskID == taskID &&
-                run.deletedAt == nil &&
-                run.endedAt == nil &&
-                [.planned, .focusing, .shortBreak, .longBreak, .interrupted].contains(run.state)
-        }
+        pomodoroRuns.first { $0.taskID == taskID && $0.isOpen }
     }
 
     func taskTitle(for run: PomodoroRun) -> String {

@@ -18,19 +18,7 @@ extension TimeTrackerStore {
 
     func segmentEditorDraft(for segment: TimeSegment) -> SegmentEditorDraft? {
         guard let session = ledgerDomainStore.session(for: segment.sessionID) else { return nil }
-        let linkedRuns = pomodoroRuns.filter { run in
-            run.sessionID == segment.sessionID &&
-                run.deletedAt == nil &&
-                run.endedAt == nil
-        }
-        guard linkedRuns.count <= 1,
-              linkedRuns.allSatisfy({
-                  $0.state == .focusing || $0.state == .interrupted
-              })
-        else {
-            return nil
-        }
-        let run = linkedRuns.first
+        let run = pomodoroRuns.first { $0.sessionID == segment.sessionID && $0.isOpen }
         return SegmentEditorDraft(
             segment: segment,
             note: session.note ?? "",

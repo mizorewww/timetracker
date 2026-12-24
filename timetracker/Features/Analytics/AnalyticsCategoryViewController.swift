@@ -6,7 +6,6 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
     private static let maximumForecasts = 6
 
     private let category: AnalyticsCategory
-    private let dailyReveal = ChartReveal()
 
     init(_ category: AnalyticsCategory, context: SceneContext, session: AnalyticsSession) {
         self.category = category
@@ -258,7 +257,6 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
     }
 
     private func dailyTrend(_ daily: [DailyAnalyticsPoint], _ request: AnalyticsSnapshotRequest) -> ListSection {
-        let reveal = dailyReveal
         guard daily.contains(where: { $0.wallSeconds > 0 || $0.grossSeconds > 0 }) else {
             return section("dailyTrend", rows: [
                 .empty(id: "daily.empty", key: "analytics.empty.rangeTaskTime", symbol: "chart.xyaxis.line"),
@@ -273,8 +271,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                         points: daily,
                         mode: .wallBarsAndGrossLine,
                         height: 230,
-                        accessibilityTitle: AppStrings.localized("analytics.dailyTrend.title"),
-                        reveal: reveal
+                        accessibilityTitle: AppStrings.localized("analytics.dailyTrend.title")
                     )
                 }
             },

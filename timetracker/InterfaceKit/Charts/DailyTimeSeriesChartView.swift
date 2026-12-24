@@ -1,11 +1,5 @@
 import UIKit
 
-/// Lets a page's chart grow from its baseline once, not again when scrolling
-/// or navigation recreates the view.
-final class ChartReveal {
-    fileprivate var isPending = true
-}
-
 /// Gross and wall time per day, with a legend when both are shown.
 final class DailyTimeSeriesChartView: UIStackView {
     private let plot = DailyTimeSeriesPlotView()
@@ -34,13 +28,12 @@ final class DailyTimeSeriesChartView: UIStackView {
         mode: DailyTimeSeriesChartMode,
         height: CGFloat,
         accessibilityTitle: String,
-        accessibilitySummary: String? = nil,
-        reveal: ChartReveal? = nil
+        accessibilitySummary: String? = nil
     ) {
         plotHeight.constant = height
         accessibilityLabel = accessibilityTitle
         accessibilityValue = accessibilitySummary
-        plot.configure(points: points, mode: mode, reveal: reveal)
+        plot.configure(points: points, mode: mode)
         guard mode != self.mode else { return }
         self.mode = mode
         let gross = ChartLegendItemView(color: Theme.grossTime, title: AppStrings.grossTime)
@@ -84,7 +77,6 @@ private final class DailyTimeSeriesPlotView: UIView {
 
     private var points: [DailyAnalyticsPoint] = []
     private var mode = DailyTimeSeriesChartMode.grossBars
-    private var reveal: ChartReveal?
     private let axis = ChartAxisView()
     private let marksView = UIView()
     private let line = ChartStrokeView()
@@ -105,8 +97,7 @@ private final class DailyTimeSeriesPlotView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(points: [DailyAnalyticsPoint], mode: DailyTimeSeriesChartMode, reveal: ChartReveal?) {
-        self.reveal = reveal
+    func configure(points: [DailyAnalyticsPoint], mode: DailyTimeSeriesChartMode) {
         guard points != self.points || mode != self.mode else { return }
         Motion.animate(self) {
             self.points = points
@@ -147,20 +138,7 @@ private final class DailyTimeSeriesPlotView: UIView {
         let geometry = geometry()
         guard points.isEmpty == false, geometry.area.width > 0 else { return }
         updateAccessibilityElements(geometry)
-        guard let reveal, reveal.isPending else { return place(geometry) }
-        guard window != nil else { return }
-        guard UIView.areAnimationsEnabled else {
-            // Lists size and insert cells with animations off.
-            Task { [weak self] in self?.setNeedsLayout() }
-            return
-        }
-        reveal.isPending = false
-        Motion.animate(marksView) { self.place(geometry) }
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        setNeedsLayout()
+        place(geometry)
     }
 
     private func place(_ geometry: Geometry) {

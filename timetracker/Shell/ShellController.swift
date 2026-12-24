@@ -10,9 +10,9 @@ final class ShellController: UIViewController {
     private let context: SceneContext
     private lazy var pages = ShellPages(context: context)
     private var shell: (kind: RootLayoutPolicy.Shell, controller: PageShell)?
-    /// Moves worked times and forecasts on; every page that shows them follows
-    /// the store.
-    private lazy var clock = PageClock { [store = context.store] in store.advanceRollups() }
+    /// Moves worked times on with a running timer and forecasts with every day;
+    /// the pages that show them follow the store.
+    private lazy var clock = PageClock { [store = context.store] in store.refreshRollupDomain() }
 
     init(context: SceneContext) {
         self.context = context

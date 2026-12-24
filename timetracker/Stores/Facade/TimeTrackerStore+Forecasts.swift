@@ -10,11 +10,6 @@ extension TimeTrackerStore {
         rollupDomainStore.rollup(for: taskID)
     }
 
-    /// Moves worked time and forecasts on to the present while a timer runs.
-    func advanceRollups() {
-        if activeSegments.isEmpty == false { refreshRollupDomain() }
-    }
-
     /// The forecast of a task, or of the one subtask it comes from. A daily
     /// task leaves it to today's.
     func forecastDisplayItem(for taskID: UUID) -> ForecastDisplayItem? {

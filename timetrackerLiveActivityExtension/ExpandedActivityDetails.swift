@@ -8,7 +8,6 @@ struct ExpandedActivityDetails: View {
     var body: some View {
         LiveActivityTimerRow(
             state: context.state,
-            isStale: context.isStale,
             style: .expanded
         )
         .frame(maxWidth: .infinity, alignment: .leading)

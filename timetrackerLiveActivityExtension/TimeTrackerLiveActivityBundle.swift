@@ -76,13 +76,8 @@ struct CompactTimerSurface: View {
                 .frame(maxWidth: maxWidth)
                 .accessibilityHidden(true)
         }
-        .accessibilityLabel(
-            String(localized: context.isStale ? "live.timer.stale" : "live.timer.elapsed")
-        )
+        .accessibilityLabel(String(localized: "live.timer.elapsed"))
         .accessibilityValue(timer)
-        .accessibilityHint(
-            context.isStale ? String(localized: "live.timer.staleHint") : ""
-        )
         .accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier(accessibilityIdentifier)
     }

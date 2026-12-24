@@ -9,7 +9,6 @@ struct LockScreenTimerView: View {
     var body: some View {
         LiveActivityTimerRow(
             state: context.state,
-            isStale: context.isStale,
             style: .lockScreen
         )
         .padding(14)
@@ -19,7 +18,6 @@ struct LockScreenTimerView: View {
 struct LiveActivityTimerRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let state: TimeTrackingActivityAttributes.ContentState
-    let isStale: Bool
     let style: TimerText.Style
 
     var body: some View {
@@ -71,7 +69,6 @@ struct LiveActivityTimerRow: View {
     private var timer: some View {
         TimerText(
             startedAt: state.startedAt,
-            isStale: isStale,
             style: style
         )
     }

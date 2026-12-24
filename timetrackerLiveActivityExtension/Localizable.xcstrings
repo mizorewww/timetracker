@@ -46,52 +46,6 @@
           }
         }
       }
-    },
-    "live.timer.stale": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update delayed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新延迟"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新延遲"
-          }
-        }
-      }
-    },
-    "live.timer.staleHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer details may be delayed; elapsed time continues from the original start."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "计时详情可能延迟；已用时间仍从原始开始时间继续计算。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "計時詳情可能延遲；已用時間仍從原始開始時間繼續計算。"
-          }
-        }
-      }
     }
   },
   "version": "1.0"

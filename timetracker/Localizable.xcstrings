@@ -5918,19 +5918,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checklist completion"
+            "value": "Completion"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清单完成状态"
+            "value": "完成状态"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "清單完成狀態"
+            "value": "完成狀態"
           }
         }
       }

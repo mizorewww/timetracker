@@ -8120,6 +8120,29 @@
         }
       }
     },
+    "home.heatmap.footer.noChecklist": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No checklist items completed in this period yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此时间段内还没有完成清单项。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此時間區段內還沒有完成清單項。"
+          }
+        }
+      }
+    },
     "home.heatmap.footer.quantityFormat": {
       "extractionState": "manual",
       "localizations": {

@@ -95,7 +95,9 @@ final class ActivityHeatmapCardView: UIStackView {
         )
         palette.configure(colorHex: snapshot.colorHex)
         emptyLabel.hide(when: snapshot.hasActivity)
-        emptyLabel.text = AppStrings.localized("home.heatmap.footer.noActivity")
+        emptyLabel.text = AppStrings.localized(
+            snapshot.metric == .checklistCompletions ? "home.heatmap.footer.noChecklist" : "home.heatmap.footer.noActivity"
+        )
     }
 
     private func updateFooterAxis() {

@@ -58,8 +58,7 @@ final class InboxViewController: ListViewController {
                 id: "empty",
                 title: AppStrings.localized("inbox.empty"),
                 subtitle: AppStrings.localized("inbox.empty.description"),
-                symbol: "tray",
-                titleColor: .secondaryLabel
+                symbol: "tray"
             )]))
         }
         if completed.isEmpty == false {

@@ -387,8 +387,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     id: "insights.empty",
                     title: AppStrings.localized("analytics.insight.noData.title"),
                     subtitle: AppStrings.localized("analytics.insight.noData.body"),
-                    symbol: "lightbulb",
-                    titleColor: .secondaryLabel
+                    symbol: "lightbulb"
                 ),
             ]
         }

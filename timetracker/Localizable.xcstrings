@@ -6562,19 +6562,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No time has been logged today."
+            "value": "No time records today"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天还没有时间记录。"
+            "value": "今天还没有时间记录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天還沒有時間記錄。"
+            "value": "今天還沒有時間記錄"
           }
         }
       }

@@ -268,8 +268,7 @@ final class HomeListController: ListViewController {
                 id: "timeline.empty",
                 title: AppStrings.noTodaySegments,
                 subtitle: AppStrings.localized("empty.noTodaySegments.description"),
-                symbol: "clock",
-                titleColor: .secondaryLabel
+                symbol: "clock"
             )]
         } else {
             rows.insert(ListRow(id: "timeline.chart", configuration: { [context] _ in

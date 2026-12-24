@@ -6,7 +6,7 @@ nonisolated enum CommittedMutationLiveActivityProjection:
     Sendable
 {
     case inactive
-    case active(segmentID: String, LiveActivityTimer)
+    case active(LiveActivityTimer)
 
     /// Shows the timer that has run the longest. `activeSegments` are in ledger
     /// order.
@@ -19,7 +19,8 @@ nonisolated enum CommittedMutationLiveActivityProjection:
         guard let segment = activeSegments.first(where: { $0.startedAt <= now }) else { return .inactive }
         let task = indexes.taskByID[segment.taskID]
         let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
-        return .active(segmentID: segment.id.uuidString, LiveActivityTimer(
+        return .active(LiveActivityTimer(
+            segmentID: segment.id,
             taskTitle: SystemSurfaceLimits.title(task?.title ?? AppStrings.activeTimers),
             taskPath: SystemSurfaceLimits.path(indexes.taskParentPathByID[segment.taskID] ?? ""),
             iconName: visual.symbolName,

@@ -2,6 +2,7 @@ import Foundation
 
 /// What the Live Activity shows of the running timer.
 nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
+    var segmentID: UUID
     var taskTitle: String
     /// The tasks above it; empty for a root task.
     var taskPath: String
@@ -18,6 +19,6 @@ import ActivityKit
 nonisolated struct TimeTrackingActivityAttributes: ActivityAttributes, Sendable {
     typealias ContentState = LiveActivityTimer
 
-    var segmentID: String
+    var requestedAt: Date
 }
 #endif

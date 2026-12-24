@@ -40,11 +40,11 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         #expect(materialization.widgetSnapshot.activeTimers.map(\.title) == ["Running task"])
         #expect(materialization.watchSnapshot.activeTimers.map(\.taskID) == [task.id])
         let liveActivity = materialization.liveActivity
-        guard case let .active(segmentID, state) = liveActivity else {
+        guard case let .active(state) = liveActivity else {
             Issue.record("A committed running segment must project an active Live Activity")
             return
         }
-        #expect(segmentID == segment.id.uuidString)
+        #expect(state.segmentID == segment.id)
         #expect(state.taskTitle == "Running task")
         #expect(state.startedAt == segment.startedAt)
     }
@@ -79,7 +79,7 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
             let surfaces = try await materialize(after: seconds)
             #expect(surfaces.widgetSnapshot.activeTimers.map(\.endsAt) == [start + 1500])
             #expect(surfaces.watchSnapshot.activeTimers.map(\.endsAt) == [start + 1500])
-            guard case let .active(_, timer) = surfaces.liveActivity else {
+            guard case let .active(timer) = surfaces.liveActivity else {
                 Issue.record("A focus has a Live Activity")
                 return
             }
@@ -138,11 +138,11 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
 
         #expect(materialization.widgetSnapshot.activeTimers.map(\.id) == [readableSegment.id])
         let liveActivity = materialization.liveActivity
-        guard case let .active(segmentID, _) = liveActivity else {
+        guard case let .active(timer) = liveActivity else {
             Issue.record("The readable segment must remain the projected timer")
             return
         }
-        #expect(segmentID == readableSegment.id.uuidString)
+        #expect(timer.segmentID == readableSegment.id)
     }
 
     @Test

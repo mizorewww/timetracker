@@ -15,7 +15,8 @@ nonisolated enum LiveActivityStatus: Equatable, Sendable {
     case failed
 }
 
-/// Keeps at most one Live Activity, showing the primary running timer.
+/// Keeps one Live Activity as long as anything is timed, showing the primary
+/// running timer.
 /// Projections are applied one at a time; only the newest pending one runs.
 @MainActor
 @Observable
@@ -34,13 +35,10 @@ final class LiveActivityCoordinator {
     @ObservationIgnored private var lastProjection: CommittedMutationLiveActivityProjection?
     @ObservationIgnored private var applyTask: Task<Void, Never>?
     @ObservationIgnored private var authorizationTask: Task<Void, Never>?
-    /// The segment whose activity this process requested. If the user removed
-    /// it while the segment still runs, it is not re-requested until `retry()`
-    /// or a different timer; an activity the system ended is re-requested.
-    @ObservationIgnored private var requestedSegmentID: String?
-    /// From here on that activity may be gone because the system ended it.
-    /// Nil once the user removed it.
-    @ObservationIgnored private var systemEndDate: Date?
+    /// The timer last shown, and since when. If the user swiped it away, no new
+    /// activity is requested until `retry()` or another timer; one that the
+    /// system ended is requested again.
+    @ObservationIgnored private var shown: (segmentID: UUID, requestedAt: Date)?
     /// How long the system keeps an activity running.
     private static let maximumActivityDuration: TimeInterval = 8 * 60 * 60
     /// For the next reconcile only: set by `retry()` and while the feature is off.
@@ -108,68 +106,64 @@ final class LiveActivityCoordinator {
         let ignoresRemoval = ignoresRemoval
         self.ignoresRemoval = false
         let activities = Activity<TimeTrackingActivityAttributes>.activities
-        guard case let .active(segmentID, timer) = projection else {
+        guard case let .active(timer) = projection else {
             for activity in activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
-            requestedSegmentID = nil
+            shown = nil
             status = authorizationInfo.areActivitiesEnabled ? .ready : .denied
             return
         }
 
         let content = ActivityContent(state: timer, staleDate: nil)
-        let timerActivities = activities.filter { $0.attributes.segmentID == segmentID }
-        let current = timerActivities.first {
-            [.pending, .active, .stale].contains($0.activityState)
-        }
-        // Ending one below dismisses it too.
-        let wasDismissed = timerActivities.contains { $0.activityState == .dismissed }
-        for activity in activities where activity.id != current?.id {
-            await activity.end(nil, dismissalPolicy: .immediate)
-        }
-        if let current {
-            await current.update(content)
-            if requestedSegmentID != segmentID {
-                // Requested before this launch, at the earliest with the timer.
-                systemEndDate = timer.startedAt.addingTimeInterval(Self.maximumActivityDuration)
+        let running = activities.filter { [.pending, .active, .stale].contains($0.activityState) }
+        var current = running.first { $0.content.state.segmentID == timer.segmentID }
+        if current == nil {
+            // Before asking who removed it: turning the feature off removes it
+            // too, and that is still so when it is back on.
+            guard authorizationInfo.areActivitiesEnabled else {
+                status = .denied
+                self.ignoresRemoval = true
+                return
             }
-            requestedSegmentID = segmentID
-            status = .active
-            return
+            let dismissed = activities.first {
+                $0.activityState == .dismissed && $0.content.state.segmentID == timer.segmentID
+            }
+            let last = shown ?? dismissed.map { (timer.segmentID, $0.attributes.requestedAt) }
+            if ignoresRemoval == false, let last, last.segmentID == timer.segmentID,
+               last.requestedAt.addingTimeInterval(Self.maximumActivityDuration) > Date()
+            {
+                // For good, not only until the system would have ended it.
+                shown = (timer.segmentID, .distantFuture)
+                status = .removed
+                return
+            }
+            do {
+                // Another timer gets an activity of its own, so that it can be
+                // shown for the whole time the system allows.
+                current = try Activity.request(
+                    attributes: TimeTrackingActivityAttributes(requestedAt: Date()), content: content, pushType: nil
+                )
+            } catch {
+                Self.logger.error(
+                    "Failed to start Live Activity: \(String(describing: error), privacy: .public)"
+                )
+                // In the background an app can only change the one it has.
+                current = running.first
+            }
         }
-        // Before asking who removed it: turning the feature off removes it too,
-        // and that is still so when it is back on.
-        guard authorizationInfo.areActivitiesEnabled else {
-            status = .denied
-            self.ignoresRemoval = true
-            return
-        }
-        let wasRequested = requestedSegmentID == segmentID
-        let mayHaveExpired = wasRequested && systemEndDate.map { $0 <= Date() } == true
-        let wasRemoved = mayHaveExpired == false && (wasDismissed || (wasRequested && timerActivities.isEmpty))
-        guard wasRemoved == false || ignoresRemoval else {
-            requestedSegmentID = segmentID
-            systemEndDate = nil
-            status = .removed
-            return
-        }
-        do {
-            _ = try Activity.request(
-                attributes: TimeTrackingActivityAttributes(segmentID: segmentID),
-                content: content,
-                pushType: nil
-            )
-            requestedSegmentID = segmentID
-            systemEndDate = Date().addingTimeInterval(Self.maximumActivityDuration)
-            status = .active
-        } catch {
+        guard let current else {
             status = .failed
             // Nothing was requested in place of the one that is gone.
             self.ignoresRemoval = true
-            Self.logger.error(
-                "Failed to start Live Activity: \(String(describing: error), privacy: .public)"
-            )
+            return
         }
+        await current.update(content)
+        for activity in activities where activity.id != current.id {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        shown = (timer.segmentID, current.attributes.requestedAt)
+        status = .active
     }
 }
 

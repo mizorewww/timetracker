@@ -225,6 +225,13 @@ final class InboxViewController: ListViewController {
             symbol: item.isCompleted ? "circle" : "checkmark.circle"
         ) { [weak self] in self?.toggle(item) }]
         if item.isCompleted == false {
+            actions.append(RowAction(
+                title: AppStrings.localized("inbox.route.categoryTask"),
+                symbol: "square.grid.2x2"
+            ) { [weak self] in self?.chooseCategory(for: item) })
+        }
+        // These need a task to choose.
+        if item.isCompleted == false, store.visibleTaskIDs.isEmpty == false {
             actions += [
                 RowAction(
                     title: AppStrings.localized("inbox.route.childTask"),
@@ -232,10 +239,6 @@ final class InboxViewController: ListViewController {
                 ) { [weak self] in
                     self?.chooseTask(for: item, context: .inboxChildTaskParent) { .childTask(parentTaskID: $0) }
                 },
-                RowAction(
-                    title: AppStrings.localized("inbox.route.categoryTask"),
-                    symbol: "square.grid.2x2"
-                ) { [weak self] in self?.chooseCategory(for: item) },
                 RowAction(
                     title: AppStrings.localized("inbox.route.checklistItem"),
                     symbol: "checklist"
@@ -302,11 +305,11 @@ final class InboxViewController: ListViewController {
     private func chooseCategory(for item: InboxItem) {
         guard let baseline = routeBaseline(for: item) else { return }
         context.presentationRouter.present(.taskCategoryPicker { [weak self] in
-            self?.route(baseline, to: .category(categoryID: $0)) ?? false
+            self?.route(baseline, to: $0.map { .category(categoryID: $0) }) ?? false
         })
     }
 
-    private func route(_ baseline: InboxManualRouteBaseline, to destination: InboxManualRouteDestination) -> Bool {
+    private func route(_ baseline: InboxManualRouteBaseline, to destination: InboxManualRouteDestination?) -> Bool {
         file(baseline.itemID) { try store.routeInboxItem(baseline: baseline, destination: destination) }
     }
 }

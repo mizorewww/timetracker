@@ -3,7 +3,7 @@ import Foundation
 extension TimeTrackerStore {
     func routeInboxItem(
         baseline: InboxManualRouteBaseline,
-        destination: InboxManualRouteDestination
+        destination: InboxManualRouteDestination?
     ) throws -> InboxManualRouteOutcome {
         let outcome = try performStoreScopedInboxMutation(
             refreshScopes: [.inbox, .tasks, .checklist],

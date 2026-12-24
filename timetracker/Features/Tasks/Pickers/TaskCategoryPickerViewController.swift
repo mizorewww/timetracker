@@ -3,12 +3,12 @@ import UIKit
 /// Chooses the category for a task made from an inbox item.
 final class TaskCategoryPickerViewController: SearchableListViewController {
     private let store: TimeTrackerStore
-    private let onSelect: (UUID) -> Void
+    private let onSelect: (UUID?) -> Void
 
     init(
         store: TimeTrackerStore,
         onCancel: @escaping () -> Void,
-        onSelect: @escaping (UUID) -> Void
+        onSelect: @escaping (UUID?) -> Void
     ) {
         self.store = store
         self.onSelect = onSelect
@@ -23,23 +23,21 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        let categories = store.taskCategories.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
-        guard categories.isEmpty == false else {
-            showEmptyState(emptyState())
-            return []
+        let rows = ([nil] + store.taskCategories).map(row).filter {
+            query.isEmpty || $0.title.localizedStandardContains(query)
         }
-        showEmptyState(nil)
-        return [ListSection(id: "categories", rows: categories.map(row))]
+        showEmptyState(rows.isEmpty ? emptyState() : nil)
+        return rows.isEmpty ? [] : [ListSection(id: "categories", rows: rows.map(\.row))]
     }
 
-    private func row(for category: TaskCategory) -> ListRow {
-        let id = category.id
-        let title = category.title
-        let symbol = category.iconName ?? "square.grid.2x2"
-        let color = UIColor.task(hex: category.colorHex) ?? .secondaryLabel
+    private func row(for category: TaskCategory?) -> (title: String, row: ListRow) {
+        let id = category?.id
+        let title = category?.title ?? AppStrings.localized("taskCategory.uncategorized")
+        let symbol = category?.iconName ?? (category == nil ? "tray" : "square.grid.2x2")
+        let color = UIColor.task(hex: category?.colorHex) ?? .secondaryLabel
         var row = ListRow(
-            id: id.uuidString,
-            content: [title, symbol, category.colorHex] as [String?],
+            id: id?.uuidString ?? "none",
+            content: [title, symbol, category?.colorHex] as [String?],
             configuration: { state in
                 var content = UIListContentConfiguration.cell()
                 content.text = title
@@ -52,23 +50,17 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
             }
         )
         row.accessibilityHint = AppStrings.localized("inbox.route.categoryTask.selectionHint")
-        return row
+        return (title, row)
     }
 
     private func emptyState() -> UIContentUnavailableConfiguration {
         var configuration = UIContentUnavailableConfiguration.empty()
-        if query.isEmpty {
-            configuration.image = UIImage(systemName: "square.grid.2x2")
-            configuration.text = AppStrings.localized("inbox.route.categoryTask.empty")
-            configuration.secondaryText = AppStrings.localized("inbox.route.categoryTask.emptyDescription")
-        } else {
-            configuration.image = UIImage(systemName: "magnifyingglass")
-            configuration.text = AppStrings.localized("taskCategory.search.empty")
-            configuration.secondaryText = AppStrings.localized("taskCategory.search.emptyDescription")
-            configuration.button = .borderedProminent()
-            configuration.button.title = AppStrings.localized("tasks.search.clear")
-            configuration.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.clearSearch() }
-        }
+        configuration.image = UIImage(systemName: "magnifyingglass")
+        configuration.text = AppStrings.localized("taskCategory.search.empty")
+        configuration.secondaryText = AppStrings.localized("taskCategory.search.emptyDescription")
+        configuration.button = .borderedProminent()
+        configuration.button.title = AppStrings.localized("tasks.search.clear")
+        configuration.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.clearSearch() }
         return configuration
     }
 }

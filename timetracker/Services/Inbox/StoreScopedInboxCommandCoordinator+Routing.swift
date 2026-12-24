@@ -29,9 +29,10 @@ struct InboxManualRouteOutcome: Equatable {
 }
 
 extension StoreScopedInboxCommandCoordinator {
+    /// Without a destination the item becomes a task outside all categories.
     func route(
         baseline: InboxManualRouteBaseline,
-        destination: InboxManualRouteDestination
+        destination: InboxManualRouteDestination?
     ) throws -> InboxManualRouteOutcome {
         try session.withFreshMutationContext { context in
             guard let item = try visibleItem(id: baseline.itemID, context: context),
@@ -45,38 +46,37 @@ extension StoreScopedInboxCommandCoordinator {
     /// Creates the destination and removes the inbox item in one save.
     func move(
         _ item: InboxItem,
-        to destination: InboxManualRouteDestination,
+        to destination: InboxManualRouteDestination?,
         suggestion: InboxSuggestion?,
         context: ModelContext
     ) throws -> InboxManualRouteOutcome {
         let now = Date()
-        let outcome: InboxManualRouteOutcome
-        switch destination {
-        case let .childTask(parentTaskID):
-            try requireTrackableTask(parentTaskID, context: context)
-            let task = try SwiftDataTaskRepository(context: context).createTask(
-                title: item.title,
-                parentID: parentTaskID,
-                colorHex: suggestion?.colorHex,
-                iconName: suggestion?.iconName ?? TaskVisualPresentation.newTaskSymbolName,
-                notes: item.notes
-            )
-            outcome = InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
-
-        case let .category(categoryID):
-            let repository = SwiftDataTaskRepository(context: context)
-            guard try repository.category(id: categoryID) != nil else {
-                throw StoreScopedInboxMutationError.categoryUnavailable
-            }
+        let repository = SwiftDataTaskRepository(context: context)
+        func createTask(parentID: UUID? = nil, categoryID: UUID? = nil) throws -> InboxManualRouteOutcome {
             let task = try repository.createTask(
                 title: item.title,
-                parentID: nil,
+                parentID: parentID,
                 categoryID: categoryID,
                 colorHex: suggestion?.colorHex,
                 iconName: suggestion?.iconName ?? TaskVisualPresentation.newTaskSymbolName,
                 notes: item.notes
             )
-            outcome = InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
+            return InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
+        }
+        let outcome: InboxManualRouteOutcome
+        switch destination {
+        case let .childTask(parentTaskID):
+            try requireTrackableTask(parentTaskID, context: context)
+            outcome = try createTask(parentID: parentTaskID)
+
+        case let .category(categoryID):
+            guard try repository.category(id: categoryID) != nil else {
+                throw StoreScopedInboxMutationError.categoryUnavailable
+            }
+            outcome = try createTask(categoryID: categoryID)
+
+        case nil:
+            outcome = try createTask()
 
         case let .checklist(taskID):
             try requireTrackableTask(taskID, context: context)

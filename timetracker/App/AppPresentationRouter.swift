@@ -15,7 +15,7 @@ struct AppPresentation: Identifiable {
         case startTaskPicker
         case singleTaskPicker(SingleTaskPickerPresentation)
         /// Closes once the closure accepts the category.
-        case taskCategoryPicker(select: (UUID) -> Bool)
+        case taskCategoryPicker(select: (UUID?) -> Bool)
         case quickStartEditor(selectedIDs: [UUID])
         /// Opens at a category, or at the list of them.
         case settings(SettingsCategory?)

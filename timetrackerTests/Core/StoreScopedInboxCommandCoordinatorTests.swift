@@ -53,6 +53,23 @@ struct StoreScopedInboxCommandCoordinatorTests {
     }
 
     @Test
+    func anItemBecomesATaskOutsideAllCategories() throws {
+        let context = try makeTestContext()
+        let inbox = coordinator(context.container)
+        _ = try inbox.add(title: "First task")
+        let item = try #require(try openItems(context.container).first)
+
+        let outcome = try inbox.route(baseline: InboxManualRouteBaseline(item: item), destination: nil)
+
+        let repository = SwiftDataTaskRepository(context: ModelContext(context.container), deviceID: "test")
+        let task = try #require(try repository.allNodes().first { $0.id == outcome.taskID })
+        #expect(task.title == "First task")
+        #expect(task.parentID == nil)
+        #expect(try repository.categoryID(forRootTaskID: task.id) == nil)
+        #expect(try openItems(context.container).isEmpty)
+    }
+
+    @Test
     func routingAnItemDeletedElsewhereFails() throws {
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")

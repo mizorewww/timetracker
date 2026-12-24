@@ -77,7 +77,8 @@ final class SegmentEditorViewController: LedgerEditorViewController {
             if draft.wasActive {
                 rows.append(.button(
                     id: "keepRunning",
-                    title: AppStrings.localized(isFocus ? "segment.keepFocusing" : "segment.keepRunning")
+                    title: AppStrings.localized(isFocus ? "segment.keepFocusing" : "segment.keepRunning"),
+                    symbol: "play.circle"
                 ) { [weak self] in
                     self?.draft.isActive = true
                     self?.reload()

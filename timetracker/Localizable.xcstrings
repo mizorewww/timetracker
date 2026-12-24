@@ -15302,19 +15302,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Wall and Gross Time"
+            "value": "Show Wall and Gross Time in Today"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同时显示实际时间和累计时间"
+            "value": "在“今日”中同时显示实际时间和累计时间"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "同時顯示實際時間和累計時間"
+            "value": "在「今日」中同時顯示實際時間和累計時間"
           }
         }
       }

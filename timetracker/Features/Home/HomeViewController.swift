@@ -10,35 +10,20 @@ final class HomeViewController: UIViewController {
     private let main: HomeListController
     private let side: HomeListController
     private let columns = UIStackView()
-    private let shell: RootLayoutPolicy.Shell
+    private let settingsItem: UIBarButtonItem
 
-    init(context: SceneContext, shell: RootLayoutPolicy.Shell) {
+    init(context: SceneContext) {
         main = HomeListController(context: context)
         side = HomeListController(context: context)
         side.sections = .side
-        self.shell = shell
+        settingsItem = UIBarButtonItem(
+            title: AppStrings.settings,
+            image: UIImage(systemName: "gearshape"),
+            primaryAction: UIAction { _ in context.presentationRouter.present(.settings(nil)) }
+        )
+        settingsItem.accessibilityIdentifier = "settings.open"
         super.init(nibName: nil, bundle: nil)
         title = AppStrings.today
-        switch shell {
-        case .compact:
-            let settings = UIBarButtonItem(
-                title: AppStrings.settings,
-                image: UIImage(systemName: "gearshape"),
-                primaryAction: UIAction { _ in context.presentationRouter.present(.settings(nil)) }
-            )
-            settings.accessibilityIdentifier = "settings.open"
-            navigationItem.rightBarButtonItem = settings
-        case .regular:
-            // Two lists share the bar, and the fade of one would cut it in two.
-            let bar = UINavigationBarAppearance()
-            bar.configureWithOpaqueBackground()
-            bar.backgroundColor = Theme.background
-            navigationItem.standardAppearance = bar
-            let restingBar = bar.copy()
-            restingBar.shadowColor = .clear
-            navigationItem.scrollEdgeAppearance = restingBar
-            for list in [main, side] { list.collectionView.topEdgeEffect.isHidden = true }
-        }
     }
 
     @available(*, unavailable)
@@ -57,6 +42,12 @@ final class HomeViewController: UIViewController {
         setContentScrollView(main.collectionView)
     }
 
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        // The sidebar has a row for it.
+        navigationItem.rightBarButtonItem = splitViewController == nil ? settingsItem : nil
+    }
+
     private func add(_ list: HomeListController) {
         addChild(list)
         columns.addArrangedSubview(list.view)
@@ -67,7 +58,7 @@ final class HomeViewController: UIViewController {
         super.viewWillLayoutSubviews()
         // The page also reaches below the sidebar.
         let width = view.safeAreaLayoutGuide.layoutFrame.width
-        let hasRoom = shell == .regular && width >= 850
+        let hasRoom = width >= 850
             && traitCollection.preferredContentSizeCategory.isAccessibilityCategory == false
         // Both columns stay together in the middle of a wide window.
         let margin = hasRoom ? max(0, (width - Self.maximumWidth) / 2) : 0
@@ -76,6 +67,7 @@ final class HomeViewController: UIViewController {
         )
         guard hasRoom != (side.parent != nil) else { return }
         main.sections = hasRoom ? .main : .all
+        updateBar(isShared: hasRoom)
         if hasRoom {
             add(side)
             side.view.snp.makeConstraints {
@@ -87,5 +79,22 @@ final class HomeViewController: UIViewController {
             side.view.removeFromSuperview()
             side.removeFromParent()
         }
+    }
+
+    /// Two lists share the bar, and the fade of one would cut it in two.
+    private func updateBar(isShared: Bool) {
+        for list in [main, side] { list.collectionView.topEdgeEffect.isHidden = isShared }
+        guard isShared else {
+            navigationItem.standardAppearance = nil
+            navigationItem.scrollEdgeAppearance = nil
+            return
+        }
+        let bar = UINavigationBarAppearance()
+        bar.configureWithOpaqueBackground()
+        bar.backgroundColor = Theme.background
+        navigationItem.standardAppearance = bar
+        let restingBar = bar.copy()
+        restingBar.shadowColor = .clear
+        navigationItem.scrollEdgeAppearance = restingBar
     }
 }

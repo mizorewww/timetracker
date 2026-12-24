@@ -93,11 +93,14 @@ final class InboxViewController: ListViewController {
         return row
     }
 
-    /// Says where an item went; nil when it could not be filed.
-    private func show(_ outcome: InboxManualRouteOutcome?, at index: Int?) {
-        guard let outcome else { return }
-        filed = (outcome, index ?? 0)
+    /// Files an item and says in its place where it went.
+    @discardableResult
+    private func file(_ itemID: UUID, by command: () throws -> InboxManualRouteOutcome) -> Bool {
+        let index = store.openInboxItems.firstIndex { $0.id == itemID } ?? 0
+        guard let outcome = context.feedbackRouter.perform(command) else { return false }
+        filed = (outcome, index)
         reload()
+        return true
     }
 
     private var captureRow: ListRow {
@@ -131,8 +134,7 @@ final class InboxViewController: ListViewController {
             view.endEditing(true)
             guard store.openInboxItems.first(where: { $0.id == item.id })?.suggestionRevisionID == revisionID
             else { return }
-            let index = store.openInboxItems.firstIndex { $0.id == item.id }
-            show(context.feedbackRouter.perform { try self.store.applyInboxSuggestion(baseline: baseline) }, at: index)
+            file(item.id) { try self.store.applyInboxSuggestion(baseline: baseline) }
         }
         let dismiss = { [weak self] in
             guard let self else { return }
@@ -291,32 +293,19 @@ final class InboxViewController: ListViewController {
         guard let baseline = routeBaseline(for: item) else { return }
         context.presentationRouter.presentSingleTaskPicker(
             selectedTaskID: nil, context: pickerContext
-        ) { [weak self, context] in
-            let index = context.store.openInboxItems.firstIndex { $0.id == baseline.itemID }
-            let outcome = Self.route(baseline, to: destination($0), in: context)
-            self?.show(outcome, at: index)
-            return outcome != nil
+        ) { [weak self] in
+            self?.route(baseline, to: destination($0)) ?? false
         }
     }
 
     private func chooseCategory(for item: InboxItem) {
         guard let baseline = routeBaseline(for: item) else { return }
-        context.presentationRouter.present(.taskCategoryPicker { [weak self, context] in
-            let index = context.store.openInboxItems.firstIndex { $0.id == baseline.itemID }
-            let outcome = Self.route(baseline, to: .category(categoryID: $0), in: context)
-            self?.show(outcome, at: index)
-            return outcome != nil
+        context.presentationRouter.present(.taskCategoryPicker { [weak self] in
+            self?.route(baseline, to: .category(categoryID: $0)) ?? false
         })
     }
 
-    /// Without the page, which a new window size replaces below the picker.
-    private static func route(
-        _ baseline: InboxManualRouteBaseline,
-        to destination: InboxManualRouteDestination,
-        in context: SceneContext
-    ) -> InboxManualRouteOutcome? {
-        context.feedbackRouter.perform {
-            try context.store.routeInboxItem(baseline: baseline, destination: destination)
-        }
+    private func route(_ baseline: InboxManualRouteBaseline, to destination: InboxManualRouteDestination) -> Bool {
+        file(baseline.itemID) { try store.routeInboxItem(baseline: baseline, destination: destination) }
     }
 }

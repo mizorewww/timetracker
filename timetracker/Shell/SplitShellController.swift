@@ -1,14 +1,11 @@
 import UIKit
 
 /// Sidebar plus the selected destination, for widths that hold both columns.
-final class SplitShellController: UISplitViewController {
-    private let context: SceneContext
-    private var shown: TimeTrackerStore.DesktopDestination?
-    /// Kept, so that a page is as it was left.
-    private var pages: [TimeTrackerStore.DesktopDestination: UIViewController] = [:]
+final class SplitShellController: UISplitViewController, PageShell {
+    private let pages: ShellPages
 
-    init(context: SceneContext) {
-        self.context = context
+    init(pages: ShellPages) {
+        self.pages = pages
         super.init(style: .doubleColumn)
         preferredDisplayMode = .oneBesideSecondary
         preferredSplitBehavior = .tile
@@ -17,8 +14,10 @@ final class SplitShellController: UISplitViewController {
         // Room for the name of a nested task.
         preferredPrimaryColumnWidth = 340
         maximumPrimaryColumnWidth = 400
-        setViewController(PageFactory.sidebar(context: context), for: .primary)
-        view.accessibilityIdentifier = "ipad.splitNavigation"
+        // Else it would merge both columns into one before `ShellController`
+        // replaces it by the tabs.
+        traitOverrides.horizontalSizeClass = .regular
+        setViewController(pages.sidebar, for: .primary)
     }
 
     @available(*, unavailable)
@@ -26,13 +25,10 @@ final class SplitShellController: UISplitViewController {
         fatalError("init(coder:) is not supported")
     }
 
-    override func updateProperties() {
-        super.updateProperties()
-        let destination = context.store.desktopDestination
-        guard destination != shown else { return }
-        shown = destination
-        let page = pages[destination] ?? PageFactory.page(for: destination, context: context, shell: .regular)
-        pages[destination] = page
+    func show(_ destination: TimeTrackerStore.DesktopDestination) {
+        let page = pages[destination]
+        guard page != viewController(for: .secondary) else { return }
+        page.navigationBar.prefersLargeTitles = false
         setViewController(page, for: .secondary)
     }
 }

@@ -6,7 +6,6 @@ final class TaskDetailViewController: ListViewController {
     let context: SceneContext
     let taskID: UUID
     private let returnDestination: TimeTrackerStore.DesktopDestination
-    private let shell: RootLayoutPolicy.Shell
     let session: TaskEditorSession
     private let autosave: TaskDetailAutosaveController
     private let registrationID = UUID()
@@ -24,16 +23,10 @@ final class TaskDetailViewController: ListViewController {
         context.store
     }
 
-    init(
-        context: SceneContext,
-        task: TaskNode,
-        returnDestination: TimeTrackerStore.DesktopDestination,
-        shell: RootLayoutPolicy.Shell
-    ) {
+    init(context: SceneContext, task: TaskNode, returnDestination: TimeTrackerStore.DesktopDestination) {
         self.context = context
         taskID = task.id
         self.returnDestination = returnDestination
-        self.shell = shell
         session = TaskEditorSession(store: context.store, initialDraft: context.store.editorDraft(for: task))
         autosave = TaskDetailAutosaveController(session: session, taskID: taskID)
         super.init()
@@ -148,7 +141,7 @@ final class TaskDetailViewController: ListViewController {
             path: draft.parentID.flatMap(store.task(for:)).map(store.path(for:)) ?? AppStrings.localized("task.root"),
             note: note,
             runningSince: segment?.startedAt,
-            timer: showsTimer ? (kind, shell == .compact ? .iconOnly : .labeled) : nil,
+            timer: showsTimer ? (kind, traitCollection.horizontalSizeClass == .compact ? .iconOnly : .labeled) : nil,
             onTitleChange: { [session] in session.draft.title = $0 },
             onTitleEnd: { [weak self] in self?.commitField() },
             onSymbol: { [weak self] in self?.form.openSymbolPicker() },

@@ -117,7 +117,7 @@ final class TimeTrackerStore {
     @ObservationIgnored var taskIDsWithActiveTimerInSubtreeCache:
         (taskRevision: UInt64, analyticsRevision: UInt, taskIDs: Set<UUID>)?
     var selectedTaskID: UUID?
-    /// The task chosen on the Focus page, which a new window size replaces. An
+    /// The task chosen on the Focus page, which the menu command uses too. An
     /// earlier day of a daily task was meant as such; any other day moves on.
     var chosenFocusTask: (taskID: UUID, isEarlierDay: Bool)?
     var chosenFocusPlanID: UUID?

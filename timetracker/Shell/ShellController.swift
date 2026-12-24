@@ -1,9 +1,15 @@
 import UIKit
 
-/// Shows the tab shell or the split shell for the current width.
+/// What surrounds the pages: tabs, or a sidebar beside them.
+protocol PageShell: UIViewController {
+    func show(_ destination: TimeTrackerStore.DesktopDestination)
+}
+
+/// Shows the pages in tabs or beside the sidebar, as the current width allows.
 final class ShellController: UIViewController {
     private let context: SceneContext
-    private var shell: RootLayoutPolicy.Shell?
+    private lazy var pages = ShellPages(context: context)
+    private var shell: (kind: RootLayoutPolicy.Shell, controller: PageShell)?
     /// Moves worked times and forecasts on; every page that shows them follows
     /// the store.
     private lazy var clock = PageClock { [store = context.store] in store.advanceRollups() }
@@ -26,16 +32,24 @@ final class ShellController: UIViewController {
     override func updateProperties() {
         super.updateProperties()
         clock.refresh(isLive: context.store.activeSegments.isEmpty == false)
+        // Read also before there is a shell: only what was read is followed.
+        let destination = context.store.desktopDestination
+        shell?.controller.show(destination)
     }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         guard view.bounds.width > 0 else { return }
-        let next: RootLayoutPolicy.Shell = traitCollection.horizontalSizeClass == .compact
+        let kind: RootLayoutPolicy.Shell = traitCollection.horizontalSizeClass == .compact
             ? .compact
             : RootLayoutPolicy.shell(forWidth: view.bounds.width)
-        guard next != shell else { return }
-        shell = next
-        setContent(next == .compact ? TabShellController(context: context) : SplitShellController(context: context))
+        guard kind != shell?.kind else { return }
+        let next: PageShell = kind == .compact
+            ? TabShellController(store: context.store, pages: pages)
+            : SplitShellController(pages: pages)
+        shell = (kind, next)
+        // Before it is in the window: the tabs would open the first page.
+        next.show(context.store.desktopDestination)
+        setContent(next)
     }
 }

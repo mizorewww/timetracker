@@ -4,26 +4,17 @@ import UIKit
 /// was opened from.
 final class PageNavigationController: UINavigationController, UINavigationControllerDelegate {
     private let destination: TimeTrackerStore.DesktopDestination
-    private let makeDetail: (TaskNode) -> UIViewController
-    private let store: TimeTrackerStore
+    private let context: SceneContext
+    private var store: TimeTrackerStore { context.store }
     private var detail: (taskID: UUID, page: UIViewController)?
-    private var returnsToStart: Int
+    private var returnsToStart = 0
     private var isOnScreen = false
 
-    init(
-        root: UIViewController,
-        destination: TimeTrackerStore.DesktopDestination,
-        store: TimeTrackerStore,
-        prefersLargeTitles: Bool,
-        makeDetail: @escaping (TaskNode) -> UIViewController
-    ) {
+    init(root: UIViewController, destination: TimeTrackerStore.DesktopDestination, context: SceneContext) {
         self.destination = destination
-        self.store = store
-        self.makeDetail = makeDetail
-        returnsToStart = store.returnsToStart[destination, default: 0]
+        self.context = context
         super.init(nibName: nil, bundle: nil)
         viewControllers = [root]
-        navigationBar.prefersLargeTitles = prefersLargeTitles
         delegate = self
     }
 
@@ -53,7 +44,9 @@ final class PageNavigationController: UINavigationController, UINavigationContro
         if let index = pages.firstIndex(where: { $0 === detail?.page }) { pages.removeSubrange(index...) }
         if goesToStart { pages = [pages[0]] }
         let previous = detail
-        detail = taskID.flatMap(store.task(for:)).map { ($0.id, makeDetail($0)) }
+        detail = taskID.flatMap(store.task(for:)).map {
+            ($0.id, TaskDetailViewController(context: context, task: $0, returnDestination: destination))
+        }
         if let detail { pages.append(detail.page) }
         guard pages != viewControllers else { return }
         // Moving between two details swaps them in place.

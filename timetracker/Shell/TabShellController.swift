@@ -1,11 +1,11 @@
 import UIKit
 
-/// One tab per destination; the selected tab follows `desktopDestination`.
-final class TabShellController: UITabBarController, UITabBarControllerDelegate {
-    private let context: SceneContext
+/// One tab per destination.
+final class TabShellController: UITabBarController, UITabBarControllerDelegate, PageShell {
+    private let store: TimeTrackerStore
 
-    init(context: SceneContext) {
-        self.context = context
+    init(store: TimeTrackerStore, pages: ShellPages) {
+        self.store = store
         super.init(nibName: nil, bundle: nil)
         tabBarMinimizeBehavior = .onScrollDown
         tabs = TimeTrackerStore.DesktopDestination.allCases.map { destination in
@@ -14,12 +14,13 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate {
                 image: destination.visual.image,
                 identifier: destination.rawValue
             ) { _ in
-                PageFactory.page(for: destination, context: context, shell: .compact)
+                let page = pages[destination]
+                page.navigationBar.prefersLargeTitles = true
+                // Its item still leads to the bar of an earlier tab shell.
+                page.tabBarItem = UITabBarItem()
+                return page
             }
         }
-        // The tab bar reports its first tab as selected when it has a delegate
-        // before it knows the store's destination.
-        selectedTab = tab(forIdentifier: context.store.desktopDestination.rawValue)
         delegate = self
     }
 
@@ -28,14 +29,13 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate {
         fatalError("init(coder:) is not supported")
     }
 
-    override func updateProperties() {
-        super.updateProperties()
-        selectedTab = tab(forIdentifier: context.store.desktopDestination.rawValue)
+    func show(_ destination: TimeTrackerStore.DesktopDestination) {
+        selectedTab = tab(forIdentifier: destination.rawValue)
     }
 
     func tabBarController(_: UITabBarController, didSelectTab tab: UITab, previousTab _: UITab?) {
         guard let destination = TimeTrackerStore.DesktopDestination(rawValue: tab.identifier) else { return }
-        context.store.desktopDestination = destination
+        store.desktopDestination = destination
     }
 
     /// Choosing the selected tab again returns its page to the start by itself,

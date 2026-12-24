@@ -78,8 +78,7 @@ struct TaskDetailAutosaveTests {
             page = try TaskDetailViewController(
                 context: context,
                 task: #require(store.task(for: task.id)),
-                returnDestination: .tasks,
-                shell: .compact
+                returnDestination: .tasks
             )
             let navigation = UINavigationController(rootViewController: UIViewController())
             window = try showInWindow(navigation)

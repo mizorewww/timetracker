@@ -61,14 +61,14 @@ struct WatchCommandFailureRow: View {
 }
 
 private extension WatchCommandResultStatus {
+    /// A command that succeeded is not listed as failed.
     var failureMessageKey: LocalizedStringKey {
         switch self {
         case .missingTask: "watch.commandFailure.missingTask"
         case .missingSegment: "watch.commandFailure.missingSegment"
         case .invalid: "watch.commandFailure.invalid"
-        case .failed: "watch.commandFailure.failed"
+        case .failed, .success: "watch.commandFailure.failed"
         case .timeout: "watch.commandFailure.timeout"
-        case .success: "watch.commandFailure.resolved"
         }
     }
 
@@ -76,16 +76,14 @@ private extension WatchCommandResultStatus {
         switch self {
         case .timeout: "clock.badge.exclamationmark"
         case .missingTask, .missingSegment: "questionmark.circle.fill"
-        case .invalid, .failed: "exclamationmark.triangle.fill"
-        case .success: "checkmark.circle.fill"
+        case .invalid, .failed, .success: "exclamationmark.triangle.fill"
         }
     }
 
     var failureTint: Color {
         switch self {
         case .timeout, .missingTask, .missingSegment: .orange
-        case .invalid, .failed: .red
-        case .success: .green
+        case .invalid, .failed, .success: .red
         }
     }
 }

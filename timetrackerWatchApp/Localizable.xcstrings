@@ -300,29 +300,6 @@
         }
       }
     },
-    "watch.commandFailure.resolved": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This action has already completed."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此操作已经完成。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此操作已經完成。"
-          }
-        }
-      }
-    },
     "watch.commandFailure.timeout": {
       "extractionState": "manual",
       "localizations": {

@@ -2117,29 +2117,6 @@
         }
       }
     },
-    "aiTaskPlan.uncategorized": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Category"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未分类"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未分類"
-          }
-        }
-      }
-    },
     "analytics.categories.subtitle": {
       "extractionState": "manual",
       "localizations": {
@@ -2215,7 +2192,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Summed timers, elapsed time, comparisons, and definitions."
+            "value": "Gross and wall time, comparisons, and definitions."
           }
         },
         "zh-Hans": {
@@ -4561,7 +4538,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d%% overlap · compare summed and elapsed time"
+            "value": "%d%% overlap · compare gross and wall time"
           }
         },
         "zh-Hans": {
@@ -5021,7 +4998,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avg Segment"
+            "value": "Average Record"
           }
         },
         "zh-Hans": {
@@ -6447,19 +6424,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This permanently deletes tasks, time records, focus sessions, countdowns, inbox items, categories, synced preferences, the local LLM API key, and this device’s automatic-suggestion consent. If iCloud sync is enabled, the deletion may sync to iCloud. This cannot be undone."
+            "value": "This permanently deletes tasks, time records, focus sessions, countdowns, inbox items, categories, synced preferences, the local AI API key, and this device’s automatic-suggestion consent. If iCloud sync is enabled, the deletion may sync to iCloud. This cannot be undone."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这会永久删除任务、时间记录、专注记录、倒计时、收件箱内容、分类、已同步设置、本机保存的 LLM API 密钥，以及此设备上的自动建议授权。如果已开启 iCloud 同步，删除可能会同步到 iCloud。此操作不可撤销。"
+            "value": "这会永久删除任务、时间记录、专注记录、倒计时、收件箱内容、分类、已同步设置、本机保存的 AI API 密钥，以及此设备上的自动建议授权。如果已开启 iCloud 同步，删除可能会同步到 iCloud。此操作不可撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這會永久刪除任務、時間記錄、專注記錄、倒數日、收件匣內容、分類、已同步設定、本機儲存的 LLM API 金鑰，以及此裝置上的自動建議同意狀態。如果已開啟 iCloud 同步，刪除可能會同步到 iCloud。此操作無法復原。"
+            "value": "這會永久刪除任務、時間記錄、專注記錄、倒數日、收件匣內容、分類、已同步設定、本機儲存的 AI API 金鑰，以及此裝置上的自動建議同意狀態。如果已開啟 iCloud 同步，刪除可能會同步到 iCloud。此操作無法復原。"
           }
         }
       }
@@ -10518,19 +10495,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose an LLM model in Settings before asking for a suggestion."
+            "value": "Choose an AI model in Settings before asking for a suggestion."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先在设置里选择 LLM 模型，再获取推荐。"
+            "value": "请先在设置里选择 AI 模型，再获取推荐。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請先在設定裡選擇 LLM 模型，再取得推薦。"
+            "value": "請先在設定裡選擇 AI 模型，再取得推薦。"
           }
         }
       }
@@ -17832,7 +17809,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recent Sessions"
+            "value": "Recent Records"
           }
         },
         "zh-Hans": {
@@ -20168,29 +20145,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增分類"
-          }
-        }
-      }
-    },
-    "taskCategory.none": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Category"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无分类"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無分類"
           }
         }
       }

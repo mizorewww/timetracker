@@ -127,7 +127,7 @@ private extension AITaskWorkspaceOperation {
         case let .createTask(task), let .updateTask(_, task):
             // Subtasks follow their root task's category.
             guard task.parentID == nil else { return "" }
-            guard let categoryID = task.categoryID else { return AppStrings.localized("aiTaskPlan.uncategorized") }
+            guard let categoryID = task.categoryID else { return AppStrings.localized("taskCategory.uncategorized") }
             return format("aiTaskPlan.operation.taskCategoryFormat", names.category(categoryID))
         case let .archiveTask(_, _, descendantIDs):
             return format("aiTaskPlan.operation.archiveImpactFormat", Int64(descendantIDs.count))

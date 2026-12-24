@@ -137,7 +137,7 @@ final class TaskForm {
     }
 
     private var categoryRow: ListRow {
-        let none: (value: UUID?, title: String) = (nil, AppStrings.localized("taskCategory.none"))
+        let none: (value: UUID?, title: String) = (nil, AppStrings.localized("taskCategory.uncategorized"))
         return .picker(
             id: "category",
             title: AppStrings.localized("taskCategory.title"),

@@ -123,7 +123,8 @@ final class DetailRowView: UIView {
         glyph.contentMode = .center
         glyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .subheadline)
             .applying(UIImage.SymbolConfiguration(weight: .semibold))
-        glyph.widthAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
+        // As wide as a tile, so that every title starts at the same place.
+        glyph.widthAnchor.constraint(greaterThanOrEqualToConstant: 30).isActive = true
         glyph.setContentHuggingPriority(.required, for: .horizontal)
         glyph.setContentCompressionResistancePriority(.required, for: .horizontal)
 

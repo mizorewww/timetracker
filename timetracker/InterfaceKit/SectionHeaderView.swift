@@ -69,7 +69,7 @@ final class SectionHeaderView: UIView {
             header.button.accessibilityIdentifier = info.buttonIdentifier
             header.button.onlyAction(for: .primaryActionTriggered) { [weak header] in
                 guard let header else { return }
-                presenter?.present(InformationViewController.presented(info, from: header.button), animated: true)
+                presenter?.present(InformationViewController(info, from: header.button), animated: true)
             }
         }
     }

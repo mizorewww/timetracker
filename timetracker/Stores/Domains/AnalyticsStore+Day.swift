@@ -17,8 +17,12 @@ nonisolated extension AnalyticsStore {
                 cursor = end
             }
         }
+        // Every bar has the tasks in the same order, the longest of the day first.
+        let totalByTaskID = secondsByHour.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: +) }
+        let rankedTaskIDs = totalByTaskID.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map(\.key)
         return secondsByHour.enumerated().map { hour, secondsByTaskID in
-            let slices = secondsByTaskID.filter { $0.value > 0 }.map { taskID, seconds in
+            let slices = rankedTaskIDs.compactMap { taskID -> HourTaskSlice? in
+                guard let seconds = secondsByTaskID[taskID], seconds > 0 else { return nil }
                 let task = input.taskByID[taskID]
                 return HourTaskSlice(
                     taskID: taskID,
@@ -27,10 +31,7 @@ nonisolated extension AnalyticsStore {
                     seconds: seconds
                 )
             }
-            return HourTaskActivity(hour: hour, slices: slices.sorted { first, second in
-                if first.seconds != second.seconds { return first.seconds > second.seconds }
-                return first.title.localizedStandardCompare(second.title) == .orderedAscending
-            })
+            return HourTaskActivity(hour: hour, slices: slices)
         }
     }
 

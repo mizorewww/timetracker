@@ -34,7 +34,7 @@ final class HourlyActivityChartView: UIStackView {
         let largest = tasks.values.sorted { lhs, rhs in
             lhs.seconds == rhs.seconds ? lhs.slice.taskID < rhs.slice.taskID : lhs.seconds > rhs.seconds
         }
-        let items = largest.prefix(6).map { task in
+        let items = largest.map { task in
             ChartLegendItemView(color: UIColor.task(hex: task.slice.colorHex) ?? .systemBlue, title: task.slice.title)
         }
         Motion.crossfade(legend) { self.legend.items = items }

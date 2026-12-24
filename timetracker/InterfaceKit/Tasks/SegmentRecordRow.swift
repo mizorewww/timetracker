@@ -19,8 +19,9 @@ extension ListRow {
         let hasPage = store.isTaskDetailRouteValid(taskID)
         let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
         let source: (title: String, tint: UIColor) = switch segment.source {
-        case .pomodoro: (AppStrings.pomodoro, Theme.focus)
-        case .manual: (AppStrings.localized("source.manual"), .systemOrange)
+        // Adapted to the background, unlike the system's orange and pink.
+        case .pomodoro: (AppStrings.pomodoro, .task(hex: "FF2D55") ?? .label)
+        case .manual: (AppStrings.localized("source.manual"), .task(hex: "F97316") ?? .label)
         default: (AppStrings.localized("source.timer"), .secondaryLabel)
         }
         let record = SegmentRecordView.Record(

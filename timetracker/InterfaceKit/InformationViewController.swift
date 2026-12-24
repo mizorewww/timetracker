@@ -12,7 +12,9 @@ struct InformationPage {
     let title: String
     let buttonIdentifier: String
     let viewIdentifier: String
-    let items: [Item]
+    /// What the title stands for.
+    var summary: String?
+    var items: [Item] = []
     /// Rows shown below the items, under their own header.
     var example: ListSection?
 }
@@ -24,6 +26,7 @@ final class InformationViewController: ListViewController {
         self.page = page
         super.init()
         title = page.title
+        preferredContentSize = CGSize(width: 420, height: 180)
     }
 
     /// Wrapped for presentation: a popover from `source`, a sheet where there
@@ -31,11 +34,10 @@ final class InformationViewController: ListViewController {
     static func presented(_ page: InformationPage, from source: UIView) -> UIViewController {
         let navigation = UINavigationController(rootViewController: InformationViewController(page))
         navigation.modalPresentationStyle = .popover
-        navigation.preferredContentSize = CGSize(width: 420, height: 240)
         if let popover = navigation.popoverPresentationController {
             popover.sourceItem = source
             popover.adaptiveSheetPresentationController.detents = [.medium(), .large()]
-            popover.adaptiveSheetPresentationController.prefersGrabberVisible = true
+            popover.adaptiveSheetPresentationController.showsGrabberForTouch()
         }
         return navigation
     }
@@ -43,10 +45,9 @@ final class InformationViewController: ListViewController {
     /// The popover is as tall as its text.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let insets = collectionView.adjustedContentInset
-        let height = min(collectionView.contentSize.height + insets.top + insets.bottom, 560)
-        guard let navigationController, abs(navigationController.preferredContentSize.height - height) > 1 else { return }
-        navigationController.preferredContentSize.height = height
+        // The navigation controller adds its bar.
+        let height = min(collectionView.contentSize.height, 500)
+        if abs(preferredContentSize.height - height) > 1 { preferredContentSize.height = height }
     }
 
     override func viewDidLoad() {
@@ -63,7 +64,8 @@ final class InformationViewController: ListViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        let items = ListSection(id: "items", rows: page.items.map { item in
+        let summary = page.summary.map { ListRow.text(id: "summary", title: $0) }
+        let items = ListSection(id: "items", rows: [summary].compactMap(\.self) + page.items.map { item in
             .detail(
                 id: item.id,
                 DetailRow(
@@ -122,10 +124,6 @@ extension InformationPage {
         }
         let general = [
             item(
-                "summary", symbol: "square.grid.3x3.fill",
-                title: "home.heatmap.title", body: "home.heatmap.section.footer"
-            ),
-            item(
                 "duration", symbol: "timer",
                 title: "home.heatmap.metric.duration", body: "home.heatmap.info.duration"
             ),
@@ -142,6 +140,7 @@ extension InformationPage {
             title: AppStrings.localized("home.heatmap.title"),
             buttonIdentifier: "home.heatmaps.info",
             viewIdentifier: "home.info.heatmaps",
+            summary: AppStrings.localized("home.heatmap.section.footer"),
             items: general + snapshots.map { snapshot in
                 let key = switch snapshot.metric {
                 case .trackedDuration: "home.heatmap.footer.durationFormat"
@@ -161,5 +160,12 @@ extension InformationPage {
                 )
             }
         )
+    }
+}
+
+extension UISheetPresentationController {
+    /// The Mac has no sheets to pull up.
+    func showsGrabberForTouch() {
+        prefersGrabberVisible = ProcessInfo.processInfo.isMacCatalystApp == false
     }
 }

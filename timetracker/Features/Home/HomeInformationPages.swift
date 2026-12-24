@@ -2,12 +2,6 @@ extension InformationPage {
     static func overview(showsWallTime: Bool) -> InformationPage {
         var items = [
             Item(
-                id: "home.info.overview.summary",
-                symbol: "rectangle.grid.2x2",
-                title: AppStrings.localized("home.overview.title"),
-                body: AppStrings.localized("home.subtitle")
-            ),
-            Item(
                 id: "home.info.overview.gross",
                 symbol: "square.stack.3d.up",
                 title: AppStrings.grossTime,
@@ -26,6 +20,7 @@ extension InformationPage {
             title: AppStrings.localized("home.overview.title"),
             buttonIdentifier: "home.overview.info",
             viewIdentifier: "home.info.overview",
+            summary: AppStrings.localized("home.subtitle"),
             items: items
         )
     }
@@ -35,12 +30,7 @@ extension InformationPage {
             title: AppStrings.localized("home.weeklyGross.title"),
             buttonIdentifier: "home.weeklyGross.info",
             viewIdentifier: "home.info.weeklyGross",
-            items: [Item(
-                id: "home.info.weeklyGross.summary",
-                symbol: "chart.bar.xaxis",
-                title: AppStrings.localized("home.weeklyGross.title"),
-                body: AppStrings.localized("home.weeklyGross.footer")
-            )]
+            summary: AppStrings.localized("home.weeklyGross.footer")
         )
     }
 
@@ -49,12 +39,7 @@ extension InformationPage {
             title: AppStrings.quickStart,
             buttonIdentifier: "home.quickStart.info",
             viewIdentifier: "home.info.quickStart",
-            items: [Item(
-                id: "home.info.quickStart.summary",
-                symbol: "bolt.fill",
-                title: AppStrings.quickStart,
-                body: AppStrings.localized("quickStart.defaultHint")
-            )]
+            summary: AppStrings.localized("quickStart.defaultHint")
         )
     }
 }

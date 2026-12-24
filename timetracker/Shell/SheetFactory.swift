@@ -68,7 +68,7 @@ enum SheetFactory {
         let sheet = SheetNavigationController(rootViewController: page)
         let isLarge = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
         sheet.sheetPresentationController?.detents = isLarge ? [.large()] : [.medium(), .large()]
-        sheet.sheetPresentationController?.prefersGrabberVisible = true
+        sheet.sheetPresentationController?.showsGrabberForTouch()
         return sheet
     }
 

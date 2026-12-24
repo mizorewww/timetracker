@@ -17,15 +17,9 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             let previousEnd = previous.endedAt,
             // Nothing else was tracked in between.
             recent.allSatisfy({ ($0.endedAt ?? .distantFuture) <= previousEnd }),
-            TimerRapidRestartPolicy.shouldCoalesce(
-                previousTaskID: previous.taskID,
-                previousSource: previous.source,
-                previousStartedAt: previous.startedAt,
-                previousEndedAt: previousEnd,
-                nextTaskID: taskID,
-                nextSource: source,
-                nextStartedAt: now
-            ),
+            now.timeIntervalSince(previousEnd) < TimerRapidRestartPolicy.maximumGap,
+            TimerRapidRestartPolicy.supportsCoalescing(previous.source),
+            TimerRapidRestartPolicy.supportsCoalescing(source),
             let session = try session(id: previous.sessionID),
             session.taskID == taskID,
             try segments(sessionIDs: [session.id]).count == 1

@@ -89,35 +89,30 @@ struct LedgerMathTests {
         #expect(original.deletedAt != nil)
     }
 
-    @Test
-    func manualRecordsAndLongGapsAreNeverCoalesced() {
-        let taskID = UUID()
-        let start = base
-        let end = base.addingTimeInterval(600)
-
-        #expect(TimerRapidRestartPolicy.shouldCoalesce(
-            previousTaskID: taskID, previousSource: .timer,
-            previousStartedAt: start, previousEndedAt: end,
-            nextTaskID: taskID, nextSource: .timer,
-            nextStartedAt: end.addingTimeInterval(59)
+    /// Another task, a record entered by hand or a longer pause starts anew.
+    @Test(arguments: [(TimeSessionSource.timer, 59.0, true), (.timer, 61, false), (.manual, 1, false)])
+    func onlyAShortPauseOfATimerIsContinued(
+        source: TimeSessionSource, pause: TimeInterval, isContinued: Bool
+    ) throws {
+        let context = try makeTestContext()
+        let task = try SwiftDataTaskRepository(context: context, deviceID: "test")
+            .createTask(title: "Task", parentID: nil)
+        let session = TimeSession(taskID: task.id, source: source, deviceID: "test", startedAt: base)
+        session.endedAt = base.addingTimeInterval(600)
+        context.insert(session)
+        context.insert(TimeSegment(
+            sessionID: session.id, taskID: task.id, source: source, deviceID: "test",
+            startedAt: base, endedAt: base.addingTimeInterval(600)
         ))
-        #expect(TimerRapidRestartPolicy.shouldCoalesce(
-            previousTaskID: taskID, previousSource: .timer,
-            previousStartedAt: start, previousEndedAt: end,
-            nextTaskID: taskID, nextSource: .timer,
-            nextStartedAt: end.addingTimeInterval(60)
-        ) == false)
-        #expect(TimerRapidRestartPolicy.shouldCoalesce(
-            previousTaskID: taskID, previousSource: .manual,
-            previousStartedAt: start, previousEndedAt: end,
-            nextTaskID: taskID, nextSource: .timer,
-            nextStartedAt: end.addingTimeInterval(1)
-        ) == false)
-        #expect(TimerRapidRestartPolicy.shouldCoalesce(
-            previousTaskID: taskID, previousSource: .timer,
-            previousStartedAt: start, previousEndedAt: end,
-            nextTaskID: UUID(), nextSource: .timer,
-            nextStartedAt: end.addingTimeInterval(1)
-        ) == false)
+        try context.save()
+        let now = base.addingTimeInterval(600 + pause)
+
+        let started = try StoreScopedTimerCommandCoordinator(
+            session: StoreMutationSession(container: context.container), nowProvider: { now }
+        ).start(taskID: task.id)
+
+        let running = try ModelContext(context.container).fetch(FetchDescriptor<TimeSegment>())
+            .first { $0.id == started.segmentID }
+        #expect(running?.startedAt == (isContinued ? base : now))
     }
 }

@@ -10,28 +10,6 @@ nonisolated enum TimerRapidRestartPolicy {
     private static let replacementIdentityDomain =
         "timetracker.timer-rapid-restart.v1"
 
-    static func shouldCoalesce(
-        previousTaskID: UUID,
-        previousSource: TimeSessionSource,
-        previousStartedAt: Date,
-        previousEndedAt: Date?,
-        nextTaskID: UUID,
-        nextSource: TimeSessionSource,
-        nextStartedAt: Date
-    ) -> Bool {
-        guard previousTaskID == nextTaskID,
-              supportsCoalescing(previousSource),
-              supportsCoalescing(nextSource),
-              let previousEndedAt,
-              previousEndedAt > previousStartedAt
-        else {
-            return false
-        }
-
-        let gap = nextStartedAt.timeIntervalSince(previousEndedAt)
-        return gap >= 0 && gap < Self.maximumGap
-    }
-
     static func supportsCoalescing(_ source: TimeSessionSource) -> Bool {
         switch source {
         case .timer, .shortcut, .watch, .widget, .liveActivity:

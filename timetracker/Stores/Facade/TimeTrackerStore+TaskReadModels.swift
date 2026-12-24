@@ -166,10 +166,6 @@ extension TimeTrackerStore {
         taskTreeReadIndex.searchEntries.compactMap { taskByID[$0.taskID] }
     }
 
-    func parentChangeBlocker(for task: TaskNode) -> TaskParentChangeBlocker? {
-        TaskTrackingAvailabilityService.parentChangeBlocker(for: task)
-    }
-
     func preferredTaskIDForSelection() -> UUID? {
         activeSegments.first(where: { taskByID[$0.taskID] != nil })?.taskID ??
             suggestedTasks.first?.id

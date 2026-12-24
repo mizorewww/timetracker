@@ -72,8 +72,7 @@ final class TaskForm {
 
     func infoSection(_ rows: [ListRow] = []) -> ListSection {
         let parent = draft.parentID.flatMap(store.task(for:))
-        let blocker = draft.taskID.flatMap(store.task(for:)).flatMap(store.parentChangeBlocker(for:))
-        var rows = rows + [parentRow(isEnabled: blocker == nil)]
+        var rows = rows + [parentRow]
         if draft.parentID == nil { rows.append(categoryRow) }
         rows.append(.symbolPicker(
             id: "symbol",
@@ -85,19 +84,15 @@ final class TaskForm {
         let inheritedCategory = parent.flatMap(store.effectiveCategory(for:)).map {
             String(format: AppStrings.localized("taskCategory.inherited"), $0.title)
         }
-        let lock = blocker.map {
-            AppStrings.localized($0 == .archived ? "task.parent.archivedLocked" : "task.parent.unavailableLocked")
-        }
-        let hints = [inheritedCategory, lock].compactMap(\.self)
         return ListSection(
             id: "info",
             header: AppStrings.localized("editor.task.info"),
-            footer: hints.isEmpty ? nil : hints.joined(separator: "\n"),
+            footer: inheritedCategory,
             rows: rows
         )
     }
 
-    private func parentRow(isEnabled: Bool) -> ListRow {
+    private var parentRow: ListRow {
         let value: String = if draft.parentID == nil {
             AppStrings.localized("editor.task.rootLevel")
         } else if let parent = draft.parentID.flatMap(store.task(for:)) {
@@ -112,10 +107,9 @@ final class TaskForm {
             id: "parent",
             title: AppStrings.localized("editor.task.parent"),
             value: value,
-            showsDisclosure: isEnabled,
-            identifier: "task.editor.parent",
-            onSelect: isEnabled ? { [self] in openParentPicker() } : nil
-        )
+            showsDisclosure: true,
+            identifier: "task.editor.parent"
+        ) { [self] in openParentPicker() }
     }
 
     private func openParentPicker() {

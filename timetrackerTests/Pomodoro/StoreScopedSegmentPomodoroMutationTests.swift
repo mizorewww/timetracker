@@ -145,10 +145,10 @@ struct StoreScopedSegmentPomodoroMutationTests {
         seededRun.completedFocusRounds = 1
         try context.save()
 
-        _ = try StoreScopedTimerCommandCoordinator(
+        _ = try StoreScopedPomodoroCommandCoordinator(
             session: StoreMutationSession(container: container),
             nowProvider: { startedAt.addingTimeInterval(30) }
-        ).stop(segmentID: fixture.activeSegmentID)
+        ).cancel(phase: PomodoroPhaseToken(run: seededRun))
 
         let run = try #require(try pomodoroRepository(ModelContext(container)).run(id: fixture.runID))
         #expect(run.state == .cancelled)

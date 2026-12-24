@@ -6815,19 +6815,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@/day · Tracked days: %d"
+            "value": "Daily average: %@. Tracked days: %d."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日均 %@，基于 %d 个记录日"
+            "value": "日均 %@，基于 %d 个记录日。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "日均 %@，基於 %d 個記錄日"
+            "value": "日均 %@，基於 %d 個記錄日。"
           }
         }
       }

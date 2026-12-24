@@ -304,6 +304,7 @@ final class AITaskPlanViewController: EditorViewController {
             ViewConfiguration<UITextView>(make: {
                 let view = UITextView()
                 view.isEditable = false
+                view.scrollsToTop = false
                 view.backgroundColor = .clear
                 view.textContainer.lineFragmentPadding = 0
                 view.textColor = .secondaryLabel

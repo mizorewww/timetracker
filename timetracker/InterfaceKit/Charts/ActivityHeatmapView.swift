@@ -66,6 +66,7 @@ final class ActivityHeatmapGridView: WidthSizedView, UIScrollViewDelegate {
         maximumContentSizeCategory = .extraExtraExtraLarge
         scrollView.semanticContentAttribute = .forceLeftToRight
         scrollView.showsHorizontalScrollIndicator = false
+        scrollView.scrollsToTop = false
         scrollView.delegate = self
         scrollView.addSubview(canvas)
         addSubview(weekdays)

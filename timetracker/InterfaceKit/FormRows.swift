@@ -528,6 +528,8 @@ final class FormTextView: UITextView, UITextViewDelegate {
         font = .preferredFont(forTextStyle: .body)
         adjustsFontForContentSizeCategory = true
         backgroundColor = .clear
+        // A tap on the status bar works while only the page itself takes it.
+        scrollsToTop = false
         isScrollEnabled = false
         // One flashed while the view changed its width.
         showsHorizontalScrollIndicator = false

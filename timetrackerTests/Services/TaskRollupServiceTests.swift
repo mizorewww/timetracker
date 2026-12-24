@@ -105,7 +105,7 @@ struct TaskRollupServiceTests {
     }
 
     /// The pace of a task is the average of its days with work, subtasks
-    /// included, and only of the recent ones.
+    /// included, and only of the recent ones before today.
     @Test
     func paceAveragesTheRecentDaysOfTheWholeBranch() throws {
         let parent = TaskNode(title: "Parent", parentID: nil, deviceID: "test")
@@ -128,18 +128,19 @@ struct TaskRollupServiceTests {
                 record(child, daysAgo: 1, seconds: 200),
                 record(child, daysAgo: 3, seconds: 500),
                 record(child, daysAgo: 200, seconds: 9000),
+                record(child, daysAgo: 0, seconds: 60),
             ],
             checklistItems: [],
-            now: now,
+            now: now + 60,
             calendar: calendar
         )
         let parentRollup = try #require(store.rollup(for: parent.id))
         let childRollup = try #require(store.rollup(for: child.id))
 
-        #expect(parentRollup.workedSeconds == 9800)
+        #expect(parentRollup.workedSeconds == 9860)
         #expect(parentRollup.historicalActiveDayCount == 2)
         #expect(parentRollup.historicalDailyAverageSeconds == 400)
-        #expect(childRollup.workedSeconds == 9700)
+        #expect(childRollup.workedSeconds == 9760)
         #expect(childRollup.historicalDailyAverageSeconds == 350)
     }
 }

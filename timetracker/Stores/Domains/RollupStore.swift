@@ -44,6 +44,7 @@ struct RollupStore {
     }
 
     /// The average of the days with work in the last ones, subtasks included.
+    /// Today is not over, so it does not say yet how much is done in a day.
     private static func paces(
         records: [LedgerSegmentSnapshot],
         order: [UUID],
@@ -53,7 +54,7 @@ struct RollupStore {
     ) -> [UUID: (averageSeconds: Int, activeDayCount: Int)] {
         let today = calendar.startOfDay(for: now)
         let start = calendar.date(byAdding: .day, value: 1 - paceDayCount, to: today) ?? today
-        let window = DateInterval(start: start, end: now)
+        let window = DateInterval(start: start, end: today)
         let intervalsByTaskID = records.reduce(into: [UUID: [DateInterval]]()) { result, record in
             guard let interval = TrackedTimePolicy.interval(
                 startedAt: record.startedAt, endedAt: record.endedAt, now: now, clippedTo: window

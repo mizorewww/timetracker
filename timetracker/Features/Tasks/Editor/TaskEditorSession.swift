@@ -38,15 +38,17 @@ final class TaskEditorSession {
         stored = latest
     }
 
+    @discardableResult
     func save(
         returnDestination: TimeTrackerStore.DesktopDestination? = nil, selectsSavedTask: Bool = true
-    ) throws {
+    ) throws -> UUID {
         let saved = draft.normalized(over: stored)
-        try store.saveTaskDraft(
+        let taskID = try store.saveTaskDraft(
             draft, from: stored, returnDestination: returnDestination, selectsSavedTask: selectsSavedTask
         )
         stored = saved
         synchronize()
+        return taskID
     }
 
     func setDailyRecurrenceEnabled(_ isEnabled: Bool) {

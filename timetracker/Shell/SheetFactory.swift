@@ -11,8 +11,10 @@ enum SheetFactory {
         // A second tap while the sheet leaves would choose again.
         let isOpen = { router.sheet?.id == presentation.id }
         return switch presentation.content {
-        case let .taskEditor(draft, returnDestination):
-            sheet(TaskEditorViewController(context: context, draft: draft, returnDestination: returnDestination))
+        case let .taskEditor(draft, returnDestination, startsTimer):
+            sheet(TaskEditorViewController(
+                context: context, draft: draft, returnDestination: returnDestination, startsTimer: startsTimer
+            ))
         case let .quantityEntryEditor(progress, entry):
             sheet(TaskQuantityEntryViewController(context: context, progress: progress, entry: entry))
         case let .taskCategoryEditor(draft):
@@ -23,8 +25,11 @@ enum SheetFactory {
             SheetNavigationController(rootViewController: TaskCategoryOrderingViewController(context: context))
         case .startTaskPicker:
             picker(TaskPickerViewController(context: context, mode: .timer, onDismiss: close, onCreateTask: {
-                guard let content = router.newTaskContent(using: store) else { return }
-                router.replace(presentationID: presentation.id, with: content)
+                router.replace(presentationID: presentation.id, with: .taskEditor(
+                    draft: TaskEditorDraft(parentID: nil, categoryID: nil),
+                    returnDestination: store.desktopDestination,
+                    startsTimer: true
+                ))
             }))
         case let .singleTaskPicker(picked):
             picker(TaskPickerViewController(

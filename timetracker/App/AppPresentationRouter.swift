@@ -5,7 +5,8 @@ struct AppPresentation: Identifiable {
     enum Content {
         case taskEditor(
             draft: TaskEditorDraft,
-            returnDestination: TimeTrackerStore.DesktopDestination
+            returnDestination: TimeTrackerStore.DesktopDestination,
+            startsTimer: Bool = false
         )
         case quantityEntryEditor(progress: TaskQuantityProgressSnapshot, entry: TaskQuantityEntrySnapshot?)
         case taskCategoryEditor(TaskCategoryEditorDraft)
@@ -138,15 +139,19 @@ extension AppPresentationRouter {
         preservingDestination: TimeTrackerStore.DesktopDestination? = nil,
         categoryID: UUID? = nil
     ) -> Bool {
-        guard let content = newTaskContent(
-            using: store,
-            parentID: parentID,
-            preservingDestination: preservingDestination,
-            categoryID: categoryID
-        ) else {
+        if let parentID,
+           store.visibleTaskIDs.contains(parentID) == false
+        {
+            feedbackRouter.present(
+                title: AppStrings.localized("error.title"),
+                message: AppStrings.localized("task.parentUnavailable")
+            )
             return false
         }
-        return present(content)
+        return present(.taskEditor(
+            draft: TaskEditorDraft(parentID: parentID, categoryID: categoryID),
+            returnDestination: preservingDestination ?? store.desktopDestination
+        ))
     }
 
     @discardableResult
@@ -201,26 +206,5 @@ extension AppPresentationRouter {
             instructions: store.preferences.llmInstructions(for: kind),
             reasoningEffort: store.preferences.llmReasoningEffort
         ))
-    }
-
-    func newTaskContent(
-        using store: TimeTrackerStore,
-        parentID: UUID? = nil,
-        preservingDestination: TimeTrackerStore.DesktopDestination? = nil,
-        categoryID: UUID? = nil
-    ) -> AppPresentation.Content? {
-        if let parentID,
-           store.visibleTaskIDs.contains(parentID) == false
-        {
-            feedbackRouter.present(
-                title: AppStrings.localized("error.title"),
-                message: AppStrings.localized("task.parentUnavailable")
-            )
-            return nil
-        }
-        return .taskEditor(
-            draft: TaskEditorDraft(parentID: parentID, categoryID: categoryID),
-            returnDestination: preservingDestination ?? store.desktopDestination
-        )
     }
 }

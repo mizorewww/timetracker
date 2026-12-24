@@ -17,12 +17,13 @@ extension TimeTrackerStore {
     /// selects the saved task and returns to its destination; the task page
     /// passes `selectsSavedTask: false` because it may save while the user is
     /// already navigating elsewhere.
+    @discardableResult
     func saveTaskDraft(
         _ draft: TaskEditorDraft,
         from stored: TaskEditorDraft,
         returnDestination: DesktopDestination? = nil,
         selectsSavedTask: Bool = true
-    ) throws {
+    ) throws -> UUID {
         let taskID = try performStoreCommand(
             eventsForOutcome: { _ in [.tasksChanged, .checklistChanged] },
             onError: handleStoreScopedTaskLifecycleError,
@@ -35,6 +36,7 @@ extension TimeTrackerStore {
         if let returnDestination {
             desktopDestination = returnDestination
         }
+        return taskID
     }
 
     func archiveSelectedTask(taskID: UUID? = nil) throws {

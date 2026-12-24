@@ -1,8 +1,6 @@
 import Foundation
 
-/// Today's page read model: everything the Today page derives from the
-/// store, produced once per data revision (and per minute for the
-/// clock-dependent half) instead of in view bodies.
+/// Everything the Today page derives from the store.
 struct TodaySnapshot {
     let content: TodayHomeContent
     let live: TodayLiveSnapshot
@@ -20,82 +18,24 @@ struct TodayLiveSnapshot {
     let isLive: Bool
 }
 
-/// The single owner of Today's cached read model. Each half is keyed by
-/// every store value it reads; the store never publishes when it fills it.
-struct TodayReadModelCache {
-    fileprivate struct ContentKey: Equatable {
-        let analyticsRevision: UInt
-        let taskReadModelRevision: UInt64
-        let quickStartTaskIDs: [UUID]
-        let countdownEventIDs: [UUID]
-        let quickStartLimit: Int
-    }
-
-    fileprivate struct LiveKey: Equatable {
-        let analyticsRevision: UInt
-        let taskReadModelRevision: UInt64
-        let dayStart: Date
-        let second: Int
-    }
-
-    fileprivate struct WeeklyKey: Equatable {
-        let analyticsRevision: UInt
-        let weekStart: Date
-        let second: Int
-    }
-
-    fileprivate var content: (key: ContentKey, value: TodayHomeContent)?
-    fileprivate var live: (key: LiveKey, value: TodayLiveSnapshot)?
-    fileprivate var weekly: (key: WeeklyKey, value: WeeklyGrossTimeSnapshot)?
-}
-
 extension TimeTrackerStore {
-    /// Today's read model at `now`.
-    ///
-    /// Tab switches and every clock tick re-evaluate the page body; a call
-    /// only compares the cache keys (a few revision reads + UUID arrays),
-    /// which also registers the Observation dependencies that refresh the
-    /// page after a ledger, task, or preference change.
     func todaySnapshot(
         now: Date,
         quickStartLimit: Int = 4,
         calendar: Calendar = .current
     ) -> TodaySnapshot {
-        TodaySnapshot(
-            content: todayContent(quickStartLimit: quickStartLimit),
+        // Changes of the ledger and of a task in place publish only these.
+        _ = analyticsRevision
+        _ = taskReadModelRevision
+        return TodaySnapshot(
+            content: TodayHomeContent(store: self, quickStartLimit: quickStartLimit),
             live: todayLive(now: now, calendar: calendar)
         )
-    }
-
-    private func todayContent(quickStartLimit: Int) -> TodayHomeContent {
-        let key = TodayReadModelCache.ContentKey(
-            analyticsRevision: analyticsRevision,
-            taskReadModelRevision: taskReadModelRevision,
-            quickStartTaskIDs: preferences.quickStartTaskIDs,
-            countdownEventIDs: countdownEvents.map(\.id),
-            quickStartLimit: quickStartLimit
-        )
-        if let cached = todayReadModelCache.content, cached.key == key {
-            return cached.value
-        }
-        let content = TodayHomeContent(store: self, quickStartLimit: quickStartLimit)
-        todayReadModelCache.content = (key, content)
-        return content
     }
 
     private func todayLive(now: Date, calendar: Calendar) -> TodayLiveSnapshot {
         let dayInterval = calendar.dateInterval(of: .day, for: now)
             ?? DateInterval(start: calendar.startOfDay(for: now), duration: 86400)
-        let key = TodayReadModelCache.LiveKey(
-            analyticsRevision: analyticsRevision,
-            taskReadModelRevision: taskReadModelRevision,
-            dayStart: dayInterval.start,
-            second: Int(now.timeIntervalSinceReferenceDate)
-        )
-        if let cached = todayReadModelCache.live, cached.key == key {
-            return cached.value
-        }
-
         let segments = visibleSegments(overlapping: dayInterval, now: now)
         let timeline = AnalyticsTimelineSnapshot(entries: segments.compactMap { segment in
             guard let interval = TrackedTimePolicy.interval(
@@ -112,7 +52,7 @@ extension TimeTrackerStore {
                 day: dayInterval
             )
         })
-        let live = TodayLiveSnapshot(
+        return TodayLiveSnapshot(
             metrics: analyticsDomainStore.totals(of: analyticsDomainStore.boundedSegments(
                 segments.map(analyticsRecord), in: dayInterval, now: now
             )),
@@ -123,14 +63,13 @@ extension TimeTrackerStore {
                 segment.endedAt.map { $0 > now } ?? true
             }
         )
-        todayReadModelCache.live = (key, live)
-        return live
     }
 
     func weeklyGrossTimeSnapshot(
         now: Date,
         calendar: Calendar = .current
     ) -> WeeklyGrossTimeSnapshot {
+        _ = analyticsRevision
         let evaluation = AnalyticsRange.week.evaluation(
             referenceDate: now,
             liveNow: now,
@@ -140,15 +79,6 @@ extension TimeTrackerStore {
         guard interval.duration > 0 else {
             return WeeklyGrossTimeSnapshot(interval: interval, daily: [])
         }
-        let key = TodayReadModelCache.WeeklyKey(
-            analyticsRevision: analyticsRevision,
-            weekStart: interval.start,
-            second: Int(now.timeIntervalSinceReferenceDate)
-        )
-        if let cached = todayReadModelCache.weekly, cached.key == key {
-            return cached.value
-        }
-
         let segments = visibleSegments(
             overlapping: interval,
             now: interval.end
@@ -160,8 +90,6 @@ extension TimeTrackerStore {
             evaluatedAt: evaluation.cutoff,
             calendar: calendar
         )
-        let snapshot = WeeklyGrossTimeSnapshot(interval: interval, daily: daily)
-        todayReadModelCache.weekly = (key, snapshot)
-        return snapshot
+        return WeeklyGrossTimeSnapshot(interval: interval, daily: daily)
     }
 }

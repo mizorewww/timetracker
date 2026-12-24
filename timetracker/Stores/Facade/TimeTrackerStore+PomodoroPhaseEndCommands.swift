@@ -30,22 +30,13 @@ extension TimeTrackerStore {
     /// are invalidated only when another writer changed a visible segment.
     func convergeLiveTimerReadModels() throws {
         guard let timeRepository else { return }
-        let previousRuns = pomodoroRuns
-        let previousActiveSegments = activeSegments
         try refreshPomodoroDomain()
         let recordsChanged = try ledgerDomainStore.refreshVisible(repository: timeRepository)
         try refreshActiveSegments()
         if recordsChanged || activeSegments.isEmpty == false {
             refreshRollupDomain()
         }
-        if recordsChanged {
-            // Bumps analyticsRevision, which keys the Today read model.
-            refreshAnalyticsDomain()
-        } else if pomodoroRuns != previousRuns || activeSegments != previousActiveSegments {
-            // A model identity changed without a segment value change, so
-            // analyticsRevision stays put; drop the revision-keyed Today cache.
-            todayReadModelCache = TodayReadModelCache()
-        }
+        if recordsChanged { refreshAnalyticsDomain() }
     }
 
     func schedulePomodoroReconciliation(now: Date = Date(), includesOverdue: Bool = true) {

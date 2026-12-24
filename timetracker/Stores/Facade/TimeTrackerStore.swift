@@ -95,8 +95,6 @@ final class TimeTrackerStore {
     @ObservationIgnored var analyticsSnapshotLoads:
         [AnalyticsSnapshotLoadKey: Task<AnalyticsSnapshot, Never>] = [:]
     var analyticsRevision: UInt = 0
-    /// Today page read model; see TimeTrackerStore+TodayReadModels.swift.
-    @ObservationIgnored var todayReadModelCache = TodayReadModelCache()
     /// Set when a read-model refresh fails, so the next foreground reloads
     /// everything rather than catching up only on history it already read.
     @ObservationIgnored var needsFullRefresh = false

@@ -3,12 +3,8 @@ import SwiftData
 import Testing
 @testable import timetracker
 
-/// Today read-model cache contracts for the timeline.
-///
-/// The cache is an internal accelerator, so these tests assert the observable
-/// snapshot semantics the cache must preserve: repeated same-minute reads are
-/// identical, every durable change (ledger write, task edit, minute advance on
-/// a live segment) is reflected on the next read. A stale cache fails here.
+/// Every durable change (ledger write, task edit, a running record growing) is
+/// in the next read of Today's timeline.
 @Suite(.serialized)
 @MainActor
 struct TodayTimelineSnapshotTests {
@@ -45,7 +41,7 @@ struct TodayTimelineSnapshotTests {
     }
 
     @Test
-    func taskEditIsReflectedAfterCachedRead() throws {
+    func taskEditIsInTheNextRead() throws {
         let now = Date()
         let (store, task, _) = try makeStoreWithSegments(now: now)
         let before = store.todaySnapshot(now: now).live.timeline
@@ -149,7 +145,7 @@ struct TodayTimelineSnapshotTests {
     }
 
     @Test
-    func startedTimerRefreshesCachedContentAndMarksTodayLive() throws {
+    func startedTimerIsInTheNextReadAndMarksTodayLive() throws {
         let now = Date()
         let (store, task, _) = try makeStoreWithSegments(now: now)
         let before = store.todaySnapshot(now: now)

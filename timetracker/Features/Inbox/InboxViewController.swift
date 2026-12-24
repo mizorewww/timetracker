@@ -46,7 +46,9 @@ final class InboxViewController: ListViewController {
         var sections = [ListSection(id: "capture", rows: [captureRow])]
         var rows = open.map(row)
         if let filed, let task = store.task(for: filed.outcome.taskID) {
-            let previous = open.lastIndex { filed.previousItemIDs.contains($0.id) }
+            // The nearest one, because the others may have been dragged elsewhere.
+            let previous = filed.previousItemIDs.reversed().lazy
+                .compactMap { id in open.firstIndex { $0.id == id } }.first
             rows.insert(filedRow(task, isNew: filed.outcome.isNewTask), at: previous.map { $0 + 1 } ?? 0)
         }
         if rows.isEmpty == false {

@@ -86,32 +86,16 @@ nonisolated enum TaskTreeService {
     }
 
     static func taskAndDescendantIDs(
-        for taskIDs: Set<UUID>,
-        childrenByParentID: [UUID?: [TaskNode]],
-        visited: Set<UUID> = []
+        for taskID: UUID,
+        childrenByParentID: [UUID?: [TaskNode]]
     ) -> Set<UUID> {
-        var seen = visited
-        var pending = Array(taskIDs)
+        var pending = [taskID]
         var result = Set<UUID>()
-
         while let currentID = pending.popLast() {
-            guard seen.insert(currentID).inserted else { continue }
-            result.insert(currentID)
+            guard result.insert(currentID).inserted else { continue }
             pending.append(contentsOf: (childrenByParentID[currentID] ?? []).map(\.id))
         }
         return result
-    }
-
-    static func taskAndDescendantIDs(
-        for taskID: UUID,
-        childrenByParentID: [UUID?: [TaskNode]],
-        visited: Set<UUID> = []
-    ) -> Set<UUID> {
-        taskAndDescendantIDs(
-            for: [taskID],
-            childrenByParentID: childrenByParentID,
-            visited: visited
-        )
     }
 
     static func descendantIDs(of taskID: UUID, tasks: [TaskNode]) -> Set<UUID> {

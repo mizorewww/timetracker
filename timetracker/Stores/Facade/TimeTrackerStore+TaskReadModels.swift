@@ -343,8 +343,8 @@ extension TimeTrackerStore {
         taskCategoryIDByRootTaskID = categoryIDs
     }
 
-    func taskAndDescendantIDs(for taskID: UUID, visited: Set<UUID> = []) -> Set<UUID> {
-        TaskTreeService.taskAndDescendantIDs(for: taskID, childrenByParentID: childrenByParentID, visited: visited)
+    func taskAndDescendantIDs(for taskID: UUID) -> Set<UUID> {
+        TaskTreeService.taskAndDescendantIDs(for: taskID, childrenByParentID: childrenByParentID)
     }
 
     func forecastEligibleTaskIDs() -> Set<UUID> {

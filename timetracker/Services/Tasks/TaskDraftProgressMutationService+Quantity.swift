@@ -9,19 +9,14 @@ nonisolated extension TaskDraftProgressMutationService {
         now: Date
     ) throws {
         let requestedTaskID = taskID
-        let goalRows = try context.fetch(
-            FetchDescriptor<TaskQuantityGoal>(
-                predicate: #Predicate { $0.taskID == requestedTaskID }
-            )
-        )
         let goalID = TaskProgressIdentity.quantityGoalID(taskID: taskID)
         let requestedGoalID = goalID
-        let identityRows = try context.fetch(
+        let goalRows = try context.fetch(
             FetchDescriptor<TaskQuantityGoal>(
                 predicate: #Predicate { $0.id == requestedGoalID }
             )
         )
-        let existing = identityRows.latestByID()[goalID]
+        let existing = goalRows.latestByID()[goalID]
         let entryRows = try context.fetch(
             FetchDescriptor<TaskQuantityEntry>(
                 predicate: #Predicate { $0.taskID == requestedTaskID }
@@ -42,19 +37,8 @@ nonisolated extension TaskDraftProgressMutationService {
             return
         }
 
-        let hasAmbiguousGoalClaim = goalRows.contains {
-            $0.id != goalID
-        } || identityRows.contains {
-            $0.taskID != taskID
-        }
-        if hasAmbiguousGoalClaim ||
-            existing == nil && (
-                goalRows.isEmpty == false ||
-                    entryRows.contains {
-                        $0.quantityGoalID == goalID
-                    }
-            )
-        {
+        // Amounts without their goal: it has not synced yet.
+        if existing == nil, entryRows.contains(where: { $0.quantityGoalID == goalID }) {
             throw TaskProgressDraftMutationError.incompleteQuantityGraph
         }
         if unitChangeWouldReinterpretProgress(

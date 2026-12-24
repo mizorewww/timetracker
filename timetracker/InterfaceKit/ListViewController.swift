@@ -42,8 +42,14 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     /// Until the list has arrived there.
     private var isScrollingToTop = false
 
+    private var isAtTop: Bool {
+        collectionView.contentOffset.y < 1 - collectionView.adjustedContentInset.top
+    }
+
     func scrollToTop() {
-        isScrollingToTop = true
+        // Without a way to go, no end would be reported.
+        isScrollingToTop = isAtTop == false
+        guard isScrollingToTop else { return }
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: true)
     }
 
@@ -54,7 +60,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     /// Also reported for an animation that the next one replaces.
     func scrollViewDidEndScrollingAnimation(_: UIScrollView) {
-        if collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top { isScrollingToTop = false }
+        if isAtTop { isScrollingToTop = false }
     }
 
     func scrollViewWillBeginDragging(_: UIScrollView) {

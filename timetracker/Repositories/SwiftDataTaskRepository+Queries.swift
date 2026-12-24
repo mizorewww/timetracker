@@ -30,13 +30,10 @@ nonisolated extension SwiftDataTaskRepository {
             cursor = try self.task(id: parentID)
         }
 
-        let taskIDs: Set<UUID> = [id]
-        let hasVisibleRuleClaim = try taskRecurrenceRules(taskIDs: taskIDs)
-            .contains { $0.templateTaskID == id }
-        guard hasVisibleRuleClaim == false else { return nil }
-        let hasVisibleOccurrenceClaim = try taskRecurrenceOccurrences(taskIDs: taskIDs)
-            .contains { $0.templateTaskID == id }
-        return hasVisibleOccurrenceClaim ? nil : task
+        guard try taskRecurrenceRules(taskID: id).isEmpty,
+              try taskRecurrenceOccurrences(templateTaskID: id).isEmpty
+        else { return nil }
+        return task
     }
 
     func taskRecurrenceRules() throws -> [TaskRecurrenceRule] {
@@ -77,66 +74,27 @@ nonisolated extension SwiftDataTaskRepository {
             }
     }
 
-    func taskRecurrenceRules(
-        taskIDs: Set<UUID>
-    ) throws -> [TaskRecurrenceRule] {
-        guard taskIDs.isEmpty == false else { return [] }
-        let requestedIDs = Array(taskIDs)
-        let descriptor = FetchDescriptor<TaskRecurrenceRule>(
-            predicate: #Predicate {
-                requestedIDs.contains($0.templateTaskID)
-            }
-        )
-        return try context.fetch(descriptor)
-            .visibleDeduplicatedByID()
-            .sorted(by: persistentIdentityOrder)
+    func taskRecurrenceRules(taskID: UUID) throws -> [TaskRecurrenceRule] {
+        let descriptor = FetchDescriptor<TaskRecurrenceRule>(predicate: #Predicate { $0.templateTaskID == taskID })
+        return try context.fetch(descriptor).visibleDeduplicatedByID()
     }
 
-    func taskRecurrenceOccurrences(
-        taskIDs: Set<UUID>
-    ) throws -> [TaskRecurrenceOccurrence] {
-        guard taskIDs.isEmpty == false else { return [] }
-        let requestedIDs = Array(taskIDs)
+    /// The days of a daily task.
+    func taskRecurrenceOccurrences(templateTaskID: UUID) throws -> [TaskRecurrenceOccurrence] {
         let descriptor = FetchDescriptor<TaskRecurrenceOccurrence>(
-            predicate: #Predicate {
-                requestedIDs.contains($0.templateTaskID) ||
-                    requestedIDs.contains($0.generatedTaskID)
-            }
+            predicate: #Predicate { $0.templateTaskID == templateTaskID }
         )
-        return try context.fetch(descriptor)
-            .visibleDeduplicatedByID()
-            .sorted(by: persistentIdentityOrder)
+        return try context.fetch(descriptor).visibleDeduplicatedByID()
     }
 
-    func taskQuantityGoals(
-        taskIDs: Set<UUID>
-    ) throws -> [TaskQuantityGoal] {
-        guard taskIDs.isEmpty == false else { return [] }
-        let requestedIDs = Array(taskIDs)
-        let descriptor = FetchDescriptor<TaskQuantityGoal>(
-            predicate: #Predicate { requestedIDs.contains($0.taskID) }
-        )
-        return try context.fetch(descriptor)
-            .visibleDeduplicatedByID()
-            .sorted(by: persistentIdentityOrder)
+    func taskQuantityGoals(taskID: UUID) throws -> [TaskQuantityGoal] {
+        let descriptor = FetchDescriptor<TaskQuantityGoal>(predicate: #Predicate { $0.taskID == taskID })
+        return try context.fetch(descriptor).visibleDeduplicatedByID()
     }
 
-    func taskQuantityEntries(
-        taskIDs: Set<UUID>
-    ) throws -> [TaskQuantityEntry] {
-        guard taskIDs.isEmpty == false else { return [] }
-        let requestedIDs = Array(taskIDs)
-        let descriptor = FetchDescriptor<TaskQuantityEntry>(
-            predicate: #Predicate { requestedIDs.contains($0.taskID) }
-        )
-        return try context.fetch(descriptor)
-            .visibleDeduplicatedByID()
-            .sorted {
-                if $0.recordedAt != $1.recordedAt {
-                    return $0.recordedAt < $1.recordedAt
-                }
-                return persistentIdentityOrder($0, $1)
-            }
+    func taskQuantityEntries(taskID: UUID) throws -> [TaskQuantityEntry] {
+        let descriptor = FetchDescriptor<TaskQuantityEntry>(predicate: #Predicate { $0.taskID == taskID })
+        return try context.fetch(descriptor).visibleDeduplicatedByID()
     }
 
     private func persistentIdentityOrder<Model: PersistentUUIDModel>(

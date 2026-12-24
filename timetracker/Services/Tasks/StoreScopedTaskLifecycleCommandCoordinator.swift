@@ -209,9 +209,9 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 .deduplicatedByID()
                 .logicalWinners(by: \.checklistItemID)
                 .filter { $0.value.deletedAt == nil },
-            quantityGoal: taskRepository.taskQuantityGoals(taskIDs: [taskID]).first,
-            recurrenceRule: taskRepository.taskRecurrenceRules(taskIDs: [taskID]).first,
-            quantityEntries: taskRepository.taskQuantityEntries(taskIDs: [taskID])
+            quantityGoal: taskRepository.taskQuantityGoals(taskID: taskID).first,
+            recurrenceRule: taskRepository.taskRecurrenceRules(taskID: taskID).first,
+            quantityEntries: taskRepository.taskQuantityEntries(taskID: taskID)
         )
     }
 }

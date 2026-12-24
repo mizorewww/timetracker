@@ -2560,19 +2560,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add checklist items, complete at least one, and track time to see forecasts"
+            "value": "Set an estimate, or complete a checklist item and track time, to see forecasts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加清单项、至少完成一项并记录时间后会显示预测"
+            "value": "设置预计时长，或完成清单项并记录时间后，会显示预测"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "新增清單項、至少完成一項並記錄時間後會顯示預測"
+            "value": "設定預計時長，或完成清單項並記錄時間後，會顯示預測"
           }
         }
       }
@@ -7344,19 +7344,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add checklist items to make this task forecastable."
+            "value": "Set an estimate or add checklist items to forecast this task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加清单项后，这个任务才能开始预测。"
+            "value": "设置预计时长或添加清单项后，这个任务才能开始预测。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "新增清單項後，這個任務才能開始預測。"
+            "value": "設定預計時長或新增清單項後，這個任務才能開始預測。"
           }
         }
       }

@@ -3,7 +3,8 @@ import UIKit
 /// Timing display, Live Activity status, the Today heatmap and countdown
 /// events.
 final class GeneralSettingsViewController: SettingsPageViewController {
-    private var titleDrafts: [UUID: CountdownTitleDraft] = [:]
+    /// Names being typed; they are saved when editing ends.
+    private var titleDrafts: [UUID: String] = [:]
 
     override func makeSections() -> [ListSection] {
         var sections = [timingSection]
@@ -159,29 +160,31 @@ final class GeneralSettingsViewController: SettingsPageViewController {
     private func section(for event: CountdownEvent) -> ListSection {
         let id = event.id.uuidString
         let nameLabel = AppStrings.localized("settings.countdown.eventName")
-        var draft = titleDrafts[event.id] ?? CountdownTitleDraft(persistedTitle: event.title)
-        draft.reconcile(persistedTitle: event.title)
-        titleDrafts[event.id] = draft
+        let title = titleDrafts[event.id] ?? event.title
 
         var rows = [
             ListRow.textField(
                 id: "\(id).title",
-                text: draft.text,
+                text: title,
                 placeholder: nameLabel,
                 identifier: "settings.countdown.title.field",
                 configure: { $0.autocapitalizationType = .sentences },
                 onChange: { [weak self] text in
-                    self?.titleDrafts[event.id]?.text = text
+                    self?.titleDrafts[event.id] = text
                     self?.reload()
                 },
-                onEndEditing: { [weak self] in self?.commitTitle(of: event) }
+                onEndEditing: { [weak self] in
+                    guard let self else { return }
+                    if saveTitle(of: event) { titleDrafts[event.id] = nil }
+                    reload()
+                }
             )
             .icon("pencil", .systemBlue),
         ]
-        if let error = draft.error {
+        if UserText.singleLine(title).isEmpty {
             rows.append(.message(
                 id: "\(id).error",
-                text: error.localizedDescription,
+                text: MissingNameError.countdownEvent.localizedDescription,
                 identifier: "settings.countdown.title.error"
             ))
         }
@@ -217,25 +220,17 @@ final class GeneralSettingsViewController: SettingsPageViewController {
 
     override func saveDrafts() {
         // The field keeps what was typed, a space at the end included.
-        for event in store.countdownEvents {
-            // Only an edited one: another device may have changed the others
-            // while this page was covered.
-            guard let draft = titleDrafts[event.id], draft.isDirty,
-                  let title = try? UserText.name(draft.text, of: .countdownEvent),
-                  title != event.title else { continue }
-            perform(AppStrings.localized("settings.countdown")) {
-                try store.updateCountdownEvent(event, title: title)
-            }
-        }
+        for event in store.countdownEvents { _ = saveTitle(of: event) }
     }
 
-    private func commitTitle(of event: CountdownEvent) {
-        titleDrafts[event.id]?.commit { title in
-            context.feedbackRouter.perform(title: AppStrings.localized("settings.countdown")) {
+    /// False while the typed name is empty or could not be saved.
+    private func saveTitle(of event: CountdownEvent) -> Bool {
+        guard let draft = titleDrafts[event.id] else { return true }
+        guard let title = try? UserText.name(draft, of: .countdownEvent) else { return false }
+        return title == event.title
+            || context.feedbackRouter.perform(title: AppStrings.localized("settings.countdown")) {
                 try store.updateCountdownEvent(event, title: title)
             } != nil
-        }
-        reload()
     }
 
     private func confirmDeletion(of event: CountdownEvent) {

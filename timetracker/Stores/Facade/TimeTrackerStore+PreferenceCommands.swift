@@ -18,7 +18,7 @@ extension TimeTrackerStore {
 
     func setPreference(_ key: AppPreferenceKey, to value: any Encodable) throws {
         try performStoreCommand(
-            eventsForOutcome: { _ in [.preferenceChanged(key: key.rawValue)] }
+            eventsForOutcome: { _ in [.preferenceChanged] }
         ) { session in
             try StoreScopedPreferenceCommandCoordinator(
                 session: session

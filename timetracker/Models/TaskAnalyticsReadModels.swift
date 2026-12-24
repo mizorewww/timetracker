@@ -8,7 +8,6 @@ nonisolated struct TaskAnalyticsPoint: Identifiable, Sendable {
     let colorHex: String?
     let iconName: String?
     let grossSeconds: Int
-    let wallSeconds: Int
 
     var id: UUID {
         taskID
@@ -16,19 +15,12 @@ nonisolated struct TaskAnalyticsPoint: Identifiable, Sendable {
 }
 
 nonisolated struct AnalyticsGroupBreakdownPoint: Identifiable, Sendable {
-    enum GroupKind: String, Sendable {
-        case rootTask
-        case category
-    }
-
     let id: String
-    let kind: GroupKind
     let title: String
     let subtitle: String
     let iconName: String
     let colorHex: String
     let grossSeconds: Int
-    let wallSeconds: Int
 }
 
 nonisolated struct TaskAnalyticsSnapshot {

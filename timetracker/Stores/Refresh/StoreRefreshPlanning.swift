@@ -35,7 +35,7 @@ nonisolated enum StoreDomainEvent: Hashable, Sendable {
     case checklistChanged
     case ledgerChanged(taskID: UUID?, dateInterval: StoreInvalidationRange?, isVisible: Bool)
     case pomodoroChanged(taskID: UUID?)
-    case preferenceChanged(key: String?)
+    case preferenceChanged
     case countdownChanged
     case inboxChanged
     case fullSync

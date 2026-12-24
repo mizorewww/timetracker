@@ -41,7 +41,6 @@ nonisolated extension AnalyticsStore {
             points.append(
                 groupPoint(
                     id: "task-\(task.id.uuidString)-direct",
-                    kind: .rootTask,
                     title: task.title,
                     subtitle: AppStrings.localized("task.detail.directTime"),
                     visual: TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex),
@@ -57,7 +56,6 @@ nonisolated extension AnalyticsStore {
             points.append(
                 groupPoint(
                     id: "task-\(child.id.uuidString)",
-                    kind: .rootTask,
                     title: child.title,
                     subtitle: dayText(child.id) ?? AppStrings.localized("task.detail.childBranch"),
                     visual: TaskVisualPresentation(iconName: child.iconName, colorHex: child.colorHex),

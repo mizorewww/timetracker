@@ -11,9 +11,6 @@ nonisolated enum AnalyticsSelectionPolicy {
             if lhs.grossSeconds != rhs.grossSeconds {
                 return lhs.grossSeconds > rhs.grossSeconds
             }
-            if lhs.wallSeconds != rhs.wallSeconds {
-                return lhs.wallSeconds > rhs.wallSeconds
-            }
             let titleOrder = lhs.title.localizedStandardCompare(rhs.title)
             if titleOrder != .orderedSame {
                 return titleOrder == .orderedAscending

@@ -10,7 +10,6 @@ nonisolated extension AnalyticsStore {
                 let root = input.taskByID[taskID]
                 return groupPoint(
                     id: "root-\(taskID.uuidString)",
-                    kind: .rootTask,
                     title: input.title(ofTask: taskID),
                     subtitle: root == nil ? AppStrings.localized("task.unavailable.path") : "",
                     visual: TaskVisualPresentation(iconName: root?.iconName, colorHex: root?.colorHex),
@@ -33,7 +32,6 @@ nonisolated extension AnalyticsStore {
                 .flatMap { input.categoryByRootTaskID[$0.id] }
             return groupPoint(
                 id: "category-\(categoryID?.uuidString ?? "uncategorized")",
-                kind: .category,
                 title: category?.title ?? AppStrings.localized("taskCategory.uncategorized"),
                 subtitle: AppStrings.localized("analytics.group.category"),
                 visual: TaskVisualPresentation(
@@ -47,25 +45,18 @@ nonisolated extension AnalyticsStore {
 
     func groupPoint(
         id: String,
-        kind: AnalyticsGroupBreakdownPoint.GroupKind,
         title: String,
         subtitle: String,
         visual: TaskVisualPresentation,
         items: [AnalyticsBoundedSegment]
     ) -> AnalyticsGroupBreakdownPoint {
-        let gross = items.reduce(0) { $0 + $1.durationSeconds }
-        let wall = TimeAggregationService.mergeOverlappingIntervals(items.map(\.interval)).reduce(0) {
-            $0 + Int($1.end.timeIntervalSince($1.start))
-        }
-        return AnalyticsGroupBreakdownPoint(
+        AnalyticsGroupBreakdownPoint(
             id: id,
-            kind: kind,
             title: title,
             subtitle: subtitle,
             iconName: visual.symbolName,
             colorHex: visual.colorHex,
-            grossSeconds: gross,
-            wallSeconds: wall
+            grossSeconds: items.reduce(0) { $0 + $1.durationSeconds }
         )
     }
 }

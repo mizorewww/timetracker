@@ -84,6 +84,6 @@ extension TimeTrackerStore {
 
         // The refresh drops requests made with the old settings and asks again.
         inboxSuggestionFailureByItemID.removeAll()
-        finishStoreScopedMutation(events: [.preferenceChanged(key: nil)])
+        finishStoreScopedMutation(events: [.preferenceChanged])
     }
 }

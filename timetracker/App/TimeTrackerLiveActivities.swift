@@ -117,6 +117,12 @@ final class LiveActivityCoordinator {
 
         let content = ActivityContent(state: timer, staleDate: nil)
         let running = activities.filter { [.pending, .active, .stale].contains($0.activityState) }
+        // One that the system ended stays on the Lock Screen for hours.
+        for activity in activities
+            where activity.activityState == .ended && activity.content.state.segmentID != timer.segmentID
+        {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
         var current = running.first { $0.content.state.segmentID == timer.segmentID }
         if current == nil {
             // Before asking who removed it: turning the feature off removes it

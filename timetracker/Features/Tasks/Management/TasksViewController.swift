@@ -86,7 +86,7 @@ final class TasksViewController: SearchableListViewController {
             id: section.id,
             headerConfiguration: TaskCategoryHeaderView.configuration(
                 for: section,
-                isExpanded: section.rows.isEmpty ? nil : isExpanded,
+                isExpanded: isExpanded,
                 menu: categoryActions(section),
                 onToggle: { [weak self] in
                     self?.collapsedSectionIDs.toggle(section.id)

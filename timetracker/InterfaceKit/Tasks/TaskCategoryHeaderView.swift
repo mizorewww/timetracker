@@ -49,7 +49,8 @@ final class TaskCategoryHeaderView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    /// `isExpanded` is nil for a header that cannot collapse.
+    /// `isExpanded` is nil in a list whose sections cannot collapse. A section
+    /// without rows keeps the chevron's place, to line up with the others.
     static func configuration(
         for section: TaskTreeSection,
         isExpanded: Bool? = nil,
@@ -83,6 +84,8 @@ final class TaskCategoryHeaderView: UIView {
             chevron.setExpanded(isExpanded, animated: window != nil && shownSectionID == section.id)
         }
         shownSectionID = section.id
+        let isExpanded = section.rows.isEmpty ? nil : isExpanded
+        chevron.alpha = isExpanded == nil ? 0 : 1
 
         toggle.isUserInteractionEnabled = isExpanded != nil
         toggle.accessibilityLabel = section.title

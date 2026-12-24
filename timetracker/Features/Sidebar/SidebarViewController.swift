@@ -50,7 +50,7 @@ final class SidebarViewController: ListViewController {
                 id: section.id,
                 headerConfiguration: TaskCategoryHeaderView.configuration(
                     for: section,
-                    isExpanded: section.rows.isEmpty ? nil : isExpanded,
+                    isExpanded: isExpanded,
                     onToggle: { [weak self] in
                         self?.collapsedSectionIDs.toggle(section.id)
                         self?.reload()

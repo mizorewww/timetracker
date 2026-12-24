@@ -3,12 +3,6 @@ import UIKit
 /// The header of a category's tasks: symbol, title, an optional chevron that
 /// collapses the section and an optional menu.
 final class TaskCategoryHeaderView: UIView {
-    enum Style {
-        case page
-        /// Small text, for pickers.
-        case compact
-    }
-
     private let toggle = UIControl()
     private let chevron = DisclosureChevronView()
     private let symbolView = UIImageView()
@@ -59,7 +53,6 @@ final class TaskCategoryHeaderView: UIView {
     /// `isExpanded` is nil for a header that cannot collapse.
     static func configuration(
         for section: TaskTreeSection,
-        style: Style = .page,
         isExpanded: Bool? = nil,
         identifier: String? = nil,
         menu: [RowAction] = [],
@@ -69,21 +62,19 @@ final class TaskCategoryHeaderView: UIView {
             insets: .init(top: 4, leading: 16, bottom: 4, trailing: menu.isEmpty ? 16 : 4),
             minimumHeight: isExpanded == nil ? 0 : Theme.minimumTarget
         ) { view in
-            view.configure(section, style: style, isExpanded: isExpanded, identifier: identifier, menu: menu)
+            view.configure(section, isExpanded: isExpanded, identifier: identifier, menu: menu)
             view.onToggle = onToggle
         }
     }
 
     private func configure(
         _ section: TaskTreeSection,
-        style: Style,
         isExpanded: Bool?,
         identifier: String?,
         menu: [RowAction]
     ) {
-        let font = style == .page ? Theme.font(.body, weight: .semibold) : UIFont.preferredFont(forTextStyle: .caption1)
+        let font = Theme.font(.body, weight: .semibold)
         titleLabel.font = font
-        titleLabel.textColor = style == .page ? .label : .secondaryLabel
         titleLabel.text = section.title
         symbolView.preferredSymbolConfiguration = .init(font: font)
         symbolView.image = UIImage(systemName: section.iconName)

@@ -118,7 +118,7 @@ final class TaskPickerViewController: SearchableListViewController {
             sections += store.taskTreeSections(expandedTaskIDs: expandedTaskIDs).map { section in
                 ListSection(
                     id: section.id,
-                    headerConfiguration: TaskCategoryHeaderView.configuration(for: section, style: .compact),
+                    headerConfiguration: TaskCategoryHeaderView.configuration(for: section),
                     rows: section.rows.filter { isShown($0.taskID, isInTree: true) }
                         .compactMap { row(for: $0.taskID, in: $0) }
                 )

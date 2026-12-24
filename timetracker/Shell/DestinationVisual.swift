@@ -5,6 +5,11 @@ struct DestinationVisual {
     let symbolName: String
     let tint: UIColor
 
+    /// Keeps its color in bars, which draw images in their own.
+    var image: UIImage? {
+        UIImage(systemName: symbolName)?.withTintColor(tint, renderingMode: .alwaysOriginal)
+    }
+
     static let settings = DestinationVisual(symbolName: "gearshape.fill", tint: .systemTeal)
 }
 

@@ -13,7 +13,7 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate {
         tabs = TimeTrackerStore.DesktopDestination.allCases.map { destination in
             UITab(
                 title: destination.title,
-                image: UIImage(systemName: destination.visual.symbolName),
+                image: destination.visual.image,
                 identifier: destination.rawValue
             ) { _ in
                 PageFactory.page(for: destination, context: context, shell: .compact)

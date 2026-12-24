@@ -9,6 +9,8 @@ final class TaskForm {
     private unowned let page: ListViewController
     private var isEditingNotes: Bool
     private var hasEditedTitle = false
+    /// Comes back when the date is only switched off and on.
+    private var removedDueDate: Date?
     /// Runs when an edit is complete: a field lost focus or a symbol was picked.
     var onCommit: () -> Void = {}
 
@@ -98,7 +100,7 @@ final class TaskForm {
     private func parentRow(isEnabled: Bool) -> ListRow {
         let value: String = if draft.parentID == nil {
             AppStrings.localized("editor.task.rootLevel")
-        } else if let parent = session.parentCandidates.first(where: { $0.id == draft.parentID }) {
+        } else if let parent = draft.parentID.flatMap(store.task(for:)) {
             store.isTaskVisible(parent) ? parent.title : String.localizedStringWithFormat(
                 AppStrings.localized("task.parent.currentUnavailableFormat"), parent.title
             )
@@ -126,7 +128,9 @@ final class TaskForm {
         }
         let mode = TaskHierarchyPickerMode.singleSelection(
             selectedTaskID: draft.parentID,
-            context: .taskParent(candidateIDs: Set(session.parentCandidates.map(\.id)))
+            context: .taskParent(
+                candidateIDs: Set(store.validParentTasks(for: draft.taskID).map(\.id) + [draft.parentID].compactMap(\.self))
+            )
         )
         page.show(TaskPickerViewController(
             context: context,
@@ -167,15 +171,19 @@ final class TaskForm {
             .toggle(
                 id: "due.toggle",
                 title: AppStrings.localized("editor.task.setDue"),
-                isOn: draft.hasDueDate,
+                isOn: draft.dueAt != nil,
                 identifier: "task.editor.due.toggle"
             ) { [self] isOn in
-                draft.hasDueDate = isOn
-                if isOn, draft.dueAt < Date() { draft.dueAt = Self.defaultDueDate }
+                if isOn {
+                    draft.dueAt = removedDueDate ?? Self.defaultDueDate
+                } else {
+                    removedDueDate = draft.dueAt
+                    draft.dueAt = nil
+                }
             },
         ]
-        if draft.hasDueDate {
-            rows.append(.date(id: "due", title: AppStrings.localized("editor.task.due"), date: draft.dueAt) { [self] in
+        if let dueAt = draft.dueAt {
+            rows.append(.date(id: "due", title: AppStrings.localized("editor.task.due"), date: dueAt) { [self] in
                 draft.dueAt = $0
             })
         }
@@ -205,7 +213,7 @@ final class TaskForm {
         var rows = [ListRow.toggle(
             id: "quantity.toggle",
             title: AppStrings.localized("task.quantity.editor.toggle"),
-            isOn: draft.quantityGoal != nil || draft.requiresQuantityGoalRemovalConfirmation,
+            isOn: draft.quantityGoal != nil,
             isEnabled: isIncomplete == false,
             identifier: "task.editor.quantity.toggle"
         ) { [self] in setQuantityEnabled($0) }]
@@ -256,11 +264,11 @@ final class TaskForm {
 
     private func setQuantityEnabled(_ isEnabled: Bool) {
         if isEnabled {
-            session.draft.setQuantityGoal(TaskQuantityGoalDraft(
+            draft.quantityGoal = TaskQuantityGoalDraft(
                 unitLabel: AppStrings.localized("task.quantity.editor.defaultUnit")
-            ))
-        } else if draft.baseline?.quantityGoalMutationID == nil {
-            session.draft.setQuantityGoal(nil)
+            )
+        } else if session.stored.quantityGoal == nil {
+            draft.quantityGoal = nil
         } else {
             // The switch goes back on until the removal is confirmed.
             page.reload()
@@ -269,45 +277,35 @@ final class TaskForm {
                 message: AppStrings.localized("task.quantity.editor.remove.message"),
                 actionTitle: AppStrings.localized("task.quantity.editor.remove.confirm"),
                 actionIdentifier: "task.editor.quantity.remove.confirm"
-            ) { [session] in session.draft.confirmQuantityGoalRemoval() }
+            ) { [session] in session.draft.quantityGoal = nil }
         }
     }
 
     private func updateQuantityGoal<Value>(_ field: WritableKeyPath<TaskQuantityGoalDraft, Value>, to value: Value) {
-        guard var goal = draft.quantityGoal else { return }
-        goal[keyPath: field] = value
-        session.draft.setQuantityGoal(goal)
+        draft.quantityGoal?[keyPath: field] = value
     }
 
     // MARK: - Recurrence
 
     var recurrenceSection: ListSection {
         let isGenerated = draft.taskID.map(store.isGeneratedRecurrenceTask(taskID:)) ?? false
-        let isBlocked = draft.baseline?.recurrenceRuleMutationID == nil
+        let isBlocked = session.stored.dailyRecurrence == nil
             && draft.taskID.map(store.taskHasActiveWork(taskID:)) ?? false
-        var rows: [ListRow]
-        if isGenerated {
-            rows = [.text(
+        let rows: [ListRow] = if isGenerated {
+            [.text(
                 id: "recurrence.generated",
                 title: AppStrings.localized("task.recurrence.editor.generatedTask"),
                 symbol: "calendar.badge.clock",
                 identifier: "task.editor.recurrence.generated"
             )]
         } else {
-            rows = [.toggle(
+            [.toggle(
                 id: "recurrence.daily",
                 title: AppStrings.localized("task.recurrence.editor.daily"),
                 isOn: draft.dailyRecurrence?.isEnabled == true,
                 isEnabled: isBlocked == false || draft.dailyRecurrence != nil,
                 identifier: "task.editor.recurrence.daily"
-            ) { [session] in session.draft.setDailyRecurrenceEnabled($0) }]
-            if isBlocked, draft.dailyRecurrence != nil {
-                rows.append(.message(
-                    id: "recurrence.error",
-                    text: TaskRecurrenceMutationError.templateHasActiveWork.localizedDescription,
-                    identifier: "task.editor.recurrence.activeWork.error"
-                ))
-            }
+            ) { [session] in session.setDailyRecurrenceEnabled($0) }]
         }
         return ListSection(
             id: "recurrence",
@@ -372,12 +370,7 @@ final class TaskForm {
             placeholder: AppStrings.localized("editor.checklist.itemPlaceholder"),
             identifierPrefix: "task.editor.checklist",
             onRename: { [session] title in session.updateChecklistItem(id: id) { $0.title = title } },
-            onToggle: { [self] in
-                // The title was just left. What changed elsewhere meanwhile comes
-                // first, or this would be an edit of an outdated task.
-                page.updatePropertiesIfNeeded()
-                session.toggleChecklistItem(id: id)
-            },
+            onToggle: { [session] in session.toggleChecklistItem(id: id) },
             onType: { [session] text in session.updateChecklistItem(id: id) { $0.title = text } },
             onReturn: { [self] in addChecklistItem(after: id) },
             onDeleteEmpty: { [session] in session.deleteUnsavedChecklistItem(id: id) },
@@ -413,8 +406,6 @@ final class TaskForm {
             page.view.endEditing(true)
             return
         }
-        // Saves what was typed before a blank item holds saving back.
-        onCommit()
         page.beginEditing(row: session.addChecklistItem(after: id).uuidString)
         // The page says what is not saved only while no field is in use.
         page.reload()

@@ -331,16 +331,9 @@ extension TimeTrackerStore {
 
     private func rebuildTaskCategoryIndexes() {
         taskCategoryByID = taskCategories.visibleDeduplicatedByID().latestByID()
-        let logicalWinners = taskCategoryAssignments
+        taskCategoryIDByRootTaskID = taskCategoryAssignments
             .logicalWinners(by: \.taskID)
-        taskCategoryAssignmentByRootTaskID = logicalWinners.filter {
-            $0.value.deletedAt == nil
-        }
-        let categoryIDs: [UUID: UUID] = logicalWinners.compactMapValues { assignment -> UUID? in
-            guard assignment.deletedAt == nil else { return nil }
-            return assignment.categoryID
-        }
-        taskCategoryIDByRootTaskID = categoryIDs
+            .compactMapValues { $0.deletedAt == nil ? $0.categoryID : nil }
     }
 
     func taskAndDescendantIDs(for taskID: UUID) -> Set<UUID> {

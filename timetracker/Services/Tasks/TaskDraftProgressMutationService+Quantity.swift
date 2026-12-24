@@ -4,7 +4,6 @@ import SwiftData
 nonisolated extension TaskDraftProgressMutationService {
     func saveQuantityGoal(
         _ draft: TaskQuantityGoalDraft?,
-        confirmsProgressReset: Bool,
         taskID: UUID,
         now: Date
     ) throws {
@@ -28,10 +27,6 @@ nonisolated extension TaskDraftProgressMutationService {
 
         guard let draft else {
             guard let existing, existing.deletedAt == nil else { return }
-            guard confirmsProgressReset else {
-                throw TaskProgressDraftMutationError
-                    .quantityGoalRemovalRequiresConfirmation
-            }
             existing.markDeleted(at: now, deviceID: deviceID)
             activeEntries.forEach { $0.markDeleted(at: now, deviceID: deviceID) }
             return

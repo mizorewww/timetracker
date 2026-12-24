@@ -121,12 +121,7 @@ struct TaskRecurrenceWorkEligibilityTests {
         try store.configureIfNeeded(context: context)
         #expect(try store.isTaskAvailableForTracking(#require(store.task(for: fixture.templateTaskID))) == false)
 
-        var draft = try store.editorDraft(for: #require(store.task(for: other.id)))
-        draft.title = "Renamed"
-        guard case .saved = store.saveTaskDraftResult(draft) else {
-            Issue.record("The other task could not be saved")
-            return
-        }
+        try store.editTask(other.id) { $0.title = "Renamed" }
 
         #expect(try store.isTaskAvailableForTracking(#require(store.task(for: fixture.templateTaskID))) == false)
     }

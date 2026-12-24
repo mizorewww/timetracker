@@ -102,8 +102,12 @@ final class ChecklistRowView: UIStackView {
         titleView.onReturn = content.onReturn
         titleView.onDeleteEmpty = content.onDeleteEmpty
         titleView.returnKeyType = content.onReturn == nil ? .done : .next
-        // A change from another device never replaces a title being typed.
-        guard titleView.isFirstResponder == false else { return }
+        guard titleView.isFirstResponder == false else {
+            // A row that hears of every keystroke is given back what was typed.
+            // Another title was made elsewhere and only goes on from here.
+            if content.onType != nil { titleView.setTextIfNeeded(content.title) }
+            return
+        }
         if changesState { Motion.crossfade(titleView, showTitle) } else { showTitle() }
     }
 

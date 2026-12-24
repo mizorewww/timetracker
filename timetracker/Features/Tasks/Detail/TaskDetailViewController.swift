@@ -9,7 +9,6 @@ final class TaskDetailViewController: ListViewController {
     private let shell: RootLayoutPolicy.Shell
     let session: TaskEditorSession
     private let autosave: TaskDetailAutosaveController
-    private var shownProblem: TaskDetailAutosaveController.Problem?
     private let registrationID = UUID()
     private lazy var form = TaskForm(context: context, session: session, page: self)
     var range = AnalyticsRange.week
@@ -90,68 +89,31 @@ final class TaskDetailViewController: ListViewController {
     }
 
     override func updateProperties() {
-        synchronizeSession()
+        if let task = store.task(for: taskID) {
+            title = task.title
+            addTimeItem.isHidden = store.isTaskAvailableForTracking(task) == false
+            session.synchronize()
+            autosave.scheduleSave()
+        }
         super.updateProperties()
-        let problem = autosave.problem
-        defer { shownProblem = problem }
-        // Another edit made below the question does not ask it again.
-        if problem == .conflicted, shownProblem != .conflicted, session.pendingReloadDraft == nil { askAboutStaleDraft() }
     }
 
     // MARK: - Saving
 
-    private func synchronizeSession() {
-        guard let task = store.task(for: taskID) else { return }
-        title = task.title
-        addTimeItem.isHidden = store.isTaskAvailableForTracking(task) == false
-        session.synchronizeWithStoreIfClean(
-            taskID: taskID,
-            sourceBaseline: store.editorDraft(for: task).baseline,
-            parentCandidateIDs: store.validParentTasks(for: taskID).map(\.id),
-            isEditing: isEditingText
-        )
-        autosave.scheduleSave()
-    }
-
     func commitField() {
         let knownProblem = autosave.problem
-        // Below a symbol picker the page does not follow the store by itself. In
-        // sight it does, but not while the caret moves from one field to the next.
-        if view.window == nil { synchronizeSession() }
         autosave.save()
-        // It may also never be seen again.
+        // Below a symbol picker the page may never be seen again.
         if view.window == nil, let problem = autosave.problem, problem != knownProblem {
             presentUnsavedChanges(problem)
         }
-        // Takes over what changed elsewhere while the field was edited.
         reload()
     }
 
     /// Saves every pending edit; false when one could not be saved.
     @discardableResult
     func saveNow() -> Bool {
-        // A new checklist item without a title would hold everything back.
-        if session.isPersistenceValid == false { view.endEditing(true) }
-        return autosave.save()
-    }
-
-    /// The task changed elsewhere since the edit began.
-    private func askAboutStaleDraft() {
-        view.endEditing(true)
-        session.prepareLatestDraft()
-        guard session.pendingReloadDraft != nil else { return }
-        let alert = UIAlertController(
-            title: AppStrings.localized("task.editor.stale.title"),
-            message: AppStrings.localized("task.editor.stale.reloadMessage"),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(
-            title: AppStrings.localized("task.editor.stale.reload"), style: .destructive
-        ) { [session] _ in session.reloadLatestDraft() })
-        alert.addAction(UIAlertAction(
-            title: AppStrings.localized("task.editor.stale.keepEditing"), style: .cancel
-        ) { [session] _ in session.pendingReloadDraft = nil })
-        topmostPresented.present(alert, animated: true)
+        autosave.save()
     }
 
     // MARK: - Sections

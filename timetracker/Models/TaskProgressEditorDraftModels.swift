@@ -48,28 +48,3 @@ nonisolated struct TaskDailyRecurrenceDraft: Codable, Equatable, Sendable {
         timeZoneIdentifier = rule.timeZoneIdentifier
     }
 }
-
-enum TaskQuantityEntryRevision {
-    private static let domain =
-        "timetracker.task-quantity-entry-revision.v1"
-
-    @MainActor
-    static func value(
-        taskID: UUID,
-        entries: [TaskQuantityEntry]
-    ) -> UUID {
-        let components = entries
-            .filter { $0.taskID == taskID }
-            .visibleDeduplicatedByID()
-            .map {
-                $0.id.uuidString.lowercased() + ":" +
-                    $0.clientMutationID.uuidString.lowercased()
-            }
-            .sorted()
-        return DeterministicUUID.version8(
-            domain: domain,
-            components: [taskID.uuidString.lowercased()] +
-                components
-        )
-    }
-}

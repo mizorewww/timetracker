@@ -166,7 +166,6 @@ final class TimeTrackerStore {
     @ObservationIgnored var storeMutationObserver: SyncNotificationObserverToken?
     var taskCategoryByID: [UUID: TaskCategory] = [:]
     var taskCategoryIDByRootTaskID: [UUID: UUID] = [:]
-    var taskCategoryAssignmentByRootTaskID: [UUID: TaskCategoryAssignment] = [:]
     var forecastEligibleTaskIDCache: Set<UUID> = []
     /// Single owner of the task lookups (`taskByID`, `childrenByParentID`,
     /// paths); the facade exposes them as read-through properties.

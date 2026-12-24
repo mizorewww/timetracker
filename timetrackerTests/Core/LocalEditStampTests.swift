@@ -21,12 +21,7 @@ struct LocalEditStampTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
-        var draft = try store.editorDraft(for: #require(store.task(for: moved.id)))
-        draft.parentID = target.id
-        guard case .saved = store.saveTaskDraftResult(draft) else {
-            Issue.record("The task could not be moved")
-            return
-        }
+        try store.editTask(moved.id) { $0.parentID = target.id }
 
         let tasks = try ModelContext(context.container).fetch(FetchDescriptor<TaskNode>()).latestByID()
         #expect(tasks[moved.id]?.parentID == target.id)
@@ -56,12 +51,9 @@ struct LocalEditStampTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
-        var draft = try store.editorDraft(for: #require(store.task(for: task.id)))
-        draft.title = "Edited"
-        draft.checklistItems[0].title = "Edited"
-        guard case .saved = store.saveTaskDraftResult(draft) else {
-            Issue.record("The task could not be saved")
-            return
+        try store.editTask(task.id) {
+            $0.title = "Edited"
+            $0.checklistItems[0].title = "Edited"
         }
         try store.updateCountdownEvent(event, title: "Edited")
         try store.toggleInboxItem(inboxItem)

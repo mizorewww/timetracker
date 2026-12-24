@@ -18,12 +18,7 @@ struct StoreScopedChecklistCommandCoordinatorTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
-        var draft = try store.editorDraft(for: #require(store.task(for: task.id)))
-        draft.checklistItems[0].title = "Renamed"
-        guard case .saved = store.saveTaskDraftResult(draft) else {
-            Issue.record("The checklist could not be saved")
-            return
-        }
+        try store.editTask(task.id) { $0.checklistItems[0].title = "Renamed" }
 
         #expect(store.checklistItems(for: task.id).map(\.title) == ["Renamed"])
         #expect(try ModelContext(context.container).fetch(FetchDescriptor<ChecklistItemVisual>()).isEmpty)

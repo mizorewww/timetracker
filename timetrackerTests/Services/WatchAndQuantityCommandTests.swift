@@ -125,17 +125,12 @@ struct WatchAndQuantityCommandTests {
     @Test
     func quantityEntriesAreRecordedEditedAndDeleted() throws {
         let context = try makeTestContext()
+        let taskID = try SwiftDataTaskRepository(context: context, deviceID: "seed")
+            .createTask(title: "Water", parentID: nil).id
+        try context.save()
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
-        let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
-            .createTask(title: "Water", parentID: nil)
-        try context.save()
-        var draft = TaskEditorDraft(task: task, checklistItems: [])
-        draft.quantityGoal = TaskQuantityGoalDraft(targetAmount: 8, unitLabel: "cups")
-        guard case let .saved(taskID) = store.saveTaskDraftResult(draft) else {
-            Issue.record("Goal save failed")
-            return
-        }
+        try store.editTask(taskID) { $0.quantityGoal = TaskQuantityGoalDraft(targetAmount: 8, unitLabel: "cups") }
         func shownProgress() throws -> TaskQuantityProgressSnapshot {
             guard case let .available(detail) = store.taskQuantityDetail(for: taskID) else {
                 throw TaskQuantityEntryMutationError.quantityGoalUnavailable
@@ -152,12 +147,7 @@ struct WatchAndQuantityCommandTests {
         }
         // A sheet opened for cups must not record litres.
         let cups = try shownProgress()
-        var otherUnit = try store.editorDraft(for: #require(store.task(for: taskID)))
-        otherUnit.quantityGoal = TaskQuantityGoalDraft(targetAmount: 2, unitLabel: "litres")
-        guard case .saved = store.saveTaskDraftResult(otherUnit) else {
-            Issue.record("Unit change failed")
-            return
-        }
+        try store.editTask(taskID) { $0.quantityGoal = TaskQuantityGoalDraft(targetAmount: 2, unitLabel: "litres") }
         #expect(throws: TaskQuantityEntryMutationError.quantityGoalChanged) {
             try store.recordTaskQuantity(cups, amount: 2)
         }

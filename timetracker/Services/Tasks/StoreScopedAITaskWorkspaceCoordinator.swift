@@ -135,8 +135,7 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
     func saveProgress(of task: AITaskWorkspaceTask, in context: ModelContext) throws {
         let draft = try TaskProgressDraftPersistencePolicy.prepare(
             quantityGoal: task.quantityGoal,
-            dailyRecurrence: task.dailyRecurrence,
-            confirmsQuantityProgressReset: true
+            dailyRecurrence: task.dailyRecurrence
         )
         _ = try TaskDraftProgressMutationService(context: context, deviceID: DeviceIdentity.current)
             .apply(draft, to: task.id, now: Date())

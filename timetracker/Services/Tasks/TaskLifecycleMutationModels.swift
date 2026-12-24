@@ -1,18 +1,11 @@
 import Foundation
 
-nonisolated enum TaskDraftSaveResult: Equatable, Sendable {
-    case saved(taskID: UUID)
-    case stale
-    case failed(message: String)
-}
-
 enum TaskLifecycleMutationError: LocalizedError, Equatable {
     case taskNotFound
     case activeWorkMustStop
     case archivedAncestorMustRestoreFirst
     case parentChangeBlocked(TaskParentChangeBlocker)
     case parentUnavailable
-    case staleDraft
 
     var errorDescription: String? {
         switch self {
@@ -30,8 +23,6 @@ enum TaskLifecycleMutationError: LocalizedError, Equatable {
             return AppStrings.localized(key)
         case .parentUnavailable:
             return AppStrings.localized("task.parentUnavailable")
-        case .staleDraft:
-            return AppStrings.localized("task.editor.staleDraft")
         }
     }
 }

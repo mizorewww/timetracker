@@ -4,7 +4,6 @@ nonisolated enum TaskProgressDraftMutationError: LocalizedError, Equatable {
     case invalidTargetAmount
     case unitRequired
     case unitChangeRequiresProgressReset
-    case quantityGoalRemovalRequiresConfirmation
     case incompleteQuantityGraph
     case existingRecurrenceMustBePreserved
 
@@ -16,10 +15,6 @@ nonisolated enum TaskProgressDraftMutationError: LocalizedError, Equatable {
             AppStrings.localized("task.quantity.error.unitRequired")
         case .unitChangeRequiresProgressReset:
             AppStrings.localized("task.quantity.error.unitChangeRequiresReset")
-        case .quantityGoalRemovalRequiresConfirmation:
-            AppStrings.localized(
-                "task.quantity.error.removalRequiresConfirmation"
-            )
         case .incompleteQuantityGraph:
             AppStrings.localized("task.quantity.error.incompleteGraph")
         case .existingRecurrenceMustBePreserved:
@@ -32,15 +27,13 @@ nonisolated enum TaskProgressDraftMutationError: LocalizedError, Equatable {
 
 nonisolated struct PreparedTaskProgressDraft: Equatable {
     let quantityGoal: TaskQuantityGoalDraft?
-    let confirmsQuantityProgressReset: Bool
     let dailyRecurrence: TaskDailyRecurrenceDraft?
 }
 
 nonisolated enum TaskProgressDraftPersistencePolicy {
     static func prepare(
         quantityGoal: TaskQuantityGoalDraft?,
-        dailyRecurrence: TaskDailyRecurrenceDraft?,
-        confirmsQuantityProgressReset: Bool = false
+        dailyRecurrence: TaskDailyRecurrenceDraft?
     ) throws -> PreparedTaskProgressDraft {
         if let dailyRecurrence {
             guard TaskRecurrenceDayKey.isCanonical(dailyRecurrence.startDayKey) else {
@@ -52,7 +45,6 @@ nonisolated enum TaskProgressDraftPersistencePolicy {
         }
         return try PreparedTaskProgressDraft(
             quantityGoal: prepare(quantityGoal),
-            confirmsQuantityProgressReset: confirmsQuantityProgressReset,
             dailyRecurrence: dailyRecurrence
         )
     }

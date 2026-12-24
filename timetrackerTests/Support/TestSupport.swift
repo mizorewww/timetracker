@@ -125,3 +125,15 @@ final class InMemoryCredentialStore: LLMCredentialStoring {
         self.credential = credential
     }
 }
+
+extension TimeTrackerStore {
+    /// Edits a task as its page does.
+    func editTask(
+        _ taskID: UUID, selectsSavedTask: Bool = true, _ change: (inout TaskEditorDraft) -> Void
+    ) throws {
+        let stored = try editorDraft(for: #require(task(for: taskID)))
+        var draft = stored
+        change(&draft)
+        try saveTaskDraft(draft, from: stored, selectsSavedTask: selectsSavedTask)
+    }
+}

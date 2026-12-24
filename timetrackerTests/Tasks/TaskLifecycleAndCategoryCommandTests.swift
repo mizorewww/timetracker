@@ -163,11 +163,8 @@ struct TaskLifecycleAndCategoryCommandTests {
         )
         session.draft.title = "Read more"
         session.draft.quantityGoal = TaskQuantityGoalDraft(targetAmount: 5, unitLabel: "chapters")
-        #expect(session.isPersistenceValid)
-        guard case .saved = store.saveTaskDraftResult(session.draft) else {
-            Issue.record("The task could not be saved")
-            return
-        }
+        #expect(session.isValid)
+        try session.save()
 
         #expect(store.task(for: task.id)?.title == "Read more")
         guard case let .available(progress) = store.taskQuantityProgressReadState(for: task.id) else {
@@ -175,34 +172,6 @@ struct TaskLifecycleAndCategoryCommandTests {
             return
         }
         #expect(progress.entryCount == 0)
-    }
-
-    /// Saving then offers the latest version, as for any other change.
-    @Test
-    func aGoalChangedElsewhereMakesTheDraftStaleNotInvalid() throws {
-        let context = try makeTestContext()
-        let task = TaskNode(title: "Read", parentID: nil, deviceID: "other")
-        let goal = TaskQuantityGoal(taskID: task.id, targetAmount: 10, unitLabel: "pages", deviceID: "other")
-        context.insert(task)
-        context.insert(goal)
-        try context.save()
-        let store = TimeTrackerStore()
-        try store.configureIfNeeded(context: context)
-        let session = try TaskEditorSession(
-            store: store, initialDraft: store.editorDraft(for: #require(store.task(for: task.id)))
-        )
-
-        goal.targetAmount = 20
-        goal.markMutated(at: Date(), deviceID: "other")
-        try context.save()
-        try store.refresh()
-        session.draft.notes = "Typed meanwhile"
-
-        #expect(session.isPersistenceValid)
-        guard case .stale = store.saveTaskDraftResult(session.draft) else {
-            Issue.record("The outdated draft was not refused as stale")
-            return
-        }
     }
 
     @Test
@@ -217,12 +186,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
-        var draft = try store.editorDraft(for: #require(store.task(for: edited.id)))
-        draft.title = "Renamed"
-        guard case .saved = store.saveTaskDraftResult(draft) else {
-            Issue.record("The title could not be saved")
-            return
-        }
+        try store.editTask(edited.id) { $0.title = "Renamed" }
 
         #expect(store.task(for: edited.id)?.title == "Renamed")
         #expect(store.task(for: sibling.id) != nil)
@@ -241,12 +205,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
-        var draft = try store.editorDraft(for: #require(store.task(for: created.id)))
-        draft.title = "New title"
-        guard case .saved = store.saveTaskDraftResult(draft) else {
-            Issue.record("The title could not be saved")
-            return
-        }
+        try store.editTask(created.id) { $0.title = "New title" }
 
         #expect(try task(created.id, in: context.container).title == "New title")
         let saved = SwiftDataTaskRepository(context: ModelContext(context.container), deviceID: "test")
@@ -359,14 +318,8 @@ struct TaskLifecycleAndCategoryCommandTests {
         store.selectedTaskID = other.id
         store.desktopDestination = .today
 
-        var draft = try store.editorDraft(for: #require(store.task(for: edited.id)))
-        draft.title = "Renamed"
-        let result = store.saveTaskDraftResult(draft, selectsSavedTask: false)
+        try store.editTask(edited.id, selectsSavedTask: false) { $0.title = "Renamed" }
 
-        guard case .saved = result else {
-            Issue.record("Autosave failed: \(result)")
-            return
-        }
         #expect(try task(edited.id, in: context.container).title == "Renamed")
         #expect(store.selectedTaskID == other.id)
         #expect(store.desktopDestination == .today)

@@ -55,71 +55,51 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
 }
 
 extension StoreScopedTaskLifecycleCommandCoordinator {
-    /// Returns the ID of the saved task.
+    /// Applies the edits that lead from `stored` to `draft` to the task as it
+    /// is now. Returns the ID of the saved task.
     func save(
         draft: TaskEditorDraft,
-        sanitizedTitle: String,
+        from stored: TaskEditorDraft,
         now: Date = Date()
     ) throws -> UUID {
-        // Authorization must reject a read-only store before any draft
-        // validation work; the session re-checks it before taking the lock.
-        try AppCloudSync.requireUserWritesAllowed()
-        let preparedProgress = try TaskProgressDraftPersistencePolicy
-            .prepare(
-                quantityGoal: draft.quantityGoal,
-                dailyRecurrence: draft.dailyRecurrence,
-                confirmsQuantityProgressReset: draft.confirmsQuantityProgressReset
-            )
-        return try session.withFreshMutationContext { context in
+        try session.withFreshMutationContext { context in
             let taskRepository = SwiftDataTaskRepository(context: context)
-            let tasksBeforeSave = try taskRepository.allNodes()
-            let existingTask: TaskNode?
+            let tasks = try taskRepository.allNodes()
+            var draft = draft.normalized(over: stored)
+            let savedTaskID: UUID
             if let taskID = draft.taskID {
-                guard let task = tasksBeforeSave.first(where: { $0.id == taskID }) else {
+                guard let task = tasks.first(where: { $0.id == taskID }) else {
                     throw TaskLifecycleMutationError.taskNotFound
                 }
-                existingTask = task
-            } else {
-                existingTask = nil
-            }
-
-            try Self.validateDraft(
-                draft,
-                existingTask: existingTask,
-                tasks: tasksBeforeSave,
-                taskRepository: taskRepository,
-                context: context
-            )
-
-            let sanitizedNotes = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-            let estimatedSeconds = TaskEstimatePolicy.seconds(fromMinutes: draft.estimatedMinutes)
-            let dueAt = draft.hasDueDate ? draft.dueAt : nil
-            let savedTaskID: UUID
-            if let existingTaskID = draft.taskID {
-                savedTaskID = existingTaskID
+                draft = try draft.rebased(
+                    from: stored, onto: Self.currentDraft(of: task, taskRepository: taskRepository, context: context)
+                )
+                try Self.validateParent(draft.parentID, of: task, tasks: tasks)
+                savedTaskID = taskID
                 try taskRepository.updateTask(
-                    taskID: existingTaskID,
-                    title: sanitizedTitle,
+                    taskID: taskID,
+                    title: draft.title,
                     parentID: draft.parentID,
                     categoryID: draft.categoryID,
                     colorHex: draft.colorHex,
                     iconName: draft.iconName,
-                    notes: sanitizedNotes,
-                    estimatedSeconds: estimatedSeconds,
-                    dueAt: dueAt,
-                    existingNodes: tasksBeforeSave
+                    notes: draft.notes.nilIfEmpty,
+                    estimatedSeconds: TaskEstimatePolicy.seconds(fromMinutes: draft.estimatedMinutes),
+                    dueAt: draft.dueAt,
+                    existingNodes: tasks
                 )
             } else {
+                try Self.validateParent(draft.parentID, of: nil, tasks: tasks)
                 savedTaskID = try taskRepository.createTask(
-                    title: sanitizedTitle,
+                    title: draft.title,
                     parentID: draft.parentID,
                     categoryID: draft.categoryID,
                     colorHex: draft.colorHex,
                     iconName: draft.iconName,
-                    notes: sanitizedNotes,
-                    estimatedSeconds: estimatedSeconds,
-                    dueAt: dueAt,
-                    existingNodes: tasksBeforeSave
+                    notes: draft.notes.nilIfEmpty,
+                    estimatedSeconds: TaskEstimatePolicy.seconds(fromMinutes: draft.estimatedMinutes),
+                    dueAt: draft.dueAt,
+                    existingNodes: tasks
                 ).id
             }
             try ChecklistDraftService().save(
@@ -128,88 +108,55 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 context: context,
                 deviceID: DeviceIdentity.current
             )
-            try TaskDraftProgressMutationService(
-                context: context,
-                deviceID: DeviceIdentity.current
-            ).apply(
-                preparedProgress,
+            try TaskDraftProgressMutationService(context: context, deviceID: DeviceIdentity.current).apply(
+                TaskProgressDraftPersistencePolicy.prepare(
+                    quantityGoal: draft.quantityGoal, dailyRecurrence: draft.dailyRecurrence
+                ),
                 to: savedTaskID,
                 now: now
             )
-
             return savedTaskID
         }
     }
-}
 
-extension StoreScopedTaskLifecycleCommandCoordinator {
-    static func validateDraft(
-        _ draft: TaskEditorDraft,
-        existingTask: TaskNode?,
-        tasks: [TaskNode],
-        taskRepository: SwiftDataTaskRepository,
-        context: ModelContext
-    ) throws {
-        if let existingTask {
-            var current = try currentBaseline(of: existingTask, taskRepository: taskRepository, context: context)
-            let deletesQuantityEntries = draft.quantityGoal == nil && draft.confirmsQuantityProgressReset
-            if let baseline = draft.baseline, deletesQuantityEntries == false {
-                // Amounts recorded meanwhile are no reason to refuse other edits.
-                current.quantityEntryRevision = baseline.quantityEntryRevision
-            }
-            guard draft.baseline == current else { throw TaskLifecycleMutationError.staleDraft }
-        }
-
-        let parentIsChanging = existingTask?.parentID != draft.parentID
-        if let existingTask, parentIsChanging,
-           let blocker = TaskTrackingAvailabilityService
-               .parentChangeBlocker(for: existingTask)
-        {
+    private static func validateParent(_ parentID: UUID?, of task: TaskNode?, tasks: [TaskNode]) throws {
+        guard parentID != task?.parentID else { return }
+        if let task, let blocker = TaskTrackingAvailabilityService.parentChangeBlocker(for: task) {
             throw TaskLifecycleMutationError.parentChangeBlocked(blocker)
         }
-        if let parentID = draft.parentID,
-           parentIsChanging,
-           TaskTrackingAvailabilityService
-               .visibleTaskIDs(tasks: tasks)
-               .contains(parentID) == false
-        {
+        if let parentID, TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks).contains(parentID) == false {
             throw TaskLifecycleMutationError.parentUnavailable
-        }
-
-        if draft.parentID == nil,
-           let categoryID = draft.categoryID,
-           try taskRepository.category(id: categoryID) == nil,
-           try existingTask.flatMap({ try taskRepository.categoryID(forRootTaskID: $0.id) }) != categoryID
-        {
-            throw TaskLifecycleMutationError.staleDraft
         }
     }
 
-    private static func currentBaseline(
+    private static func currentDraft(
         of task: TaskNode,
         taskRepository: SwiftDataTaskRepository,
         context: ModelContext
-    ) throws -> TaskEditorDraftBaseline {
+    ) throws -> TaskEditorDraft {
         let taskID = task.id
-        let checklistItems = try context.fetch(
+        let items = try context.fetch(
             FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID })
         ).visibleDeduplicatedByID()
-        let itemIDs = checklistItems.map(\.id)
+        let itemIDs = items.map(\.id)
         let visuals = try context.fetch(
             FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { itemIDs.contains($0.checklistItemID) })
         )
-        let assignment = try taskRepository.categoryAssignments().logicalWinners(by: \.taskID)[taskID]
-        return try TaskEditorDraftBaseline(
-            task: task,
-            categoryAssignment: assignment?.deletedAt == nil ? assignment : nil,
-            checklistItems: checklistItems,
-            visualByChecklistID: visuals
+        var checklist = ChecklistStore()
+        checklist.refresh(
+            items: items,
+            visualByItemID: visuals
                 .deduplicatedByID()
                 .logicalWinners(by: \.checklistItemID)
-                .filter { $0.value.deletedAt == nil },
+                .filter { $0.value.deletedAt == nil }
+        )
+        return try TaskEditorDraft(
+            task: task,
+            categoryID: taskRepository.categoryID(forRootTaskID: taskID),
+            checklistItems: checklist.items(for: taskID),
+            visualByChecklistID: checklist.visualByChecklistItemID,
             quantityGoal: taskRepository.taskQuantityGoals(taskID: taskID).first,
-            recurrenceRule: taskRepository.taskRecurrenceRules(taskID: taskID).first,
-            quantityEntries: taskRepository.taskQuantityEntries(taskID: taskID)
+            recurrenceRule: taskRepository.taskRecurrenceRules(taskID: taskID).first
         )
     }
 }

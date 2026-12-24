@@ -1,42 +1,8 @@
 import Foundation
 
-/// The rows an editor was opened with. A save is refused when one of them has
-/// changed since.
-nonisolated struct TaskEditorDraftBaseline: Equatable, Sendable {
-    let taskMutationID: UUID
-    let checklistItemMutationIDs: [UUID: UUID]
-    let checklistVisualMutationIDs: [UUID: UUID]
-    let categoryAssignmentMutationID: UUID?
-    let quantityGoalMutationID: UUID?
-    let recurrenceRuleMutationID: UUID?
-    var quantityEntryRevision: UUID
-
-    @MainActor
-    init(
-        task: TaskNode,
-        categoryAssignment: TaskCategoryAssignment?,
-        checklistItems: [ChecklistItem],
-        visualByChecklistID: [UUID: ChecklistItemVisual],
-        quantityGoal: TaskQuantityGoal?,
-        recurrenceRule: TaskRecurrenceRule?,
-        quantityEntries: [TaskQuantityEntry]
-    ) {
-        taskMutationID = task.clientMutationID
-        checklistItemMutationIDs = checklistItems.reduce(into: [:]) { $0[$1.id] = $1.clientMutationID }
-        checklistVisualMutationIDs = checklistItems.reduce(into: [:]) {
-            $0[$1.id] = visualByChecklistID[$1.id]?.clientMutationID
-        }
-        categoryAssignmentMutationID = categoryAssignment?.clientMutationID
-        quantityGoalMutationID = quantityGoal?.clientMutationID
-        recurrenceRuleMutationID = recurrenceRule?.clientMutationID
-        quantityEntryRevision = TaskQuantityEntryRevision.value(taskID: task.id, entries: quantityEntries)
-    }
-}
-
-nonisolated struct TaskEditorDraft: Identifiable, Equatable, Sendable {
-    let id: UUID
-    var baseline: TaskEditorDraftBaseline?
-    var taskID: UUID?
+nonisolated struct TaskEditorDraft: Equatable, Sendable {
+    /// Nil for a new task.
+    let taskID: UUID?
     var title: String
     var parentID: UUID?
     var categoryID: UUID?
@@ -44,16 +10,12 @@ nonisolated struct TaskEditorDraft: Identifiable, Equatable, Sendable {
     var iconName: String
     var notes: String
     var estimatedMinutes: Int?
-    var hasDueDate: Bool
-    var dueAt: Date
+    var dueAt: Date?
     var checklistItems: [ChecklistEditorDraft]
     var quantityGoal: TaskQuantityGoalDraft?
-    var confirmsQuantityProgressReset = false
     var dailyRecurrence: TaskDailyRecurrenceDraft?
 
     init(parentID: UUID?, categoryID: UUID? = nil) {
-        id = UUID()
-        baseline = nil
         taskID = nil
         title = ""
         self.parentID = parentID
@@ -62,11 +24,9 @@ nonisolated struct TaskEditorDraft: Identifiable, Equatable, Sendable {
         iconName = "checkmark.circle"
         notes = ""
         estimatedMinutes = nil
-        hasDueDate = false
-        dueAt = Date()
+        dueAt = nil
         checklistItems = []
         quantityGoal = nil
-        confirmsQuantityProgressReset = false
         dailyRecurrence = nil
     }
 
@@ -74,23 +34,11 @@ nonisolated struct TaskEditorDraft: Identifiable, Equatable, Sendable {
     init(
         task: TaskNode,
         categoryID: UUID? = nil,
-        categoryAssignment: TaskCategoryAssignment? = nil,
         checklistItems: [ChecklistItem],
         visualByChecklistID: [UUID: ChecklistItemVisual] = [:],
         quantityGoal: TaskQuantityGoal? = nil,
-        recurrenceRule: TaskRecurrenceRule? = nil,
-        quantityEntries: [TaskQuantityEntry] = []
+        recurrenceRule: TaskRecurrenceRule? = nil
     ) {
-        id = UUID()
-        baseline = TaskEditorDraftBaseline(
-            task: task,
-            categoryAssignment: categoryAssignment,
-            checklistItems: checklistItems,
-            visualByChecklistID: visualByChecklistID,
-            quantityGoal: quantityGoal,
-            recurrenceRule: recurrenceRule,
-            quantityEntries: quantityEntries
-        )
         taskID = task.id
         title = task.title
         parentID = task.parentID
@@ -99,16 +47,12 @@ nonisolated struct TaskEditorDraft: Identifiable, Equatable, Sendable {
         iconName = task.iconName ?? "checkmark.circle"
         notes = task.notes ?? ""
         estimatedMinutes = TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map { $0 / 60 }
-        hasDueDate = task.dueAt != nil
-        dueAt = task.dueAt ?? Date()
+        dueAt = task.dueAt
         self.checklistItems = checklistItems.map { item in
             ChecklistEditorDraft(item: item, visual: visualByChecklistID[item.id])
         }
         self.quantityGoal = quantityGoal.map(TaskQuantityGoalDraft.init)
-        confirmsQuantityProgressReset = false
-        dailyRecurrence = recurrenceRule.map(
-            TaskDailyRecurrenceDraft.init
-        )
+        dailyRecurrence = recurrenceRule.map(TaskDailyRecurrenceDraft.init)
     }
 }
 

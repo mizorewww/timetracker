@@ -6,58 +6,34 @@ extension TimeTrackerStore {
         TaskEditorDraft(
             task: task,
             categoryID: taskCategoryIDByRootTaskID[task.id],
-            categoryAssignment: taskCategoryAssignmentByRootTaskID[task.id],
             checklistItems: checklistItems(for: task.id),
             visualByChecklistID: checklistDomainStore.visualByChecklistItemID,
-            quantityGoal: taskQuantityGoals.first {
-                $0.taskID == task.id
-            },
-            recurrenceRule: taskRecurrenceRules.first {
-                $0.templateTaskID == task.id
-            },
-            quantityEntries: taskQuantityEntries.filter {
-                $0.taskID == task.id
-            }
+            quantityGoal: taskQuantityGoals.first { $0.taskID == task.id },
+            recurrenceRule: taskRecurrenceRules.first { $0.templateTaskID == task.id }
         )
     }
 
-    /// Saves an editor draft. The new-task editor selects the saved task and
-    /// returns to its destination; detail autosave passes
-    /// `selectsSavedTask: false` because it may commit while the user is
+    /// Saves the edits that lead from `stored` to `draft`. The new-task editor
+    /// selects the saved task and returns to its destination; the task page
+    /// passes `selectsSavedTask: false` because it may save while the user is
     /// already navigating elsewhere.
-    func saveTaskDraftResult(
+    func saveTaskDraft(
         _ draft: TaskEditorDraft,
+        from stored: TaskEditorDraft,
         returnDestination: DesktopDestination? = nil,
         selectsSavedTask: Bool = true
-    ) -> TaskDraftSaveResult {
-        let sanitizedTitle = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !sanitizedTitle.isEmpty else {
-            return .failed(message: AppStrings.localized("task.nameRequired"))
+    ) throws {
+        let taskID = try performStoreCommand(
+            eventsForOutcome: { _ in [.tasksChanged, .checklistChanged] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).save(draft: draft, from: stored) }
+        )
+        if selectsSavedTask {
+            selectedTaskID = taskID
+            createdTaskID = taskID
         }
-        do {
-            let savedTaskID = try StoreScopedTaskLifecycleCommandCoordinator(
-                session: requireMutationSession()
-            ).save(
-                draft: draft,
-                sanitizedTitle: sanitizedTitle
-            )
-            finishStoreScopedMutation(events: [.tasksChanged, .checklistChanged])
-            if selectsSavedTask {
-                selectedTaskID = savedTaskID
-                createdTaskID = savedTaskID
-            }
-            if let returnDestination {
-                desktopDestination = returnDestination
-            }
-            return .saved(taskID: savedTaskID)
-        } catch {
-            if error is TaskLifecycleMutationError {
-                refreshStoreScopedTaskLifecycleReadModels()
-            }
-            if error as? TaskLifecycleMutationError == .staleDraft {
-                return .stale
-            }
-            return .failed(message: error.localizedDescription)
+        if let returnDestination {
+            desktopDestination = returnDestination
         }
     }
 

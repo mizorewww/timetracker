@@ -16,8 +16,6 @@ struct TodayTimelineSnapshotTests {
         now: Date
     ) throws -> (TimeTrackerStore, TaskNode, TimeSegment) {
         let context = try makeTestContext()
-        let store = TimeTrackerStore()
-        try store.configureIfNeeded(context: context)
         let task = try SwiftDataTaskRepository(
             context: context,
             deviceID: "seed"
@@ -41,9 +39,8 @@ struct TodayTimelineSnapshotTests {
             note: nil
         )
         try context.save()
-        try store.refreshLedgerDomain(
-            plan: StoreRefreshPlan(scopes: [.ledgerVisible, .ledgerHistory])
-        )
+        let store = TimeTrackerStore()
+        try store.configureIfNeeded(context: context)
         return (store, task, segment)
     }
 
@@ -54,17 +51,10 @@ struct TodayTimelineSnapshotTests {
         let before = store.todaySnapshot(now: now).live.timeline
         #expect(before.entries.first?.title == "Timeline owner")
 
-        var draft = TaskEditorDraft(
-            task: task,
-            checklistItems: []
-        )
-        draft.title = "Renamed owner"
-        draft.colorHex = "7C3AED"
-        draft.iconName = "checklist"
-        let result = store.saveTaskDraftResult(draft)
-        guard case .saved = result else {
-            Issue.record("Task draft save failed: \(result)")
-            return
+        try store.editTask(task.id) {
+            $0.title = "Renamed owner"
+            $0.colorHex = "7C3AED"
+            $0.iconName = "checklist"
         }
 
         let after = store.todaySnapshot(now: now).live.timeline

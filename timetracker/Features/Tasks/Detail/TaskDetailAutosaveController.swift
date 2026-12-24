@@ -7,14 +7,11 @@ import Observation
 final class TaskDetailAutosaveController {
     enum Problem: Equatable {
         case invalid
-        /// The task changed elsewhere since the edit began.
-        case conflicted
         case failed(String)
 
         var message: String {
             switch self {
             case .invalid: AppStrings.localized("task.autosave.invalidNotSaved")
-            case .conflicted: AppStrings.localized("task.editor.staleDraft")
             case let .failed(message): message
             }
         }
@@ -45,7 +42,7 @@ final class TaskDetailAutosaveController {
         pendingSave?.cancel()
         problem = nil
         guard edits.isUnsaved, edits.isTaskShown else { return }
-        guard session.isPersistenceValid else {
+        guard session.isValid else {
             problem = .invalid
             return
         }
@@ -63,19 +60,16 @@ final class TaskDetailAutosaveController {
             problem = nil
             return session.hasUnsavedChanges == false
         }
-        problem = store(session.draft)
-        return problem == nil
-    }
-
-    private func store(_ draft: TaskEditorDraft) -> Problem? {
-        guard session.isPersistenceValid else { return .invalid }
-        switch session.store.saveTaskDraftResult(draft, selectsSavedTask: false) {
-        case let .saved(savedTaskID):
-            return session.acceptAutosavedDraft(draft, for: savedTaskID) ? nil : .conflicted
-        case .stale:
-            return .conflicted
-        case let .failed(message):
-            return .failed(message)
+        guard session.isValid else {
+            problem = .invalid
+            return false
         }
+        do {
+            try session.save(selectsSavedTask: false)
+            problem = nil
+        } catch {
+            problem = .failed(error.localizedDescription)
+        }
+        return problem == nil
     }
 }

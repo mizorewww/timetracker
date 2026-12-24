@@ -29,7 +29,7 @@ final class TaskEditorViewController: EditorViewController {
     }
 
     override var canSave: Bool {
-        session.isPersistenceValidAfterEditing
+        session.isValid
     }
 
     override func viewDidLoad() {
@@ -50,14 +50,11 @@ final class TaskEditorViewController: EditorViewController {
 
     override func save() {
         view.endEditing(true)
-        let problem: String
-        switch context.store.saveTaskDraftResult(session.draft, returnDestination: returnDestination) {
-        case .saved:
+        do {
+            try session.save(returnDestination: returnDestination)
             dismiss(animated: true)
-            return
-        case .stale: problem = AppStrings.localized("task.editor.staleDraft")
-        case let .failed(message): problem = message
+        } catch {
+            context.feedbackRouter.present(error)
         }
-        context.feedbackRouter.present(title: AppStrings.localized("error.title"), message: problem)
     }
 }

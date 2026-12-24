@@ -17757,121 +17757,6 @@
         }
       }
     },
-    "task.editor.stale.keepEditing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep My Draft"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保留我的草稿"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保留我的草稿"
-          }
-        }
-      }
-    },
-    "task.editor.stale.reload": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reload Latest"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新载入最新版本"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新載入最新版本"
-          }
-        }
-      }
-    },
-    "task.editor.stale.reloadMessage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reload the latest version? Your unsaved changes in this editor will be discarded."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要重新载入最新版本吗？当前编辑器中尚未保存的更改将被丢弃。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要重新載入最新版本嗎？目前編輯器中尚未儲存的變更將被捨棄。"
-          }
-        }
-      }
-    },
-    "task.editor.stale.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Task Changed Elsewhere"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任务已在其他位置更改"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任務已在其他位置更改"
-          }
-        }
-      }
-    },
-    "task.editor.staleDraft": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This task changed elsewhere. Review the latest version, then try again."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此任务已在其他位置发生变化。请查看最新版本后重试。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此任務已在其他位置發生變更。請查看最新版本後重試。"
-          }
-        }
-      }
-    },
     "task.error.invalidMove": {
       "extractionState": "manual",
       "localizations": {
@@ -17891,29 +17776,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "任務不能移動到自身或自己的子任務下面。"
-          }
-        }
-      }
-    },
-    "task.nameRequired": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Task name is required."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任务名称不能为空。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任務名稱不能為空。"
           }
         }
       }
@@ -18995,29 +18857,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "目標數量必須介於 1 到 1,000,000 之間。"
-          }
-        }
-      }
-    },
-    "task.quantity.error.removalRequiresConfirmation": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirm that you want to turn off the quantity goal and clear its progress."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请确认关闭任务量并清空已有进度。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請確認關閉任務量並清除已有進度。"
           }
         }
       }

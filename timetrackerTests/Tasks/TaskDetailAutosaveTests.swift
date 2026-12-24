@@ -130,26 +130,23 @@ struct TaskDetailAutosaveTests {
         #expect(await eventually { shown.context.feedbackRouter.current != nil })
     }
 
-    /// Nothing else saves or reports a symbol chosen while the task changed.
-    @Test(arguments: [false, true])
-    func aSymbolChosenBelowAPickerIsSavedOrReported(onlyAnIconChanged: Bool) async throws {
-        let shown = try await Page(checklist: ["Item"])
+    /// A covered page does not follow the store, and nothing else saves the symbol.
+    @Test
+    func aSymbolChosenBelowAPickerIsSavedBesideAChangeFromElsewhere() async throws {
+        let shown = try await Page(checklist: [])
         defer { shown.window.isHidden = true }
         let page = shown.page
         page.navigationController?.pushViewController(UIViewController(), animated: false)
         #expect(await eventually { page.view.window == nil })
 
-        if onlyAnIconChanged {
-            try shown.changeElsewhere(ChecklistItemVisual.self) { $0.iconName = "book" }
-        } else {
-            try shown.changeElsewhere(TaskNode.self) { $0.title = "Elsewhere" }
-        }
+        try shown.changeElsewhere(TaskNode.self) { $0.title = "Elsewhere" }
         page.session.draft.iconName = "paintbrush"
         page.commitField()
 
         let saved = try #require(ModelContext(shown.container).fetch(FetchDescriptor<TaskNode>()).first)
-        #expect((saved.iconName == "paintbrush") == onlyAnIconChanged)
-        #expect((shown.context.feedbackRouter.current == nil) == onlyAnIconChanged)
+        #expect(saved.iconName == "paintbrush")
+        #expect(saved.title == "Elsewhere")
+        #expect(shown.context.feedbackRouter.current == nil)
     }
 
     /// The icon of the item before arrives while the next one is typed.
@@ -194,8 +191,7 @@ struct TaskDetailAutosaveTests {
         #expect(Set(saved.map(\.title)) == ["First", "Renamed elsewhere"])
     }
 
-    /// The page holds a change back while a field is in use, and the caret
-    /// moving on to the changed item must not end that.
+    /// Typing goes on from the title the item has now.
     @Test(arguments: [false, true])
     func movingTheCaretToAnItemRenamedElsewhereKeepsTheNewTitle(types: Bool) async throws {
         let shown = try await Page(checklist: ["First", "Second"])
@@ -215,37 +211,85 @@ struct TaskDetailAutosaveTests {
         page.view.endEditing(true)
         page.saveNow()
 
-        #expect(try shown.savedItems().first { $0.id.uuidString == second }?.title == "Renamed elsewhere")
+        let title = try #require(shown.savedItems().first { $0.id.uuidString == second }).title
+        #expect(title == (types ? "Renamed elsewhere!" : "Renamed elsewhere"))
     }
 
-    @Test
-    func editNeverOverwritesAChangeMadeElsewhere() throws {
+    /// Also one that this device has not taken in yet.
+    @Test(arguments: [false, true])
+    func anEditWritesNothingElse(isShown: Bool) throws {
         let fixture = try Fixture()
+        fixture.session.draft.checklistItems = ["One", "Two", "Three"].map { ChecklistEditorDraft(title: $0) }
+        #expect(fixture.autosave.save())
+        let ids = fixture.session.draft.checklistItems.map(\.id)
+
         let other = ModelContext(fixture.container)
-        let task = try #require(
-            try SwiftDataTaskRepository(context: other, deviceID: "other").task(id: fixture.taskID)
-        )
-        task.title = "From another device"
+        let task = try #require(other.fetch(FetchDescriptor<TaskNode>()).first)
+        task.notes = "From elsewhere"
+        task.estimatedSeconds = 1800
         task.markMutated(at: Date(), deviceID: "other")
+        let items = try other.fetch(FetchDescriptor<ChecklistItem>()).latestByID()
+        items[ids[0]]?.title = "One elsewhere"
+        items[ids[0]]?.markMutated(at: Date(), deviceID: "other")
+        items[ids[2]]?.markDeleted(at: Date(), deviceID: "other")
+        ChecklistItemWriter(context: other, deviceID: "other", now: Date())
+            .insert(.init(title: "New elsewhere", sortOrder: 9), taskID: task.id)
         try other.save()
+        if isShown {
+            try fixture.refresh()
+            fixture.session.synchronize()
+        }
+
         fixture.session.draft.title = "Local edit"
+        fixture.session.draft.checklistItems.append(ChecklistEditorDraft(title: "New here"))
+        fixture.session.updateChecklistItem(id: ids[0]) { $0.isCompleted = true }
+        fixture.session.deleteChecklistItem(id: ids[1])
+        #expect(fixture.autosave.save())
+        // A second save has nothing left to change.
+        #expect(fixture.session.hasUnsavedChanges == false)
 
-        #expect(fixture.autosave.save() == false)
-
-        #expect(fixture.autosave.problem == .conflicted)
-        #expect(try fixture.storedTitle() == "From another device")
+        try fixture.refresh()
+        fixture.session.synchronize()
+        let draft = fixture.session.draft
+        #expect(draft.title == "Local edit")
+        #expect(draft.notes == "From elsewhere")
+        #expect(draft.estimatedMinutes == 30)
+        #expect(Set(draft.checklistItems.map(\.title)) == ["One elsewhere", "New elsewhere", "New here"])
+        #expect(draft.checklistItems.first { $0.id == ids[0] }?.isCompleted == true)
     }
 
     @Test
-    func aFieldInUseKeepsItsTextWhenTheTaskChangesElsewhere() throws {
+    func anOrderMadeHereTakesInAnItemFromElsewhere() throws {
+        let session = try Fixture().session
+        let (one, two, three) = (
+            ChecklistEditorDraft(title: "One"), ChecklistEditorDraft(title: "Two"), ChecklistEditorDraft(title: "Three")
+        )
+        let new = ChecklistEditorDraft(title: "New")
+        var (stored, edited, latest) = (session.draft, session.draft, session.draft)
+        stored.checklistItems = [one, two, three]
+        edited.checklistItems = [three, one, two]
+        latest.checklistItems = [one, new, two, three]
+        #expect(edited.rebased(from: stored, onto: latest).checklistItems.map(\.title) == ["Three", "One", "New", "Two"])
+
+        edited.checklistItems = [one, two, three]
+        latest.checklistItems = [three, two, one]
+        #expect(edited.rebased(from: stored, onto: latest).checklistItems.map(\.title) == ["Three", "Two", "One"])
+    }
+
+    /// Autosave must not take the space away between two words.
+    @Test
+    func aSpaceAtTheEndStaysWhileTyping() throws {
         let fixture = try Fixture()
-        try fixture.changeElsewhere { $0.title = "From elsewhere" }
+        let session = fixture.session
+        session.draft.title = "Read "
+        #expect(fixture.autosave.save())
+        #expect(session.draft.title == "Read ")
+        #expect(session.hasUnsavedChanges == false)
+        #expect(try fixture.storedTitle() == "Read")
 
-        try fixture.synchronize(isEditing: true)
-        #expect(fixture.session.draft.title == "Original")
-
-        try fixture.synchronize(isEditing: false)
-        #expect(fixture.session.draft.title == "From elsewhere")
+        try fixture.changeElsewhere { $0.title = "Write" }
+        session.synchronize()
+        #expect(session.draft.title == "Write")
     }
 
     @Test
@@ -332,19 +376,11 @@ struct TaskDetailAutosaveTests {
         }
 
         func changeElsewhere(_ change: (inout TaskEditorDraft) -> Void) throws {
-            var draft = try store.editorDraft(for: #require(store.task(for: taskID)))
-            change(&draft)
-            _ = store.saveTaskDraftResult(draft, selectsSavedTask: false)
+            try store.editTask(taskID, selectsSavedTask: false, change)
         }
 
-        func synchronize(isEditing: Bool) throws {
-            let task = try #require(store.task(for: taskID))
-            session.synchronizeWithStoreIfClean(
-                taskID: taskID,
-                sourceBaseline: store.editorDraft(for: task).baseline,
-                parentCandidateIDs: store.validParentTasks(for: taskID).map(\.id),
-                isEditing: isEditing
-            )
+        func refresh() throws {
+            try store.refresh()
         }
 
         /// Of the task and its checklist items.

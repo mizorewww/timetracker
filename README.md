@@ -28,7 +28,7 @@
 
 ```sh
 make help                # 列出全部目标
-make test                # Mac Catalyst 单元测试(默认验证入口;TEST_ONLY=timetrackerTests/Suite 聚焦,CONFIGURATION=Release 收集性能证据)
+make test                # Mac Catalyst 单元测试(默认验证入口;TEST_ONLY=timetrackerTests/Suite 聚焦)
 make test-ui-ios         # 在临时 iOS 模拟器中运行界面测试(UI_TEST_ONLY 选择,UI_TEST_DEVICE_TYPE 换机型);make test-ui-macos 在 Mac 上运行
 make build-macos         # Mac app 构建(Mac Catalyst)
 make build-ios           # iOS app 构建(generic/platform=iOS,含扩展)
@@ -37,7 +37,7 @@ make export-artifacts    # 归档并导出签名产物(iOS IPA + Mac app/zip,默
 make localization-check  # 校验三语种 .xcstrings key 一致(也是 pre-commit 闸门,无需 xcodebuild)
 make format              # SwiftFormat 原地格式化;make format-check 只读校验
 make bump-version        # 发布前手动递增 patch 版本与 build 号(所有 target)
-make clean               # 删除 build/ 下的导出、归档与安装产物
+make clean               # 删除 build/(导出、归档、安装产物与测试结果)
 ```
 
-命令行变量与 shell 环境变量等价(`CONFIGURATION=Release make export-artifacts` 等于 `make CONFIGURATION=Release export-artifacts`);内联构建/测试目标用 `make DEVELOPMENT_TEAM=<team> build-ios`。`make build-info` 由 Xcode 构建阶段自动调用,不是手动门禁。
+命令行变量与 shell 环境变量等价(`CONFIGURATION=Release make export-artifacts` 等于 `make CONFIGURATION=Release export-artifacts`);构建目标用 `make DEVELOPMENT_TEAM=<team> build-ios`。`make build-info` 由 Xcode 构建阶段自动调用,不是手动门禁。

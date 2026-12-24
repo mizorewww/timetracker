@@ -29,7 +29,6 @@ help: ## 列出所有目标
 	         /^# ── / { sub(/^# ── +/,""); sub(/ +──+$$/,""); print "\n" $$0; next } \
 	         /^[a-zA-Z][a-zA-Z0-9_-]*:.*##/ { printf "  %-20s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-# ── 概览 ──────────────────────────────────────────────────────
 # ── Hooks & 版本 ──────────────────────────────────────────────
 .PHONY: install-hooks
 install-hooks: ## 启用 pre-commit 钩子(localization + SwiftFormat lint,clone 后执行一次)
@@ -86,11 +85,7 @@ test-ui-ios: ## 在自清理的临时 iOS 模拟器中运行所选 XCUITest
 	    -destination "platform=iOS Simulator,id=$$simulator_udid" \
 	    -resultBundlePath "$$result_bundle" \
 	    -only-testing:$(UI_TEST_ONLY) \
-	    -skip-testing:timetrackerTests \
-	    -parallel-testing-enabled NO \
-	    -maximum-parallel-testing-workers 1 \
-	    ENABLE_TESTABILITY=YES \
-	    SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG
+	    -parallel-testing-enabled NO
 
 .PHONY: test-ui-macos
 test-ui-macos: ## 在 Mac(Mac Catalyst)上运行所选 XCUITest
@@ -130,5 +125,5 @@ build-info: ## 写入 AppBuildInfo.plist(通常由 Xcode 构建阶段调用)
 
 # ── 清理 ──────────────────────────────────────────────────────
 .PHONY: clean
-clean: ## 删除 build/ 下的导出、归档与安装产物
-	rm -rf build/Exports build/Archives build/Install
+clean: ## 删除 build/(导出、归档、安装产物与测试结果)
+	rm -rf build

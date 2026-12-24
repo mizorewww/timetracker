@@ -2,7 +2,6 @@
 # Xcode 构建阶段与 pre-commit 钩子也经由本文件;Python 实现位于 tools/timetracker_tools/。
 
 SHELL       := /bin/bash
-.SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := help
 
 PROJECT          := timetracker.xcodeproj

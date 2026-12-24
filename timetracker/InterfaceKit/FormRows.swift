@@ -472,13 +472,11 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         return false
     }
 
-    /// Behind right-aligned text the caret would lie outside the field, which
-    /// cuts it off.
+    /// Behind text that ends at the right edge the caret would lie outside the
+    /// field, which cuts it off.
     override func caretRect(for position: UITextPosition) -> CGRect {
         var caret = super.caretRect(for: position)
-        if textAlignment == .right {
-            caret.origin.x = min(caret.minX, editingRect(forBounds: bounds).maxX - caret.width)
-        }
+        if caret.maxX > editingRect(forBounds: bounds).maxX { caret.origin.x -= caret.width }
         return caret
     }
 

@@ -32,8 +32,8 @@ final class SidebarViewController: ListViewController {
     override func makeSections() -> [ListSection] {
         // The Focus badge counts one day's rounds.
         clock.refresh(isLive: false)
-        // Another page keeps the Tasks route while it is open in the tab shell.
-        let openTaskID = store.desktopDestination == .tasks ? store.tasksRoute?.taskID : nil
+        // A task opened on another page belongs to that page.
+        let openTaskID = store.desktopDestination == .tasks ? store.openTaskIDs[.tasks] : nil
         let selectedTaskID = openTaskID.flatMap { store.isTaskDetailRouteValid($0) ? $0 : nil }
         revealIfNeeded(selectedTaskID)
 

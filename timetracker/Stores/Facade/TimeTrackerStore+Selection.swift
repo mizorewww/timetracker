@@ -3,12 +3,7 @@ import Foundation
 extension TimeTrackerStore {
     /// The task whose page is showing.
     var openTask: TaskNode? {
-        let route: TasksRoute? = switch desktopDestination {
-        case .today: todayTaskRoute
-        case .tasks: tasksRoute
-        case .inbox, .pomodoro, .analytics: nil
-        }
-        return route.flatMap { task(for: $0.taskID) }.flatMap { isTaskVisible($0) ? $0 : nil }
+        openTaskIDs[desktopDestination].flatMap(task(for:)).flatMap { isTaskVisible($0) ? $0 : nil }
     }
 
     /// The task to preselect where nobody chose one: the last one used.
@@ -44,34 +39,23 @@ extension TimeTrackerStore {
     func selectTask(_ taskID: UUID, revealInToday: Bool = true) {
         selectedTaskID = taskID
         if revealInToday {
-            tasksRoute = nil
-            todayTaskRoute = nil
+            openTaskIDs = [:]
             desktopDestination = .today
         }
     }
 
-    func openTaskDetail(_ taskID: UUID) {
-        guard let route = prepareTaskDetailRoute(taskID) else { return }
-        tasksRoute = route
-        desktopDestination = .tasks
-    }
-
-    func openTodayTaskDetail(_ taskID: UUID) {
-        guard let route = prepareTaskDetailRoute(taskID) else { return }
-        todayTaskRoute = route
-        desktopDestination = .today
-    }
-
-    func prepareTaskDetailRoute(_ taskID: UUID) -> TasksRoute? {
-        guard isTaskDetailRouteValid(taskID) else { return nil }
+    /// Opens a task on the page it was chosen on, so that going back returns
+    /// there.
+    func openTaskDetail(_ taskID: UUID, in destination: DesktopDestination = .tasks) {
+        guard isTaskDetailRouteValid(taskID) else { return }
         selectTask(taskID, revealInToday: false)
-        return .detail(taskID: taskID)
+        openTaskIDs[destination] = taskID
+        desktopDestination = destination
     }
 
     /// Shows a page itself, not the task last opened from it.
     func showDestination(_ destination: DesktopDestination) {
-        tasksRoute = nil
-        if destination == .today { todayTaskRoute = nil }
+        openTaskIDs[destination] = nil
         desktopDestination = destination
         destinationRequestCount += 1
     }

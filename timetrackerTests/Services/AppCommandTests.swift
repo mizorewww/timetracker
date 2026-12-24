@@ -94,20 +94,24 @@ struct AppCommandTests {
     func destinationCommandsLeaveTheOpenTask() throws {
         let (scene, task) = try makeScene()
         let store = scene.store
-        store.desktopDestination = .tasks
-        store.tasksRoute = store.prepareTaskDetailRoute(task)
-        #expect(store.tasksRoute != nil)
+        store.openTaskDetail(task)
+        #expect(store.openTask?.id == task)
 
         AppCommand.showTasks.perform(in: scene)
-        #expect(store.tasksRoute == nil)
+        #expect(store.openTask == nil)
         #expect(store.desktopDestination == .tasks)
 
-        store.openTodayTaskDetail(task)
+        store.openTaskDetail(task, in: .today)
         AppCommand.showToday.perform(in: scene)
-        #expect(store.todayTaskRoute == nil)
+        #expect(store.openTask == nil)
         #expect(store.desktopDestination == .today)
 
+        // The page a task was opened from is the one to go back to.
+        store.openTaskDetail(task, in: .analytics)
+        #expect(store.desktopDestination == .analytics)
+        #expect(store.openTask?.id == task)
         AppCommand.showAnalytics.perform(in: scene)
+        #expect(store.openTask == nil)
         #expect(store.desktopDestination == .analytics)
     }
 

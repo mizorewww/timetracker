@@ -40,7 +40,7 @@ final class HomeListController: ListViewController {
     }
 
     private func openTask(_ taskID: UUID) {
-        store.openTodayTaskDetail(taskID)
+        store.openTaskDetail(taskID, in: .today)
     }
 
     // MARK: - Timers

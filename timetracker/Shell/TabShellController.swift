@@ -3,11 +3,9 @@ import UIKit
 /// One tab per destination; the selected tab follows `desktopDestination`.
 final class TabShellController: UITabBarController, UITabBarControllerDelegate {
     private let context: SceneContext
-    private var shownRequestCount: Int
 
     init(context: SceneContext) {
         self.context = context
-        shownRequestCount = context.store.destinationRequestCount
         super.init(nibName: nil, bundle: nil)
         tabBarMinimizeBehavior = .onScrollDown
         tabs = TimeTrackerStore.DesktopDestination.allCases.map { destination in
@@ -32,11 +30,7 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate {
 
     override func updateProperties() {
         super.updateProperties()
-        let tab = tab(forIdentifier: context.store.desktopDestination.rawValue)
-        let requestCount = context.store.destinationRequestCount
-        if requestCount != shownRequestCount, tab == selectedTab { PageFactory.returnToStart(of: tab?.viewController) }
-        shownRequestCount = requestCount
-        selectedTab = tab
+        selectedTab = tab(forIdentifier: context.store.desktopDestination.rawValue)
     }
 
     func tabBarController(_: UITabBarController, didSelectTab tab: UITab, previousTab _: UITab?) {

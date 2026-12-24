@@ -86,7 +86,7 @@ final class InboxViewController: ListViewController {
             symbol: "checkmark.circle",
             showsDisclosure: true,
             identifier: "inbox.filed"
-        ) { [store] in store.openTaskDetail(task.id) }
+        ) { [store] in store.openTaskDetail(task.id, in: .inbox) }
     }
 
     /// Says where an item went; nil when it could not be filed.

@@ -55,15 +55,8 @@ extension TimeTrackerStore {
             self.selectedTaskID = preferredTaskIDForSelection()
         }
 
-        if let detailTaskID = tasksRoute?.taskID,
-           isTaskDetailRouteValid(detailTaskID) == false
-        {
-            tasksRoute = nil
-        }
-        if let detailTaskID = todayTaskRoute?.taskID,
-           isTaskDetailRouteValid(detailTaskID) == false
-        {
-            todayTaskRoute = nil
+        for (destination, taskID) in openTaskIDs where isTaskDetailRouteValid(taskID) == false {
+            openTaskIDs[destination] = nil
         }
     }
 }

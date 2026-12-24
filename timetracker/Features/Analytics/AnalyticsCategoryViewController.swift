@@ -253,7 +253,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 ),
                 identifier: "analytics.timeline.entry.\(entry.id.uuidString)",
                 hint: hasPage ? AppStrings.localized("tasks.openDetail") : nil,
-                onSelect: hasPage ? { context.store.openTaskDetail(entry.taskID) } : nil
+                onSelect: hasPage ? { context.store.openTaskDetail(entry.taskID, in: .analytics) } : nil
             )
             .recordMenu(for: entry.id, taskID: entry.taskID, context: context, presenter: self)
         }
@@ -394,7 +394,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         return section("category.pomodoro", rows: [summary] + segments.map { segment in
             .segmentRecord(
                 id: segment.id.uuidString, segment: segment, showsDate: showsDate, context: context, presenter: self,
-                openTask: store.openTaskDetail
+                openTask: { store.openTaskDetail($0, in: .analytics) }
             )
         })
     }
@@ -442,7 +442,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 showsDisclosure: true,
                 hint: AppStrings.localized("tasks.openDetail")
             ) {
-                store.openTaskDetail(item.taskID)
+                store.openTaskDetail(item.taskID, in: .analytics)
             }
         }
         guard rows.isEmpty == false else {

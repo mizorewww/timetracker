@@ -35,8 +35,7 @@ extension TimeTrackerStore {
         }
         finishStoreScopedMutation(events: [.fullSync])
         selectedTaskID = nil
-        tasksRoute = nil
-        todayTaskRoute = nil
+        openTaskIDs = [:]
     }
 
     func jsonExport() throws -> String {
@@ -52,8 +51,7 @@ extension TimeTrackerStore {
             try SeedData.replaceWithDemoData(context: context)
         }
         finishStoreScopedMutation(events: [.fullSync])
-        tasksRoute = nil
-        todayTaskRoute = nil
+        openTaskIDs = [:]
     }
 }
 #endif

@@ -70,7 +70,6 @@ nonisolated struct AnalyticsSnapshotInput: Sendable {
     /// What a task that is gone was called in its latest record.
     let recordedTitleByTaskID: [UUID: String]
     let cancelledPomodoroSessionIDs: Set<UUID>
-    let taskPathByID: [UUID: String]
     let taskParentPathByID: [UUID: String]
 
     @MainActor
@@ -85,7 +84,6 @@ nonisolated struct AnalyticsSnapshotInput: Sendable {
         segments: [AnalyticsSegmentRecord],
         sessions: [TimeSession],
         cancelledPomodoroSessionIDs: Set<UUID>,
-        taskPathByID: [UUID: String],
         taskParentPathByID: [UUID: String]
     ) {
         self.range = range
@@ -103,7 +101,6 @@ nonisolated struct AnalyticsSnapshotInput: Sendable {
             .sorted { $0.startedAt < $1.startedAt }
             .reduce(into: [:]) { $0[$1.taskID] = $1.titleSnapshot }
         self.cancelledPomodoroSessionIDs = cancelledPomodoroSessionIDs
-        self.taskPathByID = taskPathByID
         self.taskParentPathByID = taskParentPathByID
     }
 }

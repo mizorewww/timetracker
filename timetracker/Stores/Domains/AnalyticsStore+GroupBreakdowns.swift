@@ -12,9 +12,7 @@ nonisolated extension AnalyticsStore {
                     id: "root-\(taskID.uuidString)",
                     kind: .rootTask,
                     title: input.title(ofTask: taskID),
-                    subtitle: root == nil
-                        ? AppStrings.localized("task.unavailable.path")
-                        : input.taskPathByID[taskID] ?? input.title(ofTask: taskID),
+                    subtitle: root == nil ? AppStrings.localized("task.unavailable.path") : "",
                     iconName: root?.iconName ?? "checkmark.circle",
                     colorHex: root?.colorHex ?? "0A84FF",
                     items: items

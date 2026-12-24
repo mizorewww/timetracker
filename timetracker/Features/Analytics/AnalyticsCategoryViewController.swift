@@ -244,7 +244,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                         style: .soft
                     ),
                     title: entry.title,
-                    lines: [.caption(entry.path)],
+                    lines: entry.path.isEmpty ? [] : [.caption(entry.path)],
                     value: DurationFormatter.chart(entry.durationSeconds),
                     valueCaption: entry.timeRange
                 ),

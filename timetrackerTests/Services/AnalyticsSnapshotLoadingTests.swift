@@ -86,6 +86,7 @@ struct AnalyticsSnapshotLoadingTests {
         #expect(snapshot.taskBreakdown.map(\.taskID) == [
             fixture.draft.id, fixture.reading.id, fixture.writing.id,
         ])
+        #expect(snapshot.taskBreakdown.map(\.path) == ["Writing", "", ""])
         #expect(snapshot.taskBreakdown.map(\.grossSeconds) == [3600, 3600, 1200])
         #expect(snapshot.rootBreakdown.map(\.title) == ["Writing", "Reading"])
         #expect(snapshot.rootBreakdown.map(\.grossSeconds) == [4800, 3600])

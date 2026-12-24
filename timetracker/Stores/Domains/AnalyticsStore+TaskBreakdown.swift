@@ -14,9 +14,9 @@ nonisolated extension AnalyticsStore {
             return TaskAnalyticsPoint(
                 taskID: taskID,
                 title: input.title(ofTask: taskID),
-                path: task.map {
-                    input.taskPathByID[$0.id] ?? $0.title
-                } ?? AppStrings.localized("task.unavailable.path"),
+                path: task == nil
+                    ? AppStrings.localized("task.unavailable.path")
+                    : input.taskParentPathByID[taskID] ?? "",
                 colorHex: task?.colorHex,
                 iconName: task?.iconName,
                 grossSeconds: gross,

@@ -71,7 +71,6 @@ extension TimeTrackerStore {
             segments: segments.map(analyticsRecord),
             sessions: visibleSessions(for: segments),
             cancelledPomodoroSessionIDs: cancelledPomodoroSessionIDs,
-            taskPathByID: taskPathByID,
             taskParentPathByID: taskParentPathByID
         )
         let load = Task { await AnalyticsStore.buildSnapshot(input) }

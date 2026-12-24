@@ -3,6 +3,7 @@ import Foundation
 nonisolated struct TaskAnalyticsPoint: Identifiable, Sendable {
     let taskID: UUID
     let title: String
+    /// The tasks above this one; empty for one at the top.
     let path: String
     let colorHex: String?
     let iconName: String?

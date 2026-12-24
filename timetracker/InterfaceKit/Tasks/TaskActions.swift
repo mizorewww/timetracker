@@ -71,7 +71,7 @@ struct TaskActions {
         } : nil
 
         let addTime = eligibility.isAvailableForTracking ? RowAction(
-            title: AppStrings.localized("task.action.addManualTime"),
+            title: AppStrings.addTime,
             symbol: "calendar.badge.plus"
         ) { router.presentManualTime(taskID: taskID, using: store) } : nil
 

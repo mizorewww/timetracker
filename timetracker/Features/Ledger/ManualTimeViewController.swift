@@ -9,7 +9,7 @@ final class ManualTimeViewController: LedgerEditorViewController {
         initialDraft = draft
         self.draft = draft
         super.init(context: context)
-        title = AppStrings.localized("manual.title")
+        title = AppStrings.addTime
     }
 
     override var hasUnsavedChanges: Bool {

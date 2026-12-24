@@ -74,7 +74,7 @@ extension ListRow {
             RowAction(title: AppStrings.localized("timeline.editSegment"), symbol: "pencil") {
                 context.presentationRouter.presentEditSegment(segmentID, using: store)
             },
-            RowAction(title: AppStrings.localized("timeline.addSimilarTime"), symbol: "calendar.badge.plus") {
+            RowAction(title: AppStrings.addTime, symbol: "calendar.badge.plus") {
                 context.presentationRouter.presentManualTime(taskID: taskID, using: store)
             },
             RowAction(

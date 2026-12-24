@@ -3411,19 +3411,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Track time or add a manual record to make this range useful."
+            "value": "Track or add time to make this range useful."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始计时或手动补录后，这个范围才有分析价值。"
+            "value": "开始计时或补录时间后，这个范围才有分析价值。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始計時或手動補錄後，這個範圍才有分析價值。"
+            "value": "開始計時或補錄時間後，這個範圍才有分析價值。"
           }
         }
       }
@@ -7241,7 +7241,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始計時，或從任務中補登時間來建立今天的時間軸。"
+            "value": "開始計時，或從任務中補錄時間來建立今天的時間軸。"
           }
         }
       }
@@ -11083,29 +11083,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "即時動態"
-          }
-        }
-      }
-    },
-    "manual.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Time"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手动补录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手動補錄"
           }
         }
       }
@@ -17320,29 +17297,6 @@
         }
       }
     },
-    "task.action.addManualTime": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Time Manually"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手动补录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手動補錄"
-          }
-        }
-      }
-    },
     "task.action.archive": {
       "extractionState": "manual",
       "localizations": {
@@ -20904,29 +20858,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "結束時間必須晚於開始時間。"
-          }
-        }
-      }
-    },
-    "timeline.addSimilarTime": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Similar Time"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "补录同类任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "補錄同類任務"
           }
         }
       }

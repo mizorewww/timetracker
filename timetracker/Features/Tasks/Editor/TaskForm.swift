@@ -513,7 +513,7 @@ private final class ChecklistSymbolButton: PressableButton {
         let hasSymbol = visual.symbolName != ChecklistVisualSanitizer.defaultIcon
         let isDefault = ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex)
         configuration?.image = UIImage(systemName: hasSymbol ? visual.symbolName : "square.dashed")
-        configuration?.baseForegroundColor = isDefault ? .tertiaryLabel : UIColor(hex: visual.colorHex) ?? .tintColor
+        configuration?.baseForegroundColor = isDefault ? .tertiaryLabel : UIColor.task(hex: visual.colorHex) ?? .tintColor
         alpha = item.isCompleted ? 0.4 : 1
         accessibilityIdentifier = "symbol.picker.open.checklist.\(item.id.uuidString)"
         onlyAction(for: .primaryActionTriggered, action)

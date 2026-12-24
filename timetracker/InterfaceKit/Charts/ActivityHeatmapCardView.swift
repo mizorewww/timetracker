@@ -73,7 +73,7 @@ final class ActivityHeatmapCardView: UIStackView {
         titleLabel.text = snapshot.title
         metricLabel.text = metric
         valueLabel.text = total
-        valueLabel.textColor = UIColor(hex: snapshot.colorHex) ?? .systemBlue
+        valueLabel.textColor = UIColor.task(hex: snapshot.colorHex) ?? .systemBlue
         header.accessibilityLabel = "\(snapshot.title), \(metric)"
         header.accessibilityValue = total
 

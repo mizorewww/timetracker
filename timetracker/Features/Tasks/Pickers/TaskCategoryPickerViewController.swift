@@ -41,7 +41,7 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
         let id = category.id
         let title = category.title
         let symbol = category.iconName ?? "square.grid.2x2"
-        let color = UIColor(hex: category.colorHex) ?? .secondaryLabel
+        let color = UIColor.task(hex: category.colorHex) ?? .secondaryLabel
         var row = ListRow(
             id: id.uuidString,
             content: [title, symbol, category.colorHex] as [String?],

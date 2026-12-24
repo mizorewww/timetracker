@@ -36,7 +36,7 @@ final class TaskCategoryOrderingViewController: EditorViewController {
         var section = ListSection(id: "categories", rows: categories.map { category in
             var row = ListRow.text(id: category.id.uuidString, title: category.title)
             let symbol = category.iconName ?? "square.grid.2x2"
-            let color = UIColor(hex: category.colorHex) ?? .secondaryLabel
+            let color = UIColor.task(hex: category.colorHex) ?? .secondaryLabel
             row.configuration = { [title = category.title] state in
                 var content = UIListContentConfiguration.cell()
                 content.text = title

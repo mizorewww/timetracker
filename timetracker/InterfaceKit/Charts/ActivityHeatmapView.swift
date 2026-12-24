@@ -3,7 +3,7 @@ import UIKit
 extension ActivityHeatmapIntensity {
     /// This level's shade of a task color.
     func color(hex: String) -> UIColor {
-        let base = UIColor(hex: hex) ?? .systemBlue
+        let base = UIColor.task(hex: hex) ?? .systemBlue
         return UIColor { traits in
             let isDark = traits.userInterfaceStyle == .dark
             let isHighContrast = traits.accessibilityContrast == .high

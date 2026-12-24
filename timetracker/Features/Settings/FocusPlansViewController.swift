@@ -54,7 +54,7 @@ final class FocusPlansViewController: SettingsPageViewController {
             ) { [weak self] in
                 self?.chooseSymbol(for: plan)
             }
-            .icon(plan.iconName, UIColor(hex: plan.colorHex) ?? .systemPink),
+            .icon(plan.iconName, UIColor.task(hex: plan.colorHex) ?? .systemPink),
             minutesRow("focusMinutes", "pomodoro.focus", plan, \.focusMinutes).icon("brain.head.profile", .systemIndigo),
             minutesRow("shortBreakMinutes", "pomodoro.shortBreak", plan, \.shortBreakMinutes).icon("cup.and.saucer", .systemMint),
             minutesRow("longBreakMinutes", "pomodoro.longBreak", plan, \.longBreakMinutes).icon("moon.zzz", .systemOrange),

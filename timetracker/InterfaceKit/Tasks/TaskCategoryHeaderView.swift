@@ -87,7 +87,7 @@ final class TaskCategoryHeaderView: UIView {
         titleLabel.text = section.title
         symbolView.preferredSymbolConfiguration = .init(font: font)
         symbolView.image = UIImage(systemName: section.iconName)
-        symbolView.tintColor = UIColor(hex: section.colorHex) ?? .secondaryLabel
+        symbolView.tintColor = UIColor.task(hex: section.colorHex) ?? .secondaryLabel
         forecastIcon.hide(when: section.includesInForecast)
 
         chevron.hide(when: isExpanded == nil)

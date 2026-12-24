@@ -294,7 +294,7 @@ final class HomeListController: ListViewController {
 
     private func forecastRow(_ task: TaskNode, rollup: TaskRollup) -> ListRow {
         let visual = store.taskIdentityPresentation(for: task).visual
-        let tint = UIColor(hex: visual.colorHex) ?? .systemBlue
+        let tint = UIColor.task(hex: visual.colorHex) ?? .systemBlue
         let days = rollup.projectedDays == nil ? rollup.confidence.displayName : rollup.projectedDaysDisplayText
         let pace = rollup.historicalPaceDisplayText
         let progress = rollup.checklistProgress.totalCount > 0 ? rollup.checklistProgress.label : nil

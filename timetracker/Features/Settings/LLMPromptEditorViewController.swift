@@ -146,7 +146,7 @@ final class LLMPromptEditorViewController: EditorViewController {
             ViewConfiguration<UILabel> { label in
                 let text = NSMutableAttributedString()
                 let symbols = SymbolCatalog.curatedSymbols.map { ($0, UIColor.label) }
-                let colors = TaskColorPalette.hexValues.map { ("circle.fill", UIColor(hex: $0) ?? .label) }
+                let colors = TaskColorPalette.hexValues.map { ("circle.fill", UIColor.task(hex: $0) ?? .label) }
                 for (symbol, color) in symbols + colors {
                     guard let image = UIImage(systemName: symbol) else { continue }
                     let attachment = NSTextAttachment(image: image.withTintColor(color))

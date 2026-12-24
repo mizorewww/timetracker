@@ -29,13 +29,20 @@ enum Theme {
 }
 
 extension UIColor {
-    /// A task color, adjusted for contrast against the current appearance.
-    convenience init?(hex: String?) {
-        guard let rgb = TaskColorPalette.sRGBComponents(for: hex) else { return nil }
-        self.init { traits in
+    private static var taskColors: [String: UIColor] = [:]
+
+    /// A task color, adjusted for contrast against the current appearance. Two
+    /// adapting colors are never equal, so each is made once; else every row
+    /// that shows one would count as changed.
+    static func task(hex: String?) -> UIColor? {
+        guard let hex, let rgb = TaskColorPalette.sRGBComponents(for: hex) else { return nil }
+        if let color = taskColors[hex] { return color }
+        let color = UIColor { traits in
             let adapted = rgb.adapted(forDarkBackground: traits.userInterfaceStyle == .dark)
             return UIColor(red: adapted.red, green: adapted.green, blue: adapted.blue, alpha: 1)
         }
+        taskColors[hex] = color
+        return color
     }
 
     /// A palette color exactly as stored, for swatches.
@@ -45,7 +52,7 @@ extension UIColor {
         self.init(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
     }
 
-    /// Text on `UIColor(hex:)`, which is dark enough for white on a light
+    /// Text on `UIColor.task(hex:)`, which is dark enough for white on a light
     /// background and light enough for black on a dark one.
     static let onTaskColor = UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
 

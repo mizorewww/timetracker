@@ -52,6 +52,6 @@ final class IconTileView: UIView {
     }
 
     func configure(_ visual: TaskVisualPresentation) {
-        configure(symbol: visual.symbolName, tint: UIColor(hex: visual.colorHex) ?? .systemBlue)
+        configure(symbol: visual.symbolName, tint: UIColor.task(hex: visual.colorHex) ?? .systemBlue)
     }
 }

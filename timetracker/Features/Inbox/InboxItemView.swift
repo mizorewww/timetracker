@@ -121,7 +121,7 @@ final class InboxItemView: UIStackView {
                 label(
                     isAvailable ? summary : AppStrings.localized("inbox.suggestion.targetUnavailable"),
                     symbol: isAvailable ? symbol : "exclamationmark.triangle",
-                    tint: isAvailable ? UIColor(hex: colorHex) ?? .tintColor : .systemOrange,
+                    tint: isAvailable ? UIColor.task(hex: colorHex) ?? .tintColor : .systemOrange,
                     identifier: "inbox.suggestion.ready.\(itemID)"
                 ),
                 buttons(main: apply, dismiss: dismiss),

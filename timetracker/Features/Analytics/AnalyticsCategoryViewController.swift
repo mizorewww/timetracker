@@ -242,7 +242,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 DetailRow(
                     icon: .init(
                         symbol: entry.visual.symbolName,
-                        tint: UIColor(hex: entry.visual.colorHex) ?? .systemBlue,
+                        tint: UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue,
                         style: .soft
                     ),
                     title: entry.title,
@@ -312,7 +312,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         let bar = ListRow(id: "\(name).bar", content: request, configuration: { _ in
             ViewConfiguration<StackedBarView>(make: { StackedBarView() }) { bar in
                 bar.configure(distribution.items.map { item in
-                    .init(id: item.id, color: UIColor(hex: item.colorHex) ?? .systemBlue, value: item.grossSeconds)
+                    .init(id: item.id, color: UIColor.task(hex: item.colorHex) ?? .systemBlue, value: item.grossSeconds)
                 })
             }
         })
@@ -344,7 +344,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                         .init(
                             id: item.id,
                             title: item.title,
-                            color: UIColor(hex: item.colorHex) ?? .systemBlue,
+                            color: UIColor.task(hex: item.colorHex) ?? .systemBlue,
                             value: item.grossSeconds,
                             valueText: DurationFormatter.compact(item.grossSeconds)
                         )
@@ -361,7 +361,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
     private func rows(for distribution: AnalyticsDistribution, prefix: String) -> [ListRow] {
         distribution.items.map { item in
             .detail(id: "\(prefix).\(item.id)", DetailRow(
-                icon: .init(symbol: item.iconName, tint: UIColor(hex: item.colorHex) ?? .systemBlue, style: .plain),
+                icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue, style: .plain),
                 title: item.title,
                 lines: item.subtitle.isEmpty ? [] : [.caption(item.subtitle)],
                 value: DurationFormatter.compact(item.grossSeconds),
@@ -428,7 +428,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         let rows = store.forecastDisplayItems(limit: Self.maximumForecasts).compactMap { item -> ListRow? in
             guard let task = store.task(for: item.taskID) else { return nil }
             let visual = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
-            let tint = UIColor(hex: visual.colorHex) ?? .systemBlue
+            let tint = UIColor.task(hex: visual.colorHex) ?? .systemBlue
             return .detail(
                 id: "forecast.\(item.taskID.uuidString)",
                 DetailRow(

@@ -388,7 +388,7 @@ private final class TimelineBarView: UIView {
         let entry = bar.entry
         guard entry != self.entry else { return }
         self.entry = entry
-        backgroundColor = UIColor(hex: entry.visual.colorHex) ?? .systemBlue
+        backgroundColor = UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue
         icon.image = UIImage(systemName: entry.visual.symbolName)
         icon.tintColor = .onTaskColor
         title.text = entry.title

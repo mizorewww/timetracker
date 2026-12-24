@@ -225,7 +225,7 @@ final class TaskRowView: UIView {
 
         if let checklist = content.checklist {
             progressBar.setProgress(Float(checklist.fraction), animated: previous != nil)
-            progressBar.progressTintColor = UIColor(hex: content.identity.visual.colorHex)
+            progressBar.progressTintColor = UIColor.task(hex: content.identity.visual.colorHex)
             progressLabel.setText(
                 style == .sidebar ? checklist.label : Self.progressText(checklist),
                 isIncrease: checklist.completedCount >= previous?.checklist?.completedCount ?? 0,

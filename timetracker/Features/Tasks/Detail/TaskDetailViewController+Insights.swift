@@ -254,8 +254,7 @@ extension TaskDetailViewController {
     }
 
     private func recordsSection(_ records: [TimeSegment]) -> ListSection {
-        var empty = ListRow.empty(id: "history.empty", key: "task.records.empty", symbol: "clock")
-        empty.identifier = "task.detail.history.empty"
+        let empty = ListRow.empty(id: "history.empty", key: "task.records.empty", symbol: "clock")
         return ListSection(
             id: "history",
             header: AppStrings.localized("task.detail.recentSessions"),

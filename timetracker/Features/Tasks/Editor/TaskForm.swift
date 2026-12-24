@@ -54,8 +54,7 @@ final class TaskForm {
         var rows = [ListRow.textField(
             id: "title",
             text: draft.title,
-            placeholder: AppStrings.localized("editor.task.name"),
-            identifier: "task.editor.title.field"
+            placeholder: AppStrings.localized("editor.task.name")
         ) { [self] in
             hasEditedTitle = true
             draft.title = $0

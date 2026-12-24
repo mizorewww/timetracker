@@ -99,7 +99,6 @@ final class SidebarViewController: ListViewController {
                     minimumHeight: Theme.minimumTarget
                 ) { $0.configure(title: AppStrings.settings, visual: .settings, count: nil, isSelected: false) }
             },
-            identifier: "sidebar.Settings",
             onSelect: { [context] in context.presentationRouter.present(.settings(nil)) }
         )
         row.actsOnFocus = false

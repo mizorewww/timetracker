@@ -78,7 +78,14 @@ final class SidebarViewController: ListViewController {
                 }
             },
             identifier: "sidebar.\(destination.rawValue)",
-            onSelect: { [store] in store.showDestination(destination) }
+            onSelect: { [weak self, store] in
+                // Selecting the open page again leads back to its start.
+                if isSelected {
+                    let page = self?.splitViewController?.viewController(for: .secondary) as? UINavigationController
+                    page?.popToRootViewController(animated: true)
+                }
+                store.showDestination(destination)
+            }
         )
         row.isSelected = isSelected
         return row

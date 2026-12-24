@@ -42,10 +42,13 @@ extension TimeTrackerStore {
         }
     }
 
+    /// The day a task of a daily task was made for.
+    func taskRecurrenceOccurrence(ofGeneratedTask taskID: UUID) -> TaskRecurrenceOccurrenceSnapshot? {
+        taskRecurrenceOccurrences.first { $0.generatedTaskID == taskID }.map(TaskRecurrenceOccurrenceSnapshot.init)
+    }
+
     private func taskQuantityRecurrenceRole(taskID: UUID) -> TaskQuantityRecurrenceRole {
-        if let occurrence = taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == taskID }) {
-            return .generated(TaskRecurrenceOccurrenceSnapshot(occurrence: occurrence))
-        }
+        if let occurrence = taskRecurrenceOccurrence(ofGeneratedTask: taskID) { return .generated(occurrence) }
         return taskRecurrenceRules.contains { $0.templateTaskID == taskID } ? .template : .ordinary
     }
 }

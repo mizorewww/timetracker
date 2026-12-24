@@ -44,7 +44,8 @@ extension TimeTrackerStore {
             segments: visibleSegments(overlapping: interval, taskIDs: request.taskIDs, now: now).map(analyticsRecord),
             interval: interval,
             now: now,
-            calendar: calendar
+            calendar: calendar,
+            dayText: { taskRecurrenceOccurrence(ofGeneratedTask: $0)?.formattedDateText() }
         )
         analyticsDomainStore.cache(snapshot, for: request)
         return snapshot

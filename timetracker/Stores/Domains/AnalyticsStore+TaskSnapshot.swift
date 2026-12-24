@@ -1,14 +1,16 @@
 import Foundation
 
 nonisolated extension AnalyticsStore {
-    /// `segments` are the records of the task and its subtasks.
+    /// `segments` are the records of the task and its subtasks. The days of a
+    /// daily task share its name, so `dayText` tells them apart.
     func taskSnapshot(
         task: AnalyticsTaskRecord,
         tasks: [AnalyticsTaskRecord],
         segments: [AnalyticsSegmentRecord],
         interval: DateInterval,
         now: Date,
-        calendar: Calendar
+        calendar: Calendar,
+        dayText: (UUID) -> String?
     ) -> TaskAnalyticsSnapshot {
         let items = boundedSegments(segments, in: interval, now: now)
         let itemsByTaskID = Dictionary(grouping: items, by: \.segment.taskID)
@@ -20,7 +22,9 @@ nonisolated extension AnalyticsStore {
             quality: quality(items: items),
             directSeconds: directSeconds,
             descendantSeconds: overview.grossSeconds - directSeconds,
-            childBreakdown: taskChildBreakdown(task: task, tasks: tasks, itemsByTaskID: itemsByTaskID)
+            childBreakdown: taskChildBreakdown(
+                task: task, tasks: tasks, itemsByTaskID: itemsByTaskID, dayText: dayText
+            )
         )
     }
 
@@ -42,7 +46,8 @@ nonisolated extension AnalyticsStore {
     func taskChildBreakdown(
         task: AnalyticsTaskRecord,
         tasks: [AnalyticsTaskRecord],
-        itemsByTaskID: [UUID: [AnalyticsBoundedSegment]]
+        itemsByTaskID: [UUID: [AnalyticsBoundedSegment]],
+        dayText: (UUID) -> String?
     ) -> [AnalyticsGroupBreakdownPoint] {
         let childrenByParentID = Dictionary(grouping: tasks, by: \.parentID)
         var points: [AnalyticsGroupBreakdownPoint] = []
@@ -73,7 +78,7 @@ nonisolated extension AnalyticsStore {
                     id: "task-\(child.id.uuidString)",
                     kind: .rootTask,
                     title: child.title,
-                    subtitle: AppStrings.localized("task.detail.childBranch"),
+                    subtitle: dayText(child.id) ?? AppStrings.localized("task.detail.childBranch"),
                     iconName: child.iconName ?? "checkmark.circle",
                     colorHex: child.colorHex ?? "0A84FF",
                     items: items

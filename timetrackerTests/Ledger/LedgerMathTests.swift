@@ -85,8 +85,41 @@ struct LedgerMathTests {
         #expect(active.count == 1)
         #expect(restarted.segmentID == TimerRapidRestartPolicy.replacementSegmentID(predecessorSegmentID: firstID))
         #expect(active.first?.startedAt == original.startedAt)
-        #expect(active.first?.sessionID == original.sessionID)
         #expect(original.deletedAt != nil)
+    }
+
+    /// Another device moves or deletes the record that was just stopped, and
+    /// the change arrives after the restart. It must not hide the new timer.
+    @Test(arguments: [false, true])
+    func aLateChangeOfTheOldRecordLeavesTheRestartedTimerAlone(movesRecord: Bool) throws {
+        let context = try makeTestContext()
+        let tasks = SwiftDataTaskRepository(context: context, deviceID: "test")
+        let task = try tasks.createTask(title: "Task", parentID: nil)
+        let other = try tasks.createTask(title: "Other", parentID: nil)
+        try context.save()
+        let timer = StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container))
+        let first = try #require(timer.start(taskID: task.id).segmentID)
+        _ = try timer.stop(segmentID: first)
+        let restarted = try #require(timer.start(taskID: task.id).segmentID)
+
+        let remote = ModelContext(context.container)
+        let segment = try #require(remote.fetch(FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.id == first })).first)
+        let sessionID = segment.sessionID
+        let session = try #require(remote.fetch(FetchDescriptor<TimeSession>(predicate: #Predicate { $0.id == sessionID })).first)
+        for row in [segment, session] as [any SoftDeletablePersistentUUIDModel] {
+            row.markMutated(at: Date(), deviceID: "other")
+            row.deletedAt = movesRecord ? nil : row.updatedAt
+        }
+        if movesRecord {
+            segment.taskID = other.id
+            session.taskID = other.id
+        }
+        try remote.save()
+        _ = try timer.stop(segmentID: restarted)
+
+        let store = TimeTrackerStore()
+        try store.configureIfNeeded(context: ModelContext(context.container))
+        #expect(store.ledgerDomainStore.readableSnapshots(forTaskID: task.id).map(\.id) == [restarted])
     }
 
     /// Another task, a record entered by hand or a longer pause starts anew.

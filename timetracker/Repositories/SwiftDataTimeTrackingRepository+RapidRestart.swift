@@ -2,10 +2,10 @@ import Foundation
 import SwiftData
 
 nonisolated extension SwiftDataTimeTrackingRepository {
-    /// Continues a timer that was stopped moments ago. A new segment replaces it
-    /// in the same session: its new identity keeps a late stop command or a
-    /// dismissed Live Activity of the old one from affecting it, and the
-    /// tombstone keeps iCloud from reviving the old one.
+    /// Continues a timer that was stopped moments ago. A new segment and session
+    /// replace the old ones: their new identity keeps a late stop command or a
+    /// dismissed Live Activity of the old ones from affecting them, and so does
+    /// a change of the old record on another device.
     func restartRecentTimer(
         taskID: UUID,
         source: TimeSessionSource
@@ -20,9 +20,8 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             now.timeIntervalSince(previousEnd) < TimerRapidRestartPolicy.maximumGap,
             TimerRapidRestartPolicy.supportsCoalescing(previous.source),
             TimerRapidRestartPolicy.supportsCoalescing(source),
-            let session = try session(id: previous.sessionID),
-            session.taskID == taskID,
-            try segments(sessionIDs: [session.id]).count == 1
+            let previousSession = try session(id: previous.sessionID),
+            try segments(sessionIDs: [previousSession.id]).count == 1
         else {
             return nil
         }
@@ -34,20 +33,27 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             return nil
         }
 
+        let session = TimeSession(
+            taskID: taskID,
+            source: previous.source,
+            deviceID: deviceID,
+            startedAt: previous.startedAt,
+            titleSnapshot: previousSession.titleSnapshot
+        )
+        session.id = replacementID
+        session.note = previousSession.note
         let segment = TimeSegment(
-            sessionID: session.id,
+            sessionID: replacementID,
             taskID: taskID,
             source: previous.source,
             deviceID: deviceID,
             startedAt: previous.startedAt
         )
         segment.id = replacementID
-        segment.createdAt = now
-        segment.updatedAt = now
+        context.insert(session)
         context.insert(segment)
         previous.markDeleted(at: now, deviceID: deviceID)
-        session.endedAt = nil
-        session.markMutated(at: now, deviceID: deviceID)
+        previousSession.markDeleted(at: now, deviceID: deviceID)
         return (segment, previous)
     }
 }

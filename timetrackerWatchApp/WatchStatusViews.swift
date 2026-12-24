@@ -65,7 +65,6 @@ private extension WatchCommandResultStatus {
     var failureMessageKey: LocalizedStringKey {
         switch self {
         case .missingTask: "watch.commandFailure.missingTask"
-        case .missingSegment: "watch.commandFailure.missingSegment"
         case .invalid: "watch.commandFailure.invalid"
         case .failed, .success: "watch.commandFailure.failed"
         case .timeout: "watch.commandFailure.timeout"
@@ -75,14 +74,14 @@ private extension WatchCommandResultStatus {
     var failureSystemImage: String {
         switch self {
         case .timeout: "clock.badge.exclamationmark"
-        case .missingTask, .missingSegment: "questionmark.circle.fill"
+        case .missingTask: "questionmark.circle.fill"
         case .invalid, .failed, .success: "exclamationmark.triangle.fill"
         }
     }
 
     var failureTint: Color {
         switch self {
-        case .timeout, .missingTask, .missingSegment: .orange
+        case .timeout, .missingTask: .orange
         case .invalid, .failed, .success: .red
         }
     }

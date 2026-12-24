@@ -44,7 +44,6 @@ nonisolated struct WatchCommandResult: Codable, Equatable, Identifiable, Sendabl
 nonisolated enum WatchCommandResultStatus: String, Codable, Equatable, Sendable {
     case success
     case missingTask
-    case missingSegment
     case invalid
     case failed
     case timeout

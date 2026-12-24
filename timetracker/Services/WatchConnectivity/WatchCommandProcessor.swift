@@ -46,9 +46,8 @@ struct WatchCommandProcessor {
             }
         case let (.stopSegment, _, segmentID?):
             let outcome = try coordinator.stop(segmentID: segmentID)
-            let status: WatchCommandResultStatus = outcome.segmentID == segmentID ? .success : .missingSegment
-            // Even without that timer another one may have followed its record.
-            return (WatchCommandResult(commandID: command.id, status: status), outcome.events)
+            // A timer that is gone has stopped, which is what was asked for.
+            return (WatchCommandResult(commandID: command.id, status: .success), outcome.events)
         default:
             return (WatchCommandResult(commandID: command.id, status: .invalid), [])
         }

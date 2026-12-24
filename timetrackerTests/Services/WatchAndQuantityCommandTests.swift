@@ -70,6 +70,7 @@ struct WatchAndQuantityCommandTests {
         let repeated = try processor.process(stop, now: now)
 
         #expect(stopped.result.status == .success)
+        #expect(repeated.result.status == .success)
         #expect(repeated.events.isEmpty)
         #expect(try runningSegments(in: context.container).isEmpty)
     }
@@ -92,7 +93,6 @@ struct WatchAndQuantityCommandTests {
         let outcome = try WatchCommandProcessor(session: StoreMutationSession(container: context.container))
             .process(command(.stopSegment, segmentID: UUID(), issuedAt: now), now: now)
 
-        #expect(outcome.result.status == .missingSegment)
         #expect(outcome.events.isEmpty == false)
     }
 

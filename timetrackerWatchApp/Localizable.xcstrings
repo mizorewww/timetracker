@@ -254,29 +254,6 @@
         }
       }
     },
-    "watch.commandFailure.missingSegment": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This timer is no longer running on iPhone."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone 上的这段计时已停止。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone 上的這段計時已停止。"
-          }
-        }
-      }
-    },
     "watch.commandFailure.missingTask": {
       "extractionState": "manual",
       "localizations": {

@@ -27,15 +27,15 @@ class AnalyticsPageController: ListViewController {
         session.advance(to: clock.now)
         let presentation = session.presentation()
         let session = session
-        let isRefreshing = presentation.phase.isRefreshing
+        let isRefreshing = presentation.isRefreshing
         let period = ListSection(id: "period", rows: [ListRow(id: "period", configuration: { _ in
             ViewConfiguration<AnalyticsPeriodControl> { $0.configure(session, isRefreshing: isRefreshing) }
         })])
-        guard let loaded = presentation.displayed else {
+        guard let loaded = presentation.loaded else {
             return [period, ListSection(id: "loading", rows: [.loading(identifier: loadingIdentifier)])]
         }
         var sections = contentSections(for: loaded)
-        if presentation.phase.obscuresLoadedMetrics {
+        if presentation.isStale {
             for section in sections.indices {
                 for row in sections[section].rows.indices { sections[section].rows[row].isStale = true }
             }

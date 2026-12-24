@@ -79,31 +79,41 @@ final class AnalyticsSession {
         selectedDate = range.isCurrentPeriod(date, liveNow: now) ? nil : date
     }
 
-    /// What to show now; starts loading when that is not the selected period's
-    /// latest data.
-    func presentation() -> AnalyticsSnapshotPresentation {
-        let evaluation = evaluation
-        let range = range
-        let presentation = AnalyticsSnapshotPresentation(
-            store: store,
+    /// What to show now: the period's latest data when the store has it, else
+    /// what was shown last while that loads.
+    func presentation() -> AnalyticsPresentation {
+        let (range, evaluation) = (range, evaluation)
+        let request = AnalyticsSnapshotRequest(
             range: range,
             evaluation: evaluation,
-            loaded: loaded
+            revision: store.analyticsRevision,
+            liveRefreshBucket: store.analyticsLiveRefreshBucket(for: evaluation)
         )
-        if presentation.phase == .current {
+        if loaded?.request != request,
+           let cached = store.cachedAnalyticsSnapshot(for: range, evaluation: evaluation)
+        {
+            loaded = AnalyticsLoadedSnapshot(snapshot: cached, request: request)
+        }
+        let isCurrent = loaded?.request == request
+        if isCurrent {
             // Another period can take this one's place in the cache, so coming
             // back may have to load it again.
             loadingRequest = nil
-            if loaded?.request != presentation.request { loaded = presentation.displayed }
-        } else if loadingRequest != presentation.request {
-            loadingRequest = presentation.request
+        } else if loadingRequest != request {
+            loadingRequest = request
             loading?.cancel()
             loading = Task { [weak self, store] in
-                let result = await presentation.load(store: store, range: range, evaluation: evaluation)
-                if let result { self?.loaded = result }
+                guard let snapshot = await store.loadAnalyticsSnapshot(for: range, evaluation: evaluation),
+                      Task.isCancelled == false
+                else { return }
+                self?.loaded = AnalyticsLoadedSnapshot(snapshot: snapshot, request: request)
             }
         }
-        return presentation
+        return AnalyticsPresentation(
+            loaded: loaded,
+            isRefreshing: isCurrent == false,
+            isStale: loaded?.request.canRemainVisible(whileLoading: request) == false
+        )
     }
 }
 
@@ -112,74 +122,9 @@ struct AnalyticsLoadedSnapshot {
     let request: AnalyticsSnapshotRequest
 }
 
-/// What an analytics page shows for its selected period: the store's exact
-/// cached snapshot when there is one, else the last one the page loaded, and
-/// how that relates to the current request. Shared by the analytics home and
-/// category detail pages.
-@MainActor
-struct AnalyticsSnapshotPresentation {
-    let request: AnalyticsSnapshotRequest
-    let displayed: AnalyticsLoadedSnapshot?
-    let phase: AnalyticsSnapshotPresentationPhase
-
-    init(
-        store: TimeTrackerStore,
-        range: AnalyticsRange,
-        evaluation: AnalyticsPeriodEvaluation,
-        loaded: AnalyticsLoadedSnapshot?
-    ) {
-        let request = AnalyticsSnapshotRequest(
-            range: range,
-            evaluation: evaluation,
-            revision: store.analyticsRevision,
-            liveRefreshBucket: store.analyticsLiveRefreshBucket(for: evaluation)
-        )
-        let cached = store.cachedAnalyticsSnapshot(for: range, evaluation: evaluation)
-            .map { AnalyticsLoadedSnapshot(snapshot: $0, request: request) }
-        self.request = request
-        displayed = cached ?? loaded
-        phase = AnalyticsSnapshotPresentationPhase.resolve(
-            loadedRequest: displayed?.request,
-            currentRequest: request
-        )
-    }
-
-    /// The snapshot for `request`, or nil when the load was cancelled.
-    func load(
-        store: TimeTrackerStore,
-        range: AnalyticsRange,
-        evaluation: AnalyticsPeriodEvaluation
-    ) async -> AnalyticsLoadedSnapshot? {
-        guard let snapshot = await store.loadAnalyticsSnapshot(for: range, evaluation: evaluation),
-              Task.isCancelled == false
-        else { return nil }
-        return AnalyticsLoadedSnapshot(snapshot: snapshot, request: request)
-    }
-}
-
-nonisolated enum AnalyticsSnapshotPresentationPhase: Equatable, Sendable {
-    case initialLoading
-    case loadingNewPeriod
-    case refreshingVisiblePeriod
-    case current
-
-    static func resolve(
-        loadedRequest: AnalyticsSnapshotRequest?,
-        currentRequest: AnalyticsSnapshotRequest
-    ) -> Self {
-        guard let loadedRequest else { return .initialLoading }
-        guard loadedRequest != currentRequest else { return .current }
-        if loadedRequest.canRemainVisible(whileLoading: currentRequest) {
-            return .refreshingVisiblePeriod
-        }
-        return .loadingNewPeriod
-    }
-
-    var isRefreshing: Bool {
-        self != .current
-    }
-
-    var obscuresLoadedMetrics: Bool {
-        self == .loadingNewPeriod
-    }
+struct AnalyticsPresentation {
+    let loaded: AnalyticsLoadedSnapshot?
+    let isRefreshing: Bool
+    /// Whether `loaded` belongs to another period than the selected one.
+    let isStale: Bool
 }

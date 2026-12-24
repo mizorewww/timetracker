@@ -150,17 +150,17 @@ struct AnalyticsSnapshotLoadingTests {
         let session = AnalyticsSession(store: fixture.store)
         session.select(.week)
         session.select(fixture.referenceDate)
-        #expect(await eventually { session.presentation().phase == .current })
+        #expect(await eventually { session.presentation().isRefreshing == false })
 
         let previousWeek = fixture.referenceDate.addingTimeInterval(-7 * 24 * 60 * 60)
         _ = await fixture.store.loadAnalyticsSnapshot(
             for: .week, evaluation: AnalyticsRange.week.evaluation(referenceDate: previousWeek, liveNow: Date())
         )
         session.select(previousWeek)
-        #expect(session.presentation().phase == .current)
+        #expect(session.presentation().isRefreshing == false)
 
         session.select(fixture.referenceDate)
-        #expect(await eventually { session.presentation().phase == .current })
+        #expect(await eventually { session.presentation().isRefreshing == false })
     }
 
     @Test

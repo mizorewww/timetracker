@@ -74,7 +74,19 @@ final class HomeViewController: UIViewController {
         if hasRoom { showSide() } else if showsSide == true { hideSide() }
         showsSide = hasRoom
         main.sections = hasRoom ? .main : .all
-        // Two lists share the bar, so its title cannot follow either of them.
+        // The cards keep the width they had otherwise.
+        main.collectionView.collectionViewLayout.invalidateLayout()
+        // Two lists share the bar, so its title cannot follow either of them,
+        // and the fade of one would cut it in two.
         navigationItem.largeTitleDisplayMode = hasRoom ? .never : .automatic
+        let bar = UINavigationBarAppearance()
+        bar.configureWithOpaqueBackground()
+        bar.backgroundColor = Theme.background
+        navigationItem.standardAppearance = hasRoom ? bar : nil
+        let restingBar = bar.copy()
+        restingBar.shadowColor = .clear
+        navigationItem.scrollEdgeAppearance = hasRoom ? restingBar : nil
+        main.collectionView.topEdgeEffect.isHidden = hasRoom
+        side.collectionView.topEdgeEffect.isHidden = true
     }
 }

@@ -66,44 +66,29 @@ extension TimeTrackerStore {
         ]
         syncObservers = names.map { name in
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
-                MainActor.assumeIsolated { [weak self] in
-                    guard let store = self,
-                          let reason = store.syncRefreshReason(for: name, notification: notification)
-                    else { return }
-                    store.scheduleQuietRefresh(reason: reason)
-                }
+                let event = notification.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+                    as? NSPersistentCloudKitContainer.Event
+                // An event is also posted when it starts.
+                if let event, event.endDate == nil { return }
+                let activity = event.flatMap(SyncActivityOutcome.init)
+                MainActor.assumeIsolated { self?.scheduleQuietRefresh(after: activity) }
             }
             return SyncNotificationObserverToken(token)
         }
     }
+}
 
-    private nonisolated func syncRefreshReason(for name: Notification.Name, notification: Notification) -> SyncRefreshReason? {
-        guard name == NSPersistentCloudKitContainer.eventChangedNotification else {
-            return .remoteStoreChanged
-        }
-        guard let event = notification.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey] as? NSPersistentCloudKitContainer.Event,
-              event.endDate != nil
-        else {
-            return nil
-        }
+private nonisolated extension SyncActivityOutcome {
+    init?(_ event: NSPersistentCloudKitContainer.Event) {
         switch event.type {
-        case .import:
-            return .cloudImportFinished(
-                succeeded: event.succeeded,
-                failureMessage: event.error?.localizedDescription
-            )
-        case .export:
-            return .cloudExportFinished(
-                succeeded: event.succeeded,
-                failureMessage: event.error?.localizedDescription
-            )
-        case .setup:
-            return .cloudSetupFinished(
-                succeeded: event.succeeded,
-                failureMessage: event.error?.localizedDescription
-            )
-        @unknown default:
-            return .remoteStoreChanged
+        case .import: kind = .importData
+        case .export: kind = .exportData
+        case .setup: kind = .setup
+        @unknown default: return nil
         }
+        completedAt = event.endDate ?? Date()
+        result = event.succeeded
+            ? .succeeded
+            : .failed(message: event.error?.localizedDescription ?? AppStrings.localized("sync.activity.unknownFailure"))
     }
 }

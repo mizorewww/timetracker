@@ -182,6 +182,6 @@ final class TimeTrackerStore {
     var latestDailyTaskIDByEarlierID: [UUID: UUID] = [:]
     @ObservationIgnored var trackableTasksCache: (taskRevision: UInt64, treeRevision: UInt64, tasks: [TaskNode])?
     @ObservationIgnored var scheduledSyncRefreshTask: Task<Void, Never>?
-    @ObservationIgnored var pendingSyncActivityReason: SyncRefreshReason?
+    @ObservationIgnored var pendingSyncActivity: SyncActivityOutcome?
     @ObservationIgnored let remoteChangeHistory = RemoteChangeHistoryCursor()
 }

@@ -50,11 +50,12 @@ final class ActivityHeatmapPaletteView: UIStackView {
 }
 
 /// Weeks of daily activity, newest at the trailing end. Weekday labels stay in
-/// place while the weeks scroll.
-final class ActivityHeatmapGridView: WidthSizedView {
+/// place while the weeks scroll, and so does the name of the first month.
+final class ActivityHeatmapGridView: WidthSizedView, UIScrollViewDelegate {
     private let scrollView = UIScrollView()
     private let canvas = ActivityHeatmapCanvasView()
     private let weekdays = ActivityHeatmapWeekdaysView()
+    private let months = ActivityHeatmapMonthsView()
     private var snapshot: TaskActivityHeatmapSnapshot?
     private var showsNewestOnLayout = true
 
@@ -65,9 +66,11 @@ final class ActivityHeatmapGridView: WidthSizedView {
         maximumContentSizeCategory = .extraExtraExtraLarge
         scrollView.semanticContentAttribute = .forceLeftToRight
         scrollView.showsHorizontalScrollIndicator = false
+        scrollView.delegate = self
         scrollView.addSubview(canvas)
         addSubview(weekdays)
         addSubview(scrollView)
+        addSubview(months)
         canvas.isAccessibilityElement = true
     }
 
@@ -83,7 +86,12 @@ final class ActivityHeatmapGridView: WidthSizedView {
         )
         Motion.crossfade(canvas) { self.canvas.snapshot = snapshot }
         weekdays.dates = snapshot.weeks.first?.days.map(\.date) ?? []
+        months.weeks = snapshot.weeks
         sizeDidChange()
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        months.offset = scrollView.contentOffset.x
     }
 
     private func policy(width: CGFloat) -> ActivityHeatmapLayoutPolicy {
@@ -105,6 +113,10 @@ final class ActivityHeatmapGridView: WidthSizedView {
         canvas.frame = CGRect(origin: .zero, size: size)
         let isAtNewest = scrollView.contentOffset.x >= scrollView.contentSize.width - scrollView.bounds.width - 1
         scrollView.frame = CGRect(x: gutter, y: 0, width: max(0, bounds.width - gutter), height: size.height)
+        months.frame = CGRect(
+            x: gutter, y: 0, width: scrollView.bounds.width, height: ActivityHeatmapLayoutPolicy.verticalAxisReserve
+        )
+        months.step = policy.cellSize + policy.cellSpacing
         scrollView.contentSize = size
         scrollView.isScrollEnabled = size.width > scrollView.bounds.width + 0.5
         if showsNewestOnLayout || isAtNewest, bounds.width > 0, scrollView.isTracking == false {
@@ -151,31 +163,57 @@ private final class ActivityHeatmapCanvasView: UIView {
                 context.strokePath()
             }
         }
-        drawMonths(snapshot, step: step)
+    }
+}
+
+private final class ActivityHeatmapMonthsView: UIView {
+    var weeks: [ActivityHeatmapWeek] = [] {
+        didSet { setNeedsDisplay() }
     }
 
-    /// Each month is named above the first week that is mostly in it. A month
-    /// that ends before its name does goes without.
-    private func drawMonths(_ snapshot: TaskActivityHeatmapSnapshot, step: CGFloat) {
+    /// From one week to the next.
+    var step: CGFloat = 0 {
+        didSet { if step != oldValue { setNeedsDisplay() } }
+    }
+
+    /// How far the weeks are scrolled.
+    var offset: CGFloat = 0 {
+        didSet { if offset != oldValue { setNeedsDisplay() } }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        isUserInteractionEnabled = false
+        contentMode = .redraw
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// Each month is named above the first week that is mostly in it, or at the
+    /// edge once that is scrolled away. A month that ends before its name does
+    /// goes without.
+    override func draw(_: CGRect) {
         let font = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traitCollection)
         var months: [(start: CGFloat, name: Date)] = []
-        for (column, week) in snapshot.weeks.enumerated() {
+        for (column, week) in weeks.enumerated() {
             guard let anchor = week.days.dropFirst(3).first?.date else { continue }
             if let last = months.last, Calendar.current.isDate(last.name, equalTo: anchor, toGranularity: .month) {
                 continue
             }
-            months.append((CGFloat(column) * step, anchor))
+            months.append((CGFloat(column) * step - offset, anchor))
         }
         for (index, month) in months.enumerated() {
-            let x = month.start
+            let x = max(0, month.start)
             let text = ChartText(
                 month.name.formatted(.dateTime.month(.abbreviated)), font: font, color: .secondaryLabel
             )
-            let end = index + 1 < months.count ? months[index + 1].start - 6 : bounds.width + 1
-            guard x + text.size.width <= end else { continue }
-            text.string.draw(at: CGPoint(
-                x: x, y: ActivityHeatmapLayoutPolicy.verticalAxisReserve - text.size.height - 4
-            ))
+            let next = index + 1 < months.count ? months[index + 1].start - 6 : .infinity
+            guard x + text.size.width <= min(next, bounds.width + 1) else { continue }
+            text.string.draw(at: CGPoint(x: x, y: bounds.height - text.size.height - 4))
         }
     }
 }

@@ -14601,7 +14601,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檢查 iCloud 帳戶"
+            "value": "檢查 iCloud 帳號"
           }
         }
       }
@@ -14624,7 +14624,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在檢查 iCloud 帳戶..."
+            "value": "正在檢查 iCloud 帳號..."
           }
         }
       }
@@ -14635,19 +14635,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CloudKit Account"
+            "value": "iCloud Account"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "CloudKit 账号"
+            "value": "iCloud 账户"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "CloudKit 帳號"
+            "value": "iCloud 帳號"
           }
         }
       }
@@ -16326,7 +16326,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "CloudKit 會自動匯入和匯出。帳戶檢查只會確認本裝置能否存取 iCloud。這個開關會在下次啟動時生效。"
+            "value": "CloudKit 會自動匯入和匯出。帳號檢查只會確認本裝置能否存取 iCloud。這個開關會在下次啟動時生效。"
           }
         }
       }
@@ -16521,19 +16521,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple ID available"
+            "value": "Available"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple ID 可用"
+            "value": "可用"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple ID 可用"
+            "value": "可用"
           }
         }
       }
@@ -16809,7 +16809,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "帳戶狀態：%@。"
+            "value": "帳號狀態：%@。"
           }
         }
       }
@@ -16832,7 +16832,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud 帳戶可用"
+            "value": "iCloud 帳號可用"
           }
         }
       }
@@ -17062,7 +17062,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在確認本裝置能否存取你的 iCloud 帳戶。"
+            "value": "正在確認本裝置能否存取你的 iCloud 帳號。"
           }
         }
       }
@@ -17085,7 +17085,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在檢查 iCloud 帳戶"
+            "value": "正在檢查 iCloud 帳號"
           }
         }
       }

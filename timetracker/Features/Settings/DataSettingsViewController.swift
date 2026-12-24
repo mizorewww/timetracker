@@ -69,6 +69,12 @@ final class DataSettingsViewController: SettingsPageViewController, UIDocumentPi
                 .icon("icloud", .systemBlue),
                 .text(id: "storage", title: AppStrings.localized("settings.currentStorage"), value: storage)
                     .icon("externaldrive.connected.to.line.below", .systemCyan),
+                .text(
+                    id: "account",
+                    title: AppStrings.localized("settings.cloudAccount"),
+                    value: status.accountStatus
+                )
+                .icon("person.crop.circle.badge.checkmark", .systemGreen),
                 .button(
                     id: "check",
                     title: AppStrings.localized(isCheckingSync ? "settings.checking" : "settings.checkSync"),

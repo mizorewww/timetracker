@@ -19,12 +19,6 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
                     value("pomodoros", AppStrings.pomodoro, store.pomodoroRuns.count.formatted())
                         .icon("timer", .systemRed),
                     value(
-                        "cloudAccount",
-                        AppStrings.localized("settings.cloudAccount"),
-                        store.syncStatus.accountStatus
-                    )
-                    .icon("person.crop.circle.badge.checkmark", .systemGreen),
-                    value(
                         "cloudContainer",
                         AppStrings.localized("settings.icloudContainer"),
                         store.syncStatus.containerIdentifier

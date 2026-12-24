@@ -28,14 +28,14 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         let request = loaded.request
         switch category {
         case .overview:
-            return [metrics(snapshot), glossary]
+            return [metrics(snapshot, isDay: request.range == .today), glossary]
         case .time:
             return request.range == .today
                 ? [
-                    hourDistribution(snapshot.todayActivity, request), rhythm(snapshot.rhythm),
+                    hourDistribution(snapshot.todayActivity, request), rhythm(snapshot.rhythm, isDay: true),
                     timeline(snapshot.timeline, request),
                 ]
-                : [dailyTrend(snapshot.daily, request), rhythm(snapshot.rhythm)]
+                : [dailyTrend(snapshot.daily, request), rhythm(snapshot.rhythm, isDay: false)]
         case .tasks:
             return [
                 group(
@@ -79,7 +79,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     // MARK: - Overview
 
-    private func metrics(_ snapshot: AnalyticsSnapshot) -> ListSection {
+    private func metrics(_ snapshot: AnalyticsSnapshot, isDay: Bool) -> ListSection {
         func metric(
             _ name: String, title: String, value: String, amount: Int, footnote: String?, symbol: String, tint: UIColor
         ) -> ListRow {
@@ -138,7 +138,8 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     footnote: AppStrings.localized("analytics.pomodoros.footnote"),
                     symbol: "timer", tint: Theme.focus
                 ),
-                metric(
+                // The average of a single day is its total.
+                isDay ? nil : metric(
                     "dailyPace", title: AppStrings.localized("analytics.summary.dailyAverage"),
                     value: DurationFormatter.compact(snapshot.rhythm.dailyAverageGrossSeconds),
                     amount: snapshot.rhythm.dailyAverageGrossSeconds,
@@ -148,7 +149,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     ),
                     symbol: "calendar", tint: .systemPurple
                 ),
-            ]
+            ].compactMap(\.self)
         )
     }
 
@@ -440,7 +441,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     // MARK: - Quality
 
-    private func rhythm(_ rhythm: AnalyticsRhythm) -> ListSection {
+    private func rhythm(_ rhythm: AnalyticsRhythm, isDay: Bool) -> ListSection {
         let peak = rhythm.peakHour.map { hour in
             String(
                 format: AppStrings.localized("analytics.rhythm.peakHourFormat"),
@@ -450,10 +451,10 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         }
         return section("rhythm", rows: [
             fact("rhythm.peakHour", peak ?? AppStrings.localized("analytics.none")),
-            fact("rhythm.activeDays", "\(rhythm.activeDayCount)"),
+            isDay ? nil : fact("rhythm.activeDays", "\(rhythm.activeDayCount)"),
             fact("rhythm.longest", DurationFormatter.compact(rhythm.longestContinuousSeconds)),
             fact("rhythm.averageSegment", DurationFormatter.compact(rhythm.averageSegmentSeconds)),
-        ])
+        ].compactMap(\.self))
     }
 
     private func quality(_ quality: AnalyticsQuality) -> ListSection {

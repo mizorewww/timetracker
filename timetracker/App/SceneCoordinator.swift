@@ -14,9 +14,9 @@ final class SceneCoordinator {
     let context: SceneContext
     let rootViewController: RootViewController
     private let presenter: ScenePresenter
-    private let recurrenceScheduler: TaskRecurrenceScheduler
     private let pendingDeepLink = PendingDeepLink()
     private var sheetTask: Task<Void, Never>?
+    private var newDayTask: Task<Void, Never>?
 
     init() {
         let feedbackRouter = AppSceneFeedbackRouter()
@@ -27,7 +27,6 @@ final class SceneCoordinator {
         )
         rootViewController = RootViewController(context: context)
         presenter = ScenePresenter(context: context, host: rootViewController, showsFeedback: true)
-        recurrenceScheduler = TaskRecurrenceScheduler(store: context.store)
         // Quitting on the Mac need not deactivate the scene first.
         NotificationCenter.default.addObserver(
             self, selector: #selector(saveBeforeTermination), name: UIApplication.willTerminateNotification, object: nil
@@ -59,16 +58,20 @@ final class SceneCoordinator {
 
     func stop() {
         sheetTask?.cancel()
+        newDayTask?.cancel()
         presenter.stop()
-        recurrenceScheduler.setRunning(false)
     }
 
     func setActive(_ isActive: Bool) {
         if isActive == false { context.presentationRouter.saveOpenTaskDetail() }
         guard AppCloudSync.allowsUserWrites else { return }
-        recurrenceScheduler.setRunning(isActive)
+        newDayTask?.cancel()
         guard isActive else { return }
-        Task { await context.store.refreshForForeground() }
+        let store = context.store
+        newDayTask = Task {
+            for await _ in SystemClockChanges.stream() { store.materializeCurrentDailyTaskRecurrences() }
+        }
+        Task { await store.refreshForForeground() }
     }
 
     func open(_ url: URL) {

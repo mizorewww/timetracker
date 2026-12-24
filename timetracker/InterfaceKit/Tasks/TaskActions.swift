@@ -36,10 +36,12 @@ struct TaskActions {
                 context.stop(segment)
             }
         } else if isAvailableForTracking {
+            let kind = store.timerActionKind(for: task)
+            let switches = kind == .switchTimer
             timer = RowAction(
-                title: AppStrings.localized("task.action.startTimer"),
-                swipeTitle: AppStrings.localized("task.swipe.start"),
-                symbol: "play.fill",
+                title: switches ? kind.title : AppStrings.localized("task.action.startTimer"),
+                swipeTitle: switches ? kind.title : AppStrings.localized("task.swipe.start"),
+                symbol: kind.labeledSystemImage,
                 tint: .tintColor
             ) {
                 TaskTimerButton.playFeedback()

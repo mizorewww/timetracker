@@ -34,6 +34,7 @@ final class TaskIdentityView: UIStackView {
     private let noteLabel = UILabel()
     private let elapsedLabel = ElapsedTimeLabel()
     private let timerButton = TaskTimerButton()
+    private let texts = UIStackView()
 
     init() {
         super.init(frame: .zero)
@@ -57,20 +58,21 @@ final class TaskIdentityView: UIStackView {
             label.adjustsFontForContentSizeCategory = true
         }
         elapsedLabel.font = Theme.font(.title3, weight: .semibold, monospacedDigits: true)
-        elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
         elapsedLabel.accessibilityIdentifier = "task.detail.elapsed"
         timerButton.accessibilityIdentifier = "task.detail.timer"
 
-        let texts = UIStackView(arrangedSubviews: [titleView, pathLabel, noteLabel])
+        for view in [titleView, pathLabel, noteLabel] { texts.addArrangedSubview(view) }
         texts.axis = .vertical
         texts.spacing = 3
         let identity = UIStackView(arrangedSubviews: [symbolButton, texts])
         identity.alignment = .center
         identity.spacing = 14
-        for view in [identity, elapsedLabel, timerButton] { addArrangedSubview(view) }
+        for view in [identity, timerButton] { addArrangedSubview(view) }
         spacing = 12
-        updateAxis()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.updateAxis() }
+        updateForTraits()
+        registerForTraitChanges(
+            [UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]
+        ) { (view: Self, _) in view.updateForTraits() }
     }
 
     @available(*, unavailable)
@@ -100,9 +102,13 @@ final class TaskIdentityView: UIStackView {
         timerButton.onTap = content.onTimer
     }
 
-    private func updateAxis() {
+    private func updateForTraits() {
         let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         axis = stacks ? .vertical : .horizontal
         alignment = stacks ? .leading : .center
+        // Beside the title it would leave too little room for the words.
+        let isNarrow = stacks || traitCollection.horizontalSizeClass == .compact
+        elapsedLabel.setContentHuggingPriority(isNarrow ? .defaultLow : .required, for: .horizontal)
+        if isNarrow { texts.addArrangedSubview(elapsedLabel) } else { insertArrangedSubview(elapsedLabel, at: 1) }
     }
 }

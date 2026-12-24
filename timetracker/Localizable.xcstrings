@@ -2583,19 +2583,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These use current checklist progress and task history, not evidence from the selected Analytics range."
+            "value": "These use estimates, current checklist progress, and task history, not evidence from the selected Analytics range."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "依据当前清单进度和任务历史，不作为所选分析时段的证据。"
+            "value": "依据预计时长、当前清单进度和任务历史，不作为所选分析时段的证据。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "依據目前清單進度和任務歷史，不作為所選分析時段的證據。"
+            "value": "依據預估時長、目前清單進度和任務歷史，不作為所選分析時段的證據。"
           }
         }
       }
@@ -7206,19 +7206,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Combined from forecastable checklist branches: %d."
+            "value": "Combined from forecastable tasks: %d."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "汇总自 %d 个可预测的清单分支。"
+            "value": "汇总自 %d 个可预测的任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "彙總自 %d 個可預測的清單分支。"
+            "value": "彙總自 %d 個可預測的任務。"
           }
         }
       }

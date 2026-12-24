@@ -94,7 +94,7 @@ final class ActivityHeatmapCardView: UIStackView {
             snapshot.today.formatted(.dateTime.month(.abbreviated).day().year())
         )
         palette.configure(colorHex: snapshot.colorHex)
-        emptyLabel.isHidden = snapshot.hasActivity
+        emptyLabel.hide(when: snapshot.hasActivity)
         emptyLabel.text = AppStrings.localized("home.heatmap.footer.noActivity")
     }
 

@@ -14,6 +14,8 @@ enum PomodoroState: String, Codable, CaseIterable {
 struct PomodoroPlan: Identifiable, Codable, Equatable {
     static let minuteOptions = Array(stride(from: 5, through: 60, by: 5))
     static let roundRange = 1 ... 24
+    /// A long break follows every fourth focus, unless it was the last one.
+    static let roundsPerLongBreak = 4
     private static let classicPlanID = UUID(uuidString: "E5CEB875-7D85-45B5-91E9-CA263F08BBF6")!
     private static let deepWorkPlanID = UUID(uuidString: "6272DC5F-D683-486F-BF36-29C439746C98")!
     private static let quickStartPlanID = UUID(uuidString: "7D2C2A71-FA5C-474A-8D5D-4CD4D5C7668B")!
@@ -68,6 +70,10 @@ struct PomodoroPlan: Identifiable, Codable, Equatable {
 
     var shortBreakSeconds: Int {
         shortBreakMinutes * 60
+    }
+
+    var hasLongBreak: Bool {
+        rounds > Self.roundsPerLongBreak
     }
 
     var longBreakSeconds: Int {
@@ -222,7 +228,7 @@ extension PomodoroRun {
         let didComplete = completedFocusRounds >= targetRounds
         state = didComplete
             ? .completed
-            : (completedFocusRounds.isMultiple(of: 4) ? .longBreak : .shortBreak)
+            : (completedFocusRounds.isMultiple(of: PomodoroPlan.roundsPerLongBreak) ? .longBreak : .shortBreak)
         sessionID = nil
         startedAt = didComplete ? startedAt : endedAt
         self.endedAt = didComplete ? endedAt : nil

@@ -26,7 +26,7 @@ final class FocusPlansViewController: SettingsPageViewController {
 
     private func section(for plan: PomodoroPlan, canDelete: Bool) -> ListSection {
         let id = plan.id.uuidString
-        let rows: [ListRow] = [
+        var rows: [ListRow] = [
             .textField(
                 id: "\(id).name",
                 text: nameDrafts[plan.id] ?? plan.name,
@@ -51,7 +51,6 @@ final class FocusPlansViewController: SettingsPageViewController {
             .icon(plan.iconName, UIColor.task(hex: plan.colorHex) ?? .systemPink),
             minutesRow("focusMinutes", "pomodoro.focus", plan, \.focusMinutes).icon("brain.head.profile", .systemIndigo),
             minutesRow("shortBreakMinutes", "pomodoro.shortBreak", plan, \.shortBreakMinutes).icon("cup.and.saucer", .systemMint),
-            minutesRow("longBreakMinutes", "pomodoro.longBreak", plan, \.longBreakMinutes).icon("moon.zzz", .systemOrange),
             .stepper(
                 id: "\(id).rounds",
                 title: AppStrings.localized("pomodoro.rounds"),
@@ -63,6 +62,10 @@ final class FocusPlansViewController: SettingsPageViewController {
             }
             .icon("repeat", .systemPink),
         ]
+        if plan.hasLongBreak {
+            rows.append(minutesRow("longBreakMinutes", "pomodoro.longBreak", plan, \.longBreakMinutes)
+                .icon("moon.zzz", .systemOrange))
+        }
         let delete = ListRow.button(
             id: "\(id).delete",
             title: AppStrings.localized("pomodoro.deletePlan"),

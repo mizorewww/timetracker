@@ -197,9 +197,9 @@ final class PomodoroViewController: ListViewController {
         return [
             minutes("pomodoro.focus", plan.focusMinutes),
             minutes("pomodoro.shortBreak", plan.shortBreakMinutes),
-            minutes("pomodoro.longBreak", plan.longBreakMinutes),
+            plan.hasLongBreak ? minutes("pomodoro.longBreak", plan.longBreakMinutes) : nil,
             "\(AppStrings.localized("pomodoro.rounds")) \(plan.rounds)",
-        ].joined(separator: " · ")
+        ].compactMap(\.self).joined(separator: " · ")
     }
 
     private func dialRow(_ content: PomodoroDialView.Content) -> ListRow {

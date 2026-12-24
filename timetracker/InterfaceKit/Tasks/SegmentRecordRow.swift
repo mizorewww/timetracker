@@ -40,7 +40,6 @@ extension ListRow {
             configuration: { _ in
                 ViewConfiguration<SegmentRecordView>(minimumHeight: Theme.minimumTarget) { view in
                     view.configure(record)
-                    view.accessibilityIdentifier = "timeline.record.\(visual.symbolName).\(segment.id.uuidString)"
                 }
             },
             identifier: "home.timeline.entry.\(record.id.uuidString)",
@@ -142,6 +141,7 @@ final class SegmentRecordView: UIStackView {
 
     init() {
         super.init(frame: .zero)
+        isAccessibilityElement = true
         rangeLabel.font = Theme.font(.footnote, monospacedDigits: true)
         rangeLabel.textColor = .secondaryLabel
         durationLabel.font = Theme.font(.subheadline, monospacedDigits: true)
@@ -170,19 +170,22 @@ final class SegmentRecordView: UIStackView {
         fatalError("init(coder:) is not supported")
     }
 
+    /// The duration goes on while the record runs.
+    override var accessibilityValue: String? {
+        get { [rangeLabel, durationLabel, sourceLabel].compactMap(\.text).joined(separator: ", ") }
+        set {}
+    }
+
     func configure(_ record: Record) {
-        let prefix = "home.timeline.entry.\(record.id.uuidString)"
+        accessibilityLabel = record.title
+        accessibilityTraits = record.endedAt == nil ? [.button, .updatesFrequently] : .button
         icon.configure(record.visual)
         rangeLabel.text = record.timeRange
-        rangeLabel.accessibilityIdentifier = "\(prefix).timeRange"
         durationLabel.configure(startedAt: record.startedAt, endedAt: record.endedAt)
         durationLabel.textColor = record.endedAt == nil ? .tintColor : .secondaryLabel
-        durationLabel.accessibilityIdentifier = "\(prefix).duration"
         titleLabel.text = record.title
-        titleLabel.accessibilityIdentifier = "\(prefix).title"
         sourceLabel.text = record.source
         sourceLabel.textColor = record.sourceTint
-        sourceLabel.accessibilityIdentifier = "\(prefix).source"
     }
 
     private func updateAxis() {

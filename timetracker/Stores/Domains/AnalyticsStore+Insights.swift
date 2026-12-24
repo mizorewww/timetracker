@@ -7,18 +7,7 @@ nonisolated extension AnalyticsStore {
         quality: AnalyticsQuality,
         taskBreakdown: [TaskAnalyticsPoint]
     ) -> [AnalyticsInsight] {
-        guard overview.grossSeconds > 0 else {
-            return [
-                AnalyticsInsight(
-                    id: "no-data",
-                    title: AppStrings.localized("analytics.insight.noData.title"),
-                    value: DurationFormatter.compact(0),
-                    body: AppStrings.localized("analytics.insight.noData.body"),
-                    severity: .neutral,
-                    taskID: nil
-                ),
-            ]
-        }
+        guard overview.grossSeconds > 0 else { return [] }
 
         var result: [AnalyticsInsight] = []
         if let topTask = taskBreakdown.first {

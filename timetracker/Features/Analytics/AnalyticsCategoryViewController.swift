@@ -383,7 +383,13 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         })
         if insights.isEmpty {
             decisions.rows = [
-                .empty(id: "insights.empty", key: "analytics.insight.noData.title", symbol: "lightbulb"),
+                .text(
+                    id: "insights.empty",
+                    title: AppStrings.localized("analytics.insight.noData.title"),
+                    subtitle: AppStrings.localized("analytics.insight.noData.body"),
+                    symbol: "lightbulb",
+                    titleColor: .secondaryLabel
+                ),
             ]
         }
         return decisions

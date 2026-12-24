@@ -23,7 +23,7 @@ nonisolated enum CommittedMutationSystemProjectionSink:
                  .fullSync:
                 return Set(allCases)
             case .preferenceChanged:
-                sinks.insert(.watch)
+                sinks.formUnion([.widget, .watch])
             case .checklistChanged,
                  .countdownChanged,
                  .inboxChanged:

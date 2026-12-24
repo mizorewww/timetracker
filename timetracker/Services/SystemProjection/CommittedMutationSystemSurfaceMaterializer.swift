@@ -108,12 +108,14 @@ actor CommittedMutationSystemSurfaceMaterializer {
             availableTasks: availableTasks,
             activityByTaskID: activityByTaskID
         )
-        let recentTasks = TaskUsageRankingService.frequentRecentTasks(
+        let availableTaskByID = availableTasks.latestByID()
+        let pinnedTasks = quickStartTaskIDs.compactMap { availableTaskByID[$0] }.deduplicatedByID()
+        let quickStartTasks = pinnedTasks + TaskUsageRankingService.frequentRecentTasks(
             availableTasks: availableTasks,
             rankedTasks: rankedTasks,
             activityByTaskID: activityByTaskID,
-            excluding: activeTaskIDs,
-            limit: SystemSurfaceLimits.maximumWidgetRecentTasks
+            excluding: Set(pinnedTasks.map(\.id)),
+            limit: SystemSurfaceLimits.maximumQuickStartTasks - pinnedTasks.count
         )
         let phases = try openPomodoroPhases()
         let focusEndBySessionID = Dictionary(
@@ -125,16 +127,14 @@ actor CommittedMutationSystemSurfaceMaterializer {
             focusEndBySessionID: focusEndBySessionID,
             taskByID: tree.taskByID,
             taskParentPathByID: tree.taskParentPathByID,
-            recentTasks: recentTasks,
+            recentTasks: quickStartTasks.filter { activeTaskIDs.contains($0.id) == false },
             generatedAt: now
         )
-        let watchSnapshot = watchSnapshot(
-            availableTasks: availableTasks,
+        let watchSnapshot = WatchStateProjectionService().snapshot(
+            widgetSnapshot: widgetSnapshot,
             rankedTasks: rankedTasks,
-            activityByTaskID: activityByTaskID,
-            tree: tree,
-            quickStartTaskIDs: quickStartTaskIDs,
-            widgetSnapshot: widgetSnapshot
+            quickStartTasks: quickStartTasks,
+            taskParentPathByID: tree.taskParentPathByID
         )
         let liveActivity = CommittedMutationLiveActivityProjection.materialize(
             activeSegments: activeSegments,
@@ -229,36 +229,5 @@ actor CommittedMutationSystemSurfaceMaterializer {
             return []
         }
         return Array(values.compactMap(UUID.init(uuidString:)).prefix(SystemSurfaceLimits.maximumQuickStartTasks))
-    }
-
-    private func watchSnapshot(
-        availableTasks: [TaskNode],
-        rankedTasks: [TaskNode],
-        activityByTaskID: [UUID: TaskLedgerActivitySummary],
-        tree: TaskTreeIndexes,
-        quickStartTaskIDs: [UUID],
-        widgetSnapshot: WidgetSnapshot
-    ) -> WatchStateSnapshot {
-        let availableTaskByID = Dictionary(
-            availableTasks.map { ($0.id, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let pinnedTasks = quickStartTaskIDs.compactMap {
-            availableTaskByID[$0]
-        }
-        .deduplicatedByID()
-        let fillTasks = TaskUsageRankingService.frequentRecentTasks(
-            availableTasks: availableTasks,
-            rankedTasks: rankedTasks,
-            activityByTaskID: activityByTaskID,
-            excluding: Set(pinnedTasks.map(\.id)),
-            limit: SystemSurfaceLimits.maximumQuickStartTasks - pinnedTasks.count
-        )
-        return WatchStateProjectionService().snapshot(
-            widgetSnapshot: widgetSnapshot,
-            rankedTasks: rankedTasks,
-            quickStartTasks: pinnedTasks + fillTasks,
-            taskParentPathByID: tree.taskParentPathByID
-        )
     }
 }

@@ -180,6 +180,27 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         #expect(materialization.widgetSnapshot.recentTasks.first?.taskID == recentTask.id)
     }
 
+    @Test
+    func quickStartBeginsWithThePinnedTasksOnEverySurface() async throws {
+        let context = try makeTestContext()
+        let used = TaskNode(title: "Used", parentID: nil, deviceID: "fixture")
+        let pinned = TaskNode(title: "Pinned", parentID: nil, deviceID: "fixture")
+        context.insert(used)
+        context.insert(pinned)
+        insertClosedSegment(taskID: used.id, startedAt: now.addingTimeInterval(-86400), context: context)
+        try context.save()
+        let store = TimeTrackerStore()
+        try store.configureIfNeeded(context: context)
+        try store.setQuickStartTaskIDs([pinned.id])
+
+        let surfaces = try await CommittedMutationSystemSurfaceMaterializer(modelContainer: context.container)
+            .materialize(now: now)
+
+        #expect(surfaces.widgetSnapshot.recentTasks.map(\.taskID) == [pinned.id, used.id])
+        #expect(surfaces.watchSnapshot.recentTasks.sorted { ($0.quickStartRank ?? .max) < ($1.quickStartRank ?? .max) }
+            .map(\.taskID) == [pinned.id, used.id])
+    }
+
     private func insertClosedSegment(
         taskID: UUID,
         startedAt: Date,

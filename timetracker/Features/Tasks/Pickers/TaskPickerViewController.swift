@@ -129,9 +129,9 @@ final class TaskPickerViewController: SearchableListViewController {
         let isRunning = store.activeSegment(for: taskID) != nil
         let isSelected = mode.selectedTaskIDs.contains(taskID)
         let isLimitReached = mode.isLimitReached && isSelected == false
-        // An unavailable task can still be taken out of a selection.
-        let canDeselect = mode.allowsMultipleSelection && isSelected
-        let isEnabled = (isAvailable || canDeselect) && isLimitReached == false
+        // An unavailable task can still be stopped or taken out of a selection.
+        let canLeave = mode == .timer ? isRunning : mode.allowsMultipleSelection && isSelected
+        let isEnabled = (isAvailable || canLeave) && isLimitReached == false
 
         var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
         if let tree {
@@ -181,7 +181,9 @@ final class TaskPickerViewController: SearchableListViewController {
                 isEnabled: isEnabled
             )
             content.summaryIdentifier = "timer.taskPicker.summary.\(taskID.uuidString)"
-            content.accessibilityHint = isEnabled ? kind.accessibilityHint : unavailableReason
+            if isRunning == false {
+                content.accessibilityHint = isEnabled ? kind.accessibilityHint : unavailableReason
+            }
             identifier = nil
             select = { [weak self] in self?.runTimerAction(taskID) }
         }

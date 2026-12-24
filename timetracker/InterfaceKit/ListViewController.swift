@@ -298,8 +298,12 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
             let update = {
                 cell.contentConfiguration = row.configuration(state)
                 cell.alignSeparator()
-                cell.backgroundConfiguration = row.background?(state)
+                var background = row.background?(state)
                     ?? cell.defaultBackgroundConfiguration().updated(for: state)
+                // The system may tint a selected row, which would hide the
+                // row's own colors.
+                if state.isSelected { background.backgroundColor = .quaternarySystemFill }
+                cell.backgroundConfiguration = background
                 cell.contentView.alpha = row.isStale ? 0.35 : 1
             }
             // A reused cell takes on its new row at once; only the same row

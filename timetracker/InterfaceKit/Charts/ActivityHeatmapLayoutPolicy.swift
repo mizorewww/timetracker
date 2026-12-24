@@ -13,17 +13,13 @@ nonisolated struct ActivityHeatmapLayoutPolicy: Equatable, Sendable {
     let weekCount: Int
 
     var cellSize: CGFloat {
-        guard normalizedAvailableWidth > 0 else {
-            return Self.minimumCellSize
-        }
-
         for candidate in stride(
             from: Int(Self.maximumCellSize),
             through: Int(Self.minimumCellSize),
             by: -1
         ) {
             let size = CGFloat(candidate)
-            if chartWidth(cellSize: size) <= normalizedAvailableWidth {
+            if chartWidth(cellSize: size) <= availableWidth {
                 return size
             }
         }
@@ -43,11 +39,6 @@ nonisolated struct ActivityHeatmapLayoutPolicy: Equatable, Sendable {
         return rows * cellSize
             + (rows - 1) * cellSpacing
             + Self.verticalAxisReserve
-    }
-
-    private var normalizedAvailableWidth: CGFloat {
-        guard availableWidth.isFinite, availableWidth > 0 else { return 0 }
-        return availableWidth
     }
 
     private func chartWidth(cellSize: CGFloat) -> CGFloat {

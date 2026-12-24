@@ -1,6 +1,6 @@
 import UIKit
 
-/// Gross and wall time per day, with a legend when both are shown.
+/// Gross and wall time per day, with a legend.
 final class DailyTimeSeriesChartView: UIStackView {
     private let plot = DailyTimeSeriesPlotView()
     private let legend = AdaptiveGridView()
@@ -39,11 +39,9 @@ final class DailyTimeSeriesChartView: UIStackView {
         let gross = ChartLegendItemView(color: Theme.grossTime, title: AppStrings.grossTime)
         let wall = ChartLegendItemView(color: Theme.wallTime, title: AppStrings.wallTime)
         legend.items = switch mode {
-        case .grossBars: []
         case .grossAndWallBars: [gross, wall]
         case .wallBarsAndGrossLine: [wall, gross]
         }
-        legend.isHidden = mode == .grossBars
     }
 }
 
@@ -76,7 +74,7 @@ private final class DailyTimeSeriesPlotView: UIView {
     }
 
     private var points: [DailyAnalyticsPoint] = []
-    private var mode = DailyTimeSeriesChartMode.grossBars
+    private var mode = DailyTimeSeriesChartMode.grossAndWallBars
     private let axis = ChartAxisView()
     private let marksView = UIView()
     private let line = ChartStrokeView()
@@ -109,7 +107,7 @@ private final class DailyTimeSeriesPlotView: UIView {
 
     private func geometry() -> Geometry {
         let font = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traitCollection)
-        let maximum = points.map { mode == .grossBars ? $0.grossSeconds : max($0.grossSeconds, $0.wallSeconds) }.max() ?? 0
+        let maximum = points.map { max($0.grossSeconds, $0.wallSeconds) }.max() ?? 0
         let ticks = DailyTimeSeriesYAxisPolicy.tickSeconds(maximumSeconds: maximum).map { seconds in
             (seconds, ChartText(DurationFormatter.chartAxis(seconds), font: font, color: .secondaryLabel))
         }
@@ -147,11 +145,8 @@ private final class DailyTimeSeriesPlotView: UIView {
         let narrow = min(geometry.dayWidth * 0.38, 30)
         let dot = min(8, geometry.dayWidth * 0.6)
         let indices = Array(points.indices)
-        let keys = switch mode {
-        case .grossBars: indices.map { MarkKey(series: .gross, index: $0) }
-        case .grossAndWallBars, .wallBarsAndGrossLine:
-            indices.map { MarkKey(series: .wall, index: $0) } + indices.map { MarkKey(series: .gross, index: $0) }
-        }
+        let keys = indices.map { MarkKey(series: .wall, index: $0) }
+            + indices.map { MarkKey(series: .gross, index: $0) }
         marks.update(keys) { key, mark in
             let midX = geometry.midX(key.index)
             let isGross = key.series == .gross
@@ -252,7 +247,6 @@ private final class DailyTimeSeriesPlotView: UIView {
             let gross = "\(AppStrings.grossTime), \(DurationFormatter.spoken(point.grossSeconds))"
             let wall = "\(AppStrings.wallTime), \(DurationFormatter.spoken(point.wallSeconds))"
             let value = switch mode {
-            case .grossBars: gross
             case .grossAndWallBars: "\(gross), \(wall)"
             case .wallBarsAndGrossLine: "\(wall), \(gross)"
             }

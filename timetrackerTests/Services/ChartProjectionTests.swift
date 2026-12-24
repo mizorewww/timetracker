@@ -36,9 +36,9 @@ struct ChartProjectionTests {
         #expect(distribution.totalSeconds == 50)
     }
 
-    @Test(arguments: [[1, 1000, 1], [5], [100, 100, 100, 100], [0, 7]], [0, 5000])
-    func stackedBarFillsItsWidthAndKeepsSmallSegmentsVisible(values: [Int], total: Int) {
-        let widths = StackedBarLayout.widths(values: values, total: total, availableWidth: 300, spacing: 3, minimumWidth: 4)
+    @Test(arguments: [[1, 1000, 1], [5], [100, 100, 100, 100], [0, 7]])
+    func stackedBarFillsItsWidthAndKeepsSmallSegmentsVisible(values: [Int]) {
+        let widths = StackedBarLayout.widths(values: values, availableWidth: 300, spacing: 3, minimumWidth: 4)
 
         #expect(abs(widths.reduce(0, +) + CGFloat(values.count - 1) * 3 - 300) < 0.01)
         #expect(widths.allSatisfy { $0 >= 3.99 })

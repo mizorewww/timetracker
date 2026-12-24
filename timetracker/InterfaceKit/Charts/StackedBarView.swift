@@ -12,7 +12,6 @@ final class StackedBarView: UIView {
     }
 
     private var segments: [Segment] = []
-    private var total = 0
     private lazy var marks = ChartMarks<String, UIView>(in: self)
 
     init(height: CGFloat = 16) {
@@ -28,12 +27,10 @@ final class StackedBarView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    /// `total` may exceed the sum of the segments.
-    func configure(_ segments: [Segment], total: Int = 0) {
-        guard segments != self.segments || total != self.total else { return }
+    func configure(_ segments: [Segment]) {
+        guard segments != self.segments else { return }
         Motion.animate(self) {
             self.segments = segments
-            self.total = total
             self.setNeedsLayout()
         }
     }
@@ -42,7 +39,7 @@ final class StackedBarView: UIView {
         super.layoutSubviews()
         let spacing: CGFloat = 3
         let widths = StackedBarLayout.widths(
-            values: segments.map(\.value), total: total, availableWidth: bounds.width, spacing: spacing
+            values: segments.map(\.value), availableWidth: bounds.width, spacing: spacing
         )
         let isRightToLeft = effectiveUserInterfaceLayoutDirection == .rightToLeft
         var places: [String: (color: UIColor, frame: CGRect)] = [:]
@@ -69,7 +66,6 @@ enum StackedBarLayout {
     /// `minimumWidth` while there is room.
     static func widths(
         values: [Int],
-        total: Int,
         availableWidth: CGFloat,
         spacing: CGFloat = 3,
         minimumWidth: CGFloat = 4
@@ -77,11 +73,10 @@ enum StackedBarLayout {
         let contentWidth = availableWidth - CGFloat(values.count - 1) * spacing
         guard values.isEmpty == false, contentWidth > 0 else { return [] }
         let minimum = min(minimumWidth, contentWidth / CGFloat(values.count))
-        let denominator = CGFloat(max(total, values.reduce(0, +), 1))
+        let denominator = CGFloat(max(1, values.reduce(0, +)))
         var widths = values.map { max(minimum, contentWidth * CGFloat($0) / denominator) }
 
-        // Widest segments give up what the minimums added, and take what an
-        // incomplete total left over.
+        // Widest segments give up what the minimums added.
         var excess = widths.reduce(0, +) - contentWidth
         while excess > 0.0001,
               let donor = widths.indices.max(by: { widths[$0] < widths[$1] }),
@@ -90,9 +85,6 @@ enum StackedBarLayout {
             let donation = min(excess, widths[donor] - minimum)
             widths[donor] -= donation
             excess -= donation
-        }
-        if excess < 0, let widest = widths.indices.max(by: { widths[$0] < widths[$1] }) {
-            widths[widest] -= excess
         }
         return widths
     }

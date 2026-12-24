@@ -7,12 +7,15 @@ final class TasksViewController: SearchableListViewController {
     private var expandedTaskIDs: Set<UUID> = []
     private var collapsedSectionIDs: Set<String> = []
     private var revealedTaskID: UUID?
-    private let addButton = UIBarButtonItem(image: UIImage(systemName: "plus"))
 
     init(context: SceneContext) {
         self.context = context
         super.init()
         title = AppStrings.tasks
+        let addButton = UIBarButtonItem(image: UIImage(systemName: "plus"), menu: UIMenu(children: [
+            // Built when the menu opens, so an update never replaces an open one.
+            UIDeferredMenuElement.uncached { [weak self] in $0(self?.addMenuElements ?? []) },
+        ]))
         addButton.accessibilityLabel = AppStrings.localized("tasks.add")
         addButton.accessibilityIdentifier = "tasks.add"
         navigationItem.rightBarButtonItem = addButton
@@ -30,7 +33,6 @@ final class TasksViewController: SearchableListViewController {
             store.reveal(newTaskID, expandedTaskIDs: &expandedTaskIDs, collapsedSectionIDs: &collapsedSectionIDs)
         }
         super.updateProperties()
-        addButton.menu = addMenu()
         if let newTaskID {
             revealedTaskID = newTaskID
             scrollToRow(newTaskID.uuidString)
@@ -180,7 +182,7 @@ final class TasksViewController: SearchableListViewController {
 
     // MARK: - Commands
 
-    private func addMenu() -> UIMenu {
+    private var addMenuElements: [UIMenuElement] {
         let router = context.presentationRouter
         let create = [
             RowAction(
@@ -203,9 +205,9 @@ final class TasksViewController: SearchableListViewController {
             symbol: "sparkles",
             identifier: "tasks.generatePlan"
         ) { router.present(.aiTaskPlanGenerator) }
-        return UIMenu(children: [create, [generate]].map { actions in
+        return [create, [generate]].map { actions in
             UIMenu(options: .displayInline, children: actions.map(\.menuElement))
-        })
+        }
     }
 
     private func categoryActions(_ section: TaskTreeSection) -> [RowAction] {

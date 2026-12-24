@@ -69,7 +69,8 @@ nonisolated enum TimelineChartLayout {
     /// Shortest mark along the time axis and narrowest lane across it: room
     /// for the bar's icon plus padding.
     static let minimumBarFootprint = barIconExtent + 2 * barIconPadding
-    static let minimumBarSpacing: CGFloat = 6
+    /// Bars that only touch follow each other and may share a lane.
+    static let touchTolerance: CGFloat = 0.5
     static let horizontalPreferredLaneExtent: CGFloat = 24
     static let horizontalPreferredLaneSpacing: CGFloat = 10
     static let horizontalAxisLabelHeight: CGFloat = 24
@@ -120,7 +121,7 @@ nonisolated enum TimelineChartLayout {
             group = []
         }
         for mark in marks.sorted(using: KeyPathComparator(\.axisOrigin)) {
-            if mark.axisOrigin >= groupEnd { closeGroup() }
+            if mark.axisOrigin > groupEnd - touchTolerance { closeGroup() }
             group.append(mark)
             groupEnd = max(groupEnd, mark.axisOrigin + mark.axisExtent)
         }
@@ -200,7 +201,7 @@ nonisolated enum TimelineChartLayout {
         var placementByID: [UUID: TimelineChartBarPlacement] = [:]
         var laneEnds: [CGFloat] = []
         for mark in projected where placementByID[mark.id] == nil {
-            let lane = laneEnds.firstIndex { mark.origin - $0 >= minimumBarSpacing } ?? laneEnds.count
+            let lane = laneEnds.firstIndex { mark.origin > $0 - touchTolerance } ?? laneEnds.count
             let end = mark.origin + mark.extent
             if lane == laneEnds.count { laneEnds.append(end) } else { laneEnds[lane] = end }
             placementByID[mark.id] = TimelineChartBarPlacement(

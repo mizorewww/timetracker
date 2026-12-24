@@ -131,7 +131,7 @@ private struct TimelineChartGeometry {
                 x: bar.axisOrigin, y: lanes.offset(for: bar.lane),
                 width: bar.axisExtent, height: lanes.laneExtent
             )
-            return Bar(entry: entry, frame: frame)
+            return Bar(entry: entry, frame: frame.insetBy(dx: 1, dy: 0))
         }
         for tick in ticks {
             let position = width * content.compression.ratio(for: tick.date)
@@ -199,7 +199,7 @@ private struct TimelineChartGeometry {
                 x: gutter + lanes.offset(for: bar.lane), y: bar.axisOrigin,
                 width: lanes.laneExtent, height: bar.axisExtent
             )
-            return Bar(entry: entry, frame: frame)
+            return Bar(entry: entry, frame: frame.insetBy(dx: 0, dy: 1))
         }
         for tick in ticks {
             let position = height * content.compression.ratio(for: tick.date)

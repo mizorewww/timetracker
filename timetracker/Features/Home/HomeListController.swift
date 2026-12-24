@@ -40,7 +40,7 @@ final class HomeListController: ListViewController {
         let today = store.todaySnapshot(now: max(clock.now, Date()), quickStartLimit: sections == .all ? 4 : 6)
         clock.refresh(
             isLive: today.live.isLive || store.activePomodoroRun != nil,
-            showsSeconds: today.live.metrics.grossSeconds < 60
+            showsSeconds: today.live.isLive && today.live.metrics.wallSeconds < 60
         )
         let content = today.content
         let quickStart = quickStartSection(quickStartTasks(from: content.quickStartTasks))

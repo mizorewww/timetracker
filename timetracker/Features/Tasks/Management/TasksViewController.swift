@@ -37,7 +37,13 @@ final class TasksViewController: SearchableListViewController {
         }
     }
 
+    override func clockTicked() {
+        store.advanceRollups()
+        super.clockTicked()
+    }
+
     override func makeSections() -> [ListSection] {
+        clock.refresh(isLive: store.activeSegments.isEmpty == false)
         let supplements = store.taskManagementRowSupplementProjection()
         guard query.isEmpty else {
             let matches = store.taskSearchResults(matching: query)

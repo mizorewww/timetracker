@@ -156,6 +156,11 @@ final class TaskDetailViewController: ListViewController {
 
     // MARK: - Sections
 
+    override func clockTicked() {
+        store.advanceRollups()
+        super.clockTicked()
+    }
+
     override func makeSections() -> [ListSection] {
         guard let task = store.task(for: taskID) else { return [] }
         clock.refresh(isLive: store.hasActiveTimer(inTaskSubtree: taskID))

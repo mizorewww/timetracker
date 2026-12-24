@@ -4,10 +4,14 @@ import UIKit
 /// the store itself.
 final class PersistenceRecoveryViewController: UIViewController {
     private let safety: PersistenceWriteSafety
-    private let errorLabel = UILabel()
-    private lazy var copyButton = makeButton(
-        key: "persistence.copyDiagnostics", symbol: "doc.on.doc", configuration: .bordered()
-    ) { [weak self] in self?.copyDiagnostics() }
+    private lazy var page = UIContentUnavailableView(configuration: configuration)
+    private var hasCopied = false {
+        didSet { page.configuration = configuration }
+    }
+
+    private var errorKey: String? {
+        didSet { page.configuration = configuration }
+    }
 
     init(safety: PersistenceWriteSafety) {
         self.safety = safety
@@ -22,63 +26,58 @@ final class PersistenceRecoveryViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        page.isScrollEnabled = true
+        page.pin(to: view)
+    }
 
-        let icon = UIImageView(image: UIImage(systemName: safety.symbolName))
-        icon.preferredSymbolConfiguration = .init(pointSize: 44, weight: .semibold)
-        icon.tintColor = .systemOrange
-        icon.contentMode = .center
+    private var configuration: UIContentUnavailableConfiguration {
+        var configuration = UIContentUnavailableConfiguration.empty()
+        configuration.image = UIImage(systemName: safety.symbolName)
+        configuration.imageProperties.tintColor = .systemOrange
+        configuration.text = safety.title
+        configuration.textProperties.numberOfLines = 0
+        configuration.secondaryAttributedText = details
+        configuration.secondaryTextProperties.numberOfLines = 0
 
-        let title = makeLabel(safety.title, style: .title2, color: .label)
-        title.accessibilityTraits = .header
-
-        let stack = UIStackView(arrangedSubviews: [
-            icon,
-            title,
-            makeLabel(safety.message, style: .body, color: .secondaryLabel),
-            makeLabel(AppStrings.localized("persistence.readOnly.footer"), style: .footnote, color: .secondaryLabel),
-        ])
         #if targetEnvironment(macCatalyst)
-        stack.addArrangedSubview(makeButton(
-            key: "persistence.openDataFolder", symbol: "folder", configuration: .borderedProminent()
-        ) { [weak self] in
-            self?.open(AppCloudSync.persistentStoreURL.deletingLastPathComponent(), failureKey: "persistence.openDataFolderFailed")
-        })
+        let (key, symbol) = ("persistence.openDataFolder", "folder")
+        let url: URL? = AppCloudSync.persistentStoreURL.deletingLastPathComponent()
         #else
-        stack.addArrangedSubview(makeButton(
-            key: "persistence.openSettings", symbol: "gear", configuration: .borderedProminent()
-        ) { [weak self] in
-            self?.open(URL(string: UIApplication.openSettingsURLString), failureKey: "persistence.openSettingsFailed")
-        })
+        let (key, symbol) = ("persistence.openSettings", "gear")
+        let url = URL(string: UIApplication.openSettingsURLString)
         #endif
-        stack.addArrangedSubview(copyButton)
-        #if !targetEnvironment(macCatalyst)
-        stack.addArrangedSubview(
-            makeLabel(AppStrings.localized("persistence.reopenHint"), style: .footnote, color: .secondaryLabel)
+        configuration.button = .borderedProminent()
+        configuration.button.title = AppStrings.localized(key)
+        configuration.button.image = UIImage(systemName: symbol)
+        configuration.button.imagePadding = 6
+        configuration.buttonProperties.primaryAction = UIAction { [weak self] _ in
+            self?.open(url, failureKey: key + "Failed")
+        }
+        configuration.secondaryButton = .bordered()
+        configuration.secondaryButton.title = AppStrings.localized(
+            hasCopied ? "persistence.diagnosticsCopied" : "persistence.copyDiagnostics"
         )
-        #endif
-        configure(errorLabel, text: nil, style: .footnote, color: .systemRed)
-        errorLabel.isHidden = true
-        stack.addArrangedSubview(errorLabel)
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 16
+        configuration.secondaryButton.image = UIImage(systemName: hasCopied ? "checkmark" : "doc.on.doc")
+        configuration.secondaryButton.imagePadding = 6
+        configuration.secondaryButtonProperties.primaryAction = UIAction { [weak self] _ in self?.copyDiagnostics() }
+        return configuration
+    }
 
-        let scrollView = UIScrollView()
-        scrollView.pin(to: view)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(greaterThanOrEqualTo: scrollView.contentLayoutGuide.topAnchor, constant: 32),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -32),
-            stack.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: scrollView.contentLayoutGuide.centerYAnchor),
-            stack.widthAnchor.constraint(lessThanOrEqualTo: scrollView.frameLayoutGuide.widthAnchor, constant: -64),
-            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
-            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            scrollView.contentLayoutGuide.heightAnchor.constraint(
-                greaterThanOrEqualTo: scrollView.safeAreaLayoutGuide.heightAnchor
-            ),
+    private var details: NSAttributedString {
+        let text = NSMutableAttributedString(string: safety.message, attributes: [
+            .font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor.secondaryLabel,
         ])
+        func append(_ key: String, color: UIColor = .secondaryLabel) {
+            text.append(NSAttributedString(string: "\n\n" + AppStrings.localized(key), attributes: [
+                .font: UIFont.preferredFont(forTextStyle: .footnote), .foregroundColor: color,
+            ]))
+        }
+        append("persistence.readOnly.footer")
+        #if !targetEnvironment(macCatalyst)
+        append("persistence.reopenHint")
+        #endif
+        if let errorKey { append(errorKey, color: .systemRed) }
+        return text
     }
 
     private func copyDiagnostics() {
@@ -86,47 +85,13 @@ final class PersistenceRecoveryViewController: UIViewController {
             persistenceMode: AppCloudSync.persistenceMode,
             storeURL: AppCloudSync.persistentStoreURL
         )
-        copyButton.configuration?.title = AppStrings.localized("persistence.diagnosticsCopied")
-        copyButton.configuration?.image = UIImage(systemName: "checkmark")
+        hasCopied = true
     }
 
     private func open(_ url: URL?, failureKey: String) {
-        guard let url else { return showError(failureKey) }
+        guard let url else { return errorKey = failureKey }
         UIApplication.shared.open(url) { [weak self] opened in
-            if opened == false { self?.showError(failureKey) }
+            if opened == false { self?.errorKey = failureKey }
         }
-    }
-
-    private func showError(_ key: String) {
-        errorLabel.text = AppStrings.localized(key)
-        errorLabel.isHidden = false
-    }
-
-    private func makeLabel(_ text: String, style: UIFont.TextStyle, color: UIColor) -> UILabel {
-        let label = UILabel()
-        configure(label, text: text, style: style, color: color)
-        return label
-    }
-
-    private func configure(_ label: UILabel, text: String?, style: UIFont.TextStyle, color: UIColor) {
-        label.text = text
-        label.font = style == .title2 ? Theme.font(style, weight: .bold) : .preferredFont(forTextStyle: style)
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = color
-        label.textAlignment = .center
-        label.numberOfLines = 0
-    }
-
-    private func makeButton(
-        key: String,
-        symbol: String,
-        configuration: UIButton.Configuration,
-        action: @escaping () -> Void
-    ) -> UIButton {
-        var configuration = configuration
-        configuration.title = AppStrings.localized(key)
-        configuration.image = UIImage(systemName: symbol)
-        configuration.imagePadding = 6
-        return UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
     }
 }

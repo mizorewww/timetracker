@@ -8402,19 +8402,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each square represents one day. Darker shades mean more activity relative to that Heatmap’s busiest day; every task keeps its own theme color."
+            "value": "Each square represents one day. A stronger color means more activity relative to that Heatmap’s busiest day; every task keeps its own theme color."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个方格代表一天。颜色越深，表示相对于该热力图最活跃一天的活动越多；每个任务保留自己的主题色。"
+            "value": "每个方格代表一天。颜色越鲜明，表示相对于该热力图最活跃一天的活动越多；每个任务保留自己的主题色。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每個方格代表一天。顏色越深，表示相對於該熱力圖最活躍一天的活動越多；每個任務保留自己的主題色。"
+            "value": "每個方格代表一天。顏色越鮮明，表示相對於該熱力圖最活躍一天的活動越多；每個任務保留自己的主題色。"
           }
         }
       }
@@ -13813,13 +13813,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此事件将从所有同步设备的“今天”页面移除。"
+            "value": "此事件将从所有同步设备的“今日”页面移除。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此事件將從所有同步裝置的「今天」頁面移除。"
+            "value": "此事件將從所有同步裝置的「今日」頁面移除。"
           }
         }
       }

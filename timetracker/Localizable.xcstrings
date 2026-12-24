@@ -6740,6 +6740,29 @@
         }
       }
     },
+    "editor.symbol.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Symbol"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无符号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無符號"
+          }
+        }
+      }
+    },
     "editor.symbol.search": {
       "extractionState": "manual",
       "localizations": {

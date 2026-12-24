@@ -26,6 +26,8 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
 {
     private var symbolName: String
     private var colorHex: String
+    /// Offers the default symbol of a checklist item as none.
+    private let offersNone: Bool
     private let onChange: (_ symbolName: String, _ colorHex: String) -> Void
     private let search = UISearchController()
     private var hasShownSelection = false
@@ -36,8 +38,10 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
     init(
         symbolName: String,
         colorHex: String,
+        offersNone: Bool = false,
         onChange: @escaping (_ symbolName: String, _ colorHex: String) -> Void
     ) {
+        self.offersNone = offersNone
         self.symbolName = symbolName
         self.colorHex = colorHex
         self.onChange = onChange
@@ -96,7 +100,9 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
     }
 
     private func showSymbols(matching query: String) {
-        let symbols = query.isEmpty ? SymbolCatalog.symbolNames : SymbolCatalog.symbolNames.filter { symbol in
+        let none = offersNone ? ChecklistVisualSanitizer.defaultIcon : nil
+        let all = SymbolCatalog.symbolNames.filter { $0 != none }
+        let symbols = query.isEmpty ? [none].compactMap(\.self) + all : all.filter { symbol in
             symbol.localizedCaseInsensitiveContains(query)
                 || SymbolCatalog.searchKeywords[symbol]?.contains {
                     $0.localizedCaseInsensitiveContains(query)
@@ -153,17 +159,18 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         let cell = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, symbol in
             cell.isAccessibilityElement = true
             cell.accessibilityIdentifier = "symbol.picker.symbol.\(symbol)"
-            cell.accessibilityLabel = String.localizedStringWithFormat(
-                AppStrings.localized("editor.symbol.symbolValue"),
-                symbol
-            )
+            let isNone = self?.offersNone == true && symbol == ChecklistVisualSanitizer.defaultIcon
+            let shown = isNone ? "square.dashed" : symbol
+            cell.accessibilityLabel = isNone
+                ? AppStrings.localized("editor.symbol.none")
+                : String.localizedStringWithFormat(AppStrings.localized("editor.symbol.symbolValue"), symbol)
             var wasSelected: Bool?
             cell.configurationUpdateHandler = { cell, state in
                 guard let hex = self?.colorHex else { return }
                 if let wasSelected, wasSelected != state.isSelected {
-                    Motion.animate(cell) { Self.style(cell, symbol: symbol, hex: hex, state: state) }
+                    Motion.animate(cell) { Self.style(cell, symbol: shown, hex: hex, state: state) }
                 } else {
-                    Self.style(cell, symbol: symbol, hex: hex, state: state)
+                    Self.style(cell, symbol: shown, hex: hex, state: state)
                 }
                 wasSelected = state.isSelected
             }

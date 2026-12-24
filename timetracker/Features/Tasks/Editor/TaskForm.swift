@@ -423,7 +423,9 @@ final class TaskForm {
     private func openSymbolPicker(for id: UUID) {
         page.view.endEditing(true)
         guard let item = session.draft.checklistItems.first(where: { $0.id == id }) else { return }
-        page.show(SymbolPickerViewController(symbolName: item.iconName, colorHex: item.colorHex) { [self] symbol, color in
+        page.show(SymbolPickerViewController(
+            symbolName: item.iconName, colorHex: item.colorHex, offersNone: true
+        ) { [self] symbol, color in
             session.updateChecklistItem(id: id) {
                 $0.iconName = symbol
                 $0.colorHex = color

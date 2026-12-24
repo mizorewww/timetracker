@@ -101,7 +101,7 @@ final class SidebarViewController: ListViewController {
                 ) { $0.configure(title: AppStrings.settings, visual: .settings, count: nil, isSelected: false) }
             },
             identifier: "sidebar.Settings",
-            onSelect: { [context] in context.presentationRouter.present(.settings) }
+            onSelect: { [context] in context.presentationRouter.present(.settings(nil)) }
         )
         row.actsOnFocus = false
         return row

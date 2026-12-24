@@ -39,8 +39,8 @@ enum SheetFactory {
                 onCancel: close,
                 onSelect: { if isOpen(), select($0) { close() } }
             ))
-        case .settings:
-            settingsSheet(context: context)
+        case let .settings(category):
+            settingsSheet(category, context: context)
         case let .llmConfiguration(draft):
             sheet(LLMConfigurationViewController(context: context, draft: draft))
         case let .llmPrompt(kind, instructions, reasoningEffort):
@@ -58,7 +58,7 @@ enum SheetFactory {
             sheet(QuickStartEditorViewController(context: context, selectedIDs: selectedIDs))
         case .aiTaskPlanGenerator:
             sheet(AITaskPlanViewController(context: context, model: AITaskPlanGenerationModel(store: store)) {
-                router.replace(presentationID: presentation.id, with: .settings)
+                router.replace(presentationID: presentation.id, with: .settings(.intelligence))
             })
         }
     }
@@ -80,13 +80,18 @@ enum SheetFactory {
 
     /// Settings opens editors on top of itself, so its pages get their own
     /// router; the sheet owns the presenter that follows it.
-    private static func settingsSheet(context: SceneContext) -> SheetNavigationController {
+    private static func settingsSheet(
+        _ category: SettingsCategory?,
+        context: SceneContext
+    ) -> SheetNavigationController {
         let context = SceneContext(
             store: context.store,
             presentationRouter: AppPresentationRouter(feedbackRouter: context.feedbackRouter),
             feedbackRouter: context.feedbackRouter
         )
-        let sheet = sheet(SettingsViewController(context: context))
+        let settings = SettingsViewController(context: context)
+        let sheet = sheet(settings)
+        if let category { sheet.pushViewController(settings.page(for: category), animated: false) }
         let presenter = ScenePresenter(context: context, host: sheet, showsFeedback: false)
         presenter.start()
         sheet.nestedPresenter = presenter

@@ -17,7 +17,8 @@ struct AppPresentation: Identifiable {
         /// Closes once the closure accepts the category.
         case taskCategoryPicker(select: (UUID) -> Bool)
         case quickStartEditor(selectedIDs: [UUID])
-        case settings
+        /// Opens at a category, or at the list of them.
+        case settings(SettingsCategory?)
         case llmConfiguration(LLMConfigurationDraft)
         case llmPrompt(
             kind: LLMPromptKind,

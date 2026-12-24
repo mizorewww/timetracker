@@ -18,7 +18,7 @@ final class HomeViewController: UIViewController {
         let settings = UIBarButtonItem(
             title: AppStrings.settings,
             image: UIImage(systemName: "gearshape"),
-            primaryAction: UIAction { _ in context.presentationRouter.present(.settings) }
+            primaryAction: UIAction { _ in context.presentationRouter.present(.settings(nil)) }
         )
         settings.accessibilityIdentifier = "settings.open"
         navigationItem.rightBarButtonItem = settings

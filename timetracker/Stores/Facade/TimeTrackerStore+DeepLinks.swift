@@ -28,7 +28,7 @@ extension TimeTrackerStore {
             showDestination(destination)
             return .handled
         case .openSettings:
-            return presentationRouter.present(.settings) ? .handled : .deferred
+            return presentationRouter.present(.settings(nil)) ? .handled : .deferred
         case .startTimerPicker:
             guard presentationRouter.present(.startTaskPicker) else { return .deferred }
             showDestination(.today)

@@ -18,16 +18,21 @@ final class AnalyticsHeatmapsViewController: ListViewController {
         let snapshots = heatmaps.snapshots(from: store, now: clock.now)
         let isEmpty = snapshots.isEmpty
         collectionView.accessibilityIdentifier = isEmpty ? "analytics.heatmaps.empty" : "analytics.heatmaps.view"
-        contentUnavailableConfiguration = isEmpty ? Self.emptyConfiguration : nil
+        contentUnavailableConfiguration = isEmpty ? emptyConfiguration : nil
         return ListSection.heatmaps(snapshots, presenter: self)
     }
 
-    private static var emptyConfiguration: UIContentUnavailableConfiguration {
+    private var emptyConfiguration: UIContentUnavailableConfiguration {
         var configuration = UIContentUnavailableConfiguration.empty()
         configuration.background.backgroundColor = .systemGroupedBackground
         configuration.image = UIImage(systemName: "square.grid.3x3")
         configuration.text = AppStrings.localized("analytics.heatmaps.empty.title")
         configuration.secondaryText = AppStrings.localized("analytics.heatmaps.empty.description")
+        configuration.button = .borderedProminent()
+        configuration.button.title = AppStrings.localized("analytics.heatmaps.empty.openSettings")
+        configuration.buttonProperties.primaryAction = UIAction { [context] _ in
+            context.presentationRouter.present(.settings(.general))
+        }
         return configuration
     }
 }

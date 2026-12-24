@@ -36,10 +36,7 @@ final class SettingsViewController: ListViewController {
         self.context = context
         super.init()
         title = AppStrings.settings
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            systemItem: .done,
-            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
-        )
+        navigationItem.rightBarButtonItem = .done(closing: self)
     }
 
     override func viewDidLoad() {
@@ -56,14 +53,15 @@ final class SettingsViewController: ListViewController {
                 showsDisclosure: true,
                 identifier: "settings.category.\(category.rawValue)"
             ) { [weak self] in
-                self?.open(category)
+                guard let self else { return }
+                navigationController?.pushViewController(page(for: category), animated: true)
             }
             .icon(category.icon.symbol, category.icon.tint)
         })]
     }
 
-    private func open(_ category: SettingsCategory) {
-        let page = switch category {
+    func page(for category: SettingsCategory) -> UIViewController {
+        switch category {
         case .general: GeneralSettingsViewController(category: category, context: context)
         case .archivedTasks: ArchivedTasksViewController(category: category, context: context)
         case .focus: FocusPlansViewController(category: category, context: context)
@@ -71,7 +69,12 @@ final class SettingsViewController: ListViewController {
         case .intelligence: IntelligenceSettingsViewController(category: category, context: context)
         case .advanced: AdvancedSettingsViewController(category: category, context: context)
         }
-        navigationController?.pushViewController(page, animated: true)
+    }
+}
+
+private extension UIBarButtonItem {
+    static func done(closing page: UIViewController) -> UIBarButtonItem {
+        UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak page] _ in page?.dismiss(animated: true) })
     }
 }
 
@@ -87,6 +90,7 @@ class SettingsPageViewController: ListViewController {
         self.context = context
         super.init()
         title = category.title
+        navigationItem.rightBarButtonItem = .done(closing: self)
     }
 
     override func viewDidLoad() {

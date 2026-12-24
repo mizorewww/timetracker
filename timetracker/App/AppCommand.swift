@@ -125,7 +125,7 @@ extension AppCommand {
         case .addTime:
             router.presentManualTime(using: store)
         case .settings:
-            router.present(.settings)
+            router.present(.settings(nil))
         case .chooseTaskToStart:
             router.present(.startTaskPicker)
         case .startSelectedTask:

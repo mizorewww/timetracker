@@ -61,7 +61,7 @@ class LedgerEditorViewController: EditorViewController {
         .text(
             id: "duration",
             title: AppStrings.localized("segment.duration"),
-            value: DurationFormatter.compact(TrackedTimePolicy.elapsedSeconds(
+            value: DurationFormatter.chart(TrackedTimePolicy.elapsedSeconds(
                 startedAt: start,
                 endedAt: end,
                 now: now

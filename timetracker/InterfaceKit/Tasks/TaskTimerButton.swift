@@ -84,12 +84,17 @@ extension SceneContext {
     /// Stops a timer. A focus session ends with its timer, so that is asked
     /// first.
     func stop(_ segment: TimeSegment) {
-        let stop = { _ = feedbackRouter.perform { try store.stop(segment: segment) } }
-        guard store.focusRun(of: segment) != nil else { return stop() }
+        guard let run = store.focusRun(of: segment) else {
+            feedbackRouter.perform { try store.stop(segment: segment) }
+            return
+        }
+        let phase = PomodoroPhaseToken(run: run)
         feedbackRouter.present(AppSceneFeedback(
             title: AppStrings.localized("pomodoro.stop.confirm.title"),
             message: AppStrings.localized("pomodoro.stop.confirm.message"),
-            confirmation: (AppStrings.localized("pomodoro.stop"), stop)
+            confirmation: (AppStrings.localized("pomodoro.stop"), { [feedbackRouter, store] in
+                feedbackRouter.perform { try store.cancelActivePomodoro(phase: phase) }
+            })
         ))
     }
 }

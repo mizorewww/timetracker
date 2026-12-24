@@ -156,6 +156,33 @@ struct StoreScopedSegmentPomodoroMutationTests {
         #expect(run.completedFocusRounds == 1)
     }
 
+    /// The Watch, a widget and another timer end a focus without a question.
+    @Test
+    func aShortFocusEndedByATimerCommandKeepsItsTime() throws {
+        let context = try makeTestContext()
+        let task = try makeTask(
+            "Short", repository: SwiftDataTaskRepository(context: context, deviceID: "fixture")
+        )
+        let startedAt = Date(timeIntervalSinceReferenceDate: 7_600_000)
+        let fixture = try insertFixture(
+            context: context,
+            task: task,
+            sessionStartedAt: startedAt,
+            activeSegmentStartedAt: startedAt
+        )
+
+        _ = try StoreScopedTimerCommandCoordinator(
+            session: StoreMutationSession(container: context.container),
+            nowProvider: { startedAt.addingTimeInterval(30) }
+        ).stop(segmentID: fixture.activeSegmentID)
+
+        let fresh = ModelContext(context.container)
+        let segment = try #require(try timeRepository(fresh).segments(sessionIDs: [fixture.sessionID]).first)
+        #expect(segment.deletedAt == nil)
+        #expect(segment.endedAt == startedAt.addingTimeInterval(30))
+        #expect(try pomodoroRepository(fresh).run(id: fixture.runID)?.state == .cancelled)
+    }
+
     @Test
     func anEditorOpenedBeforeAnotherChangeCannotOverwriteIt() throws {
         let context = try makeTestContext()

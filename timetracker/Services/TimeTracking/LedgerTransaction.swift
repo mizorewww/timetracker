@@ -72,13 +72,14 @@ final class LedgerTransaction {
 
     /// Stops a running segment together with the Pomodoro run that owns it. A
     /// focus phase past its deadline counts as finished and moves on to its
-    /// break instead of being cancelled.
+    /// break instead of being cancelled. However short, its time stays: nobody
+    /// was asked, for example on the Watch or when another timer starts.
     func stop(_ segment: TimeSegment) throws {
         note(segment)
         for run in try pomodoro.openRuns(sessionID: segment.sessionID)
             where try pomodoro.completeExpiredFocus(run) == false
         {
-            try pomodoro.cancel(run)
+            try pomodoro.cancel(run, keepsRecord: true)
         }
         try time.stopSegment(segmentID: segment.id)
     }

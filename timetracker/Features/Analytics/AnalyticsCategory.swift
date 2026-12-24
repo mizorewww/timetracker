@@ -80,7 +80,7 @@ enum AnalyticsCategory: String, CaseIterable, Hashable, Identifiable {
         case .tasks:
             .systemPurple
         case .pomodoro:
-            .systemOrange
+            Theme.focus
         case .decisions:
             .systemYellow
         case .quality:

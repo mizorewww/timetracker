@@ -81,14 +81,14 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
 
     private func metrics(_ snapshot: AnalyticsSnapshot) -> ListSection {
         func metric(
-            _ name: String, title: String, value: String, amount: Int, footnote: String, symbol: String, tint: UIColor
+            _ name: String, title: String, value: String, amount: Int, footnote: String?, symbol: String, tint: UIColor
         ) -> ListRow {
             .detail(
                 id: "metric.\(name)",
                 DetailRow(
                     icon: .init(symbol: symbol, tint: tint),
                     title: title,
-                    lines: [.caption(footnote)],
+                    lines: footnote.map { [.caption($0)] } ?? [],
                     value: value,
                     amount: amount,
                     isValueProminent: true
@@ -101,7 +101,9 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         let deltaFormat = AppStrings.localized(comparison.window.basis == .matchedProgress
             ? "analytics.metric.deltaMatchedFootnoteFormat"
             : "analytics.metric.deltaCompleteFootnoteFormat")
-        func delta(_ seconds: Int) -> String {
+        // Against a period without records the difference is the total again.
+        func delta(_ seconds: Int) -> String? {
+            guard comparison.previousGrossSeconds > 0 else { return nil }
             let sign = seconds == 0 ? "" : (seconds > 0 ? "+" : "-")
             return String(format: deltaFormat, "\(sign)\(DurationFormatter.compact(abs(seconds)))")
         }
@@ -115,12 +117,12 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 metric(
                     "wall", title: AppStrings.wallTime, value: DurationFormatter.compact(overview.wallSeconds),
                     amount: overview.wallSeconds,
-                    footnote: delta(comparison.wallDeltaSeconds), symbol: "clock", tint: Theme.wallTime
+                    footnote: delta(comparison.wallDeltaSeconds), symbol: "timeline.selection", tint: Theme.wallTime
                 ),
                 metric(
                     "gross", title: AppStrings.grossTime, value: DurationFormatter.compact(overview.grossSeconds),
                     amount: overview.grossSeconds,
-                    footnote: delta(comparison.grossDeltaSeconds), symbol: "sum", tint: Theme.grossTime
+                    footnote: delta(comparison.grossDeltaSeconds), symbol: "square.stack.3d.up", tint: Theme.grossTime
                 ),
                 metric(
                     "overlap", title: AppStrings.localized("analytics.metric.overlap"),
@@ -134,7 +136,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     value: "\(overview.pomodoroCount)",
                     amount: overview.pomodoroCount,
                     footnote: AppStrings.localized("analytics.pomodoros.footnote"),
-                    symbol: "timer", tint: .systemRed
+                    symbol: "timer", tint: Theme.focus
                 ),
                 metric(
                     "dailyPace", title: AppStrings.localized("analytics.metric.dailyPace"),

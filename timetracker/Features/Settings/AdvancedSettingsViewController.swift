@@ -17,7 +17,7 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
                     )
                     .icon("clock", .systemOrange),
                     value("pomodoros", AppStrings.pomodoro, store.pomodoroRuns.count.formatted())
-                        .icon("timer", .systemRed),
+                        .icon("timer", Theme.focus),
                     value(
                         "cloudContainer",
                         AppStrings.localized("settings.icloudContainer"),

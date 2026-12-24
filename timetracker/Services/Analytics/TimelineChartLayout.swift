@@ -40,7 +40,6 @@ nonisolated struct TimelineChartBarPlacement: Identifiable, Equatable, Sendable 
 }
 
 nonisolated struct TimelineChartBarLayout: Equatable, Sendable {
-    let axisLength: CGFloat
     let placementByID: [UUID: TimelineChartBarPlacement]
     let laneCount: Int
 }
@@ -83,13 +82,6 @@ nonisolated enum TimelineChartLayout {
     static let verticalGapLabelHeight: CGFloat = 32
     static let verticalGapLabelMinimumSpacing: CGFloat = 4
     static let verticalGapLabelBoundaryInset: CGFloat = 18
-
-    /// Time-axis length inside `totalExtent`. One minimum mark extent stays
-    /// reserved after the axis so a terminal short event keeps its projected
-    /// start and grows forward without clipping.
-    static func axisLength(totalExtent: CGFloat) -> CGFloat {
-        max(0, totalExtent - minimumBarFootprint)
-    }
 
     /// Lanes across the plot for `laneCount` overlapping marks: centered in the
     /// height of a horizontal chart, sharing the whole width of a vertical one.
@@ -180,35 +172,27 @@ nonisolated enum TimelineChartLayout {
             2 * verticalGapLabelBoundaryInset +
             CGFloat(gapLabelCount) * verticalGapLabelHeight +
             CGFloat(gapLabelCount - 1) * verticalGapLabelMinimumSpacing
-        return max(minimumHeight, minimumBarFootprint + labelFootprint)
+        return max(minimumHeight, labelFootprint)
     }
 
-    /// Projects marks onto a time axis of `totalExtent` points (either
-    /// direction) before assigning visual lanes.
+    /// Projects marks onto a time axis of `axisLength` points (either
+    /// direction) before assigning visual lanes. A short mark at the end grows
+    /// back from there, because nothing happened after it yet.
     static func bars(
         entries: [AnalyticsTimelineEntry],
         compression: TimelineAxisCompression,
-        totalExtent: CGFloat
+        axisLength: CGFloat
     ) -> TimelineChartBarLayout {
-        let totalExtent = max(0, totalExtent)
-        let markExtent = min(totalExtent, minimumBarFootprint)
-        let axisLength = axisLength(totalExtent: totalExtent)
-        guard totalExtent > 0, entries.isEmpty == false else {
-            return TimelineChartBarLayout(
-                axisLength: axisLength,
-                placementByID: [:],
-                laneCount: 0
-            )
+        guard axisLength > 0, entries.isEmpty == false else {
+            return TimelineChartBarLayout(placementByID: [:], laneCount: 0)
         }
+        let markExtent = min(axisLength, minimumBarFootprint)
 
         let projected = entries.map { entry in
-            let origin = position(of: entry.interval.start, compression: compression, axisLength: axisLength)
-            let naturalEnd = max(
-                origin,
-                position(of: entry.interval.end, compression: compression, axisLength: axisLength)
-            )
-            let extent = min(max(0, totalExtent - origin), max(markExtent, naturalEnd - origin))
-            return (id: entry.id, origin: origin, extent: extent)
+            let start = position(of: entry.interval.start, compression: compression, axisLength: axisLength)
+            let end = position(of: entry.interval.end, compression: compression, axisLength: axisLength)
+            let extent = max(markExtent, end - start)
+            return (id: entry.id, origin: min(start, axisLength - extent), extent: extent)
         }
         .sorted { ($0.origin, $0.extent, $0.id.uuidString) < ($1.origin, $1.extent, $1.id.uuidString) }
 
@@ -224,11 +208,7 @@ nonisolated enum TimelineChartLayout {
             )
         }
 
-        return TimelineChartBarLayout(
-            axisLength: axisLength,
-            placementByID: placementByID,
-            laneCount: laneEnds.count
-        )
+        return TimelineChartBarLayout(placementByID: placementByID, laneCount: laneEnds.count)
     }
 
     static func horizontalGapLabels(

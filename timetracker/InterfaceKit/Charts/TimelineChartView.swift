@@ -99,12 +99,12 @@ private struct TimelineChartGeometry {
 
     static func horizontal(_ content: AnalyticsTimelineSnapshot, width: CGFloat) -> Self {
         let layout = TimelineChartLayout.self
-        let bars = layout.bars(entries: content.entries, compression: content.compression, totalExtent: width)
+        let bars = layout.bars(entries: content.entries, compression: content.compression, axisLength: width)
         let gapTexts = gapTexts(content)
         let gapLayout = layout.horizontalGapLabels(
             gaps: content.compression.omittedGaps,
             compression: content.compression,
-            axisLength: bars.axisLength,
+            axisLength: width,
             labelWidths: gapTexts.mapValues { $0.size.width + 2 * gapLabelPadding.width }
         )
         let gapLabelHeight = (gapTexts.values.map(\.size.height).max() ?? 0) + 2 * gapLabelPadding.height
@@ -116,7 +116,7 @@ private struct TimelineChartGeometry {
         let ticks = layout.axisTicks(
             displayInterval: content.displayInterval,
             compression: content.compression,
-            axisLength: bars.axisLength,
+            axisLength: width,
             minimumSpacing: max(84, sample.width * 1.4)
         )
 
@@ -134,18 +134,18 @@ private struct TimelineChartGeometry {
             return Bar(entry: entry, frame: frame)
         }
         for tick in ticks {
-            let position = bars.axisLength * content.compression.ratio(for: tick.date)
+            let position = width * content.compression.ratio(for: tick.date)
             let text = tickText(tick.date, isBoundary: tick.role.isBoundary)
             geometry.gridLines.append((CGPoint(x: position, y: 0), CGPoint(x: position, y: plotHeight)))
             geometry.tickLabels.append(TickLabel(text: text, origin: CGPoint(
                 x: layout.axisLabelOrigin(
-                    position: position, axisLength: bars.axisLength, labelExtent: text.size.width, role: tick.role
+                    position: position, axisLength: width, labelExtent: text.size.width, role: tick.role
                 ),
                 y: axisTop + 4
             )))
         }
         for gap in content.compression.omittedGaps {
-            let position = gapPosition(gap, content, axisLength: bars.axisLength)
+            let position = gapPosition(gap, content, axisLength: width)
             geometry.gapLines.append((CGPoint(x: position, y: 0), CGPoint(x: position, y: plotHeight)))
         }
         geometry.gapLabels = gapLayout.placements.compactMap { placement in
@@ -165,7 +165,7 @@ private struct TimelineChartGeometry {
         let layout = TimelineChartLayout.self
         let gaps = content.compression.omittedGaps
         let height = layout.verticalTimelineHeight(minimumHeight: minimumHeight, gapLabelCount: gaps.count)
-        let bars = layout.bars(entries: content.entries, compression: content.compression, totalExtent: height)
+        let bars = layout.bars(entries: content.entries, compression: content.compression, axisLength: height)
         let gapTexts = gapTexts(content)
         let gapLabelHeight = max(
             layout.verticalGapLabelHeight,
@@ -179,7 +179,7 @@ private struct TimelineChartGeometry {
         let ticks = layout.verticalAxisTicks(
             displayInterval: content.displayInterval,
             compression: content.compression,
-            axisLength: bars.axisLength,
+            axisLength: height,
             minimumSpacing: max(28, sample.height + 8),
             tickLabelHeight: sample.height,
             axisLabelWidth: gutter,
@@ -202,17 +202,17 @@ private struct TimelineChartGeometry {
             return Bar(entry: entry, frame: frame)
         }
         for tick in ticks {
-            let position = bars.axisLength * content.compression.ratio(for: tick.date)
+            let position = height * content.compression.ratio(for: tick.date)
             let text = tickText(tick.date, isBoundary: tick.role.isBoundary)
             geometry.gridLines.append((
                 CGPoint(x: gutter, y: position), CGPoint(x: geometry.size.width, y: position)
             ))
             geometry.tickLabels.append(TickLabel(text: text, origin: CGPoint(x: 0, y: layout.axisLabelOrigin(
-                position: position, axisLength: bars.axisLength, labelExtent: text.size.height, role: tick.role
+                position: position, axisLength: height, labelExtent: text.size.height, role: tick.role
             ))))
         }
         for gap in gaps {
-            let position = gapPosition(gap, content, axisLength: bars.axisLength)
+            let position = gapPosition(gap, content, axisLength: height)
             geometry.gapLines.append((
                 CGPoint(x: gutter, y: position), CGPoint(x: geometry.size.width, y: position)
             ))
@@ -220,7 +220,7 @@ private struct TimelineChartGeometry {
         geometry.gapLabels = layout.verticalGapLabels(
             gaps: gaps,
             compression: content.compression,
-            axisLength: bars.axisLength,
+            axisLength: height,
             labelHeight: gapLabelHeight
         ).compactMap { placement in
             guard let text = gapTexts[placement.id] else { return nil }

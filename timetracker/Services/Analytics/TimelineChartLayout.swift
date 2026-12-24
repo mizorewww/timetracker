@@ -178,7 +178,8 @@ nonisolated enum TimelineChartLayout {
 
     /// Projects marks onto a time axis of `axisLength` points (either
     /// direction) before assigning visual lanes. A short mark at the end grows
-    /// back from there, because nothing happened after it yet.
+    /// back from there, because nothing happened after it yet; what ended before
+    /// it began makes room, or a change of tasks would look like two at once.
     static func bars(
         entries: [AnalyticsTimelineEntry],
         compression: TimelineAxisCompression,
@@ -189,11 +190,19 @@ nonisolated enum TimelineChartLayout {
         }
         let markExtent = min(axisLength, minimumBarFootprint)
 
-        let projected = entries.map { entry in
-            let start = position(of: entry.interval.start, compression: compression, axisLength: axisLength)
-            let end = position(of: entry.interval.end, compression: compression, axisLength: axisLength)
-            let extent = max(markExtent, end - start)
-            return (id: entry.id, origin: min(start, axisLength - extent), extent: extent)
+        let spans = entries.map { entry in
+            (
+                id: entry.id,
+                start: position(of: entry.interval.start, compression: compression, axisLength: axisLength),
+                end: position(of: entry.interval.end, compression: compression, axisLength: axisLength)
+            )
+        }
+        let lastOrigin = axisLength - markExtent
+        let firstPushedBack = spans.map(\.start).filter { $0 > lastOrigin }.min()
+        let projected = spans.map { id, start, end in
+            let makesRoom = firstPushedBack.map { start < lastOrigin && end < $0 + touchTolerance } ?? false
+            let extent = max(markExtent, (makesRoom ? min(end, lastOrigin) : end) - start)
+            return (id: id, origin: min(start, axisLength - extent), extent: extent)
         }
         .sorted { ($0.origin, $0.extent, $0.id.uuidString) < ($1.origin, $1.extent, $1.id.uuidString) }
 

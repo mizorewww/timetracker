@@ -8,6 +8,8 @@ struct TimelineChartLayoutTests {
     @Test(arguments: [
         ([9 ..< 11, 11 ..< 13, 13 ..< 15], [1, 1, 1]),
         ([9 ..< 11, 10 ..< 13, 13 ..< 15], [2, 2, 1]),
+        // The last one is shorter than its symbol.
+        ([1 ..< 3, 3 ..< 22, 22 ..< 23], [1, 1, 1]),
     ])
     func onlyRecordsAtTheSameTimeShareTheWidth(hours: [Range<Int>], laneCounts: [Int]) {
         let midnight = Date(timeIntervalSince1970: 1_699_920_000)

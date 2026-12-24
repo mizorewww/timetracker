@@ -184,7 +184,7 @@ final class PomodoroViewController: ListViewController {
         }
         return [
             minutes("pomodoro.focus", plan.focusMinutes),
-            minutes("pomodoro.shortBreak", plan.shortBreakMinutes),
+            plan.hasShortBreak ? minutes("pomodoro.shortBreak", plan.shortBreakMinutes) : nil,
             plan.hasLongBreak ? minutes("pomodoro.longBreak", plan.longBreakMinutes) : nil,
             "\(AppStrings.localized("pomodoro.rounds")) \(plan.rounds)",
         ].compactMap(\.self).joined(separator: " · ")

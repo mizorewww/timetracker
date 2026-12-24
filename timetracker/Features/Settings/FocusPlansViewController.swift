@@ -49,7 +49,6 @@ final class FocusPlansViewController: SettingsPageViewController {
             }
             .icon(plan.iconName, UIColor.task(hex: plan.colorHex) ?? .systemPink),
             minutesRow("focusMinutes", "pomodoro.focus", plan, \.focusMinutes).icon("brain.head.profile", .systemIndigo),
-            minutesRow("shortBreakMinutes", "pomodoro.shortBreak", plan, \.shortBreakMinutes).icon("cup.and.saucer", Theme.breakTime),
             .stepper(
                 id: "\(id).rounds",
                 title: AppStrings.localized("pomodoro.rounds"),
@@ -61,6 +60,10 @@ final class FocusPlansViewController: SettingsPageViewController {
             }
             .icon("repeat", .systemPink),
         ]
+        if plan.hasShortBreak {
+            rows.append(minutesRow("shortBreakMinutes", "pomodoro.shortBreak", plan, \.shortBreakMinutes)
+                .icon("cup.and.saucer", Theme.breakTime))
+        }
         if plan.hasLongBreak {
             rows.append(minutesRow("longBreakMinutes", "pomodoro.longBreak", plan, \.longBreakMinutes)
                 .icon("moon.zzz", Theme.breakTime))

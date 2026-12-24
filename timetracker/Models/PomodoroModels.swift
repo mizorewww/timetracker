@@ -72,6 +72,11 @@ struct PomodoroPlan: Identifiable, Codable, Equatable {
         shortBreakMinutes * 60
     }
 
+    /// The last round ends the focus.
+    var hasShortBreak: Bool {
+        rounds > 1
+    }
+
     var hasLongBreak: Bool {
         rounds > Self.roundsPerLongBreak
     }

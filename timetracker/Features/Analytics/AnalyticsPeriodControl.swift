@@ -28,6 +28,8 @@ final class AnalyticsPeriodControl: UIView {
             feedback.selectionChanged()
             session?.select(AnalyticsRange.allCases[segments.selectedSegmentIndex])
         }
+        // One character alone makes a small target.
+        segments.snp.makeConstraints { $0.width.greaterThanOrEqualTo(200) }
         rangeMenu.showsMenuAsPrimaryAction = true
         rangeMenu.changesSelectionAsPrimaryAction = true
         for control in [segments, rangeMenu] {

@@ -102,7 +102,9 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 title: AppStrings.localized("analytics.summary.title"),
                 subtitle: AppStrings.localized("analytics.category.overview.subtitle")
             ),
-            rows: [
+            rows: snapshot.rhythm.segmentCount == 0 ? [
+                .empty(id: "summary.empty", key: "analytics.summary.emptyTitle", symbol: "clock"),
+            ] : [
                 metric(
                     "gross", title: AppStrings.grossTime, value: DurationFormatter.compact(overview.grossSeconds),
                     amount: overview.grossSeconds,

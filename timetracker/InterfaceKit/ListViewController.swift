@@ -409,9 +409,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     private func move(_ id: String, by offset: Int) -> Bool {
         guard let section = section(ofRow: id), let onReorder = section.onReorder else { return false }
-        var ids = section.rows.map(\.id)
-        guard let index = ids.firstIndex(of: id), ids.indices.contains(index + offset),
-              canReorder(ids[index + offset]) else { return false }
+        var ids = section.rows.map(\.id).filter(canReorder)
+        guard let index = ids.firstIndex(of: id), ids.indices.contains(index + offset) else { return false }
         ids.swapAt(index, index + offset)
         onReorder(ids)
         return true

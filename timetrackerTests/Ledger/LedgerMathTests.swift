@@ -122,21 +122,33 @@ struct LedgerMathTests {
         #expect(store.ledgerDomainStore.readableSnapshots(forTaskID: task.id).map(\.id) == [restarted])
     }
 
-    /// Another task, a record entered by hand or a longer pause starts anew.
-    @Test(arguments: [(TimeSessionSource.timer, 59.0, true), (.timer, 61, false), (.manual, 1, false)])
+    /// Another task in between, a record entered by hand or a longer pause
+    /// starts anew.
+    @Test(arguments: [
+        (TimeSessionSource.timer, 59.0, false, true), (.timer, 61, false, false), (.manual, 1, false, false),
+        (.timer, 59, true, false),
+    ])
     func onlyAShortPauseOfATimerIsContinued(
-        source: TimeSessionSource, pause: TimeInterval, isContinued: Bool
+        source: TimeSessionSource, pause: TimeInterval, tracksAnotherTask: Bool, isContinued: Bool
     ) throws {
         let context = try makeTestContext()
-        let task = try SwiftDataTaskRepository(context: context, deviceID: "test")
-            .createTask(title: "Task", parentID: nil)
-        let session = TimeSession(taskID: task.id, source: source, deviceID: "test", startedAt: base)
-        session.endedAt = base.addingTimeInterval(600)
-        context.insert(session)
-        context.insert(TimeSegment(
-            sessionID: session.id, taskID: task.id, source: source, deviceID: "test",
-            startedAt: base, endedAt: base.addingTimeInterval(600)
-        ))
+        let tasks = SwiftDataTaskRepository(context: context, deviceID: "test")
+        let task = try tasks.createTask(title: "Task", parentID: nil)
+        func insertRecord(of taskID: UUID, from start: TimeInterval, to end: TimeInterval) {
+            let session = TimeSession(
+                taskID: taskID, source: source, deviceID: "test", startedAt: base.addingTimeInterval(start)
+            )
+            session.endedAt = base.addingTimeInterval(end)
+            context.insert(session)
+            context.insert(TimeSegment(
+                sessionID: session.id, taskID: taskID, source: source, deviceID: "test",
+                startedAt: base.addingTimeInterval(start), endedAt: session.endedAt
+            ))
+        }
+        insertRecord(of: task.id, from: 0, to: 600)
+        if tracksAnotherTask {
+            try insertRecord(of: tasks.createTask(title: "Other", parentID: nil).id, from: 610, to: 630)
+        }
         try context.save()
         let now = base.addingTimeInterval(600 + pause)
 

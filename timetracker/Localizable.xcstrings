@@ -11892,29 +11892,6 @@
         }
       }
     },
-    "pomodoro.emptyPlans": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No focus plans yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有专注计划"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "還沒有專注計畫"
-          }
-        }
-      }
-    },
     "pomodoro.focus": {
       "extractionState": "manual",
       "localizations": {

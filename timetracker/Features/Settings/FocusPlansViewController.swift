@@ -6,14 +6,7 @@ final class FocusPlansViewController: SettingsPageViewController {
     private var nameDrafts: [UUID: String] = [:]
 
     override func makeSections() -> [ListSection] {
-        let plans = store.preferences.pomodoroPlans
-        let empty = ListSection(id: "empty", rows: [
-            .text(
-                id: "empty",
-                title: AppStrings.localized("pomodoro.emptyPlans"),
-                titleColor: .secondaryLabel
-            ),
-        ])
+        let plans = store.focusPlans
         let add = ListSection(id: "add", footer: AppStrings.localized("settings.pomodoro.footer"), rows: [
             .button(
                 id: "add",
@@ -23,16 +16,17 @@ final class FocusPlansViewController: SettingsPageViewController {
                 self?.addPlan()
             },
         ])
-        return (plans.isEmpty ? [empty] : plans.map(section(for:))) + [add]
+        // The Focus page always offers one.
+        return plans.map { section(for: $0, canDelete: plans.count > 1) } + [add]
     }
 
     override func saveDrafts() {
         for (planID, name) in nameDrafts { update(planID) { $0.name = name } }
     }
 
-    private func section(for plan: PomodoroPlan) -> ListSection {
+    private func section(for plan: PomodoroPlan, canDelete: Bool) -> ListSection {
         let id = plan.id.uuidString
-        return ListSection(id: id, rows: [
+        let rows: [ListRow] = [
             .textField(
                 id: "\(id).name",
                 text: nameDrafts[plan.id] ?? plan.name,
@@ -68,15 +62,16 @@ final class FocusPlansViewController: SettingsPageViewController {
                 self?.update(plan.id) { $0.rounds = rounds }
             }
             .icon("repeat", .systemPink),
-            .button(
-                id: "\(id).delete",
-                title: AppStrings.localized("pomodoro.deletePlan"),
-                symbol: "trash",
-                isDestructive: true
-            ) { [weak self] in
-                self?.confirmDeletion(of: plan)
-            },
-        ])
+        ]
+        let delete = ListRow.button(
+            id: "\(id).delete",
+            title: AppStrings.localized("pomodoro.deletePlan"),
+            symbol: "trash",
+            isDestructive: true
+        ) { [weak self] in
+            self?.confirmDeletion(of: plan)
+        }
+        return ListSection(id: id, rows: canDelete ? rows + [delete] : rows)
     }
 
     private func minutesRow(
@@ -136,7 +131,7 @@ final class FocusPlansViewController: SettingsPageViewController {
     }
 
     private func updatePlans(_ change: (inout [PomodoroPlan]) -> Void) {
-        var plans = store.preferences.pomodoroPlans
+        var plans = store.focusPlans
         change(&plans)
         perform(SettingsCategory.focus.title) { try store.setPomodoroPlans(plans) }
     }

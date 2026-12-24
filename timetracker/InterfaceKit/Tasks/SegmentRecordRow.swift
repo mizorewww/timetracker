@@ -1,8 +1,8 @@
 import UIKit
 
 extension ListRow {
-    /// One ledger record: tap opens its task; the ellipsis and the context
-    /// menu edit, repeat or delete it. `entry` overrides the stored segment
+    /// One ledger record: tap opens its task, or the record when the task has no
+    /// page; the ellipsis and the context menu edit, repeat or delete it. `entry` overrides the stored segment
     /// with the visible part of it.
     static func segmentRecord(
         id: String,
@@ -44,7 +44,13 @@ extension ListRow {
                 }
             },
             identifier: "home.timeline.entry.\(record.id.uuidString)",
-            onSelect: hasPage ? { openTask(taskID) } : nil
+            onSelect: {
+                if hasPage {
+                    openTask(taskID)
+                } else {
+                    context.presentationRouter.presentEditSegment(segment.id, using: store)
+                }
+            }
         )
         return row.recordMenu(for: record.id, taskID: taskID, context: context, presenter: presenter)
     }

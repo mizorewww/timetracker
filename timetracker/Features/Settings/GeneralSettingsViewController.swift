@@ -212,6 +212,8 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         perform(AppStrings.localized("settings.countdown")) { try store.addCountdownEvent() }
         guard let added = store.countdownEvents.first(where: { known.contains($0.id) == false }) else { return }
         beginEditing(row: "\(added.id.uuidString).title")
+        // With the last row the whole event is in sight.
+        scrollToRow("\(added.id.uuidString).delete", at: [])
     }
 
     override func saveDrafts() {

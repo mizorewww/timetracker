@@ -192,7 +192,7 @@ final class TasksViewController: SearchableListViewController {
                 router.present(.taskCategoryEditor(TaskCategoryEditorDraft()))
             },
             RowAction(
-                title: AppStrings.localized("taskCategory.sort"),
+                title: AppStrings.localized("menu.sortCategories"),
                 symbol: "arrow.up.arrow.down",
                 isEnabled: store.taskCategories.count > 1,
                 identifier: "tasks.sortCategories"

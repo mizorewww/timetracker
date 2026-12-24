@@ -11070,19 +11070,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Subtask to Selected Task…"
+            "value": "Add Subtask to Selected Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为所选任务添加子任务…"
+            "value": "为所选任务添加子任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "為所選任務新增子任務…"
+            "value": "為所選任務新增子任務"
           }
         }
       }
@@ -11152,6 +11152,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新整理資料"
+          }
+        }
+      }
+    },
+    "menu.settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定…"
+          }
+        }
+      }
+    },
+    "menu.sortCategories": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort Categories…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序分类…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序分類…"
           }
         }
       }

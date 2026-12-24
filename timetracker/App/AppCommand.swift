@@ -31,14 +31,14 @@ enum AppCommand: String, CaseIterable {
         switch self {
         case .newTask: AppStrings.newTask
         case .addTime: AppStrings.addTime
-        case .settings: AppStrings.settings
+        case .settings: AppStrings.localized("menu.settings")
         case .chooseTaskToStart: AppStrings.localized("menu.chooseTaskToStart")
         case .startSelectedTask: AppStrings.localized("menu.startSelectedTask")
         case .stopSelectedTask: AppStrings.localized("menu.stopSelectedTask")
         case .startPomodoro: AppStrings.localized("menu.startPomodoro")
         case .addSubtask: AppStrings.localized("menu.addSubtask")
         case .newTaskCategory: AppStrings.localized("taskCategory.new")
-        case .sortTaskCategories: AppStrings.localized("taskCategory.sort")
+        case .sortTaskCategories: AppStrings.localized("menu.sortCategories")
         case .generateTaskPlan: AppStrings.localized("aiTaskPlan.generateMenu")
         case .archiveSelectedTask: AppStrings.localized("menu.archiveSelectedTask")
         case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics: destination?.title ?? ""

@@ -145,40 +145,6 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
 }
 
 extension StoreScopedTaskLifecycleCommandCoordinator {
-    static func quantityGoalMutationID(
-        taskID: UUID,
-        context: ModelContext
-    ) throws -> UUID? {
-        let requestedTaskID = taskID
-        let rows = try context.fetch(
-            FetchDescriptor<TaskQuantityGoal>(
-                predicate: #Predicate { $0.taskID == requestedTaskID }
-            )
-        )
-        let goal = rows.latestByID()[
-            TaskProgressIdentity.quantityGoalID(taskID: taskID)
-        ]
-        return goal?.deletedAt == nil ? goal?.clientMutationID : nil
-    }
-
-    static func quantityEntryRevision(
-        taskID: UUID,
-        context: ModelContext
-    ) throws -> UUID {
-        let requestedTaskID = taskID
-        let entries = try context.fetch(
-            FetchDescriptor<TaskQuantityEntry>(
-                predicate: #Predicate { $0.taskID == requestedTaskID }
-            )
-        )
-        return TaskQuantityEntryRevision.value(
-            taskID: taskID,
-            entries: entries
-        )
-    }
-}
-
-extension StoreScopedTaskLifecycleCommandCoordinator {
     static func validateDraft(
         _ draft: TaskEditorDraft,
         existingTask: TaskNode?,
@@ -187,19 +153,13 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
         context: ModelContext
     ) throws {
         if let existingTask {
-            guard let baseline = draft.baseline,
-                  baseline.taskMutationID == existingTask.clientMutationID,
-                  try baselineMatchesCurrentRelatedModels(
-                      baseline,
-                      taskID: existingTask.id,
-                      quantityGoalDraft: draft.quantityGoal,
-                      confirmsQuantityProgressReset: draft.confirmsQuantityProgressReset,
-                      taskRepository: taskRepository,
-                      context: context
-                  )
-            else {
-                throw TaskLifecycleMutationError.staleDraft
+            var current = try currentBaseline(of: existingTask, taskRepository: taskRepository, context: context)
+            let deletesQuantityEntries = draft.quantityGoal == nil && draft.confirmsQuantityProgressReset
+            if let baseline = draft.baseline, deletesQuantityEntries == false {
+                // Amounts recorded meanwhile are no reason to refuse other edits.
+                current.quantityEntryRevision = baseline.quantityEntryRevision
             }
+            guard draft.baseline == current else { throw TaskLifecycleMutationError.staleDraft }
         }
 
         let parentIsChanging = existingTask?.parentID != draft.parentID
@@ -227,110 +187,31 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
         }
     }
 
-    private static func baselineMatchesCurrentRelatedModels(
-        _ baseline: TaskEditorDraftBaseline,
-        taskID: UUID,
-        quantityGoalDraft: TaskQuantityGoalDraft?,
-        confirmsQuantityProgressReset: Bool,
+    private static func currentBaseline(
+        of task: TaskNode,
         taskRepository: SwiftDataTaskRepository,
         context: ModelContext
-    ) throws -> Bool {
-        let requestedTaskID = taskID
+    ) throws -> TaskEditorDraftBaseline {
+        let taskID = task.id
         let checklistItems = try context.fetch(
-            FetchDescriptor<ChecklistItem>(
-                predicate: #Predicate { $0.taskID == requestedTaskID }
-            )
+            FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID })
         ).visibleDeduplicatedByID()
-        let checklistItemMutationIDs = checklistItems.reduce(
-            into: [UUID: UUID]()
-        ) {
-            $0[$1.id] = $1.clientMutationID
-        }
-        guard checklistItemMutationIDs ==
-            baseline.checklistItemMutationIDs
-        else {
-            return false
-        }
-
-        let checklistItemIDs = Array(checklistItemMutationIDs.keys)
-        let visualMutationIDs: [UUID: UUID] = if checklistItemIDs.isEmpty {
-            [:]
-        } else {
-            try context.fetch(
-                FetchDescriptor<ChecklistItemVisual>(
-                    predicate: #Predicate {
-                        checklistItemIDs.contains($0.checklistItemID)
-                    }
-                )
-            )
-            .deduplicatedByID()
-            .logicalWinners(by: \.checklistItemID)
-            .reduce(into: [:]) { result, pair in
-                guard pair.value.deletedAt == nil else { return }
-                result[pair.key] = pair.value.clientMutationID
-            }
-        }
-        guard visualMutationIDs ==
-            baseline.checklistVisualMutationIDs
-        else {
-            return false
-        }
-
-        let categoryAssignment = try taskRepository
-            .categoryAssignments()
-            .logicalWinners(by: \.taskID)[taskID]
-        let categoryAssignmentMutationID = categoryAssignment?.deletedAt == nil
-            ? categoryAssignment?.clientMutationID
-            : nil
-        guard categoryAssignmentMutationID ==
-            baseline.categoryAssignmentMutationID,
-            try quantityGoalMutationID(
-                taskID: taskID,
-                context: context
-            ) == baseline.quantityGoalMutationID
-        else {
-            return false
-        }
-        let willTombstoneEntries = baseline.quantityGoalMutationID != nil &&
-            quantityGoalDraft == nil &&
-            confirmsQuantityProgressReset
-        if willTombstoneEntries {
-            let currentRevision = try quantityEntryRevision(
-                taskID: taskID,
-                context: context
-            )
-            let baselineRevision = baseline.quantityEntryRevision ??
-                TaskQuantityEntryRevision.value(
-                    taskID: taskID,
-                    entries: []
-                )
-            guard currentRevision == baselineRevision else {
-                return false
-            }
-        }
-        return try recurrenceRuleMutationID(
-            taskID: taskID,
-            context: context
-        ) == baseline.recurrenceRuleMutationID
-    }
-
-    private static func recurrenceRuleMutationID(
-        taskID: UUID,
-        context: ModelContext
-    ) throws -> UUID? {
-        let requestedTaskID = taskID
-        let rows = try context.fetch(
-            FetchDescriptor<TaskRecurrenceRule>(
-                predicate: #Predicate {
-                    $0.templateTaskID == requestedTaskID
-                }
-            )
+        let itemIDs = checklistItems.map(\.id)
+        let visuals = try context.fetch(
+            FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { itemIDs.contains($0.checklistItemID) })
         )
-        let rule = rows.latestByID()[
-            TaskProgressIdentity.recurrenceRuleID(
-                templateTaskID: taskID
-            )
-        ]
-        return rule?.deletedAt == nil ? rule?.clientMutationID : nil
+        let assignment = try taskRepository.categoryAssignments().logicalWinners(by: \.taskID)[taskID]
+        return try TaskEditorDraftBaseline(
+            task: task,
+            categoryAssignment: assignment?.deletedAt == nil ? assignment : nil,
+            checklistItems: checklistItems,
+            visualByChecklistID: visuals
+                .deduplicatedByID()
+                .logicalWinners(by: \.checklistItemID)
+                .filter { $0.value.deletedAt == nil },
+            quantityGoal: taskRepository.taskQuantityGoals(taskIDs: [taskID]).first,
+            recurrenceRule: taskRepository.taskRecurrenceRules(taskIDs: [taskID]).first,
+            quantityEntries: taskRepository.taskQuantityEntries(taskIDs: [taskID])
+        )
     }
 }

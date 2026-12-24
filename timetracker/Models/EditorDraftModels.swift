@@ -1,5 +1,7 @@
 import Foundation
 
+/// The rows an editor was opened with. A save is refused when one of them has
+/// changed since.
 nonisolated struct TaskEditorDraftBaseline: Equatable, Sendable {
     let taskMutationID: UUID
     let checklistItemMutationIDs: [UUID: UUID]
@@ -7,24 +9,27 @@ nonisolated struct TaskEditorDraftBaseline: Equatable, Sendable {
     let categoryAssignmentMutationID: UUID?
     let quantityGoalMutationID: UUID?
     let recurrenceRuleMutationID: UUID?
-    let quantityEntryRevision: UUID?
+    var quantityEntryRevision: UUID
 
+    @MainActor
     init(
-        taskMutationID: UUID,
-        checklistItemMutationIDs: [UUID: UUID],
-        checklistVisualMutationIDs: [UUID: UUID],
-        categoryAssignmentMutationID: UUID?,
-        quantityGoalMutationID: UUID? = nil,
-        recurrenceRuleMutationID: UUID? = nil,
-        quantityEntryRevision: UUID? = nil
+        task: TaskNode,
+        categoryAssignment: TaskCategoryAssignment?,
+        checklistItems: [ChecklistItem],
+        visualByChecklistID: [UUID: ChecklistItemVisual],
+        quantityGoal: TaskQuantityGoal?,
+        recurrenceRule: TaskRecurrenceRule?,
+        quantityEntries: [TaskQuantityEntry]
     ) {
-        self.taskMutationID = taskMutationID
-        self.checklistItemMutationIDs = checklistItemMutationIDs
-        self.checklistVisualMutationIDs = checklistVisualMutationIDs
-        self.categoryAssignmentMutationID = categoryAssignmentMutationID
-        self.quantityGoalMutationID = quantityGoalMutationID
-        self.recurrenceRuleMutationID = recurrenceRuleMutationID
-        self.quantityEntryRevision = quantityEntryRevision
+        taskMutationID = task.clientMutationID
+        checklistItemMutationIDs = checklistItems.reduce(into: [:]) { $0[$1.id] = $1.clientMutationID }
+        checklistVisualMutationIDs = checklistItems.reduce(into: [:]) {
+            $0[$1.id] = visualByChecklistID[$1.id]?.clientMutationID
+        }
+        categoryAssignmentMutationID = categoryAssignment?.clientMutationID
+        quantityGoalMutationID = quantityGoal?.clientMutationID
+        recurrenceRuleMutationID = recurrenceRule?.clientMutationID
+        quantityEntryRevision = TaskQuantityEntryRevision.value(taskID: task.id, entries: quantityEntries)
     }
 }
 
@@ -77,23 +82,14 @@ nonisolated struct TaskEditorDraft: Identifiable, Equatable, Sendable {
         quantityEntries: [TaskQuantityEntry] = []
     ) {
         id = UUID()
-        let checklistItemMutationIDs = checklistItems.reduce(into: [UUID: UUID]()) {
-            $0[$1.id] = $1.clientMutationID
-        }
         baseline = TaskEditorDraftBaseline(
-            taskMutationID: task.clientMutationID,
-            checklistItemMutationIDs: checklistItemMutationIDs,
-            checklistVisualMutationIDs: visualByChecklistID.reduce(into: [UUID: UUID]()) {
-                guard checklistItemMutationIDs[$1.key] != nil else { return }
-                $0[$1.key] = $1.value.clientMutationID
-            },
-            categoryAssignmentMutationID: categoryAssignment?.clientMutationID,
-            quantityGoalMutationID: quantityGoal?.clientMutationID,
-            recurrenceRuleMutationID: recurrenceRule?.clientMutationID,
-            quantityEntryRevision: TaskQuantityEntryRevision.value(
-                taskID: task.id,
-                entries: quantityEntries
-            )
+            task: task,
+            categoryAssignment: categoryAssignment,
+            checklistItems: checklistItems,
+            visualByChecklistID: visualByChecklistID,
+            quantityGoal: quantityGoal,
+            recurrenceRule: recurrenceRule,
+            quantityEntries: quantityEntries
         )
         taskID = task.id
         title = task.title

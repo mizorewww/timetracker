@@ -269,9 +269,11 @@ struct TaskDetailAutosaveTests {
     func tickingOrDeletingAnItemWritesNothingElse() throws {
         let fixture = try Fixture()
         let session = fixture.session
+        let untouched = try fixture.storedMutationIDs()
         session.draft.checklistItems = ["One", "Two", "Three"].map { ChecklistEditorDraft(title: $0) }
         #expect(fixture.autosave.save())
         let before = try fixture.storedMutationIDs()
+        #expect(before[fixture.taskID] == untouched[fixture.taskID])
         let first = session.draft.checklistItems[0].id
 
         session.toggleChecklistItem(id: first)

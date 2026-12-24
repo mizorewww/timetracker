@@ -61,8 +61,9 @@ nonisolated extension SwiftDataTaskRepository {
         let estimatedSeconds = TaskEstimatePolicy.normalized(seconds: estimatedSeconds)
         // An unchanged task is left alone, so it keeps losing to newer edits
         // from other devices.
-        if node.title != title || node.parentID != parentID || node.colorHex != colorHex
-            || node.iconName != iconName || node.notes != notes
+        if node.title != title || node.parentID != parentID || node.notes != notes
+            || TaskVisualPresentation(iconName: node.iconName, colorHex: node.colorHex)
+            != TaskVisualPresentation(iconName: iconName, colorHex: colorHex)
             || node.estimatedSeconds != estimatedSeconds || node.dueAt != dueAt
         {
             node.title = title

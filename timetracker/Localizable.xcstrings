@@ -18246,19 +18246,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time Tracker creates only today’s task. Record work on that task."
+            "value": "Time Tracker creates only today’s task, without the checklist and due date. Record work on that task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间追踪只创建今天的任务；请在今天的任务上记录工作。"
+            "value": "时间追踪只创建今天的任务，不会复制清单和截止日期；请在今天的任务上记录工作。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間追蹤只建立今天的任務；請在今天的任務上記錄工作。"
+            "value": "時間追蹤只建立今天的任務，不會複製清單和截止日期；請在今天的任務上記錄工作。"
           }
         }
       }
@@ -18361,19 +18361,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today’s task copies the %1$lld %2$@ goal. Record progress on that task."
+            "value": "Today’s task copies the %1$lld %2$@ goal, but not the checklist or due date. Record progress on that task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天的任务会复制 %1$lld %2$@的目标；请在今天的任务上记录进度。"
+            "value": "今天的任务会复制 %1$lld %2$@的目标，但不会复制清单和截止日期；请在今天的任务上记录进度。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天的任務會複製 %1$lld %2$@的目標；請在今天的任務上記錄進度。"
+            "value": "今天的任務會複製 %1$lld %2$@的目標，但不會複製清單和截止日期；請在今天的任務上記錄進度。"
           }
         }
       }

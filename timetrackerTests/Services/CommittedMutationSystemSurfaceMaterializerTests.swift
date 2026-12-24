@@ -62,15 +62,29 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         _ = try coordinator.start(
             taskID: task.id, focusSeconds: 1500, breakSeconds: 300, longBreakSeconds: nil, targetRounds: 2
         )
-        func phaseEnd(after seconds: TimeInterval) async throws -> PomodoroPhaseEnd? {
+        func materialize(after seconds: TimeInterval) async throws -> CommittedMutationSystemProjectionMaterialization {
             try await CommittedMutationSystemSurfaceMaterializer(modelContainer: context.container)
-                .materialize(now: start + seconds).phaseEnd
+                .materialize(now: start + seconds)
+        }
+        func phaseEnd(after seconds: TimeInterval) async throws -> PomodoroPhaseEnd? {
+            try await materialize(after: seconds).phaseEnd
         }
 
         let end = try #require(await phaseEnd(after: 60))
         #expect(end.taskTitle == "Reading")
         #expect(end.date == start + 1500)
         #expect(try await phaseEnd(after: 1501) == nil)
+        // The surfaces stop counting there, also before the app closes the focus.
+        for seconds in [60.0, 1501] {
+            let surfaces = try await materialize(after: seconds)
+            #expect(surfaces.widgetSnapshot.activeTimers.map(\.endsAt) == [start + 1500])
+            #expect(surfaces.watchSnapshot.activeTimers.map(\.endsAt) == [start + 1500])
+            guard case let .active(_, timer) = surfaces.liveActivity else {
+                Issue.record("A focus has a Live Activity")
+                return
+            }
+            #expect(timer.endsAt == start + 1500)
+        }
 
         let run = try #require(ModelContext(context.container).fetch(FetchDescriptor<PomodoroRun>()).first)
         _ = try coordinator.cancel(phase: PomodoroPhaseToken(run: run))

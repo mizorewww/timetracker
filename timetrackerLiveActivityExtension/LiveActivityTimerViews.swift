@@ -67,10 +67,7 @@ struct LiveActivityTimerRow: View {
     }
 
     private var timer: some View {
-        TimerText(
-            startedAt: state.startedAt,
-            style: style
-        )
+        TimerText(timer: state, style: style)
     }
 }
 

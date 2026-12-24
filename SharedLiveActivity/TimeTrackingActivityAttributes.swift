@@ -8,6 +8,8 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     var iconName: String
     var colorHex: String
     var startedAt: Date
+    /// When a focus ends. The app may not run then to stop the timer.
+    var endsAt: Date?
 }
 
 #if !targetEnvironment(macCatalyst)

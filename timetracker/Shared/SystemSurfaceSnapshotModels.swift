@@ -26,6 +26,8 @@ nonisolated struct SystemSurfaceTimerSnapshot: Codable, Equatable, Identifiable,
     var title: String
     var path: String
     var startedAt: Date
+    /// When a focus ends. The app may not run then to stop the timer.
+    var endsAt: Date?
     var colorHex: String?
     var iconName: String?
 }

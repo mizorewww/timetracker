@@ -1,8 +1,20 @@
 import Foundation
+import SwiftUI
 
 /// Links the widget and Live Activity open in the app.
 nonisolated enum SystemSurfaceDeepLinks {
     static let today = URL(string: "timetracker://open/today")!
+}
+
+extension Text {
+    /// Counts up from `start` and stands still from `end` on.
+    init(elapsedSince start: Date, until end: Date?) {
+        if let end, start < end {
+            self.init(timerInterval: start ... end, countsDown: false)
+        } else {
+            self.init(start, style: .timer)
+        }
+    }
 }
 
 nonisolated enum ElapsedClockFormatter {

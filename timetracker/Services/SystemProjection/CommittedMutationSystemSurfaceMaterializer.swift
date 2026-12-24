@@ -12,6 +12,7 @@ nonisolated enum CommittedMutationLiveActivityProjection:
     /// order.
     static func materialize(
         activeSegments: [TimeSegment],
+        focusEndBySessionID: [UUID: Date],
         indexes: TaskTreeIndexes,
         now: Date
     ) -> Self {
@@ -25,7 +26,8 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             taskPathAbbreviated: SystemSurfaceLimits.path(paths.initials),
             iconName: visual.symbolName,
             colorHex: visual.colorHex,
-            startedAt: segment.startedAt
+            startedAt: segment.startedAt,
+            endsAt: focusEndBySessionID[segment.sessionID]
         ))
     }
 
@@ -113,8 +115,14 @@ actor CommittedMutationSystemSurfaceMaterializer {
             excluding: activeTaskIDs,
             limit: SystemSurfaceLimits.maximumWidgetRecentTasks
         )
+        let phases = try openPomodoroPhases()
+        let focusEndBySessionID = Dictionary(
+            phases.compactMap { phase in phase.run.sessionID.map { ($0, phase.end) } },
+            uniquingKeysWith: min
+        )
         let widgetSnapshot = WidgetSnapshotProjection.snapshot(
             activeSegments: activeSegments,
+            focusEndBySessionID: focusEndBySessionID,
             taskByID: tree.taskByID,
             taskParentPathByID: tree.taskParentPathByID,
             recentTasks: recentTasks,
@@ -130,32 +138,39 @@ actor CommittedMutationSystemSurfaceMaterializer {
         )
         let liveActivity = CommittedMutationLiveActivityProjection.materialize(
             activeSegments: activeSegments,
+            focusEndBySessionID: focusEndBySessionID,
             indexes: tree,
             now: now
         )
-        return try CommittedMutationSystemProjectionMaterialization(
+        return CommittedMutationSystemProjectionMaterialization(
             widgetSnapshot: widgetSnapshot,
             watchSnapshot: watchSnapshot,
             liveActivity: liveActivity,
-            phaseEnd: phaseEnd(tree: tree, now: now)
+            phaseEnd: phaseEnd(phases, tree: tree, now: now)
         )
     }
 
-    private func phaseEnd(tree: TaskTreeIndexes, now: Date) throws -> PomodoroPhaseEnd? {
+    private typealias OpenPhase = (run: PomodoroRun, end: Date)
+
+    /// The focuses and breaks that were not ended, also those whose time is up.
+    private func openPomodoroPhases() throws -> [OpenPhase] {
         let candidateIDs = try modelContext
             .fetch(FetchDescriptor<PomodoroRun>(predicate: #Predicate { $0.endedAt == nil }))
             .map(\.id)
         // Re-read by ID, as below.
-        let phases = try modelContext
+        return try modelContext
             .fetch(FetchDescriptor<PomodoroRun>(predicate: #Predicate { candidateIDs.contains($0.id) }))
             .visibleDeduplicatedByID()
-            .compactMap { run in run.phaseDeadline.map { (run: run, date: $0) } }
-        guard let phase = phases.filter({ $0.date > now }).min(by: { $0.date < $1.date }) else { return nil }
+            .compactMap { run in run.phaseDeadline.map { (run, $0) } }
+    }
+
+    private func phaseEnd(_ phases: [OpenPhase], tree: TaskTreeIndexes, now: Date) -> PomodoroPhaseEnd? {
+        guard let phase = phases.filter({ $0.end > now }).min(by: { $0.end < $1.end }) else { return nil }
         let isBreak = phase.run.state == .shortBreak || phase.run.state == .longBreak
         return PomodoroPhaseEnd(
             title: AppStrings.localized(isBreak ? "pomodoro.breakEnded" : "pomodoro.focusEnded"),
             taskTitle: tree.taskByID[phase.run.taskID]?.title ?? AppStrings.localized("task.unavailable"),
-            date: phase.date
+            date: phase.end
         )
     }
 

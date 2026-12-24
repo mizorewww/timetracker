@@ -130,6 +130,6 @@ struct ActiveTimerContent: View {
     }
 
     private var elapsedText: Text {
-        Text(timer.startedAt, style: .timer)
+        Text(elapsedSince: timer.startedAt, until: timer.endsAt)
     }
 }

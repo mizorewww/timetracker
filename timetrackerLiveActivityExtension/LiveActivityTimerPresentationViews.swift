@@ -3,11 +3,14 @@ import SwiftUI
 
 /// Shared stopwatch `Text` used by the lock-screen row, the Dynamic Island row
 /// and both compact regions so they can never disagree about the elapsed value.
-func liveActivityStopwatchText(startedAt: Date) -> Text {
-    Text(
+func liveActivityStopwatchText(_ timer: LiveActivityTimer) -> Text {
+    if timer.endsAt != nil {
+        return Text(elapsedSince: timer.startedAt, until: timer.endsAt)
+    }
+    return Text(
         .currentDate,
         format: .stopwatch(
-            startingAt: startedAt,
+            startingAt: timer.startedAt,
             showsHours: true,
             maxFieldCount: 3,
             maxPrecision: .seconds(1)
@@ -29,7 +32,7 @@ struct TimerText: View {
         }
     }
 
-    let startedAt: Date
+    let timer: LiveActivityTimer
     let style: Style
 
     var body: some View {
@@ -61,6 +64,6 @@ struct TimerText: View {
     }
 
     private var stopwatchText: Text {
-        liveActivityStopwatchText(startedAt: startedAt)
+        liveActivityStopwatchText(timer)
     }
 }

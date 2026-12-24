@@ -66,7 +66,7 @@ struct CompactTimerSurface: View {
     let accessibilityIdentifier: String
 
     var body: some View {
-        let timer = liveActivityStopwatchText(startedAt: context.state.startedAt)
+        let timer = liveActivityStopwatchText(context.state)
         Link(destination: SystemSurfaceDeepLinks.today) {
             timer
                 .font(.caption2.monospacedDigit().weight(.semibold))

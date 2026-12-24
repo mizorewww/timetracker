@@ -4,6 +4,7 @@ import WidgetKit
 nonisolated enum WidgetSnapshotProjection {
     nonisolated static func snapshot(
         activeSegments: [TimeSegment],
+        focusEndBySessionID: [UUID: Date],
         taskByID: [UUID: TaskNode],
         taskParentPathByID: [UUID: String],
         recentTasks: [TaskNode] = [],
@@ -19,6 +20,7 @@ nonisolated enum WidgetSnapshotProjection {
                     title: SystemSurfaceLimits.title(task?.title ?? AppStrings.localized("task.unavailable")),
                     path: SystemSurfaceLimits.path(taskParentPathByID[segment.taskID] ?? ""),
                     startedAt: min(segment.startedAt, generatedAt),
+                    endsAt: focusEndBySessionID[segment.sessionID],
                     colorHex: task?.colorHex,
                     iconName: task?.iconName
                 )

@@ -41,12 +41,16 @@ nonisolated extension AnalyticsStore {
         .map(\.id)
     }
 
+    /// In whole seconds, so that all sums agree. Records that touch still do.
     func boundedSegments(
         _ segments: [AnalyticsSegmentRecord],
         in interval: DateInterval,
         now: Date
     ) -> [AnalyticsBoundedSegment] {
-        segments.compactMap { segment in
+        func wholeSecond(_ date: Date) -> Date {
+            Date(timeIntervalSinceReferenceDate: date.timeIntervalSinceReferenceDate.rounded(.down))
+        }
+        return segments.compactMap { segment in
             guard let clipped = TrackedTimePolicy.interval(
                 startedAt: segment.startedAt,
                 endedAt: segment.endedAt,
@@ -57,7 +61,7 @@ nonisolated extension AnalyticsStore {
             }
             return AnalyticsBoundedSegment(
                 segment: segment,
-                interval: clipped
+                interval: DateInterval(start: wholeSecond(clipped.start), end: wholeSecond(clipped.end))
             )
         }
     }
@@ -111,7 +115,7 @@ nonisolated struct AnalyticsBoundedSegment {
     let interval: DateInterval
 
     var durationSeconds: Int {
-        max(0, Int(interval.end.timeIntervalSince(interval.start)))
+        Int(interval.duration)
     }
 }
 

@@ -112,6 +112,34 @@ struct AnalyticsSnapshotLoadingTests {
         #expect(cached.taskBreakdown.map(\.taskID) == snapshot.taskBreakdown.map(\.taskID))
     }
 
+    /// A switch ends one record at the same fraction of a second at which it
+    /// starts the next. Cut one by one, they would add up to less than Wall Time.
+    @Test
+    func tasksThatFollowEachOtherHaveEqualGrossAndWallTime() async throws {
+        let fixture = try makeFixture()
+        let context = try #require(fixture.store.modelContext)
+        let ledger = SwiftDataTimeTrackingRepository(context: context, deviceID: "seed")
+        let day = fixture.referenceDate.addingTimeInterval(2 * 86400)
+        for index in 0 ..< 4 {
+            try ledger.addManualSegment(
+                taskID: index.isMultiple(of: 2) ? fixture.reading.id : fixture.draft.id,
+                startedAt: day.addingTimeInterval(Double(index) * 600.5),
+                endedAt: day.addingTimeInterval(Double(index + 1) * 600.5),
+                note: nil
+            )
+        }
+        try fixture.store.refresh()
+        let snapshot = try #require(await fixture.store.loadAnalyticsSnapshot(
+            for: .today,
+            evaluation: AnalyticsRange.today.evaluation(
+                referenceDate: day, liveNow: Date(), calendar: fixture.calendar
+            ),
+            calendar: fixture.calendar
+        ))
+        #expect(snapshot.overview.grossSeconds == 2402)
+        #expect(snapshot.overview.wallSeconds == 2402)
+    }
+
     /// Two minutes before midnight belong to an hour of work.
     @Test
     func aRecordCutByMidnightIsNotShort() async throws {

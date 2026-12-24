@@ -9,7 +9,7 @@ final class InboxViewController: ListViewController {
     private var captureDraft = ""
     /// Where the last filed item went. It says so in the item's place until the
     /// page is left, so that no other row moves.
-    private var filed: (outcome: InboxManualRouteOutcome, index: Int)?
+    private var filed: (outcome: InboxManualRouteOutcome, previousItemIDs: [UUID])?
 
     private var store: TimeTrackerStore {
         context.store
@@ -46,7 +46,8 @@ final class InboxViewController: ListViewController {
         var sections = [ListSection(id: "capture", rows: [captureRow])]
         var rows = open.map(row)
         if let filed, let task = store.task(for: filed.outcome.taskID) {
-            rows.insert(filedRow(task, isNew: filed.outcome.isNewTask), at: min(filed.index, rows.count))
+            let previous = open.lastIndex { filed.previousItemIDs.contains($0.id) }
+            rows.insert(filedRow(task, isNew: filed.outcome.isNewTask), at: previous.map { $0 + 1 } ?? 0)
         }
         if rows.isEmpty == false {
             sections.append(ListSection(id: "open", rows: rows, onReorder: { [weak self] in self?.reorder($0) }))
@@ -95,9 +96,9 @@ final class InboxViewController: ListViewController {
     /// Files an item and says in its place where it went.
     @discardableResult
     private func file(_ itemID: UUID, by command: () throws -> InboxManualRouteOutcome) -> Bool {
-        let index = store.openInboxItems.firstIndex { $0.id == itemID } ?? 0
+        let previous = store.openInboxItems.prefix { $0.id != itemID }.map(\.id)
         guard let outcome = context.feedbackRouter.perform(command) else { return false }
-        filed = (outcome, index)
+        filed = (outcome, previous)
         reload()
         return true
     }

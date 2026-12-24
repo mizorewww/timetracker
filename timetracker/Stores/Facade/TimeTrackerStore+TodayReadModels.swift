@@ -35,13 +35,13 @@ struct TodayReadModelCache {
         let analyticsRevision: UInt
         let taskReadModelRevision: UInt64
         let dayStart: Date
-        let minuteBucket: Int
+        let second: Int
     }
 
     fileprivate struct WeeklyKey: Equatable {
         let analyticsRevision: UInt
         let weekStart: Date
-        let minuteBucket: Int
+        let second: Int
     }
 
     fileprivate var content: (key: ContentKey, value: TodayHomeContent)?
@@ -55,9 +55,7 @@ extension TimeTrackerStore {
     /// Tab switches and every clock tick re-evaluate the page body; a call
     /// only compares the cache keys (a few revision reads + UUID arrays),
     /// which also registers the Observation dependencies that refresh the
-    /// page after a ledger, task, or preference change. A same-minute hit
-    /// reproduces what a recompute would show: the page clock is
-    /// minute-granular, and every visible write bumps a revision.
+    /// page after a ledger, task, or preference change.
     func todaySnapshot(
         now: Date,
         quickStartLimit: Int = 4,
@@ -92,7 +90,7 @@ extension TimeTrackerStore {
             analyticsRevision: analyticsRevision,
             taskReadModelRevision: taskReadModelRevision,
             dayStart: dayInterval.start,
-            minuteBucket: Int(now.timeIntervalSinceReferenceDate / 60)
+            second: Int(now.timeIntervalSinceReferenceDate)
         )
         if let cached = todayReadModelCache.live, cached.key == key {
             return cached.value
@@ -142,11 +140,10 @@ extension TimeTrackerStore {
         guard interval.duration > 0 else {
             return WeeklyGrossTimeSnapshot(interval: interval, daily: [])
         }
-        // Same minute-granular contract as `todayLive`.
         let key = TodayReadModelCache.WeeklyKey(
             analyticsRevision: analyticsRevision,
             weekStart: interval.start,
-            minuteBucket: Int(now.timeIntervalSinceReferenceDate / 60)
+            second: Int(now.timeIntervalSinceReferenceDate)
         )
         if let cached = todayReadModelCache.weekly, cached.key == key {
             return cached.value

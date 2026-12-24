@@ -27,10 +27,7 @@ struct StoreScopedTimerCommandCoordinator {
             {
                 ledger.note(run)
             }
-            // One whose record was deleted elsewhere is shown nowhere.
-            let running = try ledger.activeSegments().first {
-                try $0.taskID == taskID && ledger.time.recordedTaskID(of: $0) != nil
-            }
+            let running = try ledger.time.activeSegments().first { $0.taskID == taskID }
             try ledger.stopOthers(than: running, for: taskID)
             if let running {
                 return running.id
@@ -50,7 +47,7 @@ struct StoreScopedTimerCommandCoordinator {
     /// running. Stops nothing when that does not identify exactly one.
     func stop(segmentID: UUID? = nil, taskID: UUID? = nil) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
-            let matches = try ledger.activeSegments().filter {
+            let matches = try ledger.time.activeSegments().filter {
                 (segmentID == nil || $0.id == segmentID) && (taskID == nil || $0.taskID == taskID)
             }
             guard matches.count == 1 else { return nil }
@@ -61,7 +58,7 @@ struct StoreScopedTimerCommandCoordinator {
 
     func stopAll() throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
-            for segment in try ledger.activeSegments() {
+            for segment in try ledger.time.activeSegments() {
                 try ledger.stop(segment)
             }
             return nil

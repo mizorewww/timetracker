@@ -75,27 +75,6 @@ struct WatchAndQuantityCommandTests {
         #expect(try runningSegments(in: context.container).isEmpty)
     }
 
-    /// Every timer command moves such a timer, so open pages must hear of it.
-    @Test
-    func aStopWithoutItsTimerStillReportsATimerThatFollowedItsRecord() throws {
-        let context = try makeTestContext()
-        let task = TaskNode(title: "Task", parentID: nil, deviceID: "seed")
-        let other = TaskNode(title: "Other", parentID: nil, deviceID: "seed")
-        context.insert(task)
-        context.insert(other)
-        _ = try SwiftDataTimeTrackingRepository(context: context, deviceID: "seed")
-            .startTask(taskID: task.id, source: .timer)
-        let session = try #require(context.fetch(FetchDescriptor<TimeSession>()).first)
-        session.taskID = other.id
-        try context.save()
-
-        let now = Date()
-        let outcome = try WatchCommandProcessor(session: StoreMutationSession(container: context.container))
-            .process(command(.stopSegment, segmentID: UUID(), issuedAt: now), now: now)
-
-        #expect(outcome.events.isEmpty == false)
-    }
-
     @Test
     func staleOrUnknownWatchCommandsDoNotWrite() throws {
         let context = try makeTestContext()

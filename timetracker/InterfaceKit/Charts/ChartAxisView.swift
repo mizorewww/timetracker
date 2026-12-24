@@ -10,6 +10,7 @@ final class ChartAxisView: UIView {
         isOpaque = false
         contentMode = .redraw
         isUserInteractionEnabled = false
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.setNeedsDisplay() }
     }
 
     @available(*, unavailable)

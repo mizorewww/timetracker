@@ -241,14 +241,6 @@ extension SeedData {
                 )
             }
             context.insert(item)
-            context.insert(
-                ChecklistItemVisual(
-                    checklistItemID: item.id,
-                    iconName: isCompleted ? "checkmark.circle" : "circle.dashed",
-                    colorHex: isCompleted ? "16A34A" : "1677FF",
-                    deviceID: "demo"
-                )
-            )
         }
     }
 }

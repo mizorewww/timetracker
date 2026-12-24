@@ -501,9 +501,10 @@ private final class ChecklistSymbolButton: PressableButton {
 
     func configure(_ item: ChecklistEditorDraft, action: @escaping () -> Void) {
         let visual = TaskVisualPresentation(iconName: item.iconName, colorHex: item.colorHex)
-        // The default symbol is a checkmark, which would make an open item look done.
+        // The default symbol is a checkmark, which would look like the circle before the title.
+        let hasSymbol = visual.symbolName != ChecklistVisualSanitizer.defaultIcon
         let isDefault = ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex)
-        configuration?.image = UIImage(systemName: isDefault ? "circle.dashed" : visual.symbolName)
+        configuration?.image = UIImage(systemName: hasSymbol ? visual.symbolName : "square.dashed")
         configuration?.baseForegroundColor = isDefault ? .tertiaryLabel : UIColor(hex: visual.colorHex) ?? .tintColor
         alpha = item.isCompleted ? 0.4 : 1
         accessibilityIdentifier = "symbol.picker.open.checklist.\(item.id.uuidString)"

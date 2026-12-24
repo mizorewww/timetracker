@@ -560,11 +560,9 @@ private final class RowCell: UICollectionViewListCell {
     private var separatorLeading: NSLayoutConstraint?
 
     /// A ring that keeps clear of the round corners of a card.
-    override var focusEffect: UIFocusEffect? {
-        get {
-            UIFocusHaloEffect(roundedRect: bounds.insetBy(dx: 4, dy: 4), cornerRadius: 12, curve: .circular)
-        }
-        set {}
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        focusEffect = UIFocusHaloEffect(roundedRect: bounds.insetBy(dx: 4, dy: 4), cornerRadius: 12, curve: .circular)
     }
 
     /// Every separator starts at the same place, whatever its row holds. Left to

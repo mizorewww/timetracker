@@ -256,8 +256,8 @@ extension ListRow {
         onChange: @escaping (Value) -> Void
     ) -> ListRow {
         ListRow(id: id, configuration: { _ in
-            ViewConfiguration<UISegmentedControl>(minimumHeight: Theme.minimumTarget, make: {
-                UISegmentedControl(items: options.map(\.title))
+            ViewConfiguration<SegmentedControl>(minimumHeight: Theme.minimumTarget, make: {
+                SegmentedControl(items: options.map(\.title))
             }, update: { control in
                 control.accessibilityLabel = title
                 control.selectedSegmentIndex = options.firstIndex { $0.value == selection } ?? 0
@@ -498,6 +498,15 @@ final class FormTextField: UITextField, UITextFieldDelegate {
 
     func textFieldDidEndEditing(_: UITextField) {
         onEndEditing?()
+    }
+}
+
+final class SegmentedControl: UISegmentedControl {
+    /// UIKit takes the ring of the keyboard focus away when such a control
+    /// appears. The row that has the focus draws it again with its next layout.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        (UIFocusSystem.focusSystem(for: self)?.focusedItem as? UIView)?.setNeedsLayout()
     }
 }
 

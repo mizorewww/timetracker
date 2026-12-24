@@ -8,7 +8,7 @@ final class AnalyticsPeriodControl: UIView {
 
     private let stack = UIStackView()
     private let navigator = UIStackView()
-    private let segments = UISegmentedControl()
+    private let segments = SegmentedControl()
     private let rangeMenu = PopUpButton(configuration: .bordered())
     private let previousButton = AnalyticsPeriodControl.button("chevron.backward", label: "analytics.period.previous")
     private let nextButton = AnalyticsPeriodControl.button("chevron.forward", label: "analytics.period.next")

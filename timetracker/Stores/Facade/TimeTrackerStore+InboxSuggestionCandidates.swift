@@ -4,7 +4,7 @@ extension TimeTrackerStore {
     /// The categories and tasks to suggest for an inbox item.
     func llmInboxSuggestionCandidates() -> LLMInboxSuggestionCandidates {
         LLMInboxSuggestionCandidates(
-            tasks: tasks.filter { isTaskVisible($0) && latestDailyTaskIDByEarlierID[$0.id] == nil }
+            tasks: suggestedTasks
                 .map { task in
                     LLMTaskCandidate(
                         id: task.id,

@@ -123,11 +123,7 @@ extension TimeTrackerStore {
             if includingTasks {
                 scopes.insert(.tasks)
             }
-            let plan = StoreRefreshPlan(scopes: scopes)
-            try StoreRefreshCoordinator.refreshReadModels(self, plan: plan)
-            if plan.validateSelection {
-                validateSelectedTask()
-            }
+            try StoreRefreshCoordinator.refreshReadModels(self, plan: StoreRefreshPlan(scopes: scopes))
         } catch {
             logReadModelRefreshFailure(error)
         }

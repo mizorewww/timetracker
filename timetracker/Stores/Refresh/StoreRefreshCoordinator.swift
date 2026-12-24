@@ -25,6 +25,7 @@ enum StoreRefreshCoordinator {
                 schedulesPomodoroReconciliation: false
             )
             refreshDerivedDomains(on: store, plan: plan)
+            if plan.validateSelection { store.validateSelectedTask() }
         }
     }
 
@@ -86,8 +87,6 @@ enum StoreRefreshCoordinator {
             PerformanceSignpost.interval("Rollup refresh") {
                 store.refreshRollupDomain()
             }
-        }
-        if plan.refreshFigures {
             PerformanceSignpost.interval("Analytics cache refresh") {
                 store.refreshAnalyticsDomain()
             }

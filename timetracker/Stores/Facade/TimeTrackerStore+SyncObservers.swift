@@ -37,11 +37,7 @@ extension TimeTrackerStore {
         guard events.isEmpty == false else { return }
 
         do {
-            let plan = StoreRefreshPlanner.plan(after: events)
-            try StoreRefreshCoordinator.refreshReadModels(self, plan: plan)
-            if plan.validateSelection {
-                validateSelectedTask()
-            }
+            try StoreRefreshCoordinator.refreshReadModels(self, plan: StoreRefreshPlanner.plan(after: events))
         } catch {
             logReadModelRefreshFailure(error)
         }

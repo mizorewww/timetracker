@@ -19097,7 +19097,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld tasks selected, up to %lld."
+            "value": "Tasks selected: %lld, up to %lld."
           }
         },
         "zh-Hans": {

@@ -85,6 +85,7 @@ final class InboxViewController: ListViewController {
             title: String(
                 format: AppStrings.localized(isNew ? "inbox.filed.taskFormat" : "inbox.filed.checklistFormat"), task.title
             ),
+            subtitle: store.parentPath(for: task) ?? store.effectiveCategory(for: task)?.title,
             symbol: "checkmark.circle",
             showsDisclosure: true,
             identifier: "inbox.filed"

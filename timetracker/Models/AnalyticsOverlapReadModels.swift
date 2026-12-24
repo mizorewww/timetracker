@@ -18,7 +18,6 @@ nonisolated struct OverlapAnalyticsPoint: Identifiable, Equatable, Sendable {
     let concurrentSegmentCount: Int
     let participantCount: Int
     let visibleParticipants: [OverlapAnalyticsParticipant]
-    let wallDurationSeconds: Int
     let excessDurationSeconds: Int
 
     var id: Date {

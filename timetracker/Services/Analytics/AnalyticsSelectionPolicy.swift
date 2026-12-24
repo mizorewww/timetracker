@@ -35,15 +35,13 @@ nonisolated enum AnalyticsSelectionPolicy {
     }
 
     static func latestSessionTitleByTaskID(
-        sessions: [AnalyticsSessionRecord],
-        restrictingTo taskIDs: Set<UUID>? = nil
+        sessions: [AnalyticsSessionRecord]
     ) -> [UUID: String] {
         let latestSessionByTaskID = sessions.reduce(
             into: [UUID: AnalyticsSessionRecord]()
         ) { result, session in
             guard session.deletedAt == nil,
-                  session.titleSnapshot?.isEmpty == false,
-                  taskIDs?.contains(session.taskID) != false
+                  session.titleSnapshot?.isEmpty == false
             else {
                 return
             }

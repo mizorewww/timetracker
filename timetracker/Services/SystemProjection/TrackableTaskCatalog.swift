@@ -8,7 +8,7 @@ nonisolated struct TrackableTaskCatalog {
     /// Deduplicated task rows, including tombstones, for ownership checks.
     let canonicalTaskRows: [TaskNode]
     let tree: TaskTreeIndexes
-    /// Visible, directly trackable tasks in hierarchy order.
+    /// Visible, directly trackable tasks in the order of the task list.
     let trackableTasks: [TaskNode]
     /// The earlier days of daily tasks, which are trackable but not offered.
     let latestDailyTaskIDByEarlierID: [UUID: UUID]
@@ -17,9 +17,7 @@ nonisolated struct TrackableTaskCatalog {
         canonicalTaskRows = try context
             .fetch(FetchDescriptor<TaskNode>())
             .deduplicatedByID()
-        let tasks = canonicalTaskRows
-            .filter { $0.deletedAt == nil }
-            .sorted(byKey: \.hierarchyOrderKey, by: <)
+        let tasks = canonicalTaskRows.filter { $0.deletedAt == nil }
         let recurrence = try TaskRecurrenceFacts(
             taskIDs: Set(tasks.map(\.id)),
             rules: context
@@ -38,7 +36,7 @@ nonisolated struct TrackableTaskCatalog {
             .subtracting(recurrence.incompleteTemplateTaskIDs)
             .subtracting(recurrence.incompleteGeneratedTaskIDs)
         tree = TaskTreeService.indexes(tasks: tasks)
-        trackableTasks = tasks.filter { trackableTaskIDs.contains($0.id) }
+        trackableTasks = tree.tasksInListOrder.filter { trackableTaskIDs.contains($0.id) }
         latestDailyTaskIDByEarlierID = TaskTrackingAvailabilityService
             .latestDailyTaskIDByEarlierID(recurrence.occurrences)
     }

@@ -16,6 +16,17 @@ nonisolated struct TaskTreeIndexes {
     let taskPathByID: [UUID: String]
     let taskParentPathByID: [UUID: String]
     let taskBreadcrumbByID: [UUID: TaskBreadcrumbPresentation]
+
+    /// Every task, each followed by its subtasks.
+    var tasksInListOrder: [TaskNode] {
+        var pending = Array((childrenByParentID[nil] ?? []).reversed())
+        var tasks: [TaskNode] = []
+        while let task = pending.popLast() {
+            tasks.append(task)
+            pending += (childrenByParentID[task.id] ?? []).reversed()
+        }
+        return tasks
+    }
 }
 
 struct TaskTreeRowModel: Identifiable, Equatable {

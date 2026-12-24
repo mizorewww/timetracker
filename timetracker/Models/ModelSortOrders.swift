@@ -51,9 +51,4 @@ extension TaskNode {
     var siblingOrderKey: (Double, Date, UUID) {
         (sortOrder, createdAt, id)
     }
-
-    /// Shallower tasks first, then sibling order; sorted with `<`.
-    var hierarchyOrderKey: (Int, Double, Date, UUID) {
-        (depth, sortOrder, createdAt, id)
-    }
 }

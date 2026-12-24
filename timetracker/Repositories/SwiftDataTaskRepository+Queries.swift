@@ -5,7 +5,7 @@ nonisolated extension SwiftDataTaskRepository {
     func allNodes() throws -> [TaskNode] {
         try context.fetch(FetchDescriptor<TaskNode>())
             .visibleDeduplicatedByID()
-            .sorted(byKey: \.hierarchyOrderKey, by: <)
+            .sorted(byKey: \.siblingOrderKey, by: <)
     }
 
     func task(id: UUID) throws -> TaskNode? {

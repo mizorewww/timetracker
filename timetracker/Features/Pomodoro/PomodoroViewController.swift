@@ -17,11 +17,6 @@ final class PomodoroViewController: ListViewController {
         title = AppStrings.focus
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "pomodoro.view"
-    }
-
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         store.reconcileActivePomodoro()
@@ -74,7 +69,7 @@ final class PomodoroViewController: ListViewController {
                 icon: .init(symbol: isBreak ? "cup.and.saucer.fill" : "flame.fill", tint: tint),
                 title: phaseTitle,
                 lines: [.body(store.pomodoroRounds(of: run))]
-            ), identifier: "pomodoro.phase"),
+            )),
             dialRow(dial),
         ]
         if isBreak {
@@ -83,8 +78,7 @@ final class PomodoroViewController: ListViewController {
                 rows.append(.message(
                     id: "resume.unavailable",
                     text: AppStrings.localized("pomodoro.resume.unavailable"),
-                    color: .secondaryLabel,
-                    identifier: "pomodoro.resumeUnavailable"
+                    color: .secondaryLabel
                 ))
             }
             rows.append(.prominentButton(
@@ -92,8 +86,7 @@ final class PomodoroViewController: ListViewController {
                 title: AppStrings.localized(isBreakOver ? "pomodoro.startNextFocus" : "pomodoro.skipBreak"),
                 symbol: isBreakOver ? "play.fill" : "forward.fill",
                 isEnabled: canResume,
-                hint: AppStrings.localized(isBreakOver ? "pomodoro.startNextFocus.hint" : "pomodoro.skipBreak.hint"),
-                identifier: "pomodoro.startNextFocus"
+                hint: AppStrings.localized(isBreakOver ? "pomodoro.startNextFocus.hint" : "pomodoro.skipBreak.hint")
             ) { [context] in
                 context.feedbackRouter.perform { try store.resumeActivePomodoroAfterBreak(phase: phase) }
             })
@@ -103,8 +96,7 @@ final class PomodoroViewController: ListViewController {
             title: AppStrings.localized("pomodoro.stop"),
             symbol: "stop.fill",
             style: .tinted(),
-            tint: .systemRed,
-            identifier: "pomodoro.stop"
+            tint: .systemRed
         ) { [weak self] in self?.confirmStop(phase, isBreak: isBreak) })
         return ListSection(id: "active", rows: rows)
     }
@@ -142,21 +134,18 @@ final class PomodoroViewController: ListViewController {
                 id: "plan",
                 title: AppStrings.localized("pomodoro.choosePlan"),
                 options: store.focusPlans.map { ($0.id, $0.displayName) },
-                selection: plan.id,
-                identifier: "pomodoro.planPicker"
+                selection: plan.id
             ) { store.chosenFocusPlanID = $0 },
             .text(
                 id: "task",
                 title: AppStrings.localized("pomodoro.chooseTask"),
                 value: task.title,
-                showsDisclosure: true,
-                identifier: "pomodoro.taskPicker.open"
+                showsDisclosure: true
             ) { [weak self] in self?.chooseTask(current: task.id) },
             .prominentButton(
                 id: "start",
                 title: AppStrings.localized("pomodoro.startFocus"),
-                symbol: "play.fill",
-                identifier: "pomodoro.startFocus"
+                symbol: "play.fill"
             ) { [context] in
                 context.feedbackRouter.perform { try store.startPomodoro(taskID: task.id) }
             },
@@ -169,10 +158,9 @@ final class PomodoroViewController: ListViewController {
                 id: "empty",
                 title: AppStrings.localized("pomodoro.noTasks.title"),
                 subtitle: AppStrings.localized("pomodoro.noTasks.description"),
-                symbol: "timer",
-                identifier: "pomodoro.emptyState"
+                symbol: "timer"
             ),
-            .button(id: "newTask", title: AppStrings.newTask, symbol: "plus", identifier: "pomodoro.emptyState.newTask") {
+            .button(id: "newTask", title: AppStrings.newTask, symbol: "plus") {
                 [context] in
                 context.presentationRouter.presentNewTask(using: context.store, preservingDestination: .pomodoro)
             },
@@ -207,7 +195,7 @@ final class PomodoroViewController: ListViewController {
             ViewConfiguration<PomodoroDialView>(
                 insets: .init(top: 20, leading: 16, bottom: 20, trailing: 16), make: { PomodoroDialView() }
             ) { $0.configure(content) }
-        }, identifier: "pomodoro.countdown")
+        })
     }
 
     // MARK: - Recent runs
@@ -235,9 +223,7 @@ final class PomodoroViewController: ListViewController {
         }
         return ListSection(
             id: "recent",
-            headerConfiguration: SectionHeaderView.configuration(
-                title: AppStrings.localized("pomodoro.recent"), identifier: "pomodoro.recent"
-            ),
+            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.localized("pomodoro.recent")),
             rows: rows.isEmpty
                 ? [.text(
                     id: "recent.empty",

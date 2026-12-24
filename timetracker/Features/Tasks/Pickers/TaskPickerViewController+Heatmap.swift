@@ -34,7 +34,6 @@ extension TaskPickerViewController {
             }])
         )
         picker.navigationItem.rightBarButtonItem?.accessibilityLabel = AppStrings.localized("common.more")
-        picker.navigationItem.rightBarButtonItem?.accessibilityIdentifier = "settings.todayHeatmap.taskPicker.more"
         return picker
     }
 

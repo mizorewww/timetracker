@@ -11,7 +11,6 @@ extension ListRow {
         symbol: String? = nil,
         titleColor: UIColor = .label,
         showsDisclosure: Bool = false,
-        identifier: String? = nil,
         onSelect: (() -> Void)? = nil
     ) -> ListRow {
         var row = ListRow(
@@ -26,7 +25,6 @@ extension ListRow {
                 content.secondaryTextProperties.color = .secondaryLabel
                 return content.updated(for: state)
             },
-            identifier: identifier,
             onSelect: onSelect
         )
         if showsDisclosure { row.accessories = [.disclosureIndicator()] }
@@ -38,8 +36,7 @@ extension ListRow {
         id: String,
         text: String,
         symbol: String? = "exclamationmark.triangle.fill",
-        color: UIColor = .systemRed,
-        identifier: String? = nil
+        color: UIColor = .systemRed
     ) -> ListRow {
         ListRow(
             id: id,
@@ -53,8 +50,7 @@ extension ListRow {
                 content.imageProperties.tintColor = color
                 content.imageProperties.preferredSymbolConfiguration = .init(textStyle: .footnote)
                 return content.updated(for: state)
-            },
-            identifier: identifier
+            }
         ).copyable(text)
     }
 
@@ -65,7 +61,6 @@ extension ListRow {
         symbol: String? = nil,
         isDestructive: Bool = false,
         isEnabled: Bool = true,
-        identifier: String? = nil,
         action: @escaping () -> Void
     ) -> ListRow {
         let color: UIColor = isEnabled ? (isDestructive ? .systemRed : .tintColor) : .tertiaryLabel
@@ -79,7 +74,6 @@ extension ListRow {
                 content.textProperties.color = color
                 return content.updated(for: state)
             },
-            identifier: identifier,
             onSelect: isEnabled ? action : nil
         )
     }
@@ -90,14 +84,12 @@ extension ListRow {
         subtitle: String? = nil,
         isOn: Bool,
         isEnabled: Bool = true,
-        identifier: String? = nil,
         onChange: @escaping (Bool) -> Void
     ) -> ListRow {
         control(id: id, title: title, subtitle: subtitle, make: { UISwitch() }) { (control: UISwitch) in
             if control.isOn != isOn { control.setOn(isOn, animated: control.window != nil) }
             control.isEnabled = isEnabled
             control.accessibilityLabel = title
-            control.accessibilityIdentifier = identifier
             control.onlyAction(for: .valueChanged) { [weak control] in
                 if let control { onChange(control.isOn) }
             }
@@ -111,7 +103,6 @@ extension ListRow {
         options: [(value: Value, title: String)],
         selection: Value,
         isEnabled: Bool = true,
-        identifier: String? = nil,
         onChange: @escaping (Value) -> Void
     ) -> ListRow {
         control(id: id, title: title, make: {
@@ -125,7 +116,6 @@ extension ListRow {
             button.isEnabled = isEnabled
             button.accessibilityLabel = title
             button.accessibilityValue = options.first { $0.value == selection }?.title
-            button.accessibilityIdentifier = identifier
             button.menu = UIMenu(options: .singleSelection, children: options.map { option in
                 UIAction(
                     title: option.title,
@@ -141,7 +131,6 @@ extension ListRow {
         date: Date,
         mode: UIDatePicker.Mode = .dateAndTime,
         range: (minimum: Date?, maximum: Date?) = (nil, nil),
-        identifier: String? = nil,
         onChange: @escaping (Date) -> Void
     ) -> ListRow {
         control(id: id, title: title, make: {
@@ -154,7 +143,6 @@ extension ListRow {
             picker.maximumDate = range.maximum
             if picker.date != date { picker.date = date }
             picker.accessibilityLabel = title
-            picker.accessibilityIdentifier = identifier
             picker.onlyAction(for: .valueChanged) { [weak picker] in
                 if let picker { onChange(picker.date) }
             }
@@ -168,7 +156,6 @@ extension ListRow {
         value: Int,
         range: ClosedRange<Int>,
         step: Int = 1,
-        identifier: String? = nil,
         onChange: @escaping (Int) -> Void
     ) -> ListRow {
         control(id: id, title: title, subtitle: subtitle, make: { UIStepper() }, update: { (stepper: UIStepper) in
@@ -178,7 +165,6 @@ extension ListRow {
             stepper.value = Double(value)
             stepper.accessibilityLabel = title
             stepper.accessibilityValue = "\(value)"
-            stepper.accessibilityIdentifier = identifier
             stepper.onlyAction(for: .valueChanged) { [weak stepper] in
                 if let stepper { onChange(Int(stepper.value)) }
             }
@@ -232,7 +218,6 @@ extension ListRow {
         value: Int,
         placeholder: String = "0",
         maximumDigits: Int = 9,
-        identifier: String? = nil,
         onChange: @escaping (Int) -> Void,
         onEndEditing: (() -> Void)? = nil
     ) -> ListRow {
@@ -241,7 +226,6 @@ extension ListRow {
             title: title,
             text: value == 0 ? "" : "\(value)",
             placeholder: placeholder,
-            identifier: identifier,
             configure: { field in
                 field.keyboardType = .numberPad
                 field.maximumDigits = maximumDigits
@@ -272,7 +256,6 @@ extension ListRow {
         title: String,
         options: [(value: Value, title: String)],
         selection: Value,
-        identifier: String? = nil,
         onChange: @escaping (Value) -> Void
     ) -> ListRow {
         ListRow(id: id, configuration: { _ in
@@ -280,7 +263,6 @@ extension ListRow {
                 UISegmentedControl(items: options.map(\.title))
             }, update: { control in
                 control.accessibilityLabel = title
-                control.accessibilityIdentifier = identifier
                 control.selectedSegmentIndex = options.firstIndex { $0.value == selection } ?? 0
                 control.onlyAction(for: .valueChanged) { [weak control] in
                     guard let control else { return }
@@ -296,7 +278,6 @@ extension ListRow {
         text: String,
         minimumHeight: CGFloat = 120,
         isEnabled: Bool = true,
-        identifier: String? = nil,
         accessibilityLabel: String? = nil,
         onChange: @escaping (String) -> Void,
         onEndEditing: (() -> Void)? = nil
@@ -304,7 +285,6 @@ extension ListRow {
         ListRow(id: id, configuration: { _ in
             ViewConfiguration<FormTextView>(minimumHeight: minimumHeight) { view in
                 if view.isEditable != isEnabled { view.isEditable = isEnabled }
-                view.accessibilityIdentifier = identifier
                 view.accessibilityLabel = accessibilityLabel
                 view.onChange = onChange
                 view.onEndEditing = onEndEditing

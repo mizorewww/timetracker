@@ -67,8 +67,7 @@ struct TaskActions {
             symbol: "archivebox",
             isEnabled: isArchiveBlocked == false,
             allowsFullSwipe: false,
-            tint: .tintColor,
-            identifier: "task.action.archive.\(taskID.uuidString)"
+            tint: .tintColor
         ) { router.archiveTask(taskID, using: store) } : nil
 
         menu = [timer, subtask, addTime, archive].compactMap(\.self)

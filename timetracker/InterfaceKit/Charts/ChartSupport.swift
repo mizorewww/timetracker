@@ -35,12 +35,11 @@ extension CGContext {
 
 extension UIView {
     /// One spoken element for a mark this view draws.
-    func chartElement(label: String, value: String, frame: CGRect, identifier: String? = nil) -> UIAccessibilityElement {
+    func chartElement(label: String, value: String, frame: CGRect) -> UIAccessibilityElement {
         let element = UIAccessibilityElement(accessibilityContainer: self)
         element.accessibilityLabel = label
         element.accessibilityValue = value
         element.accessibilityFrameInContainerSpace = frame
-        element.accessibilityIdentifier = identifier
         element.accessibilityTraits = .staticText
         return element
     }

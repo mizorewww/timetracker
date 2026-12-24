@@ -12,20 +12,17 @@ struct RowAction {
     /// Destructive actions never run on a full swipe.
     var allowsFullSwipe = true
     var tint: UIColor?
-    var identifier: String?
     let handler: () -> Void
 
     var menuElement: UIAction {
         var attributes: UIMenuElement.Attributes = []
         if isDestructive { attributes.insert(.destructive) }
         if isEnabled == false { attributes.insert(.disabled) }
-        let action = UIAction(
+        return UIAction(
             title: title,
             image: symbol.flatMap { UIImage(systemName: $0) },
             attributes: attributes
         ) { _ in handler() }
-        action.accessibilityIdentifier = identifier
-        return action
     }
 
     /// Destructive actions go in their own final section.
@@ -49,6 +46,7 @@ struct ListRow {
     var accessories: [UICellAccessory] = []
     /// Drawn before the content.
     var icon: (symbol: String, tint: UIColor)?
+    /// For UI tests.
     var identifier: String?
     var accessibilityHint: String?
     /// For a row that shows or hides the rows below it; draws a chevron.
@@ -68,8 +66,8 @@ struct ListRow {
     var leadingSwipe: [RowAction] = []
     var trailingSwipe: [RowAction] = []
     var menu: [RowAction] = []
-    /// Offers `menu` from an ellipsis as well and names that button.
-    var menuButtonIdentifier: String?
+    /// Offers `menu` from an ellipsis as well.
+    var showsMenuButton = false
     /// A pointer cannot swipe, so a row without a menu offers its swipe actions.
     var contextMenu: [RowAction] { menu.isEmpty ? leadingSwipe + trailingSwipe : menu }
 

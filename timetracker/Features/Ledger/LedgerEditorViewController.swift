@@ -28,8 +28,7 @@ class LedgerEditorViewController: EditorViewController {
             id: "task",
             title: AppStrings.localized("segment.task"),
             value: task.map(context.store.path(for:)) ?? AppStrings.localized("segment.choose"),
-            showsDisclosure: true,
-            identifier: "ledgerEditor.task"
+            showsDisclosure: true
         ) { [weak self] in
             let picker = TaskPickerViewController(
                 context: context,
@@ -84,12 +83,11 @@ class LedgerEditorViewController: EditorViewController {
         return [.message(id: "timeProblem", text: AppStrings.localized(key))]
     }
 
-    func noteSection(_ note: String, identifier: String, onChange: @escaping (String) -> Void) -> ListSection {
+    func noteSection(_ note: String, onChange: @escaping (String) -> Void) -> ListSection {
         let rows = [ListRow.textView(
             id: "note",
             text: note,
             minimumHeight: 88,
-            identifier: identifier,
             accessibilityLabel: AppStrings.localized("segment.notes")
         ) { [weak self] text in
             onChange(text)

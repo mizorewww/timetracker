@@ -77,7 +77,6 @@ final class ActivityHeatmapCardView: UIStackView {
         header.accessibilityLabel = "\(snapshot.title), \(metric)"
         header.accessibilityValue = total
 
-        grid.accessibilityIdentifier = "home.heatmap.grid.\(id)"
         grid.configure(snapshot, accessibilitySummary: String.localizedStringWithFormat(
             AppStrings.localized("home.heatmap.accessibilitySummaryFormat"),
             metric,
@@ -87,7 +86,6 @@ final class ActivityHeatmapCardView: UIStackView {
                 snapshot.maximumDailyValue, metric: snapshot.metric, locale: .current
             )
         ))
-        rangeLabel.accessibilityIdentifier = "home.heatmap.range.\(id)"
         rangeLabel.text = String.localizedStringWithFormat(
             AppStrings.localized("home.heatmap.rangeFormat"),
             snapshot.interval.start.formatted(.dateTime.month(.abbreviated).year()),

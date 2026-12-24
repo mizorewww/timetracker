@@ -11,7 +11,6 @@ struct InformationPage {
     }
 
     let title: String
-    let buttonIdentifier: String
     /// What the title stands for.
     var summary: String?
     var items: [Item] = []
@@ -121,7 +120,6 @@ extension InformationPage {
         }
         return InformationPage(
             title: AppStrings.localized("forecast.info.title"),
-            buttonIdentifier: "forecast.info.open",
             items: [
                 item("requirements", symbol: "checklist", tint: .systemBlue),
                 item("formula", symbol: "function", tint: .systemPurple),
@@ -160,7 +158,6 @@ extension InformationPage {
         ]
         return InformationPage(
             title: AppStrings.localized("home.heatmap.title"),
-            buttonIdentifier: "home.heatmaps.info",
             summary: AppStrings.localized("home.heatmap.section.footer"),
             items: general + snapshots.map { snapshot in
                 let key = switch snapshot.metric {

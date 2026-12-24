@@ -32,22 +32,17 @@ final class AnalyticsPeriodControl: UIView {
         rangeMenu.changesSelectionAsPrimaryAction = true
         for control in [segments, rangeMenu] {
             control.accessibilityLabel = AppStrings.localized("analytics.range")
-            control.accessibilityIdentifier = "analytics.range"
         }
 
-        previousButton.accessibilityIdentifier = "analytics.period.previous"
         previousButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.move(by: -1) }
-        nextButton.accessibilityIdentifier = "analytics.period.next"
         nextButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.move(by: 1) }
         todayButton.configuration?.title = AppStrings.localized("analytics.period.today")
         todayButton.accessibilityLabel = AppStrings.localized("analytics.period.returnToToday")
-        todayButton.accessibilityIdentifier = "analytics.period.today"
         todayButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.session?.returnToCurrentPeriod() }
 
         dateButton.configuration?.cornerStyle = .capsule
         dateButton.configuration?.baseForegroundColor = .label
         dateButton.accessibilityLabel = AppStrings.localized("analytics.period.select")
-        dateButton.accessibilityIdentifier = "analytics.period.date"
         dateButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.openCalendar() }
         indicator.hidesWhenStopped = false
         indicator.accessibilityLabel = AppStrings.localized("analytics.loading")
@@ -55,7 +50,6 @@ final class AnalyticsPeriodControl: UIView {
         stack.pin(to: self)
         accessibilityContainerType = .semanticGroup
         accessibilityLabel = AppStrings.localized("analytics.controls.title")
-        accessibilityIdentifier = "analytics.periodFilter"
         arrange()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.arrange() }
     }
@@ -85,7 +79,6 @@ final class AnalyticsPeriodControl: UIView {
         // The indicator keeps its place, so the row does not shift.
         Motion.animate(indicator) { self.indicator.alpha = isRefreshing ? 1 : 0 }
         indicator.isAccessibilityElement = isRefreshing
-        indicator.accessibilityIdentifier = isRefreshing ? "analytics.refreshing" : "analytics.refreshing.idle"
         if isRefreshing { indicator.startAnimating() } else { indicator.stopAnimating() }
     }
 
@@ -157,7 +150,6 @@ private final class CalendarPopover: UIViewController, UIPopoverPresentationCont
         picker.preferredDatePickerStyle = .inline
         picker.maximumDate = latest
         picker.date = date
-        picker.accessibilityIdentifier = "analytics.period.calendar"
         picker.onlyAction(for: .valueChanged) { [weak self] in
             guard let self else { return }
             onSelect(picker.date)

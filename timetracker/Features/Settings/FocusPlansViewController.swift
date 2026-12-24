@@ -43,8 +43,7 @@ final class FocusPlansViewController: SettingsPageViewController {
                 id: "\(id).symbol",
                 title: AppStrings.localized("editor.task.symbolColor"),
                 value: TaskColorPalette.accessibilityName(for: plan.colorHex),
-                showsDisclosure: true,
-                identifier: "symbol.picker.open.pomodoro.\(id)"
+                showsDisclosure: true
             ) { [weak self] in
                 self?.chooseSymbol(for: plan)
             }

@@ -57,7 +57,6 @@ final class PomodoroDialView: UIStackView {
         ring.snp.makeConstraints { $0.size.equalTo(220) }
         isAccessibilityElement = true
         accessibilityTraits = .updatesFrequently
-        accessibilityIdentifier = "pomodoro.timerFace"
     }
 
     @available(*, unavailable)

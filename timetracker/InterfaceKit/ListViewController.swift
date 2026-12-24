@@ -274,9 +274,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
             cell.chevron.setExpanded(isExpanded, animated: cell.shownRowID == rowID)
             accessories.append(.customView(configuration: .init(customView: cell.chevron, placement: .trailing())))
         }
-        if let identifier = row.menuButtonIdentifier {
+        if row.showsMenuButton {
             cell.menuButton.menu = RowAction.menu(row.menu)
-            cell.menuButton.accessibilityIdentifier = identifier
             accessories.append(.customView(configuration: .init(
                 customView: cell.menuButton, placement: .trailing(), reservedLayoutWidth: .custom(28)
             )))

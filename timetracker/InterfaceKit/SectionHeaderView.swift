@@ -66,7 +66,6 @@ final class SectionHeaderView: UIView {
             header.button.accessibilityLabel = String.localizedStringWithFormat(
                 AppStrings.localized("home.info.format"), info.title
             )
-            header.button.accessibilityIdentifier = info.buttonIdentifier
             header.button.onlyAction(for: .primaryActionTriggered) { [weak header] in
                 guard let header else { return }
                 presenter?.present(InformationViewController(info, from: header.button), animated: true)
@@ -77,14 +76,13 @@ final class SectionHeaderView: UIView {
     /// A header whose button acts on the section, such as Edit.
     static func configuration(title: String, button: RowAction) -> ViewConfiguration<SectionHeaderView> {
         ViewConfiguration(insets: .init(top: 0, leading: 16, bottom: 0, trailing: 16)) { header in
-            header.show(title: title, subtitle: nil, identifier: nil)
+            header.show(title: title, subtitle: nil)
             var configuration = UIButton.Configuration.plain()
             configuration.title = button.swipeTitle ?? button.title
             configuration.contentInsets = .zero
             header.button.configuration = configuration
             header.button.isHidden = false
             header.button.accessibilityLabel = button.title
-            header.button.accessibilityIdentifier = button.identifier
             header.button.onlyAction(for: .primaryActionTriggered, button.handler)
         }
     }
@@ -97,7 +95,7 @@ final class SectionHeaderView: UIView {
         button.contentHorizontalAlignment = stacks ? .leading : .trailing
     }
 
-    private func show(title: String, subtitle: String?, identifier: String?) {
+    private func show(title: String, subtitle: String?, identifier: String? = nil) {
         titleLabel.text = title
         subtitleLabel.text = subtitle
         subtitleLabel.hide(when: subtitle == nil)

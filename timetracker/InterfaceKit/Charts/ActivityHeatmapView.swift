@@ -78,11 +78,9 @@ final class ActivityHeatmapGridView: WidthSizedView {
             showsNewestOnLayout = true
         }
         self.snapshot = snapshot
-        scrollView.accessibilityIdentifier = "home.heatmap.scroller.\(snapshot.taskID.uuidString)"
         canvas.accessibilityLabel = String.localizedStringWithFormat(
             AppStrings.localized("home.heatmap.chart.accessibilityLabel"), snapshot.title
         )
-        canvas.accessibilityIdentifier = "home.heatmap.chart.\(snapshot.taskID.uuidString)"
         Motion.crossfade(canvas) { self.canvas.snapshot = snapshot }
         weekdays.dates = snapshot.weeks.first?.days.map(\.date) ?? []
         sizeDidChange()

@@ -32,10 +32,6 @@ final class AITaskPlanViewController: EditorViewController {
         model.cancel()
     }
 
-    override var identifierPrefix: String? {
-        "aiTaskPlan"
-    }
-
     override var hasUnsavedChanges: Bool {
         request.isEmpty == false || model.plan != nil
     }
@@ -50,7 +46,6 @@ final class AITaskPlanViewController: EditorViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.accessibilityIdentifier = "aiTaskPlan.sheet"
         progressSpinner.startAnimating()
         applySpinner.startAnimating()
         if isConfigured {
@@ -82,7 +77,6 @@ final class AITaskPlanViewController: EditorViewController {
             primaryAction: UIAction { _ in action() }
         )
         item.style = .prominent
-        item.accessibilityIdentifier = "aiTaskPlan.\(name)"
         return item
     }
 
@@ -103,9 +97,7 @@ final class AITaskPlanViewController: EditorViewController {
         confirm(
             title: AppStrings.localized("aiTaskPlan.destructive.title"),
             message: AppStrings.localized("aiTaskPlan.destructive.message"),
-            actionTitle: Self.count("aiTaskPlan.destructive.applyFormat", plan.mutationCount),
-            actionIdentifier: "aiTaskPlan.destructive.confirm",
-            cancelIdentifier: "aiTaskPlan.destructive.cancel"
+            actionTitle: Self.count("aiTaskPlan.destructive.applyFormat", plan.mutationCount)
         ) { [weak self] in
             self?.apply()
         }
@@ -147,7 +139,6 @@ final class AITaskPlanViewController: EditorViewController {
                 id: "configureAI",
                 title: AppStrings.localized("aiTaskPlan.configureAI"),
                 symbol: "slider.horizontal.3",
-                identifier: "aiTaskPlan.configureAI",
                 action: onConfigureAI
             ),
         ])
@@ -163,7 +154,6 @@ final class AITaskPlanViewController: EditorViewController {
                 text: request,
                 minimumHeight: 150,
                 isEnabled: model.isGenerating == false,
-                identifier: "aiTaskPlan.request",
                 accessibilityLabel: AppStrings.localized("aiTaskPlan.request.label")
             ) { [weak self] text in
                 self?.request = text
@@ -182,14 +172,12 @@ final class AITaskPlanViewController: EditorViewController {
                     title: AppStrings.localized("aiTaskPlan.generating.workspace"),
                     lines: [tokens].compactMap(\.self).map { .caption($0) }
                 ),
-                accessory: .customView(configuration: .init(customView: progressSpinner, placement: .leading())),
-                identifier: "aiTaskPlan.generating"
+                accessory: .customView(configuration: .init(customView: progressSpinner, placement: .leading()))
             ),
             .button(
                 id: "stopGenerating",
                 title: AppStrings.localized("aiTaskPlan.stopGenerating"),
-                symbol: "stop.fill",
-                identifier: "aiTaskPlan.stopGenerating"
+                symbol: "stop.fill"
             ) { [weak self] in
                 self?.model.stop()
             },
@@ -198,14 +186,13 @@ final class AITaskPlanViewController: EditorViewController {
 
     private func errorSection(canRetry: Bool, footer: String? = nil) -> ListSection? {
         guard let message = model.errorMessage else { return nil }
-        var rows = [ListRow.message(id: "error", text: message, identifier: "aiTaskPlan.error")]
+        var rows = [ListRow.message(id: "error", text: message)]
         if canRetry {
             rows.append(.button(
                 id: "retry",
                 title: AppStrings.localized("aiTaskPlan.retry"),
                 symbol: "arrow.clockwise",
-                isEnabled: canGenerate,
-                identifier: "aiTaskPlan.retry"
+                isEnabled: canGenerate
             ) { [weak self] in
                 self?.generate()
             })
@@ -228,7 +215,7 @@ final class AITaskPlanViewController: EditorViewController {
                     icon: .init(symbol: "network", tint: .systemPurple),
                     title: AppStrings.localized("aiTaskPlan.privacy.title"),
                     lines: [.body(counts ?? AppStrings.localized("aiTaskPlan.privacy.loading"))]
-                ), identifier: "aiTaskPlan.privacy"),
+                )),
                 .detail(id: "excluded", DetailRow(
                     icon: .init(symbol: "lock.shield", tint: .systemGreen),
                     title: AppStrings.localized("aiTaskPlan.privacy.excluded")
@@ -248,9 +235,7 @@ final class AITaskPlanViewController: EditorViewController {
             summarySection(plan),
             changesSection(plan),
             plan.reasoningContent.map { reasoning in
-                disclosureSection(.reasoning, row: .markdown(
-                    id: "reasoning.content", text: reasoning, identifier: "aiTaskPlan.reasoning.content"
-                ))
+                disclosureSection(.reasoning, row: .markdown(id: "reasoning.content", text: reasoning))
             },
             plan.rawResponseContent.map { output in
                 disclosureSection(.rawOutput, row: Self.rawOutputRow(output))
@@ -267,13 +252,12 @@ final class AITaskPlanViewController: EditorViewController {
                     icon: .init(symbol: "checklist.checked", tint: .systemPurple),
                     title: AppStrings.localized("aiTaskPlan.preview.workspaceNotice"),
                     lines: [.body(plan.localizedSummary)]
-                ), identifier: "aiTaskPlan.changeSummary"),
+                )),
                 .button(
                     id: "editRequest",
                     title: AppStrings.localized("aiTaskPlan.editRequest"),
                     symbol: "arrow.backward",
-                    isEnabled: model.isApplying == false,
-                    identifier: "aiTaskPlan.editRequest"
+                    isEnabled: model.isApplying == false
                 ) { [weak self] in
                     self?.confirmDiscard { self?.model.discardReview() }
                 },
@@ -283,9 +267,7 @@ final class AITaskPlanViewController: EditorViewController {
 
     private func changesSection(_ plan: LLMTaskWorkspacePlan) -> ListSection {
         var rows = plan.changes.enumerated().map { index, change in
-            var row = ListRow.detail(
-                id: "operation.\(index)", change.row, identifier: "aiTaskPlan.operation.\(index)"
-            )
+            var row = ListRow.detail(id: "operation.\(index)", change.row)
             // Two attributed lines with the same symbol are never equal.
             row.content = change
             return row
@@ -295,7 +277,7 @@ final class AITaskPlanViewController: EditorViewController {
                 icon: .init(symbol: "checkmark.circle", tint: .systemGreen),
                 title: AppStrings.localized("aiTaskPlan.noChanges.title"),
                 lines: [.body(AppStrings.localized("aiTaskPlan.noChanges.message"))]
-            ), identifier: "aiTaskPlan.noChanges"))
+            )))
         }
         return ListSection(id: "changes", header: AppStrings.localized("aiTaskPlan.changes.header"), rows: rows)
     }
@@ -306,8 +288,7 @@ final class AITaskPlanViewController: EditorViewController {
             id: disclosure.rawValue,
             headerConfiguration: DisclosureHeaderView.configuration(
                 title: AppStrings.localized("aiTaskPlan.\(disclosure.rawValue).title"),
-                isExpanded: isExpanded,
-                identifier: "aiTaskPlan.\(disclosure.rawValue)"
+                isExpanded: isExpanded
             ) { [weak self] in
                 self?.expanded.formSymmetricDifference([disclosure])
                 self?.reload()
@@ -329,7 +310,6 @@ final class AITaskPlanViewController: EditorViewController {
                 view.font = UIFontMetrics(forTextStyle: .caption1)
                     .scaledFont(for: .monospacedSystemFont(ofSize: 12, weight: .regular))
                 view.adjustsFontForContentSizeCategory = true
-                view.accessibilityIdentifier = "aiTaskPlan.rawOutput.content"
                 view.snp.makeConstraints { $0.height.equalTo(320) }
                 return view
             }, update: { $0.text = output })

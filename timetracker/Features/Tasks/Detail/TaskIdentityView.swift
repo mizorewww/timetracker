@@ -40,7 +40,6 @@ final class TaskIdentityView: UIStackView {
         super.init(frame: .zero)
         icon.pin(to: symbolButton)
         symbolButton.accessibilityLabel = AppStrings.localized("editor.task.symbolColor")
-        symbolButton.accessibilityIdentifier = "task.detail.icon.edit"
 
         titleView.font = Theme.font(.title3, weight: .semibold)
         titleView.isSingleParagraph = true
@@ -48,17 +47,13 @@ final class TaskIdentityView: UIStackView {
         titleView.accessibilityIdentifier = "task.editor.title.field"
         pathLabel.font = .preferredFont(forTextStyle: .subheadline)
         pathLabel.textColor = .secondaryLabel
-        pathLabel.accessibilityIdentifier = "task.detail.identity"
         noteLabel.font = Theme.font(.caption1, monospacedDigits: true)
         noteLabel.textColor = .secondaryLabel
-        noteLabel.accessibilityIdentifier = "task.detail.note"
         for label in [pathLabel, noteLabel] {
             label.numberOfLines = 0
             label.adjustsFontForContentSizeCategory = true
         }
         elapsedLabel.font = Theme.font(.title3, weight: .semibold, monospacedDigits: true)
-        elapsedLabel.accessibilityIdentifier = "task.detail.elapsed"
-        timerButton.accessibilityIdentifier = "task.detail.timer"
 
         for view in [titleView, pathLabel, noteLabel] { texts.addArrangedSubview(view) }
         texts.axis = .vertical

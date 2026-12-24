@@ -15,21 +15,12 @@ final class TaskCategoryOrderingViewController: EditorViewController {
         navigationItem.largeTitleDisplayMode = .never
     }
 
-    override var identifierPrefix: String? {
-        "taskCategory.sort"
-    }
-
     override var hasUnsavedChanges: Bool {
         categories.map(\.id) != initialOrder
     }
 
     override var canSave: Bool {
         hasUnsavedChanges
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "taskCategory.sorter"
     }
 
     override func makeSections() -> [ListSection] {
@@ -44,7 +35,6 @@ final class TaskCategoryOrderingViewController: EditorViewController {
                 return content.updated(for: state)
             }
             row.accessories = [.reorder(displayed: .always)]
-            row.identifier = "taskCategory.sort.row.\(category.id.uuidString)"
             return row
         })
         section.onReorder = { [weak self] ids in

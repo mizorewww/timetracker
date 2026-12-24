@@ -18,10 +18,6 @@ class AnalyticsPageController: ListViewController {
         []
     }
 
-    var loadingIdentifier: String {
-        "analytics.initialLoading"
-    }
-
     override func makeSections() -> [ListSection] {
         clock.refresh(isLive: session.isLive)
         session.advance(to: clock.now)
@@ -32,7 +28,7 @@ class AnalyticsPageController: ListViewController {
             ViewConfiguration<AnalyticsPeriodControl> { $0.configure(session, isRefreshing: isRefreshing) }
         })])
         guard let loaded = presentation.loaded else {
-            return [period, ListSection(id: "loading", rows: [.loading(identifier: loadingIdentifier)])]
+            return [period, ListSection(id: "loading", rows: [.loading])]
         }
         var sections = contentSections(for: loaded)
         if presentation.isStale {
@@ -45,11 +41,10 @@ class AnalyticsPageController: ListViewController {
 }
 
 extension ListRow {
-    static func loading(identifier: String) -> ListRow {
+    static var loading: ListRow {
         ListRow(id: "loading", content: "loading", configuration: { _ in
             ViewConfiguration<UIActivityIndicatorView>(minimumHeight: 160) { indicator in
                 indicator.accessibilityLabel = AppStrings.localized("analytics.loading")
-                indicator.accessibilityIdentifier = identifier
                 indicator.startAnimating()
             }
         })
@@ -68,11 +63,6 @@ final class AnalyticsViewController: AnalyticsPageController {
         title = AppStrings.analytics
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "analytics.view"
-    }
-
     override func makeSections() -> [ListSection] {
         // Its range comes from Settings, not from the period above.
         let heatmaps = ListRow.detail(
@@ -81,8 +71,7 @@ final class AnalyticsViewController: AnalyticsPageController {
                 icon: .init(symbol: "square.grid.3x3.fill", tint: .systemIndigo),
                 title: AppStrings.localized("home.heatmap.title")
             ),
-            showsDisclosure: true,
-            identifier: "analytics.standalone.heatmaps"
+            showsDisclosure: true
         ) { [weak self] in
             guard let self else { return }
             show(AnalyticsHeatmapsViewController(context: context), sender: nil)
@@ -98,8 +87,7 @@ final class AnalyticsViewController: AnalyticsPageController {
             id: "summary.empty",
             title: AppStrings.localized("analytics.summary.emptyTitle"),
             subtitle: AppStrings.localized("analytics.summary.emptyMessage"),
-            symbol: "clock",
-            identifier: "analytics.summary"
+            symbol: "clock"
         ) : ListRow(id: "summary", content: loaded.request, configuration: { _ in
             ViewConfiguration<AnalyticsSummaryView>(make: { AnalyticsSummaryView() }) {
                 $0.configure(snapshot.overview)
@@ -122,8 +110,7 @@ final class AnalyticsViewController: AnalyticsPageController {
                 lines: figure.map { [.caption($0.meaning)] } ?? [],
                 value: figure?.value
             ),
-            showsDisclosure: true,
-            identifier: "analytics.category.\(category.rawValue)"
+            showsDisclosure: true
         ) { [weak self] in
             guard let self else { return }
             show(AnalyticsCategoryViewController(category, context: context, session: session), sender: nil)

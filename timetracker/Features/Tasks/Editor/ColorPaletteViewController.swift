@@ -22,7 +22,6 @@ final class ColorPaletteViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.accessibilityIdentifier = "symbol.picker.color.palette"
         let hexValues = TaskColorPalette.hexValues
         let rows = stride(from: 0, to: hexValues.count, by: Self.columns).map { start in
             let row = UIStackView(arrangedSubviews: hexValues[start ..< min(start + Self.columns, hexValues.count)]
@@ -70,7 +69,6 @@ final class ColorPaletteViewController: UIViewController {
             self?.dismiss(animated: true)
         })
         button.accessibilityLabel = TaskColorPalette.accessibilityName(for: hex)
-        button.accessibilityIdentifier = "symbol.picker.color.swatch.\(hex)"
         if isSelected { button.accessibilityTraits.insert(.selected) }
         NSLayoutConstraint.activate([
             button.widthAnchor.constraint(equalToConstant: Theme.minimumTarget),

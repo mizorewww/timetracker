@@ -14,8 +14,7 @@ final class ArchivedTasksViewController: SettingsPageViewController {
         ListRow.text(
             id: "empty",
             title: AppStrings.localized("settings.archivedTasks.empty.title"),
-            subtitle: AppStrings.localized("settings.archivedTasks.empty.description"),
-            identifier: "settings.archivedTasks.empty"
+            subtitle: AppStrings.localized("settings.archivedTasks.empty.description")
         )
         .icon("archivebox", .systemOrange)
     }
@@ -34,7 +33,6 @@ final class ArchivedTasksViewController: SettingsPageViewController {
             update: { [weak self] button in
                 button.configuration?.title = AppStrings.localized("task.action.unarchive")
                 button.isEnabled = canUnarchive
-                button.accessibilityIdentifier = "settings.archivedTasks.unarchive.\(taskID.uuidString)"
                 button.accessibilityHint = canUnarchive
                     ? AppStrings.localized("settings.archivedTasks.unarchive.hint")
                     : parentFirst

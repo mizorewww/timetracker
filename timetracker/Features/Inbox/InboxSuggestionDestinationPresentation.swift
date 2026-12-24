@@ -13,10 +13,6 @@ struct InboxSuggestionDestinationPresentation: Equatable {
         AppStrings.localized(applyTitleKey)
     }
 
-    var automationIdentifier: String {
-        kind?.rawValue ?? "invalid"
-    }
-
     private var summaryKey: String {
         switch kind {
         case .childTask:

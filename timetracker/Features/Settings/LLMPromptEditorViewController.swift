@@ -37,10 +37,6 @@ final class LLMPromptEditorViewController: EditorViewController {
         AppPreferenceValueSanitizer.llmPromptInstructions(draft, for: kind)
     }
 
-    override var identifierPrefix: String? {
-        kind.settingsAccessibilityID
-    }
-
     override var hasUnsavedChanges: Bool {
         normalizedDraft != initialInstructions
     }
@@ -83,16 +79,14 @@ final class LLMPromptEditorViewController: EditorViewController {
     }
 
     private var instructionRows: [ListRow] {
-        let identifier = kind.settingsAccessibilityID
         var rows = [modeRow]
         if isPreviewing {
-            rows.append(.markdown(id: "preview", text: draft, identifier: "\(identifier).preview"))
+            rows.append(.markdown(id: "preview", text: draft))
         } else {
             rows.append(.textView(
                 id: "editor",
                 text: draft,
                 minimumHeight: 220,
-                identifier: "\(identifier).editor",
                 accessibilityLabel: AppStrings.localized(kind.settingsTitleKey)
             ) { [weak self] text in
                 self?.draft = text
@@ -103,8 +97,7 @@ final class LLMPromptEditorViewController: EditorViewController {
             id: "restoreDefault",
             title: AppStrings.localized("settings.llm.prompt.restoreDefault"),
             symbol: "arrow.counterclockwise",
-            isEnabled: draft != kind.defaultInstructions,
-            identifier: "\(identifier).restoreDefault"
+            isEnabled: draft != kind.defaultInstructions
         ) { [weak self] in
             guard let self else { return }
             draft = kind.defaultInstructions
@@ -118,8 +111,7 @@ final class LLMPromptEditorViewController: EditorViewController {
             id: "mode",
             title: AppStrings.localized(kind.settingsTitleKey),
             options: [(false, AppStrings.edit), (true, AppStrings.localized("task.notes.preview"))],
-            selection: isPreviewing,
-            identifier: "\(kind.settingsAccessibilityID).mode"
+            selection: isPreviewing
         ) { [weak self] isPreviewing in
             self?.isPreviewing = isPreviewing
             self?.reload()
@@ -131,8 +123,7 @@ final class LLMPromptEditorViewController: EditorViewController {
         let isExpanded = expanded.contains(reference)
         var row = ListRow.text(
             id: reference.rawValue,
-            title: AppStrings.localized("settings.llm.prompt.\(reference.rawValue)"),
-            identifier: "\(kind.settingsAccessibilityID).\(reference.rawValue)"
+            title: AppStrings.localized("settings.llm.prompt.\(reference.rawValue)")
         ) { [weak self] in
             self?.expanded.formSymmetricDifference([reference])
             self?.reload()

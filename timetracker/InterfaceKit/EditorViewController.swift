@@ -11,11 +11,6 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
         true
     }
 
-    /// Set to a prefix to identify the buttons as `<prefix>.cancel` and `.save`.
-    var identifierPrefix: String? {
-        nil
-    }
-
     private lazy var saveItem = UIBarButtonItem(
         systemItem: .save,
         primaryAction: UIAction { [weak self] _ in
@@ -33,15 +28,10 @@ class EditorViewController: ListViewController, UIAdaptivePresentationController
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let cancelItem = UIBarButtonItem(
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
             systemItem: .cancel,
             primaryAction: UIAction { [weak self] _ in self?.cancel() }
         )
-        if let identifierPrefix {
-            cancelItem.accessibilityIdentifier = "\(identifierPrefix).cancel"
-            saveItem.accessibilityIdentifier = "\(identifierPrefix).save"
-        }
-        navigationItem.leftBarButtonItem = cancelItem
         navigationItem.rightBarButtonItem = saveItem
         // Save stays in reach while a long form scrolls.
         if #available(iOS 27, *) { navigationItem.navigationBarMinimization.minimizationBehavior = .never }

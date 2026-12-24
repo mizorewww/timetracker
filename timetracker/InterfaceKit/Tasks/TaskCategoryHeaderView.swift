@@ -54,7 +54,6 @@ final class TaskCategoryHeaderView: UIView {
     static func configuration(
         for section: TaskTreeSection,
         isExpanded: Bool? = nil,
-        identifier: String? = nil,
         menu: [RowAction] = [],
         onToggle: (() -> Void)? = nil
     ) -> ViewConfiguration<TaskCategoryHeaderView> {
@@ -62,7 +61,7 @@ final class TaskCategoryHeaderView: UIView {
             insets: .init(top: 4, leading: 16, bottom: 4, trailing: menu.isEmpty ? 16 : 4),
             minimumHeight: isExpanded == nil ? 0 : Theme.minimumTarget
         ) { view in
-            view.configure(section, isExpanded: isExpanded, identifier: identifier, menu: menu)
+            view.configure(section, isExpanded: isExpanded, menu: menu)
             view.onToggle = onToggle
         }
     }
@@ -70,7 +69,6 @@ final class TaskCategoryHeaderView: UIView {
     private func configure(
         _ section: TaskTreeSection,
         isExpanded: Bool?,
-        identifier: String?,
         menu: [RowAction]
     ) {
         let font = Theme.font(.body, weight: .semibold)
@@ -88,7 +86,6 @@ final class TaskCategoryHeaderView: UIView {
         shownSectionID = section.id
 
         toggle.isUserInteractionEnabled = isExpanded != nil
-        toggle.accessibilityIdentifier = identifier
         toggle.accessibilityLabel = section.title
         toggle.accessibilityValue = section.includesInForecast
             ? nil
@@ -98,7 +95,6 @@ final class TaskCategoryHeaderView: UIView {
 
         menuButton.hide(when: menu.isEmpty)
         menuButton.menu = RowAction.menu(menu)
-        menuButton.accessibilityIdentifier = "tasks.category.actions.\(section.id)"
         menuButton.accessibilityLabel = "\(section.title), \(AppStrings.localized("common.more"))"
     }
 }

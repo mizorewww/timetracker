@@ -12,14 +12,13 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
         collectionView.topEdgeEffect.style = .hard
     }
 
-    func installSearch(prompt: String, identifier: String? = nil) {
+    func installSearch(prompt: String) {
         search.searchResultsUpdater = self
         search.updatesWhenEditingEnds()
         // The page keeps its title on a wide screen.
         search.hidesNavigationBarDuringPresentation = traitCollection.userInterfaceIdiom == .phone
         search.obscuresBackgroundDuringPresentation = false
         search.searchBar.placeholder = prompt
-        search.searchBar.searchTextField.accessibilityIdentifier = identifier
         navigationItem.searchController = search
         navigationItem.preferredSearchBarPlacement = .stacked
         navigationItem.hidesSearchBarWhenScrolling = false

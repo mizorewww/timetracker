@@ -26,8 +26,7 @@ final class DataSettingsViewController: SettingsPageViewController, UIDocumentPi
                 id: "exported",
                 text: AppStrings.localized("settings.export.saved"),
                 symbol: "checkmark.circle.fill",
-                color: .systemGreen,
-                identifier: "settings.data.operationMessage"
+                color: .systemGreen
             ))
         }
         return ListSection(

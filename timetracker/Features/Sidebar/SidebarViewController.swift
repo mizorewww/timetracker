@@ -51,7 +51,6 @@ final class SidebarViewController: ListViewController {
                 headerConfiguration: TaskCategoryHeaderView.configuration(
                     for: section,
                     isExpanded: section.rows.isEmpty ? nil : isExpanded,
-                    identifier: "sidebar.category.disclosure.\(section.id)",
                     onToggle: { [weak self] in
                         self?.collapsedSectionIDs.toggle(section.id)
                         self?.reload()
@@ -114,7 +113,6 @@ final class SidebarViewController: ListViewController {
         content.context = .hierarchical
         content.depth = model.depth
         content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
-        content.disclosureIdentifier = "sidebar.disclosure.\(taskID.uuidString)"
         content.checklist = store.checklistProgress(for: task)
         // The task of today has the name of its template.
         let role = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]

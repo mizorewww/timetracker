@@ -22,11 +22,6 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
         installSearch(prompt: AppStrings.localized("taskCategory.searchPrompt"))
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "inbox.categoryTask.categoryPicker"
-    }
-
     override func makeSections() -> [ListSection] {
         let categories = store.taskCategories.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
         guard categories.isEmpty == false else {
@@ -51,7 +46,6 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
                 content.showIcon(symbol, tint: color, for: state)
                 return content.updated(for: state)
             },
-            identifier: "inbox.categoryTask.categoryPicker.select.\(id.uuidString)",
             onSelect: { [onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
                 onSelect(id)

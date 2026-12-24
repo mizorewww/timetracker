@@ -13,10 +13,6 @@ extension LLMPromptKind {
         "settings.llm.prompt.\(rawValue).footer"
     }
 
-    var settingsAccessibilityID: String {
-        "settings.llm.prompt.\(rawValue)"
-    }
-
     var settingsSystemImage: String {
         switch self {
         case .inboxRouting:

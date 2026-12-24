@@ -14,15 +14,6 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         navigationItem.largeTitleDisplayMode = .never
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "analytics.categoryDetail.\(category.rawValue)"
-    }
-
-    override var loadingIdentifier: String {
-        "analytics.detail.initialLoading"
-    }
-
     override func contentSections(for loaded: AnalyticsLoadedSnapshot) -> [ListSection] {
         let snapshot = loaded.snapshot
         let request = loaded.request
@@ -38,10 +29,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 : [dailyTrend(snapshot.daily, request), rhythm(snapshot.rhythm, isDay: false)]
         case .tasks:
             return [
-                group(
-                    snapshot.categoryBreakdown, request, name: "categoryUsage",
-                    identifier: "analytics.categoryUsage.header"
-                ),
+                group(snapshot.categoryBreakdown, request, name: "categoryUsage"),
                 taskUsage(snapshot, request),
                 group(snapshot.rootBreakdown, request, name: "rootUsage"),
             ]
@@ -60,7 +48,6 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
     /// `name` selects the section's title and subtitle.
     private func section(
         _ name: String,
-        identifier: String? = nil,
         info: InformationPage? = nil,
         rows: [ListRow]
     ) -> ListSection {
@@ -69,7 +56,6 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             headerConfiguration: SectionHeaderView.configuration(
                 title: AppStrings.localized("analytics.\(name).title"),
                 subtitle: AppStrings.localized("analytics.\(name).subtitle"),
-                identifier: identifier,
                 info: info,
                 presenter: self
             ),
@@ -92,8 +78,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     value: value,
                     amount: amount,
                     isValueProminent: true
-                ),
-                identifier: "analytics.metric.\(name)"
+                )
             )
         }
         let overview = snapshot.overview
@@ -160,16 +145,14 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 DetailRow(title: title, lines: [
                     .body(AppStrings.localized("analytics.glossary.\(name)")),
                     .caption(AppStrings.localized("analytics.glossary.\(name).calculation")),
-                ]),
-                identifier: "analytics.definition.\(name)"
+                ])
             )
         }
         return ListSection(id: "glossary", header: AppStrings.localized("analytics.glossary.title"), rows: [
             .text(
                 id: "definition.introduction",
                 title: AppStrings.localized("analytics.glossary.subtitle"),
-                titleColor: .secondaryLabel,
-                identifier: "analytics.definition.introduction"
+                titleColor: .secondaryLabel
             ),
             definition("gross", title: AppStrings.grossTime),
             definition("wall", title: AppStrings.wallTime),
@@ -179,8 +162,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 DetailRow(
                     title: AppStrings.localized("analytics.glossary.example.title"),
                     lines: [.body(AppStrings.localized("analytics.glossary.example.body"))]
-                ),
-                identifier: "analytics.definition.example"
+                )
             ),
         ])
     }
@@ -212,8 +194,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     ViewConfiguration<HourlyActivityChartView>(make: { HourlyActivityChartView() }) {
                         $0.configure(activity)
                     }
-                },
-                identifier: "analytics.hourDistribution.content"
+                }
             ),
         ])
     }
@@ -223,7 +204,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         _ request: AnalyticsSnapshotRequest
     ) -> ListSection {
         guard timeline.entries.isEmpty == false else {
-            return section("timeline", identifier: "analytics.timeline.section", rows: [
+            return section("timeline", rows: [
                 .empty(id: "timeline.empty", key: "analytics.timeline.empty", symbol: "timeline.selection"),
             ])
         }
@@ -243,7 +224,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 )
             }
         }
-        return section("timeline", identifier: "analytics.timeline.section", rows: [chart] + records)
+        return section("timeline", rows: [chart] + records)
     }
 
     private func dailyTrend(_ daily: [DailyAnalyticsPoint], _ request: AnalyticsSnapshotRequest) -> ListSection {
@@ -264,8 +245,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                         accessibilityTitle: AppStrings.localized("analytics.dailyTrend.title")
                     )
                 }
-            },
-            identifier: "analytics.dailyTrend.chart"
+            }
         )])
     }
 
@@ -274,8 +254,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
     private func group(
         _ points: [AnalyticsGroupBreakdownPoint],
         _ request: AnalyticsSnapshotRequest,
-        name: String,
-        identifier: String? = nil
+        name: String
     ) -> ListSection {
         let distribution = AnalyticsDistribution(
             items: points.map { point in
@@ -290,7 +269,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             otherSubtitle: AppStrings.localized("analytics.group.other.subtitle")
         )
         guard distribution.items.isEmpty == false else {
-            return section(name, identifier: identifier, rows: [
+            return section(name, rows: [
                 .empty(id: "\(name).empty", key: "analytics.empty.rangeTaskTime", symbol: "chart.pie"),
             ])
         }
@@ -301,7 +280,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 })
             }
         })
-        return section(name, identifier: identifier, rows: [bar] + rows(for: distribution, prefix: name))
+        return section(name, rows: [bar] + rows(for: distribution, prefix: name))
     }
 
     private func taskUsage(_ snapshot: AnalyticsSnapshot, _ request: AnalyticsSnapshotRequest) -> ListSection {
@@ -373,8 +352,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             title: String(
                 format: AppStrings.localized("analytics.focusRounds.showingFormat"), segments.count, segmentIDs.count
             ),
-            titleColor: .secondaryLabel,
-            identifier: "analytics.focusRounds.summary"
+            titleColor: .secondaryLabel
         )
         return section("category.pomodoro", rows: [summary].compactMap(\.self) + segments.map { segment in
             .segmentRecord(
@@ -387,7 +365,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
     // MARK: - Decisions
 
     private func insights(_ insights: [AnalyticsInsight]) -> ListSection {
-        var decisions = section("decisions", identifier: "analytics.decisionSummary", rows: insights.map { insight in
+        var decisions = section("decisions", rows: insights.map { insight in
             let (symbol, tint): (String, UIColor) = switch insight.severity {
             case .neutral: (insight.id == "comparison" ? "plusminus" : "target", .systemBlue)
             case .warning: ("exclamationmark.triangle", .systemOrange)
@@ -490,8 +468,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     value: DurationFormatter.chart(overlap.excessDurationSeconds),
                     valueCaption: AppStrings.localized("analytics.overlap.excess.label"),
                     spoken: .init(label: overlap.participantText, value: overlap.spokenValue)
-                ),
-                identifier: "analytics.overlap.window"
+                )
             )
         }
         if presentation.hiddenWindowCount > 0 {
@@ -499,8 +476,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 id: "overlap.hidden",
                 text: presentation.hiddenSummary,
                 symbol: nil,
-                color: .secondaryLabel,
-                identifier: "analytics.overlap.hiddenSummary"
+                color: .secondaryLabel
             ))
         }
         return section("overlap", rows: rows)

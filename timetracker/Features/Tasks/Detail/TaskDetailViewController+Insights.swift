@@ -12,8 +12,7 @@ extension TaskDetailViewController {
         case .incomplete:
             return [ListSection(id: "quantity.summary", header: title, rows: [.message(
                 id: "quantity.summary.error",
-                text: TaskProgressDraftMutationError.incompleteQuantityGraph.localizedDescription,
-                identifier: "task.detail.quantity.sync.error"
+                text: TaskProgressDraftMutationError.incompleteQuantityGraph.localizedDescription
             )])]
         case let .available(detail):
             let summary = ListSection(id: "quantity.summary", header: title, rows: summaryRows(detail))
@@ -48,8 +47,7 @@ extension TaskDetailViewController {
                         progress.totalAmount, progress.targetAmount, progress.unitLabel
                     )
                 )
-            ),
-            identifier: "task.detail.quantity.progress"
+            )
         )]
         switch detail.recurrenceRole {
         case .ordinary:
@@ -59,23 +57,20 @@ extension TaskDetailViewController {
                 id: "quantity.template",
                 title: AppStrings.localized("task.quantity.detail.template"),
                 symbol: "calendar.badge.clock",
-                titleColor: .secondaryLabel,
-                identifier: "task.detail.quantity.template"
+                titleColor: .secondaryLabel
             ))
         case let .generated(occurrence):
             rows.append(.text(
                 id: "quantity.occurrence",
                 title: AppStrings.localized("task.quantity.detail.occurrence"),
-                value: occurrence.formattedDateText(),
-                identifier: "task.detail.quantity.occurrence"
+                value: occurrence.formattedDateText()
             ))
         }
         if progress.isRecordingAllowed {
             rows.append(.button(
                 id: "quantity.record",
                 title: AppStrings.localized("task.quantity.detail.record"),
-                symbol: "plus.circle.fill",
-                identifier: "task.detail.quantity.record"
+                symbol: "plus.circle.fill"
             ) { [weak self] in self?.editQuantity() })
         }
         return rows
@@ -89,7 +84,6 @@ extension TaskDetailViewController {
                 lines: [.caption(entry.recordedAt.formatted(date: .abbreviated, time: .shortened))]
             ),
             showsDisclosure: progress.isRecordingAllowed,
-            identifier: "task.detail.quantity.entry.\(entry.id.uuidString)",
             onSelect: progress.isRecordingAllowed ? { [weak self] in self?.editQuantity(entry) } : nil
         )
     }
@@ -131,7 +125,6 @@ extension TaskDetailViewController {
             id: "forecast",
             headerConfiguration: SectionHeaderView.configuration(
                 title: AppStrings.localized("forecast.panel.title"),
-                identifier: "task.detail.forecast",
                 info: .forecast,
                 presenter: self
             ),
@@ -186,8 +179,7 @@ extension TaskDetailViewController {
                 title: title,
                 value: DurationFormatter.compact(seconds),
                 amount: seconds
-            ),
-            identifier: "task.detail.\(name)"
+            )
         )
     }
 
@@ -195,9 +187,7 @@ extension TaskDetailViewController {
         var rows: [ListRow] = []
         let total = snapshot.totals.grossSeconds
         if total == 0 {
-            var empty = ListRow.empty(id: "analysis.empty", key: "task.detail.emptyRange", symbol: "chart.bar")
-            empty.identifier = "task.detail.analysis.empty"
-            rows.append(empty)
+            rows.append(.empty(id: "analysis.empty", key: "task.detail.emptyRange", symbol: "chart.bar"))
         } else {
             let direct = snapshot.directSeconds, children = snapshot.descendantSeconds
             if children > 0 {
@@ -223,8 +213,7 @@ extension TaskDetailViewController {
                         title: AppStrings.localized("analytics.quality.switches"),
                         value: "\(snapshot.quality.switchCount)",
                         amount: snapshot.quality.switchCount
-                    ),
-                    identifier: "task.detail.analysis.switches"
+                    )
                 ),
             ]
             rows += (children > 0 ? snapshot.childBreakdown : []).map { item in
@@ -249,7 +238,6 @@ extension TaskDetailViewController {
     private var rangeRow: ListRow {
         let title = AppStrings.localized("analytics.range")
         let options = AnalyticsRange.allCases.map { (value: $0, title: $0.displayName) }
-        let identifier = "task.detail.analysis.range"
         let onChange: (AnalyticsRange) -> Void = { [weak self] in
             self?.range = $0
             self?.reload()
@@ -257,12 +245,10 @@ extension TaskDetailViewController {
         // Three words side by side do not fit the largest sizes.
         return traitCollection.preferredContentSizeCategory.isAccessibilityCategory
             ? .picker(
-                id: "range.menu", title: title, options: options, selection: range,
-                identifier: identifier, onChange: onChange
+                id: "range.menu", title: title, options: options, selection: range, onChange: onChange
             )
             : .segments(
-                id: "range", title: title, options: options, selection: range,
-                identifier: identifier, onChange: onChange
+                id: "range", title: title, options: options, selection: range, onChange: onChange
             )
     }
 
@@ -292,7 +278,6 @@ extension TaskDetailViewController {
                 value: record.endedAt == nil ? DurationFormatter.compact(seconds) : DurationFormatter.chart(seconds),
                 amount: seconds
             ),
-            identifier: "task.detail.history.\(record.id.uuidString)",
             hint: AppStrings.localized("timeline.editSegment")
         ) { [context] in
             context.presentationRouter.presentEditSegment(record.id, using: context.store)

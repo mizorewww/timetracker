@@ -36,7 +36,7 @@ final class ManualTimeViewController: LedgerEditorViewController {
                 dateRow("segment.end", draft.endedAt) { [weak self] in self?.draft.endedAt = $0 },
                 durationRow(from: draft.startedAt, to: draft.endedAt),
             ] + timeProblemRows(from: draft.startedAt, to: draft.endedAt)),
-            noteSection(draft.note, identifier: "manualTime.note") { [weak self] in self?.draft.note = $0 },
+            noteSection(draft.note) { [weak self] in self?.draft.note = $0 },
         ]
     }
 }

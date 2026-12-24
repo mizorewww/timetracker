@@ -29,7 +29,7 @@ final class DisclosureHeaderView: UIControl {
     static func configuration(
         title: String,
         isExpanded: Bool,
-        identifier: String,
+        identifier: String? = nil,
         onToggle: @escaping () -> Void
     ) -> ViewConfiguration<DisclosureHeaderView> {
         ViewConfiguration(

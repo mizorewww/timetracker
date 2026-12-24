@@ -44,8 +44,7 @@ final class TaskCategoryEditorViewController: EditorViewController {
         info.append(.symbolPicker(
             id: "symbol",
             symbolName: draft.iconName,
-            colorHex: draft.colorHex,
-            identifier: "symbol.picker.open.category"
+            colorHex: draft.colorHex
         ) { [weak self] in self?.openSymbolPicker() })
 
         var sections = [

@@ -18,7 +18,6 @@ extension InformationPage {
         }
         return InformationPage(
             title: AppStrings.localized("home.overview.title"),
-            buttonIdentifier: "home.overview.info",
             items: items
         )
     }
@@ -26,7 +25,6 @@ extension InformationPage {
     static var weeklyGross: InformationPage {
         InformationPage(
             title: AppStrings.localized("home.weeklyGross.title"),
-            buttonIdentifier: "home.weeklyGross.info",
             summary: AppStrings.localized("home.weeklyGross.footer")
         )
     }
@@ -34,7 +32,6 @@ extension InformationPage {
     static var quickStart: InformationPage {
         InformationPage(
             title: AppStrings.quickStart,
-            buttonIdentifier: "home.quickStart.info",
             summary: AppStrings.localized("quickStart.defaultHint")
         )
     }

@@ -38,13 +38,11 @@ final class TaskDetailViewController: ListViewController {
         super.viewDidLoad()
         collectionView.accessibilityIdentifier = "task.detail"
         addTimeItem.accessibilityLabel = AppStrings.addTime
-        addTimeItem.accessibilityIdentifier = "task.detail.addTime"
         let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [
             // Built when the menu opens, so it offers what the task allows then.
             UIDeferredMenuElement.uncached { [weak self] in $0(self?.menuElements ?? []) },
         ]))
         more.accessibilityLabel = AppStrings.localized("common.more")
-        more.accessibilityIdentifier = "task.detail.more"
         navigationItem.rightBarButtonItems = [more, addTimeItem]
     }
 
@@ -158,8 +156,7 @@ final class TaskDetailViewController: ListViewController {
                 id: "availability",
                 title: AppStrings.localized("task.recurrence.template.title"),
                 symbol: "calendar.badge.clock",
-                titleColor: .secondaryLabel,
-                identifier: "task.detail.trackingUnavailable"
+                titleColor: .secondaryLabel
             )]
         )
     }
@@ -175,21 +172,18 @@ final class TaskDetailViewController: ListViewController {
                         icon: .init(symbol: "exclamationmark.triangle.fill", tint: .systemRed),
                         title: AppStrings.localized("task.autosave.failed"),
                         lines: [.body(message)]
-                    ),
-                    identifier: "task.detail.autosave.failure"
+                    )
                 ),
                 .button(
                     id: "autosave.retry",
                     title: AppStrings.localized("task.autosave.retry"),
-                    symbol: "arrow.clockwise",
-                    identifier: "task.detail.autosave.retry"
+                    symbol: "arrow.clockwise"
                 ) { [weak self] in self?.saveNow() },
             ])
         case .invalid where isEditingText == false:
             ListSection(id: "autosave", rows: [.message(
                 id: "autosave.invalid",
-                text: AppStrings.localized("task.autosave.invalid"),
-                identifier: "task.detail.autosave.invalid"
+                text: AppStrings.localized("task.autosave.invalid")
             )])
         default:
             nil
@@ -209,8 +203,7 @@ final class TaskDetailViewController: ListViewController {
                 isOccurrence ? "task.detail.heatmap.recurringToggle" : "task.detail.heatmap.toggle"
             ),
             isOn: isTracking,
-            isEnabled: isAvailable && isLimitReached == false,
-            identifier: "task.detail.heatmapTracking"
+            isEnabled: isAvailable && isLimitReached == false
         ) { [weak self, context, taskID] isOn in
             context.feedbackRouter.perform { try context.store.setTodayHeatmapTrackingEnabled(isOn, for: taskID) }
             // Puts the switch back when that failed.
@@ -224,7 +217,6 @@ final class TaskDetailViewController: ListViewController {
                 make: { ActivityHeatmapPaletteView() }
             ) { (palette: ActivityHeatmapPaletteView) in
                 palette.configure(colorHex: colorHex)
-                palette.accessibilityIdentifier = "task.detail.heatmapPalette"
             })
         }
         let footer = if isAvailable == false {

@@ -11,7 +11,6 @@ final class InboxItemView: UIStackView {
     }
 
     struct Actions {
-        let applyIdentifier: String
         let apply: () -> Void
         let retry: () -> Void
         let dismiss: () -> Void
@@ -55,7 +54,6 @@ final class InboxItemView: UIStackView {
     ) {
         row.configure(content)
         menuButton.menu = menu
-        menuButton.accessibilityIdentifier = "inbox.item.menu.\(content.id.uuidString)"
         self.actions = actions
         guard shown.map({ $0 != (content.id, suggestion) }) ?? true else { return }
         let replacesDetails = shown?.0 == content.id && shown?.1 != nil && suggestion != nil
@@ -66,15 +64,12 @@ final class InboxItemView: UIStackView {
             // The one dismissed fades while its row closes.
             guard let suggestion else { return }
             details.arrangedSubviews.forEach { $0.removeFromSuperview() }
-            let views = views(
-                for: suggestion, itemID: content.id.uuidString, applyIdentifier: actions.applyIdentifier
-            )
-            for (index, view) in views.enumerated() { details.insertInPlace(view, at: index) }
+            for (index, view) in views(for: suggestion).enumerated() { details.insertInPlace(view, at: index) }
         }
         if replacesDetails { Motion.crossfade(details, show) } else { show() }
     }
 
-    private func views(for suggestion: Suggestion, itemID: String, applyIdentifier: String) -> [UIView] {
+    private func views(for suggestion: Suggestion) -> [UIView] {
         switch suggestion {
         case .generating:
             let spinner = UIActivityIndicatorView(style: .medium)
@@ -82,8 +77,7 @@ final class InboxItemView: UIStackView {
             let text = label(
                 AppStrings.localized("inbox.suggestion.generating"),
                 symbol: "sparkles",
-                tint: .tintColor,
-                identifier: "inbox.suggestion.generating.\(itemID)"
+                tint: .tintColor
             )
             let line = UIStackView(arrangedSubviews: [text, spinner])
             line.spacing = 8
@@ -93,45 +87,41 @@ final class InboxItemView: UIStackView {
                 label(
                     message,
                     symbol: "exclamationmark.triangle",
-                    tint: .systemOrange,
-                    identifier: "inbox.suggestion.failure.\(itemID)"
+                    tint: .systemOrange
                 ),
                 buttons(
                     main: button(
                         title: AppStrings.localized("inbox.suggestion.retry"),
-                        identifier: "inbox.suggestion.retry.\(itemID)",
                         action: { [weak self] in self?.actions?.retry() }
                     ),
                     dismiss: dismissButton(
                         "inbox.suggestion.dismissFailure",
-                        identifier: "inbox.suggestion.dismissFailure.\(itemID)",
                         action: { [weak self] in self?.actions?.dismiss() }
                     )
                 ),
             ]
         case let .ready(summary, symbol, colorHex, applyTitle, isAvailable):
             let apply = button(
-                title: applyTitle, identifier: "\(applyIdentifier).\(itemID)",
+                title: applyTitle,
                 action: { [weak self] in self?.actions?.apply() }
             )
             apply.isEnabled = isAvailable
             let dismiss = dismissButton(
-                "inbox.suggestion.discard", identifier: "inbox.suggestion.discard.\(itemID)",
+                "inbox.suggestion.discard",
                 action: { [weak self] in self?.actions?.dismiss() }
             )
             return [
                 label(
                     isAvailable ? summary : AppStrings.localized("inbox.suggestion.targetUnavailable"),
                     symbol: isAvailable ? symbol : "exclamationmark.triangle",
-                    tint: isAvailable ? UIColor.task(hex: colorHex) ?? .tintColor : .systemOrange,
-                    identifier: "inbox.suggestion.ready.\(itemID)"
+                    tint: isAvailable ? UIColor.task(hex: colorHex) ?? .tintColor : .systemOrange
                 ),
                 buttons(main: apply, dismiss: dismiss),
             ]
         }
     }
 
-    private func label(_ text: String, symbol: String, tint: UIColor, identifier: String) -> UIView {
+    private func label(_ text: String, symbol: String, tint: UIColor) -> UIView {
         let icon = UIImageView(image: UIImage(systemName: symbol))
         icon.preferredSymbolConfiguration = .init(textStyle: .subheadline)
         icon.tintColor = tint
@@ -143,7 +133,6 @@ final class InboxItemView: UIStackView {
         label.textColor = .secondaryLabel
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
-        label.accessibilityIdentifier = identifier
         let line = UIStackView(arrangedSubviews: [icon, label])
         line.spacing = 6
         line.alignment = .firstBaseline
@@ -158,32 +147,29 @@ final class InboxItemView: UIStackView {
         return line
     }
 
-    private func button(title: String, identifier: String, action: @escaping () -> Void) -> UIButton {
+    private func button(title: String, action: @escaping () -> Void) -> UIButton {
         var configuration = UIButton.Configuration.tinted()
         configuration.title = title
-        return button(configuration, identifier: identifier, action: action)
+        return button(configuration, action: action)
     }
 
-    private func dismissButton(_ label: String, identifier: String, action: @escaping () -> Void) -> UIButton {
+    private func dismissButton(_ label: String, action: @escaping () -> Void) -> UIButton {
         var configuration = UIButton.Configuration.gray()
         configuration.image = UIImage(systemName: "xmark")
         configuration.baseForegroundColor = .secondaryLabel
-        let button = button(configuration, identifier: identifier, action: action)
+        let button = button(configuration, action: action)
         button.accessibilityLabel = AppStrings.localized(label)
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
         return button
     }
 
-    private func button(
-        _ configuration: UIButton.Configuration, identifier: String, action: @escaping () -> Void
-    ) -> UIButton {
+    private func button(_ configuration: UIButton.Configuration, action: @escaping () -> Void) -> UIButton {
         var configuration = configuration
         configuration.buttonSize = .small
         let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         // A capsule would cut into a title that wraps.
         configuration.cornerStyle = isLarge ? .large : .capsule
         let button = PressableButton(configuration: configuration)
-        button.accessibilityIdentifier = identifier
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.onlyAction(for: .primaryActionTriggered, action)
         return button

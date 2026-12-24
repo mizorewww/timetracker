@@ -18,7 +18,6 @@ final class AnalyticsSummaryView: UIStackView {
         for view in [gross, wall] { addArrangedSubview(view) }
         wall.setContentHuggingPriority(.required, for: .horizontal)
         isAccessibilityElement = true
-        accessibilityIdentifier = "analytics.summary"
         updateAxis()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.updateAxis() }
     }

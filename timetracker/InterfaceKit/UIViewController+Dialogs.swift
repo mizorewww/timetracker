@@ -6,17 +6,11 @@ extension UIViewController {
         title: String,
         message: String? = nil,
         actionTitle: String,
-        actionIdentifier: String? = nil,
-        cancelIdentifier: String? = nil,
         action: @escaping () -> Void
     ) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        let confirm = UIAlertAction(title: actionTitle, style: .destructive) { _ in action() }
-        confirm.accessibilityIdentifier = actionIdentifier
-        let cancel = UIAlertAction(title: AppStrings.cancel, style: .cancel)
-        cancel.accessibilityIdentifier = cancelIdentifier
-        alert.addAction(confirm)
-        alert.addAction(cancel)
+        alert.addAction(UIAlertAction(title: actionTitle, style: .destructive) { _ in action() })
+        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
         topmostPresented.present(alert, animated: true)
     }
 
@@ -35,8 +29,6 @@ extension UIViewController {
             title: AppStrings.localized("editor.discard.title"),
             message: AppStrings.localized("editor.discard.message"),
             actionTitle: AppStrings.localized("editor.discard.confirm"),
-            actionIdentifier: "editor.discard.confirm",
-            cancelIdentifier: "editor.discard.cancel",
             action: action
         )
     }

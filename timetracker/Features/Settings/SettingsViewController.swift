@@ -50,8 +50,7 @@ final class SettingsViewController: ListViewController {
                 id: category.rawValue,
                 title: category.title,
                 subtitle: category.subtitle,
-                showsDisclosure: true,
-                identifier: "settings.category.\(category.rawValue)"
+                showsDisclosure: true
             ) { [weak self] in
                 guard let self else { return }
                 navigationController?.pushViewController(page(for: category), animated: true)

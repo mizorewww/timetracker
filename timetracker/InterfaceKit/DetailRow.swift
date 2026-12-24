@@ -53,7 +53,6 @@ extension ListRow {
         _ detail: DetailRow,
         showsDisclosure: Bool = false,
         accessory: UICellAccessory? = nil,
-        identifier: String? = nil,
         hint: String? = nil,
         onSelect: (() -> Void)? = nil
     ) -> ListRow {
@@ -67,7 +66,6 @@ extension ListRow {
                     view.accessibilityTraits = onSelect == nil ? .staticText : .button
                 }
             },
-            identifier: identifier,
             onSelect: onSelect
         )
         if let accessory { row.accessories = [accessory] }

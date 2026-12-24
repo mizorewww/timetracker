@@ -66,8 +66,7 @@ final class LLMConfigurationViewController: EditorViewController {
                     options: LLMReasoningEffort.allCases.map {
                         ($0, AppStrings.localized($0.localizationKey))
                     },
-                    selection: draft.reasoningEffort,
-                    identifier: "settings.llm.reasoningEffort"
+                    selection: draft.reasoningEffort
                 ) { [weak self] effort in
                     self?.draft.reasoningEffort = effort
                     self?.reload()

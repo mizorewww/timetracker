@@ -11,7 +11,6 @@ extension ListRow {
         tint: UIColor = .tintColor,
         isEnabled: Bool = true,
         hint: String? = nil,
-        identifier: String? = nil,
         action: @escaping () -> Void
     ) -> ListRow {
         ListRow(id: id, configuration: { _ in
@@ -35,7 +34,6 @@ extension ListRow {
                 button.configuration = configuration
                 button.isEnabled = isEnabled
                 button.accessibilityHint = hint
-                button.accessibilityIdentifier = identifier
                 button.onlyAction(for: .primaryActionTriggered, action)
             })
         })

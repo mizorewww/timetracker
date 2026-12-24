@@ -12,17 +12,8 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         title = AppStrings.localized("segment.edit.title")
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "segmentEditor.view"
-    }
-
     private var end: Date? {
         draft.isActive ? nil : draft.endedAt
-    }
-
-    override var identifierPrefix: String? {
-        "segmentEditor"
     }
 
     override var hasUnsavedChanges: Bool {
@@ -46,14 +37,13 @@ final class SegmentEditorViewController: LedgerEditorViewController {
                 ),
             ]),
             ListSection(id: "time", header: AppStrings.localized("segment.time"), rows: timeRows),
-            noteSection(draft.note, identifier: "segmentEditor.note") { [weak self] in self?.draft.note = $0 },
+            noteSection(draft.note) { [weak self] in self?.draft.note = $0 },
             ListSection(id: "delete", rows: [
                 .button(
                     id: "delete",
                     title: AppStrings.localized("timeline.deleteSegment"),
                     symbol: "trash",
-                    isDestructive: true,
-                    identifier: "segmentEditor.delete"
+                    isDestructive: true
                 ) { [weak self] in
                     self?.confirmDeletion()
                 },
@@ -75,8 +65,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
             rows.append(.button(
                 id: "endNow",
                 title: AppStrings.localized(isFocus ? "segment.endFocusNow" : "segment.endTimerNow"),
-                symbol: "stop.circle",
-                identifier: "segmentEditor.endNow"
+                symbol: "stop.circle"
             ) { [weak self] in
                 self?.draft.endedAt = Date()
                 self?.draft.isActive = false
@@ -88,8 +77,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
             if draft.wasActive {
                 rows.append(.button(
                     id: "keepRunning",
-                    title: AppStrings.localized(isFocus ? "segment.keepFocusing" : "segment.keepRunning"),
-                    identifier: "segmentEditor.keepRunning"
+                    title: AppStrings.localized(isFocus ? "segment.keepFocusing" : "segment.keepRunning")
                 ) { [weak self] in
                     self?.draft.isActive = true
                     self?.reload()
@@ -115,8 +103,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         confirm(
             title: impact.confirmationTitle,
             message: impact.confirmationMessage,
-            actionTitle: impact.confirmationActionTitle,
-            actionIdentifier: "segmentEditor.delete.confirm"
+            actionTitle: impact.confirmationActionTitle
         ) { [weak self] in
             self?.delete()
         }

@@ -17,7 +17,6 @@ final class AnalyticsHeatmapsViewController: ListViewController {
         clock.refresh(isLive: store.activeSegments.isEmpty == false)
         let snapshots = heatmaps.snapshots(from: store, now: clock.now)
         let isEmpty = snapshots.isEmpty
-        collectionView.accessibilityIdentifier = isEmpty ? "analytics.heatmaps.empty" : "analytics.heatmaps.view"
         contentUnavailableConfiguration = isEmpty ? emptyConfiguration : nil
         return ListSection.heatmaps(snapshots, presenter: self)
     }
@@ -45,7 +44,6 @@ extension ListSection {
             subtitle: String.localizedStringWithFormat(
                 AppStrings.localized("home.heatmap.taskCount"), Int64(snapshots.count)
             ),
-            identifier: "home.heatmaps.header",
             info: .heatmaps(snapshots),
             presenter: presenter
         )
@@ -59,8 +57,7 @@ extension ListSection {
                         ViewConfiguration<ActivityHeatmapCardView>(make: { ActivityHeatmapCardView() }) {
                             $0.configure(snapshot)
                         }
-                    },
-                    identifier: "home.heatmap.card.\(snapshot.taskID.uuidString)"
+                    }
                 )]
             )
         }

@@ -95,8 +95,6 @@ final class ChecklistRowView: UIStackView {
         completionButton.configure(
             isCompleted: content.isCompleted, colorHex: content.colorHex, animated: isSameItem && window != nil
         )
-        completionButton.accessibilityIdentifier = "\(content.identifierPrefix).completion.\(content.id.uuidString)"
-        titleView.accessibilityIdentifier = "\(content.identifierPrefix).\(content.id.uuidString)"
         titleView.accessibilityLabel = content.placeholder
         titleView.onReturn = content.onReturn
         titleView.onDeleteEmpty = content.onDeleteEmpty

@@ -58,8 +58,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
             ListRow.text(
                 id: "liveActivity.status",
                 title: AppStrings.localized("liveActivity.settings.status.\(key).title"),
-                subtitle: AppStrings.localized("liveActivity.settings.status.\(key).message"),
-                identifier: "settings.liveActivity.status"
+                subtitle: AppStrings.localized("liveActivity.settings.status.\(key).message")
             )
             .icon(symbol, tint),
         ]
@@ -67,8 +66,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         case .denied:
             rows.append(.button(
                 id: "liveActivity.openSystemSettings",
-                title: AppStrings.localized("liveActivity.settings.openSystemSettings"),
-                identifier: "settings.liveActivity.openSystemSettings"
+                title: AppStrings.localized("liveActivity.settings.openSystemSettings")
             ) {
                 UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
             })
@@ -76,7 +74,6 @@ final class GeneralSettingsViewController: SettingsPageViewController {
             rows.append(.button(
                 id: "liveActivity.retry",
                 title: AppStrings.localized("liveActivity.settings.retry"),
-                identifier: "settings.liveActivity.retry",
                 action: coordinator.retry
             ))
         case .ready, .active:
@@ -108,8 +105,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                     options: ActivityHeatmapPeriod.allCases.map {
                         ($0, AppStrings.localized("heatmap.settings.period.\($0.rawValue)"))
                     },
-                    selection: store.preferences.todayHeatmapPeriod,
-                    identifier: "settings.todayHeatmap.period"
+                    selection: store.preferences.todayHeatmapPeriod
                 ) { [weak self] period in
                     self?.perform(title) { try store.setTodayHeatmapPeriod(period) }
                 }
@@ -123,8 +119,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                             AppStrings.localized("heatmap.settings.taskCount"),
                             selectedCount
                         ),
-                    showsDisclosure: true,
-                    identifier: "settings.todayHeatmap.tasks"
+                    showsDisclosure: true
                 ) { [weak self] in
                     guard let self else { return }
                     navigationController?.pushViewController(
@@ -167,7 +162,6 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                 id: "\(id).title",
                 text: title,
                 placeholder: nameLabel,
-                identifier: "settings.countdown.title.field",
                 configure: { $0.autocapitalizationType = .sentences },
                 onChange: { [weak self] text in
                     self?.titleDrafts[event.id] = text
@@ -184,8 +178,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         if UserText.singleLine(title).isEmpty {
             rows.append(.message(
                 id: "\(id).error",
-                text: MissingNameError.countdownEvent.localizedDescription,
-                identifier: "settings.countdown.title.error"
+                text: MissingNameError.countdownEvent.localizedDescription
             ))
         }
         rows.append(.date(

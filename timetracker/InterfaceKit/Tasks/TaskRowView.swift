@@ -17,7 +17,6 @@ struct TaskRowContent: Hashable {
 
     struct Timer: Hashable {
         let kind: TaskTimerActionKind
-        let identifier: String
         var isEnabled = true
     }
 
@@ -44,7 +43,6 @@ struct TaskRowContent: Hashable {
     var context = TaskIdentityPresentation.Context.standard
     var depth = 0
     var disclosure = Disclosure.none
-    var disclosureIdentifier: String?
     var checklist: ChecklistProgress?
     var workedSeconds: Int?
     var isRunning = false
@@ -211,7 +209,6 @@ final class TaskRowView: UIView {
         let hasChildren = content.disclosure == .collapsed || content.disclosure == .expanded
         disclosureSlot.hide(when: content.disclosure == .none)
         disclosure.hide(when: hasChildren == false)
-        disclosure.accessibilityIdentifier = content.disclosureIdentifier
         disclosure.configure(
             isExpanded: content.disclosure == .expanded,
             taskTitle: content.identity.title,
@@ -256,7 +253,6 @@ final class TaskRowView: UIView {
         reveal(elapsedLabel, content.runningSince != nil)
         if let timer = content.timer {
             timerButton.configure(kind: timer.kind, taskTitle: content.identity.title)
-            timerButton.accessibilityIdentifier = timer.identifier
             timerButton.isEnabled = timer.isEnabled
         }
         timerButton.hide(when: content.timer == nil)

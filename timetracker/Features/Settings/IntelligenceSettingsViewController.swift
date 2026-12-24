@@ -14,8 +14,7 @@ final class IntelligenceSettingsViewController: SettingsPageViewController {
                     value: isConfigured
                         ? preferences.llmSelectedModel
                         : AppStrings.localized("settings.llm.needsSetup"),
-                    showsDisclosure: true,
-                    identifier: "settings.llm.configure"
+                    showsDisclosure: true
                 ) {
                     context.presentationRouter.presentLLMConfiguration(using: context.store)
                 }
@@ -36,8 +35,7 @@ final class IntelligenceSettingsViewController: SettingsPageViewController {
                 ListRow.text(
                     id: kind.rawValue,
                     title: AppStrings.localized(kind.settingsEditTitleKey),
-                    showsDisclosure: true,
-                    identifier: "\(kind.settingsAccessibilityID).edit"
+                    showsDisclosure: true
                 ) {
                     context.presentationRouter.presentLLMPrompt(kind, using: context.store)
                 }

@@ -7,13 +7,11 @@ extension ListRow {
         title: String = AppStrings.localized("editor.task.symbolColor"),
         symbolName: String,
         colorHex: String,
-        identifier: String,
         onSelect: @escaping () -> Void
     ) -> ListRow {
         let visual = TaskVisualPresentation(iconName: symbolName, colorHex: colorHex)
         var row = ListRow.control(id: id, title: title, make: { IconView() }, update: { $0.configure(visual) })
         row.content = [AnyHashable(title), AnyHashable(visual)]
-        row.identifier = identifier
         row.accessories = [.disclosureIndicator()]
         row.onSelect = onSelect
         return row
@@ -49,7 +47,6 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         title = AppStrings.localized("editor.symbol.title")
         navigationItem.largeTitleDisplayMode = .never
         colorButton.accessibilityLabel = AppStrings.localized("editor.symbol.color")
-        colorButton.accessibilityIdentifier = "symbol.picker.color.well"
         navigationItem.rightBarButtonItem = colorButton
 
         search.searchResultsUpdater = self
@@ -58,7 +55,6 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         search.hidesNavigationBarDuringPresentation = false
         search.searchBar.placeholder = AppStrings.localized("editor.symbol.search")
         search.searchBar.autocapitalizationType = .none
-        search.searchBar.searchTextField.accessibilityIdentifier = "symbol.picker.search"
         navigationItem.searchController = search
         navigationItem.preferredSearchBarPlacement = .stacked
         navigationItem.hidesSearchBarWhenScrolling = false
@@ -72,14 +68,12 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.accessibilityIdentifier = "symbol.picker.view"
         view.backgroundColor = Theme.background
         collectionView.backgroundColor = .clear
         collectionView.delegate = self
         collectionView.keyboardDismissMode = .onDrag
         // Symbols must not show through the search field.
         collectionView.topEdgeEffect.style = .hard
-        collectionView.accessibilityIdentifier = "symbol.picker.symbols"
         collectionView.pin(to: view)
         setContentScrollView(collectionView)
         showSymbols(matching: "")
@@ -158,7 +152,6 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
     private func makeDataSource() -> UICollectionViewDiffableDataSource<Int, String> {
         let cell = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, symbol in
             cell.isAccessibilityElement = true
-            cell.accessibilityIdentifier = "symbol.picker.symbol.\(symbol)"
             let isNone = self?.offersNone == true && symbol == ChecklistVisualSanitizer.defaultIcon
             let shown = isNone ? "square.dashed" : symbol
             cell.accessibilityLabel = isNone

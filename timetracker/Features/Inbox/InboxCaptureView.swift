@@ -42,7 +42,6 @@ final class InboxCaptureView: UIStackView {
         addButton.configuration?.contentInsets = .zero
         addButton.setContentHuggingPriority(.required, for: .horizontal)
         addButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        addButton.accessibilityIdentifier = "inbox.capture.add"
         addButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.submit() }
         for view in [plus, field, addButton] { addArrangedSubview(view) }
         updateButton()

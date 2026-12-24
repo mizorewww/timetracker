@@ -14,11 +14,6 @@ final class QuickStartEditorViewController: EditorViewController {
         title = AppStrings.localized("quickStart.edit")
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "quickStart.editor"
-    }
-
     override var hasUnsavedChanges: Bool {
         selectedIDs != initialIDs
     }
@@ -60,8 +55,7 @@ final class QuickStartEditorViewController: EditorViewController {
             rows: available.isEmpty
                 ? [note(
                     "quickStart.allPinned",
-                    symbol: "checkmark.circle",
-                    identifier: "quickStart.editor.allPinned"
+                    symbol: "checkmark.circle"
                 )]
                 : available.map(availableRow)
         )
@@ -79,12 +73,11 @@ final class QuickStartEditorViewController: EditorViewController {
         return [pinnedSection, clearSection, availableSection]
     }
 
-    private func note(_ titleKey: String, symbol: String, identifier: String? = nil) -> ListRow {
+    private func note(_ titleKey: String, symbol: String) -> ListRow {
         .text(
             id: titleKey,
             title: AppStrings.localized(titleKey),
-            titleColor: .secondaryLabel,
-            identifier: identifier
+            titleColor: .secondaryLabel
         )
         .icon(symbol, .tintColor)
     }
@@ -95,7 +88,7 @@ final class QuickStartEditorViewController: EditorViewController {
             guard let self else { return }
             select(selectedIDs.filter { $0 != taskID })
         }
-        var row = taskRow(task, identifier: "quickStart.editor.pinned.\(taskID.uuidString)", action: unpin)
+        var row = taskRow(task, action: unpin)
         row.content = [row.content, order] as [AnyHashable?]
         row.accessibilityHint = AppStrings.localized("quickStart.selection.unpinHint")
         row.accessories = [
@@ -112,19 +105,18 @@ final class QuickStartEditorViewController: EditorViewController {
             guard let self else { return }
             select(selectedIDs + [taskID])
         }
-        var row = taskRow(task, identifier: "quickStart.editor.available.\(taskID.uuidString)", action: pin)
+        var row = taskRow(task, action: pin)
         row.accessibilityHint = AppStrings.localized("quickStart.selection.pinHint")
         row.accessories = [.insert(displayed: .always, actionHandler: pin)]
         return row
     }
 
-    private func taskRow(_ task: TaskNode, identifier: String, action: @escaping () -> Void) -> ListRow {
+    private func taskRow(_ task: TaskNode, action: @escaping () -> Void) -> ListRow {
         let identity = context.store.taskIdentityPresentation(for: task)
         return ListRow.text(
             id: task.id.uuidString,
             title: identity.title,
             subtitle: identity.parentPath,
-            identifier: identifier,
             onSelect: action
         )
         .icon(identity.visual)

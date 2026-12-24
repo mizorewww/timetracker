@@ -30,10 +30,6 @@ final class TaskQuantityEntryViewController: EditorViewController {
         )
     }
 
-    override var identifierPrefix: String? {
-        "task.detail.quantity"
-    }
-
     override var hasUnsavedChanges: Bool {
         draft != initialDraft
     }
@@ -57,7 +53,6 @@ final class TaskQuantityEntryViewController: EditorViewController {
                 id: "amount",
                 title: AppStrings.localized("task.quantity.entry.editor.amount"),
                 value: draft.amount,
-                identifier: "task.detail.quantity.amount",
                 onChange: { [weak self] in
                     self?.draft.amount = $0
                     self?.reload()
@@ -67,8 +62,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
         if hasUnsavedChanges, isValid == false {
             rows.append(.message(
                 id: "validation",
-                text: TaskQuantityEntryMutationError.invalidAmount.localizedDescription,
-                identifier: "task.detail.quantity.validation"
+                text: TaskQuantityEntryMutationError.invalidAmount.localizedDescription
             ))
         }
         rows += [
@@ -80,8 +74,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
             .date(
                 id: "date",
                 title: AppStrings.localized("task.quantity.entry.editor.date"),
-                date: draft.recordedAt,
-                identifier: "task.detail.quantity.date"
+                date: draft.recordedAt
             ) { [weak self] in
                 self?.draft.recordedAt = $0
                 self?.reload()
@@ -95,8 +88,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
                 id: "delete",
                 title: AppStrings.localized("task.quantity.entry.editor.delete"),
                 symbol: "trash",
-                isDestructive: true,
-                identifier: "task.detail.quantity.delete"
+                isDestructive: true
             ) { [weak self] in self?.confirmDelete(entry) }]))
         }
         return sections
@@ -117,8 +109,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
         confirm(
             title: AppStrings.localized("task.quantity.entry.editor.deleteTitle"),
             message: AppStrings.localized("task.quantity.entry.editor.deleteMessage"),
-            actionTitle: AppStrings.localized("task.quantity.entry.editor.deleteConfirm"),
-            actionIdentifier: "task.detail.quantity.delete.confirm"
+            actionTitle: AppStrings.localized("task.quantity.entry.editor.deleteConfirm")
         ) { [weak self, context] in
             self?.run { try context.store.deleteTaskQuantityEntry(entry) }
         }

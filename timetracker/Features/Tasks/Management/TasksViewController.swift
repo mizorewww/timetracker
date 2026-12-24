@@ -17,14 +17,8 @@ final class TasksViewController: SearchableListViewController {
             UIDeferredMenuElement.uncached { [weak self] in $0(self?.addMenuElements ?? []) },
         ]))
         addButton.accessibilityLabel = AppStrings.localized("tasks.add")
-        addButton.accessibilityIdentifier = "tasks.add"
         navigationItem.rightBarButtonItem = addButton
-        installSearch(prompt: AppStrings.localized("tasks.searchPrompt"), identifier: "tasks.search.field")
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "tasks.view"
+        installSearch(prompt: AppStrings.localized("tasks.searchPrompt"))
     }
 
     override func updateProperties() {
@@ -93,7 +87,6 @@ final class TasksViewController: SearchableListViewController {
             headerConfiguration: TaskCategoryHeaderView.configuration(
                 for: section,
                 isExpanded: section.rows.isEmpty ? nil : isExpanded,
-                identifier: "tasks.category.disclosure.\(section.id)",
                 menu: categoryActions(section),
                 onToggle: { [weak self] in
                     self?.collapsedSectionIDs.toggle(section.id)
@@ -123,7 +116,6 @@ final class TasksViewController: SearchableListViewController {
         if let model {
             content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
         }
-        content.disclosureIdentifier = "tasks.disclosure.\(taskID.uuidString)"
         content.checklist = store.checklistProgress(for: task)
         content.workedSeconds = rollup?.workedSeconds ?? 0
         content.isRunning = model.map(store.showsRunningMark) ?? (store.activeSegment(for: taskID) != nil)
@@ -141,9 +133,7 @@ final class TasksViewController: SearchableListViewController {
         content.accessibilityValue = spokenValue(of: content, rollup: rollup, childCount: childCount)
         content.accessibilityHint = AppStrings.localized("tasks.openDetail")
         if store.isTaskAvailableForTracking(task) || store.activeSegment(for: taskID) != nil {
-            content.timer = .init(
-                kind: store.timerActionKind(for: task), identifier: "tasks.timer.\(taskID.uuidString)"
-            )
+            content.timer = .init(kind: store.timerActionKind(for: task))
         }
 
         return ListRow.task(
@@ -187,8 +177,7 @@ final class TasksViewController: SearchableListViewController {
         let create = [
             RowAction(
                 title: AppStrings.localized("tasks.newRoot"),
-                symbol: "plus",
-                identifier: "tasks.addRoot"
+                symbol: "plus"
             ) { [weak self] in self?.addTask(categoryID: nil) },
             RowAction(title: AppStrings.localized("taskCategory.new"), symbol: "square.grid.2x2") {
                 router.present(.taskCategoryEditor(TaskCategoryEditorDraft()))
@@ -196,14 +185,12 @@ final class TasksViewController: SearchableListViewController {
             RowAction(
                 title: AppStrings.localized("menu.sortCategories"),
                 symbol: "arrow.up.arrow.down",
-                isEnabled: store.taskCategories.count > 1,
-                identifier: "tasks.sortCategories"
+                isEnabled: store.taskCategories.count > 1
             ) { router.present(.taskCategoryOrdering) },
         ]
         let generate = RowAction(
             title: AppStrings.localized("aiTaskPlan.generateMenu"),
-            symbol: "sparkles",
-            identifier: "tasks.generatePlan"
+            symbol: "sparkles"
         ) { router.present(.aiTaskPlanGenerator) }
         return [create, [generate]].map { actions in
             UIMenu(options: .displayInline, children: actions.map(\.menuElement))

@@ -42,7 +42,6 @@ extension ListRow {
                     view.configure(record)
                 }
             },
-            identifier: "home.timeline.entry.\(record.id.uuidString)",
             onSelect: {
                 if hasPage {
                     openTask(taskID)
@@ -64,7 +63,7 @@ extension ListRow {
     ) -> ListRow {
         var row = self
         row.menu = Self.recordActions(segmentID, taskID: taskID, context: context, presenter: presenter)
-        row.menuButtonIdentifier = "timeline.more.\(segmentID.uuidString)"
+        row.showsMenuButton = true
         return row
     }
 

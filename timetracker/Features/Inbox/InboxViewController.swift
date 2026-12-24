@@ -23,7 +23,6 @@ final class InboxViewController: ListViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "inbox.view"
         NotificationCenter.default.addObserver(
             self, selector: #selector(saveTypedTitle), name: UIApplication.willResignActiveNotification, object: nil
         )
@@ -87,8 +86,7 @@ final class InboxViewController: ListViewController {
             ),
             subtitle: store.parentPath(for: task) ?? store.effectiveCategory(for: task)?.title,
             symbol: "checkmark.circle",
-            showsDisclosure: true,
-            identifier: "inbox.filed"
+            showsDisclosure: true
         ) { [store] in store.openTaskDetail(task.id, in: .inbox) }
         row.isReorderable = false
         return row
@@ -147,7 +145,6 @@ final class InboxViewController: ListViewController {
             }
         }
         let actions = InboxItemView.Actions(
-            applyIdentifier: "inbox.suggestion.apply.\(destination?.automationIdentifier ?? "")",
             apply: apply,
             retry: { [store] in store.retryInboxSuggestion(item) },
             dismiss: dismiss
@@ -229,20 +226,17 @@ final class InboxViewController: ListViewController {
             actions += [
                 RowAction(
                     title: AppStrings.localized("inbox.route.childTask"),
-                    symbol: "arrow.turn.down.right",
-                    identifier: "inbox.route.childTask.\(id)"
+                    symbol: "arrow.turn.down.right"
                 ) { [weak self] in
                     self?.chooseTask(for: item, context: .inboxChildTaskParent) { .childTask(parentTaskID: $0) }
                 },
                 RowAction(
                     title: AppStrings.localized("inbox.route.categoryTask"),
-                    symbol: "square.grid.2x2",
-                    identifier: "inbox.route.categoryTask.\(id)"
+                    symbol: "square.grid.2x2"
                 ) { [weak self] in self?.chooseCategory(for: item) },
                 RowAction(
                     title: AppStrings.localized("inbox.route.checklistItem"),
-                    symbol: "checklist",
-                    identifier: "inbox.route.checklistItem.\(id)"
+                    symbol: "checklist"
                 ) { [weak self] in
                     self?.chooseTask(for: item, context: .inboxChecklistTarget) { .checklist(taskID: $0) }
                 },

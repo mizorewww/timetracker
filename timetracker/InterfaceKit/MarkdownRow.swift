@@ -3,14 +3,13 @@ import UIKit
 
 extension ListRow {
     /// Rendered, selectable Markdown.
-    static func markdown(id: String, text: String, identifier: String? = nil) -> ListRow {
+    static func markdown(id: String, text: String) -> ListRow {
         ListRow(
             id: id,
             content: text,
             configuration: { _ in
                 ViewConfiguration<MarkdownRowView> { $0.setMarkdown(text) }
-            },
-            identifier: identifier
+            }
         )
     }
 }

@@ -70,23 +70,6 @@ extension TaskHierarchyPickerSelectionContext {
         }
     }
 
-    var accessibilityIdentifier: String {
-        switch self {
-        case .pomodoro:
-            "pomodoro.taskPicker"
-        case .timeRecord:
-            "ledgerEditor.taskPicker"
-        case .inboxChildTaskParent:
-            "inbox.childTask.parentPicker"
-        case .inboxChecklistTarget:
-            "inbox.checklistItem.taskPicker"
-        case .todayHeatmap:
-            "settings.todayHeatmap.taskPicker"
-        case .taskParent:
-            "task.editor.parentPicker"
-        }
-    }
-
     var selectionHint: String {
         switch self {
         case .pomodoro:

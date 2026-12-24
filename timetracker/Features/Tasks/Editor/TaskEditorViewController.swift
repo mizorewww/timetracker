@@ -20,21 +20,12 @@ final class TaskEditorViewController: EditorViewController {
         title = AppStrings.localized("editor.task.newTitle")
     }
 
-    override var identifierPrefix: String? {
-        "task.editor"
-    }
-
     override var hasUnsavedChanges: Bool {
         session.hasUnsavedChanges
     }
 
     override var canSave: Bool {
         session.isValid
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = "task.editor"
     }
 
     override func viewIsAppearing(_ animated: Bool) {

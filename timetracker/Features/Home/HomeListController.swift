@@ -64,14 +64,13 @@ final class HomeListController: ListViewController {
                     note: store.focusRun(of: segment).map {
                         .init(symbol: "flame.fill", text: store.pomodoroProgressText(for: $0))
                     },
-                    timer: .init(kind: .stop, identifier: "home.timer.stop.\(segment.id.uuidString)"),
+                    timer: .init(kind: .stop),
                     runningSince: segment.startedAt,
                     summaryIdentifier: "home.activeTimer.task.\(segment.taskID.uuidString)",
                     accessibilityValue: AppStrings.localized("status.running"),
                     accessibilityHint: AppStrings.localized("tasks.openDetail")
                 ),
                 id: "active.\(segment.id)",
-                identifier: "home.activeTimer.\(segment.id.uuidString)",
                 actions: store.task(for: segment.taskID).map { TaskActions(task: $0, context: context) },
                 onTimer: { [context] in context.stop(segment) },
                 onSelect: { [weak self] in self?.openTask(segment.taskID) }
@@ -83,7 +82,7 @@ final class HomeListController: ListViewController {
                 title: AppStrings.localized("home.now.title"), identifier: "home.activeTimers"
             ),
             footer: segments.isEmpty ? AppStrings.localized("timer.chooseTaskFooter") : nil,
-            rows: timers + [breakRow()].compactMap(\.self) + [startRow(id: "start", identifier: "home.startTimer")]
+            rows: timers + [breakRow()].compactMap(\.self) + [startRow(id: "start")]
         )
     }
 
@@ -103,15 +102,14 @@ final class HomeListController: ListViewController {
                         TimeDisplayFormatter.hourMinute(deadline)
                     )
                     : AppStrings.localized("pomodoro.breakEnded")
-            ),
-            identifier: "home.break"
+            )
         ) { [store] in store.showDestination(.pomodoro) }
     }
 
-    private func startRow(id: String, identifier: String) -> ListRow {
+    private func startRow(id: String) -> ListRow {
         let mode = store.timerPickerMode
         return .button(
-            id: id, title: mode.title, symbol: mode.systemImage, identifier: identifier
+            id: id, title: mode.title, symbol: mode.systemImage
         ) { [context] in context.presentationRouter.present(.startTaskPicker) }
     }
 
@@ -149,10 +147,8 @@ final class HomeListController: ListViewController {
                     identity: store.taskIdentityPresentation(for: task),
                     timer: .init(
                         kind: isRunning ? .running : store.timerActionKind(for: task),
-                        identifier: "home.quickStart.timer.\(task.id.uuidString)",
                         isEnabled: isRunning == false
                     ),
-                    summaryIdentifier: "home.quickStart.task.\(task.id.uuidString)",
                     accessibilityValue: isRunning ? AppStrings.localized("status.running") : nil,
                     accessibilityHint: AppStrings.localized("tasks.openDetail")
                 ),
@@ -165,8 +161,7 @@ final class HomeListController: ListViewController {
         let edit = ListRow.button(
             id: "quickStart.edit",
             title: AppStrings.localized("quickStart.edit"),
-            symbol: "slider.horizontal.3",
-            identifier: "home.quickStart.edit"
+            symbol: "slider.horizontal.3"
         ) { [context] in
             context.presentationRouter.present(
                 .quickStartEditor(selectedIDs: context.store.quickStartTaskIDs)
@@ -175,11 +170,11 @@ final class HomeListController: ListViewController {
         return ListSection(
             id: "quickStart",
             headerConfiguration: SectionHeaderView.configuration(
-                title: AppStrings.quickStart, identifier: "home.quickStart", info: .quickStart, presenter: self
+                title: AppStrings.quickStart, info: .quickStart, presenter: self
             ),
             footer: tasks.isEmpty ? AppStrings.localized("quickStart.empty.description") : nil,
             rows: (rows.isEmpty
-                ? [startRow(id: "quickStart.start", identifier: "home.quickStart.startTimer")]
+                ? [startRow(id: "quickStart.start")]
                 : rows) + [edit]
         )
     }
@@ -194,7 +189,7 @@ final class HomeListController: ListViewController {
             value: DurationFormatter.compact(metrics.grossSeconds),
             amount: metrics.grossSeconds,
             isValueProminent: true
-        ), identifier: "home.overview.gross")]
+        ))]
         if showsWall {
             rows.append(.detail(id: "overview.wall", DetailRow(
                 icon: .init(symbol: "clock", tint: Theme.wallTime),
@@ -202,13 +197,12 @@ final class HomeListController: ListViewController {
                 value: DurationFormatter.compact(metrics.wallSeconds),
                 amount: metrics.wallSeconds,
                 isValueProminent: true
-            ), identifier: "home.overview.wall"))
+            )))
         }
         return ListSection(
             id: "overview",
             headerConfiguration: SectionHeaderView.configuration(
                 title: AppStrings.localized("home.overview.title"),
-                identifier: "home.overview.header",
                 info: .overview(showsWallTime: showsWall),
                 presenter: self
             ),
@@ -239,20 +233,18 @@ final class HomeListController: ListViewController {
                         }
                     )
                 }
-            }, identifier: "home.weeklyGross.chart")
+            })
             : .text(
                 id: "week.empty",
                 title: AppStrings.localized("home.weeklyGross.empty"),
                 subtitle: AppStrings.localized("home.weeklyGross.emptyDescription"),
-                symbol: "chart.bar.xaxis",
-                identifier: "home.weeklyGross.empty"
+                symbol: "chart.bar.xaxis"
             )
         return ListSection(
             id: "week",
             headerConfiguration: SectionHeaderView.configuration(
                 title: title,
                 subtitle: week.hasTrackedTime ? totals("home.weeklyGross.totalFormat") { DurationFormatter.chart($0) } : nil,
-                identifier: "home.weeklyGross.header",
                 info: showsWall ? .weeklyGross : nil,
                 presenter: self
             ),
@@ -291,9 +283,7 @@ final class HomeListController: ListViewController {
         }
         return ListSection(
             id: "timeline",
-            headerConfiguration: SectionHeaderView.configuration(
-                title: AppStrings.todayTimeline, identifier: "home.timeline"
-            ),
+            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.todayTimeline),
             rows: rows
         )
     }
@@ -309,7 +299,6 @@ final class HomeListController: ListViewController {
             id: "forecasts",
             headerConfiguration: SectionHeaderView.configuration(
                 title: AppStrings.localized("forecast.today.title"),
-                identifier: "home.forecasts.header",
                 info: .forecast,
                 presenter: self
             ),
@@ -355,9 +344,7 @@ final class HomeListController: ListViewController {
         guard events.isEmpty == false else { return nil }
         return ListSection(
             id: "countdown",
-            headerConfiguration: SectionHeaderView.configuration(
-                title: AppStrings.localized("settings.countdown"), identifier: "home.countdown"
-            ),
+            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.localized("settings.countdown")),
             rows: events.map { event in
                 .detail(id: "countdown.\(event.id)", DetailRow(
                     icon: .init(symbol: "calendar", tint: .systemPurple),

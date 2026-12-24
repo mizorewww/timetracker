@@ -66,7 +66,7 @@ final class TaskForm {
 
     var titleErrorRow: ListRow? {
         session.titleError.map {
-            .message(id: "title.error", text: $0.localizedDescription, identifier: "task.editor.title.error")
+            .message(id: "title.error", text: $0.localizedDescription)
         }
     }
 
@@ -77,8 +77,7 @@ final class TaskForm {
         rows.append(.symbolPicker(
             id: "symbol",
             symbolName: draft.iconName,
-            colorHex: draft.colorHex,
-            identifier: "symbol.picker.open.task"
+            colorHex: draft.colorHex
         ) { [self] in openSymbolPicker() })
 
         let inheritedCategory = parent.flatMap(store.effectiveCategory(for:)).map {
@@ -107,8 +106,7 @@ final class TaskForm {
             id: "parent",
             title: AppStrings.localized("editor.task.parent"),
             value: value,
-            showsDisclosure: true,
-            identifier: "task.editor.parent"
+            showsDisclosure: true
         ) { [self] in openParentPicker() }
     }
 
@@ -141,8 +139,7 @@ final class TaskForm {
             id: "category",
             title: AppStrings.localized("taskCategory.title"),
             options: [none] + store.taskCategories.map { ($0.id, $0.title) },
-            selection: draft.categoryID,
-            identifier: "task.editor.category"
+            selection: draft.categoryID
         ) { [self] in draft.categoryID = $0 }
     }
 
@@ -156,7 +153,6 @@ final class TaskForm {
                 value: draft.estimatedMinutes ?? 0,
                 placeholder: AppStrings.localized("editor.task.notSet"),
                 maximumDigits: 3,
-                identifier: "task.editor.estimate",
                 onChange: { [self] in
                     draft.estimatedMinutes = $0 == 0 ? nil : min($0, TaskEstimatePolicy.minuteRange.upperBound)
                 },
@@ -165,8 +161,7 @@ final class TaskForm {
             .toggle(
                 id: "due.toggle",
                 title: AppStrings.localized("editor.task.setDue"),
-                isOn: draft.dueAt != nil,
-                identifier: "task.editor.due.toggle"
+                isOn: draft.dueAt != nil
             ) { [self] isOn in
                 if isOn {
                     draft.dueAt = removedDueDate ?? Self.defaultDueDate
@@ -208,42 +203,36 @@ final class TaskForm {
             id: "quantity.toggle",
             title: AppStrings.localized("task.quantity.editor.toggle"),
             isOn: draft.quantityGoal != nil,
-            isEnabled: isIncomplete == false,
-            identifier: "task.editor.quantity.toggle"
+            isEnabled: isIncomplete == false
         ) { [self] in setQuantityEnabled($0) }]
         if let goal = draft.quantityGoal {
             rows.append(.numberField(
                 id: "quantity.target",
                 title: AppStrings.localized("task.quantity.editor.target"),
                 value: goal.targetAmount,
-                identifier: "task.editor.quantity.target",
                 onChange: { [self] in updateQuantityGoal(\.targetAmount, to: $0) },
                 onEndEditing: onCommit
             ))
             let unit = AppStrings.localized("task.quantity.editor.unit")
             rows.append(isUnitLocked
-                ? .text(id: "quantity.unit.locked", title: unit, value: goal.unitLabel, identifier: "task.editor.quantity.unit")
+                ? .text(id: "quantity.unit.locked", title: unit, value: goal.unitLabel)
                 : .textField(
                     id: "quantity.unit",
                     title: unit,
                     text: goal.unitLabel,
                     placeholder: unit,
-                    identifier: "task.editor.quantity.unit",
                     configure: { $0.textAlignment = .right },
                     onChange: { [self] in updateQuantityGoal(\.unitLabel, to: $0) },
                     onEndEditing: onCommit
                 ))
             if let error = TaskProgressDraftPersistencePolicy.quantityValidationError(for: goal) {
-                rows.append(.message(
-                    id: "quantity.error", text: error.localizedDescription, identifier: "task.editor.quantity.error"
-                ))
+                rows.append(.message(id: "quantity.error", text: error.localizedDescription))
             }
         }
         if isIncomplete {
             rows.append(.message(
                 id: "quantity.sync.error",
-                text: TaskProgressDraftMutationError.incompleteQuantityGraph.localizedDescription,
-                identifier: "task.editor.quantity.sync.error"
+                text: TaskProgressDraftMutationError.incompleteQuantityGraph.localizedDescription
             ))
         }
         return ListSection(
@@ -269,8 +258,7 @@ final class TaskForm {
             page.confirm(
                 title: AppStrings.localized("task.quantity.editor.remove.title"),
                 message: AppStrings.localized("task.quantity.editor.remove.message"),
-                actionTitle: AppStrings.localized("task.quantity.editor.remove.confirm"),
-                actionIdentifier: "task.editor.quantity.remove.confirm"
+                actionTitle: AppStrings.localized("task.quantity.editor.remove.confirm")
             ) { [session] in session.draft.quantityGoal = nil }
         }
     }
@@ -289,16 +277,14 @@ final class TaskForm {
             [.text(
                 id: "recurrence.generated",
                 title: AppStrings.localized("task.recurrence.editor.generatedTask"),
-                symbol: "calendar.badge.clock",
-                identifier: "task.editor.recurrence.generated"
+                symbol: "calendar.badge.clock"
             )]
         } else {
             [.toggle(
                 id: "recurrence.daily",
                 title: AppStrings.localized("task.recurrence.editor.daily"),
                 isOn: draft.dailyRecurrence?.isEnabled == true,
-                isEnabled: isBlocked == false || draft.dailyRecurrence != nil,
-                identifier: "task.editor.recurrence.daily"
+                isEnabled: isBlocked == false || draft.dailyRecurrence != nil
             ) { [session] in session.setDailyRecurrenceEnabled($0) }]
         }
         return ListSection(
@@ -428,20 +414,17 @@ final class TaskForm {
         let button = isEditingNotes
             ? RowAction(
                 title: AppStrings.localized(isNew ? "task.notes.preview" : "task.notes.doneEditing"),
-                swipeTitle: isNew ? nil : AppStrings.done,
-                identifier: "task.editor.notes.done"
+                swipeTitle: isNew ? nil : AppStrings.done
             ) { [self] in showNotesPreview() }
             : RowAction(
                 title: AppStrings.localized("task.notes.edit"),
-                swipeTitle: AppStrings.edit,
-                identifier: "task.editor.notes.edit"
+                swipeTitle: AppStrings.edit
             ) { [self] in editNotes() }
         let row: ListRow = if isEditingNotes {
             .textView(
                 id: Self.notesRow,
                 text: draft.notes,
                 minimumHeight: 88,
-                identifier: "task.editor.notes.field",
                 accessibilityLabel: AppStrings.localized("editor.task.notes"),
                 onChange: { [self] in draft.notes = $0 },
                 onEndEditing: onCommit
@@ -451,11 +434,10 @@ final class TaskForm {
                 id: "notes.empty",
                 title: AppStrings.localized("task.notes.empty"),
                 symbol: "note.text",
-                titleColor: .secondaryLabel,
-                identifier: "task.editor.notes.empty"
+                titleColor: .secondaryLabel
             ) { [self] in editNotes() }
         } else {
-            .markdown(id: "notes.preview", text: draft.notes, identifier: "task.detail.notes.markdown")
+            .markdown(id: "notes.preview", text: draft.notes)
         }
         return ListSection(
             id: "notes",
@@ -503,7 +485,6 @@ private final class ChecklistSymbolButton: PressableButton {
         configuration?.image = UIImage(systemName: hasSymbol ? visual.symbolName : "square.dashed")
         configuration?.baseForegroundColor = isDefault ? .tertiaryLabel : UIColor.task(hex: visual.colorHex) ?? .tintColor
         alpha = item.isCompleted ? 0.4 : 1
-        accessibilityIdentifier = "symbol.picker.open.checklist.\(item.id.uuidString)"
         onlyAction(for: .primaryActionTriggered, action)
     }
 }

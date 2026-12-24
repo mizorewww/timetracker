@@ -45,11 +45,6 @@ final class TaskPickerViewController: SearchableListViewController {
         installSearch(prompt: AppStrings.localized("tasks.searchPrompt"))
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        collectionView.accessibilityIdentifier = mode().selectionContext?.accessibilityIdentifier ?? "timer.taskPicker"
-    }
-
     override func makeSections() -> [ListSection] {
         let mode = mode()
         title = mode.selectionContext?.navigationTitle ?? store.timerPickerMode.title
@@ -106,8 +101,7 @@ final class TaskPickerViewController: SearchableListViewController {
             if let onSelectNone {
                 var none = ListRow.text(
                     id: "none",
-                    title: AppStrings.localized("editor.task.rootLevel"),
-                    identifier: "taskHierarchy.none"
+                    title: AppStrings.localized("editor.task.rootLevel")
                 ) {
                     UISelectionFeedbackGenerator().selectionChanged()
                     onSelectNone()
@@ -164,7 +158,6 @@ final class TaskPickerViewController: SearchableListViewController {
             content.context = .hierarchical
             content.depth = tree.depth
             content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
-            content.disclosureIdentifier = "taskHierarchy.disclosure.\(taskID.uuidString)"
         }
         content.checklist = store.checklistProgress(for: task)
         content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
@@ -186,13 +179,11 @@ final class TaskPickerViewController: SearchableListViewController {
         )
 
         let select: () -> Void
-        let identifier: String?
         if let selection = mode.selectionContext {
             content.isRunning = isRunning
             content.accessibilityHint = isLimitReached
                 ? mode.limitReachedHint
                 : (isEnabled ? selection.selectionHint : unavailableReason)
-            identifier = "\(selection.accessibilityIdentifier).select.\(taskID.uuidString)"
             select = { [onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
                 onSelect(taskID)
@@ -203,19 +194,15 @@ final class TaskPickerViewController: SearchableListViewController {
                 : store.timerPickerMode == .switchTimer ? .switchTimer : .start
             content.timer = .init(
                 kind: kind,
-                identifier: "timer.taskPicker.\(isRunning ? "stop" : "select").\(taskID.uuidString)",
                 isEnabled: isEnabled
             )
-            content.summaryIdentifier = "timer.taskPicker.summary.\(taskID.uuidString)"
             if isRunning == false {
                 content.accessibilityHint = isEnabled ? kind.accessibilityHint : unavailableReason
             }
-            identifier = nil
             select = { [weak self] in self?.runTimerAction(taskID) }
         }
         return .task(
             content,
-            identifier: identifier,
             onToggleExpansion: { [weak self] in
                 self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()

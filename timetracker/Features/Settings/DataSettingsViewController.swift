@@ -85,7 +85,7 @@ final class DataSettingsViewController: SettingsPageViewController, UIDocumentPi
         isCheckingSync = true
         reload()
         Task {
-            _ = await store.refreshCloudAccountStatus()
+            await store.refreshCloudAccountStatus()
             isCheckingSync = false
             reload()
         }

@@ -7,7 +7,7 @@ struct TestHostIsolationTests {
     @Test
     func theTestsDoNotReachTheDataOfTheInstalledApp() {
         #expect(AppDefaults.shared !== UserDefaults.standard)
-        #expect(KeychainLLMCredentialStore.defaultService != "me.mezorewww.timetracker.credentials")
+        #expect(KeychainLLMCredentialStore.service != "me.mezorewww.timetracker.credentials")
         #expect(SharedWidgetSnapshotStore.effectiveSuiteName != SharedWidgetSnapshotStore.suiteName)
     }
 }

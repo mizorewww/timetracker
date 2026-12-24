@@ -1,15 +1,4 @@
-import CloudKit
 import Foundation
-
-nonisolated struct CloudAccountStatusClient: Sendable {
-    let fetchStatus: @Sendable () async throws -> CKAccountStatus
-
-    static func live(containerIdentifier: String) -> Self {
-        Self {
-            try await CKContainer(identifier: containerIdentifier).accountStatus()
-        }
-    }
-}
 
 nonisolated enum CloudAccountUnavailableReason: Equatable, Sendable {
     case noAccount

@@ -28,26 +28,13 @@ extension TimeTrackerStore {
         }
     }
 
-    @discardableResult
-    func refreshCloudAccountStatus(
-        client: CloudAccountStatusClient? = nil,
-        checkedAt: Date = Date()
-    ) async -> CloudAccountCheckOutcome {
-        let resolvedClient: CloudAccountStatusClient = if let client {
-            client
-        } else {
-            .live(containerIdentifier: AppCloudSync.containerIdentifier)
-        }
+    func refreshCloudAccountStatus() async {
         let requestID = UUID()
         cloudAccountCheckRequestID = requestID
-        let outcome = await AppCloudSync.checkAccountStatus(
-            client: resolvedClient,
-            checkedAt: checkedAt
-        )
+        let outcome = await AppCloudSync.checkAccountStatus()
         if cloudAccountCheckRequestID == requestID {
             cloudAccountCheck = outcome
         }
-        return outcome
     }
 
     func refresh() throws {

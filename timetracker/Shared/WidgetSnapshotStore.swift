@@ -70,11 +70,7 @@ nonisolated struct SharedWidgetSnapshotStore {
             || CommandLine.arguments.contains("--uitesting")
     }
 
-    let defaults: UserDefaults?
-
-    init(defaults: UserDefaults? = UserDefaults(suiteName: Self.effectiveSuiteName)) {
-        self.defaults = defaults
-    }
+    let defaults = UserDefaults(suiteName: Self.effectiveSuiteName)
 
     func save(_ snapshot: WidgetSnapshot) throws {
         guard let defaults else {

@@ -28,20 +28,9 @@ struct KeychainLLMCredentialStore: LLMCredentialStoring {
 
     /// A test host runs with the identity of the installed app and must not
     /// reach the user's key.
-    static let defaultService = AppRuntimeEnvironment.isTestHost
+    static let service = AppRuntimeEnvironment.isTestHost
         ? "me.mezorewww.timetracker.credentials.testhost"
         : "me.mezorewww.timetracker.credentials"
-
-    private let service: String
-    private let account: String
-
-    init(
-        service: String = defaultService,
-        account: String = "llm-api-key"
-    ) {
-        self.service = service
-        self.account = account
-    }
 
     func readCredential() throws -> LLMCredential? {
         var query = baseQuery
@@ -99,8 +88,8 @@ struct KeychainLLMCredentialStore: LLMCredentialStoring {
     private var baseQuery: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrService as String: Self.service,
+            kSecAttrAccount as String: "llm-api-key",
             kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
         ]
     }

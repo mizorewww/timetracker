@@ -9,13 +9,9 @@ import SwiftData
 @MainActor
 final class RemoteChangeHistoryCursor {
     private var lastToken: DefaultHistoryToken?
-    private var baselineDate: Date
-
-    /// `baselineDate` must not be later than the startup full refresh; the
-    /// store creates its cursor before configuring, so that holds.
-    init(baselineDate: Date = Date()) {
-        self.baselineDate = baselineDate
-    }
+    /// Not later than the startup full refresh: the store creates its cursor
+    /// before it is configured.
+    private var baselineDate = Date()
 
     /// What changed since the previous call. Unreadable history (for example an
     /// expired token) falls back to a full refresh and restarts the cursor from

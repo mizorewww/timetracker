@@ -100,14 +100,10 @@ enum AppCloudSync {
         logger.fault("Persistent storage fell back to in-memory store: \(error.localizedDescription, privacy: .public)")
     }
 
-    static func checkAccountStatus(
-        client: CloudAccountStatusClient? = nil,
-        checkedAt: Date = Date()
-    ) async -> CloudAccountCheckOutcome {
-        let resolvedClient = client ?? .live(containerIdentifier: containerIdentifier)
+    static func checkAccountStatus() async -> CloudAccountCheckOutcome {
         let result: CloudAccountCheckResult
         do {
-            switch try await resolvedClient.fetchStatus() {
+            switch try await CKContainer(identifier: containerIdentifier).accountStatus() {
             case .available:
                 result = .available
             case .noAccount:
@@ -125,6 +121,6 @@ enum AppCloudSync {
             result = .failed(message: error.localizedDescription)
         }
         logger.info("CloudKit account check completed: \(String(describing: result), privacy: .public)")
-        return CloudAccountCheckOutcome(checkedAt: checkedAt, result: result)
+        return CloudAccountCheckOutcome(checkedAt: Date(), result: result)
     }
 }

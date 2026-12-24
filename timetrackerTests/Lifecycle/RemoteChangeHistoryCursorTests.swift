@@ -9,7 +9,7 @@ struct RemoteChangeHistoryCursorTests {
     func catchUpRefreshesOnlyScopesOfModelsChangedSinceThePreviousCall() throws {
         let container = try makeDiskContainer()
         let readerContext = ModelContext(container)
-        let cursor = RemoteChangeHistoryCursor(baselineDate: Date())
+        let cursor = RemoteChangeHistoryCursor()
 
         let writerContext = ModelContext(container)
         writerContext.insert(CountdownEvent(title: "Launch", date: Date(), deviceID: "remote"))
@@ -27,7 +27,7 @@ struct RemoteChangeHistoryCursorTests {
     func catchUpSkipsThisProcessesStoreMutationsButNotOtherWriters() throws {
         let container = try makeDiskContainer()
         let readerContext = ModelContext(container)
-        let cursor = RemoteChangeHistoryCursor(baselineDate: Date())
+        let cursor = RemoteChangeHistoryCursor()
 
         let localContext = ModelContext(container)
         try localContext.performAtomicMutation(author: .localMutation) {

@@ -39,6 +39,7 @@ final class DisclosureHeaderView: UIControl {
             view.chevron.setExpanded(isExpanded, animated: view.window != nil)
             view.accessibilityLabel = title
             view.accessibilityHint = AppStrings.localized(isExpanded ? "tasks.collapse" : "tasks.expand")
+            view.accessibilityExpandedStatus = isExpanded ? .expanded : .collapsed
             view.accessibilityIdentifier = identifier
             view.onlyAction(for: .touchUpInside, onToggle)
         }

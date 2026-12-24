@@ -90,6 +90,7 @@ final class TaskCategoryHeaderView: UIView {
             ? nil
             : AppStrings.localized("taskCategory.forecastDisabled")
         toggle.accessibilityHint = isExpanded.map { AppStrings.localized($0 ? "tasks.collapse" : "tasks.expand") }
+        toggle.accessibilityExpandedStatus = isExpanded.map { $0 ? .expanded : .collapsed } ?? .unsupported
         toggle.accessibilityTraits = isExpanded == nil ? .header : [.header, .button]
 
         menuButton.hide(when: menu.isEmpty)

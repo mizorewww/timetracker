@@ -225,8 +225,11 @@ final class PomodoroViewController: ListViewController {
             let rounds = "\(run.completedFocusRounds)/\(run.targetRounds) \(AppStrings.localized("pomodoro.roundUnit"))"
             return ListRow.detail(id: "run.\(run.id)", DetailRow(
                 icon: .init(symbol: symbol, tint: tint),
-                title: store.task(for: run.taskID).map(store.path(for:)) ?? store.taskTitle(for: run),
-                lines: [.caption("\(store.pomodoroStateLabel(for: run)) · \(rounds)")],
+                title: store.taskTitle(for: run),
+                lines: [
+                    store.task(for: run.taskID).flatMap(store.parentPath(for:)).map { .caption($0) },
+                    .caption("\(store.pomodoroStateLabel(for: run)) · \(rounds)"),
+                ].compactMap(\.self),
                 value: run.endedAt.map { TimeDisplayFormatter.monthDayHourMinute($0) }
             ))
         }

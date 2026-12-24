@@ -20,6 +20,8 @@ extension TimeTrackerStore {
         }
         materializeCurrentDailyTaskRecurrences()
         reconcileActivePomodoro()
+        // A Shortcut may have added an item without asking for one.
+        autoSuggestInboxItemsIfNeeded()
         enqueueCommittedMutationSystemProjections(
             events: [.fullSync]
         )

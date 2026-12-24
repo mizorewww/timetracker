@@ -39,6 +39,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         setNeedsUpdateProperties()
     }
 
+    /// Drags a row by touch.
+    private let press = UILongPressGestureRecognizer()
+
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.delegate = self
@@ -56,7 +59,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
             make.bottom.equalTo(view.keyboardLayoutGuide.snp.top)
         }
         setContentScrollView(collectionView)
-        let press = UILongPressGestureRecognizer(target: self, action: #selector(dragRow))
+        press.addTarget(self, action: #selector(dragRow))
         // The mouse scrolls without dragging, so it moves a row at once.
         let drag = UIPanGestureRecognizer(target: self, action: #selector(dragRow))
         press.allowedTouchTypes = [UITouch.TouchType.direct, .pencil].map { $0.rawValue as NSNumber }
@@ -463,7 +466,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     ) -> UIContextMenuConfiguration? {
         guard let indexPath = indexPaths.first,
               let id = dataSource.itemIdentifier(for: indexPath),
-              rows[id]?.contextMenu.isEmpty == false
+              rows[id]?.contextMenu.isEmpty == false,
+              // A finger held on such a row drags it.
+              canReorder(id) == false || press.numberOfTouches == 0
         else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
             self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }

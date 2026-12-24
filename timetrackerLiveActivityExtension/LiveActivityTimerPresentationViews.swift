@@ -45,15 +45,6 @@ struct TimerText: View {
             .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.72)
-            // A time with an end fills the width it gets.
-            .multilineTextAlignment(.trailing)
-            .frame(
-                minWidth: style == .lockScreen ? 78 : 64,
-                idealWidth: style == .lockScreen ? 88 : 72,
-                maxWidth: style == .lockScreen ? 104 : 84,
-                minHeight: 44,
-                alignment: .trailing
-            )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(String(localized: "live.timer.elapsed"))
             .accessibilityValue(stopwatchText)

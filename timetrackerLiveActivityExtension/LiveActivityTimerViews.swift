@@ -44,6 +44,15 @@ struct LiveActivityTimerRow: View {
             Spacer(minLength: 6)
 
             timer
+                // A time with an end fills the width it gets.
+                .multilineTextAlignment(.trailing)
+                .frame(
+                    minWidth: style == .lockScreen ? 78 : 64,
+                    idealWidth: style == .lockScreen ? 88 : 72,
+                    maxWidth: style == .lockScreen ? 104 : 84,
+                    minHeight: 44,
+                    alignment: .trailing
+                )
                 .layoutPriority(2)
         }
     }

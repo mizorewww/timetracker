@@ -1,10 +1,9 @@
 import Foundation
 
-/// Value copies of the SwiftData rows analytics reads. They are captured on
-/// the main actor from the store's read models, which already hold one
-/// last-write-wins row per ID, so the aggregation can run off the main actor
-/// without touching a persistent model or deduplicating again.
-nonisolated struct AnalyticsSegmentRecord: PersistentUUIDModel, Sendable {
+/// Value copies of the SwiftData rows analytics reads, taken on the main actor
+/// so that the aggregation can run off it. The store's read models hold one row
+/// per ID and none that was deleted.
+nonisolated struct AnalyticsSegmentRecord: Sendable {
     let id: UUID
     let sessionID: UUID
     let taskID: UUID
@@ -13,10 +12,6 @@ nonisolated struct AnalyticsSegmentRecord: PersistentUUIDModel, Sendable {
     let startedAt: Date
     let endedAt: Date?
     let source: TimeSessionSource
-    let createdAt: Date
-    let updatedAt: Date
-    let deletedAt: Date?
-    let deviceID: String
 
     @MainActor
     init(_ segment: TimeSegment, dailyTaskID: UUID) {
@@ -27,23 +22,15 @@ nonisolated struct AnalyticsSegmentRecord: PersistentUUIDModel, Sendable {
         startedAt = segment.startedAt
         endedAt = segment.endedAt
         source = segment.source
-        createdAt = segment.createdAt
-        updatedAt = segment.updatedAt
-        deletedAt = segment.deletedAt
-        deviceID = segment.deviceID
     }
 }
 
-nonisolated struct AnalyticsTaskRecord: PersistentUUIDModel, Sendable {
+nonisolated struct AnalyticsTaskRecord: Sendable {
     let id: UUID
     let parentID: UUID?
     let title: String
     let iconName: String?
     let colorHex: String?
-    let createdAt: Date
-    let updatedAt: Date
-    let deletedAt: Date?
-    let deviceID: String
 
     @MainActor
     init(_ task: TaskNode, parentID: UUID?) {
@@ -52,45 +39,14 @@ nonisolated struct AnalyticsTaskRecord: PersistentUUIDModel, Sendable {
         title = task.title
         iconName = task.iconName
         colorHex = task.colorHex
-        createdAt = task.createdAt
-        updatedAt = task.updatedAt
-        deletedAt = task.deletedAt
-        deviceID = task.deviceID
     }
 }
 
-nonisolated struct AnalyticsSessionRecord: PersistentUUIDModel, Sendable {
-    let id: UUID
-    let taskID: UUID
-    let titleSnapshot: String?
-    let startedAt: Date
-    let createdAt: Date
-    let updatedAt: Date
-    let deletedAt: Date?
-    let deviceID: String
-
-    @MainActor
-    init(_ session: TimeSession) {
-        id = session.id
-        taskID = session.taskID
-        titleSnapshot = session.titleSnapshot
-        startedAt = session.startedAt
-        createdAt = session.createdAt
-        updatedAt = session.updatedAt
-        deletedAt = session.deletedAt
-        deviceID = session.deviceID
-    }
-}
-
-nonisolated struct AnalyticsCategoryRecord: PersistentUUIDModel, Sendable {
+nonisolated struct AnalyticsCategoryRecord: Sendable {
     let id: UUID
     let title: String
     let iconName: String?
     let colorHex: String?
-    let createdAt: Date
-    let updatedAt: Date
-    let deletedAt: Date?
-    let deviceID: String
 
     @MainActor
     init(_ category: TaskCategory) {
@@ -98,10 +54,6 @@ nonisolated struct AnalyticsCategoryRecord: PersistentUUIDModel, Sendable {
         title = category.title
         iconName = category.iconName
         colorHex = category.colorHex
-        createdAt = category.createdAt
-        updatedAt = category.updatedAt
-        deletedAt = category.deletedAt
-        deviceID = category.deviceID
     }
 }
 
@@ -111,12 +63,12 @@ nonisolated struct AnalyticsSnapshotInput: Sendable {
     let period: DateInterval
     let evaluatedAt: Date
     let calendar: Calendar
-    let tasks: [AnalyticsTaskRecord]
-    let taskCategories: [AnalyticsCategoryRecord]
+    let taskByID: [UUID: AnalyticsTaskRecord]
     /// Visible category of each root task, from the assignments' logical winners.
-    let categoryIDByRootTaskID: [UUID: UUID]
+    let categoryByRootTaskID: [UUID: AnalyticsCategoryRecord]
     let segments: [AnalyticsSegmentRecord]
-    let sessions: [AnalyticsSessionRecord]
+    /// What a task that is gone was called in its latest record.
+    let recordedTitleByTaskID: [UUID: String]
     let cancelledPomodoroSessionIDs: Set<UUID>
     let taskPathByID: [UUID: String]
     let taskParentPathByID: [UUID: String]
@@ -140,13 +92,16 @@ nonisolated struct AnalyticsSnapshotInput: Sendable {
         self.period = period
         self.evaluatedAt = evaluatedAt
         self.calendar = calendar
-        self.tasks = tasks
-        self.taskCategories = taskCategories.map(AnalyticsCategoryRecord.init)
-        categoryIDByRootTaskID = taskCategoryAssignments
+        taskByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        let categoryByID = Dictionary(uniqueKeysWithValues: taskCategories.map { ($0.id, AnalyticsCategoryRecord($0)) })
+        categoryByRootTaskID = taskCategoryAssignments
             .logicalWinners(by: \.taskID)
-            .compactMapValues { $0.deletedAt == nil ? $0.categoryID : nil }
+            .compactMapValues { $0.deletedAt == nil ? categoryByID[$0.categoryID] : nil }
         self.segments = segments
-        self.sessions = sessions.map(AnalyticsSessionRecord.init)
+        recordedTitleByTaskID = sessions
+            .filter { $0.titleSnapshot?.isEmpty == false }
+            .sorted { $0.startedAt < $1.startedAt }
+            .reduce(into: [:]) { $0[$1.taskID] = $1.titleSnapshot }
         self.cancelledPomodoroSessionIDs = cancelledPomodoroSessionIDs
         self.taskPathByID = taskPathByID
         self.taskParentPathByID = taskParentPathByID

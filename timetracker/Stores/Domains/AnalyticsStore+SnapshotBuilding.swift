@@ -10,133 +10,66 @@ nonisolated extension AnalyticsStore {
 
     func snapshot(_ input: AnalyticsSnapshotInput) -> AnalyticsSnapshot {
         PerformanceSignpost.interval("Analytics snapshot generation") {
-            let rangeSegments = segmentsForAnalytics(
-                input.segments,
-                interval: input.period,
-                evaluatedAt: input.evaluatedAt
+            let items = boundedSegments(input.segments, in: input.period, now: input.evaluatedAt)
+            let focusRoundSegmentIDs = completedFocusRoundSegmentIDs(
+                in: input.segments,
+                period: input.period,
+                evaluatedAt: input.evaluatedAt,
+                cancelledPomodoroSessionIDs: input.cancelledPomodoroSessionIDs
             )
-            return analyticsSnapshot(
+            let overview = overview(items: items, completedFocusRoundCount: focusRoundSegmentIDs.count)
+            let taskBreakdown = taskBreakdown(items: items, input: input)
+            let comparison = comparison(
+                segments: input.segments,
                 range: input.range,
-                tasks: input.tasks,
-                taskCategories: input.taskCategories,
-                categoryIDByRootTaskID: input.categoryIDByRootTaskID,
-                rangeSegments: rangeSegments,
-                allSegments: input.segments,
-                sessions: input.sessions,
-                cancelledPomodoroSessionIDs: input.cancelledPomodoroSessionIDs,
-                taskPathByID: input.taskPathByID,
-                taskParentPathByID: input.taskParentPathByID,
+                currentInterval: input.period,
+                evaluatedAt: input.evaluatedAt,
+                calendar: input.calendar
+            )
+            let rhythm = rhythm(items: items, calendar: input.calendar)
+            let quality = quality(items: items)
+            let isDay = input.range == .today
+            return AnalyticsSnapshot(
+                range: input.range,
+                overview: overview,
+                comparison: comparison,
+                rhythm: rhythm,
+                quality: quality,
+                insights: insights(
+                    overview: overview,
+                    comparison: comparison,
+                    rhythm: rhythm,
+                    quality: quality,
+                    taskBreakdown: taskBreakdown
+                ),
                 daily: dailyBreakdown(
-                    segments: rangeSegments,
+                    segments: input.segments,
                     range: input.range,
                     interval: input.period,
                     evaluatedAt: input.evaluatedAt,
                     calendar: input.calendar
                 ),
-                period: input.period,
-                evaluatedAt: input.evaluatedAt,
-                calendar: input.calendar
+                todayActivity: isDay ? hourlyActivity(items: items, input: input) : [],
+                timeline: isDay ? timeline(items: items, input: input) : .empty,
+                completedFocusRoundSegmentIDs: focusRoundSegmentIDs,
+                taskBreakdown: taskBreakdown,
+                rootBreakdown: rootBreakdown(items: items, input: input),
+                categoryBreakdown: categoryBreakdown(items: items, input: input),
+                overlaps: overlapSegments(items: items, input: input)
             )
         }
     }
+}
 
-    func analyticsSnapshot(
-        range: AnalyticsRange,
-        tasks: [AnalyticsTaskRecord],
-        taskCategories: [AnalyticsCategoryRecord],
-        categoryIDByRootTaskID: [UUID: UUID],
-        rangeSegments: [AnalyticsSegmentRecord],
-        allSegments: [AnalyticsSegmentRecord],
-        sessions: [AnalyticsSessionRecord],
-        cancelledPomodoroSessionIDs: Set<UUID>,
-        taskPathByID: [UUID: String],
-        taskParentPathByID: [UUID: String],
-        daily: [DailyAnalyticsPoint],
-        period: DateInterval,
-        evaluatedAt cutoff: Date,
-        calendar: Calendar
-    ) -> AnalyticsSnapshot {
-        let boundedRangeSegments = boundedSegments(
-            rangeSegments,
-            in: period,
-            now: cutoff
-        )
-        let focusRoundSegmentIDs = completedFocusRoundSegmentIDs(
-            in: allSegments,
-            period: period,
-            evaluatedAt: cutoff,
-            cancelledPomodoroSessionIDs: cancelledPomodoroSessionIDs
-        )
-        let overview = overview(
-            items: boundedRangeSegments,
-            completedFocusRoundCount: focusRoundSegmentIDs.count
-        )
-        let taskBreakdown = taskBreakdown(
-            items: boundedRangeSegments,
-            tasks: tasks,
-            sessions: sessions,
-            taskPathByID: taskPathByID
-        )
-        let comparison = comparison(
-            segments: allSegments,
-            range: range,
-            currentInterval: period,
-            evaluatedAt: cutoff,
-            calendar: calendar
-        )
-        let rhythm = rhythm(items: boundedRangeSegments, calendar: calendar)
-        let quality = quality(items: boundedRangeSegments)
-        let rootBreakdown = rootBreakdown(
-            segments: rangeSegments,
-            tasks: tasks,
-            sessions: sessions,
-            taskPathByID: taskPathByID,
-            interval: period,
-            evaluatedAt: cutoff
-        )
-        let categoryBreakdown = categoryBreakdown(
-            segments: rangeSegments,
-            tasks: tasks,
-            taskCategories: taskCategories,
-            categoryIDByRootTaskID: categoryIDByRootTaskID,
-            interval: period,
-            evaluatedAt: cutoff
-        )
-        return AnalyticsSnapshot(
-            range: range,
-            overview: overview,
-            comparison: comparison,
-            rhythm: rhythm,
-            quality: quality,
-            insights: insights(
-                overview: overview,
-                comparison: comparison,
-                rhythm: rhythm,
-                quality: quality,
-                taskBreakdown: taskBreakdown
-            ),
-            daily: daily,
-            todayActivity: range == .today
-                ? hourlyActivity(items: boundedRangeSegments, tasks: tasks, sessions: sessions, calendar: calendar)
-                : [],
-            timeline: range == .today
-                ? timeline(
-                    items: boundedRangeSegments,
-                    tasks: tasks,
-                    sessions: sessions,
-                    taskParentPathByID: taskParentPathByID,
-                    day: period
-                )
-                : .empty,
-            completedFocusRoundSegmentIDs: focusRoundSegmentIDs,
-            taskBreakdown: taskBreakdown,
-            rootBreakdown: rootBreakdown,
-            categoryBreakdown: categoryBreakdown,
-            overlaps: overlapSegments(
-                items: boundedRangeSegments,
-                tasks: tasks,
-                sessions: sessions
-            )
-        )
+nonisolated extension AnalyticsSnapshotInput {
+    /// A task that is gone keeps the name of its latest record.
+    func title(ofTask taskID: UUID) -> String {
+        taskByID[taskID]?.title ?? recordedTitleByTaskID[taskID] ?? AppStrings.localized("task.unavailable")
+    }
+
+    func rootTask(of taskID: UUID) -> AnalyticsTaskRecord? {
+        var root = taskByID[taskID]
+        while let parent = root?.parentID.flatMap({ taskByID[$0] }) { root = parent }
+        return root
     }
 }

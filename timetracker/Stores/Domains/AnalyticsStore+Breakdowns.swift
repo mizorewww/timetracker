@@ -60,7 +60,7 @@ nonisolated extension AnalyticsStore {
         now: Date
     ) -> [AnalyticsBoundedSegment] {
         segments.compactMap { segment in
-            guard segment.deletedAt == nil, let clipped = TrackedTimePolicy.interval(
+            guard let clipped = TrackedTimePolicy.interval(
                 startedAt: segment.startedAt,
                 endedAt: segment.endedAt,
                 now: now,
@@ -75,6 +75,7 @@ nonisolated extension AnalyticsStore {
         }
     }
 
+    /// One point for every day of the interval that has begun.
     func dailyBreakdown(
         segments: [AnalyticsSegmentRecord],
         range: AnalyticsRange,
@@ -82,32 +83,27 @@ nonisolated extension AnalyticsStore {
         evaluatedAt cutoff: Date,
         calendar: Calendar
     ) -> [DailyAnalyticsPoint] {
-        let summaries = DailySummaryService.summaries(
-            segments: segments,
-            interval: interval,
-            now: cutoff,
-            calendar: calendar
-        )
-        return DailySummaryService.visibleSummaries(
-            summaries,
-            interval: interval,
-            evaluatedAt: cutoff
-        ).map { summary in
-            DailyAnalyticsPoint(
-                date: summary.date,
-                grossSeconds: summary.grossSeconds,
-                wallSeconds: summary.wallClockSeconds,
-                label: dayLabel(for: summary.date, range: range, calendar: calendar)
-            )
-        }
+        days(in: interval, calendar: calendar)
+            .filter { $0.start < max(cutoff, interval.start) }
+            .map { day in
+                let overview = overview(items: boundedSegments(segments, in: day, now: cutoff))
+                return DailyAnalyticsPoint(
+                    date: day.start,
+                    grossSeconds: overview.grossSeconds,
+                    wallSeconds: overview.wallSeconds,
+                    label: dayLabel(for: day.start, range: range, calendar: calendar)
+                )
+            }
     }
 
-    func segmentsForAnalytics(
-        _ segments: [AnalyticsSegmentRecord],
-        interval: DateInterval,
-        evaluatedAt cutoff: Date
-    ) -> [AnalyticsSegmentRecord] {
-        segments.filter { overlaps($0, interval: interval, now: cutoff) }
+    private func days(in interval: DateInterval, calendar: Calendar) -> [DateInterval] {
+        var days: [DateInterval] = []
+        var start = interval.start
+        while start < interval.end, let day = calendar.dateInterval(of: .day, for: start) {
+            days.append(DateInterval(start: start, end: min(day.end, interval.end)))
+            start = day.end
+        }
+        return days
     }
 
     private func dayLabel(for date: Date, range: AnalyticsRange, calendar: Calendar) -> String {
@@ -120,15 +116,6 @@ nonisolated extension AnalyticsStore {
         case .month:
             return "\(calendar.component(.day, from: date))"
         }
-    }
-
-    private func overlaps(_ segment: AnalyticsSegmentRecord, interval: DateInterval, now: Date) -> Bool {
-        segment.deletedAt == nil && TrackedTimePolicy.overlaps(
-            startedAt: segment.startedAt,
-            endedAt: segment.endedAt,
-            interval: interval,
-            now: now
-        )
     }
 }
 
@@ -148,8 +135,7 @@ nonisolated enum AnalyticsFocusRoundPolicy {
         evaluatedAt cutoff: Date,
         cancelledPomodoroSessionIDs: Set<UUID>
     ) -> Bool {
-        guard segment.deletedAt == nil,
-              segment.source == .pomodoro,
+        guard segment.source == .pomodoro,
               cancelledPomodoroSessionIDs.contains(segment.sessionID) == false,
               let endedAt = segment.endedAt,
               endedAt > segment.startedAt

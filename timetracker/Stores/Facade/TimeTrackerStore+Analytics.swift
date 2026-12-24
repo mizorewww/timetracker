@@ -124,7 +124,7 @@ extension TimeTrackerStore {
             currentInterval: current,
             calendar: calendar
         )
-        let interval = DateInterval(start: previous?.start ?? current.start, end: current.end)
+        let interval = DateInterval(start: previous.start, end: current.end)
         return visibleSegments(
             overlapping: interval,
             now: evaluation.cutoff

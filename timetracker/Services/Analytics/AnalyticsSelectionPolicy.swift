@@ -33,36 +33,4 @@ nonisolated enum AnalyticsSelectionPolicy {
             return next.hour < best.hour ? next : best
         }
     }
-
-    static func latestSessionTitleByTaskID(
-        sessions: [AnalyticsSessionRecord]
-    ) -> [UUID: String] {
-        let latestSessionByTaskID = sessions.reduce(
-            into: [UUID: AnalyticsSessionRecord]()
-        ) { result, session in
-            guard session.deletedAt == nil,
-                  session.titleSnapshot?.isEmpty == false
-            else {
-                return
-            }
-            guard let existing = result[session.taskID] else {
-                result[session.taskID] = session
-                return
-            }
-            if sessionPrecedes(existing, session) {
-                result[session.taskID] = session
-            }
-        }
-        return latestSessionByTaskID.compactMapValues(\.titleSnapshot)
-    }
-
-    private static func sessionPrecedes(_ lhs: AnalyticsSessionRecord, _ rhs: AnalyticsSessionRecord) -> Bool {
-        if lhs.startedAt != rhs.startedAt {
-            return lhs.startedAt < rhs.startedAt
-        }
-        if lhs.updatedAt != rhs.updatedAt {
-            return lhs.updatedAt < rhs.updatedAt
-        }
-        return lhs.id < rhs.id
-    }
 }

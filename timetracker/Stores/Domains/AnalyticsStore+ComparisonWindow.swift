@@ -5,7 +5,7 @@ nonisolated extension AnalyticsStore {
         for range: AnalyticsRange,
         currentInterval: DateInterval,
         calendar: Calendar
-    ) -> DateInterval? {
+    ) -> DateInterval {
         let component: Calendar.Component = switch range {
         case .today:
             .day
@@ -14,14 +14,8 @@ nonisolated extension AnalyticsStore {
         case .month:
             .month
         }
-        guard let previousStart = calendar.date(
-            byAdding: component,
-            value: -1,
-            to: currentInterval.start
-        ) else {
-            return nil
-        }
-        return DateInterval(start: previousStart, end: currentInterval.start)
+        let start = calendar.date(byAdding: component, value: -1, to: currentInterval.start)
+        return DateInterval(start: start ?? currentInterval.start, end: currentInterval.start)
     }
 
     func comparisonWindow(
@@ -29,14 +23,12 @@ nonisolated extension AnalyticsStore {
         currentInterval: DateInterval,
         evaluatedAt cutoff: Date,
         calendar: Calendar
-    ) -> AnalyticsComparisonWindow? {
-        guard let previousInterval = previousDecisionInterval(
+    ) -> AnalyticsComparisonWindow {
+        let previousInterval = previousDecisionInterval(
             for: range,
             currentInterval: currentInterval,
             calendar: calendar
-        ) else {
-            return nil
-        }
+        )
 
         let currentEnd = min(max(cutoff, currentInterval.start), currentInterval.end)
         if currentEnd == currentInterval.end {

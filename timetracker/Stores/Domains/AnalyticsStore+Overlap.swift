@@ -5,19 +5,11 @@ nonisolated extension AnalyticsStore {
     /// time first.
     func overlapSegments(
         items: [AnalyticsBoundedSegment],
-        tasks: [AnalyticsTaskRecord],
-        sessions: [AnalyticsSessionRecord]
+        input: AnalyticsSnapshotInput
     ) -> [OverlapAnalyticsPoint] {
-        let taskByID = tasks.latestByID()
-        let fallbackTitleByTaskID = AnalyticsSelectionPolicy.latestSessionTitleByTaskID(sessions: sessions)
-        return overlapWindows(items: items).map { window in
+        overlapWindows(items: items).map { window in
             let participants = window.taskIDs.map { taskID in
-                OverlapAnalyticsParticipant(
-                    id: taskID,
-                    title: taskByID[taskID]?.title
-                        ?? fallbackTitleByTaskID[taskID]
-                        ?? AppStrings.localized("task.unavailable")
-                )
+                OverlapAnalyticsParticipant(id: taskID, title: input.title(ofTask: taskID))
             }
             return OverlapAnalyticsPoint(
                 start: window.start,

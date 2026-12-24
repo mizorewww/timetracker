@@ -44,7 +44,7 @@ nonisolated extension AnalyticsStore {
         tasks: [AnalyticsTaskRecord],
         itemsByTaskID: [UUID: [AnalyticsBoundedSegment]]
     ) -> [AnalyticsGroupBreakdownPoint] {
-        let childrenByParentID = Dictionary(grouping: tasks.filter { $0.deletedAt == nil }, by: \.parentID)
+        let childrenByParentID = Dictionary(grouping: tasks, by: \.parentID)
         var points: [AnalyticsGroupBreakdownPoint] = []
         let directItems = itemsByTaskID[task.id] ?? []
         if !directItems.isEmpty {

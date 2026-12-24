@@ -38,15 +38,16 @@ struct LedgerMathTests {
         )
 
         let totals = TimeAggregationService.secondsByDay(intervals: [long], calendar: calendar)
-        let summaries = try DailySummaryService.summaries(
+        let days = try AnalyticsStore().dailyBreakdown(
             segments: [AnalyticsSegmentRecord(record, dailyTaskID: record.taskID)],
+            range: .week,
             interval: DateInterval(start: day(5), end: day(10)),
-            now: day(10),
+            evaluatedAt: day(10),
             calendar: calendar
         )
 
         #expect(try totals[day(7)] == 86400)
-        #expect(try summaries.first { $0.grossSeconds > 0 }?.date == day(8))
+        #expect(try days.first { $0.grossSeconds > 0 }?.date == day(8))
     }
 
     @Test

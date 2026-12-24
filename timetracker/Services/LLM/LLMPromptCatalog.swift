@@ -73,17 +73,17 @@ nonisolated enum LLMPromptKind: String, CaseIterable, Identifiable, Sendable {
 
             - **Category**: a broad, durable reporting group.
             - **Task**: an independently timed work unit. Use `create_task` for \
-              work that is useful to time independently.
+            work that is useful to time independently.
             - **Child task**: an independently timed work unit that belongs \
-              inside another task. Use `create_task` with that task's exact \
-              UUID as `parentID`.
+            inside another task. Use `create_task` with that task's exact \
+            UUID as `parentID`.
             - **Checklist item**: an untimed completion step inside exactly one \
-              task. Use `create_checklist_item`; it cannot be timed \
-              independently and has no estimate, due date, or child work.
+            task. Use `create_checklist_item`; it cannot be timed \
+            independently and has no estimate, due date, or child work.
             - **Quantity goal**: numeric progress such as pages, repetitions, or \
-              glasses. Include a clear target and unit.
+            glasses. Include a clear target and unit.
             - **Daily recurrence**: work that should produce one occurrence each \
-              day. Combine it with a quantity goal when both are useful.
+            day. Combine it with a quantity goal when both are useful.
 
             ### Keep the result actionable
 

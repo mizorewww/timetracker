@@ -13,8 +13,6 @@ extension TimeTrackerStore {
     enum StoreError: LocalizedError {
         case notConfigured
         case taskSelectionRequired
-        case invalidTimeRange
-        case taskTrackingUnavailable
         case llmConfigurationIncomplete
 
         var errorDescription: String? {
@@ -23,10 +21,6 @@ extension TimeTrackerStore {
                 "TimeTrackerStore has not been configured with a ModelContext."
             case .taskSelectionRequired:
                 Self.localized("task.selectRequired")
-            case .invalidTimeRange:
-                Self.localized("time.endAfterStart")
-            case .taskTrackingUnavailable:
-                Self.localized("task.archived.trackingUnavailable")
             case .llmConfigurationIncomplete:
                 Self.localized("settings.llm.needsSetup")
             }

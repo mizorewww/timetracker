@@ -6,12 +6,6 @@ extension TimeTrackerStore {
         guard let taskID = draft.taskID else {
             throw StoreError.taskSelectionRequired
         }
-        guard draft.endedAt > draft.startedAt else {
-            throw StoreError.invalidTimeRange
-        }
-        guard trackableTaskIDs.contains(taskID) else {
-            throw StoreError.taskTrackingUnavailable
-        }
         try performRecordCommand {
             try StoreScopedSegmentCommandCoordinator(session: $0).addManualTime(draft: draft, taskID: taskID)
         }

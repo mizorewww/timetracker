@@ -20,7 +20,8 @@ extension TaskRollup {
             : .disabled
         var sourceCount = forecast.remainingSeconds == nil ? 0 : 1
         var sourceTaskID = sourceCount == 0 ? nil : task.id
-        let forecastChildren = isForecastEligible ? children.filter(\.isDisplayableForecast) : []
+        // A daily template has no forecast of its own, but today's task below it.
+        let forecastChildren = children.filter(\.isDisplayableForecast)
         if forecastChildren.isEmpty == false {
             sourceCount += forecastChildren.reduce(0) { $0 + $1.forecastSourceTaskCount }
             sourceTaskID = sourceCount == 1 ? forecastChildren.first?.forecastSourceTaskID : nil

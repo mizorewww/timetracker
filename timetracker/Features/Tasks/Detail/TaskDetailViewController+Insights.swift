@@ -106,7 +106,8 @@ extension TaskDetailViewController {
 
 extension TaskDetailViewController {
     var forecastSection: ListSection? {
-        let item = store.forecastDisplayItem(for: taskID)
+        let isOnTodaysTask = store.task(for: taskID).map(store.isForecastOnTodaysTask) == true
+        let item = isOnTodaysTask ? nil : store.forecastDisplayItem(for: taskID)
         guard let rollup = item?.rollup ?? store.rollup(for: taskID) else { return nil }
         func value(_ name: String, _ value: String) -> ListRow {
             .text(id: "forecast.\(name)", title: AppStrings.localized("forecast.\(name)"), value: value)
@@ -120,7 +121,7 @@ extension TaskDetailViewController {
             ))
         }
         rows.append(value("worked", DurationFormatter.compact(rollup.workedSeconds)))
-        if rollup.isDisplayableForecast {
+        if item != nil {
             rows += [
                 value("remaining", DurationFormatter.compact(rollup.remainingSeconds ?? 0)),
                 value("projectedDays", rollup.projectedDaysDisplayText),
@@ -135,7 +136,7 @@ extension TaskDetailViewController {
                 info: .forecast,
                 presenter: self
             ),
-            footer: store.task(for: taskID).map(store.isForecastOnTodaysTask) == true
+            footer: isOnTodaysTask
                 ? AppStrings.localized("forecast.reason.dailyTask")
                 : rollup.reason,
             rows: rows

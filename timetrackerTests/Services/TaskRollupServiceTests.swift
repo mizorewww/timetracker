@@ -38,6 +38,27 @@ struct TaskRollupServiceTests {
         #expect(parentRollup.forecastSourceTaskID == child.id)
     }
 
+    /// A daily template cannot be timed, but the task of today below it can.
+    @Test
+    func aTaskWithoutAForecastPassesOnThoseBelowIt() {
+        let parent = TaskNode(title: "Health", parentID: nil, deviceID: "test")
+        let plan = TaskNode(title: "Plan", parentID: parent.id, deviceID: "test")
+        let template = TaskNode(title: "Yoga", parentID: parent.id, deviceID: "test")
+        let today = TaskNode(title: "Yoga", parentID: template.id, deviceID: "test")
+        plan.estimatedSeconds = 300
+        today.estimatedSeconds = 30
+
+        var store = RollupStore()
+        store.refresh(
+            tasks: [parent, plan, template, today],
+            records: [],
+            checklistItems: [],
+            forecastEligibleTaskIDs: [parent.id, plan.id, today.id],
+            now: now
+        )
+        #expect(store.rollup(for: parent.id)?.remainingSeconds == 330)
+    }
+
     @Test
     func completedChecklistProducesACompletedZeroRemainingForecast() throws {
         let task = TaskNode(title: "Done", parentID: nil, deviceID: "test")

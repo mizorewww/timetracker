@@ -420,9 +420,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     title: task.title,
                     progress: .init(fraction: item.rollup.completionFraction, tint: tint),
                     value: item.rollup.remainingDisplayText,
-                    valueCaption: item.rollup.projectedDays == nil
-                        ? item.rollup.forecastState.displayName
-                        : item.rollup.projectedDaysDisplayText
+                    valueCaption: item.rollup.projectedDays == nil ? nil : item.rollup.projectedDaysDisplayText
                 ),
                 showsDisclosure: true,
                 hint: AppStrings.localized("tasks.openDetail")

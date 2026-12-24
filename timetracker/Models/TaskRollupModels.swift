@@ -37,25 +37,6 @@ enum ForecastState {
     case completed
     case aggregate
     case disabled
-
-    var displayName: String {
-        switch self {
-        case .ready:
-            AppStrings.localized("forecast.state.ready")
-        case .needsChecklist:
-            AppStrings.localized("forecast.state.needsChecklist")
-        case .needsCompletedItem:
-            AppStrings.localized("forecast.state.needsCompletedItem")
-        case .needsTrackedTime:
-            AppStrings.localized("forecast.state.needsTrackedTime")
-        case .completed:
-            AppStrings.localized("forecast.state.completed")
-        case .aggregate:
-            AppStrings.localized("forecast.state.aggregate")
-        case .disabled:
-            AppStrings.localized("forecast.state.disabled")
-        }
-    }
 }
 
 struct TaskRollup: Equatable {

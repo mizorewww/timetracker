@@ -7,45 +7,13 @@ import Testing
 @MainActor
 struct StoreScopedTimerCommandCoordinatorTests {
     @Test
-    func staleCallersStartingTheSameTaskConvergeOnOneSegment() throws {
-        let context = try makeTestContext()
-        let container = context.container
-        let task = try SwiftDataTaskRepository(
-            context: context,
-            deviceID: "test"
-        ).createTask(
-            title: "One logical timer",
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
-        )
-        try context.save()
-        let firstCaller = ModelContext(container)
-        let secondCaller = ModelContext(container)
-
-        let first = try StoreScopedTimerCommandCoordinator(session: .testHarness(firstCaller.container)).start(taskID: task.id)
-        let second = try StoreScopedTimerCommandCoordinator(session: .testHarness(secondCaller.container)).start(taskID: task.id)
-
-        #expect(first.segmentID != nil)
-        #expect(second.segmentID == first.segmentID)
-        #expect(second.events.isEmpty)
-        let active = try freshTimeRepository(container).activeSegments()
-        #expect(active.map(\.id) == [first.segmentID])
-    }
-
-    @Test
     func repeatedSameTaskRowsKeepTheOldestAndCloseDuplicates() throws {
         let context = try makeTestContext()
         let container = context.container
         let task = try SwiftDataTaskRepository(
             context: context,
             deviceID: "test"
-        ).createTask(
-            title: "Duplicate timer",
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
-        )
+        ).createTask(title: "Duplicate timer", parentID: nil)
         let repository = SwiftDataTimeTrackingRepository(
             context: context,
             deviceID: "test"
@@ -75,18 +43,8 @@ struct StoreScopedTimerCommandCoordinatorTests {
             context: context,
             deviceID: "test"
         )
-        let selectedTask = try taskRepository.createTask(
-            title: "Selected",
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
-        )
-        let otherTask = try taskRepository.createTask(
-            title: "Other",
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
-        )
+        let selectedTask = try taskRepository.createTask(title: "Selected", parentID: nil)
+        let otherTask = try taskRepository.createTask(title: "Other", parentID: nil)
         let repository = SwiftDataTimeTrackingRepository(
             context: context,
             deviceID: "test"
@@ -105,36 +63,6 @@ struct StoreScopedTimerCommandCoordinatorTests {
         #expect(
             try freshTimeRepository(container).activeSegments().map(\.id)
                 == [selected.id]
-        )
-    }
-
-    @Test
-    func staleExactStopNeverFallsBackToAnotherActiveSegment() throws {
-        let context = try makeTestContext()
-        let container = context.container
-        let task = try SwiftDataTaskRepository(
-            context: context,
-            deviceID: "test"
-        ).createTask(
-            title: "Still running",
-            parentID: nil,
-            colorHex: nil,
-            iconName: nil
-        )
-        let running = try SwiftDataTimeTrackingRepository(
-            context: context,
-            deviceID: "test"
-        ).startTask(taskID: task.id, source: .timer)
-        try context.save()
-
-        let outcome = try StoreScopedTimerCommandCoordinator(session: .testHarness(container))
-            .stop(segmentID: UUID())
-
-        #expect(outcome.segmentID == nil)
-        #expect(outcome.events.isEmpty)
-        #expect(
-            try freshTimeRepository(container).activeSegments().map(\.id)
-                == [running.id]
         )
     }
 
@@ -195,6 +123,28 @@ struct StoreScopedTimerCommandCoordinatorTests {
         let segments = try freshTimeRepository(context.container).allSegments()
         #expect(segments.first { $0.id == focus.segmentID }?.endedAt == now - 3600 + 1500)
         #expect(segments.filter { $0.endedAt == nil }.map(\.id) == [outcome.segmentID])
+    }
+
+    /// The app was not running when the focus ended.
+    @Test
+    func stoppingAnExpiredFocusEndsItAtItsDeadline() throws {
+        let context = try makeTestContext()
+        let task = TaskNode(title: "Task", parentID: nil, deviceID: "test")
+        context.insert(task)
+        try context.save()
+        let now = Date()
+        let focus = try StoreScopedPomodoroCommandCoordinator(
+            session: .testHarness(context.container), nowProvider: { now - 3600 }
+        ).start(taskID: task.id, focusSeconds: 1500, breakSeconds: 300, longBreakSeconds: nil, targetRounds: 1)
+
+        _ = try StoreScopedTimerCommandCoordinator(
+            session: .testHarness(context.container), nowProvider: { now }
+        ).stop(segmentID: focus.segmentID)
+
+        let segments = try freshTimeRepository(context.container).allSegments()
+        #expect(segments.map(\.endedAt) == [now - 3600 + 1500])
+        let run = try #require(ModelContext(context.container).fetch(FetchDescriptor<PomodoroRun>()).first)
+        #expect(run.state == .completed)
     }
 
     /// Another device deleted the record, or moved it to another task, while

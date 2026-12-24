@@ -51,7 +51,7 @@ final class TimelineChartView: WidthSizedView {
             ChartText(
                 String(
                     format: AppStrings.localized("analytics.timeline.gap.omitted"),
-                    DurationFormatter.compact(Int(pause.interval.duration))
+                    DurationFormatter.compact(pause.interval.wholeSeconds)
                 ),
                 font: TimelineBarView.font,
                 color: .secondaryLabel

@@ -22,18 +22,11 @@ def main() -> int:
         print("Build info skipped: TARGET_BUILD_DIR or UNLOCALIZED_RESOURCES_FOLDER_PATH is missing.")
         return 0
 
-    srcroot = os.environ.get("SRCROOT", "")
-    if not srcroot:
-        srcroot = git_text(os.getcwd(), "rev-parse", "--show-toplevel") or os.getcwd()
-
+    srcroot = Path(__file__).resolve().parents[2]
     resource_dir = Path(target_build_dir) / resources_folder
     plist_path = resource_dir / "AppBuildInfo.plist"
 
-    branch = git_text(srcroot, "branch", "--show-current")
-    if not branch:
-        branch = git_text(srcroot, "rev-parse", "--abbrev-ref", "HEAD")
-    if not branch or branch == "HEAD":
-        branch = "detached"
+    branch = git_text(srcroot, "branch", "--show-current") or "detached"
 
     commit_full = git_text(srcroot, "rev-parse", "HEAD") or "unknown"
     commit_short = git_text(srcroot, "rev-parse", "--short=12", "HEAD") or "unknown"

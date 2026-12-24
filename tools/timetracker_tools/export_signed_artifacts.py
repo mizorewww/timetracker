@@ -2,7 +2,7 @@
 """归档 iOS 与 Mac(Mac Catalyst)Release 产物,导出开发签名 IPA,复制并签名校验 Mac .app,再生成 zip。
 
 默认产物位于 build/Archives/<timestamp> 与 build/Exports/<timestamp>,
-build/Exports/latest 指向最近一次导出。同秒重复执行自动追加 -1/-2 后缀。
+build/Exports/latest 指向最近一次导出。
 """
 
 from __future__ import annotations
@@ -30,12 +30,6 @@ def main() -> int:
 
     if latest_link.exists() and not latest_link.is_symlink():
         raise SystemExit(f"Refusing to replace non-symlink latest export path: {latest_link}")
-
-    suffix = 0
-    while archive_root.exists() or export_root.exists():
-        suffix += 1
-        archive_root = build_root / "Archives" / f"{timestamp}-{suffix}"
-        export_root = build_root / "Exports" / f"{timestamp}-{suffix}"
 
     ios_archive = archive_root / f"{PRODUCT_NAME}-iOS.xcarchive"
     mac_archive = archive_root / f"{PRODUCT_NAME}-macOS.xcarchive"

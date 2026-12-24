@@ -33,7 +33,7 @@ final class TimelineChartView: WidthSizedView {
 
     override func sizeDidChange() {
         let line = TimelineBarView.font.lineHeight.rounded(.up)
-        let previousLength = timeline.length
+        let previousHeight = height(forWidth: 0)
         timeline = TimelineLayout(entries: entries, minimumBar: line + 10, breakExtent: line + 18)
         let hour = Theme.font(.footnote, monospacedDigits: true)
         let boundary = Theme.font(.footnote, weight: .semibold, monospacedDigits: true)
@@ -59,7 +59,7 @@ final class TimelineChartView: WidthSizedView {
         }
         super.sizeDidChange()
         // Another size redraws anyway.
-        if timeline.length == previousLength { axis.redraw() }
+        if height(forWidth: 0) == previousHeight { axis.redraw() }
     }
 
     override func height(forWidth _: CGFloat) -> CGFloat {

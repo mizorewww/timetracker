@@ -123,8 +123,6 @@ final class TimeSession {
     }
 }
 
-extension TimeSession {}
-
 @Model
 final class TimeSegment {
     var id: UUID = UUID()

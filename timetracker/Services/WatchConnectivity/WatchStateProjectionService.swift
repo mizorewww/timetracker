@@ -35,13 +35,8 @@ nonisolated struct WatchStateProjectionService {
             selected[task.id] = WatchRecentTaskSnapshot(task: task, parentPath: taskParentPathByID[task.id])
         }
 
-        var quickStartRank = 0
-        for task in quickStartTasks
-            where selected[task.id] != nil && selected[task.id]?.quickStartRank == nil
-        {
-            guard quickStartRank < SystemSurfaceLimits.maximumQuickStartTasks else { break }
-            selected[task.id]?.quickStartRank = quickStartRank
-            quickStartRank += 1
+        for (rank, task) in quickStartTasks.enumerated() {
+            selected[task.id]?.quickStartRank = rank
         }
 
         return WatchStateSnapshot(

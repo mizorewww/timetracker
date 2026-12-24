@@ -209,8 +209,8 @@ final class TaskRowView: UIView {
     private func show(_ content: TaskRowContent, previous: TaskRowContent?) {
         let text = content.identity.text(for: content.context)
         let hasChildren = content.disclosure == .collapsed || content.disclosure == .expanded
-        disclosureSlot.isHidden = content.disclosure == .none
-        disclosure.isHidden = hasChildren == false
+        disclosureSlot.hide(when: content.disclosure == .none)
+        disclosure.hide(when: hasChildren == false)
         disclosure.accessibilityIdentifier = content.disclosureIdentifier
         disclosure.configure(
             isExpanded: content.disclosure == .expanded,
@@ -221,7 +221,7 @@ final class TaskRowView: UIView {
         icon.configure(content.identity.visual)
         titleLabel.text = text.primary
         pathLabel.text = text.secondary
-        pathLabel.isHidden = text.secondary == nil
+        pathLabel.hide(when: text.secondary == nil)
 
         if let checklist = content.checklist {
             progressBar.setProgress(Float(checklist.fraction), animated: previous != nil)
@@ -240,7 +240,7 @@ final class TaskRowView: UIView {
             )
         }
         noteIcon.image = content.note.flatMap { UIImage(systemName: $0.symbol) }
-        noteIcon.isHidden = content.note == nil
+        noteIcon.hide(when: content.note == nil)
         reveal(progressStack, content.checklist != nil)
         reveal(runningIcon, content.isRunning)
         reveal(rollingWorked, content.workedSeconds != nil)
@@ -259,7 +259,7 @@ final class TaskRowView: UIView {
             timerButton.accessibilityIdentifier = timer.identifier
             timerButton.isEnabled = timer.isEnabled
         }
-        timerButton.isHidden = content.timer == nil
+        timerButton.hide(when: content.timer == nil)
         summary.alpha = content.isEnabled ? 1 : 0.45
 
         summary.accessibilityIdentifier = content.summaryIdentifier
@@ -271,9 +271,8 @@ final class TaskRowView: UIView {
         if content.isChosen || content.isOpen { summary.accessibilityTraits.insert(.selected) }
     }
 
-    /// Stack views miscount repeated `isHidden` writes made while animating.
     private func reveal(_ view: UIView, _ isVisible: Bool) {
-        if view.isHidden == isVisible { view.isHidden = isVisible == false }
+        view.hide(when: isVisible == false)
         view.alpha = isVisible ? 1 : 0
         if view is UIImageView { view.transform = isVisible ? .identity : CGAffineTransform(scaleX: 0.3, y: 0.3) }
     }
@@ -321,7 +320,7 @@ final class TaskRowView: UIView {
         let progressWidth = progressBar.widthAnchor.constraint(equalToConstant: 76)
         progressWidth.priority = .defaultHigh
         progressWidth.isActive = true
-        progressBar.isHidden = style == .sidebar
+        progressBar.hide(when: style == .sidebar)
         progressStack.addArrangedSubviews([progressBar, rollingProgress])
         progressStack.spacing = 7
         progressStack.alignment = .center
@@ -401,8 +400,7 @@ final class TaskRowView: UIView {
     }
 
     private func updateDetailLine() {
-        let isEmpty = detailLine.arrangedSubviews.dropLast().allSatisfy(\.isHidden)
-        if detailLine.isHidden != isEmpty { detailLine.isHidden = isEmpty }
+        detailLine.hide(when: detailLine.arrangedSubviews.dropLast().allSatisfy(\.isHidden))
     }
 
     private func updateFacts() {
@@ -416,7 +414,7 @@ final class TaskRowView: UIView {
             }
             line.append(NSAttributedString(string: quantity.text))
         }
-        factsLabel.isHidden = line.length == 0
+        factsLabel.hide(when: line.length == 0)
         line.addAttributes(
             [.font: Theme.font(.caption1, monospacedDigits: true), .foregroundColor: UIColor.secondaryLabel],
             range: NSRange(location: 0, length: line.length)

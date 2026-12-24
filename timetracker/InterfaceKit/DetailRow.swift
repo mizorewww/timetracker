@@ -152,8 +152,8 @@ final class DetailRowView: UIView {
         guard detail != self.detail else { return }
         let previousAmount = self.detail?.amount
         self.detail = detail
-        tile.isHidden = detail.icon == nil || detail.icon?.style == .plain
-        glyph.isHidden = detail.icon?.style != .plain
+        tile.hide(when: detail.icon == nil || detail.icon?.style == .plain)
+        glyph.hide(when: detail.icon?.style != .plain)
         if let icon = detail.icon {
             if icon.style == .plain {
                 glyph.image = UIImage(systemName: icon.symbol)
@@ -165,7 +165,7 @@ final class DetailRowView: UIView {
         titleLabel.text = detail.title
         leading.alignment = detail.lines.isEmpty && detail.progress == nil ? .center : .top
         show(detail.lines)
-        progressView.isHidden = detail.progress == nil
+        progressView.hide(when: detail.progress == nil)
         if let progress = detail.progress {
             progressView.setProgress(Float(progress.fraction), animated: UIView.areAnimationsEnabled)
             progressView.progressTintColor = progress.tint
@@ -178,10 +178,10 @@ final class DetailRowView: UIView {
         } else {
             valueLabel.text = detail.value
         }
-        rollingValue.isHidden = detail.value == nil
+        rollingValue.hide(when: detail.value == nil)
         captionLabel.text = detail.valueCaption
-        captionLabel.isHidden = detail.valueCaption == nil
-        values.isHidden = detail.value == nil && detail.valueCaption == nil
+        captionLabel.hide(when: detail.valueCaption == nil)
+        values.hide(when: detail.value == nil && detail.valueCaption == nil)
 
         accessibilityLabel = detail.spoken?.label
             ?? ([detail.title] + detail.lines.map(\.text)).joined(separator: ", ")
@@ -201,7 +201,7 @@ final class DetailRowView: UIView {
             texts.insertInPlace(label, at: lineLabels.count)
         }
         for (index, label) in lineLabels.enumerated() {
-            label.isHidden = index >= lines.count
+            label.hide(when: index >= lines.count)
             guard index < lines.count else { continue }
             if case let .attributed(text) = lines[index] {
                 Motion.crossfade(label) { label.attributedText = text }

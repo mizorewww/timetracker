@@ -56,7 +56,7 @@ final class SectionHeaderView: UIView {
     ) -> ViewConfiguration<SectionHeaderView> {
         ViewConfiguration(insets: .init(top: 8, leading: 16, bottom: 8, trailing: 16)) { [weak presenter] header in
             header.show(title: title, subtitle: subtitle, identifier: identifier)
-            header.button.isHidden = info == nil
+            header.button.hide(when: info == nil)
             guard let info else { return }
             var configuration = UIButton.Configuration.plain()
             configuration.image = UIImage(systemName: "info.circle")
@@ -100,7 +100,7 @@ final class SectionHeaderView: UIView {
     private func show(title: String, subtitle: String?, identifier: String?) {
         titleLabel.text = title
         subtitleLabel.text = subtitle
-        subtitleLabel.isHidden = subtitle == nil
+        subtitleLabel.hide(when: subtitle == nil)
         labels.accessibilityLabel = [title, subtitle].compactMap(\.self).joined(separator: ", ")
         labels.accessibilityIdentifier = identifier
     }

@@ -88,9 +88,9 @@ final class TaskCategoryHeaderView: UIView {
         symbolView.preferredSymbolConfiguration = .init(font: font)
         symbolView.image = UIImage(systemName: section.iconName)
         symbolView.tintColor = UIColor(hex: section.colorHex) ?? .secondaryLabel
-        forecastIcon.isHidden = section.includesInForecast
+        forecastIcon.hide(when: section.includesInForecast)
 
-        chevron.isHidden = isExpanded == nil
+        chevron.hide(when: isExpanded == nil)
         if let isExpanded {
             chevron.setExpanded(isExpanded, animated: window != nil && shownSectionID == section.id)
         }
@@ -105,7 +105,7 @@ final class TaskCategoryHeaderView: UIView {
         toggle.accessibilityHint = isExpanded.map { AppStrings.localized($0 ? "tasks.collapse" : "tasks.expand") }
         toggle.accessibilityTraits = isExpanded == nil ? .header : [.header, .button]
 
-        menuButton.isHidden = menu.isEmpty
+        menuButton.hide(when: menu.isEmpty)
         menuButton.menu = RowAction.menu(menu)
         menuButton.accessibilityIdentifier = "tasks.category.actions.\(section.id)"
         menuButton.accessibilityLabel = "\(section.title), \(AppStrings.localized("common.more"))"

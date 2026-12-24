@@ -336,7 +336,7 @@ extension ListRow {
                     if view.subtitleLabel.text != subtitle {
                         Motion.crossfade(view.subtitleLabel) { view.subtitleLabel.text = subtitle }
                     }
-                    view.subtitleLabel.isHidden = subtitle == nil
+                    view.subtitleLabel.hide(when: subtitle == nil)
                     update(view.control)
                 }
             )

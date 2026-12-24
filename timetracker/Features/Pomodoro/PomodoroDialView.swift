@@ -80,7 +80,7 @@ final class PomodoroDialView: UIStackView {
         if subtitleLabel.text != content.subtitle {
             Motion.crossfade(subtitleLabel) { [subtitleLabel] in subtitleLabel.text = content.subtitle }
         }
-        subtitleLabel.isHidden = content.subtitle == nil
+        subtitleLabel.hide(when: content.subtitle == nil)
         ring.tintColor = content.tint
         accessibilityLabel = content.spokenLabel
         restart()

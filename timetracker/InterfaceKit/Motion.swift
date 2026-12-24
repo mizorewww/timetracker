@@ -49,6 +49,15 @@ enum Motion {
     }
 }
 
+extension UIView {
+    /// Hides or shows a view in a stack. It writes `isHidden` only when that
+    /// changes: a stack counts repeated writes made while animating and would
+    /// keep the view hidden for good.
+    func hide(when isHidden: Bool) {
+        if self.isHidden != isHidden { self.isHidden = isHidden }
+    }
+}
+
 extension UIStackView {
     /// Inserts a view where it belongs, so that it fades in while the rest
     /// moves instead of growing out of a corner.

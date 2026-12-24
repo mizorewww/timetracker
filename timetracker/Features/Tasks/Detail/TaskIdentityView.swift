@@ -86,14 +86,14 @@ final class TaskIdentityView: UIStackView {
         titleView.setTextIfNeeded(content.title)
         pathLabel.text = content.path
         noteLabel.attributedText = content.note?.attributedText
-        noteLabel.isHidden = content.note == nil
+        noteLabel.hide(when: content.note == nil)
         if let start = content.runningSince {
             elapsedLabel.configure(startedAt: start, endedAt: nil)
         } else {
             elapsedLabel.stop()
         }
-        elapsedLabel.isHidden = content.runningSince == nil
-        timerButton.isHidden = content.timer == nil
+        elapsedLabel.hide(when: content.runningSince == nil)
+        timerButton.hide(when: content.timer == nil)
         if let timer = content.timer {
             timerButton.configure(kind: timer.kind, taskTitle: content.title, style: timer.style)
         }

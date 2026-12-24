@@ -62,7 +62,7 @@ final class InboxItemView: UIStackView {
         shown = (content.id, suggestion)
         let show = { [self] in
             details.arrangedSubviews.forEach { $0.removeFromSuperview() }
-            details.isHidden = suggestion == nil
+            details.hide(when: suggestion == nil)
             guard let suggestion else { return }
             let views = views(
                 for: suggestion, itemID: content.id.uuidString, applyIdentifier: actions.applyIdentifier

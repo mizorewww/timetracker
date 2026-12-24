@@ -8,32 +8,21 @@ build/Exports/latest 指向最近一次导出。同秒重复执行自动追加 -
 from __future__ import annotations
 
 import os
-import shutil
 from datetime import datetime
 from pathlib import Path
 
-from timetracker_tools.cli_utils import env, run
+from timetracker_tools.cli_utils import PRODUCT_NAME, PROJECT, SCHEME, run
 
 
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
-    project = env("PROJECT", str(root / "timetracker.xcodeproj"))
-    scheme = env("SCHEME", "timetracker")
-    configuration = env("CONFIGURATION", "Release")
+    configuration = os.environ.get("CONFIGURATION", "Release")
     team_id = os.environ.get("DEVELOPMENT_TEAM", "LT98S43NKA")
-    product_name = env("PRODUCT_NAME", "timetracker")
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    build_root = Path(env("BUILD_ROOT", str(root / "build")))
+    build_root = root / "build"
     derived_data = build_root / "DerivedData"
-    export_options = Path(env("IOS_EXPORT_OPTIONS", str(root / "BuildSupport/ExportOptions-iOS-development.plist")))
-
-    if not Path(project).is_dir():
-        raise SystemExit(f"Xcode project not found: {project}")
-    if not export_options.is_file():
-        raise SystemExit(f"iOS export options plist not found: {export_options}")
-    if not product_name or "/" in product_name or product_name in (".", ".."):
-        raise SystemExit(f"PRODUCT_NAME must be a single app-bundle name: {product_name}")
+    export_options = root / "BuildSupport/ExportOptions-iOS-development.plist"
 
     archive_root = build_root / "Archives" / timestamp
     export_root = build_root / "Exports" / timestamp
@@ -48,8 +37,8 @@ def main() -> int:
         archive_root = build_root / "Archives" / f"{timestamp}-{suffix}"
         export_root = build_root / "Exports" / f"{timestamp}-{suffix}"
 
-    ios_archive = archive_root / f"{product_name}-iOS.xcarchive"
-    mac_archive = archive_root / f"{product_name}-macOS.xcarchive"
+    ios_archive = archive_root / f"{PRODUCT_NAME}-iOS.xcarchive"
+    mac_archive = archive_root / f"{PRODUCT_NAME}-macOS.xcarchive"
     ios_export = export_root / "iOS"
     mac_export = export_root / "macOS"
 
@@ -60,7 +49,7 @@ def main() -> int:
 
     print(f"==> Archiving iOS ({configuration}, team {team_id})")
     run([
-        "xcodebuild", "-project", project, "-scheme", scheme, "-configuration", configuration,
+        "xcodebuild", "-project", PROJECT, "-scheme", SCHEME, "-configuration", configuration,
         "-destination", "generic/platform=iOS", "-archivePath", str(ios_archive),
         "-derivedDataPath", str(derived_data),
         f"DEVELOPMENT_TEAM={team_id}", "CODE_SIGN_STYLE=Automatic",
@@ -76,25 +65,18 @@ def main() -> int:
 
     print(f"==> Archiving macOS ({configuration}, team {team_id})")
     run([
-        "xcodebuild", "-project", project, "-scheme", scheme, "-configuration", configuration,
+        "xcodebuild", "-project", PROJECT, "-scheme", SCHEME, "-configuration", configuration,
         "-destination", "generic/platform=macOS,variant=Mac Catalyst", "-archivePath", str(mac_archive),
         "-derivedDataPath", str(derived_data),
         f"DEVELOPMENT_TEAM={team_id}", "CODE_SIGN_STYLE=Automatic",
         "-allowProvisioningUpdates", "archive",
     ], check=True)
 
-    mac_app_in_archive = mac_archive / "Products" / "Applications" / f"{product_name}.app"
-    mac_app_out = mac_export / f"{product_name}.app"
-    mac_zip_out = mac_export / f"{product_name}-macOS-development.zip"
-
-    if not mac_app_in_archive.is_dir():
-        raise SystemExit(f"Expected macOS app not found at: {mac_app_in_archive}")
+    mac_app_in_archive = mac_archive / "Products" / "Applications" / f"{PRODUCT_NAME}.app"
+    mac_app_out = mac_export / f"{PRODUCT_NAME}.app"
+    mac_zip_out = mac_export / f"{PRODUCT_NAME}-macOS-development.zip"
 
     print("==> Copying signed macOS .app")
-    if mac_app_out.exists():
-        shutil.rmtree(mac_app_out, ignore_errors=True)
-    if mac_zip_out.exists():
-        mac_zip_out.unlink()
     run(["ditto", str(mac_app_in_archive), str(mac_app_out)], check=True)
     run(["ditto", "-c", "-k", "--keepParent", str(mac_app_out), str(mac_zip_out)], check=True)
 
@@ -105,8 +87,7 @@ def main() -> int:
     ipa_path = ipa_paths[0]
     run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(mac_app_out)], check=True)
 
-    if latest_link.is_symlink() or latest_link.exists():
-        latest_link.unlink()
+    latest_link.unlink(missing_ok=True)
     latest_link.symlink_to(export_root, target_is_directory=True)
 
     print(

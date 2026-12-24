@@ -17,9 +17,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-from timetracker_tools.cli_utils import env, run
+from timetracker_tools.cli_utils import PRODUCT_NAME, PROJECT, SCHEME, run
 
 DEVICE_EXCLUSION_FILE = ".device-install-exclusions"
+BUNDLE_ID = "me.mezorewww.timetracker"
+APPLICATIONS = Path("/Applications")
 
 
 def device_exclusions(root: Path) -> set[str]:
@@ -43,7 +45,7 @@ def require_app_bundle(path: Path, label: str) -> None:
         raise SystemExit(f"Expected {label} app bundle was not found: {path}")
 
 
-def available_ios_devices_json(json_path: Path, timeout: str) -> None:
+def available_ios_devices_json(json_path: Path) -> None:
     flt = (
         "(State BEGINSWITH 'available' OR State BEGINSWITH 'connected') "
         "AND hardwareProperties.platform == 'iOS' "
@@ -52,7 +54,7 @@ def available_ios_devices_json(json_path: Path, timeout: str) -> None:
     )
     run(
         ["xcrun", "devicectl", "list", "devices", "--filter", flt,
-         "--timeout", str(timeout), "--json-output", str(json_path)],
+         "--timeout", "30", "--json-output", str(json_path)],
         check=True,
     )
 
@@ -71,7 +73,7 @@ def device_entries_from_json(json_path: Path) -> list[tuple[str, str]]:
 
 def install_app_on_device(
     device_id: str, device_name: str, app_path: Path, platform_label: str,
-    launch_bundle_id: str, launch_after_install: bool, failures: list[str],
+    launch_after_install: bool, failures: list[str],
 ) -> None:
     print(f"==> Installing {platform_label} app on {device_name} ({device_id})")
     result = run(
@@ -79,10 +81,10 @@ def install_app_on_device(
         check=False,
     )
     if result.returncode == 0:
-        if launch_bundle_id and launch_after_install:
+        if launch_after_install:
             print(f"==> Launching on {device_name}")
             launch = run(
-                ["xcrun", "devicectl", "device", "process", "launch", "--device", device_id, launch_bundle_id],
+                ["xcrun", "devicectl", "device", "process", "launch", "--device", device_id, BUNDLE_ID],
                 check=False,
             )
             if launch.returncode != 0:
@@ -92,14 +94,14 @@ def install_app_on_device(
 
 
 def install_on_available_ios_devices(
-    ios_app: Path, bundle_id: str, timeout: str, launch_after_install: bool, failures: list[str],
+    ios_app: Path, launch_after_install: bool, failures: list[str],
     exclusions: set[str],
 ) -> None:
     print("==> Looking for available or connected physical iOS/iPadOS development devices")
     with tempfile.NamedTemporaryFile(prefix="timetracker-devices.", suffix=".json", delete=False) as tmp:
         json_path = Path(tmp.name)
     try:
-        available_ios_devices_json(json_path, timeout)
+        available_ios_devices_json(json_path)
         entries = device_entries_from_json(json_path)
     finally:
         try:
@@ -116,7 +118,7 @@ def install_on_available_ios_devices(
             print(f"==> Skipping excluded device: {device_name} ({device_id})")
             continue
         install_app_on_device(
-            device_id, device_name, ios_app, "iOS/iPadOS", bundle_id, launch_after_install, failures
+            device_id, device_name, ios_app, "iOS/iPadOS", launch_after_install, failures
         )
 
 
@@ -130,27 +132,17 @@ def report_device_failures(failures: list[str], allow_failures: bool) -> None:
         raise SystemExit(1)
 
 
-def copy_mac_app_to_applications(
-    mac_app: Path, product_name: str, applications_dir: str,
-) -> Path:
+def copy_mac_app_to_applications(mac_app: Path) -> Path:
     require_app_bundle(mac_app, "macOS")
-    mac_dest = Path(applications_dir) / f"{product_name}.app"
+    mac_dest = APPLICATIONS / f"{PRODUCT_NAME}.app"
 
-    unsafe = (
-        not product_name
-        or "/" in product_name
-        or product_name in (".", "..")
-    )
-    if unsafe or not str(mac_dest).startswith(f"{applications_dir.rstrip('/')}/") or not str(mac_dest).endswith(".app"):
-        raise SystemExit(f"Refusing to replace an unsafe Applications path: {mac_dest}")
-
-    temp_dest = Path(applications_dir) / f".{product_name}.app.installing.{os.getpid()}"
+    temp_dest = APPLICATIONS / f".{PRODUCT_NAME}.app.installing.{os.getpid()}"
     print(f"==> Copying macOS app to {mac_dest}")
     if temp_dest.exists():
-        shutil.rmtree(temp_dest, ignore_errors=True)
+        shutil.rmtree(temp_dest)
     run(["ditto", str(mac_app), str(temp_dest)], check=True)
     if mac_dest.exists():
-        shutil.rmtree(mac_dest, ignore_errors=True)
+        shutil.rmtree(mac_dest)
     run(["mv", str(temp_dest), str(mac_dest)], check=True)
     run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(mac_dest)], check=True)
     return mac_dest
@@ -158,19 +150,12 @@ def copy_mac_app_to_applications(
 
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
-    project = env("PROJECT", str(root / "timetracker.xcodeproj"))
-    scheme = env("SCHEME", "timetracker")
     # Release by default: this target installs onto the user's real devices and
     # /Applications. A Debug binary there defines DEBUG, which unlocks the demo
     # data and cloud smoke-test entry points against the production CloudKit
     # store. Pass CONFIGURATION=Debug explicitly to opt back in.
-    configuration = env("CONFIGURATION", "Release")
+    configuration = os.environ.get("CONFIGURATION", "Release")
     team_id = os.environ.get("DEVELOPMENT_TEAM", "LT98S43NKA")
-    product_name = env("PRODUCT_NAME", "timetracker")
-    watch_product_name = env("WATCH_PRODUCT_NAME", "timetrackerWatchApp")
-    bundle_id = env("BUNDLE_ID", "me.mezorewww.timetracker")
-    applications_dir = env("APPLICATIONS_DIR", "/Applications")
-    device_timeout = env("DEVICE_TIMEOUT", "30")
     launch_after_install = os.environ.get("LAUNCH_AFTER_INSTALL", "0") == "1"
     allow_device_failures = os.environ.get("ALLOW_DEVICE_FAILURES", "0") == "1"
 
@@ -178,20 +163,20 @@ def main() -> int:
     derived_data = build_root / "DerivedData"
     ios_products = derived_data / "Build" / "Products" / f"{configuration}-iphoneos"
     mac_products = derived_data / "Build" / "Products" / f"{configuration}-maccatalyst"
-    ios_app = ios_products / f"{product_name}.app"
-    ios_embedded_watch_app = ios_app / "Watch" / f"{watch_product_name}.app"
-    mac_app = mac_products / f"{product_name}.app"
+    ios_app = ios_products / f"{PRODUCT_NAME}.app"
+    ios_embedded_watch_app = ios_app / "Watch" / "timetrackerWatchApp.app"
+    mac_app = mac_products / f"{PRODUCT_NAME}.app"
 
     build_root.mkdir(parents=True, exist_ok=True)
     derived_data.mkdir(parents=True, exist_ok=True)
 
     failures: list[str] = []
 
-    def run_xcodebuild(scheme_name: str, *extra: str) -> None:
+    def run_xcodebuild(*extra: str) -> None:
         run([
             "xcodebuild",
-            "-project", project,
-            "-scheme", scheme_name,
+            "-project", PROJECT,
+            "-scheme", SCHEME,
             "-configuration", configuration,
             "-derivedDataPath", str(derived_data),
             f"DEVELOPMENT_TEAM={team_id}",
@@ -201,18 +186,16 @@ def main() -> int:
         ], check=True)
 
     print(f"==> Building iOS/iPadOS app with embedded Watch companion ({configuration}, team {team_id})")
-    run_xcodebuild(scheme, "-sdk", "iphoneos", "-destination", "generic/platform=iOS", "build")
+    run_xcodebuild("-sdk", "iphoneos", "-destination", "generic/platform=iOS", "build")
     require_app_bundle(ios_app, "iOS")
     require_app_bundle(ios_embedded_watch_app, "embedded watchOS companion")
     run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(ios_app)], check=True)
     exclusions = device_exclusions(root)
-    install_on_available_ios_devices(
-        ios_app, bundle_id, device_timeout, launch_after_install, failures, exclusions
-    )
+    install_on_available_ios_devices(ios_app, launch_after_install, failures, exclusions)
 
     print(f"==> Building macOS app ({configuration}, team {team_id})")
-    run_xcodebuild(scheme, "-destination", "generic/platform=macOS,variant=Mac Catalyst", "build")
-    mac_dest = copy_mac_app_to_applications(mac_app, product_name, applications_dir)
+    run_xcodebuild("-destination", "generic/platform=macOS,variant=Mac Catalyst", "build")
+    mac_dest = copy_mac_app_to_applications(mac_app)
     report_device_failures(failures, allow_device_failures)
 
     print(

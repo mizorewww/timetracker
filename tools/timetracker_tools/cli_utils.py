@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-import os
 import re
 import subprocess
 from pathlib import Path
 from typing import Sequence
+
+PROJECT = str(Path(__file__).resolve().parents[2] / "timetracker.xcodeproj")
+SCHEME = "timetracker"
+PRODUCT_NAME = "timetracker"
 
 # pbxproj 中版本字段的正则:
 # MARKETING_VERSION 形如 1.2 或 1.2.3,CURRENT_PROJECT_VERSION 为纯整数。
@@ -68,8 +71,3 @@ def next_version(marketing: str, build: str) -> tuple[str, str]:
     next_marketing = f"{major}.{minor}.{int(patch) + 1}"
     next_build = str(int(build) + 1)
     return next_marketing, next_build
-
-
-def env(name: str, default: str) -> str:
-    """读环境变量,缺失返回 default。"""
-    return os.environ.get(name, default)

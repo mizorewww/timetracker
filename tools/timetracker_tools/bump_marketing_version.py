@@ -7,34 +7,20 @@ MARKETING_VERSION 的 patch 加一,CURRENT_PROJECT_VERSION 加一。
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 from timetracker_tools.cli_utils import (
     BUILD_VALUE_RE,
     MARKETING_VALUE_RE,
-    env,
+    PROJECT,
     next_version,
     set_project_version_bytes,
 )
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--project-file",
-        default=env("PROJECT_FILE", ""),
-        help="pbxproj 路径(默认 <repo>/timetracker.xcodeproj/project.pbxproj,可用 PROJECT_FILE 覆盖)",
-    )
-    args = parser.parse_args()
-
-    project_file = args.project_file or str(
-        Path(__file__).resolve().parents[2] / "timetracker.xcodeproj" / "project.pbxproj"
-    )
-    if not Path(project_file).is_file():
-        raise SystemExit(f"Project file not found: {project_file}")
-
-    data = Path(project_file).read_bytes()
+    project_file = Path(PROJECT) / "project.pbxproj"
+    data = project_file.read_bytes()
 
     marketing_match = MARKETING_VALUE_RE.search(data)
     build_match = BUILD_VALUE_RE.search(data)
@@ -49,7 +35,7 @@ def main() -> int:
     next_version_str, next_build = next_version(current_version, current_build)
 
     new_data = set_project_version_bytes(data, next_version_str, next_build)
-    Path(project_file).write_bytes(new_data)
+    project_file.write_bytes(new_data)
 
     print(f"Bumped version: {current_version} ({current_build}) -> {next_version_str} ({next_build})")
     return 0

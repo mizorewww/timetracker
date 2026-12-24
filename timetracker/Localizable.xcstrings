@@ -2554,29 +2554,6 @@
         }
       }
     },
-    "analytics.focusRounds.showingSingularFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showing the latest %d of %d completed focus round in this range."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示这个范围内最近 %d/%d 个已完成专注轮次。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示這個範圍內最近 %d/%d 個已完成專注輪次。"
-          }
-        }
-      }
-    },
     "analytics.forecasts.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -8760,29 +8737,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "再開始一個計時"
-          }
-        }
-      }
-    },
-    "home.subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check what is running, review today, then continue with the next task."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "先确认正在发生的事，再回看今天，并快速继续下一项任务。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "先確認正在發生的事，再回看今天，並快速繼續下一項任務。"
           }
         }
       }

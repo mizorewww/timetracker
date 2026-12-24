@@ -368,16 +368,15 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 .empty(id: "focus.empty", key: "analytics.focusRounds.empty", symbol: "timer"),
             ])
         }
-        let format = AppStrings.localized(segmentIDs.count == 1
-            ? "analytics.focusRounds.showingSingularFormat"
-            : "analytics.focusRounds.showingFormat")
-        let summary = ListRow.text(
+        let summary = segmentIDs.count <= Self.maximumFocusRounds ? nil : ListRow.text(
             id: "focus.summary",
-            title: String(format: format, segments.count, segmentIDs.count),
+            title: String(
+                format: AppStrings.localized("analytics.focusRounds.showingFormat"), segments.count, segmentIDs.count
+            ),
             titleColor: .secondaryLabel,
             identifier: "analytics.focusRounds.summary"
         )
-        return section("category.pomodoro", rows: [summary] + segments.map { segment in
+        return section("category.pomodoro", rows: [summary].compactMap(\.self) + segments.map { segment in
             .segmentRecord(
                 id: segment.id.uuidString, segment: segment, showsDate: showsDate, context: context, presenter: self,
                 openTask: { store.openTaskDetail($0, in: .analytics) }

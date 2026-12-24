@@ -19,7 +19,6 @@ extension InformationPage {
         return InformationPage(
             title: AppStrings.localized("home.overview.title"),
             buttonIdentifier: "home.overview.info",
-            summary: AppStrings.localized("home.subtitle"),
             items: items
         )
     }

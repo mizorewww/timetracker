@@ -433,7 +433,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         let peak = rhythm.peakHour.map { hour in
             String(
                 format: AppStrings.localized("analytics.rhythm.peakHourFormat"),
-                hour,
+                AnalyticsHourLabelFormatter.time(hour),
                 DurationFormatter.compact(rhythm.peakHourSeconds)
             )
         }

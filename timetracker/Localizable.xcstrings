@@ -4446,19 +4446,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%02d:00, %@"
+            "value": "%@, %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%02d:00，%@"
+            "value": "%@，%@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%02d:00，%@"
+            "value": "%@，%@"
           }
         }
       }

@@ -92,7 +92,7 @@ private final class HourlyActivityPlotView: UIView {
         let font = Theme.font(.caption1, monospacedDigits: true)
         for hour in isAccessibilitySize ? [0, 12] : [0, 6, 12, 18] {
             let text = ChartText(
-                AnalyticsHourLabelFormatter.string(for: hour, calendar: .current, locale: .current),
+                AnalyticsHourLabelFormatter.short(hour),
                 font: font,
                 color: .secondaryLabel
             )
@@ -106,7 +106,7 @@ private final class HourlyActivityPlotView: UIView {
         super.layoutSubviews()
         placeMarks()
         accessibilityElements = activity.filter { $0.totalSeconds > 0 }.map { point in
-            let hour = AnalyticsHourLabelFormatter.string(for: point.hour, calendar: .current, locale: .current)
+            let hour = AnalyticsHourLabelFormatter.short(point.hour)
             let tasks = point.slices.filter { $0.seconds > 0 }.map { slice in
                 String.localizedStringWithFormat(
                     AppStrings.localized("analytics.hourDistribution.accessibility.task"),
@@ -154,25 +154,17 @@ private final class HourlyActivityPlotView: UIView {
 }
 
 enum AnalyticsHourLabelFormatter {
-    static func string(for hour: Int, calendar: Calendar, locale: Locale) -> String {
-        var components = DateComponents()
-        components.calendar = calendar
-        components.timeZone = calendar.timeZone
-        components.year = 2001
-        components.month = 1
-        components.day = 1
-        components.hour = hour
+    /// The hour alone, for an axis.
+    static func short(_ hour: Int) -> String {
+        date(hour).formatted(.dateTime.hour(.defaultDigits(amPM: .abbreviated)))
+    }
 
-        guard let date = calendar.date(from: components) else {
-            return hour.formatted(.number.locale(locale).grouping(.never))
-        }
-        return date.formatted(
-            Date.FormatStyle(
-                locale: locale,
-                calendar: calendar,
-                timeZone: calendar.timeZone
-            )
-            .hour(.defaultDigits(amPM: .abbreviated))
-        )
+    /// The hour as a time of day.
+    static func time(_ hour: Int) -> String {
+        TimeDisplayFormatter.hourMinute(date(hour))
+    }
+
+    private static func date(_ hour: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: hour)) ?? .now
     }
 }

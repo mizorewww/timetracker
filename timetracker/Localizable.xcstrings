@@ -14951,25 +14951,25 @@
         }
       }
     },
-    "settings.displayTiming.systemAppearanceFooter": {
+    "settings.displayTiming.footer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time Tracker follows the system appearance. When several tasks run at once, actual time counts clock time once while total time adds every task."
+            "value": "When several tasks run at once, Wall Time counts the clock once, while Gross Time adds up every task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间追踪跟随系统外观。多个任务同时计时时，实际时间只计算一次，累计时间会把每个任务分别相加。"
+            "value": "多个任务同时计时时，实际时间只计算一次，累计时间会把每个任务分别相加。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間追蹤會跟隨系統外觀。多個任務同時計時時，實際時間只計算一次，累計時間會把每個任務分別相加。"
+            "value": "多個任務同時計時時，實際時間只計算一次，累計時間會把每個任務分別相加。"
           }
         }
       }

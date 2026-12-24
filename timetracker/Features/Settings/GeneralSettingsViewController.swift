@@ -20,7 +20,7 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         return ListSection(
             id: "timing",
             header: AppStrings.localized("settings.displayTiming"),
-            footer: AppStrings.localized("settings.displayTiming.systemAppearanceFooter"),
+            footer: AppStrings.localized("settings.displayTiming.footer"),
             rows: [
                 .toggle(
                     id: "parallelTimers",

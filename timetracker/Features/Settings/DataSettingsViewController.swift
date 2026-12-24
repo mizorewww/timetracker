@@ -73,7 +73,11 @@ final class DataSettingsViewController: SettingsPageViewController, UIDocumentPi
                     title: AppStrings.localized("settings.cloudAccount"),
                     value: status.accountStatus
                 )
-                .icon("person.crop.circle.badge.checkmark", .systemGreen),
+                .icon(
+                    status.accountCheck?.result == .available
+                        ? "person.crop.circle.badge.checkmark" : "person.crop.circle",
+                    .systemGreen
+                ),
                 .button(
                     id: "check",
                     title: AppStrings.localized(isCheckingSync ? "settings.checking" : "settings.checkSync"),

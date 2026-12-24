@@ -9,47 +9,6 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
     private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
     @Test
-    func materializeProjectsTheCommittedRunningTimerToEverySurface() async throws {
-        let context = try makeTestContext()
-        let task = TaskNode(title: "Running task", parentID: nil, deviceID: "fixture")
-        let session = TimeSession(
-            taskID: task.id,
-            source: .timer,
-            deviceID: "fixture",
-            startedAt: now.addingTimeInterval(-600)
-        )
-        let segment = TimeSegment(
-            sessionID: session.id,
-            taskID: task.id,
-            source: .timer,
-            deviceID: "fixture",
-            startedAt: now.addingTimeInterval(-600)
-        )
-        context.insert(task)
-        context.insert(session)
-        context.insert(segment)
-        try context.save()
-
-        let materialization = try await CommittedMutationSystemSurfaceMaterializer(
-            modelContainer: context.container
-        )
-        .materialize(now: now)
-
-        #expect(materialization.widgetSnapshot.generatedAt == now)
-        #expect(materialization.widgetSnapshot.activeTimers.map(\.taskID) == [task.id])
-        #expect(materialization.widgetSnapshot.activeTimers.map(\.title) == ["Running task"])
-        #expect(materialization.watchSnapshot.activeTimers.map(\.taskID) == [task.id])
-        let liveActivity = materialization.liveActivity
-        guard case let .active(state) = liveActivity else {
-            Issue.record("A committed running segment must project an active Live Activity")
-            return
-        }
-        #expect(state.segmentID == segment.id)
-        #expect(state.taskTitle == "Running task")
-        #expect(state.startedAt == segment.startedAt)
-    }
-
-    @Test
     func theRunningPomodorosPhaseEndIsAnnounced() async throws {
         let context = try makeTestContext()
         let task = TaskNode(title: "Reading", parentID: nil, deviceID: "fixture")
@@ -137,12 +96,15 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         .materialize(now: now)
 
         #expect(materialization.widgetSnapshot.activeTimers.map(\.id) == [readableSegment.id])
+        #expect(materialization.widgetSnapshot.activeTimers.map(\.title) == ["Owning task"])
         let liveActivity = materialization.liveActivity
         guard case let .active(timer) = liveActivity else {
             Issue.record("The readable segment must remain the projected timer")
             return
         }
         #expect(timer.segmentID == readableSegment.id)
+        #expect(timer.taskTitle == "Owning task")
+        #expect(timer.startedAt == readableSegment.startedAt)
     }
 
     @Test

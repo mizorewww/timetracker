@@ -6884,19 +6884,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If a parent has one forecastable child, the child is shown directly. If several children can be forecast, the parent shows their combined remaining time."
+            "value": "With one forecastable subtask, that one is shown. With several, the parent shows their total."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "如果父任务只有一个可以预测的子任务，会直接显示那个子任务。如果多个子任务都可以预测，父任务会显示它们的合计剩余时间。"
+            "value": "只有一个子任务可以预测时，直接显示它；有多个时，父任务显示合计。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "如果父任務只有一個可以預測的子任務，會直接顯示那個子任務。如果多個子任務都可以預測，父任務會顯示它們的合計剩餘時間。"
+            "value": "只有一個子任務可以預測時，直接顯示它；有多個時，父任務顯示合計。"
           }
         }
       }
@@ -6930,19 +6930,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A task has 4 checklist items. You completed 1 item and tracked 30m, so the remaining 3 items are estimated at about 1h 30m. When all 4 are done, remaining time becomes 0."
+            "value": "One of 4 items took 30 min, so the other 3 take about 1 hr, 30 min."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一个任务有 4 个清单项。你完成了 1 项并记录了 30 分钟，那么剩下 3 项预计约 1 小时 30 分钟。4 项全部完成后，剩余时间就是 0。"
+            "value": "共 4 项，完成 1 项用了 30 分钟，剩下 3 项约需 1小时30分钟。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "一個任務有 4 個清單項。你完成了 1 項並記錄了 30 分鐘，那麼剩下 3 項預計約 1 小時 30 分鐘。4 項全部完成後，剩餘時間就是 0。"
+            "value": "共 4 項，完成 1 項用了 30 分鐘，剩下 3 項約需 1小時30分鐘。"
           }
         }
       }
@@ -6999,19 +6999,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each checklist item is treated equally. The app divides tracked time by completed items, then multiplies that average by unfinished items."
+            "value": "Tracked time per completed item, times the items left. Every item counts the same."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个清单项按相同权重处理。应用会用已记录时间除以已完成清单项数量，再用这个平均值乘以未完成清单项数量。"
+            "value": "已记录时间除以已完成项数，再乘以未完成项数。每一项权重相同。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每個清單項按相同權重處理。App 會用已記錄時間除以已完成清單項數量，再用這個平均值乘以未完成清單項數量。"
+            "value": "已記錄時間除以已完成項數，再乘以未完成項數。每一項權重相同。"
           }
         }
       }
@@ -7045,19 +7045,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keeping completed checklist items preserves the progress sample used for estimates. Deleting them can make forecasts unavailable or less useful."
+            "value": "They are the sample for the estimate. Without them it gets worse or disappears."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已完成清单项是估算用的进度样本。删除它们可能让预测不可用，或让结果变得不稳定。"
+            "value": "已完成项是估算的样本，删除后预测会不准或消失。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已完成清單項是估算用的進度樣本。刪除它們可能讓預測不可用，或讓結果變得不穩定。"
+            "value": "已完成項是估算的樣本，刪除後預測會不準或消失。"
           }
         }
       }
@@ -7091,19 +7091,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A manual Estimate provides a forecast immediately. Without one, a task needs checklist items, at least one completed item, and tracked time. Time Tracker shows what is missing instead of guessing."
+            "value": "Set an estimate and a forecast shows at once. Otherwise a task needs a checklist, one completed item and tracked time."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "手动设置预计时长即可立即生成预测。未设置时，任务需要有清单、至少完成一项并记录过时间；时间追踪会提示缺少的条件，而不是直接猜测。"
+            "value": "设置预计时长后立即显示预测。否则任务需要有清单、至少完成一项并记录过时间。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "手動設定預估時長即可立即產生預測。未設定時，任務需要有清單、至少完成一項並記錄過時間；時間追蹤會提示缺少的條件，而不是直接猜測。"
+            "value": "設定預估時長後立即顯示預測。否則任務需要有清單、至少完成一項並記錄過時間。"
           }
         }
       }

@@ -146,7 +146,8 @@ final class TaskPickerViewController: SearchableListViewController {
         isAvailable: Bool
     ) -> ListRow {
         let taskID = task.id
-        let isRunning = store.activeSegment(for: taskID) != nil
+        let runningSegment = store.activeSegment(for: taskID)
+        let isRunning = runningSegment != nil
         let isSelected = mode.selectedTaskIDs.contains(taskID)
         let isLimitReached = mode.isLimitReached && isSelected == false
         // An unavailable task can still be stopped or taken out of a selection.
@@ -160,7 +161,11 @@ final class TaskPickerViewController: SearchableListViewController {
             content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
         }
         content.checklist = store.checklistProgress(for: task)
-        content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
+        if mode == .timer, let runningSegment {
+            content.runningSince = runningSegment.startedAt
+        } else {
+            content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
+        }
         content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
         content.isChosen = isSelected
         content.isEnabled = isEnabled

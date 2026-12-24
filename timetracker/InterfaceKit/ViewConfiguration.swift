@@ -87,9 +87,13 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
             if bounds.width != targetSize.width { bounds.size.width = targetSize.width }
             layoutIfNeeded()
         }
-        // UIKit may ask with an unbounded height, which stacks that align to a
-        // baseline or edge would accept.
-        let target = vertical == .required ? targetSize : CGSize(width: targetSize.width, height: 0)
+        // UIKit may ask with an unbounded height, and with an unbounded width
+        // while a section goes away. A stack would accept them, and UIKit then
+        // stops the app.
+        let target = CGSize(
+            width: horizontal == .required ? targetSize.width : 0,
+            height: vertical == .required ? targetSize.height : 0
+        )
         return super.systemLayoutSizeFitting(
             target, withHorizontalFittingPriority: horizontal, verticalFittingPriority: vertical
         )

@@ -286,7 +286,7 @@ extension TaskDetailViewController {
         let row = ListRow.detail(
             id: "history.\(record.id.uuidString)",
             DetailRow(
-                title: "\(TimeDisplayFormatter.monthDayHourMinute(record.startedAt)) - \(end)",
+                title: "\(TimeDisplayFormatter.monthDayHourMinute(record.startedAt)) – \(end)",
                 lines: task.map { [.caption(store.path(for: $0))] } ?? [],
                 // Seconds would stand still between two minutes.
                 value: record.endedAt == nil ? DurationFormatter.compact(seconds) : DurationFormatter.chart(seconds),

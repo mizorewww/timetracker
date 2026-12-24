@@ -128,7 +128,7 @@ final class SegmentRecordView: UIStackView {
             let start = showsDate
                 ? TimeDisplayFormatter.monthDayHourMinute(startedAt)
                 : TimeDisplayFormatter.hourMinute(startedAt)
-            return "\(start) - \(end)"
+            return "\(start) – \(end)"
         }
     }
 

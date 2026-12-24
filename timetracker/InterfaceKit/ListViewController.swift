@@ -513,6 +513,7 @@ private final class RowCell: UICollectionViewListCell {
         button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = AppStrings.localized("common.more")
         button.toolTip = button.accessibilityLabel
+        button.maximumContentSizeCategory = IconView.maximumContentSizeCategory
         button.frame.size = CGSize(width: Theme.minimumTarget, height: Theme.minimumTarget)
         return button
     }()

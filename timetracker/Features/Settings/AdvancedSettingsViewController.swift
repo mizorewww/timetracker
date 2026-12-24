@@ -80,7 +80,7 @@ final class AdvancedSettingsViewController: SettingsPageViewController {
             })
         }
         #endif
-        rows.append(destructiveRow("settings.resetData", "trash.slash", dialog: "dialog.resetData") {
+        rows.append(destructiveRow("settings.resetData", "trash", dialog: "dialog.resetData") {
             try $0.clearAllData()
         })
         return rows

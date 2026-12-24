@@ -5,7 +5,6 @@ final class TaskCategoryEditorViewController: EditorViewController {
     private let context: SceneContext
     private let initialDraft: TaskCategoryEditorDraft
     private var draft: TaskCategoryEditorDraft
-    private weak var titleField: UITextField?
     private var hasFocusedTitle = false
 
     init(context: SceneContext, draft: TaskCategoryEditorDraft) {
@@ -25,11 +24,11 @@ final class TaskCategoryEditorViewController: EditorViewController {
         UserText.singleLine(draft.title).isEmpty == false
     }
 
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
         guard draft.baseline == nil, hasFocusedTitle == false else { return }
         hasFocusedTitle = true
-        titleField?.becomeFirstResponder()
+        beginEditing(row: "title")
     }
 
     override func makeSections() -> [ListSection] {
@@ -37,7 +36,6 @@ final class TaskCategoryEditorViewController: EditorViewController {
             id: "title",
             text: draft.title,
             placeholder: AppStrings.localized("taskCategory.name"),
-            configure: { [weak self] in self?.titleField = $0 },
             onChange: { [weak self] in
                 self?.draft.title = $0
                 self?.reload()

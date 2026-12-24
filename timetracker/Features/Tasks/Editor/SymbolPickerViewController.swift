@@ -73,6 +73,8 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         collectionView.backgroundColor = .clear
         collectionView.delegate = self
         collectionView.keyboardDismissMode = .onDrag
+        // Symbols must not show through the search field.
+        collectionView.topEdgeEffect.style = .hard
         collectionView.accessibilityIdentifier = "symbol.picker.symbols"
         collectionView.pin(to: view)
         setContentScrollView(collectionView)

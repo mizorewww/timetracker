@@ -30,10 +30,7 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
     private let search = UISearchController()
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: Self.makeLayout())
     private lazy var dataSource = makeDataSource()
-    private lazy var colorButton = UIBarButtonItem(
-        image: UIImage(systemName: "circle.fill"),
-        primaryAction: UIAction(image: UIImage(systemName: "circle.fill")) { [weak self] _ in self?.openPalette() }
-    )
+    private lazy var colorButton = UIBarButtonItem(primaryAction: UIAction { [weak self] _ in self?.openPalette() })
 
     init(
         symbolName: String,
@@ -221,7 +218,9 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
     // MARK: - Color
 
     private func updateColorButton() {
-        colorButton.tintColor = UIColor(swatchHex: colorHex)
+        // The bar draws a tinted image in a color of its own.
+        colorButton.image = UIImage(systemName: "circle.fill")?
+            .withTintColor(UIColor(swatchHex: colorHex), renderingMode: .alwaysOriginal)
         colorButton.accessibilityValue = TaskColorPalette.accessibilityName(for: colorHex)
     }
 

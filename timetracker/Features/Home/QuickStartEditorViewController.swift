@@ -53,10 +53,9 @@ final class QuickStartEditorViewController: EditorViewController {
             id: "available",
             header: AppStrings.localized("quickStart.availableTasks"),
             rows: available.isEmpty
-                ? [note(
-                    "quickStart.allPinned",
-                    symbol: "checkmark.circle"
-                )]
+                ? [pinned.isEmpty
+                    ? note("tasks.empty.title", symbol: "checklist")
+                    : note("quickStart.allPinned", symbol: "checkmark.circle")]
                 : available.map(availableRow)
         )
         guard selectedIDs.isEmpty == false else { return [pinnedSection, availableSection] }

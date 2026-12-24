@@ -12,7 +12,6 @@ final class AnalyticsSession {
     private var loaded: AnalyticsLoadedSnapshot?
     /// Set by the visible page before it reads anything else.
     @ObservationIgnored private(set) var now = Date()
-    @ObservationIgnored private var monthAnchor: AnalyticsMonthNavigationAnchor?
     @ObservationIgnored private var loadingRequest: AnalyticsSnapshotRequest?
     @ObservationIgnored private var loading: Task<Void, Never>?
 
@@ -55,8 +54,8 @@ final class AnalyticsSession {
     }
 
     func select(_ date: Date) {
-        monthAnchor = nil
-        follow(date)
+        now = Date()
+        selectedDate = range.isCurrentPeriod(date, liveNow: now) ? nil : date
     }
 
     func returnToCurrentPeriod() {
@@ -64,19 +63,7 @@ final class AnalyticsSession {
     }
 
     func movePeriod(by value: Int) {
-        now = Date()
-        follow(AnalyticsPeriodNavigation.date(
-            byMoving: value,
-            range: range,
-            referenceDate: referenceDate,
-            liveNow: now,
-            monthAnchor: &monthAnchor
-        ))
-    }
-
-    private func follow(_ date: Date) {
-        now = Date()
-        selectedDate = range.isCurrentPeriod(date, liveNow: now) ? nil : date
+        select(min(range.date(byAdding: value, to: referenceDate) ?? referenceDate, Date()))
     }
 
     /// What to show now: the period's latest data when the store has it, else

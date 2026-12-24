@@ -130,19 +130,11 @@ nonisolated extension AnalyticsRange {
     ) -> Date? {
         switch self {
         case .today:
-            return calendar.date(byAdding: .day, value: value, to: date)
+            calendar.date(byAdding: .day, value: value, to: date)
         case .week:
-            return calendar.date(byAdding: .weekOfYear, value: value, to: date)
+            calendar.date(byAdding: .weekOfYear, value: value, to: date)
         case .month:
-            // Month identity moves from its canonical boundary. Navigation
-            // reapplies the user's independent day/time anchor afterward.
-            guard let monthStart = interval(
-                containing: date,
-                calendar: calendar
-            )?.start else {
-                return nil
-            }
-            return calendar.date(byAdding: .month, value: value, to: monthStart)
+            calendar.date(byAdding: .month, value: value, to: date)
         }
     }
 }

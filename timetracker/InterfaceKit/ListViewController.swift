@@ -438,10 +438,13 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         return IndexPath(item: item, section: original.section)
     }
 
+    /// The page on screen is not chosen again when the focus enters the sidebar:
+    /// that would lead back to its start.
     func collectionView(
         _ collectionView: UICollectionView, selectionFollowsFocusForItemAt indexPath: IndexPath
     ) -> Bool {
-        collectionView.selectionFollowsFocus && row(at: indexPath)?.actsOnFocus ?? false
+        guard collectionView.selectionFollowsFocus, let row = row(at: indexPath) else { return false }
+        return row.actsOnFocus && row.isSelected == false
     }
 
     func collectionView(_: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {

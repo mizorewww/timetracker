@@ -1,6 +1,6 @@
 import UIKit
 
-/// Symbol and solid-tile color of a top-level destination.
+/// Symbol and color of a top-level destination.
 struct DestinationVisual {
     let symbolName: String
     let tint: UIColor

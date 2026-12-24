@@ -218,7 +218,7 @@ final class TaskRowView: UIView {
             animated: previous != nil
         )
 
-        icon.configure(content.identity.visual)
+        icon.configure(content.identity.visual, style: style == .sidebar ? .plain : .soft)
         titleLabel.text = text.primary
         pathLabel.text = text.secondary
         pathLabel.hide(when: text.secondary == nil)

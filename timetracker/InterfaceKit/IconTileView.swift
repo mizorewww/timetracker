@@ -1,11 +1,13 @@
 import UIKit
 
-/// A rounded icon tile: `.soft` draws the glyph in its color on a tint of it
-/// (tasks), `.solid` draws a white glyph on the color (destinations).
+/// The icon of a row: `.soft` draws the glyph in its color on a tint of it
+/// (tasks), `.solid` a white glyph on the color (settings), `.plain` just the
+/// glyph in its color (the sidebar).
 final class IconTileView: UIView {
     enum Style {
         case soft
         case solid
+        case plain
     }
 
     private let imageView = UIImageView()
@@ -19,7 +21,6 @@ final class IconTileView: UIView {
         layer.cornerRadius = size * 0.28
         layer.cornerCurve = .continuous
         imageView.contentMode = .center
-        imageView.preferredSymbolConfiguration = .init(pointSize: size * 0.48, weight: .semibold)
         imageView.pin(to: self)
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -42,8 +43,15 @@ final class IconTileView: UIView {
             }
         }
         self.symbol = symbol
+        imageView.preferredSymbolConfiguration = style == .plain
+            ? .init(pointSize: size * 0.62, weight: .medium)
+            : .init(pointSize: size * 0.48, weight: .semibold)
         imageView.tintColor = style == .solid ? .white : tint
-        backgroundColor = style == .solid ? tint : tint.withAlphaComponent(0.16)
+        backgroundColor = switch style {
+        case .soft: tint.withAlphaComponent(0.16)
+        case .solid: tint
+        case .plain: nil
+        }
     }
 
     func bounce() {
@@ -51,7 +59,7 @@ final class IconTileView: UIView {
         imageView.addSymbolEffect(.bounce)
     }
 
-    func configure(_ visual: TaskVisualPresentation) {
-        configure(symbol: visual.symbolName, tint: UIColor.task(hex: visual.colorHex) ?? .systemBlue)
+    func configure(_ visual: TaskVisualPresentation, style: Style = .soft) {
+        configure(symbol: visual.symbolName, tint: UIColor.task(hex: visual.colorHex) ?? .systemBlue, style: style)
     }
 }

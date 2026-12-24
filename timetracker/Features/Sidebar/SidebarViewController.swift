@@ -203,7 +203,7 @@ private final class SidebarDestinationView: UIStackView {
     func configure(title: String, visual: DestinationVisual, count: Int?, isSelected: Bool) {
         titleLabel.text = title
         countLabel.text = count.map { $0.formatted() }
-        icon.configure(symbol: visual.symbolName, tint: visual.tint, style: .solid)
+        icon.configure(symbol: visual.symbolName, tint: visual.tint, style: .plain)
         if let shown, shown.title == title, isSelected, shown.isSelected == false { icon.bounce() }
         shown = (title, isSelected)
         accessibilityLabel = title

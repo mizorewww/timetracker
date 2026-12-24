@@ -47,4 +47,11 @@ struct TimelineLayoutTests {
         let pause = try #require(timeline.breaks.first)
         #expect(abs(pause.span.upperBound - pause.span.lowerBound - 30) < 0.01)
     }
+
+    @Test(arguments: [0 ..< 60, 0 ..< 3000, 1800 ..< 9000, 0 ..< 40000])
+    func timesKeepTheirDistance(record: Range<Int>) {
+        let positions = layout([record]).ticks(spacing: 32).map(\.position)
+        #expect(positions.isEmpty == false)
+        #expect(zip(positions, positions.dropFirst()).allSatisfy { $1 - $0 >= 32 })
+    }
 }

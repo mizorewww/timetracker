@@ -77,8 +77,8 @@ nonisolated struct TimelineLayout {
         }
     }
 
-    /// The first and the last time, and the full hours that have room between
-    /// them.
+    /// The first and the last time, and the full hours between them, as far as
+    /// they have room.
     func ticks(spacing: CGFloat, calendar: Calendar = .current) -> [(date: Date, position: CGFloat)] {
         guard let first = dates.first, let last = dates.last else { return [] }
         var ticks = [(date: first, position: CGFloat(0))]
@@ -92,7 +92,7 @@ nonisolated struct TimelineLayout {
             else { return }
             ticks.append((date, position))
         }
-        return ticks + [(last, length)]
+        return length < spacing ? ticks : ticks + [(last, length)]
     }
 
     private func position(of date: Date) -> CGFloat {

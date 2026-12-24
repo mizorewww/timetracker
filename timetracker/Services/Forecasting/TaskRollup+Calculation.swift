@@ -38,6 +38,8 @@ extension TaskRollup {
         taskID = task.id
         workedSeconds = children.reduce(ownWorkedSeconds) { $0 + $1.workedSeconds }
         remainingSeconds = forecast.remainingSeconds
+        // The first seconds of a task say nothing about its days.
+        let pace = pace.flatMap { $0.averageSeconds >= 60 ? $0 : nil }
         projectedDays = if let remaining = forecast.remainingSeconds, remaining > 0 {
             pace.map { max(0.1, Double(remaining) / Double($0.averageSeconds)) }
         } else {

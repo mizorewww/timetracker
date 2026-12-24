@@ -139,7 +139,6 @@ final class GeneralSettingsViewController: SettingsPageViewController {
     private var countdownSections: [ListSection] {
         let add = ListSection(
             id: "countdown",
-            header: AppStrings.localized("settings.countdown"),
             footer: AppStrings.localized("settings.countdown.footer"),
             rows: [
                 .button(
@@ -151,7 +150,9 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                 .icon("calendar.badge.plus", .tintColor),
             ]
         )
-        return [add] + store.countdownEvents.map(section(for:))
+        var sections = store.countdownEvents.map(section(for:)) + [add]
+        sections[0].header = AppStrings.localized("settings.countdown")
+        return sections
     }
 
     private func section(for event: CountdownEvent) -> ListSection {

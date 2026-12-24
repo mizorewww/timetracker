@@ -11,7 +11,6 @@ final class TasksViewController: SearchableListViewController {
 
     init(context: SceneContext) {
         self.context = context
-        revealedTaskID = context.store.createdTaskID
         super.init()
         title = AppStrings.tasks
         addButton.accessibilityLabel = AppStrings.localized("tasks.add")

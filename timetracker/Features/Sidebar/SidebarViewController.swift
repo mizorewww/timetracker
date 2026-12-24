@@ -8,6 +8,7 @@ final class SidebarViewController: ListViewController {
     private var collapsedSectionIDs: Set<String> = []
     /// The route and tree the selected task was last revealed for.
     private var revealed: (taskID: UUID?, treeRevision: UInt64)?
+    private var revealedNewTaskID: UUID?
 
     init(context: SceneContext) {
         self.context = context
@@ -17,8 +18,13 @@ final class SidebarViewController: ListViewController {
 
     override func updateProperties() {
         let previousTaskID = revealed?.taskID
+        let newTaskID = store.createdTaskID == revealedNewTaskID ? nil : store.createdTaskID
+        if let newTaskID {
+            revealedNewTaskID = newTaskID
+            store.reveal(newTaskID, expandedTaskIDs: &expandedTaskIDs, collapsedSectionIDs: &collapsedSectionIDs)
+        }
         super.updateProperties()
-        guard let taskID = revealed?.taskID, taskID != previousTaskID,
+        guard let taskID = newTaskID ?? (revealed?.taskID == previousTaskID ? nil : revealed?.taskID),
               cell(forRow: taskID.uuidString) == nil else { return }
         scrollToRow(taskID.uuidString)
     }

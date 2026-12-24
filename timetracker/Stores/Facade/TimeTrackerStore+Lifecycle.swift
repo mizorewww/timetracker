@@ -133,13 +133,12 @@ extension TimeTrackerStore {
         }
     }
 
-    /// Brings this scene, the other scenes and the widget, Watch and Live
-    /// Activity up to date with a write that has committed. A command that
-    /// changed nothing has no events.
+    /// Brings the store and the widget, Watch and Live Activity up to date with
+    /// a write that has committed. A command that changed nothing has no
+    /// events.
     func finishStoreScopedMutation(events: Set<StoreDomainEvent>) {
         guard events.isEmpty == false else { return }
         refreshLoggingFailure(plan: StoreRefreshPlanner.plan(after: events))
-        StoreMutationBroadcaster.publish(events: events, source: self)
         enqueueCommittedMutationSystemProjections(events: events)
     }
 

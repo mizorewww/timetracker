@@ -4,7 +4,7 @@ import SwiftData
 /// Reads persistent history since the previous remote catch-up so a CloudKit
 /// import or another process's commit refreshes only the read models whose
 /// models actually changed. This process's own store mutations are skipped:
-/// every scene in the process already refreshed through the mutating store or
+/// the store refreshed when it made them, or through
 /// `StoreMutationBroadcaster`.
 @MainActor
 final class RemoteChangeHistoryCursor {

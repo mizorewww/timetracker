@@ -6,7 +6,7 @@ nonisolated enum TimeTrackerHistoryAuthor: Sendable {
     case bootstrapMaintenance
 
     /// Store mutations carry this process's identity so the remote-change
-    /// catch-up can skip commits whose scenes already refreshed in-process
+    /// catch-up can skip commits after which the store already refreshed
     /// (`StoreMutationBroadcaster`), while widget, Shortcuts, Watch, and
     /// CloudKit transactions still refresh.
     private static let processInstanceID = UUID().uuidString

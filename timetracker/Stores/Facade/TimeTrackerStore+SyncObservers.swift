@@ -23,22 +23,16 @@ extension TimeTrackerStore {
             queue: .main
         ) { [weak self] notification in
             MainActor.assumeIsolated { [weak self] in
-                guard let self else { return }
-                if let source = notification.object as? TimeTrackerStore, source === self {
-                    return
-                }
-                guard let events = StoreMutationBroadcaster.events(from: notification) else {
-                    return
-                }
-                refreshExternalStoreMutationReadModels(events: events)
+                guard let events = StoreMutationBroadcaster.events(from: notification) else { return }
+                self?.refreshExternalStoreMutationReadModels(events: events)
             }
         }
         storeMutationObserver = SyncNotificationObserverToken(token)
     }
 
-    /// Another scene or system action has already committed. Refresh only this
-    /// scene's read models: catching up must not record the mutation again or
-    /// start automatic suggestion requests as a side effect.
+    /// A system action has already committed. Refresh only the read models:
+    /// catching up must not record the mutation again or start automatic
+    /// suggestion requests as a side effect.
     func refreshExternalStoreMutationReadModels(events: Set<StoreDomainEvent>) {
         guard events.isEmpty == false else { return }
 

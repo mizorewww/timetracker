@@ -63,9 +63,8 @@ final class LiveActivityCoordinator {
     }
 
     /// Applies `projection` and waits until it and any newer pending one are
-    /// applied. Throws when ActivityKit rejected the request so the caller can
-    /// retry with its next projection.
-    func apply(_ projection: CommittedMutationLiveActivityProjection) async throws {
+    /// applied.
+    func apply(_ projection: CommittedMutationLiveActivityProjection) async {
         pendingProjection = projection
         if applyTask == nil {
             applyTask = Task { @MainActor [weak self] in
@@ -74,9 +73,6 @@ final class LiveActivityCoordinator {
         }
         while let applyTask {
             await applyTask.value
-        }
-        if status == .failed {
-            throw LiveActivityRequestError()
         }
     }
 
@@ -89,7 +85,7 @@ final class LiveActivityCoordinator {
         }
         ignoresRemoval = true
         Task { @MainActor [weak self] in
-            try? await self?.apply(lastProjection)
+            await self?.apply(lastProjection)
         }
     }
 
@@ -170,12 +166,6 @@ final class LiveActivityCoordinator {
         }
         shown = (timer.segmentID, current.attributes.requestedAt)
         status = .active
-    }
-}
-
-nonisolated struct LiveActivityRequestError: LocalizedError {
-    var errorDescription: String? {
-        "ActivityKit rejected the Live Activity request."
     }
 }
 #endif

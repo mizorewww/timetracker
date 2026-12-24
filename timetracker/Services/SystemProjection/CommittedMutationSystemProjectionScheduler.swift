@@ -129,7 +129,7 @@ final class CommittedMutationSystemProjectionScheduler {
         case .watch:
             try WatchConnectivityBridge.shared.send(materialization.watchSnapshot)
         case .liveActivity:
-            try await publishLiveActivity(materialization.liveActivity)
+            await publishLiveActivity(materialization.liveActivity)
         case .notification:
             // A test must not ask for permission.
             guard AppRuntimeEnvironment.isTestHost == false else { return }
@@ -139,9 +139,9 @@ final class CommittedMutationSystemProjectionScheduler {
 
     private static func publishLiveActivity(
         _ projection: CommittedMutationLiveActivityProjection
-    ) async throws {
+    ) async {
         #if !targetEnvironment(macCatalyst)
-        try await LiveActivityCoordinator.shared.apply(projection)
+        await LiveActivityCoordinator.shared.apply(projection)
         #else
         _ = projection
         #endif

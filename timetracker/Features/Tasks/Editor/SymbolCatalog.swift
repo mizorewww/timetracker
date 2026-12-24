@@ -1,43 +1,16 @@
 import Foundation
 
 enum SymbolCatalog {
-    nonisolated static let symbolNames: [String] = {
-        let loaded = loadSymbolOrder()
-        if !loaded.isEmpty {
-            return loaded
-        }
-        return curatedSymbols
-    }()
+    nonisolated static let symbolNames = propertyList("SFSymbolOrder", as: [String].self) ?? []
 
     nonisolated static let symbolNameSet = Set(symbolNames)
 
-    nonisolated static let searchKeywords: [String: [String]] = loadSearchKeywords()
+    nonisolated static let searchKeywords = propertyList("SFSymbolSearch", as: [String: [String]].self) ?? [:]
 
-    private nonisolated static func loadSymbolOrder() -> [String] {
-        guard let url = Bundle.main.url(forResource: "SFSymbolOrder", withExtension: "plist"),
-              let data = try? Data(contentsOf: url),
-              let names = try? PropertyListSerialization.propertyList(
-                  from: data,
-                  format: nil
-              ) as? [String],
-              !names.isEmpty
-        else {
-            return []
-        }
-        return Array(NSOrderedSet(array: names).compactMap { $0 as? String })
-    }
-
-    private nonisolated static func loadSearchKeywords() -> [String: [String]] {
-        guard let url = Bundle.main.url(forResource: "SFSymbolSearch", withExtension: "plist"),
-              let data = try? Data(contentsOf: url),
-              let keywords = try? PropertyListSerialization.propertyList(
-                  from: data,
-                  format: nil
-              ) as? [String: [String]]
-        else {
-            return [:]
-        }
-        return keywords
+    private nonisolated static func propertyList<Value: Decodable>(_ name: String, as type: Value.Type) -> Value? {
+        Bundle.main.url(forResource: name, withExtension: "plist")
+            .flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? PropertyListDecoder().decode(type, from: $0) }
     }
 
     nonisolated static let curatedSymbols = [

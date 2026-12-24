@@ -7603,13 +7603,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个清单项第一版按相同权重处理。应用会用已记录时间除以已完成清单项数量，再用这个平均值乘以未完成清单项数量。"
+            "value": "每个清单项按相同权重处理。应用会用已记录时间除以已完成清单项数量，再用这个平均值乘以未完成清单项数量。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每個清單項第一版按相同權重處理。App 會用已記錄時間除以已完成清單項數量，再用這個平均值乘以未完成清單項數量。"
+            "value": "每個清單項按相同權重處理。App 會用已記錄時間除以已完成清單項數量，再用這個平均值乘以未完成清單項數量。"
           }
         }
       }
@@ -20000,13 +20000,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "子任务参与预测"
+            "value": "任务参与预测"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "子任務參與預測"
+            "value": "任務參與預測"
           }
         }
       }

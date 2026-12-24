@@ -11,7 +11,7 @@ extension TimeTrackerStore {
             ]
         )
         let all = try modelContext.fetch(descriptor)
-        return SyncedPreferenceService.latestByKey(all.deduplicatedByID())
+        return all.deduplicatedByID().logicalWinners(by: \.key)
             .values
             .filter { $0.deletedAt == nil && AppPreferenceKey(rawValue: $0.key) != nil }
             .sorted { $0.key < $1.key }
@@ -28,7 +28,7 @@ extension TimeTrackerStore {
         guard let modelContext else { return [:] }
         return try modelContext.fetch(FetchDescriptor<ChecklistItemVisual>())
             .deduplicatedByID()
-            .logicalWinnersByChecklistItemID()
+            .logicalWinners(by: \.checklistItemID)
             .filter { $0.value.deletedAt == nil }
     }
 

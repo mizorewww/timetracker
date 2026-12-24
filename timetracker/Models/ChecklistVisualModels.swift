@@ -41,17 +41,3 @@ final class ChecklistItemVisual {
         clientMutationID = UUID()
     }
 }
-
-nonisolated extension Sequence<ChecklistItemVisual> {
-    func logicalWinnersByChecklistItemID() -> [UUID: ChecklistItemVisual] {
-        reduce(into: [:]) { winners, visual in
-            guard let current = winners[visual.checklistItemID] else {
-                winners[visual.checklistItemID] = visual
-                return
-            }
-            if visual.isPreferredLogicalWinner(over: current) {
-                winners[visual.checklistItemID] = visual
-            }
-        }
-    }
-}

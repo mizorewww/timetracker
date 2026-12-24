@@ -18,7 +18,7 @@ nonisolated extension SwiftDataTaskRepository {
 
     /// Every assignment row, tombstones included: several rows can name the
     /// same task, and the newest row decides its category even when it is a
-    /// deletion (`logicalWinnersByTaskID()` before filtering `deletedAt`).
+    /// deletion (`logicalWinners(by: \.taskID)` before filtering `deletedAt`).
     func categoryAssignments() throws -> [TaskCategoryAssignment] {
         try context.fetch(FetchDescriptor<TaskCategoryAssignment>())
             .deduplicatedByID()
@@ -38,7 +38,7 @@ nonisolated extension SwiftDataTaskRepository {
 
     func categoryID(forRootTaskID taskID: UUID) throws -> UUID? {
         let winner = try categoryAssignmentRows(forRootTaskID: taskID)
-            .logicalWinnersByTaskID()[taskID]
+            .logicalWinners(by: \.taskID)[taskID]
         return winner?.deletedAt == nil ? winner?.categoryID : nil
     }
 
@@ -124,7 +124,7 @@ nonisolated extension SwiftDataTaskRepository {
         // Only rows that count. Deleting a row that lost to another category
         // would make it the newest and take the task out of that one.
         let assignments = try categoryAssignments()
-            .logicalWinnersByTaskID().values
+            .logicalWinners(by: \.taskID).values
             .filter { $0.categoryID == categoryID && $0.deletedAt == nil }
         let now = Date()
         category.markDeleted(at: now, deviceID: deviceID)
@@ -136,7 +136,7 @@ nonisolated extension SwiftDataTaskRepository {
     func setCategoryAssignment(categoryID: UUID?, forRootTaskID taskID: UUID) throws {
         let rows = try categoryAssignmentRows(forRootTaskID: taskID)
         // Left alone while unchanged, because its category may not have synced yet.
-        if let categoryID, let winner = rows.logicalWinnersByTaskID()[taskID],
+        if let categoryID, let winner = rows.logicalWinners(by: \.taskID)[taskID],
            winner.deletedAt == nil, winner.categoryID == categoryID
         {
             return

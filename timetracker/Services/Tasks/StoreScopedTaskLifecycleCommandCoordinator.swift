@@ -264,7 +264,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 )
             )
             .deduplicatedByID()
-            .logicalWinnersByChecklistItemID()
+            .logicalWinners(by: \.checklistItemID)
             .reduce(into: [:]) { result, pair in
                 guard pair.value.deletedAt == nil else { return }
                 result[pair.key] = pair.value.clientMutationID
@@ -278,7 +278,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
 
         let categoryAssignment = try taskRepository
             .categoryAssignments()
-            .logicalWinnersByTaskID()[taskID]
+            .logicalWinners(by: \.taskID)[taskID]
         let categoryAssignmentMutationID = categoryAssignment?.deletedAt == nil
             ? categoryAssignment?.clientMutationID
             : nil

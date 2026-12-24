@@ -99,7 +99,7 @@ struct PreferenceCommandTests {
                 .set([(key, "model-new")])
 
             let stored = try ModelContext(context.container).fetch(FetchDescriptor<SyncedPreference>())
-            let winner = try #require(SyncedPreferenceService.latestByKey(stored)[key.rawValue])
+            let winner = try #require(stored.logicalWinners(by: \.key)[key.rawValue])
             #expect(winner.deletedAt == nil)
             #expect(try winner.valueJSON == PreferenceJSON.encode("model-new"))
             #expect(stored.filter { $0 !== winner }.allSatisfy {

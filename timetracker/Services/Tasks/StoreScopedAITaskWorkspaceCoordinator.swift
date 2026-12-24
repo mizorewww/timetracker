@@ -153,7 +153,7 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
         }
         let visual = try context.fetch(
             FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { $0.checklistItemID == id })
-        ).deduplicatedByID().logicalWinnersByChecklistItemID()[id]
+        ).deduplicatedByID().logicalWinners(by: \.checklistItemID)[id]
         return (item, visual)
     }
 }

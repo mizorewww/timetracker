@@ -101,20 +101,6 @@ final class TaskCategoryAssignment {
     }
 }
 
-nonisolated extension Sequence<TaskCategoryAssignment> {
-    func logicalWinnersByTaskID() -> [UUID: TaskCategoryAssignment] {
-        reduce(into: [:]) { winners, assignment in
-            guard let current = winners[assignment.taskID] else {
-                winners[assignment.taskID] = assignment
-                return
-            }
-            if assignment.isPreferredLogicalWinner(over: current) {
-                winners[assignment.taskID] = assignment
-            }
-        }
-    }
-}
-
 extension TaskNode {
     var isArchivedForLifecycle: Bool {
         archivedAt != nil

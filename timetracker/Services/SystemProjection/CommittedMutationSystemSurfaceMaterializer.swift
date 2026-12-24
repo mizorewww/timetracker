@@ -212,7 +212,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         preferences: [SyncedPreference]
     ) -> [UUID] {
         let key = AppPreferenceKey.quickStartTaskIDs.rawValue
-        guard let preference = SyncedPreferenceService.latestByKey(preferences)[key],
+        guard let preference = preferences.logicalWinners(by: \.key)[key],
               preference.deletedAt == nil,
               let values = try? JSONDecoder().decode([String].self, from: Data(preference.valueJSON.utf8))
         else {

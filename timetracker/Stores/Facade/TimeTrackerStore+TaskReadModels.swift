@@ -332,7 +332,7 @@ extension TimeTrackerStore {
     private func rebuildTaskCategoryIndexes() {
         taskCategoryByID = taskCategories.visibleDeduplicatedByID().latestByID()
         let logicalWinners = taskCategoryAssignments
-            .logicalWinnersByTaskID()
+            .logicalWinners(by: \.taskID)
         taskCategoryAssignmentByRootTaskID = logicalWinners.filter {
             $0.value.deletedAt == nil
         }

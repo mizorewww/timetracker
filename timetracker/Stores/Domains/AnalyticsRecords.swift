@@ -143,7 +143,7 @@ nonisolated struct AnalyticsSnapshotInput: Sendable {
         self.tasks = tasks
         self.taskCategories = taskCategories.map(AnalyticsCategoryRecord.init)
         categoryIDByRootTaskID = taskCategoryAssignments
-            .logicalWinnersByTaskID()
+            .logicalWinners(by: \.taskID)
             .compactMapValues { $0.deletedAt == nil ? $0.categoryID : nil }
         self.segments = segments
         self.sessions = sessions.map(AnalyticsSessionRecord.init)

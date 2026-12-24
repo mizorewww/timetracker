@@ -183,7 +183,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
         let rootTaskIDs = TaskHierarchyRepairPlan(canonicalTasks: tasks).taskIDsToDisplayAsRoots
         let categoryAssignments = try context.fetch(FetchDescriptor<TaskCategoryAssignment>())
             .deduplicatedByID()
-            .logicalWinnersByTaskID()
+            .logicalWinners(by: \.taskID)
         let quantityGoals = try context.fetch(FetchDescriptor<TaskQuantityGoal>())
             .visibleDeduplicatedByID()
             .reduce(into: [:]) { $0[$1.taskID] = TaskQuantityGoalDraft(goal: $1) }
@@ -196,7 +196,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
             .reduce(into: [:]) { $0[$1.templateTaskID] = TaskDailyRecurrenceDraft(rule: $1) }
         let checklistVisuals = try context.fetch(FetchDescriptor<ChecklistItemVisual>())
             .deduplicatedByID()
-            .logicalWinnersByChecklistItemID()
+            .logicalWinners(by: \.checklistItemID)
             .filter { $0.value.deletedAt == nil }
         let checklistItems = try context.fetch(FetchDescriptor<ChecklistItem>())
             .visibleDeduplicatedByID()

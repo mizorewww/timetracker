@@ -153,7 +153,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         #expect(createdRoot.parentID == nil)
         let assignments = try ModelContext(context.container)
             .fetch(FetchDescriptor<TaskCategoryAssignment>())
-            .logicalWinnersByTaskID()
+            .logicalWinners(by: \.taskID)
         #expect(assignments[createdRoot.id]?.categoryID == category.id)
 
         // 2. Stale generated suggestion (for an earlier title) is dropped without mutating.

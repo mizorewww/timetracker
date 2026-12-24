@@ -64,7 +64,7 @@ struct AppPreferences: Equatable {
 
     init(syncedPreferences: [SyncedPreference]) {
         self = .defaults
-        for preference in SyncedPreferenceService.latestByKey(syncedPreferences).values {
+        for preference in syncedPreferences.logicalWinners(by: \.key).values {
             apply(preference)
         }
         normalizeRelatedValues()
@@ -127,31 +127,6 @@ struct AppPreferences: Equatable {
         case .taskPlan:
             llmTaskPlanInstructions
         }
-    }
-}
-
-enum SyncedPreferenceService {
-    nonisolated static func latestByKey(
-        _ preferences: [SyncedPreference]
-    ) -> [String: SyncedPreference] {
-        preferences
-            .reduce(into: [String: SyncedPreference]()) { result, preference in
-                guard let existing = result[preference.key] else {
-                    result[preference.key] = preference
-                    return
-                }
-                if preference.updatedAt > existing.updatedAt ||
-                    (preference.updatedAt == existing.updatedAt &&
-                        preference.deletedAt != nil && existing.deletedAt == nil) ||
-                    (preference.updatedAt == existing.updatedAt &&
-                        (preference.deletedAt == nil) == (existing.deletedAt == nil) &&
-                        (preference.createdAt > existing.createdAt ||
-                            (preference.createdAt == existing.createdAt &&
-                                preference.id > existing.id)))
-                {
-                    result[preference.key] = preference
-                }
-            }
     }
 }
 

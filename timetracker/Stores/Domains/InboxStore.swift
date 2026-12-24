@@ -16,10 +16,8 @@ struct InboxStore {
 
     private mutating func rebuildSuggestionIndex() {
         let itemByID = items.latestByID()
-        suggestionByItemID = suggestions.reduce(into: [:]) { result, suggestion in
-            guard let item = itemByID[suggestion.inboxItemID], suggestion.applies(to: item) else { return }
-            if let current = result[item.id], suggestion.isPreferredLogicalWinner(over: current) == false { return }
-            result[item.id] = suggestion
-        }
+        suggestionByItemID = suggestions
+            .filter { suggestion in itemByID[suggestion.inboxItemID].map(suggestion.applies) ?? false }
+            .logicalWinners(by: \.inboxItemID)
     }
 }

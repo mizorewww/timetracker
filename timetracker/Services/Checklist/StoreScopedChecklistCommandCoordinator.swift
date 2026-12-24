@@ -31,7 +31,7 @@ struct StoreScopedChecklistCommandCoordinator {
                 FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { $0.checklistItemID == itemID })
             )
             guard let item = items.visibleDeduplicatedByID().first,
-                  let visual = visuals.logicalWinnersByChecklistItemID()[itemID],
+                  let visual = visuals.logicalWinners(by: \.checklistItemID)[itemID],
                   baseline == ChecklistVisualSuggestionBaseline(item: item, visual: visual),
                   ChecklistVisualSuggestionPolicy.shouldSuggest(item: item, visual: visual)
             else {

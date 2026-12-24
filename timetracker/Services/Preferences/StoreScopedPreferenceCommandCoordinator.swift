@@ -27,7 +27,7 @@ struct StoreScopedPreferenceCommandCoordinator {
             FetchDescriptor<SyncedPreference>(predicate: #Predicate { $0.key == key })
         ).deduplicatedByID()
         let target: SyncedPreference
-        if let latest = SyncedPreferenceService.latestByKey(existing)[key], latest.deletedAt == nil {
+        if let latest = existing.logicalWinners(by: \.key)[key], latest.deletedAt == nil {
             target = latest
         } else {
             target = SyncedPreference(key: key, valueJSON: valueJSON, deviceID: DeviceIdentity.current)

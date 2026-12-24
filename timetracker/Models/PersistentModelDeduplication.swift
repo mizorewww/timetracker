@@ -109,6 +109,18 @@ nonisolated extension PersistentUUIDModel {
     }
 }
 
+nonisolated extension Sequence where Element: PersistentUUIDModel {
+    /// One winner per key among rows that several devices may have made for it,
+    /// tombstones included.
+    func logicalWinners<Key: Hashable>(by key: (Element) -> Key) -> [Key: Element] {
+        reduce(into: [:]) { winners, row in
+            let key = key(row)
+            if let current = winners[key], row.isPreferredLogicalWinner(over: current) == false { return }
+            winners[key] = row
+        }
+    }
+}
+
 nonisolated extension PersistentUUIDModel {
     /// LWW order for rows that share a logical key but not a UUID; the row ID
     /// breaks the final tie so exactly one winner exists.

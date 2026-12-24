@@ -51,13 +51,15 @@ final class PomodoroViewController: ListViewController {
         let tint = UIColor(hex: task?.colorHex) ?? .tintColor
         let phase = PomodoroPhaseToken(run: run)
         let isBreak = run.state == .shortBreak || run.state == .longBreak
+        let isBreakOver = isBreak && store.pomodoroRemainingSeconds(for: run) == 0
+        let phaseTitle = isBreakOver ? AppStrings.localized("pomodoro.breakEnded") : store.pomodoroStateLabel(for: run)
         let dial = PomodoroDialView.Content(
             title: title,
             subtitle: task.flatMap(store.parentPath(for:)),
             tint: tint,
             spokenLabel: String(
                 format: AppStrings.localized("pomodoro.phaseTask.accessibility"),
-                store.pomodoroStateLabel(for: run),
+                phaseTitle,
                 task.map(store.path(for:)) ?? title
             ),
             spokenValueFormat: AppStrings.localized("pomodoro.remaining.accessibility"),
@@ -70,14 +72,13 @@ final class PomodoroViewController: ListViewController {
         var rows = [
             ListRow.detail(id: "phase", DetailRow(
                 icon: .init(symbol: isBreak ? "cup.and.saucer.fill" : "flame.fill", tint: tint, style: .soft),
-                title: store.pomodoroStateLabel(for: run),
+                title: phaseTitle,
                 lines: [.body(store.pomodoroRounds(of: run))]
             ), identifier: "pomodoro.phase"),
             dialRow(dial),
         ]
         if isBreak {
             let canResume = task.map(store.isTaskAvailableForTracking) == true
-            let isOver = store.pomodoroRemainingSeconds(for: run) == 0
             if canResume == false {
                 rows.append(.message(
                     id: "resume.unavailable",
@@ -88,10 +89,10 @@ final class PomodoroViewController: ListViewController {
             }
             rows.append(.prominentButton(
                 id: "resume",
-                title: AppStrings.localized(isOver ? "pomodoro.startNextFocus" : "pomodoro.skipBreak"),
-                symbol: isOver ? "play.fill" : "forward.fill",
+                title: AppStrings.localized(isBreakOver ? "pomodoro.startNextFocus" : "pomodoro.skipBreak"),
+                symbol: isBreakOver ? "play.fill" : "forward.fill",
                 isEnabled: canResume,
-                hint: AppStrings.localized(isOver ? "pomodoro.startNextFocus.hint" : "pomodoro.skipBreak.hint"),
+                hint: AppStrings.localized(isBreakOver ? "pomodoro.startNextFocus.hint" : "pomodoro.skipBreak.hint"),
                 identifier: "pomodoro.startNextFocus"
             ) { [context] in
                 context.feedbackRouter.perform { try store.resumeActivePomodoroAfterBreak(phase: phase) }
@@ -104,15 +105,15 @@ final class PomodoroViewController: ListViewController {
             style: .tinted(),
             tint: .systemRed,
             identifier: "pomodoro.stop"
-        ) { [weak self] in self?.confirmStop(phase) })
+        ) { [weak self] in self?.confirmStop(phase, isBreak: isBreak) })
         return ListSection(id: "active", rows: rows)
     }
 
     /// Stops only the phase the question was asked about.
-    private func confirmStop(_ phase: PomodoroPhaseToken) {
+    private func confirmStop(_ phase: PomodoroPhaseToken, isBreak: Bool) {
         confirm(
             title: AppStrings.localized("pomodoro.stop.confirm.title"),
-            message: AppStrings.localized("pomodoro.stop.confirm.message"),
+            message: isBreak ? nil : AppStrings.localized("pomodoro.stop.confirm.message"),
             actionTitle: AppStrings.localized("pomodoro.stop")
         ) { [context] in
             context.feedbackRouter.perform { try context.store.cancelActivePomodoro(phase: phase) }

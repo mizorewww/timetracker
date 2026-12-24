@@ -12772,19 +12772,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current phase will end. Very short focus records may be discarded."
+            "value": "A very short focus record may be discarded."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前阶段将结束；过短的专注记录可能不会保留。"
+            "value": "过短的专注记录可能不会保留。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "目前階段將結束；過短的專注記錄可能不會保留。"
+            "value": "過短的專注記錄可能不會保留。"
           }
         }
       }

@@ -67,7 +67,7 @@ final class TasksViewController: SearchableListViewController {
         configuration.text = AppStrings.localized("tasks.empty.title")
         configuration.secondaryText = AppStrings.localized("tasks.empty.description")
         configuration.button = .borderedProminent()
-        configuration.button.title = AppStrings.localized("tasks.newRoot")
+        configuration.button.title = AppStrings.newTask
         configuration.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.addTask(categoryID: nil) }
         return ListSection(id: "empty", rows: [ListRow(
             id: "empty",

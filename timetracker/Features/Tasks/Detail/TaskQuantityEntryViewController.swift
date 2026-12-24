@@ -20,7 +20,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
         self.progress = progress
         self.entry = entry
         initialDraft = Draft(
-            amount: entry?.amount ?? max(1, Int(progress.remainingAmount)),
+            amount: entry?.amount ?? 0,
             recordedAt: entry?.recordedAt ?? Date()
         )
         draft = initialDraft
@@ -39,7 +39,16 @@ final class TaskQuantityEntryViewController: EditorViewController {
     }
 
     override var canSave: Bool {
+        hasUnsavedChanges && isValid
+    }
+
+    private var isValid: Bool {
         TaskQuantityPolicy.valueRange.contains(draft.amount)
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        if entry == nil, hasUnsavedChanges == false { beginEditing(row: "amount") }
     }
 
     override func makeSections() -> [ListSection] {
@@ -55,7 +64,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
                 }
             ),
         ]
-        if canSave == false {
+        if hasUnsavedChanges, isValid == false {
             rows.append(.message(
                 id: "validation",
                 text: TaskQuantityEntryMutationError.invalidAmount.localizedDescription,

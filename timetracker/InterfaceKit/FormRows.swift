@@ -542,6 +542,9 @@ final class FormTextView: UITextView, UITextViewDelegate {
         isScrollEnabled = false
         textContainerInset = .zero
         textContainer.lineFragmentPadding = 0
+        // Markdown stays as typed: "---" is a line, not a dash.
+        smartDashesType = .no
+        smartQuotesType = .no
         delegate = self
     }
 

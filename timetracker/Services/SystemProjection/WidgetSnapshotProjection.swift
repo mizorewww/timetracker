@@ -50,6 +50,8 @@ actor WidgetSnapshotProjectionWriter {
     private let store = SharedWidgetSnapshotStore()
 
     func save(_ snapshot: WidgetSnapshot) throws {
+        // The installed app and its widget share the App Group.
+        guard AppRuntimeEnvironment.isTestHost == false else { return }
         try store.save(snapshot)
         WidgetCenter.shared.reloadTimelines(ofKind: SharedWidgetSnapshotStore.widgetKind)
     }

@@ -124,6 +124,8 @@ final class TimeTrackerStore {
     /// The task made last, which lists of tasks open and scroll to.
     var createdTaskID: UUID?
     var desktopDestination: DesktopDestination = .today
+    /// Counts the requests for a page itself, also while it is open.
+    var destinationRequestCount = 0
     var tasksRoute: TasksRoute?
     var todayTaskRoute: TasksRoute?
     var cloudAccountCheck: CloudAccountCheckOutcome?

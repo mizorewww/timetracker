@@ -73,6 +73,7 @@ extension TimeTrackerStore {
         tasksRoute = nil
         if destination == .today { todayTaskRoute = nil }
         desktopDestination = destination
+        destinationRequestCount += 1
     }
 
     func closeTaskDetailNavigation() {

@@ -33,6 +33,13 @@ enum PageFactory {
         }
     }
 
+    /// Asking for the open page again closes what it opened. A page with a
+    /// route follows that.
+    static func returnToStart(of page: UIViewController?) {
+        guard page is TaskNavigationController == false else { return }
+        (page as? UINavigationController)?.popToRootViewController(animated: true)
+    }
+
     static func sidebar(context: SceneContext) -> UIViewController {
         let navigation = UINavigationController(rootViewController: SidebarViewController(context: context))
         navigation.navigationBar.prefersLargeTitles = true

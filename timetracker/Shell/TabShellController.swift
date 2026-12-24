@@ -3,9 +3,11 @@ import UIKit
 /// One tab per destination; the selected tab follows `desktopDestination`.
 final class TabShellController: UITabBarController, UITabBarControllerDelegate {
     private let context: SceneContext
+    private var shownRequestCount: Int
 
     init(context: SceneContext) {
         self.context = context
+        shownRequestCount = context.store.destinationRequestCount
         super.init(nibName: nil, bundle: nil)
         tabBarMinimizeBehavior = .onScrollDown
         tabs = TimeTrackerStore.DesktopDestination.allCases.map { destination in
@@ -30,7 +32,11 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate {
 
     override func updateProperties() {
         super.updateProperties()
-        selectedTab = tab(forIdentifier: context.store.desktopDestination.rawValue)
+        let tab = tab(forIdentifier: context.store.desktopDestination.rawValue)
+        let requestCount = context.store.destinationRequestCount
+        if requestCount != shownRequestCount, tab == selectedTab { PageFactory.returnToStart(of: tab?.viewController) }
+        shownRequestCount = requestCount
+        selectedTab = tab
     }
 
     func tabBarController(_: UITabBarController, didSelectTab tab: UITab, previousTab _: UITab?) {
@@ -38,23 +44,15 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate {
         context.store.desktopDestination = destination
     }
 
-    /// Re-tapping the selected tab returns its page to the root, then to the
-    /// top, as a system tab bar does.
+    /// Choosing the selected tab again returns its page to the start by itself,
+    /// but does not scroll that to the top.
     func tabBarController(_: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-        guard tab == selectedTab,
-              let destination = TimeTrackerStore.DesktopDestination(rawValue: tab.identifier)
-        else { return true }
-        switch destination {
-        case .today: context.store.todayTaskRoute = nil
-        case .tasks: context.store.closeTaskDetailNavigation()
-        case .inbox, .pomodoro, .analytics: break
-        }
-        guard let navigation = tab.viewController as? UINavigationController else { return false }
-        if navigation.viewControllers.count > 1 {
-            navigation.popToRootViewController(animated: true)
-        } else if let scrollView = navigation.topViewController?.contentScrollView(for: .top) {
+        if tab == selectedTab, let navigation = tab.viewController as? UINavigationController,
+           navigation.viewControllers.count == 1,
+           let scrollView = navigation.topViewController?.contentScrollView(for: .top)
+        {
             scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
         }
-        return false
+        return true
     }
 }

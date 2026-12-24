@@ -3,7 +3,7 @@ import UIKit
 /// Sidebar plus the selected destination, for widths that hold both columns.
 final class SplitShellController: UISplitViewController {
     private let context: SceneContext
-    private var shownDestination: TimeTrackerStore.DesktopDestination?
+    private var shown: (destination: TimeTrackerStore.DesktopDestination, requestCount: Int)?
     /// Kept, so that a page is as it was left.
     private var pages: [TimeTrackerStore.DesktopDestination: UIViewController] = [:]
 
@@ -27,8 +27,13 @@ final class SplitShellController: UISplitViewController {
     override func updateProperties() {
         super.updateProperties()
         let destination = context.store.desktopDestination
-        guard destination != shownDestination else { return }
-        shownDestination = destination
+        let requestCount = context.store.destinationRequestCount
+        let previous = shown
+        shown = (destination, requestCount)
+        guard destination != previous?.destination else {
+            if requestCount != previous?.requestCount { PageFactory.returnToStart(of: pages[destination]) }
+            return
+        }
         let page = pages[destination] ?? PageFactory.page(for: destination, context: context, shell: .regular)
         pages[destination] = page
         setViewController(page, for: .secondary)

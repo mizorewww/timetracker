@@ -23,6 +23,10 @@ final class QuickStartEditorViewController: EditorViewController {
         selectedIDs != initialIDs
     }
 
+    override var canSave: Bool {
+        hasUnsavedChanges
+    }
+
     /// Pinned tasks that can still be tracked.
     private var pinnedTasks: [TaskNode] {
         selectedIDs.compactMap(context.store.task(for:)).filter(context.store.isTaskAvailableForTracking)

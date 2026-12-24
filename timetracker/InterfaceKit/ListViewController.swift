@@ -140,8 +140,11 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         // nothing about whether the list looks different.
         let contentChanged = snapshot.reconfiguredItemIdentifiers.contains { newRows[$0]?.content != nil }
         let selectionChanged = newRows.values.contains { $0.isSelected != (oldRows[$0.id]?.isSelected ?? false) }
+        let textsChanged = newSections.contains {
+            $0.header != sections[$0.id]?.header || $0.footer != sections[$0.id]?.footer
+        }
         let animates = oldRows.isEmpty == false && view.window != nil
-            && (structureChanged || contentChanged || selectionChanged)
+            && (structureChanged || contentChanged || selectionChanged || textsChanged)
         let update = { [self] in
             sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
             rows = newRows

@@ -14,7 +14,9 @@ final class SplitShellController: UISplitViewController {
         preferredSplitBehavior = .tile
         primaryBackgroundStyle = .sidebar
         minimumPrimaryColumnWidth = 220
-        maximumPrimaryColumnWidth = 300
+        // Room for the name of a nested task.
+        preferredPrimaryColumnWidth = 340
+        maximumPrimaryColumnWidth = 400
         setViewController(PageFactory.sidebar(context: context), for: .primary)
         view.accessibilityIdentifier = "ipad.splitNavigation"
     }

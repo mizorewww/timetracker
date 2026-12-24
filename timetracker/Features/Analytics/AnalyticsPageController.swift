@@ -93,16 +93,14 @@ final class AnalyticsViewController: AnalyticsPageController {
     override func contentSections(for loaded: AnalyticsLoadedSnapshot) -> [ListSection] {
         let snapshot = loaded.snapshot
         let header = AppStrings.localized("analytics.summary.title")
-        guard snapshot.overview.grossSeconds > 0 || snapshot.overview.pomodoroCount > 0 else {
-            return [ListSection(id: "summary", header: header, rows: [.text(
-                id: "summary.empty",
-                title: AppStrings.localized("analytics.summary.emptyTitle"),
-                subtitle: AppStrings.localized("analytics.summary.emptyMessage"),
-                symbol: "clock",
-                identifier: "analytics.summary"
-            )])]
-        }
-        let summary = ListRow(id: "summary", content: loaded.request, configuration: { _ in
+        let isEmpty = snapshot.overview.grossSeconds == 0 && snapshot.overview.pomodoroCount == 0
+        let summary: ListRow = isEmpty ? .text(
+            id: "summary.empty",
+            title: AppStrings.localized("analytics.summary.emptyTitle"),
+            subtitle: AppStrings.localized("analytics.summary.emptyMessage"),
+            symbol: "clock",
+            identifier: "analytics.summary"
+        ) : ListRow(id: "summary", content: loaded.request, configuration: { _ in
             ViewConfiguration<AnalyticsSummaryView>(make: { AnalyticsSummaryView() }) {
                 $0.configure(snapshot.overview)
             }
@@ -110,7 +108,7 @@ final class AnalyticsViewController: AnalyticsPageController {
         return [
             ListSection(id: "summary", header: header, rows: [summary]),
             ListSection(id: "categories", rows: AnalyticsCategory.allCases.map { category in
-                row(for: category, figure: category.keyFigure(in: snapshot, range: loaded.request.range))
+                row(for: category, figure: isEmpty ? nil : category.keyFigure(in: snapshot, range: loaded.request.range))
             }),
         ]
     }

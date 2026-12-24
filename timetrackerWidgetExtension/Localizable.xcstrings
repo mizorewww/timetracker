@@ -13,13 +13,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Time Tracker"
+            "value": "打开时间追踪"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開 Time Tracker"
+            "value": "打開時間追蹤"
           }
         }
       }
@@ -36,13 +36,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Time Tracker 后停止"
+            "value": "打开时间追踪后停止"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開 Time Tracker 後停止"
+            "value": "打開時間追蹤後停止"
           }
         }
       }
@@ -105,13 +105,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看 Time Tracker 当前正在运行的计时。"
+            "value": "查看时间追踪当前正在运行的计时。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看 Time Tracker 目前正在執行的計時。"
+            "value": "查看時間追蹤目前正在執行的計時。"
           }
         }
       }
@@ -197,13 +197,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Time Tracker 中开始记录。"
+            "value": "在时间追踪中开始记录。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Time Tracker 中開始記錄。"
+            "value": "在時間追蹤中開始記錄。"
           }
         }
       }
@@ -335,13 +335,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Time Tracker"
+            "value": "打开时间追踪"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開 Time Tracker"
+            "value": "打開時間追蹤"
           }
         }
       }

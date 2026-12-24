@@ -5,7 +5,7 @@ nonisolated extension AnalyticsStore {
         TrackedTimeTotals(
             grossSeconds: items.reduce(0) { $0 + $1.durationSeconds },
             wallSeconds: TimeAggregationService.mergeOverlappingIntervals(items.map(\.interval)).reduce(0) {
-                $0 + Int($1.duration)
+                $0 + $1.wholeSeconds
             }
         )
     }
@@ -41,16 +41,12 @@ nonisolated extension AnalyticsStore {
         .map(\.id)
     }
 
-    /// In whole seconds, so that all sums agree. Records that touch still do.
     func boundedSegments(
         _ segments: [AnalyticsSegmentRecord],
         in interval: DateInterval,
         now: Date
     ) -> [AnalyticsBoundedSegment] {
-        func wholeSecond(_ date: Date) -> Date {
-            Date(timeIntervalSinceReferenceDate: date.timeIntervalSinceReferenceDate.rounded(.down))
-        }
-        return segments.compactMap { segment in
+        segments.compactMap { segment in
             guard let clipped = TrackedTimePolicy.interval(
                 startedAt: segment.startedAt,
                 endedAt: segment.endedAt,
@@ -61,7 +57,7 @@ nonisolated extension AnalyticsStore {
             }
             return AnalyticsBoundedSegment(
                 segment: segment,
-                interval: DateInterval(start: wholeSecond(clipped.start), end: wholeSecond(clipped.end))
+                interval: clipped
             )
         }
     }
@@ -115,7 +111,7 @@ nonisolated struct AnalyticsBoundedSegment {
     let interval: DateInterval
 
     var durationSeconds: Int {
-        Int(interval.duration)
+        interval.wholeSeconds
     }
 }
 

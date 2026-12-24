@@ -17,7 +17,7 @@ nonisolated extension AnalyticsStore {
                 concurrentSegmentCount: window.count,
                 participantCount: participants.count,
                 visibleParticipants: Array(participants.sorted().prefix(3)),
-                excessDurationSeconds: Int(window.end.timeIntervalSince(window.start)) * (window.count - 1)
+                excessDurationSeconds: DateInterval(start: window.start, end: window.end).wholeSeconds * (window.count - 1)
             )
         }
         .sorted {

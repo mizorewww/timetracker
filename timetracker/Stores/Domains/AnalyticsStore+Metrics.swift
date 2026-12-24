@@ -61,15 +61,13 @@ nonisolated extension AnalyticsStore {
                 let hour = calendar.component(.hour, from: cursor)
                 let nextHour = calendar.dateInterval(of: .hour, for: cursor)?.end ?? item.interval.end
                 let end = min(nextHour, item.interval.end)
-                result[hour, default: 0] += max(0, Int(end.timeIntervalSince(cursor)))
+                result[hour, default: 0] += DateInterval(start: cursor, end: end).wholeSeconds
                 cursor = end
             }
         }
     }
 
     func longestMergedDuration(items: [AnalyticsBoundedSegment]) -> Int {
-        TimeAggregationService.mergeOverlappingIntervals(items.map(\.interval)).map {
-            Int($0.end.timeIntervalSince($0.start))
-        }.max() ?? 0
+        TimeAggregationService.mergeOverlappingIntervals(items.map(\.interval)).map(\.wholeSeconds).max() ?? 0
     }
 }

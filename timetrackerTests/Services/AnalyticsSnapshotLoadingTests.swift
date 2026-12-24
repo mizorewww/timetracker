@@ -138,6 +138,8 @@ struct AnalyticsSnapshotLoadingTests {
         ))
         #expect(snapshot.overview.grossSeconds == 2402)
         #expect(snapshot.overview.wallSeconds == 2402)
+        #expect(snapshot.timeline.entries.count == 4)
+        #expect(snapshot.timeline.entries.contains(where: \.isRunning) == false)
     }
 
     /// Two minutes before midnight belong to an hour of work.

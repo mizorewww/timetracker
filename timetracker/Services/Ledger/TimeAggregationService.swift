@@ -1,5 +1,13 @@
 import Foundation
 
+nonisolated extension DateInterval {
+    /// The seconds the clock moves on. Unlike cut lengths, those of parts that
+    /// touch add up to that of the whole.
+    var wholeSeconds: Int {
+        Int(end.timeIntervalSinceReferenceDate.rounded(.down)) - Int(start.timeIntervalSinceReferenceDate.rounded(.down))
+    }
+}
+
 nonisolated enum TimeAggregationService {
     static func mergeOverlappingIntervals(_ intervals: [DateInterval]) -> [DateInterval] {
         let sorted = intervals.sorted { $0.start < $1.start }
@@ -36,7 +44,7 @@ nonisolated enum TimeAggregationService {
                 let sliceStart = max(interval.start, cursor)
                 let sliceEnd = min(interval.end, nextDay)
                 if sliceEnd > sliceStart {
-                    totals[cursor, default: 0] += Int(sliceEnd.timeIntervalSince(sliceStart))
+                    totals[cursor, default: 0] += DateInterval(start: sliceStart, end: sliceEnd).wholeSeconds
                 }
                 cursor = nextDay
             }

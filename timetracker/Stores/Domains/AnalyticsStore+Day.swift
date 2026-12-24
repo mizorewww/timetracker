@@ -13,7 +13,7 @@ nonisolated extension AnalyticsStore {
                 let hourEnd = input.calendar.dateInterval(of: .hour, for: cursor)?.end ?? item.interval.end
                 let end = min(hourEnd, item.interval.end)
                 let hour = input.calendar.component(.hour, from: cursor)
-                secondsByHour[hour][item.segment.dailyTaskID, default: 0] += Int(end.timeIntervalSince(cursor))
+                secondsByHour[hour][item.segment.dailyTaskID, default: 0] += DateInterval(start: cursor, end: end).wholeSeconds
                 cursor = end
             }
         }

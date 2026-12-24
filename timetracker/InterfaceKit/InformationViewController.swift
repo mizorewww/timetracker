@@ -66,6 +66,8 @@ final class InformationViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Glass alone lets the colors of a chart below into the text.
+        view.backgroundColor = .systemBackground.withAlphaComponent(0.5)
         let scrollView = UIScrollView()
         scrollView.pin(to: view)
         texts.pin(to: scrollView)

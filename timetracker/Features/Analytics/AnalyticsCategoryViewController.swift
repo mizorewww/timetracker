@@ -235,7 +235,9 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             }
         })
         let entries = timeline.entries.map { entry in
-            ListRow.detail(
+            // An archived task has no page to open.
+            let hasPage = context.store.isTaskDetailRouteValid(entry.taskID)
+            return ListRow.detail(
                 id: entry.id.uuidString,
                 DetailRow(
                     icon: .init(
@@ -251,10 +253,9 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                     valueCaption: entry.timeRange
                 ),
                 identifier: "analytics.timeline.entry.\(entry.id.uuidString)",
-                hint: AppStrings.localized("tasks.openDetail")
-            ) {
-                context.store.openTaskDetail(entry.taskID)
-            }
+                hint: hasPage ? AppStrings.localized("tasks.openDetail") : nil,
+                onSelect: hasPage ? { context.store.openTaskDetail(entry.taskID) } : nil
+            )
             .recordMenu(for: entry.id, taskID: entry.taskID, context: context, presenter: self)
         }
         return section("timeline", identifier: "analytics.timeline.section", rows: [chart] + entries)

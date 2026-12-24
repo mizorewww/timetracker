@@ -62,8 +62,10 @@ final class TimelineChartView: WidthSizedView {
         if height(forWidth: 0) == previousHeight { axis.redraw() }
     }
 
+    /// The last time stands on the line where the last record ends, not beside
+    /// the record as if it began then.
     override func height(forWidth _: CGFloat) -> CGFloat {
-        timeline.length.rounded(.up)
+        (timeline.length + (ticks.last?.text.size.height ?? 0) / 2).rounded(.up)
     }
 
     override func layoutSubviews() {
@@ -109,8 +111,7 @@ final class TimelineChartView: WidthSizedView {
         // Last, because text changes the color lines are drawn in.
         for (row, text) in zip(rows, breakTexts) { text.draw(centeredIn: row) }
         for (position, text) in ticks {
-            let height = text.size.height
-            text.string.draw(at: CGPoint(x: 0, y: min(max(0, position - height / 2), timeline.length - height)))
+            text.string.draw(at: CGPoint(x: 0, y: max(0, position - text.size.height / 2)))
         }
     }
 

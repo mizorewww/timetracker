@@ -110,6 +110,6 @@ final class TaskIdentityView: UIStackView {
         // Beside the title it would leave too little room for the words.
         let isNarrow = stacks || traitCollection.horizontalSizeClass == .compact
         elapsedLabel.setContentHuggingPriority(isNarrow ? .defaultLow : .required, for: .horizontal)
-        if isNarrow { texts.addArrangedSubview(elapsedLabel) } else { insertArrangedSubview(elapsedLabel, at: 1) }
+        if isNarrow { texts.addArrangedSubview(elapsedLabel) } else { move(elapsedLabel, to: 1) }
     }
 }

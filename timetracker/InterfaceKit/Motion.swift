@@ -59,6 +59,13 @@ extension UIView {
 }
 
 extension UIStackView {
+    /// Moves a view here, also from a stack inside this one: a view already
+    /// below this stack is otherwise listed, but stays where it is.
+    func move(_ view: UIView, to index: Int? = nil) {
+        view.removeFromSuperview()
+        insertArrangedSubview(view, at: index ?? arrangedSubviews.count)
+    }
+
     /// Inserts a view where it belongs, so that it fades in while the rest
     /// moves instead of growing out of a corner.
     func insertInPlace(_ view: UIView, at index: Int) {

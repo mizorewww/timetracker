@@ -309,6 +309,7 @@ final class TaskRowView: UIView {
         pathLabel.numberOfLines = 2
         progressLabel.font = Theme.font(.caption1, monospacedDigits: true)
         elapsedLabel.font = Theme.font(.title3, weight: .semibold, monospacedDigits: true)
+        elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
         workedLabel.font = Theme.font(.subheadline, monospacedDigits: true)
         for label in [titleLabel, pathLabel, progressLabel, workedLabel] {
             label.adjustsFontForContentSizeCategory = true
@@ -385,10 +386,12 @@ final class TaskRowView: UIView {
         for label in [progressLabel, workedLabel] { label.numberOfLines = isLarge ? 0 : 1 }
         summary.alignment = isLarge ? .top : .center
         row.alignment = isLarge ? .top : .center
+        // The time on a line of its own would else give the others its width.
+        texts.alignment = isLarge ? .leading : .fill
         if isNarrow, isLarge == false {
             detailLine.insertArrangedSubview(statusStack, at: 1)
         } else {
-            (isLarge ? texts : summary).addArrangedSubview(statusStack)
+            (isLarge ? texts : summary).move(statusStack)
         }
         updateDetailLine()
         placeElapsedLabel()
@@ -398,9 +401,8 @@ final class TaskRowView: UIView {
     /// Before the timer button, or below the texts at accessibility sizes.
     private func placeElapsedLabel() {
         let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        elapsedLabel.setContentHuggingPriority(isLarge ? .defaultLow : .required, for: .horizontal)
         if isLarge { return texts.addArrangedSubview(elapsedLabel) }
-        row.insertArrangedSubview(elapsedLabel, at: 2)
+        row.move(elapsedLabel, to: 2)
         row.setCustomSpacing(6, after: elapsedLabel)
     }
 

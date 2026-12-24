@@ -71,6 +71,38 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
         #expect(try timeRepository(context.container).allSegments().isEmpty != isKept)
     }
 
+    /// Two devices can each start a focus while offline.
+    @Test
+    func everyExpiredFocusEndsAtItsDeadlineAndABreakWaits() throws {
+        let context = try makeTestContext()
+        for (title, startedAt) in [("First", start), ("Second", start + 30)] {
+            let task = try makeTask(title, context: context)
+            let run = PomodoroRun(
+                taskID: task.id, focus: Int(focusLength), breakSeconds: 300, targetRounds: 2, deviceID: title
+            )
+            let session = TimeSession(taskID: task.id, source: .pomodoro, deviceID: title, startedAt: startedAt)
+            run.sessionID = session.id
+            run.startedAt = startedAt
+            run.state = .focusing
+            context.insert(run)
+            context.insert(session)
+            context.insert(TimeSegment(
+                sessionID: session.id, taskID: task.id, source: .pomodoro, deviceID: title, startedAt: startedAt
+            ))
+        }
+        try context.save()
+
+        try finishFocus(context.container)
+
+        let runs = try pomodoroRepository(ModelContext(context.container)).activeRuns()
+        #expect(runs.map(\.state) == [.shortBreak, .shortBreak])
+        let deadline = start.addingTimeInterval(focusLength)
+        let ends = try timeRepository(context.container).allSegments().compactMap(\.endedAt)
+        #expect(Set(ends) == [deadline, deadline + 30])
+        let later = try makeCoordinator(context.container, now: afterFocus + 3600).completeExpiredFocuses()
+        #expect(later.events.isEmpty)
+    }
+
     /// The record of a focus started on another device can arrive after its run.
     @Test
     func cancellingALongFocusWithoutItsRecordKeepsTheRun() throws {

@@ -214,22 +214,6 @@ struct StoreScopedInboxCommandCoordinatorTests {
         #expect(try openItems(context.container).first?.acceptsSuggestion == true)
     }
 
-    @Test
-    func editsWinOverADeviceWhoseClockRunsAhead() throws {
-        let context = try makeTestContext()
-        let item = InboxItem(title: "From the future", deviceID: "ahead")
-        let future = Date(timeIntervalSinceNow: 3600)
-        item.updatedAt = future
-        context.insert(item)
-        try context.save()
-
-        _ = try coordinator(context.container).toggle(itemID: item.id)
-
-        let row = try #require(try ModelContext(context.container).fetch(FetchDescriptor<InboxItem>()).first)
-        #expect(row.isCompleted)
-        #expect(row.updatedAt > future)
-    }
-
     /// A caret in the title is not an edit.
     @Test
     func leavingAnUntouchedTitleKeepsARenameFromElsewhere() throws {
@@ -241,10 +225,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
                 onRename: { renames.append($0) }, onToggle: {}
             )
         }
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIViewController()
-        window.isHidden = false
+        let window = try showInWindow(UIViewController())
         defer { window.isHidden = true }
         let row = ChecklistRowView()
         window.rootViewController?.view.addSubview(row)

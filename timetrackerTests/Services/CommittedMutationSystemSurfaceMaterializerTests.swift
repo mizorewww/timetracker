@@ -6,16 +6,11 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct CommittedMutationSystemSurfaceMaterializerTests {
+    private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
     @Test
     func materializeProjectsTheCommittedRunningTimerToEverySurface() async throws {
         let context = try makeTestContext()
-        let calendar = utcCalendar()
-        let now = try #require(calendar.date(from: DateComponents(
-            year: 2026,
-            month: 7,
-            day: 20,
-            hour: 12
-        )))
         let task = TaskNode(title: "Running task", parentID: nil, deviceID: "fixture")
         let session = TimeSession(
             taskID: task.id,
@@ -38,7 +33,7 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         let materialization = try await CommittedMutationSystemSurfaceMaterializer(
             modelContainer: context.container
         )
-        .materialize(now: now, calendar: calendar)
+        .materialize(now: now)
 
         #expect(materialization.widgetSnapshot.generatedAt == now)
         #expect(materialization.widgetSnapshot.activeTimers.map(\.taskID) == [task.id])
@@ -85,13 +80,6 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
     @Test
     func materializeIgnoresSegmentsWhoseSessionDisagreesWithTheCommittedTask() async throws {
         let context = try makeTestContext()
-        let calendar = utcCalendar()
-        let now = try #require(calendar.date(from: DateComponents(
-            year: 2026,
-            month: 7,
-            day: 20,
-            hour: 12
-        )))
         let task = TaskNode(title: "Owning task", parentID: nil, deviceID: "fixture")
         let otherTask = TaskNode(title: "Other task", parentID: nil, deviceID: "fixture")
         let session = TimeSession(
@@ -132,7 +120,7 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         let materialization = try await CommittedMutationSystemSurfaceMaterializer(
             modelContainer: context.container
         )
-        .materialize(now: now, calendar: calendar)
+        .materialize(now: now)
 
         #expect(materialization.widgetSnapshot.activeTimers.map(\.id) == [readableSegment.id])
         let liveActivity = materialization.liveActivity
@@ -146,13 +134,6 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
     @Test
     func usageRankingOnlyCountsTheRecentActivityWindow() async throws {
         let context = try makeTestContext()
-        let calendar = utcCalendar()
-        let now = try #require(calendar.date(from: DateComponents(
-            year: 2026,
-            month: 7,
-            day: 20,
-            hour: 12
-        )))
         let staleTask = TaskNode(title: "Stale", parentID: nil, deviceID: "fixture")
         let recentTask = TaskNode(title: "Recent", parentID: nil, deviceID: "fixture")
         context.insert(staleTask)
@@ -176,7 +157,7 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         let materialization = try await CommittedMutationSystemSurfaceMaterializer(
             modelContainer: context.container
         )
-        .materialize(now: now, calendar: calendar)
+        .materialize(now: now)
 
         #expect(materialization.watchSnapshot.recentTasks.map(\.taskID) == [
             recentTask.id,
@@ -205,11 +186,5 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
             startedAt: startedAt,
             endedAt: startedAt.addingTimeInterval(600)
         ))
-    }
-
-    private func utcCalendar() -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
-        return calendar
     }
 }

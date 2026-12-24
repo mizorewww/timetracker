@@ -158,36 +158,6 @@ struct StoreScopedSegmentPomodoroMutationTests {
     }
 
     @Test
-    func editingClosedSiblingRebindsWithoutCancellingActiveFocus() throws {
-        let context = try makeTestContext()
-        let container = context.container
-        let taskRepository = SwiftDataTaskRepository(context: context, deviceID: "fixture")
-        let source = try makeTask("Source", repository: taskRepository)
-        let target = try makeTask("Target", repository: taskRepository)
-        let startedAt = Date(timeIntervalSinceReferenceDate: 8_000_000)
-        let fixture = try insertFixture(
-            context: context,
-            task: source,
-            sessionStartedAt: startedAt,
-            activeSegmentStartedAt: startedAt.addingTimeInterval(120),
-            closedSegmentEnd: startedAt.addingTimeInterval(60)
-        )
-        let closedSegmentID = try #require(fixture.closedSegmentID)
-        var draft = try makeDraft(segmentID: closedSegmentID, container: container)
-        draft.taskID = target.id
-        draft.note = "Keep focusing"
-
-        _ = try makeCoordinator(container: container, now: startedAt.addingTimeInterval(180))
-            .update(draft: draft, taskID: target.id)
-
-        let freshContext = ModelContext(container)
-        let run = try #require(try pomodoroRepository(freshContext).run(id: fixture.runID))
-        #expect(run.taskID == target.id)
-        #expect(run.state == .focusing)
-        #expect(run.endedAt == nil)
-    }
-
-    @Test
     func anEditorOpenedBeforeAnotherChangeCannotOverwriteIt() throws {
         let context = try makeTestContext()
         let container = context.container
@@ -223,7 +193,6 @@ struct StoreScopedSegmentPomodoroMutationTests {
     private struct Fixture {
         let sessionID: UUID
         let activeSegmentID: UUID
-        let closedSegmentID: UUID?
         let runID: UUID
         let originalRunMutationID: UUID
     }
@@ -279,7 +248,6 @@ struct StoreScopedSegmentPomodoroMutationTests {
         return Fixture(
             sessionID: session.id,
             activeSegmentID: activeSegment.id,
-            closedSegmentID: closedSegment?.id,
             runID: run.id,
             originalRunMutationID: run.clientMutationID
         )

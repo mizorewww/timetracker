@@ -56,12 +56,10 @@ final class RemoteChangeHistoryCursor {
     /// Mirrors `StoreRefreshPlanner.plan(after:)` scopes for the domain event each
     /// model's commands publish. A model missing here refreshes everything.
     private static let scopesByEntityName: [String: Set<StoreRefreshScope>] = {
-        let task: Set<StoreRefreshScope> = [.tasks, .rollups, .analytics]
-        let ledger: Set<StoreRefreshScope> = [
-            .ledgerVisible, .ledgerHistory, .pomodoro, .rollups, .analytics,
-        ]
-        let pomodoro: Set<StoreRefreshScope> = [.ledgerVisible, .pomodoro, .rollups, .analytics]
-        let checklist: Set<StoreRefreshScope> = [.checklist, .rollups, .analytics]
+        let task: Set<StoreRefreshScope> = [.tasks]
+        let ledger: Set<StoreRefreshScope> = [.ledgerVisible, .ledgerHistory, .pomodoro]
+        let pomodoro: Set<StoreRefreshScope> = [.ledgerVisible, .pomodoro]
+        let checklist: Set<StoreRefreshScope> = [.checklist]
         let entries: [(any PersistentModel.Type, Set<StoreRefreshScope>)] = [
             (TaskNode.self, task),
             (TaskCategory.self, task),

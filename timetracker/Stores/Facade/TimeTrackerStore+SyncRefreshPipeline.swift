@@ -8,7 +8,7 @@ extension TimeTrackerStore {
     /// nothing.
     private func remoteChangeRefreshPlan() -> StoreRefreshPlan {
         guard let modelContext else {
-            return StoreRefreshPlanner.plan(after: [.remoteImportCompleted])
+            return StoreRefreshPlanner.plan(after: [.fullSync])
         }
         return remoteChangeHistory.refreshPlanSinceLastCatchUp(in: modelContext)
     }
@@ -55,7 +55,7 @@ extension TimeTrackerStore {
                     )
                 }
                 enqueueCommittedMutationSystemProjections(
-                    events: [.remoteImportCompleted]
+                    events: [.fullSync]
                 )
             }
             if let activity { lastSyncActivity = activity }

@@ -82,12 +82,12 @@ enum StoreRefreshCoordinator {
     }
 
     private static func refreshDerivedDomains(on store: TimeTrackerStore, plan: StoreRefreshPlan) {
-        if plan.refreshRollups {
+        if plan.refreshFigures {
             PerformanceSignpost.interval("Rollup refresh") {
                 store.refreshRollupDomain()
             }
         }
-        if plan.refreshAnalytics {
+        if plan.refreshFigures {
             PerformanceSignpost.interval("Analytics cache refresh") {
                 store.refreshAnalyticsDomain()
             }

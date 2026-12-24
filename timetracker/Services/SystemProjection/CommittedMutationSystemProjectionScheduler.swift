@@ -20,7 +20,6 @@ nonisolated enum CommittedMutationSystemProjectionSink:
             case .tasksChanged,
                  .ledgerChanged,
                  .pomodoroChanged,
-                 .remoteImportCompleted,
                  .fullSync:
                 return Set(allCases)
             case .preferenceChanged:

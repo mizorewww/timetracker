@@ -9,8 +9,6 @@ nonisolated enum StoreRefreshScope: Hashable, CaseIterable, Sendable {
     case countdown
     case checklist
     case inbox
-    case rollups
-    case analytics
 
     static let full: Set<StoreRefreshScope> = Set(allCases)
 }
@@ -40,19 +38,18 @@ nonisolated enum StoreDomainEvent: Hashable, Sendable {
     case preferenceChanged(key: String?)
     case countdownChanged
     case inboxChanged
-    case remoteImportCompleted
     case fullSync
 
     fileprivate var scopes: Set<StoreRefreshScope> {
         switch self {
-        case .tasksChanged: [.tasks, .rollups, .analytics]
-        case .checklistChanged: [.checklist, .rollups, .analytics]
-        case .ledgerChanged(_, _, isVisible: true), .pomodoroChanged: [.ledgerVisible, .pomodoro, .rollups, .analytics]
-        case .ledgerChanged(_, _, isVisible: false): [.ledgerHistory, .rollups, .analytics]
+        case .tasksChanged: [.tasks]
+        case .checklistChanged: [.checklist]
+        case .ledgerChanged(_, _, isVisible: true), .pomodoroChanged: [.ledgerVisible, .pomodoro]
+        case .ledgerChanged(_, _, isVisible: false): [.ledgerHistory]
         case .preferenceChanged: [.preferences]
         case .countdownChanged: [.countdown]
         case .inboxChanged: [.inbox]
-        case .remoteImportCompleted, .fullSync: StoreRefreshScope.full
+        case .fullSync: StoreRefreshScope.full
         }
     }
 
@@ -103,12 +100,9 @@ nonisolated struct StoreRefreshPlan: Equatable, Sendable {
         scopes.contains(.inbox)
     }
 
-    var refreshRollups: Bool {
-        scopes.contains(.rollups) || refreshTasks || refreshLedger || refreshChecklist
-    }
-
-    var refreshAnalytics: Bool {
-        scopes.contains(.analytics) || refreshTasks || refreshLedger || refreshChecklist
+    /// Worked times, forecasts and analytics are calculated from these.
+    var refreshFigures: Bool {
+        refreshTasks || refreshLedger || refreshChecklist
     }
 
     var validateSelection: Bool {

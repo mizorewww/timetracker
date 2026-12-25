@@ -93,7 +93,8 @@ final class TaskDetailViewController: ListViewController {
 
     func commitField() {
         let knownProblem = autosave.problem
-        autosave.save()
+        // The title is stored without the spaces around it.
+        if saveNow() { session.draft.title = session.stored.title }
         // Below a symbol picker the page may never be seen again.
         if view.window == nil, autosave.problem != knownProblem { reportUnsavedChanges() }
         reload()

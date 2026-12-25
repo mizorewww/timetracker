@@ -119,6 +119,12 @@ final class TaskPickerViewController: SearchableListViewController {
             }
         }
         sections.removeAll(where: \.rows.isEmpty)
+        if let onCreateTask, sections.map(\.id) == ["running"] {
+            // Nothing is left to start.
+            sections.append(ListSection(id: "create", rows: [
+                .button(id: "create", title: AppStrings.newTask, symbol: "plus") { onCreateTask() },
+            ]))
+        }
         showEmptyState(sections.isEmpty ? emptyState(mode: mode) : nil)
         if sections.isEmpty == false { sections[sections.count - 1].footer = footer(mode) }
         return sections

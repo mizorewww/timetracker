@@ -118,7 +118,7 @@ final class TimeTrackerStore {
     var returnsToStart: [DesktopDestination: Int] = [:]
     /// The task open on each page.
     var openTaskIDs: [DesktopDestination: UUID] = [:]
-    var cloudAccountCheck: CloudAccountCheckOutcome?
+    var cloudAccountCheck: CloudAccountCheckResult?
     @ObservationIgnored var cloudAccountCheckRequestID: UUID?
     var lastSyncActivity: SyncActivityOutcome?
     enum DesktopDestination: String, CaseIterable, Identifiable {

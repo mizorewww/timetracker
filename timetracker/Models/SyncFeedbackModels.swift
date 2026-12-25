@@ -3,12 +3,11 @@ import Foundation
 struct SyncStatus {
     let mode: String
     let containerIdentifier: String
-    let deviceID: String
     let lastError: String?
-    let accountCheck: CloudAccountCheckOutcome?
+    let accountCheck: CloudAccountCheckResult?
 
     var accountStatus: String {
-        accountCheck?.result.localizedDescription ?? AppStrings.localized("sync.unchecked")
+        accountCheck?.localizedDescription ?? AppStrings.localized("sync.unchecked")
     }
 
     var isCloudBacked: Bool {
@@ -81,7 +80,7 @@ struct SyncStatus {
         }
 
         if let accountCheck {
-            switch accountCheck.result {
+            switch accountCheck {
             case .available:
                 break
             case let .unavailable(reason):

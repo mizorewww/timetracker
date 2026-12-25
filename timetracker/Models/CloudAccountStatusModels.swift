@@ -41,8 +41,3 @@ nonisolated enum CloudAccountCheckResult: Equatable, Sendable {
         }
     }
 }
-
-nonisolated struct CloudAccountCheckOutcome: Equatable, Sendable {
-    let checkedAt: Date
-    let result: CloudAccountCheckResult
-}

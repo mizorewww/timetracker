@@ -30,7 +30,6 @@ extension TimeTrackerStore {
         SyncStatus(
             mode: AppCloudSync.persistenceMode,
             containerIdentifier: AppCloudSync.containerIdentifier,
-            deviceID: DeviceIdentity.current,
             lastError: AppCloudSync.lastError,
             accountCheck: cloudAccountCheck
         )

@@ -102,7 +102,6 @@ extension ListRow {
         title: String,
         options: [(value: Value, title: String)],
         selection: Value,
-        isEnabled: Bool = true,
         onChange: @escaping (Value) -> Void
     ) -> ListRow {
         control(id: id, title: title, make: {
@@ -115,7 +114,6 @@ extension ListRow {
             button.changesSelectionAsPrimaryAction = true
             return button
         }, update: { (button: UIButton) in
-            button.isEnabled = isEnabled
             button.accessibilityLabel = title
             button.accessibilityValue = options.first { $0.value == selection }?.title
             button.menu = UIMenu(options: .singleSelection, children: options.map { option in

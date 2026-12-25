@@ -74,7 +74,7 @@ final class DataSettingsViewController: SettingsPageViewController, UIDocumentPi
                     value: status.accountStatus
                 )
                 .icon(
-                    status.accountCheck?.result == .available
+                    status.accountCheck == .available
                         ? "person.crop.circle.badge.checkmark" : "person.crop.circle",
                     .systemGreen
                 ),

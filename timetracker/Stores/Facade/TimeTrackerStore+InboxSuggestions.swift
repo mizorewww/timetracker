@@ -87,7 +87,7 @@ extension TimeTrackerStore {
                 )
             }
             if isStored == false {
-                refreshStoreScopedInboxReadModels(scopes: [.inbox, .tasks])
+                refreshLoggingFailure(plan: StoreRefreshPlan(scopes: [.inbox, .tasks]))
             }
         } catch {
             // The failure of an old title would hold the new one back.

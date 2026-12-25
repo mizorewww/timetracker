@@ -93,10 +93,6 @@ extension TimeTrackerStore {
         )
     }
 
-    func refreshStoreScopedInboxReadModels(scopes: Set<StoreRefreshScope>) {
-        refreshLoggingFailure(plan: StoreRefreshPlan(scopes: scopes))
-    }
-
     func applyInboxSuggestion(baseline: InboxSuggestionApplyBaseline) throws -> InboxManualRouteOutcome {
         let outcome: InboxManualRouteOutcome
         do {

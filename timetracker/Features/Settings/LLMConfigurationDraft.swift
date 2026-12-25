@@ -16,9 +16,7 @@ struct LLMConfigurationDraft: Equatable {
     var normalized: Self {
         let normalizedEndpoint = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedModels = Array(Set(availableModels.map {
-            $0.trimmingCharacters(in: .whitespacesAndNewlines)
-        }.filter { !$0.isEmpty })).sorted()
+        let normalizedModels = AppPreferenceValueSanitizer.llmModelIDs(availableModels)
         let normalizedSelection = selectedModel.trimmingCharacters(in: .whitespacesAndNewlines)
         return Self(
             endpoint: normalizedEndpoint,

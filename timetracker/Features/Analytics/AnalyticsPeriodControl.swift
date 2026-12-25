@@ -71,6 +71,7 @@ final class AnalyticsPeriodControl: UIView {
                 session?.select(range)
             }
         })
+        rangeMenu.accessibilityValue = session.range.displayName
         if dateButton.configuration?.title != session.periodTitle {
             dateButton.configuration?.title = session.periodTitle
             dateButton.accessibilityValue = session.periodTitle

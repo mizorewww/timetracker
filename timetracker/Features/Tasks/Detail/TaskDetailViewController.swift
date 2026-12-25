@@ -129,9 +129,7 @@ final class TaskDetailViewController: ListViewController {
         let kind = store.timerActionKind(for: task)
         let showsTimer = kind == .stop || store.isTaskAvailableForTracking(task)
         let segment = store.activeSegment(for: taskID)
-        let note = segment.flatMap(store.focusRun(of:)).map {
-            TaskRowContent.Note(symbol: "flame.fill", text: store.pomodoroProgressText(for: $0))
-        } ?? store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
+        let note = segment.flatMap(store.focusNote) ?? store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
         return .taskIdentity(.init(
             visual: TaskVisualPresentation(iconName: draft.iconName, colorHex: draft.colorHex),
             title: draft.title,

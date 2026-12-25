@@ -161,14 +161,15 @@ final class TaskPickerViewController: SearchableListViewController {
             content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
         }
         content.checklist = store.checklistProgress(for: task)
+        content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
         if mode == .timer, let runningSegment {
             content.runningSince = runningSegment.startedAt
+            content.note = store.focusNote(for: runningSegment) ?? content.note
         } else {
             content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
         }
         // A timer is chosen below a list of those that run.
         if mode != .timer { content.isRunning = tree.map(store.showsRunningMark) ?? isRunning }
-        content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
         content.isChosen = isSelected
         content.isEnabled = isEnabled
         content.accessibilityValue = ListFormatter.localizedString(byJoining: [

@@ -64,9 +64,7 @@ final class HomeListController: ListViewController {
             ListRow.task(
                 TaskRowContent(
                     identity: identity(of: segment),
-                    note: store.focusRun(of: segment).map {
-                        .init(symbol: "flame.fill", text: store.pomodoroProgressText(for: $0))
-                    },
+                    note: store.focusNote(for: segment),
                     timer: .init(kind: .stop),
                     runningSince: segment.startedAt,
                     summaryIdentifier: "home.activeTimer.task.\(segment.taskID.uuidString)",

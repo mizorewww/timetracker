@@ -68,6 +68,13 @@ enum TaskManagementRecurrenceRole: Equatable {
     }
 }
 
+extension TimeTrackerStore {
+    /// Which round of a focus the running timer belongs to.
+    func focusNote(for segment: TimeSegment) -> TaskRowContent.Note? {
+        focusRun(of: segment).map { .init(symbol: "flame.fill", text: pomodoroProgressText(for: $0)) }
+    }
+}
+
 /// What rows show of a task besides its record, for all visible tasks at once.
 struct TaskManagementRowSupplementProjection {
     let recurrenceRoleByTaskID: [UUID: TaskManagementRecurrenceRole]

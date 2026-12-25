@@ -34,6 +34,26 @@ struct PersistedFormatTests {
         #expect(states.compactMap(PomodoroState.init).count == states.count)
         let sources = ["manual", "timer", "pomodoro", "shortcut", "watch", "widget", "liveActivity"]
         #expect(sources.compactMap(TimeSessionSource.init).count == sources.count)
+        #expect(TaskRecurrenceCadence(rawValue: "daily") == .daily)
+    }
+
+    /// A field with another name would read as its default, without an error.
+    @Test
+    @MainActor
+    func storedPreferencesStayReadable() {
+        let plan = """
+        [{"id":"\(id)","name":"Read","iconName":"book","colorHex":"34C759","focusMinutes":45,\
+        "shortBreakMinutes":10,"longBreakMinutes":30,"rounds":6}]
+        """
+        let preferences = AppPreferences(syncedPreferences: [
+            SyncedPreference(key: "PomodoroPlans", valueJSON: plan, deviceID: "test"),
+            SyncedPreference(key: "AllowParallelTimers", valueJSON: "false", deviceID: "test"),
+        ])
+        #expect(preferences.pomodoroPlans == [PomodoroPlan(
+            id: id, name: "Read", iconName: "book", colorHex: "34C759",
+            focusMinutes: 45, shortBreakMinutes: 10, longBreakMinutes: 30, rounds: 6
+        )])
+        #expect(preferences.allowParallelTimers == false)
     }
 
     @Test

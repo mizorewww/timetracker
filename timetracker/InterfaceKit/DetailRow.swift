@@ -61,7 +61,7 @@ extension ListRow {
             content: [detail, hint, onSelect != nil] as [AnyHashable],
             configuration: { _ in
                 ViewConfiguration<DetailRowView>(minimumHeight: Theme.minimumTarget) { view in
-                    view.configure(detail)
+                    view.configure(detail, id: id)
                     view.accessibilityHint = hint
                     view.accessibilityTraits = onSelect == nil ? .staticText : .button
                 }
@@ -113,6 +113,7 @@ final class DetailRowView: UIView {
     private var lineLabels: [UILabel] = []
     private let captionLabel = UILabel()
     private var detail: DetailRow?
+    private var id: String?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -152,18 +153,22 @@ final class DetailRowView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(_ detail: DetailRow) {
+    /// Only a change of the same item is animated: a list also uses the view
+    /// again for another `id`.
+    func configure(_ detail: DetailRow, id: String? = nil) {
+        let isSameItem = id == self.id
+        self.id = id
         guard detail != self.detail else { return }
-        let previousAmount = self.detail?.amount
+        let previousAmount = isSameItem ? self.detail?.amount : nil
         self.detail = detail
         icon.hide(when: detail.icon == nil)
         if let shown = detail.icon { icon.configure(symbol: shown.symbol, tint: shown.tint) }
         titleLabel.text = detail.title
         leading.alignment = detail.lines.isEmpty && detail.progress == nil ? .center : .top
-        show(detail.lines)
+        show(detail.lines, animated: isSameItem)
         progressView.hide(when: detail.progress == nil)
         if let progress = detail.progress {
-            progressView.setProgress(Float(progress.fraction), animated: UIView.areAnimationsEnabled)
+            progressView.setProgress(Float(progress.fraction), animated: isSameItem && UIView.areAnimationsEnabled)
             progressView.progressTintColor = progress.tint
         }
         valueLabel.font = detail.isValueProminent
@@ -186,7 +191,10 @@ final class DetailRowView: UIView {
     }
 
     /// Lines keep their labels, so that only their text changes.
-    private func show(_ lines: [DetailRow.Line]) {
+    private func show(_ lines: [DetailRow.Line], animated: Bool) {
+        func change(_ label: UILabel, _ changes: @escaping () -> Void) {
+            if animated { Motion.crossfade(label, changes) } else { changes() }
+        }
         for line in lines.dropFirst(lineLabels.count) {
             let label = UILabel()
             label.numberOfLines = 0
@@ -200,12 +208,12 @@ final class DetailRowView: UIView {
             label.hide(when: index >= lines.count)
             guard index < lines.count else { continue }
             if case let .attributed(text) = lines[index] {
-                Motion.crossfade(label) { label.attributedText = text }
+                change(label) { label.attributedText = text }
                 continue
             }
             Self.style(label, for: lines[index])
             guard label.text != lines[index].text else { continue }
-            Motion.crossfade(label) { label.text = lines[index].text }
+            change(label) { label.text = lines[index].text }
         }
     }
 

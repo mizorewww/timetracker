@@ -465,9 +465,9 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 .empty(id: "overlap.empty", key: "analytics.empty.overlap", symbol: "rectangle.2.swap"),
             ])
         }
-        var rows = presentation.visibleWindows.enumerated().map { index, overlap in
+        var rows = presentation.visibleWindows.map { overlap in
             ListRow.detail(
-                id: "overlap.\(index)",
+                id: "overlap.\(overlap.start.timeIntervalSinceReferenceDate)",
                 DetailRow(
                     icon: .init(symbol: "rectangle.2.swap", tint: .systemOrange),
                     title: overlap.participantText,

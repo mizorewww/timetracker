@@ -1,14 +1,10 @@
 import Foundation
 
 enum ActivityHeatmapValueFormatter {
-    static func compact(
-        _ value: Int,
-        metric: ActivityHeatmapMetric,
-        locale: Locale
-    ) -> String {
+    static func compact(_ value: Int, metric: ActivityHeatmapMetric) -> String {
         switch metric {
         case .trackedDuration:
-            DurationFormatter.compact(value, locale: locale)
+            DurationFormatter.compact(value)
         case .checklistCompletions:
             String.localizedStringWithFormat(
                 AppStrings.localized("home.heatmap.checklistValueFormat"),
@@ -23,16 +19,12 @@ enum ActivityHeatmapValueFormatter {
         }
     }
 
-    static func spoken(
-        _ value: Int,
-        metric: ActivityHeatmapMetric,
-        locale: Locale
-    ) -> String {
+    static func spoken(_ value: Int, metric: ActivityHeatmapMetric) -> String {
         switch metric {
         case .trackedDuration:
-            DurationFormatter.spoken(value, locale: locale)
+            DurationFormatter.spoken(value)
         case .checklistCompletions, .quantity:
-            compact(value, metric: metric, locale: locale)
+            compact(value, metric: metric)
         }
     }
 }

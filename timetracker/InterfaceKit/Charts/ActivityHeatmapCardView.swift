@@ -66,25 +66,21 @@ final class ActivityHeatmapCardView: UIStackView {
     func configure(_ snapshot: TaskActivityHeatmapSnapshot) {
         let id = snapshot.taskID.uuidString
         let metric = Self.metricTitle(snapshot.metric)
-        let total = ActivityHeatmapValueFormatter.compact(
-            snapshot.totalValue, metric: snapshot.metric, locale: .current
-        )
+        let spokenTotal = ActivityHeatmapValueFormatter.spoken(snapshot.totalValue, metric: snapshot.metric)
         icon.configure(TaskVisualPresentation(iconName: snapshot.iconName, colorHex: snapshot.colorHex))
         titleLabel.text = snapshot.title
         metricLabel.text = metric
-        valueLabel.text = total
+        valueLabel.text = ActivityHeatmapValueFormatter.compact(snapshot.totalValue, metric: snapshot.metric)
         valueLabel.textColor = UIColor.task(hex: snapshot.colorHex) ?? .systemBlue
         header.accessibilityLabel = "\(snapshot.title), \(metric)"
-        header.accessibilityValue = total
+        header.accessibilityValue = spokenTotal
 
         grid.configure(snapshot, accessibilitySummary: String.localizedStringWithFormat(
             AppStrings.localized("home.heatmap.accessibilitySummaryFormat"),
             metric,
-            total,
+            spokenTotal,
             Int64(snapshot.activeDayCount),
-            ActivityHeatmapValueFormatter.compact(
-                snapshot.maximumDailyValue, metric: snapshot.metric, locale: .current
-            )
+            ActivityHeatmapValueFormatter.spoken(snapshot.maximumDailyValue, metric: snapshot.metric)
         ))
         rangeLabel.text = String.localizedStringWithFormat(
             AppStrings.localized("home.heatmap.rangeFormat"),

@@ -172,9 +172,7 @@ extension InformationPage {
                     title: snapshot.title,
                     body: String.localizedStringWithFormat(
                         AppStrings.localized(key),
-                        ActivityHeatmapValueFormatter.compact(
-                            snapshot.maximumDailyValue, metric: snapshot.metric, locale: .current
-                        )
+                        ActivityHeatmapValueFormatter.compact(snapshot.maximumDailyValue, metric: snapshot.metric)
                     )
                 )
             }

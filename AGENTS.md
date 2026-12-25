@@ -17,7 +17,7 @@
 
 - Main-app UI is UIKit. SwiftUI is only for widgets, Live Activities and the Watch app.
 - FlowDown is a design reference only: it is AGPL-3.0, so never copy its source.
-- UI work can use `.agents/skills/apple-hig/SKILL.md`; test design can use the `axiom-testing` skill (Axiom pi package in `.pi/settings.json`; keep its `--legacy-peer-deps`).
+- Test design can use the `axiom-testing` skill (Axiom pi package in `.pi/settings.json`; keep its `--legacy-peer-deps`).
 - Get explicit, bounded scope before starting.
 - Test behavior at the command/store boundary; don't pin implementation details, copy or layout constants. Async tests wait on conditions, never fixed sleeps; never call a live model in the default suite.
 - Default gate: `make test` green. UI changes add a focused XCUITest run with a normal-text-size screenshot. Widget/Watch/Live Activity/CloudKit/App Group need real-device checks (`make build-install-all`), which do not block a commit. Run `make format` before committing; commit small, verified steps.

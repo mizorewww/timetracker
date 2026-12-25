@@ -30,8 +30,7 @@ nonisolated struct TrackableTaskCatalog {
         let trackableTaskIDs = TaskTrackingAvailabilityService
             .directWorkTaskIDs(
                 tasks: tasks,
-                recurrenceRules: recurrence.rules,
-                recurrenceOccurrences: recurrence.occurrences
+                recurrenceRules: recurrence.rules
             )
             .subtracting(recurrence.incompleteTemplateTaskIDs)
             .subtracting(recurrence.incompleteGeneratedTaskIDs)

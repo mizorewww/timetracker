@@ -279,8 +279,7 @@ extension TimeTrackerStore {
         visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
         trackableTaskIDs = TaskTrackingAvailabilityService.directWorkTaskIDs(
             tasks: tasks,
-            recurrenceRules: taskRecurrenceRules,
-            recurrenceOccurrences: taskRecurrenceOccurrences
+            recurrenceRules: taskRecurrenceRules
         ).subtracting(taskIDsWithIncompleteRecurrence)
         latestDailyTaskIDByEarlierID = TaskTrackingAvailabilityService
             .latestDailyTaskIDByEarlierID(taskRecurrenceOccurrences)

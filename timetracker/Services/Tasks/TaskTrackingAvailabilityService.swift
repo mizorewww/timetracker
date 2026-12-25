@@ -17,22 +17,9 @@ nonisolated enum TaskTrackingAvailabilityService {
     /// concrete work for Timer, Pomodoro, manual time, and system surfaces.
     static func directWorkTaskIDs(
         tasks: [TaskNode],
-        recurrenceRules: [TaskRecurrenceRule],
-        recurrenceOccurrences: [TaskRecurrenceOccurrence]
+        recurrenceRules: [TaskRecurrenceRule]
     ) -> Set<UUID> {
-        let ruleTemplateTaskIDs = Set(
-            recurrenceRules.visibleDeduplicatedByID().map(\.templateTaskID)
-        )
-        // A visible occurrence can arrive before its rule during a staged
-        // CloudKit merge. Treat that partial graph as a recurrence claim too.
-        let occurrenceTemplateTaskIDs = Set(
-            recurrenceOccurrences.visibleDeduplicatedByID()
-                .map(\.templateTaskID)
-        )
-        return visibleTaskIDs(tasks: tasks)
-            .subtracting(
-                ruleTemplateTaskIDs.union(occurrenceTemplateTaskIDs)
-            )
+        visibleTaskIDs(tasks: tasks).subtracting(recurrenceRules.map(\.templateTaskID))
     }
 
     /// For each task a daily rule made for an earlier day, the rule's latest

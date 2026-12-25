@@ -21,7 +21,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     }
 
     override var canSave: Bool {
-        isValid(taskID: draft.taskID, start: draft.startedAt, end: end)
+        hasUnsavedChanges && isValid(taskID: draft.taskID, start: draft.startedAt, end: end)
     }
 
     // MARK: - Form

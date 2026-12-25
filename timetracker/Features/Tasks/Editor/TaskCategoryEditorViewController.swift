@@ -21,7 +21,7 @@ final class TaskCategoryEditorViewController: EditorViewController {
     }
 
     override var canSave: Bool {
-        UserText.singleLine(draft.title).isEmpty == false
+        hasUnsavedChanges && UserText.singleLine(draft.title).isEmpty == false
     }
 
     override func viewIsAppearing(_ animated: Bool) {

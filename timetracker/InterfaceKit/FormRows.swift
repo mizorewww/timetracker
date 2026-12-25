@@ -527,9 +527,10 @@ final class FormTextView: UITextView, UITextViewDelegate {
     var onReturn: (() -> Void)?
     var onDeleteEmpty: (() -> Void)?
 
-    /// Shift+Tab does not arrive as text.
+    /// Shift+Tab does not arrive as text. An input method keeps it while it
+    /// composes.
     override var keyCommands: [UIKeyCommand]? {
-        guard isSingleParagraph else { return super.keyCommands }
+        guard isSingleParagraph, markedTextRange == nil else { return super.keyCommands }
         let back = UIKeyCommand(input: "\t", modifierFlags: .shift, action: #selector(resignFirstResponder))
         back.wantsPriorityOverSystemBehavior = true
         return (super.keyCommands ?? []) + [back]

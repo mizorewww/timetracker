@@ -71,11 +71,11 @@ final class TaskDetailViewController: ListViewController {
         }
         // An edit that cannot be saved is reported instead of vanishing. A
         // covered page reports now, because it is not told when it goes.
-        guard isSaved == false, let problem = autosave.problem else { return }
-        presentUnsavedChanges(problem)
+        if isSaved == false { reportUnsavedChanges() }
     }
 
-    private func presentUnsavedChanges(_ problem: TaskDetailAutosaveController.Problem) {
+    func reportUnsavedChanges() {
+        guard let problem = autosave.problem else { return }
         context.feedbackRouter.present(title: AppStrings.localized("task.autosave.failed"), message: problem.message)
     }
 
@@ -95,9 +95,7 @@ final class TaskDetailViewController: ListViewController {
         let knownProblem = autosave.problem
         autosave.save()
         // Below a symbol picker the page may never be seen again.
-        if view.window == nil, let problem = autosave.problem, problem != knownProblem {
-            presentUnsavedChanges(problem)
-        }
+        if view.window == nil, autosave.problem != knownProblem { reportUnsavedChanges() }
         reload()
     }
 

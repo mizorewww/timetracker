@@ -91,7 +91,9 @@ extension TaskDetailViewController {
     /// Opens the editor on the goal as it is once pending edits are saved.
     private func editQuantity(_ entry: TaskQuantityEntrySnapshot? = nil) {
         view.endEditing(true)
-        guard saveNow(), case let .available(detail) = store.taskQuantityDetail(for: taskID) else { return }
+        // What is wrong can be far above.
+        guard saveNow() else { return reportUnsavedChanges() }
+        guard case let .available(detail) = store.taskQuantityDetail(for: taskID) else { return }
         context.presentationRouter.present(.quantityEntryEditor(progress: detail.progress, entry: entry))
     }
 }

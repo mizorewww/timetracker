@@ -21,11 +21,7 @@ struct AppPresentation: Identifiable {
         /// Opens at a category, or at the list of them.
         case settings(SettingsCategory?)
         case llmConfiguration(LLMConfigurationDraft)
-        case llmPrompt(
-            kind: LLMPromptKind,
-            instructions: String,
-            reasoningEffort: LLMReasoningEffort
-        )
+        case llmPrompt(kind: LLMPromptKind, instructions: String)
         case aiTaskPlanGenerator
     }
 
@@ -203,8 +199,7 @@ extension AppPresentationRouter {
     ) -> Bool {
         present(.llmPrompt(
             kind: kind,
-            instructions: store.preferences.llmInstructions(for: kind),
-            reasoningEffort: store.preferences.llmReasoningEffort
+            instructions: store.preferences.llmInstructions(for: kind)
         ))
     }
 }

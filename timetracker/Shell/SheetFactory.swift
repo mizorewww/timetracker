@@ -48,12 +48,11 @@ enum SheetFactory {
             settingsSheet(category, context: context)
         case let .llmConfiguration(draft):
             sheet(LLMConfigurationViewController(context: context, draft: draft))
-        case let .llmPrompt(kind, instructions, reasoningEffort):
+        case let .llmPrompt(kind, instructions):
             sheet(LLMPromptEditorViewController(
                 context: context,
                 kind: kind,
-                instructions: instructions,
-                reasoningEffort: reasoningEffort
+                instructions: instructions
             ))
         case let .manualTime(draft):
             sheet(ManualTimeViewController(context: context, draft: draft))

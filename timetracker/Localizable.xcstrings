@@ -14629,29 +14629,6 @@
         }
       }
     },
-    "settings.llm.prompt.effectiveRequest": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Effective request sent to the provider"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "实际发送给服务商的请求"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "實際傳送給服務商的請求"
-          }
-        }
-      }
-    },
     "settings.llm.prompt.fixedRules": {
       "extractionState": "manual",
       "localizations": {

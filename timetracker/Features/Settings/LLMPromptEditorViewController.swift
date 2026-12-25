@@ -4,14 +4,12 @@ import UIKit
 /// with them.
 final class LLMPromptEditorViewController: EditorViewController {
     private enum Reference: String {
-        case effectiveRequest
         case fixedRules
         case allowedVisuals
     }
 
     private let context: SceneContext
     private let kind: LLMPromptKind
-    private let reasoningEffort: LLMReasoningEffort
     private let initialInstructions: String
     private var draft: String
     private var isPreviewing = false
@@ -20,12 +18,10 @@ final class LLMPromptEditorViewController: EditorViewController {
     init(
         context: SceneContext,
         kind: LLMPromptKind,
-        instructions: String,
-        reasoningEffort: LLMReasoningEffort
+        instructions: String
     ) {
         self.context = context
         self.kind = kind
-        self.reasoningEffort = reasoningEffort
         initialInstructions = AppPreferenceValueSanitizer.llmPromptInstructions(instructions, for: kind)
         draft = initialInstructions
         super.init()
@@ -63,9 +59,7 @@ final class LLMPromptEditorViewController: EditorViewController {
             ListSection(
                 id: "contract",
                 header: AppStrings.localized("settings.llm.prompt.contractSection"),
-                rows: referenceRows(.effectiveRequest) { id in
-                    .markdown(id: id, text: kind.effectiveRequestDisclosure(reasoningEffort: reasoningEffort))
-                } + referenceRows(.fixedRules) { id in
+                rows: referenceRows(.fixedRules) { id in
                     .message(
                         id: id,
                         text: kind.fixedResponseContract,

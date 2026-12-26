@@ -3,6 +3,43 @@ import UIKit
 /// Store counts, destructive maintenance and app information.
 final class AdvancedSettingsViewController: SettingsPageViewController {
     override func makeSections() -> [ListSection] {
+        var sections = informationSections
+        #if targetEnvironment(macCatalyst)
+        sections.insert(commandLineSection, at: 1)
+        #endif
+        return sections
+    }
+
+    #if targetEnvironment(macCatalyst)
+    private var commandLineSection: ListSection {
+        var rows: [ListRow] = [
+            .toggle(
+                id: "commandLine",
+                title: AppStrings.localized("settings.commandLine"),
+                isOn: CommandLineAccess.isEnabled
+            ) { [weak self] in
+                CommandLineAccess.isEnabled = $0
+                self?.reload()
+            }
+            .icon("terminal", .systemGray),
+        ]
+        if CommandLineAccess.isEnabled {
+            let command = CommandLineAccess.installCommand
+            rows.append(.text(
+                id: "commandLine.install",
+                title: AppStrings.localized("settings.commandLine.install"),
+                subtitle: command
+            ).copyable(command))
+        }
+        return ListSection(
+            id: "commandLine",
+            footer: AppStrings.localized("settings.commandLine.footer"),
+            rows: rows
+        )
+    }
+    #endif
+
+    private var informationSections: [ListSection] {
         [
             ListSection(
                 id: "maintenance",

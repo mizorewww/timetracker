@@ -80,6 +80,25 @@ Demo data lives in a separate file. It never touches your real records and never
 
 Shortcuts offers these actions: Start Timer, Stop Timer, Stop All Timers, Get Running Timers, Add Inbox Item and Open Time Tracker.
 
+### Command line
+
+On the Mac, the `tt` command works with your tasks and timers. Turn on **Settings → Advanced → Command Line Access** (off by default) and run the install command shown there.
+
+```sh
+tt list
+tt add Abstract --parent "Work / Paper" --estimate 90m --due 2026-12-31
+tt start Abstract
+tt help                    # every command
+```
+
+AI agents are better off writing JavaScript. Tasks are plain objects, and what a script changes is saved together or, if anything fails, not at all. `tt js --help` lists the fields.
+
+```sh
+tt js 'for (const t of task("Work / Paper").children) t.estimatedMinutes ??= 60'
+```
+
+`--dry-run` only shows what would change. The app does the work, and opens in the background if it is not running. The command cannot delete tasks or change past records.
+
 iCloud sync is on by default. You can turn it off in **Settings → Data & Sync**; the change takes effect at the next launch.
 
 ## Development

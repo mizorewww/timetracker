@@ -88,7 +88,7 @@ private extension AITaskWorkspaceOperation {
         switch self {
         case .useExistingCategory: .reuse
         case .createCategory, .createTask, .createChecklistItem: .create
-        case .updateCategory, .updateTask, .updateChecklistItem: .update
+        case .updateCategory, .updateTask, .restoreTask, .updateChecklistItem: .update
         case .archiveTask: .archive
         case .deleteCategory, .deleteChecklistItem: .delete
         }
@@ -107,7 +107,8 @@ private extension AITaskWorkspaceOperation {
         case let .useExistingCategory(id): names.category(id)
         case let .createCategory(category), let .updateCategory(_, category), let .deleteCategory(category, _):
             category.title
-        case let .createTask(task), let .updateTask(_, task), let .archiveTask(task, _, _): names.path(task.id)
+        case let .createTask(task), let .updateTask(_, task), let .archiveTask(task, _, _), let .restoreTask(_, task):
+            names.path(task.id)
         case let .createChecklistItem(item), let .updateChecklistItem(_, item), let .deleteChecklistItem(item):
             item.title
         }
@@ -124,7 +125,7 @@ private extension AITaskWorkspaceOperation {
             return AppStrings.localized("aiTaskPlan.operation.categoryCreated")
         case let .deleteCategory(_, rootTaskIDs):
             return format("aiTaskPlan.operation.categoryDeleteImpactFormat", Int64(rootTaskIDs.count))
-        case let .createTask(task), let .updateTask(_, task):
+        case let .createTask(task), let .updateTask(_, task), let .restoreTask(_, task):
             // Subtasks follow their root task's category.
             guard task.parentID == nil else { return "" }
             guard let categoryID = task.categoryID else { return AppStrings.localized("taskCategory.uncategorized") }

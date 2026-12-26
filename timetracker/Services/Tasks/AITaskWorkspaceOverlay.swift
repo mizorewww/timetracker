@@ -26,6 +26,8 @@ nonisolated enum AITaskWorkspaceOperation: Equatable, Sendable {
     case createTask(AITaskWorkspaceTask)
     case updateTask(before: AITaskWorkspaceTask, after: AITaskWorkspaceTask)
     case archiveTask(before: AITaskWorkspaceTask, after: AITaskWorkspaceTask, affectedDescendantIDs: [UUID])
+    /// Only the command line restores tasks.
+    case restoreTask(before: AITaskWorkspaceTask, after: AITaskWorkspaceTask)
     case createChecklistItem(AITaskWorkspaceChecklistItem)
     case updateChecklistItem(before: AITaskWorkspaceChecklistItem, after: AITaskWorkspaceChecklistItem)
     case deleteChecklistItem(AITaskWorkspaceChecklistItem)
@@ -77,11 +79,14 @@ nonisolated struct AITaskWorkspaceOverlay: Sendable {
         return category
     }
 
-    mutating func createCategory(_ values: AITaskWorkspaceCategory.Values) throws -> AITaskWorkspaceCategory {
+    mutating func createCategory(
+        id: UUID = UUID(),
+        _ values: AITaskWorkspaceCategory.Values
+    ) throws -> AITaskWorkspaceCategory {
         let values = try checked(values)
         try requireUnusedCategoryName(values.title)
         let category = AITaskWorkspaceCategory(
-            id: UUID(),
+            id: id,
             values: values,
             sortOrder: SortOrderPolicy.after(snapshot.categories.map(\.sortOrder).max())
         )
@@ -126,8 +131,10 @@ nonisolated struct AITaskWorkspaceOverlay: Sendable {
 
     // MARK: - Tasks
 
-    mutating func createTask(_ values: AITaskWorkspaceTask.Values) throws -> AITaskWorkspaceTask {
-        let id = UUID()
+    mutating func createTask(
+        id: UUID = UUID(),
+        _ values: AITaskWorkspaceTask.Values
+    ) throws -> AITaskWorkspaceTask {
         let siblings = snapshot.tasks.filter { $0.parentID == values.parentID }
         var task = try AITaskWorkspaceTask(
             id: id,
@@ -187,16 +194,31 @@ nonisolated struct AITaskWorkspaceOverlay: Sendable {
         return after
     }
 
+    /// Brings back an archived task whose ancestors are not archived.
+    mutating func restoreTask(id: UUID) throws -> AITaskWorkspaceTask {
+        guard let before = task(id: id) else {
+            throw AITaskWorkspaceOverlayError.taskUnavailable(id)
+        }
+        guard before.isArchived else { return before }
+        if let parentID = before.parentID { _ = try availableTask(parentID) }
+        var after = before
+        after.isArchived = false
+        operations.append(.restoreTask(before: before, after: after))
+        replaceSnapshot(tasks: snapshot.tasks.replacing(after))
+        return after
+    }
+
     // MARK: - Checklists
 
     mutating func createChecklistItem(
+        id: UUID = UUID(),
         taskID: UUID,
         _ values: AITaskWorkspaceChecklistItem.Values
     ) throws -> AITaskWorkspaceChecklistItem {
         _ = try availableTask(taskID)
         let siblings = snapshot.checklistItems.filter { $0.taskID == taskID }
         let item = try AITaskWorkspaceChecklistItem(
-            id: UUID(),
+            id: id,
             taskID: taskID,
             values: checked(values),
             sortOrder: SortOrderPolicy.after(siblings.map(\.sortOrder).max())

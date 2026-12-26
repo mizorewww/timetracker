@@ -2,7 +2,6 @@ import CoreData
 import UIKit
 import UserNotifications
 
-@main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(
         _: UIApplication,
@@ -14,6 +13,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Activated at launch so background transfers do not depend on a scene.
         WatchConnectivityBridge.shared.activateIfSupported()
         UNUserNotificationCenter.current().delegate = self
+        #if targetEnvironment(macCatalyst)
+        CommandLineAccess.update()
+        #endif
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(adoptSceneIfNeeded),

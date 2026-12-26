@@ -119,6 +119,9 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
         case let .archiveTask(before, _, _):
             try repository.archiveTask(taskID: before.id)
 
+        case let .restoreTask(before, _):
+            try repository.unarchiveTask(taskID: before.id)
+
         case let .createChecklistItem(item):
             checklist.insert(item.values, id: item.id, taskID: item.taskID)
 
@@ -174,7 +177,7 @@ private nonisolated extension AITaskWorkspaceOperation {
         switch self {
         case .useExistingCategory:
             nil
-        case .createCategory, .updateCategory, .deleteCategory, .createTask, .updateTask, .archiveTask:
+        case .createCategory, .updateCategory, .deleteCategory, .createTask, .updateTask, .archiveTask, .restoreTask:
             .tasksChanged
         case .createChecklistItem, .updateChecklistItem, .deleteChecklistItem:
             .checklistChanged

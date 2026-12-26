@@ -15112,6 +15112,75 @@
         }
       }
     },
+    "settings.commandLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Line Access"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命令行访问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命令列存取"
+          }
+        }
+      }
+    },
+    "settings.commandLine.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lets the tt command, and agents that use it, read tasks and timers, change and archive tasks, and start and stop timers on this Mac. It cannot delete tasks or change past records."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许这台 Mac 上的 tt 命令以及使用它的 AI 代理查看任务和计时、修改和归档任务、开始和停止计时。它不能删除任务，也不能修改过去的记录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許這部 Mac 上的 tt 命令以及使用它的 AI 代理檢視任務和計時、修改和封存任務、開始和停止計時。它不能刪除任務，也不能修改過去的紀錄。"
+          }
+        }
+      }
+    },
+    "settings.commandLine.install": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install tt in Terminal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在终端安装 tt"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在終端機安裝 tt"
+          }
+        }
+      }
+    },
     "settings.maintenance": {
       "extractionState": "manual",
       "localizations": {

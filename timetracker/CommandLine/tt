@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs the command line tool of the app this file is part of.
+self=$0
+while [ -L "$self" ]; do
+    link=$(readlink "$self")
+    case $link in
+        /*) self=$link ;;
+        *) self=$(dirname "$self")/$link ;;
+    esac
+done
+exec "$(dirname "$self")/../MacOS/timetracker" cli "$@"

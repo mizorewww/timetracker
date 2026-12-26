@@ -26,6 +26,9 @@ enum CommandLineTool {
         if ["help", "--help", "-h"].contains(name) || (wantsHelp && name != "js") {
             return print(help.usage)
         }
+        if name == "skill" || (name == "js" && (wantsHelp || (arguments.isEmpty && isatty(STDIN_FILENO) == 1))) {
+            return try print(skill())
+        }
         guard name == "js" else {
             guard help.hasCommand(name) else {
                 throw CommandLineError(code: .usage, message: "Unknown command \"\(name)\". See tt help")
@@ -34,13 +37,20 @@ enum CommandLineTool {
             return print(isDryRun ? output.changeLines : output.result)
         }
 
-        if wantsHelp || (arguments.isEmpty && isatty(STDIN_FILENO) == 1) { return print(help.guide) }
         guard arguments.count <= 1 else {
             throw CommandLineError(code: .usage, message: "Quote the script, or pass it on standard input.")
         }
         let script = arguments.first ?? String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
         let output = try save(isDryRun: isDryRun) { try $0.run(script: script) }
         print("{\"result\":\(output.result),\"changes\":\(output.changes),\"logs\":\(output.logs)}")
+    }
+
+    /// What an agent needs to know, ready to save as a SKILL.md.
+    private static func skill() throws -> String {
+        guard let url = Bundle.main.url(forResource: "tt-skill", withExtension: "md") else {
+            throw CommandLineError(code: .unavailable, message: "The app is damaged: tt-skill.md is missing.")
+        }
+        return try String(contentsOf: url, encoding: .utf8)
     }
 
     /// Runs on the current state and saves the outcome. When the tasks changed

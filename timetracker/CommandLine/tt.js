@@ -298,6 +298,9 @@
 
   const usage = `Usage: tt <command>
 
+AI agents: run "tt skill" first and follow it. It explains tt js, which suits
+you better than the commands below.
+
   status                      Running timers
   list [text]                 Tasks (--category <name>, --archived)
   show <task>                 One task with its notes and checklist
@@ -313,59 +316,11 @@
   stop [task]                 Stop its timer, or the only one running (--all)
   inbox [title]               List the Inbox, or add to it
   js [script]                 Run JavaScript on the tasks, from the argument or
-                              standard input. For agents: see tt js --help
+                              standard input
+  skill                       Instructions for AI agents, as a SKILL.md
 
 <task> is a path ("Work / Paper"), a title, or the start of an ID.
 --dry-run shows what would change and writes nothing.`
-
-  const guide = `tt js [--dry-run] [script]     The script comes from the argument or standard input.
-
-Tasks are plain objects. Change them, and the changes are saved together when
-the script ends. If it throws, or one change is refused, nothing is saved.
-An expression or the value you \`return\` is printed:
-  {"result": …, "changes": […], "logs": […]}
-Errors go to standard error as {"error": {"code", "message", "line"?}}.
-
-  interface Task {
-    readonly id: string; readonly path: string          // "Work / Paper / Draft"
-    readonly category: string | null                    // name, inherited from the root task
-    readonly children: Task[]                           // not printed
-    readonly isDailyOccurrence: boolean                 // one day of a daily task
-    title: string; notes: string
-    parentID: string | null
-    categoryID: string | null                           // root tasks only
-    estimatedMinutes: number | null
-    dueAt: string | null                                // set a Date, "2026-12-31" (end of that day) or ISO
-    archived: boolean                                   // subtasks follow
-    goal: { targetAmount: number, unitLabel: string } | null
-    daily: boolean                                      // repeats every day
-    checklist: { readonly id, title: string, done: boolean }[]   // push({ title }) adds one
-  }
-  tasks: Task[]            categories: { readonly id, title }[]
-  timers: { id, taskID, path, startedAt }[]             inbox: { id, title }[]
-
-  task(ref), category(ref)      Exactly one, by ID, path, title or start of an ID. Throws otherwise.
-  addTask({ title, … }): Task   addCategory({ title })   addInboxItem(title)
-  start(ref)  stop(ref)  stopAll()      Timers. Not part of the all-or-nothing save.
-  console.log(…)
-
-- A task has no "done" state. Finished work is archived: t.archived = true
-- Nothing can be deleted, and past time records cannot be changed.
-- tasks and categories are read-only lists: use addTask, and copy before sorting.
-- Print only the fields you need: tasks.map(t => [t.id, t.path])
-- There is no file, network or timer access, and a script may run for 10 seconds.
-- A script may run again if the tasks changed meanwhile.
-
-Examples
-  tt js 'tasks.filter(t => !t.archived && t.dueAt && new Date(t.dueAt) < new Date()).map(t => t.path)'
-  tt js <<'EOF'
-  const paper = task("Work / Paper")
-  for (const t of paper.children) t.estimatedMinutes ??= 60
-  const draft = addTask({ title: "Abstract", parentID: paper.id, dueAt: "2026-12-31" })
-  draft.checklist.push({ title: "Outline" })
-  start(draft)
-  return draft.id
-  EOF`
 
   const flags = ["all", "archived", "undo"]
 
@@ -493,7 +448,7 @@ Examples
   }
 
   return {
-    usage, guide, finish,
+    usage, finish,
     hasCommand: name => Object.hasOwn(commands, name),
     command,
     output: value => JSON.stringify(copy(value)),

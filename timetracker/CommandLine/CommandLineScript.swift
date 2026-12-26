@@ -40,10 +40,6 @@ struct CommandLineScript {
         tool.objectForKeyedSubscript("usage").toString()
     }
 
-    var guide: String {
-        tool.objectForKeyedSubscript("guide").toString()
-    }
-
     func hasCommand(_ name: String) -> Bool {
         tool.invokeMethod("hasCommand", withArguments: [name]).toBool()
     }
@@ -103,7 +99,7 @@ struct CommandLineScript {
         var message = exception.toString() ?? "Unknown error"
         if message.hasPrefix("Error: ") { message.removeFirst("Error: ".count) }
         if message.contains("not extensible") || message.contains("readonly property") {
-            message += " The field does not exist or is read-only, or the list is: see tt js --help"
+            message += " The field does not exist or is read-only, or the list is: see tt skill"
         }
         throw CommandLineError(code: .script, message: message, line: line.map { min($0, lineCount) })
     }

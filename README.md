@@ -91,10 +91,10 @@ tt start Abstract
 tt help                    # every command
 ```
 
-AI agents are better off writing JavaScript. Tasks are plain objects, and what a script changes is saved together or, if anything fails, not at all. `tt js --help` lists the fields.
+AI agents are better off writing JavaScript. Tasks are plain objects, and what a script changes is saved together or, if anything fails, not at all. `tt skill` prints the instructions for them; to install it as a skill:
 
 ```sh
-tt js 'for (const t of task("Work / Paper").children) t.estimatedMinutes ??= 60'
+mkdir -p ~/.claude/skills/tt && tt skill > ~/.claude/skills/tt/SKILL.md
 ```
 
 `--dry-run` only shows what would change. The app does the work, and opens in the background if it is not running. The command cannot delete tasks or change past records.

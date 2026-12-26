@@ -35,10 +35,10 @@ The screenshots show demo data.
 
 ### Nightly build
 
-Every push to `main` replaces the [nightly release](https://github.com/mizorewww/timetracker/releases/tag/nightly). It is not signed with a developer certificate and has no iCloud sync.
+Every push to `main` replaces the [nightly release](https://github.com/mizorewww/timetracker/releases/tag/nightly).
 
-- **Mac**: download [Timetracker.dmg](https://github.com/mizorewww/timetracker/releases/download/nightly/Timetracker.dmg), drag the app to Applications and open it once. macOS blocks it; allow it in System Settings → Privacy & Security. It is a separate app with its own data and settings, and it cannot store an API key, so the AI Assistant does not work in it.
-- **iPhone and iPad**: download [Timetracker.ipa](https://github.com/mizorewww/timetracker/releases/download/nightly/Timetracker.ipa) and sign it with your own Apple account, for example with AltStore or Sideloadly.
+- **Mac**: download [Timetracker.dmg](https://github.com/mizorewww/timetracker/releases/download/nightly/Timetracker.dmg), and drag the app to Applications. It is signed and notarized, and syncs with iCloud.
+- **iPhone and iPad**: download [Timetracker.ipa](https://github.com/mizorewww/timetracker/releases/download/nightly/Timetracker.ipa) and sign it with your own Apple account, for example with AltStore or Sideloadly. It is not signed and has no iCloud sync.
 
 ### Build it yourself
 
@@ -117,7 +117,8 @@ make install-hooks   # once after cloning: checks translations and formatting be
 | `make format` | Format the code |
 | `make localization-check` | Check that all three languages are complete |
 | `make export-artifacts` | Export a signed IPA and Mac app |
-| `make nightly` | Build the unsigned nightly IPA and DMG |
+| `make nightly` | Build the nightly IPA and DMG |
+| `make testflight` | Upload the iOS app to TestFlight |
 
 `make help` lists every command. To run only some of the tests: `make test TEST_ONLY=timetrackerTests/<TestClass>`.
 

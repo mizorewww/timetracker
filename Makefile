@@ -119,8 +119,19 @@ format-check: ## 只读校验 Swift 源是否符合 SwiftFormat(不修改)
 export-artifacts: ## 归档并导出签名产物(iOS IPA + macOS app/zip)
 	@$(TOOL).export_signed_artifacts
 
+.PHONY: testflight
+testflight: ## 归档 iOS app 并上传到 App Store Connect(先 make bump-version)
+	rm -rf build/TestFlight
+	xcodebuild archive -project $(PROJECT) -scheme $(SCHEME) -configuration Release \
+	  -destination 'generic/platform=iOS' -archivePath build/TestFlight/App.xcarchive \
+	  DEVELOPMENT_TEAM=$(DEVELOPMENT_TEAM) -allowProvisioningUpdates
+	@# 导出要用系统的 rsync,Homebrew 的会让它报 Copy failed。
+	PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive \
+	  -archivePath build/TestFlight/App.xcarchive -exportPath build/TestFlight/Export \
+	  -exportOptionsPlist BuildSupport/ExportOptions-iOS-testflight.plist -allowProvisioningUpdates
+
 .PHONY: nightly
-nightly: ## 构建公开的 nightly:未签名 IPA + 临时签名的 Mac DMG(见 build_nightly.py)
+nightly: ## 构建公开的 nightly:未签名 IPA + Mac DMG(签名见 build_nightly.py)
 	@$(TOOL).build_nightly $(NIGHTLY_PLATFORMS)
 
 .PHONY: build-info

@@ -2,6 +2,12 @@ name: Build
 
 # Every pull request and every push to main is compiled.
 # A push to main also replaces the "nightly" release with that build.
+#
+# The Mac app is signed with Developer ID and notarized, except in pull
+# requests, which have no secrets:
+#   DEVELOPER_ID_P12, DEVELOPER_ID_P12_PASSWORD   the certificate and its key
+#   MAC_PROVISIONING_PROFILE                      allows iCloud, for that certificate
+#   NOTARY_KEY, NOTARY_KEY_ID, NOTARY_ISSUER_ID   an App Store Connect API key
 on:
   push:
     branches: [main]
@@ -26,6 +32,50 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+      - name: Set up signing
+        if: matrix.platform == 'mac' && github.event_name != 'pull_request'
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          MAC_PROFILE: ${{ secrets.MAC_PROVISIONING_PROFILE }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD MAC_PROFILE NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::The secret for $name is not set; the Mac app is not published unsigned."
+              exit 1
+            fi
+          done
+
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          printf '%s' "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$DEVELOPER_ID_P12_PASSWORD" \
+            -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          # The certificate's issuers, which an exported .p12 may not carry.
+          for name in DeveloperIDCA DeveloperIDG2CA; do
+            curl -fsSL "https://www.apple.com/certificateauthority/$name.cer" -o "$RUNNER_TEMP/$name.cer"
+            security import "$RUNNER_TEMP/$name.cer" -k "$keychain" || true
+          done
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$keychain" | grep -c "Developer ID Application" > /dev/null
+
+          printf '%s' "$MAC_PROFILE" | base64 --decode > "$RUNNER_TEMP/mac.provisionprofile"
+          printf '%s' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          {
+            echo "MAC_PROVISIONING_PROFILE=$RUNNER_TEMP/mac.provisionprofile"
+            echo "NOTARY_KEY_PATH=$RUNNER_TEMP/notary.p8"
+            echo "NOTARY_KEY_ID=$NOTARY_KEY_ID"
+            echo "NOTARY_ISSUER_ID=$NOTARY_ISSUER_ID"
+          } >> "$GITHUB_ENV"
       - run: make nightly NIGHTLY_PLATFORMS=${{ matrix.platform }}
       - uses: actions/upload-artifact@v7
         with:
@@ -33,6 +83,11 @@ jobs:
           path: build/Nightly/${{ matrix.file }}
           if-no-files-found: error
           retention-days: 7
+      - name: Remove the signing keychain
+        if: always() && matrix.platform == 'mac'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/mac.provisionprofile"
 
   release:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -52,10 +107,8 @@ jobs:
           cat > notes.md <<EOF
           Built from \`main\` at $GITHUB_SHA. Replaced on every push.
 
-          Neither file is signed with a developer certificate, so there is no iCloud sync.
-
-          - **Timetracker.dmg** (Mac): drag the app to Applications and open it once. macOS blocks it; allow it in System Settings → Privacy & Security. It keeps its own data and settings, and the AI Assistant does not work in it.
-          - **Timetracker.ipa** (iPhone, iPad): sign it with your own Apple account to install it, for example with AltStore or Sideloadly.
+          - **Timetracker.dmg** (Mac): signed and notarized, with iCloud sync. Drag the app to Applications.
+          - **Timetracker.ipa** (iPhone, iPad): not signed and without iCloud sync. Sign it with your own Apple account to install it, for example with AltStore or Sideloadly.
           EOF
           if gh release view nightly > /dev/null 2>&1; then
             gh release delete nightly --cleanup-tag --yes

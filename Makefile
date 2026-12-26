@@ -15,6 +15,7 @@ LOCALIZATION_FLAGS ?=
 UI_TEST_DEVICE_TYPE ?= com.apple.CoreSimulator.SimDeviceType.iPhone-Duo
 UI_TEST_ONLY ?= timetrackerUITests/AdaptiveShellUITests
 UI_TEST_RESULT_ROOT ?= build/UITestResults
+NIGHTLY_PLATFORMS ?= ios mac
 
 # Xcode 构建阶段与 GUI git 客户端的 PATH 不含 Homebrew(swiftformat)。
 export PATH := /opt/homebrew/bin:/usr/local/bin:$(PATH)
@@ -117,6 +118,10 @@ format-check: ## 只读校验 Swift 源是否符合 SwiftFormat(不修改)
 .PHONY: export-artifacts
 export-artifacts: ## 归档并导出签名产物(iOS IPA + macOS app/zip)
 	@$(TOOL).export_signed_artifacts
+
+.PHONY: nightly
+nightly: ## 构建公开的 nightly:未签名 IPA + 临时签名的 Mac DMG(见 build_nightly.py)
+	@$(TOOL).build_nightly $(NIGHTLY_PLATFORMS)
 
 .PHONY: build-info
 build-info: ## 写入 AppBuildInfo.plist(通常由 Xcode 构建阶段调用)

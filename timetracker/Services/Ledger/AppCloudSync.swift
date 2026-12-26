@@ -35,8 +35,17 @@ enum AppCloudSync {
         ).url
     }
 
+    #if WITHOUT_ICLOUD
+    /// The public nightly (`make nightly`) is not signed with
+    /// the iCloud entitlement: CloudKit ends a process that lacks it.
+    static let isAvailable = false
+    #else
+    static let isAvailable = true
+    #endif
+
     /// Takes effect on the next launch.
     static var isEnabled: Bool {
+        guard isAvailable else { return false }
         if AppDefaults.shared.object(forKey: enabledKey) == nil {
             return true
         }
@@ -68,7 +77,7 @@ enum AppCloudSync {
     /// Whether to check the iCloud account automatically: every launch except
     /// test and demo ones, whose stores never sync.
     static var checksCloudAccountAutomatically: Bool {
-        AppRuntimeEnvironment.isTestHost == false && persistenceMode != modeDemoData
+        isAvailable && AppRuntimeEnvironment.isTestHost == false && persistenceMode != modeDemoData
     }
 
     static func setEnabled(_ isEnabled: Bool) {

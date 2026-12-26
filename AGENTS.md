@@ -4,7 +4,7 @@
 
 ## Hard guardrails
 
-- **Must** keep `CODE_SIGN_STYLE=Automatic` and team `LT98S43NKA`; never disable signing (`CODE_SIGNING_ALLOWED=NO`, empty team, ad-hoc) to make a build or check pass. The APS entitlement key is `aps-environment`.
+- **Must** keep `CODE_SIGN_STYLE=Automatic` and team `LT98S43NKA`; never disable signing (`CODE_SIGNING_ALLOWED=NO`, empty team, ad-hoc) to make a build or check pass. The APS entitlement key is `aps-environment`. The one exception is `make nightly`: its files are public, and signing them would publish device UDIDs and the name on the certificate.
 - **Must** treat user data as safety-critical. Views never write SwiftData; durable writes go through the store-scoped command boundary. Never delete or mutate user data outside an explicit, user-approved command path, and never delete an on-disk store.
 - **Must** ship schema changes as a new `VersionedSchema` plus migration stage, with an old-store compatibility test. Published versions keep their shape. `TimeTrackerSchemaV1` is the first UIKit release; older stores are deliberately not readable.
 - **Must** pick the LWW winner before filtering tombstones, and only hide (never delete) rows whose parents have not synced yet.

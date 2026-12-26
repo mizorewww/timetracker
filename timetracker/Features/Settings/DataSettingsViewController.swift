@@ -8,7 +8,7 @@ final class DataSettingsViewController: SettingsPageViewController, UIDocumentPi
         .appending(path: "time-tracker-user-data.json")
 
     override func makeSections() -> [ListSection] {
-        [dataSection, syncSection]
+        AppCloudSync.isAvailable ? [dataSection, syncSection] : [dataSection]
     }
 
     private var dataSection: ListSection {

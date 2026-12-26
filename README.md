@@ -33,15 +33,20 @@ The screenshots show demo data.
 
 ## Installation
 
-There is no prebuilt download. You build the app yourself with Xcode.
+### Nightly build
 
-### Requirements
+Every push to `main` replaces the [nightly release](https://github.com/mizorewww/timetracker/releases/tag/nightly). It is not signed with a developer certificate and has no iCloud sync.
+
+- **Mac**: download [Timetracker.dmg](https://github.com/mizorewww/timetracker/releases/download/nightly/Timetracker.dmg), drag the app to Applications and open it once. macOS blocks it; allow it in System Settings → Privacy & Security. It is a separate app with its own data and settings, and it cannot store an API key, so the AI Assistant does not work in it.
+- **iPhone and iPad**: download [Timetracker.ipa](https://github.com/mizorewww/timetracker/releases/download/nightly/Timetracker.ipa) and sign it with your own Apple account, for example with AltStore or Sideloadly.
+
+### Build it yourself
+
+You need:
 
 - Xcode with the iOS 26.2 and watchOS 26.2 SDKs or later
 - iOS / iPadOS 26.2, macOS 26.2 or watchOS 26.2, or later
 - An Apple developer account (iCloud, App Groups and push notifications need signing)
-
-### Steps
 
 ```sh
 git clone https://github.com/mizorewww/timetracker.git
@@ -93,6 +98,7 @@ make install-hooks   # once after cloning: checks translations and formatting be
 | `make format` | Format the code |
 | `make localization-check` | Check that all three languages are complete |
 | `make export-artifacts` | Export a signed IPA and Mac app |
+| `make nightly` | Build the unsigned nightly IPA and DMG |
 
 `make help` lists every command. To run only some of the tests: `make test TEST_ONLY=timetrackerTests/<TestClass>`.
 

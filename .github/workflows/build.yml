@@ -1,0 +1,64 @@
+name: Build
+
+# Every pull request and every push to main is compiled.
+# A push to main also replaces the "nightly" release with that build.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { platform: ios, file: Timetracker.ipa }
+          - { platform: mac, file: Timetracker.dmg }
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: make nightly NIGHTLY_PLATFORMS=${{ matrix.platform }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.file }}
+          path: build/Nightly/${{ matrix.file }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - name: Replace the nightly release
+        run: |
+          cat > notes.md <<EOF
+          Built from \`main\` at $GITHUB_SHA. Replaced on every push.
+
+          Neither file is signed with a developer certificate, so there is no iCloud sync.
+
+          - **Timetracker.dmg** (Mac): drag the app to Applications and open it once. macOS blocks it; allow it in System Settings → Privacy & Security. It keeps its own data and settings, and the AI Assistant does not work in it.
+          - **Timetracker.ipa** (iPhone, iPad): sign it with your own Apple account to install it, for example with AltStore or Sideloadly.
+          EOF
+          if gh release view nightly > /dev/null 2>&1; then
+            gh release delete nightly --cleanup-tag --yes
+          fi
+          gh release create nightly Timetracker.dmg Timetracker.ipa \
+            --target "$GITHUB_SHA" --prerelease --title Nightly --notes-file notes.md

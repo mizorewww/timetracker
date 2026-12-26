@@ -4,41 +4,44 @@
 
 # Timetracker
 
-iPhone、iPad、Mac 和 Apple Watch 上的计时应用：给任务计时，然后看清时间花在了哪里。
+A time tracker for iPhone, iPad, Mac and Apple Watch. Time your tasks, then see where the hours went.
 
-数据存在本机，可以用自己的 iCloud 在设备之间同步。没有账号，也没有服务器。界面支持简体中文、繁体中文和英文。
+Your data stays on your devices and can sync through your own iCloud. There is no account and no server. The app is available in English, Simplified Chinese and Traditional Chinese.
 
-![Mac 上的“今日”页](DesignAssets/Screenshots/mac-today.png)
+![The Today page on the Mac](DesignAssets/Screenshots/mac-today.png)
 
-| 今日 | 任务 | 专注 | 分析 |
-| --- | --- | --- | --- |
-| ![今日](DesignAssets/Screenshots/iphone-today.png) | ![任务](DesignAssets/Screenshots/iphone-tasks.png) | ![专注](DesignAssets/Screenshots/iphone-focus.png) | ![分析](DesignAssets/Screenshots/iphone-analytics.png) |
+<p align="center">
+  <img src="DesignAssets/Screenshots/iphone-today.png" width="24%" alt="Today on the iPhone">
+  <img src="DesignAssets/Screenshots/iphone-tasks.png" width="24%" alt="Tasks on the iPhone">
+  <img src="DesignAssets/Screenshots/iphone-focus.png" width="24%" alt="Focus on the iPhone">
+  <img src="DesignAssets/Screenshots/iphone-analytics.png" width="24%" alt="Analytics on the iPhone">
+</p>
 
-截图里是演示数据。
+The screenshots show demo data.
 
-## 功能
+## Features
 
-- **计时**：可以同时跑多个计时器。停止后一分钟内重新开始同一个任务，会接着上一条记录。忘了计时可以事后补录。
-- **任务**：任务可以分类、嵌套，带清单、备注、预计时长、截止日期和数量目标，也可以每天重复。
-- **专注**：番茄钟，专注时长、休息和轮数由自己的计划决定。
-- **分析**：按日、周、月查看时间分布、专注轮次和热力图。同时跑几个计时器时，“累计时间”把它们加起来，“实际时间”只算一次。
-- **预测**：根据预计时长或清单进度，估算任务还要多久。
-- **收件箱**：先记下来，以后再整理。
-- **AI 助手**（可选）：为收件箱里的内容推荐去处，或者按一句话生成任务计划，确认后才会写入。需要自己填写兼容 OpenAI 的端点和 API 密钥，密钥只存在本机的钥匙串里。
-- **系统集成**：小组件、实时活动与灵动岛、Apple Watch 应用、快捷指令。
-- **导出**：所有记录可以导出为 JSON。
+- **Timers**: run several at once. Restart a task within a minute of stopping it and the last record continues. Forgot to start one? Add the time later.
+- **Tasks**: sort them into categories and nest them. Each can have a checklist, notes, an estimate, a due date and a quantity goal, and can repeat every day.
+- **Focus**: a Pomodoro timer with your own focus length, breaks and number of rounds.
+- **Analytics**: time, focus rounds and heatmaps by day, week or month. When timers overlap, Gross Time adds them all up and Wall Time counts each minute once.
+- **Forecast**: estimates how much longer a task will take, from its estimate or its checklist progress.
+- **Inbox**: write it down now, sort it out later.
+- **AI Assistant** (optional): suggests where an inbox item belongs, or turns a sentence into a task plan. Nothing in a plan is saved until you confirm it. You bring your own OpenAI-compatible endpoint and API key; the key is stored only in the Keychain of that device.
+- **System integration**: widgets, Live Activities and the Dynamic Island, an Apple Watch app, and Shortcuts.
+- **Export**: all your records as JSON.
 
-## 安装
+## Installation
 
-没有现成的安装包，需要自己用 Xcode 构建。
+There is no prebuilt download. You build the app yourself with Xcode.
 
-### 要求
+### Requirements
 
-- 带有 iOS 26.2 和 watchOS 26.2 或更新 SDK 的 Xcode
-- 系统版本：iOS / iPadOS 26.2、macOS 26.2、watchOS 26.2 或更新
-- Apple 开发者账号（iCloud、App Group 和推送需要签名）
+- Xcode with the iOS 26.2 and watchOS 26.2 SDKs or later
+- iOS / iPadOS 26.2, macOS 26.2 or watchOS 26.2, or later
+- An Apple developer account (iCloud, App Groups and push notifications need signing)
 
-### 步骤
+### Steps
 
 ```sh
 git clone https://github.com/mizorewww/timetracker.git
@@ -46,64 +49,64 @@ cd timetracker
 open timetracker.xcodeproj
 ```
 
-在 Xcode 里选择 `timetracker` scheme 和目标设备，然后运行。依赖由 Swift Package Manager 自动下载。
+In Xcode, choose the `timetracker` scheme and a destination, then run. Swift Package Manager downloads the dependencies.
 
-工程里的团队、bundle ID、App Group 和 iCloud 容器属于维护者的账号。用别的账号构建时，要把它们换成自己的，包括 `*.entitlements`、`AppCloudSync.swift` 和 `WidgetSnapshotStore.swift` 里的标识符。
+The team, bundle IDs, App Group and iCloud container in the project belong to the maintainer. To build with another account, replace them with your own, including the identifiers in the `*.entitlements` files, `AppCloudSync.swift` and `WidgetSnapshotStore.swift`.
 
-维护者可以用一条命令装到所有已连接的 iPhone、iPad 和这台 Mac：
+The maintainer can install to every connected iPhone and iPad and to this Mac with one command:
 
 ```sh
 make build-install-all
 ```
 
-## 使用
+## Usage
 
-1. 在“任务”页新建一个任务。
-2. 点任务旁的 ▶ 开始计时，再点一次停止。小组件、手表和快捷指令里也可以。
-3. 在“今日”看当天的时间线，在“分析”看一段时间的分布。
+1. Create a task on the **Tasks** page.
+2. Press ▶ next to it to start the timer, and press again to stop. Widgets, the Watch app and Shortcuts can do the same.
+3. See the day's timeline in **Today**, and longer periods in **Analytics**.
 
-想先看看有数据的样子，可以在 Debug 构建的启动参数（Scheme → Run → Arguments）里加上：
+To look around with data already in place, add this launch argument to a Debug build (Scheme → Run → Arguments):
 
 ```
 -TimeTrackerAutomaticDemoDataModeOverride replaceOnLaunch
 ```
 
-演示数据存在单独的文件里，不碰真实记录，也不会同步。
+Demo data lives in a separate file. It never touches your real records and never syncs.
 
-快捷指令提供这些操作：开始计时、停止计时、停止全部计时、查看正在运行的计时、添加到收件箱、打开应用。
+Shortcuts offers these actions: Start Timer, Stop Timer, Stop All Timers, Get Running Timers, Add Inbox Item and Open Time Tracker.
 
-iCloud 同步默认开启，可以在“设置 → 数据与同步”里关闭，下次启动时生效。
+iCloud sync is on by default. You can turn it off in **Settings → Data & Sync**; the change takes effect at the next launch.
 
-## 开发
+## Development
 
 ```sh
 brew install swiftformat
-make install-hooks   # clone 之后执行一次：提交前检查翻译和代码格式
+make install-hooks   # once after cloning: checks translations and formatting before each commit
 ```
 
-| 命令 | 作用 |
+| Command | What it does |
 | --- | --- |
-| `make test` | 单元测试，在 Mac 上运行 |
-| `make test-ui-ios` | 界面测试，使用临时模拟器 |
-| `make test-ui-macos` | 在 Mac 上运行界面测试，期间会占用鼠标和键盘 |
-| `make build-ios` / `make build-macos` | 构建 |
-| `make format` | 格式化代码 |
-| `make localization-check` | 检查三种语言的翻译是否齐全 |
-| `make export-artifacts` | 导出签名后的 IPA 和 Mac 应用 |
+| `make test` | Unit tests, on the Mac |
+| `make test-ui-ios` | UI tests, on a temporary simulator |
+| `make test-ui-macos` | UI tests on the Mac; they take over the mouse and keyboard |
+| `make build-ios` / `make build-macos` | Build |
+| `make format` | Format the code |
+| `make localization-check` | Check that all three languages are complete |
+| `make export-artifacts` | Export a signed IPA and Mac app |
 
-`make help` 列出全部命令。只跑一部分测试：`make test TEST_ONLY=timetrackerTests/<测试类>`。
+`make help` lists every command. To run only some of the tests: `make test TEST_ONLY=timetrackerTests/<TestClass>`.
 
-主应用用 UIKit 编写，Mac 版是 Mac Catalyst；小组件、实时活动和手表应用用 SwiftUI；数据存储用 SwiftData。给编码代理的规则在 [AGENTS.md](AGENTS.md)。
+The main app is written in UIKit, and the Mac version is Mac Catalyst. Widgets, Live Activities and the Watch app use SwiftUI. Data is stored with SwiftData. Rules for coding agents are in [AGENTS.md](AGENTS.md).
 
-## 支持与贡献
+## Support and contributing
 
-这是一个人维护的自用项目。发现问题可以开 [issue](https://github.com/mizorewww/timetracker/issues)。
+This is a personal project with one maintainer. If you find a problem, open an [issue](https://github.com/mizorewww/timetracker/issues).
 
-## 致谢
+## Acknowledgments
 
-- [SnapKit](https://github.com/SnapKit/SnapKit)、[MarkdownView](https://github.com/Lakr233/MarkdownView)、[OpenAI](https://github.com/MacPaw/OpenAI)
-- [FlowDown](https://github.com/Lakr233/FlowDown)：界面与动画的设计参考
+- [SnapKit](https://github.com/SnapKit/SnapKit), [MarkdownView](https://github.com/Lakr233/MarkdownView) and [OpenAI](https://github.com/MacPaw/OpenAI)
+- [FlowDown](https://github.com/Lakr233/FlowDown), the design reference for the interface and animations
 
-## 许可
+## License
 
-仓库目前没有附带开源许可证。
+[MIT](LICENSE)

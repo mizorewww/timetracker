@@ -5763,13 +5763,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先创建任务，再配置“今日”热力图。"
+            "value": "请先创建任务，再配置“今天”热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請先建立任務，再設定「今日」熱力圖。"
+            "value": "請先建立任務，再設定「今天」熱力圖。"
           }
         }
       }
@@ -5832,13 +5832,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "切换此任务及其子任务是否计入“今日”热力图。"
+            "value": "切换此任务及其子任务是否计入“今天”热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "切換此任務及其子任務是否計入「今日」熱力圖。"
+            "value": "切換此任務及其子任務是否計入「今天」熱力圖。"
           }
         }
       }
@@ -8155,59 +8155,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日"
+            "value": "今天"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日"
-          }
-        }
-      }
-    },
-    "page.action.start": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开始"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開始"
-          }
-        }
-      }
-    },
-    "page.blankTail.accessibilityLabel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add new line"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在末尾新起一行"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在末尾新起一行"
+            "value": "今天"
           }
         }
       }
@@ -8231,29 +8185,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除預計時長"
-          }
-        }
-      }
-    },
-    "page.estimateEditor.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter planned minutes for this item."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入预计花费的分钟数。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "輸入預計花費的分鐘數。"
           }
         }
       }
@@ -8339,13 +8270,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "写今天这一步"
+            "value": "今天这一步"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "寫今天這一步"
+            "value": "今天這一步"
           }
         }
       }
@@ -8385,13 +8316,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从今天拿掉"
+            "value": "从这天拿掉"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "從今天拿掉"
+            "value": "從這天拿掉"
           }
         }
       }
@@ -8402,7 +8333,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swap Next Up"
+            "value": "Swap"
           }
         },
         "zh-Hans": {
@@ -8511,52 +8442,6 @@
         }
       }
     },
-    "page.placeholder.heading": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Heading"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标题"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "標題"
-          }
-        }
-      }
-    },
-    "page.placeholder.task": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New task"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新任務"
-          }
-        }
-      }
-    },
     "page.placeholder.writeSomething": {
       "extractionState": "manual",
       "localizations": {
@@ -8599,29 +8484,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除這一步"
-          }
-        }
-      }
-    },
-    "page.stepEditor.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Describe what to focus on today without renaming the task."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "写下今天具体做哪一步，不会修改任务本名。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "寫下今天具體做哪一步，不會修改任務本名。"
           }
         }
       }
@@ -8691,29 +8553,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "拿掉"
-          }
-        }
-      }
-    },
-    "page.swipe.step": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Step"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这一步"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這一步"
           }
         }
       }
@@ -10278,29 +10117,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "清空固定任務"
-          }
-        }
-      }
-    },
-    "quickStart.defaultHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pinned tasks first, then frequently used recent tasks."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "优先显示固定任务，再按使用频率补充最近任务。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "優先顯示固定任務，再按使用頻率補充最近任務。"
           }
         }
       }
@@ -12065,13 +11881,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此事件将从所有同步设备的“今日”页面移除。"
+            "value": "此事件将从所有同步设备的“今天”页面移除。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此事件將從所有同步裝置的「今日」頁面移除。"
+            "value": "此事件將從所有同步裝置的「今天」頁面移除。"
           }
         }
       }
@@ -12134,13 +11950,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "倒计时事件是可选的。可以添加任何想在“今日”中看到的日期。"
+            "value": "倒计时事件是可选的。可以添加任何想在“今天”中看到的日期。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "倒數事件是選用的。可以加入任何想在「今日」中看到的日期。"
+            "value": "倒數事件是選用的。可以加入任何想在「今天」中看到的日期。"
           }
         }
       }
@@ -15791,13 +15607,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日任务"
+            "value": "今天的任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日任務"
+            "value": "今天的任務"
           }
         }
       }
@@ -17247,29 +17063,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "選擇日期"
-          }
-        }
-      }
-    },
-    "today.date.today": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Today"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天"
           }
         }
       }

@@ -21,7 +21,7 @@ final class HomeSupplementarySectionsBuilder {
         quickStartCache = nil
     }
 
-    func quickStartSection(limit: Int, presenter: UIViewController) -> ListSection {
+    func quickStartSection(limit: Int, backgroundColor: UIColor? = nil) -> ListSection {
         let tasks = quickStartTasks(limit: limit)
         let rows = tasks.map { task in
             let isRunning = store.activeSegment(for: task.id) != nil
@@ -52,11 +52,10 @@ final class HomeSupplementarySectionsBuilder {
         }
         return ListSection(
             id: "quickStart",
-            headerConfiguration: SectionHeaderView.configuration(
-                title: AppStrings.quickStart, info: .quickStart, presenter: presenter
-            ),
+            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.quickStart),
             footer: tasks.isEmpty ? AppStrings.localized("quickStart.empty.description") : nil,
-            rows: rows + [edit]
+            rows: rows + [edit],
+            backgroundColor: backgroundColor
         )
     }
 
@@ -64,6 +63,7 @@ final class HomeSupplementarySectionsBuilder {
         snapshot: TodaySnapshot,
         isExpanded: Bool,
         presenter: UIViewController,
+        backgroundColor: UIColor? = nil,
         onToggle: @escaping () -> Void
     ) -> ListSection {
         let title: String = if snapshot.metrics.wallSeconds > 0 {
@@ -112,11 +112,12 @@ final class HomeSupplementarySectionsBuilder {
                 identifier: "home.records.disclosure",
                 onToggle: onToggle
             ),
-            rows: rows
+            rows: rows,
+            backgroundColor: backgroundColor
         )
     }
 
-    func countdownsSection() -> ListSection? {
+    func countdownsSection(backgroundColor: UIColor? = nil) -> ListSection? {
         let events = store.countdownEvents
         guard events.isEmpty == false else { return nil }
         return ListSection(
@@ -129,7 +130,8 @@ final class HomeSupplementarySectionsBuilder {
                     lines: [.caption(event.date.formatted(.dateTime.year().month(.wide).day()))],
                     value: TimeDisplayFormatter.countdown(to: event.date)
                 ))
-            }
+            },
+            backgroundColor: backgroundColor
         )
     }
 
@@ -185,7 +187,7 @@ final class HomeSideListController: ListViewController {
         )
         var result: [ListSection] = []
         if showsQuickStart {
-            result.append(builder.quickStartSection(limit: 6, presenter: self))
+            result.append(builder.quickStartSection(limit: 6))
         }
         result.append(builder.recordsSection(
             snapshot: snapshot,

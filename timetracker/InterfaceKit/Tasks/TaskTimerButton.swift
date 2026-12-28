@@ -125,6 +125,8 @@ final class TaskTimerButton: PressableButton {
         case iconOnly
         /// A capsule with a title.
         case labeled
+        /// A filled primary capsule.
+        case prominent
     }
 
     var onTap: (() -> Void)?
@@ -174,8 +176,23 @@ final class TaskTimerButton: PressableButton {
             configuration.image = UIImage(systemName: kind.labeledSystemImage)
             configuration.imagePadding = 6
             configuration.preferredSymbolConfigurationForImage = .init(textStyle: .body, scale: .small)
+        case .prominent:
+            configuration = .filled()
+            configuration.cornerStyle = .capsule
+            configuration.title = kind.title
+            configuration.image = UIImage(systemName: kind.labeledSystemImage)
+            configuration.imagePadding = 7
+            configuration.contentInsets = .init(top: 10, leading: 18, bottom: 10, trailing: 18)
+            configuration.preferredSymbolConfigurationForImage = .init(textStyle: .subheadline, scale: .small)
+            configuration.baseBackgroundColor = kind == .stop ? .systemRed : UIColor(resource: .accent)
+            configuration.baseForegroundColor = .white
+            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var out = incoming
+                out.font = Theme.font(.subheadline, weight: .semibold)
+                return out
+            }
         }
-        if kind == .stop {
+        if kind == .stop, style != .prominent {
             configuration.baseForegroundColor = .systemRed
             configuration.baseBackgroundColor = .systemRed
         }

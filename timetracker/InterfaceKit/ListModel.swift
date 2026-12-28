@@ -99,6 +99,10 @@ struct ListSection {
     var headerConfiguration: (any UIContentConfiguration)?
     var footer: String?
     var rows: [ListRow]
+    /// Overrides the list's own appearance for this section.
+    var appearance: UICollectionLayoutListConfiguration.Appearance?
+    /// Overrides the default cell background color for rows without a custom `background`.
+    var backgroundColor: UIColor?
     /// Makes the section's rows draggable; receives every row ID in its new
     /// order.
     var onReorder: (([String]) -> Void)?

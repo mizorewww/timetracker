@@ -1,55 +1,47 @@
 import SnapKit
 import UIKit
 
-/// Horizontal 7-day week strip pinned beneath the navigation bar.
-/// Swipe left/right to move by week; every day offers at least a 44 × 44 pt hit target.
-final class WeekStripView: UIView, UIScrollViewDelegate {
+/// Horizontal week-aligned paging `UICollectionView`.
+/// Swiping snaps to week boundaries and selects the same weekday in the landed week.
+final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewDelegate {
+    private static let halfSpanWeeks = 2600
+    private static let totalWeeks = halfSpanWeeks * 2 + 1
+
     var onSelectDay: ((Date) -> Void)?
-    var onShiftWeek: ((Int) -> Void)?
 
-    private let scrollView = UIScrollView()
-    private let pagesStack = UIStackView()
-    private let pages: [WeekStripPageView] = [WeekStripPageView(), WeekStripPageView(), WeekStripPageView()]
+    private let collectionView: UICollectionView
     private let bottomHairline = UIView()
-
+    private var heightConstraint: Constraint?
+    private var calendar = Calendar.current
+    private var originWeekStart: Date
     private var selectedDay = Calendar.current.startOfDay(for: Date())
     private var today = Calendar.current.startOfDay(for: Date())
-    private var markedDayKeys: Set<String> = []
+    private var hasActivity: (Date, String) -> Bool = { _, _ in false }
     private var lastLayoutWidth: CGFloat = 0
 
     override init(frame: CGRect) {
+        let anchor = Self.weekStart(containing: Date(), calendar: Calendar.current)
+        originWeekStart = Calendar.current.date(byAdding: .day, value: -Self.halfSpanWeeks * 7, to: anchor) ?? anchor
+        collectionView = UICollectionView(frame: .zero, collectionViewLayout: Self.makeLayout())
         super.init(frame: frame)
         backgroundColor = .systemBackground
 
-        scrollView.isPagingEnabled = true
-        scrollView.showsHorizontalScrollIndicator = false
-        scrollView.showsVerticalScrollIndicator = false
-        scrollView.bounces = true
-        scrollView.delegate = self
+        collectionView.backgroundColor = .clear
+        collectionView.isPagingEnabled = true
+        collectionView.showsHorizontalScrollIndicator = false
+        collectionView.showsVerticalScrollIndicator = false
+        collectionView.scrollsToTop = false
+        collectionView.dataSource = self
+        collectionView.delegate = self
+        collectionView.register(WeekDayCell.self, forCellWithReuseIdentifier: WeekDayCell.reuseID)
 
-        pagesStack.axis = .horizontal
-        pagesStack.distribution = .fillEqually
-        for page in pages {
-            page.onSelectDay = { [weak self] date in
-                UISelectionFeedbackGenerator().selectionChanged()
-                self?.onSelectDay?(date)
-            }
-            pagesStack.addArrangedSubview(page)
-        }
-
-        scrollView.addSubview(pagesStack)
-        addSubview(scrollView)
         bottomHairline.backgroundColor = .separator
+        addSubview(collectionView)
         addSubview(bottomHairline)
-
-        scrollView.snp.makeConstraints { make in
+        collectionView.snp.makeConstraints { make in
             make.top.horizontalEdges.equalToSuperview()
             make.bottom.equalTo(bottomHairline.snp.top)
-        }
-        pagesStack.snp.makeConstraints { make in
-            make.edges.equalTo(scrollView.contentLayoutGuide)
-            make.height.equalTo(scrollView.frameLayoutGuide)
-            make.width.equalTo(scrollView.frameLayoutGuide).multipliedBy(3)
+            heightConstraint = make.height.equalTo(72).constraint
         }
         bottomHairline.snp.makeConstraints { make in
             make.horizontalEdges.bottom.equalToSuperview()
@@ -58,290 +50,200 @@ final class WeekStripView: UIView, UIScrollViewDelegate {
 
         accessibilityCustomActions = [
             UIAccessibilityCustomAction(name: AppStrings.localized("today.week.previous")) { [weak self] _ in
-                self?.onShiftWeek?(-1)
-                return true
+                self?.shiftWeek(by: -1); return true
             },
             UIAccessibilityCustomAction(name: AppStrings.localized("today.week.next")) { [weak self] _ in
-                self?.onShiftWeek?(1)
-                return true
+                self?.shiftWeek(by: 1); return true
             },
         ]
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.heightConstraint?.update(offset: view.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 88 : 72)
+        }
     }
 
     @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
+    required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let width = scrollView.bounds.width
+        let width = collectionView.bounds.width
         if width > 0, abs(width - lastLayoutWidth) > 0.5 {
             lastLayoutWidth = width
-            recenterWithoutAnimation()
+            scrollToWeek(containing: selectedDay, animated: false)
         }
     }
 
-    func configure(
-        selectedDay: Date,
-        today: Date,
-        markedDayKeys: Set<String>,
-        calendar: Calendar = .current
-    ) {
+    func configure(selectedDay: Date, today: Date, calendar: Calendar = .current, hasActivity: @escaping (Date, String) -> Bool) {
+        self.calendar = calendar
         self.selectedDay = calendar.startOfDay(for: selectedDay)
         self.today = calendar.startOfDay(for: today)
-        self.markedDayKeys = markedDayKeys
-
-        let currentWeekStart = weekStart(containing: self.selectedDay, calendar: calendar)
-        let offsets = [-7, 0, 7]
-        for (page, offset) in zip(pages, offsets) {
-            let start = calendar.date(byAdding: .day, value: offset, to: currentWeekStart) ?? currentWeekStart
-            page.configure(
-                weekStart: start,
-                selectedDay: self.selectedDay,
-                today: self.today,
-                markedDayKeys: markedDayKeys,
-                calendar: calendar
-            )
+        self.hasActivity = hasActivity
+        scrollToWeek(containing: self.selectedDay, animated: window != nil && lastLayoutWidth > 0)
+        for indexPath in collectionView.indexPathsForVisibleItems {
+            if let cell = collectionView.cellForItem(at: indexPath) as? WeekDayCell { configureCell(cell, at: indexPath) }
         }
-        recenterWithoutAnimation()
     }
 
-    /// Returns the 21 day keys rendered across the previous, current, and next week.
-    static func visibleDayKeys(around selectedDay: Date, calendar: Calendar = .current) -> [Date] {
-        let anchor = Self.weekStart(containing: selectedDay, calendar: calendar)
-        let start = calendar.date(byAdding: .day, value: -7, to: anchor) ?? anchor
-        return (0 ..< 21).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    func collectionView(_: UICollectionView, numberOfItemsInSection _: Int) -> Int { Self.totalWeeks * 7 }
+
+    func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+        guard let cell = collectionView.dequeueReusableCell(
+            withReuseIdentifier: WeekDayCell.reuseID, for: indexPath
+        ) as? WeekDayCell else { return UICollectionViewCell() }
+        configureCell(cell, at: indexPath)
+        return cell
     }
 
-    private func weekStart(containing day: Date, calendar: Calendar) -> Date {
-        Self.weekStart(containing: day, calendar: calendar)
+    func collectionView(_: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        UISelectionFeedbackGenerator().selectionChanged()
+        onSelectDay?(date(forItem: indexPath.item))
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { selectLandedWeek(scrollView) }
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { selectLandedWeek(scrollView) }
+
+    private static func makeLayout() -> UICollectionViewLayout {
+        let item = NSCollectionLayoutItem(
+            layoutSize: .init(widthDimension: .fractionalWidth(1.0 / 7.0), heightDimension: .fractionalHeight(1.0))
+        )
+        let group = NSCollectionLayoutGroup.horizontal(
+            layoutSize: .init(widthDimension: .fractionalWidth(1.0), heightDimension: .fractionalHeight(1.0)),
+            repeatingSubitem: item, count: 7
+        )
+        let config = UICollectionViewCompositionalLayoutConfiguration()
+        config.scrollDirection = .horizontal
+        return UICollectionViewCompositionalLayout(section: NSCollectionLayoutSection(group: group), configuration: config)
     }
 
     private static func weekStart(containing day: Date, calendar: Calendar) -> Date {
         calendar.dateInterval(of: .weekOfYear, for: day)?.start ?? calendar.startOfDay(for: day)
     }
 
-    private func recenterWithoutAnimation() {
+    private func date(forItem item: Int) -> Date {
+        calendar.date(byAdding: .day, value: item, to: originWeekStart) ?? originWeekStart
+    }
+
+    private func dayOffset(of day: Date) -> Int {
+        calendar.dateComponents([.day], from: originWeekStart, to: calendar.startOfDay(for: day)).day ?? 0
+    }
+
+    private func scrollToWeek(containing day: Date, animated: Bool) {
+        let width = collectionView.bounds.width
+        guard width > 0 else { return }
+        let week = min(max(0, dayOffset(of: day) / 7), Self.totalWeeks - 1)
+        let targetX = CGFloat(week) * width
+        guard abs(collectionView.contentOffset.x - targetX) > 1 else { return }
+        collectionView.setContentOffset(CGPoint(x: targetX, y: 0), animated: animated)
+    }
+
+    private func selectLandedWeek(_ scrollView: UIScrollView) {
         let width = scrollView.bounds.width
         guard width > 0 else { return }
-        if abs(scrollView.contentOffset.x - width) > 0.5 {
-            scrollView.setContentOffset(CGPoint(x: width, y: 0), animated: false)
-        }
+        let landedWeek = min(max(0, Int((scrollView.contentOffset.x / width).rounded())), Self.totalWeeks - 1)
+        let offset = dayOffset(of: selectedDay)
+        guard landedWeek != offset / 7 else { return }
+        onSelectDay?(date(forItem: landedWeek * 7 + ((offset % 7) + 7) % 7))
     }
 
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        handlePageShift(scrollView)
+    private func shiftWeek(by delta: Int) {
+        if let target = calendar.date(byAdding: .day, value: delta * 7, to: selectedDay) { onSelectDay?(target) }
     }
 
-    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-        handlePageShift(scrollView)
-    }
-
-    private func handlePageShift(_ scrollView: UIScrollView) {
-        let width = scrollView.bounds.width
-        guard width > 0 else { return }
-        let pageIndex = Int((scrollView.contentOffset.x / width).rounded())
-        if pageIndex == 0 {
-            onShiftWeek?(-1)
-        } else if pageIndex == 2 {
-            onShiftWeek?(1)
-        } else {
-            recenterWithoutAnimation()
-        }
+    private func configureCell(_ cell: WeekDayCell, at indexPath: IndexPath) {
+        let day = date(forItem: indexPath.item)
+        let symbols = calendar.shortStandaloneWeekdaySymbols
+        let weekdayIndex = calendar.component(.weekday, from: day) - 1
+        let dayKey = TaskRecurrenceDayKey.value(for: day, timeZone: calendar.timeZone)
+        cell.configure(
+            weekday: symbols.indices.contains(weekdayIndex) ? symbols[weekdayIndex] : "",
+            dayNumber: calendar.component(.day, from: day),
+            fullDate: day,
+            isToday: calendar.isDate(day, inSameDayAs: today),
+            isSelected: calendar.isDate(day, inSameDayAs: selectedDay),
+            hasActivity: hasActivity(day, dayKey),
+            dayKey: dayKey,
+            calendar: calendar
+        )
     }
 }
 
-private final class WeekStripPageView: UIView {
-    var onSelectDay: ((Date) -> Void)?
+private final class WeekDayCell: UICollectionViewCell {
+    static let reuseID = "WeekDayCell"
 
-    private let stack = UIStackView()
-    private let dayButtons: [WeekDayButton] = (0 ..< 7).map { _ in WeekDayButton() }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        stack.axis = .horizontal
-        stack.distribution = .fillEqually
-        stack.alignment = .fill
-        stack.spacing = 2
-        for button in dayButtons {
-            stack.addArrangedSubview(button)
-        }
-        addSubview(stack)
-        stack.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(4)
-            make.bottom.equalToSuperview().inset(6)
-            make.horizontalEdges.equalToSuperview().inset(8)
-        }
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    func configure(
-        weekStart: Date,
-        selectedDay: Date,
-        today: Date,
-        markedDayKeys: Set<String>,
-        calendar: Calendar
-    ) {
-        let weekdaySymbols = calendar.shortStandaloneWeekdaySymbols
-        for index in 0 ..< 7 {
-            guard let date = calendar.date(byAdding: .day, value: index, to: weekStart) else { continue }
-            let day = calendar.startOfDay(for: date)
-            let weekdayIndex = calendar.component(.weekday, from: day) - 1
-            let weekdayText = weekdaySymbols.indices.contains(weekdayIndex) ? weekdaySymbols[weekdayIndex] : ""
-            let dayNumber = calendar.component(.day, from: day)
-            let dayKey = TaskRecurrenceDayKey.value(for: day, timeZone: calendar.timeZone)
-            let isToday = calendar.isDate(day, inSameDayAs: today)
-            let isSelected = calendar.isDate(day, inSameDayAs: selectedDay)
-            let hasActivity = markedDayKeys.contains(dayKey)
-
-            let button = dayButtons[index]
-            button.configure(
-                weekday: weekdayText,
-                dayNumber: dayNumber,
-                fullDate: day,
-                isToday: isToday,
-                isSelected: isSelected,
-                hasActivity: hasActivity,
-                dayKey: dayKey,
-                calendar: calendar
-            )
-            button.onlyAction(for: .primaryActionTriggered) { [weak self] in
-                self?.onSelectDay?(day)
-            }
-        }
-    }
-}
-
-private final class WeekDayButton: PressableButton {
-    private let stack = UIStackView()
     private let weekdayLabel = UILabel()
     private let circleView = CircleBadgeView()
     private let numberLabel = UILabel()
     private let dotView = UIView()
-    private var circleSizeConstraint: Constraint?
+    private var circleSize: Constraint?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        isAccessibilityElement = true
 
         weekdayLabel.font = Theme.font(.caption2, weight: .medium)
-        weekdayLabel.textAlignment = .center
-        weekdayLabel.adjustsFontForContentSizeCategory = true
-        weekdayLabel.maximumContentSizeCategory = .accessibilityMedium
-        weekdayLabel.adjustsFontSizeToFitWidth = true
-        weekdayLabel.minimumScaleFactor = 0.72
-
-        circleView.isUserInteractionEnabled = false
-        circleView.layer.cornerCurve = .circular
-
         numberLabel.font = Theme.font(.callout, weight: .semibold, monospacedDigits: true)
-        numberLabel.textAlignment = .center
-        numberLabel.adjustsFontForContentSizeCategory = true
-        numberLabel.maximumContentSizeCategory = .accessibilityMedium
-        numberLabel.adjustsFontSizeToFitWidth = true
-        numberLabel.minimumScaleFactor = 0.75
+        for label in [weekdayLabel, numberLabel] {
+            label.textAlignment = .center
+            label.adjustsFontForContentSizeCategory = true
+            label.maximumContentSizeCategory = .accessibilityMedium
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.72
+        }
 
+        circleView.layer.cornerCurve = .circular
         circleView.addSubview(numberLabel)
         numberLabel.snp.makeConstraints { make in
             make.center.equalToSuperview()
             make.horizontalEdges.greaterThanOrEqualToSuperview().inset(2)
         }
-        circleView.snp.makeConstraints { make in
-            circleSizeConstraint = make.size.equalTo(34).constraint
-        }
+        circleView.snp.makeConstraints { circleSize = $0.size.equalTo(34).constraint }
 
-        dotView.isUserInteractionEnabled = false
         dotView.layer.cornerRadius = 2.5
-        dotView.snp.makeConstraints { make in
-            make.size.equalTo(5)
-        }
+        dotView.snp.makeConstraints { $0.size.equalTo(5) }
 
+        let stack = UIStackView(arrangedSubviews: [weekdayLabel, circleView, dotView])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 4
-        stack.isUserInteractionEnabled = false
-        stack.addArrangedSubview(weekdayLabel)
-        stack.addArrangedSubview(circleView)
-        stack.addArrangedSubview(dotView)
-
-        addSubview(stack)
+        contentView.addSubview(stack)
         stack.snp.makeConstraints { make in
             make.center.equalToSuperview()
-            make.top.greaterThanOrEqualToSuperview().offset(3)
-            make.bottom.lessThanOrEqualToSuperview().inset(3)
             make.horizontalEdges.lessThanOrEqualToSuperview()
         }
-        snp.makeConstraints { make in
-            make.height.greaterThanOrEqualTo(60)
-            make.width.greaterThanOrEqualTo(Theme.minimumTarget)
-        }
 
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
-            view.updateCircleSize()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: Self, _) in
+            cell.circleSize?.update(offset: cell.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 42 : 34)
         }
-        updateCircleSize()
     }
 
     @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-    }
-
-    private func updateCircleSize() {
-        let size: CGFloat = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 42 : 34
-        circleSizeConstraint?.update(offset: size)
-    }
+    required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
     func configure(
-        weekday: String,
-        dayNumber: Int,
-        fullDate: Date,
-        isToday: Bool,
-        isSelected: Bool,
-        hasActivity: Bool,
-        dayKey: String,
-        calendar: Calendar
+        weekday: String, dayNumber: Int, fullDate: Date, isToday: Bool,
+        isSelected: Bool, hasActivity: Bool, dayKey: String, calendar: Calendar
     ) {
         weekdayLabel.text = weekday
         numberLabel.text = "\(dayNumber)"
 
         if isSelected, isToday {
-            weekdayLabel.textColor = .tintColor
-            circleView.backgroundColor = .tintColor
-            numberLabel.textColor = .white
+            weekdayLabel.textColor = .tintColor; circleView.backgroundColor = .tintColor; numberLabel.textColor = .white
         } else if isSelected {
-            weekdayLabel.textColor = .label
-            circleView.backgroundColor = .label
-            numberLabel.textColor = .systemBackground
+            weekdayLabel.textColor = .label; circleView.backgroundColor = .label; numberLabel.textColor = .systemBackground
         } else if isToday {
             weekdayLabel.textColor = .tintColor
             circleView.backgroundColor = UIColor.tintColor.withAlphaComponent(0.14)
             numberLabel.textColor = .tintColor
         } else {
-            weekdayLabel.textColor = .secondaryLabel
-            circleView.backgroundColor = .clear
-            numberLabel.textColor = .label
+            weekdayLabel.textColor = .secondaryLabel; circleView.backgroundColor = .clear; numberLabel.textColor = .label
         }
 
         dotView.alpha = hasActivity ? 1 : 0
         dotView.backgroundColor = isToday ? .tintColor : .tertiaryLabel
 
         accessibilityIdentifier = "home.week.day.\(dayKey)"
-        let spokenDate = fullDate.formatted(
-            Date.FormatStyle(calendar: calendar)
-                .month(.wide)
-                .day()
-                .weekday(.wide)
-        )
-        accessibilityLabel = isToday ? "\(spokenDate), \(AppStrings.localized("today.date.today"))" : spokenDate
+        let spoken = fullDate.formatted(Date.FormatStyle(calendar: calendar).month(.wide).day().weekday(.wide))
+        accessibilityLabel = isToday ? "\(spoken), \(AppStrings.today)" : spoken
         accessibilityTraits = isSelected ? [.button, .selected] : .button
     }
 }

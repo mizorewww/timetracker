@@ -149,6 +149,14 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         dataSource.indexPath(for: id).flatMap(collectionView.cellForItem)
     }
 
+    func itemIdentifier(at indexPath: IndexPath) -> String? {
+        dataSource.itemIdentifier(for: indexPath)
+    }
+
+    func sectionIdentifier(for sectionIndex: Int) -> String? {
+        dataSource.sectionIdentifier(for: sectionIndex)
+    }
+
     // MARK: - Updates
 
     private func apply(_ newSections: [ListSection]) {
@@ -174,7 +182,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         let textsChanged = newSections.contains {
             $0.header != sections[$0.id]?.header || $0.footer != sections[$0.id]?.footer
         }
-        let animates = oldRows.isEmpty == false && view.window != nil
+        let animates = UIView.areAnimationsEnabled && oldRows.isEmpty == false && view.window != nil
             && (structureChanged || contentChanged || selectionChanged || textsChanged)
         let update = { [self] in
             sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
@@ -217,13 +225,18 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     private func makeLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout { [weak self] index, environment in
             guard let self else { return nil }
-            var configuration = UICollectionLayoutListConfiguration(appearance: listAppearance)
+            let sectionModel = dataSource.sectionIdentifier(for: index).flatMap { self.sections[$0] }
+            let appearance = sectionModel?.appearance ?? listAppearance
+            var configuration = UICollectionLayoutListConfiguration(appearance: appearance)
             // The page draws it, or what the page is presented in.
             configuration.backgroundColor = .clear
-            if let id = dataSource.sectionIdentifier(for: index), let section = sections[id] {
-                let hasHeader = section.header != nil || section.headerConfiguration != nil
+            if sectionModel?.appearance == .plain {
+                configuration.showsSeparators = false
+            }
+            if let sectionModel {
+                let hasHeader = sectionModel.header != nil || sectionModel.headerConfiguration != nil
                 configuration.headerMode = hasHeader ? .supplementary : .none
-                configuration.footerMode = section.footer == nil ? .none : .supplementary
+                configuration.footerMode = sectionModel.footer == nil ? .none : .supplementary
             }
             configuration.leadingSwipeActionsConfigurationProvider = { [weak self] in
                 self?.swipeActions(at: $0, side: \.leadingSwipe)
@@ -241,8 +254,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
                     - covered.leading - margins.leading - covered.trailing - margins.trailing
                 // A label and its value stay close together in a wide window.
                 let spare = max(0, width - Self.maximumContentWidth) / 2
-                section.contentInsets.leading = covered.leading + margins.leading + spare
-                section.contentInsets.trailing = covered.trailing + margins.trailing + spare
+                if appearance == .insetGrouped {
+                    section.contentInsets.leading = covered.leading + margins.leading + spare
+                    section.contentInsets.trailing = covered.trailing + margins.trailing + spare
+                } else if appearance == .plain {
+                    section.contentInsets.top = 8
+                    section.contentInsets.bottom = 96
+                    section.contentInsets.leading = covered.leading + spare
+                    section.contentInsets.trailing = covered.trailing + spare
+                }
             }
             return section
         }
@@ -337,8 +357,20 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
                 state.isFocused = false
                 cell.contentConfiguration = row.configuration(state)
                 cell.alignSeparator()
-                var background = row.background?(state)
-                    ?? cell.defaultBackgroundConfiguration().updated(for: state)
+                var background: UIBackgroundConfiguration
+                if let custom = row.background?(state) {
+                    background = custom
+                } else {
+                    let rowSection = self?.section(ofRow: rowID)
+                    if (rowSection?.appearance ?? self?.listAppearance) == .plain {
+                        background = .clear()
+                    } else {
+                        background = cell.defaultBackgroundConfiguration().updated(for: state)
+                    }
+                    if let color = rowSection?.backgroundColor {
+                        background.backgroundColor = color
+                    }
+                }
                 if state.isSelected { background.backgroundColor = .quaternarySystemFill }
                 cell.backgroundConfiguration = background
                 cell.contentView.alpha = row.isStale ? 0.35 : 1

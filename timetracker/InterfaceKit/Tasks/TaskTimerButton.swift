@@ -85,11 +85,23 @@ extension SceneContext {
     /// Starts a task's timer. Switching ends a running focus session, so it is
     /// asked first.
     func start(_ task: TaskNode, alongside: Bool = false, onStart: @escaping () -> Void = {}) {
+        start(taskID: task.id, alongside: alongside, onStart: onStart)
+    }
+
+    /// Starts any recordable task (including `TimeSession.unassignedTaskID`).
+    func start(taskID: UUID, alongside: Bool = false, onStart: @escaping () -> Void = {}) {
         let start = { [feedbackRouter, store] in
-            if feedbackRouter.perform({ try store.startTask(task, alongside: alongside) }) == true { onStart() }
+            let didStart = feedbackRouter.perform {
+                if let task = store.task(for: taskID) {
+                    try store.startTask(task, alongside: alongside)
+                } else {
+                    try store.startTask(taskID: taskID, alongside: alongside)
+                }
+            }
+            if didStart == true { onStart() }
         }
         guard alongside == false,
-              store.activeSegments.contains(where: { $0.taskID != task.id && store.focusRun(of: $0) != nil })
+              store.activeSegments.contains(where: { $0.taskID != taskID && store.focusRun(of: $0) != nil })
         else { return start() }
         confirmFocusEnd(message: nil, actionTitle: TaskTimerActionKind.switchTimer.title, action: start)
     }

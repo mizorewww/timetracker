@@ -14,6 +14,7 @@ struct AppPresentation: Identifiable {
         case manualTime(ManualTimeDraft)
         case segmentEditor(SegmentEditorDraft)
         case startTaskPicker
+        case inboxCapture
         case singleTaskPicker(SingleTaskPickerPresentation)
         /// Closes once the closure accepts the category.
         case taskCategoryPicker(select: (UUID?) -> Bool)

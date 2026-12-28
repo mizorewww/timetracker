@@ -2,10 +2,24 @@ import Foundation
 
 /// The task `goBack` would resume or restore, for UI surfaces.
 struct PreviousTimer: Equatable, Sendable {
+    let segmentID: UUID
     let taskID: UUID
     let title: String
     let iconName: String
     let colorHex: String
+    let endedAt: Date
+    let note: String?
+}
+
+/// In-memory state right after a timer is stopped locally on this device.
+struct RecentlyStoppedTimer: Equatable, Sendable {
+    let segmentID: UUID
+    let taskID: UUID
+    let title: String
+    let iconName: String
+    let colorHex: String
+    let stoppedAt: Date
+    let initialNote: String
 }
 
 extension TimeTrackerStore {
@@ -43,16 +57,20 @@ extension TimeTrackerStore {
             best = snapshot
         }
         let value = best.map { snapshot in
+            let session = ledgerDomainStore.session(for: snapshot.sessionID)
             let display = taskDisplay(
                 for: snapshot.taskID,
-                titleSnapshot: ledgerDomainStore.session(for: snapshot.sessionID)?.titleSnapshot
+                titleSnapshot: session?.titleSnapshot
             )
             let visual = display.visual
             return PreviousTimer(
+                segmentID: snapshot.id,
                 taskID: snapshot.taskID,
                 title: display.title,
                 iconName: visual.symbolName,
-                colorHex: visual.colorHex
+                colorHex: visual.colorHex,
+                endedAt: snapshot.endedAt ?? snapshot.startedAt,
+                note: UserText.note(session?.note)
             )
         }
         previousTimerCache = (taskRevision, ledgerRevision, value)

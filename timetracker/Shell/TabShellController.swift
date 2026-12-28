@@ -1,11 +1,20 @@
+import SnapKit
 import UIKit
 
-/// One tab per destination.
+/// One tab per destination, with the persistent timer bar in `bottomAccessory`.
 final class TabShellController: UITabBarController, UITabBarControllerDelegate, PageShell {
-    private let store: TimeTrackerStore
+    private let context: SceneContext
+    private var store: TimeTrackerStore { context.store }
+    private lazy var timerBar = makeTimerBar()
+    /// Neutral wrapper owned by `UITabAccessory` so hoisting `timerBar` above
+    /// the keyboard never collides with `UITabBarController`'s accessory lifecycle.
+    private let accessoryContainer = UIView()
+    private var accessory: UITabAccessory?
+    private var keyboardHost: UIVisualEffectView?
+    private var isHoistedAboveKeyboard = false
 
-    init(store: TimeTrackerStore, pages: ShellPages) {
-        self.store = store
+    init(context: SceneContext, pages: ShellPages) {
+        self.context = context
         super.init(nibName: nil, bundle: nil)
         tabBarMinimizeBehavior = .onScrollDown
         tabs = TimeTrackerStore.DesktopDestination.allCases.map { destination in
@@ -27,6 +36,19 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.keyboardLayoutGuide.usesBottomSafeArea = false
+        timerBar.pin(to: accessoryContainer)
+        setNeedsUpdateProperties()
+    }
+
+    override func updateProperties() {
+        super.updateProperties()
+        let shouldShow = timerBar.refresh()
+        synchronizeAccessory(shouldShow: shouldShow)
     }
 
     func show(_ destination: TimeTrackerStore.DesktopDestination) {
@@ -51,5 +73,76 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
             }
         }
         return true
+    }
+
+    // MARK: - Timer Bar Hosting
+
+    private func makeTimerBar() -> TimerBarView {
+        let bar = TimerBarView(context: context)
+        bar.onWillBeginInlineEditing = { [weak self] in
+            self?.hoistBarAboveKeyboard()
+        }
+        bar.onDidEndInlineEditing = { [weak self] in
+            self?.returnBarToAccessory()
+        }
+        return bar
+    }
+
+    private func synchronizeAccessory(shouldShow: Bool) {
+        guard isHoistedAboveKeyboard == false else { return }
+        if shouldShow {
+            if timerBar.superview !== accessoryContainer {
+                timerBar.removeFromSuperview()
+                timerBar.pin(to: accessoryContainer)
+            }
+            if bottomAccessory == nil {
+                let next = accessory ?? UITabAccessory(contentView: accessoryContainer)
+                accessory = next
+                setBottomAccessory(next, animated: view.window != nil)
+            }
+        } else if bottomAccessory != nil {
+            setBottomAccessory(nil, animated: view.window != nil)
+        }
+    }
+
+    /// Moves the same `TimerBarView` into a matching glass pill pinned above
+    /// `keyboardLayoutGuide` while the user types a post-stop note, because
+    /// `UITabBarController.bottomAccessory` sits beneath the software keyboard.
+    private func hoistBarAboveKeyboard() {
+        guard isHoistedAboveKeyboard == false else { return }
+        isHoistedAboveKeyboard = true
+        timerBar.removeFromSuperview()
+        setBottomAccessory(nil, animated: false)
+
+        let effect = UIGlassEffect(style: .regular)
+        effect.isInteractive = true
+        let host = UIVisualEffectView(effect: effect)
+        host.cornerConfiguration = .capsule()
+        timerBar.pin(to: host.contentView)
+
+        view.addSubview(host)
+        host.snp.makeConstraints { make in
+            make.centerX.equalToSuperview()
+            make.leading.greaterThanOrEqualTo(view.safeAreaLayoutGuide).inset(16)
+            make.trailing.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(16)
+            make.width.equalTo(520).priority(.high)
+            make.height.greaterThanOrEqualTo(54)
+            make.bottom.lessThanOrEqualTo(view.keyboardLayoutGuide.snp.top).offset(-8)
+            make.bottom.lessThanOrEqualTo(tabBar.snp.top).offset(-8)
+            make.bottom.equalTo(view.keyboardLayoutGuide.snp.top).offset(-8).priority(.high)
+        }
+        keyboardHost = host
+        view.layoutIfNeeded()
+    }
+
+    private func returnBarToAccessory() {
+        guard isHoistedAboveKeyboard else { return }
+        isHoistedAboveKeyboard = false
+        timerBar.removeFromSuperview()
+        keyboardHost?.removeFromSuperview()
+        keyboardHost = nil
+        timerBar.pin(to: accessoryContainer)
+        synchronizeAccessory(shouldShow: timerBar.refresh())
+        setNeedsUpdateProperties()
     }
 }

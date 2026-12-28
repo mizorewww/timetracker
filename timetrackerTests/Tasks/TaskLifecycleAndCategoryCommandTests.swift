@@ -147,7 +147,10 @@ struct TaskLifecycleAndCategoryCommandTests {
 
         let sections = picker.makeSections()
         #expect(sections.first?.rows.count == 2)
-        #expect(sections.dropFirst().flatMap(\.rows).map(\.id) == [parent.id.uuidString])
+        let treeRows = sections
+            .filter { ["running", "quick", "suggestions"].contains($0.id) == false }
+            .flatMap(\.rows)
+        #expect(treeRows.map(\.id) == [parent.id.uuidString])
     }
 
     @Test

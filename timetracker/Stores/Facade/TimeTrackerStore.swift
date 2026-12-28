@@ -71,6 +71,10 @@ final class TimeTrackerStore {
     /// Previous-timer cache; see TimeTrackerStore+LedgerReadModels.swift.
     @ObservationIgnored var previousTimerCache:
         (taskRevision: UInt64, analyticsRevision: UInt, value: PreviousTimer?)?
+    /// In-memory post-stop prompt shown in `TimerBarView` right after a local stop.
+    var recentlyStoppedTimer: RecentlyStoppedTimer?
+    @ObservationIgnored var recentlyStoppedDraftNote = ""
+    @ObservationIgnored var isEditingRecentlyStoppedNote = false
     var selectedTaskID: UUID?
     /// The task chosen on the Focus page, which the menu command uses too. An
     /// earlier day of a daily task was meant as such; any other day moves on.
@@ -78,7 +82,14 @@ final class TimeTrackerStore {
     var chosenFocusPlanID: UUID?
     /// The task made last, which lists of tasks open and scroll to.
     var createdTaskID: UUID?
-    var desktopDestination: DesktopDestination = .today
+    var desktopDestination: DesktopDestination = .today {
+        didSet {
+            if desktopDestination != oldValue {
+                finishRecentlyStoppedTimer(saveDraft: true)
+            }
+        }
+    }
+
     /// Counts how often each page was asked to return to its start.
     var returnsToStart: [DesktopDestination: Int] = [:]
     /// The task open on each page.

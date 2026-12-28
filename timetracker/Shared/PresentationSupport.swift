@@ -4,6 +4,7 @@ import SwiftUI
 /// Links the widget and Live Activity open in the app.
 nonisolated enum SystemSurfaceDeepLinks {
     static let today = URL(string: "timetracker://open/today")!
+    static let newInboxItem = URL(string: "timetracker://inbox/new")!
 }
 
 extension Text {

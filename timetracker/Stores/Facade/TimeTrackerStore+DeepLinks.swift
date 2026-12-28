@@ -16,9 +16,9 @@ extension TimeTrackerStore {
 
         if presentationRouter.canPresent == false {
             switch action {
-            case .startTimer, .stopTimer:
+            case .startTimer, .stopTimer, .goBackTimer:
                 break
-            case .open, .openSettings, .startTimerPicker, .newTask, .openTask:
+            case .open, .openSettings, .startTimerPicker, .newTask, .newInboxItem, .openTask:
                 return .deferred
             }
         }
@@ -58,6 +58,13 @@ extension TimeTrackerStore {
             }
             showDestination(.today)
             return .handled
+        case .goBackTimer:
+            let didGoBack = presentationRouter.feedbackRouter.perform {
+                try goBack(source: .widget)
+            }
+            guard didGoBack != nil else { return .rejected }
+            showDestination(.today)
+            return .handled
         case .newTask:
             guard presentationRouter.presentNewTask(
                 using: self,
@@ -67,6 +74,8 @@ extension TimeTrackerStore {
             }
             showDestination(.tasks)
             return .handled
+        case .newInboxItem:
+            return presentationRouter.present(.inboxCapture) ? .handled : .deferred
         case let .openTask(taskID):
             guard isTaskDetailRouteValid(taskID) else {
                 return .rejected

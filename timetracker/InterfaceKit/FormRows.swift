@@ -409,13 +409,27 @@ struct TypingEcho {
 }
 
 extension UITextInput where Self: UIView {
-    /// Scrolls the enclosing list until the caret is clear of the keyboard.
+    /// Scrolls the enclosing list until the caret is clear of the keyboard and
+    /// any bottom inset (such as the floating timer bar).
     func revealCaret() {
         var ancestor = superview
         while let view = ancestor, view is UICollectionView == false { ancestor = view.superview }
         guard let list = ancestor as? UICollectionView, let caret = selectedTextRange?.end else { return }
         list.layoutIfNeeded()
-        list.scrollRectToVisible(convert(caretRect(for: caret).insetBy(dx: 0, dy: -16), to: list), animated: false)
+        let rect = convert(caretRect(for: caret), to: list)
+        let topClearance = list.adjustedContentInset.top + 16
+        let bottomClearance = list.adjustedContentInset.bottom + 16
+        let visibleTop = list.contentOffset.y + topClearance
+        let visibleBottom = list.contentOffset.y + list.bounds.height - bottomClearance
+        let minOffset = -list.adjustedContentInset.top
+        let maxOffset = max(minOffset, list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height)
+        if rect.maxY > visibleBottom {
+            let targetY = min(maxOffset, rect.maxY - (list.bounds.height - bottomClearance))
+            list.setContentOffset(CGPoint(x: list.contentOffset.x, y: targetY), animated: false)
+        } else if rect.minY < visibleTop {
+            let targetY = max(minOffset, rect.minY - topClearance)
+            list.setContentOffset(CGPoint(x: list.contentOffset.x, y: targetY), animated: false)
+        }
     }
 }
 

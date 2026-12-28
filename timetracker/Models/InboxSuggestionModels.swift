@@ -7,6 +7,7 @@ nonisolated enum InboxSuggestionDestinationKind: String, Sendable {
     case checklist
 }
 
+/// Unused: kept because the published schema has it.
 @Model
 final class InboxSuggestion {
     var id: UUID = UUID()
@@ -56,19 +57,5 @@ final class InboxSuggestion {
         updatedAt = Date()
         self.deviceID = deviceID
         clientMutationID = UUID()
-    }
-
-    /// `nil` for a kind a newer version of the app added.
-    var destination: InboxManualRouteDestination? {
-        switch InboxSuggestionDestinationKind(rawValue: destinationKindRaw) {
-        case .childTask: .childTask(parentTaskID: destinationID)
-        case .category: .category(categoryID: destinationID)
-        case .checklist: .checklist(taskID: destinationID)
-        case nil: nil
-        }
-    }
-
-    func applies(to item: InboxItem) -> Bool {
-        deletedAt == nil && inboxItemID == item.id && inboxItemRevisionID == item.suggestionRevisionID
     }
 }

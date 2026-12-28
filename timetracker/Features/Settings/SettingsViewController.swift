@@ -5,7 +5,6 @@ enum SettingsCategory: String, CaseIterable {
     case archivedTasks
     case focus
     case dataAndSync
-    case intelligence
     case advanced
 
     var title: String {
@@ -22,7 +21,6 @@ enum SettingsCategory: String, CaseIterable {
         case .archivedTasks: ("archivebox", .systemOrange)
         case .focus: ("timer", Theme.focus)
         case .dataAndSync: ("externaldrive.badge.icloud", .systemCyan)
-        case .intelligence: ("sparkles", .systemPurple)
         case .advanced: ("gearshape.2", .systemIndigo)
         }
     }
@@ -65,7 +63,6 @@ final class SettingsViewController: ListViewController {
         case .archivedTasks: ArchivedTasksViewController(category: category, context: context)
         case .focus: FocusPlansViewController(category: category, context: context)
         case .dataAndSync: DataSettingsViewController(category: category, context: context)
-        case .intelligence: IntelligenceSettingsViewController(category: category, context: context)
         case .advanced: AdvancedSettingsViewController(category: category, context: context)
         }
     }

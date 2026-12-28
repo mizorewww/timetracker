@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		F10000000000000000000001 /* MarkdownView in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000003 /* MarkdownView */; };
 		F60000000000000000000001 /* SnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = F60000000000000000000003 /* SnapKit */; };
-		F50000000000000000000001 /* OpenAI in Frameworks */ = {isa = PBXBuildFile; productRef = F50000000000000000000003 /* OpenAI */; };
 		E20000000000000000000001 /* timetrackerLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E20000000000000000000002 /* timetrackerLiveActivityExtension.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E40100000000000000000001 /* SharedLiveActivity/TimeTrackingActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E40100000000000000000000 /* SharedLiveActivity/TimeTrackingActivityAttributes.swift */; };
 		E40100000000000000000002 /* SharedLiveActivity/TimeTrackingActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E40100000000000000000000 /* SharedLiveActivity/TimeTrackingActivityAttributes.swift */; };
@@ -186,7 +185,6 @@
 			files = (
 				F10000000000000000000001 /* MarkdownView in Frameworks */,
 				F60000000000000000000001 /* SnapKit in Frameworks */,
-				F50000000000000000000001 /* OpenAI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -291,7 +289,6 @@
 			packageProductDependencies = (
 				F10000000000000000000003 /* MarkdownView */,
 				F60000000000000000000003 /* SnapKit */,
-				F50000000000000000000003 /* OpenAI */,
 			);
 			productName = timetracker;
 			productReference = D41D8E8E2F9CC4B50024913B /* timetracker.app */;
@@ -455,7 +452,6 @@
 			packageReferences = (
 				F10000000000000000000002 /* XCRemoteSwiftPackageReference "MarkdownView" */,
 				F60000000000000000000002 /* XCRemoteSwiftPackageReference "SnapKit" */,
-				F50000000000000000000002 /* XCRemoteSwiftPackageReference "OpenAI" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D41D8E8F2F9CC4B50024913B /* Products */;
@@ -1223,14 +1219,6 @@
 				version = 4.9.4;
 			};
 		};
-		F50000000000000000000002 /* XCRemoteSwiftPackageReference "OpenAI" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/MacPaw/OpenAI";
-			requirement = {
-				kind = exactVersion;
-				version = 0.5.3;
-			};
-		};
 		F60000000000000000000002 /* XCRemoteSwiftPackageReference "SnapKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SnapKit/SnapKit";
@@ -1246,11 +1234,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F10000000000000000000002 /* XCRemoteSwiftPackageReference "MarkdownView" */;
 			productName = MarkdownView;
-		};
-		F50000000000000000000003 /* OpenAI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = F50000000000000000000002 /* XCRemoteSwiftPackageReference "OpenAI" */;
-			productName = OpenAI;
 		};
 		F60000000000000000000003 /* SnapKit */ = {
 			isa = XCSwiftPackageProductDependency;

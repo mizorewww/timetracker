@@ -177,7 +177,6 @@ extension ListRow {
         title: String? = nil,
         text: String,
         placeholder: String,
-        isSecure: Bool = false,
         returnKey: UIReturnKeyType = .done,
         configure: @escaping (FormTextField) -> Void = { _ in },
         onChange: @escaping (String) -> Void,
@@ -185,7 +184,6 @@ extension ListRow {
         onEndEditing: (() -> Void)? = nil
     ) -> ListRow {
         let update: (FormTextField) -> Void = { field in
-            if field.isSecureTextEntry != isSecure { field.isSecureTextEntry = isSecure }
             field.returnKeyType = returnKey
             field.accessibilityLabel = title ?? placeholder
             field.onChange = onChange

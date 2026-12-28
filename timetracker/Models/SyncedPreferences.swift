@@ -1,23 +1,5 @@
 import Foundation
 
-nonisolated enum LLMReasoningEffort:
-    String,
-    CaseIterable,
-    Codable,
-    Identifiable,
-    Sendable
-{
-    case automatic
-    case low
-    case medium
-    case high
-    case max
-
-    var id: Self {
-        self
-    }
-}
-
 nonisolated enum AppPreferenceKey: String, CaseIterable {
     case pomodoroPlans = "PomodoroPlans"
     case allowParallelTimers = "AllowParallelTimers"
@@ -25,17 +7,6 @@ nonisolated enum AppPreferenceKey: String, CaseIterable {
     case quickStartTaskIDs = "QuickStartTaskIDs"
     case todayHeatmapTaskIDs = "TodayHeatmapTaskIDs"
     case todayHeatmapPeriod = "TodayHeatmapPeriod"
-    case llmEndpoint = "LLMEndpoint"
-    case llmSelectedModel = "LLMSelectedModel"
-    case llmAvailableModelIDs = "LLMAvailableModelIDs"
-    case llmReasoningEffort = "LLMReasoningEffort"
-    case llmInboxSuggestionInstructions = "LLMInboxSuggestionInstructions"
-    case llmChecklistVisualInstructions = "LLMChecklistVisualInstructions"
-    case llmTaskPlanInstructions = "LLMTaskPlanInstructions"
-}
-
-enum AppLocalPreferenceKey {
-    static let llmAutomaticSuggestionsEnabled = "LLMAutomaticSuggestionsEnabled"
 }
 
 struct AppPreferences: Equatable {
@@ -46,15 +17,6 @@ struct AppPreferences: Equatable {
     var quickStartTaskIDs: [UUID] = []
     var todayHeatmapTaskIDs: [UUID] = []
     var todayHeatmapPeriod = ActivityHeatmapPeriod.standard
-    var llmEndpoint = "https://api.openai.com/v1"
-    var llmAPIKey = ""
-    var llmSelectedModel = ""
-    var llmAvailableModelIDs: [String] = []
-    var llmReasoningEffort = LLMReasoningEffort.automatic
-    var llmInboxSuggestionInstructions = LLMPromptKind.inboxRouting.defaultInstructions
-    var llmChecklistVisualInstructions = LLMPromptKind.checklistVisual.defaultInstructions
-    var llmTaskPlanInstructions = LLMPromptKind.taskPlan.defaultInstructions
-    var llmAutomaticSuggestionsEnabled = false
 
     static var defaults: AppPreferences {
         AppPreferences()
@@ -67,7 +29,6 @@ struct AppPreferences: Equatable {
         for preference in syncedPreferences.logicalWinners(by: \.key).values {
             apply(preference)
         }
-        normalizeRelatedValues()
     }
 
     mutating func apply(_ preference: SyncedPreference) {
@@ -91,41 +52,6 @@ struct AppPreferences: Equatable {
             todayHeatmapTaskIDs = AppPreferenceValueSanitizer.todayHeatmapTaskIDs(taskIDs())
         case .todayHeatmapPeriod:
             todayHeatmapPeriod = value(default: .standard)
-        case .llmEndpoint:
-            llmEndpoint = value(default: llmEndpoint)
-        case .llmSelectedModel:
-            llmSelectedModel = value(default: llmSelectedModel)
-        case .llmAvailableModelIDs:
-            llmAvailableModelIDs = AppPreferenceValueSanitizer.llmModelIDs(value(default: []))
-        case .llmReasoningEffort:
-            llmReasoningEffort = value(default: .automatic)
-        case .llmInboxSuggestionInstructions:
-            llmInboxSuggestionInstructions = Self.instructions(value(default: ""), for: .inboxRouting)
-        case .llmChecklistVisualInstructions:
-            llmChecklistVisualInstructions = Self.instructions(value(default: ""), for: .checklistVisual)
-        case .llmTaskPlanInstructions:
-            llmTaskPlanInstructions = Self.instructions(value(default: ""), for: .taskPlan)
-        }
-    }
-
-    private mutating func normalizeRelatedValues() {
-        if !llmSelectedModel.isEmpty, !llmAvailableModelIDs.contains(llmSelectedModel) {
-            llmSelectedModel = ""
-        }
-    }
-
-    private static func instructions(_ text: String, for kind: LLMPromptKind) -> String {
-        AppPreferenceValueSanitizer.llmPromptInstructions(text, for: kind)
-    }
-
-    func llmInstructions(for kind: LLMPromptKind) -> String {
-        switch kind {
-        case .inboxRouting:
-            llmInboxSuggestionInstructions
-        case .checklistVisual:
-            llmChecklistVisualInstructions
-        case .taskPlan:
-            llmTaskPlanInstructions
         }
     }
 }

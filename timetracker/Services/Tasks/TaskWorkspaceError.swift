@@ -1,15 +1,15 @@
 import Foundation
 
-nonisolated enum AITaskWorkspaceError: LocalizedError, Equatable, Sendable {
+nonisolated enum TaskWorkspaceError: LocalizedError, Equatable, Sendable {
     case workspaceChanged
     case activeWorkMustStop
 
     var errorDescription: String? {
         switch self {
         case .workspaceChanged:
-            AppStrings.localized("aiTaskPlan.error.workspaceChanged")
+            AppStrings.localized("taskWorkspace.error.workspaceChanged")
         case .activeWorkMustStop:
-            AppStrings.localized("aiTaskPlan.error.activeWork")
+            AppStrings.localized("taskWorkspace.error.activeWork")
         }
     }
 }

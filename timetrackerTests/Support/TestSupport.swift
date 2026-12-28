@@ -20,18 +20,6 @@ func makeTestContext() throws -> ModelContext {
     return ModelContext(container)
 }
 
-extension TimeTrackerStore {
-    /// Turns automatic suggestions on for this scene only. Requests go to the
-    /// services the store was made with.
-    func enableTestSuggestions() {
-        preferences.llmEndpoint = "https://example.test/v1"
-        preferences.llmAPIKey = "key"
-        preferences.llmAvailableModelIDs = ["model"]
-        preferences.llmSelectedModel = "model"
-        preferences.llmAutomaticSuggestionsEnabled = true
-    }
-}
-
 @MainActor
 func setTestAllowParallelTimers(
     _ isEnabled: Bool,
@@ -108,22 +96,6 @@ func eventually(
         await Task.yield()
     }
     return condition()
-}
-
-final class InMemoryCredentialStore: LLMCredentialStoring {
-    private var credential: LLMCredential?
-
-    init(_ credential: LLMCredential?) {
-        self.credential = credential
-    }
-
-    func readCredential() throws -> LLMCredential? {
-        credential
-    }
-
-    func writeCredential(_ credential: LLMCredential?) throws {
-        self.credential = credential
-    }
 }
 
 extension TimeTrackerStore {

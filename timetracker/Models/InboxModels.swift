@@ -4,9 +4,9 @@ import SwiftData
 @Model
 final class InboxItem {
     var id: UUID = UUID()
-    /// Changes only when the title changes, so a suggestion or its dismissal
-    /// applies to one title.
+    /// Changes only when the title changes, so routing notices a rename.
     var suggestionRevisionID: UUID = UUID()
+    /// Unused.
     var dismissedSuggestionRevisionID: UUID?
     var title: String = ""
     var notes: String?
@@ -28,10 +28,5 @@ final class InboxItem {
         updatedAt = Date()
         self.deviceID = deviceID
         clientMutationID = UUID()
-    }
-
-    /// Whether a suggestion may be requested, stored or shown for this item.
-    var acceptsSuggestion: Bool {
-        deletedAt == nil && isCompleted == false && dismissedSuggestionRevisionID != suggestionRevisionID
     }
 }

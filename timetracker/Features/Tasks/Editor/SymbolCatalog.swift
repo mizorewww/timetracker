@@ -12,15 +12,4 @@ enum SymbolCatalog {
             .flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? PropertyListDecoder().decode(type, from: $0) }
     }
-
-    nonisolated static let curatedSymbols = [
-        "checkmark.circle", "folder", "briefcase", "book", "macwindow",
-        "square.grid.2x2", "chevron.left.forwardslash.chevron.right",
-        "person.2", "pencil.and.list.clipboard", "target", "calendar",
-        "clock", "timer", "paintbrush", "chart.bar", "text.document",
-        "hammer", "lightbulb", "paperplane", "apple.terminal", "keyboard",
-        "graduationcap", "heart", "house", "cart", "creditcard",
-        "briefcase.fill", "star", "tag", "tray", "archivebox", "trash",
-        "play.fill", "stop.fill", "plus", "magnifyingglass",
-    ]
 }

@@ -20,9 +20,6 @@ struct AppPresentation: Identifiable {
         case quickStartEditor(selectedIDs: [UUID])
         /// Opens at a category, or at the list of them.
         case settings(SettingsCategory?)
-        case llmConfiguration(LLMConfigurationDraft)
-        case llmPrompt(kind: LLMPromptKind, instructions: String)
-        case aiTaskPlanGenerator
     }
 
     let id: UUID
@@ -179,27 +176,5 @@ extension AppPresentationRouter {
             context: context,
             selectTask: selectTask
         )))
-    }
-
-    @discardableResult
-    func presentLLMConfiguration(using store: TimeTrackerStore) -> Bool {
-        present(.llmConfiguration(LLMConfigurationDraft(
-            endpoint: store.preferences.llmEndpoint,
-            apiKey: store.preferences.llmAPIKey,
-            selectedModel: store.preferences.llmSelectedModel,
-            availableModels: store.preferences.llmAvailableModelIDs,
-            reasoningEffort: store.preferences.llmReasoningEffort
-        )))
-    }
-
-    @discardableResult
-    func presentLLMPrompt(
-        _ kind: LLMPromptKind,
-        using store: TimeTrackerStore
-    ) -> Bool {
-        present(.llmPrompt(
-            kind: kind,
-            instructions: store.preferences.llmInstructions(for: kind)
-        ))
     }
 }

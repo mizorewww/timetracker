@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-/// `Values` are the fields the model may set. A tool call decodes into them.
-nonisolated struct AITaskWorkspaceCategory: Encodable, Equatable, Identifiable, Sendable {
-    struct Values: Decodable {
+/// `Values` are the editable fields of a workspace category.
+nonisolated struct TaskWorkspaceCategory: Encodable, Equatable, Identifiable, Sendable {
+    struct Values {
         var title: String
         var iconName: String
         var colorHex: String
@@ -18,8 +18,8 @@ nonisolated struct AITaskWorkspaceCategory: Encodable, Equatable, Identifiable, 
     var sortOrder: Double
 }
 
-nonisolated struct AITaskWorkspaceTask: Encodable, Equatable, Identifiable, Sendable {
-    struct Values: Decodable {
+nonisolated struct TaskWorkspaceTask: Encodable, Equatable, Identifiable, Sendable {
+    struct Values {
         var title: String
         var parentID: UUID?
         var categoryID: UUID?
@@ -53,8 +53,8 @@ nonisolated struct AITaskWorkspaceTask: Encodable, Equatable, Identifiable, Send
     var dailyRecurrence: TaskDailyRecurrenceDraft?
 }
 
-nonisolated struct AITaskWorkspaceChecklistItem: Encodable, Equatable, Identifiable, Sendable {
-    struct Values: Decodable {
+nonisolated struct TaskWorkspaceChecklistItem: Encodable, Equatable, Identifiable, Sendable {
+    struct Values {
         var title: String
         var isCompleted: Bool
         var iconName: String
@@ -70,7 +70,7 @@ nonisolated struct AITaskWorkspaceChecklistItem: Encodable, Equatable, Identifia
     var sortOrder: Double
 }
 
-nonisolated extension AITaskWorkspaceCategory {
+nonisolated extension TaskWorkspaceCategory {
     init(id: UUID, values: Values, sortOrder: Double) {
         self.init(
             id: id,
@@ -83,7 +83,7 @@ nonisolated extension AITaskWorkspaceCategory {
     }
 }
 
-nonisolated extension AITaskWorkspaceTask {
+nonisolated extension TaskWorkspaceTask {
     init(id: UUID, values: Values, sortOrder: Double) {
         self.init(
             id: id,
@@ -103,7 +103,7 @@ nonisolated extension AITaskWorkspaceTask {
     }
 }
 
-nonisolated extension AITaskWorkspaceChecklistItem {
+nonisolated extension TaskWorkspaceChecklistItem {
     init(id: UUID, taskID: UUID, values: Values, sortOrder: Double) {
         self.init(
             id: id,
@@ -117,17 +117,17 @@ nonisolated extension AITaskWorkspaceChecklistItem {
     }
 }
 
-/// Every category, task and checklist item, as the model sees them. Always in
-/// the same order, so two snapshots of the same data are equal.
-nonisolated struct AITaskWorkspaceSnapshot: Encodable, Equatable, Sendable {
-    let categories: [AITaskWorkspaceCategory]
-    let tasks: [AITaskWorkspaceTask]
-    let checklistItems: [AITaskWorkspaceChecklistItem]
+/// Every category, task and checklist item, always in the same order so two
+/// snapshots of the same data are equal.
+nonisolated struct TaskWorkspaceSnapshot: Encodable, Equatable, Sendable {
+    let categories: [TaskWorkspaceCategory]
+    let tasks: [TaskWorkspaceTask]
+    let checklistItems: [TaskWorkspaceChecklistItem]
 
     init(
-        categories: [AITaskWorkspaceCategory],
-        tasks: [AITaskWorkspaceTask],
-        checklistItems: [AITaskWorkspaceChecklistItem]
+        categories: [TaskWorkspaceCategory],
+        tasks: [TaskWorkspaceTask],
+        checklistItems: [TaskWorkspaceChecklistItem]
     ) {
         self.categories = categories.sorted { ($0.sortOrder, $0.id) < ($1.sortOrder, $1.id) }
         let paths = Self.paths(of: tasks)
@@ -142,24 +142,9 @@ nonisolated struct AITaskWorkspaceSnapshot: Encodable, Equatable, Sendable {
         }
     }
 
-    /// Whether a plan made from `baseline` still fits. The icon of a checklist
-    /// item it leaves alone may have been suggested meanwhile.
-    func matches(_ baseline: Self, changingItems itemIDs: Set<UUID>) -> Bool {
-        func compared(_ items: [AITaskWorkspaceChecklistItem]) -> [AITaskWorkspaceChecklistItem] {
-            items.map { item in
-                guard itemIDs.contains(item.id) == false else { return item }
-                var item = item
-                (item.iconName, item.colorHex) = ("", "")
-                return item
-            }
-        }
-        return categories == baseline.categories && tasks == baseline.tasks
-            && compared(checklistItems) == compared(baseline.checklistItems)
-    }
-
     /// "Grandparent / Parent / Task" for each task.
-    private static func paths(of tasks: [AITaskWorkspaceTask]) -> [UUID: String] {
-        let taskByID = tasks.reduce(into: [UUID: AITaskWorkspaceTask]()) { $0[$1.id] = $1 }
+    private static func paths(of tasks: [TaskWorkspaceTask]) -> [UUID: String] {
+        let taskByID = tasks.reduce(into: [UUID: TaskWorkspaceTask]()) { $0[$1.id] = $1 }
         return taskByID.mapValues { task in
             sequence(first: task) { $0.parentID.flatMap { taskByID[$0] } }
                 .map(\.title).reversed().joined(separator: " / ")
@@ -167,7 +152,7 @@ nonisolated struct AITaskWorkspaceSnapshot: Encodable, Equatable, Sendable {
     }
 }
 
-nonisolated extension AITaskWorkspaceSnapshot {
+nonisolated extension TaskWorkspaceSnapshot {
     /// Reads every visible category, task and checklist item in the store.
     init(context: ModelContext) throws {
         let categories = try context.fetch(FetchDescriptor<TaskCategory>()).visibleDeduplicatedByID()
@@ -198,7 +183,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
 
         self.init(
             categories: categories.map { category in
-                AITaskWorkspaceCategory(
+                TaskWorkspaceCategory(
                     id: category.id,
                     title: category.title,
                     iconName: ChecklistVisualSanitizer.sanitizedIcon(category.iconName),
@@ -210,7 +195,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
             tasks: tasks.map { task in
                 let parentID = parentIDs[task.id]
                 let assignment = parentID == nil ? categoryAssignments[task.id] : nil
-                return AITaskWorkspaceTask(
+                return TaskWorkspaceTask(
                     id: task.id,
                     title: task.title,
                     parentID: parentID,
@@ -219,7 +204,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
                     },
                     notes: task.notes ?? "",
                     estimatedMinutes: TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map { $0 / 60 },
-                    // Whole seconds, as in the JSON the model answers with.
+                    // Whole seconds, matching ISO-8601 dates exchanged in JSON.
                     dueAt: task.dueAt.map {
                         Date(timeIntervalSinceReferenceDate: $0.timeIntervalSinceReferenceDate.rounded(.down))
                     },
@@ -234,7 +219,7 @@ nonisolated extension AITaskWorkspaceSnapshot {
                 )
             },
             checklistItems: checklistItems.map { item in
-                AITaskWorkspaceChecklistItem(
+                TaskWorkspaceChecklistItem(
                     id: item.id,
                     taskID: item.taskID,
                     title: item.title,

@@ -83,7 +83,6 @@ struct EarlierDailyTaskTests {
         #expect(store.trackableTaskIDs == [fixture.yesterday, fixture.today])
         #expect(store.frequentRecentTasks(limit: 4).map(\.id) == [fixture.today])
         #expect(store.suggestedTasks.map(\.id) == [fixture.today])
-        #expect(store.llmInboxSuggestionCandidates().tasks.map(\.id) == [fixture.today])
         #expect(store.forecastDisplayItems().map(\.taskID) == [fixture.today])
     }
 
@@ -158,30 +157,6 @@ struct EarlierDailyTaskTests {
         #expect(offeredTask() == fixture.yesterday)
         fixture.store.showDestination(.today)
         #expect(offeredTask() == fixture.today)
-    }
-
-    @Test
-    func anInboxSuggestionFromAnEarlierDayGoesToTheLatest() throws {
-        let fixture = try makeFixture()
-        let inbox = StoreScopedInboxCommandCoordinator(
-            session: StoreMutationSession(container: fixture.context.container)
-        )
-        #expect(try inbox.add(title: "Return the book"))
-        let context = ModelContext(fixture.context.container)
-        let item = try #require(try context.fetch(FetchDescriptor<InboxItem>()).first)
-        _ = try inbox.storeGeneratedSuggestion(
-            itemID: item.id, requestedRevisionID: item.suggestionRevisionID,
-            result: LLMInboxSuggestionResult(
-                destination: .checklist(taskID: fixture.yesterday), reason: "Reading", iconName: "book",
-                colorHex: "1677FF", modelID: "model"
-            )
-        )
-        let suggestion = try #require(try context.fetch(FetchDescriptor<InboxSuggestion>()).first)
-
-        _ = try inbox.applySuggestion(baseline: InboxSuggestionApplyBaseline(item: item, suggestion: suggestion))
-
-        let added = try #require(try context.fetch(FetchDescriptor<ChecklistItem>()).first { $0.title == item.title })
-        #expect(added.taskID == fixture.today)
     }
 
     @Test

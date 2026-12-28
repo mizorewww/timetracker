@@ -20,17 +20,6 @@ enum AppPreferenceValueSanitizer {
         distinct(ids, limit: maximumTodayHeatmapTaskCount)
     }
 
-    /// Sorted, without blanks and duplicates.
-    nonisolated static func llmModelIDs(_ ids: [String]) -> [String] {
-        Set(ids.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
-            .filter { $0.isEmpty == false }.sorted()
-    }
-
-    /// Blank instructions mean the defaults.
-    static func llmPromptInstructions(_ text: String, for kind: LLMPromptKind) -> String {
-        UserText.note(text) ?? kind.defaultInstructions
-    }
-
     private static func distinct(_ ids: [UUID], limit: Int) -> [UUID] {
         var seen = Set<UUID>()
         return Array(ids.filter { seen.insert($0).inserted }.prefix(limit))

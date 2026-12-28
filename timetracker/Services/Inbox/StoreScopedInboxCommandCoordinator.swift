@@ -40,42 +40,31 @@ struct StoreScopedInboxCommandCoordinator {
     }
 
     func toggle(itemID: UUID) throws -> Bool {
-        try mutate(itemID: itemID) { item, _, now in
+        try mutate(itemID: itemID) { item, now in
             item.isCompleted.toggle()
             item.completedAt = item.isCompleted ? now : nil
             return true
         }
     }
 
-    /// An emptied title deletes the item. A new title starts a new suggestion
-    /// revision, so the old suggestion and its dismissal no longer apply.
+    /// An emptied title deletes the item. A new title advances the revision
+    /// that routing checks.
     func updateTitle(itemID: UUID, title: String) throws -> Bool {
         guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
             return try delete(itemID: itemID)
         }
         let title = try UserText.name(title, of: .inboxItem)
-        return try mutate(itemID: itemID) { item, context, now in
+        return try mutate(itemID: itemID) { item, _ in
             guard item.title != title else { return false }
             item.title = title
             item.suggestionRevisionID = UUID()
-            item.dismissedSuggestionRevisionID = nil
-            try tombstoneSuggestions(for: item, context: context, now: now)
             return true
         }
     }
 
     func delete(itemID: UUID) throws -> Bool {
-        try mutate(itemID: itemID) { item, context, now in
+        try mutate(itemID: itemID) { item, now in
             item.deletedAt = now
-            try tombstoneSuggestions(for: item, context: context, now: now)
-            return true
-        }
-    }
-
-    func discardSuggestion(itemID: UUID) throws -> Bool {
-        try mutate(itemID: itemID) { item, context, now in
-            item.dismissedSuggestionRevisionID = item.suggestionRevisionID
-            try tombstoneSuggestions(for: item, context: context, now: now)
             return true
         }
     }
@@ -99,24 +88,10 @@ struct StoreScopedInboxCommandCoordinator {
         }
     }
 
-    // MARK: - Shared by the routing and suggestion commands
-
     func visibleItem(id: UUID, context: ModelContext) throws -> InboxItem? {
         try context.fetch(FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == id }))
             .visibleDeduplicatedByID()
             .first
-    }
-
-    func suggestions(for item: InboxItem, context: ModelContext) throws -> [InboxSuggestion] {
-        let itemID = item.id
-        return try context.fetch(FetchDescriptor<InboxSuggestion>(predicate: #Predicate { $0.inboxItemID == itemID }))
-            .visibleDeduplicatedByID()
-    }
-
-    func tombstoneSuggestions(for item: InboxItem, context: ModelContext, now: Date) throws {
-        for suggestion in try suggestions(for: item, context: context) {
-            suggestion.markDeleted(at: now, deviceID: DeviceIdentity.current)
-        }
     }
 
     private func openItems(context: ModelContext) throws -> [InboxItem] {
@@ -127,14 +102,14 @@ struct StoreScopedInboxCommandCoordinator {
 
     private func mutate(
         itemID: UUID,
-        _ change: (InboxItem, ModelContext, Date) throws -> Bool
+        _ change: (InboxItem, Date) throws -> Bool
     ) throws -> Bool {
         try session.withFreshMutationContext { context in
             guard let item = try visibleItem(id: itemID, context: context) else {
                 throw StoreScopedInboxMutationError.inboxChanged
             }
             let now = Date()
-            guard try change(item, context, now) else { return false }
+            guard try change(item, now) else { return false }
             item.markMutated(at: now, deviceID: DeviceIdentity.current)
             return true
         }

@@ -26,33 +26,3 @@ enum ChecklistVisualSanitizer {
             sanitizedColor(colorHex) == defaultColor
     }
 }
-
-enum ChecklistVisualSuggestionPolicy {
-    static func shouldSuggest(item: ChecklistItem, visual: ChecklistItemVisual) -> Bool {
-        let title = normalizedTitle(item.title)
-        guard item.deletedAt == nil,
-              item.isCompleted == false,
-              title.isEmpty == false,
-              visual.deletedAt == nil,
-              visual.userEditedAt == nil
-        else {
-            return false
-        }
-        if visual.suggestionTitleSnapshot == title,
-           visual.suggestionGeneratedAt != nil
-        {
-            return false
-        }
-        if visual.suggestionTitleSnapshot != nil {
-            return true
-        }
-        return ChecklistVisualSanitizer.isDefault(
-            iconName: visual.iconName,
-            colorHex: visual.colorHex
-        )
-    }
-
-    static func normalizedTitle(_ title: String) -> String {
-        title.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}

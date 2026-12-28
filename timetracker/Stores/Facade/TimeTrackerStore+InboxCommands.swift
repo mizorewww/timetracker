@@ -16,39 +16,17 @@ extension TimeTrackerStore {
     }
 
     func updateInboxItemTitle(_ item: InboxItem, title: String) throws {
-        let oldTitle = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let newTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let didChange = try performStoreScopedInboxMutation { coordinator in
+        try performStoreScopedInboxMutation { coordinator in
             try coordinator.updateTitle(
                 itemID: item.id,
                 title: title
             )
         }
-        if didChange,
-           !newTitle.isEmpty,
-           newTitle != oldTitle
-        {
-            // The old title's failure held the new one back.
-            inboxSuggestionFailureByItemID[item.id] = nil
-            autoSuggestInboxItemsIfNeeded()
-        }
     }
 
     func deleteInboxItem(_ item: InboxItem) throws {
-        let didChange = try performStoreScopedInboxMutation { coordinator in
+        try performStoreScopedInboxMutation { coordinator in
             try coordinator.delete(itemID: item.id)
-        }
-        if didChange {
-            inboxSuggestionFailureByItemID[item.id] = nil
-        }
-    }
-
-    func discardInboxSuggestion(_ item: InboxItem) throws {
-        let didChange = try performStoreScopedInboxMutation { coordinator in
-            try coordinator.discardSuggestion(itemID: item.id)
-        }
-        if didChange {
-            inboxSuggestionFailureByItemID[item.id] = nil
         }
     }
 
@@ -91,22 +69,5 @@ extension TimeTrackerStore {
                 )
             }
         )
-    }
-
-    func applyInboxSuggestion(baseline: InboxSuggestionApplyBaseline) throws -> InboxManualRouteOutcome {
-        let outcome: InboxManualRouteOutcome
-        do {
-            outcome = try performStoreScopedInboxMutation(
-                refreshScopes: [.inbox, .tasks, .checklist],
-                eventsForOutcome: { (outcome: InboxManualRouteOutcome) in outcome.events }
-            ) { coordinator in
-                try coordinator.applySuggestion(baseline: baseline)
-            }
-        } catch {
-            inboxSuggestionFailureByItemID[baseline.itemID] = error.localizedDescription
-            throw error
-        }
-        inboxSuggestionFailureByItemID[baseline.itemID] = nil
-        return outcome
     }
 }

@@ -174,7 +174,7 @@ final class TasksViewController: SearchableListViewController {
 
     private var addMenuElements: [UIMenuElement] {
         let router = context.presentationRouter
-        let create = [
+        return [
             RowAction(
                 title: AppStrings.localized("tasks.newRoot"),
                 symbol: "plus"
@@ -187,14 +187,7 @@ final class TasksViewController: SearchableListViewController {
                 symbol: "arrow.up.arrow.down",
                 isEnabled: store.taskCategories.count > 1
             ) { router.present(.taskCategoryOrdering) },
-        ]
-        let generate = RowAction(
-            title: AppStrings.localized("aiTaskPlan.generateMenu"),
-            symbol: "sparkles"
-        ) { router.present(.aiTaskPlanGenerator) }
-        return [create, [generate]].map { actions in
-            UIMenu(options: .displayInline, children: actions.map(\.menuElement))
-        }
+        ].map(\.menuElement)
     }
 
     private func categoryActions(_ section: TaskTreeSection) -> [RowAction] {

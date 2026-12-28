@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// The Inbox: a capture field, the open items in the user's order and the
@@ -30,7 +31,7 @@ final class InboxViewController: ListViewController {
 
     /// The app may not come back to end the editing.
     @objc private func saveTypedTitle() {
-        for cell in collectionView.visibleCells { cell.firstDescendant(InboxItemView.self)?.row.saveTypedTitle() }
+        for cell in collectionView.visibleCells { cell.firstDescendant(ChecklistRowView.self)?.saveTypedTitle() }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -123,35 +124,6 @@ final class InboxViewController: ListViewController {
 
     private func row(_ item: InboxItem) -> ListRow {
         let id = "item.\(item.id.uuidString)"
-        let ready = item.isCompleted ? nil : store.inboxSuggestion(for: item)
-        let destination = ready.map(store.inboxSuggestionDestinationPresentation)
-        let suggestion = suggestion(for: item, ready: ready, destination: destination)
-        // Taken now, so only what the row shows can be applied.
-        let baseline = ready.map { InboxSuggestionApplyBaseline(item: item, suggestion: $0) }
-        let apply = { [weak self] in
-            guard let self, let baseline else { return }
-            // Saves a title still being typed. The suggestion was not made for
-            // a new one, so it goes instead of being applied.
-            let revisionID = item.suggestionRevisionID
-            view.endEditing(true)
-            guard store.openInboxItems.first(where: { $0.id == item.id })?.suggestionRevisionID == revisionID
-            else { return }
-            file(item.id) { try self.store.applyInboxSuggestion(baseline: baseline) }
-        }
-        let dismiss = { [weak self] in
-            guard let self else { return }
-            // Automatic suggestions would ask again at the next refresh.
-            if case .failed = suggestion, store.canAutoSuggestLLMSuggestions == false {
-                store.clearInboxSuggestionFailure(item)
-            } else {
-                context.feedbackRouter.perform { try self.store.discardInboxSuggestion(item) }
-            }
-        }
-        let actions = InboxItemView.Actions(
-            apply: apply,
-            retry: { [store] in store.retryInboxSuggestion(item) },
-            dismiss: dismiss
-        )
         let content = ChecklistRowView.Content(
             id: item.id,
             title: item.title,
@@ -166,63 +138,43 @@ final class InboxViewController: ListViewController {
         let menu = menuActions(for: item)
         var row = ListRow(
             id: id,
-            content: [
-                item.clientMutationID, item.title, item.isCompleted, suggestion, ready?.clientMutationID,
-                menu.map(\.title),
-            ] as [AnyHashable?],
+            content: [item.clientMutationID, item.title, item.isCompleted, menu.map(\.title)] as [AnyHashable?],
             configuration: { _ in
-                ViewConfiguration<InboxItemView>(
-                    insets: .init(top: 2, leading: 6, bottom: 2, trailing: 6), make: { InboxItemView() }
-                ) { $0.configure(content, menu: RowAction.menu(menu), suggestion: suggestion, actions: actions) }
+                ViewConfiguration<ChecklistRowView>(
+                    insets: .init(top: 2, leading: 6, bottom: 2, trailing: 6),
+                    make: {
+                        let row = ChecklistRowView()
+                        let menuButton = UIButton(configuration: .bare)
+                        menuButton.configuration?.image = UIImage(systemName: "ellipsis")
+                        menuButton.configuration?.baseForegroundColor = .secondaryLabel
+                        menuButton.showsMenuAsPrimaryAction = true
+                        menuButton.accessibilityLabel = AppStrings.localized("common.more")
+                        menuButton.toolTip = menuButton.accessibilityLabel
+                        menuButton.maximumContentSizeCategory = IconView.maximumContentSizeCategory
+                        menuButton.snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }
+                        row.trailing.addArrangedSubview(menuButton)
+                        return row
+                    },
+                    update: { row in
+                        row.configure(content)
+                        let button = row.trailing.arrangedSubviews.first as? UIButton
+                        button?.menu = RowAction.menu(menu)
+                    }
+                )
             },
             onSelect: { [weak self] in
-                self?.cell(forRow: id)?.firstDescendant(InboxItemView.self)?.row.beginEditing()
+                self?.cell(forRow: id)?.firstDescendant(ChecklistRowView.self)?.beginEditing()
             }
         )
-        if let destination, destination.isAvailable {
-            row.leadingSwipe = [RowAction(
-                title: destination.applyTitle, symbol: "checkmark", tint: .tintColor, handler: apply
-            )]
-        }
         row.trailingSwipe = [RowAction(
             title: AppStrings.delete, symbol: "trash", isDestructive: true, allowsFullSwipe: false
         ) { [weak self] in self?.confirmDelete(item) }]
         // A pointer cannot swipe, so the menu offers these as well.
-        row.menu = row.leadingSwipe + menu
-        if suggestion != nil {
-            let discard = RowAction(
-                title: AppStrings.localized("inbox.suggestion.discard"),
-                swipeTitle: AppStrings.localized("common.dismiss"),
-                symbol: "xmark",
-                tint: .systemGray,
-                handler: dismiss
-            )
-            row.trailingSwipe.append(discard)
-            row.menu.insert(discard, at: row.leadingSwipe.count)
-        }
+        row.menu = menu
         return row
     }
 
-    private func suggestion(
-        for item: InboxItem,
-        ready: InboxSuggestion?,
-        destination: InboxSuggestionDestinationPresentation?
-    ) -> InboxItemView.Suggestion? {
-        if item.isCompleted { return nil }
-        if store.inboxSuggestionInFlightIDs.contains(item.id) { return .generating }
-        if let message = store.inboxSuggestionFailureMessage(for: item) { return .failed(message) }
-        guard let ready, let destination else { return nil }
-        return .ready(
-            summary: destination.summary,
-            symbol: ChecklistVisualSanitizer.sanitizedIcon(ready.iconName),
-            colorHex: ChecklistVisualSanitizer.sanitizedColor(ready.colorHex),
-            applyTitle: destination.applyTitle,
-            isAvailable: destination.isAvailable
-        )
-    }
-
     private func menuActions(for item: InboxItem) -> [RowAction] {
-        let id = item.id.uuidString
         var actions = [RowAction(
             title: AppStrings.localized(item.isCompleted ? "inbox.markOpen" : "inbox.markCompleted"),
             symbol: item.isCompleted ? "circle" : "checkmark.circle"

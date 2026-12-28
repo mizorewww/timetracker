@@ -13,7 +13,6 @@ enum AppCommand: String, CaseIterable {
     case addSubtask
     case newTaskCategory
     case sortTaskCategories
-    case generateTaskPlan
     case archiveSelectedTask
     case showToday
     case showInbox
@@ -39,7 +38,6 @@ enum AppCommand: String, CaseIterable {
         case .addSubtask: AppStrings.localized("menu.addSubtask")
         case .newTaskCategory: AppStrings.localized("taskCategory.new")
         case .sortTaskCategories: AppStrings.localized("menu.sortCategories")
-        case .generateTaskPlan: AppStrings.localized("aiTaskPlan.generateMenu")
         case .archiveSelectedTask: AppStrings.localized("menu.archiveSelectedTask")
         case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics: destination?.title ?? ""
         case .refreshData: AppStrings.localized("menu.refreshData")
@@ -73,7 +71,7 @@ enum AppCommand: String, CaseIterable {
         case .showAnalytics: ("5", .command)
         case .refreshData: ("r", .command)
         case .chooseTaskToStart, .stopSelectedTask, .addSubtask, .newTaskCategory,
-             .sortTaskCategories, .generateTaskPlan, .archiveSelectedTask: nil
+             .sortTaskCategories, .archiveSelectedTask: nil
         }
     }
 
@@ -97,7 +95,7 @@ extension AppCommand {
         let canPresent = context.presentationRouter.canPresent
         let task = store.openTask
         return switch self {
-        case .newTask, .addTime, .settings, .newTaskCategory, .generateTaskPlan:
+        case .newTask, .addTime, .settings, .newTaskCategory:
             canPresent
         case .chooseTaskToStart:
             canPresent && store.tasks.contains(where: store.isTaskAvailableForTracking)
@@ -161,8 +159,6 @@ extension AppCommand {
             router.present(.taskCategoryEditor(TaskCategoryEditorDraft()))
         case .sortTaskCategories:
             router.present(.taskCategoryOrdering)
-        case .generateTaskPlan:
-            router.present(.aiTaskPlanGenerator)
         case .archiveSelectedTask:
             guard let task = store.openTask else { return }
             router.archiveTask(task.id, using: store)
@@ -197,7 +193,7 @@ extension AppCommand {
 
         builder.insertSibling(UIMenu(title: AppStrings.localized("menu.task"), children: [
             group([.chooseTaskToStart, .startSelectedTask, .stopSelectedTask, .startPomodoro]),
-            group([.addSubtask, .newTaskCategory, .sortTaskCategories, .generateTaskPlan]),
+            group([.addSubtask, .newTaskCategory, .sortTaskCategories]),
             group([.archiveSelectedTask]),
         ]), beforeMenu: .view)
 

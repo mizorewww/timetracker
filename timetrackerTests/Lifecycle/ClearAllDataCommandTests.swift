@@ -6,20 +6,14 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct ClearAllDataCommandTests {
-    private static let credential = LLMCredential(apiKey: "secret", endpoint: "https://api.example.com/v1")
-
     @Test
-    func clearAllDataTombstonesEveryRowOfEveryCurrentModelAndLocalSettings() throws {
+    func clearAllDataTombstonesEveryRowOfEveryCurrentModel() throws {
         let context = try makeTestContext()
         try insertOneRowOfEveryModel(into: context)
         for model in TimeTrackerModelRegistry.currentModels {
             #expect(try rows(of: model, in: context).isEmpty == false, "\(model) has no seeded row")
         }
-        let credentialStore = InMemoryCredentialStore(Self.credential)
-        AppDefaults.shared.set(false, forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled)
-        let store = TimeTrackerStore(
-            llmCredentialStore: credentialStore
-        )
+        let store = TimeTrackerStore()
         store.configureRepositoriesIfNeeded(context: context)
 
         try store.clearAllData()
@@ -30,8 +24,6 @@ struct ClearAllDataCommandTests {
             #expect(remaining.isEmpty == false)
             #expect(remaining.allSatisfy { $0.deletedAt != nil }, "\(model) still has a visible row")
         }
-        #expect(try credentialStore.readCredential() == nil)
-        #expect(AppDefaults.shared.object(forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled) == nil)
     }
 
     @Test
@@ -45,9 +37,7 @@ struct ClearAllDataCommandTests {
         context.insert(deletedTask)
         context.insert(TaskNode(title: "Live", parentID: nil, deviceID: "seed"))
         try context.save()
-        let store = TimeTrackerStore(
-            llmCredentialStore: InMemoryCredentialStore(nil)
-        )
+        let store = TimeTrackerStore()
         store.configureRepositoriesIfNeeded(context: context)
 
         try store.clearAllData()
@@ -59,34 +49,6 @@ struct ClearAllDataCommandTests {
         #expect(untouched.deletedAt == deletedAt)
         #expect(untouched.deviceID == "original-device")
         #expect(untouched.clientMutationID == mutationID)
-    }
-
-    @Test
-    func failedClearRestoresTheAPIKeyAndAutomaticSuggestionSetting() throws {
-        defer { AppDefaults.shared.removeObject(forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled) }
-        let taskID = UUID()
-        let context = try ModelContext(makeReadOnlyContainer { context in
-            let task = TaskNode(title: "Keep", parentID: nil, deviceID: "seed")
-            task.id = taskID
-            context.insert(task)
-        })
-        let credentialStore = InMemoryCredentialStore(Self.credential)
-        AppDefaults.shared.set(false, forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled)
-        let store = TimeTrackerStore(
-            llmCredentialStore: credentialStore
-        )
-        store.configureRepositoriesIfNeeded(context: context)
-
-        #expect(throws: (any Error).self) {
-            try store.clearAllData()
-        }
-
-        #expect(try credentialStore.readCredential() == Self.credential)
-        #expect(AppDefaults.shared.object(forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled) as? Bool == false)
-        let task = try #require(
-            ModelContext(context.container).fetch(FetchDescriptor<TaskNode>()).first { $0.id == taskID }
-        )
-        #expect(task.deletedAt == nil)
     }
 
     private func insertOneRowOfEveryModel(into context: ModelContext) throws {

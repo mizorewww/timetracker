@@ -2,7 +2,6 @@ import Foundation
 import SwiftData
 
 /// Writes a checklist item together with its icon, inside a store transaction.
-/// The task editor and AI plans save items through here.
 nonisolated struct ChecklistItemWriter {
     struct Values {
         var title: String
@@ -65,9 +64,6 @@ nonisolated struct ChecklistItemWriter {
             visual.iconName = values.iconName
             visual.colorHex = values.colorHex
             visual.userEditedAt = now
-            visual.suggestionTitleSnapshot = nil
-            visual.suggestionModelID = nil
-            visual.suggestionGeneratedAt = nil
         }
         visual.deletedAt = nil
         visual.markMutated(at: now, deviceID: deviceID)
@@ -78,7 +74,6 @@ nonisolated struct ChecklistItemWriter {
         visual?.markDeleted(at: now, deviceID: deviceID)
     }
 
-    /// An icon that differs from the default was chosen, so AI must not replace it.
     private func insertVisual(_ values: Values, itemID: UUID) {
         let isDefault = ChecklistVisualSanitizer.isDefault(iconName: values.iconName, colorHex: values.colorHex)
         let visual = ChecklistItemVisual(

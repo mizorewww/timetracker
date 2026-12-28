@@ -6,29 +6,6 @@ import SwiftData
 @MainActor
 @Observable
 final class TimeTrackerStore {
-    let llmCredentialStore: any LLMCredentialStoring
-    let inboxSuggestionService: LLMInboxSuggestionService
-    let checklistVisualSuggestionService: LLMChecklistVisualSuggestionService
-
-    init(
-        llmCredentialStore: (any LLMCredentialStoring)? = nil,
-        inboxSuggestionService: LLMInboxSuggestionService? = nil,
-        checklistVisualSuggestionService: LLMChecklistVisualSuggestionService? = nil
-    ) {
-        self.llmCredentialStore =
-            llmCredentialStore ?? Self.defaultLLMCredentialStore()
-        self.inboxSuggestionService = inboxSuggestionService ?? LLMInboxSuggestionService()
-        self.checklistVisualSuggestionService =
-            checklistVisualSuggestionService ??
-            LLMChecklistVisualSuggestionService()
-    }
-
-    private static func defaultLLMCredentialStore()
-        -> any LLMCredentialStoring
-    {
-        KeychainLLMCredentialStore()
-    }
-
     deinit {
         pomodoroReconciliationTask?.cancel()
         scheduledSyncRefreshTask?.cancel()
@@ -62,24 +39,9 @@ final class TimeTrackerStore {
         inboxDomainStore.items
     }
 
-    @ObservationIgnored let inboxSuggestionLifecycle =
-        LLMSuggestionRequestLifecycle<InboxSuggestionRequest, String>()
-    @ObservationIgnored let checklistVisualSuggestionLifecycle =
-        LLMSuggestionRequestLifecycle<ChecklistVisualSuggestionRequest, ChecklistVisualSuggestionFailure>()
-    /// Forwarding accessors keep the observable in-flight/failure reads of
-    /// inbox commands, read models, and views working through the lifecycle.
-    var inboxSuggestionInFlightIDs: Set<UUID> {
-        inboxSuggestionLifecycle.inFlightIDs
-    }
-
-    var inboxSuggestionFailureByItemID: [UUID: String] {
-        get { inboxSuggestionLifecycle.failureByItemID }
-        set { inboxSuggestionLifecycle.failureByItemID = newValue }
-    }
-
     /// Preference passthrough. The setter forwards the device-local optimistic
-    /// mutations in Cloud/LLM preference commands to the domain store, keeping
-    /// a single owner; the next preference refresh overwrites it either way.
+    /// mutations in Cloud preference commands to the domain store, keeping a
+    /// single owner; the next preference refresh overwrites it either way.
     var preferences: AppPreferences {
         get { preferenceDomainStore.preferences }
         set { preferenceDomainStore.preferences = newValue }

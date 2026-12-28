@@ -63,11 +63,11 @@ struct CommandLineService {
         )
     }
 
-    private var workspace: StoreScopedAITaskWorkspaceCoordinator {
-        StoreScopedAITaskWorkspaceCoordinator(session: session)
+    private var workspace: StoreScopedTaskWorkspaceCoordinator {
+        StoreScopedTaskWorkspaceCoordinator(session: session)
     }
 
-    private static func revision(of snapshot: AITaskWorkspaceSnapshot) throws -> String {
+    private static func revision(of snapshot: TaskWorkspaceSnapshot) throws -> String {
         try SHA256.hash(data: CommandLineCoding.encode(snapshot)).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -79,8 +79,8 @@ struct CommandLineService {
     private func save(_ commit: CommandLineCommit) async throws {
         let workspace = workspace
         let baseline = try await workspace.captureSnapshot()
-        guard try Self.revision(of: baseline) == commit.revision else { throw AITaskWorkspaceError.workspaceChanged }
-        var overlay = AITaskWorkspaceOverlay(snapshot: baseline)
+        guard try Self.revision(of: baseline) == commit.revision else { throw TaskWorkspaceError.workspaceChanged }
+        var overlay = TaskWorkspaceOverlay(snapshot: baseline)
         for change in commit.changes {
             try overlay.apply(change)
         }
@@ -120,10 +120,10 @@ private nonisolated extension CommandLineError {
     init(refusal error: any Error) {
         self = switch error {
         case let error as CommandLineError: error
-        case AITaskWorkspaceError.workspaceChanged:
+        case TaskWorkspaceError.workspaceChanged:
             CommandLineError(code: .conflict, message: "The tasks changed meanwhile.")
         // The case name and its IDs tell an agent what to correct.
-        case let error as AITaskWorkspaceOverlayError:
+        case let error as TaskWorkspaceOverlayError:
             CommandLineError(code: .refused, message: String(describing: error))
         case let error as DecodingError:
             CommandLineError(code: .refused, message: String(describing: error))
@@ -132,7 +132,7 @@ private nonisolated extension CommandLineError {
     }
 }
 
-private nonisolated extension AITaskWorkspaceOverlay {
+private nonisolated extension TaskWorkspaceOverlay {
     /// What the command line does not know, like icons, stays as it is.
     mutating func apply(_ change: CommandLineCommit.Change) throws {
         switch change {
@@ -144,7 +144,7 @@ private nonisolated extension AITaskWorkspaceOverlay {
                 includesInForecast: true
             ))
         case let .updateCategory(id, values):
-            guard let before = category(id: id) else { throw AITaskWorkspaceOverlayError.categoryUnavailable(id) }
+            guard let before = category(id: id) else { throw TaskWorkspaceOverlayError.categoryUnavailable(id) }
             _ = try updateCategory(id: id, .init(
                 title: values.title,
                 iconName: before.iconName,
@@ -154,7 +154,7 @@ private nonisolated extension AITaskWorkspaceOverlay {
         case let .createTask(id, values):
             _ = try createTask(id: id, values.workspaceValues(replacing: nil))
         case let .updateTask(id, values):
-            guard let before = task(id: id) else { throw AITaskWorkspaceOverlayError.taskUnavailable(id) }
+            guard let before = task(id: id) else { throw TaskWorkspaceOverlayError.taskUnavailable(id) }
             if before.hasQuantityProgress, values.goal == nil {
                 throw CommandLineError(
                     code: .refused, message: "Removing the goal of \"\(before.path)\" would delete its recorded progress."
@@ -174,7 +174,7 @@ private nonisolated extension AITaskWorkspaceOverlay {
             ))
         case let .updateChecklistItem(id, values):
             guard let before = checklistItem(id: id) else {
-                throw AITaskWorkspaceOverlayError.checklistItemUnavailable(id)
+                throw TaskWorkspaceOverlayError.checklistItemUnavailable(id)
             }
             _ = try updateChecklistItem(id: id, .init(
                 title: values.title,
@@ -187,14 +187,14 @@ private nonisolated extension AITaskWorkspaceOverlay {
 }
 
 private nonisolated extension CommandLineCommit.TaskValues {
-    func workspaceValues(replacing before: AITaskWorkspaceTask?) -> AITaskWorkspaceTask.Values {
+    func workspaceValues(replacing before: TaskWorkspaceTask?) -> TaskWorkspaceTask.Values {
         var recurrence = before?.dailyRecurrence
         if recurrence != nil {
             recurrence?.isEnabled = daily
         } else if daily {
             recurrence = TaskDailyRecurrenceDraft()
         }
-        return AITaskWorkspaceTask.Values(
+        return TaskWorkspaceTask.Values(
             title: title,
             parentID: parentID,
             categoryID: categoryID,

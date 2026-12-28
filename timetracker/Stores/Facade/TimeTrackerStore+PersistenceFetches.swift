@@ -27,12 +27,6 @@ extension TimeTrackerStore {
         return try modelContext.fetch(FetchDescriptor<InboxItem>()).visibleDeduplicatedByID()
     }
 
-    func fetchInboxSuggestions() throws -> [InboxSuggestion] {
-        guard let modelContext else { return [] }
-        return try modelContext.fetch(FetchDescriptor<InboxSuggestion>())
-            .visibleDeduplicatedByID()
-    }
-
     func fetchCountdownEvents() throws -> [CountdownEvent] {
         guard let modelContext else { return [] }
         return try modelContext.fetch(FetchDescriptor<CountdownEvent>())

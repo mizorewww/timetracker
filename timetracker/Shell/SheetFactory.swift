@@ -46,24 +46,12 @@ enum SheetFactory {
             ))
         case let .settings(category):
             settingsSheet(category, context: context)
-        case let .llmConfiguration(draft):
-            sheet(LLMConfigurationViewController(context: context, draft: draft))
-        case let .llmPrompt(kind, instructions):
-            sheet(LLMPromptEditorViewController(
-                context: context,
-                kind: kind,
-                instructions: instructions
-            ))
         case let .manualTime(draft):
             sheet(ManualTimeViewController(context: context, draft: draft))
         case let .segmentEditor(draft):
             sheet(SegmentEditorViewController(context: context, draft: draft))
         case let .quickStartEditor(selectedIDs):
             sheet(QuickStartEditorViewController(context: context, selectedIDs: selectedIDs))
-        case .aiTaskPlanGenerator:
-            sheet(AITaskPlanViewController(context: context, model: AITaskPlanGenerationModel(store: store)) {
-                router.replace(presentationID: presentation.id, with: .settings(.intelligence))
-            })
         }
     }
 

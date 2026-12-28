@@ -5,18 +5,18 @@ import Testing
 
 @Suite(.serialized)
 @MainActor
-struct AITaskWorkspaceApplyTests {
+struct TaskWorkspaceApplyTests {
     @Test
     func applyRejectsAStaleCompleteBaselineWithoutMutation() async throws {
         let context = try makeTestContext()
         let taskID = try seedTasks(count: 1, in: context)[0]
-        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+        let coordinator = StoreScopedTaskWorkspaceCoordinator(
             session: StoreMutationSession(container: context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
         let operation = try updateOperation(
             taskID: taskID,
-            title: "AI proposal",
+            title: "Proposed",
             baseline: baseline
         )
 
@@ -29,93 +29,61 @@ struct AITaskWorkspaceApplyTests {
         externallyChanged.clientMutationID = UUID()
         try externalContext.save()
 
-        await #expect(throws: AITaskWorkspaceError.workspaceChanged) {
+        await #expect(throws: TaskWorkspaceError.workspaceChanged) {
             try await coordinator.apply([operation], to: baseline)
         }
         #expect(try persistedTask(taskID, container: context.container)?.title == "External edit")
     }
 
     @Test
-    func anAppliedPlanIsWhatTheReviewShowed() async throws {
+    func appliedOperationsMatchTheOverlaySnapshot() async throws {
         let context = try makeTestContext()
         let taskIDs = try seedTasks(count: 2, in: context)
-        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+        let coordinator = StoreScopedTaskWorkspaceCoordinator(
             session: StoreMutationSession(container: context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
-        var plan = AITaskWorkspaceOverlay(snapshot: baseline)
+        var overlay = TaskWorkspaceOverlay(snapshot: baseline)
         let icon = "book"
         let color = try #require(TaskColorPalette.hexValues.first)
-        let category = try plan.createCategory(
+        let category = try overlay.createCategory(
             .init(title: "Study", iconName: icon, colorHex: color, includesInForecast: false)
         )
-        var values = AITaskWorkspaceTask.Values(
+        var values = TaskWorkspaceTask.Values(
             title: "Course", categoryID: category.id, notes: "", estimatedMinutes: 90,
             dueAt: Date(timeIntervalSinceReferenceDate: 900_000_000), iconName: icon, colorHex: color,
             quantityGoal: TaskQuantityGoalDraft(targetAmount: 12, unitLabel: "chapters")
         )
-        _ = try plan.updateTask(id: taskIDs[0], values)
-        values = AITaskWorkspaceTask.Values(
+        _ = try overlay.updateTask(id: taskIDs[0], values)
+        values = TaskWorkspaceTask.Values(
             title: "Read", parentID: taskIDs[0], notes: "Every day", iconName: icon, colorHex: color,
             dailyRecurrence: TaskDailyRecurrenceDraft(startDayKey: "2026-01-05", timeZoneIdentifier: "UTC")
         )
-        let child = try plan.createTask(values)
-        _ = try plan.createChecklistItem(
+        let child = try overlay.createTask(values)
+        _ = try overlay.createChecklistItem(
             taskID: child.id, .init(title: "Buy the book", isCompleted: true, iconName: icon, colorHex: color)
         )
-        _ = try plan.archiveTask(id: taskIDs[1])
+        _ = try overlay.archiveTask(id: taskIDs[1])
 
-        _ = try await coordinator.apply(plan.operations, to: baseline)
+        _ = try await coordinator.apply(overlay.operations, to: baseline)
 
         let saved = try await coordinator.captureSnapshot()
-        #expect(saved.categories == plan.snapshot.categories)
+        #expect(saved.categories == overlay.snapshot.categories)
         // The daily task has made the one for today as well.
-        #expect(saved.tasks.filter { $0.isDailyOccurrence == false } == plan.snapshot.tasks)
-        #expect(saved.checklistItems == plan.snapshot.checklistItems)
+        #expect(saved.tasks.filter { $0.isDailyOccurrence == false } == overlay.snapshot.tasks)
+        #expect(saved.checklistItems == overlay.snapshot.checklistItems)
         #expect(try persistedTask(taskIDs[0], container: context.container)?.notes == nil)
-    }
-
-    @Test
-    func anIconSuggestedMeanwhileDoesNotSpoilThePlan() async throws {
-        let context = try makeTestContext()
-        let taskID = try seedTasks(count: 1, in: context)[0]
-        let item = ChecklistItemWriter(context: context, deviceID: "seed", now: Date())
-            .insert(.init(title: "Item", sortOrder: 0), taskID: taskID)
-        try context.save()
-        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
-            session: StoreMutationSession(container: context.container)
-        )
-        let baseline = try await coordinator.captureSnapshot()
-        let rename = try updateOperation(taskID: taskID, title: "Renamed", baseline: baseline)
-        let before = try #require(baseline.checklistItems.first)
-        var after = before
-        after.isCompleted = true
-
-        let visual = try #require(context.fetch(FetchDescriptor<ChecklistItemVisual>()).first)
-        visual.iconName = "book"
-        visual.markMutated(at: Date(), deviceID: "seed")
-        try context.save()
-
-        // Its own item would lose the new icon.
-        await #expect(throws: AITaskWorkspaceError.workspaceChanged) {
-            try await coordinator.apply([.updateChecklistItem(before: before, after: after)], to: baseline)
-        }
-        _ = try await coordinator.apply([rename], to: baseline)
-
-        #expect(try persistedTask(taskID, container: context.container)?.title == "Renamed")
-        let stored = try ModelContext(context.container).fetch(FetchDescriptor<ChecklistItemVisual>())
-        #expect(stored.map(\.iconName) == ["book"] && stored.map(\.checklistItemID) == [item.id])
     }
 
     @Test
     func aFailingOperationRollsBackTheOnesBeforeIt() async throws {
         let context = try makeTestContext()
         let taskID = try seedTasks(count: 1, in: context)[0]
-        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+        let coordinator = StoreScopedTaskWorkspaceCoordinator(
             session: StoreMutationSession(container: context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
-        let missingItem = AITaskWorkspaceChecklistItem(
+        let missingItem = TaskWorkspaceChecklistItem(
             id: UUID(),
             taskID: taskID,
             title: "Missing",
@@ -126,16 +94,16 @@ struct AITaskWorkspaceApplyTests {
         )
         let operations = try [
             updateOperation(taskID: taskID, title: "Proposed", baseline: baseline),
-            .deleteChecklistItem(missingItem),
+            .updateChecklistItem(before: missingItem, after: missingItem),
         ]
 
-        await #expect(throws: AITaskWorkspaceError.workspaceChanged) {
+        await #expect(throws: TaskWorkspaceError.workspaceChanged) {
             try await coordinator.apply(operations, to: baseline)
         }
         #expect(try persistedTask(taskID, container: context.container)?.title == "Task 0")
     }
 
-    /// The model does not see a parent or category that has not synced yet.
+    /// The snapshot leaves out a parent or category that has not synced yet.
     @Test
     func renamingKeepsAParentAndCategoryThatHaveNotSynced() async throws {
         let context = try makeTestContext()
@@ -146,12 +114,11 @@ struct AITaskWorkspaceApplyTests {
         context.insert(root)
         context.insert(TaskCategoryAssignment(taskID: root.id, categoryID: missingID, deviceID: "seed"))
         try context.save()
-        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+        let coordinator = StoreScopedTaskWorkspaceCoordinator(
             session: StoreMutationSession(container: context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
 
-        // A task without its parent is hidden from the model or shown as a root.
         let operations = try [child, root].filter { task in baseline.tasks.contains { $0.id == task.id } }
             .map { try updateOperation(taskID: $0.id, title: "Renamed", baseline: baseline) }
         try await coordinator.apply(operations, to: baseline)
@@ -174,7 +141,7 @@ struct AITaskWorkspaceApplyTests {
         context.insert(second)
         context.insert(category)
         try context.save()
-        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+        let coordinator = StoreScopedTaskWorkspaceCoordinator(
             session: StoreMutationSession(container: context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
@@ -189,18 +156,18 @@ struct AITaskWorkspaceApplyTests {
     }
 
     @Test
-    func applyRejectsAnArchivePlanWithActiveWorkOnTheArchivedBranch() async throws {
+    func applyRejectsAnArchiveWithActiveWorkOnTheArchivedBranch() async throws {
         let context = try makeTestContext()
         let parent = TaskNode(
             title: "Parent",
             parentID: nil,
-            deviceID: "ai-archive-test",
+            deviceID: "archive-test",
             sortOrder: 0
         )
         let child = TaskNode(
             title: "Child",
             parentID: parent.id,
-            deviceID: "ai-archive-test",
+            deviceID: "archive-test",
             sortOrder: 0
         )
         context.insert(parent)
@@ -210,14 +177,14 @@ struct AITaskWorkspaceApplyTests {
                 sessionID: UUID(),
                 taskID: child.id,
                 source: .timer,
-                deviceID: "ai-archive-test",
+                deviceID: "archive-test",
                 startedAt: Date(),
                 endedAt: nil
             )
         )
         try context.save()
 
-        let coordinator = StoreScopedAITaskWorkspaceCoordinator(
+        let coordinator = StoreScopedTaskWorkspaceCoordinator(
             session: StoreMutationSession(container: context.container)
         )
         let baseline = try await coordinator.captureSnapshot()
@@ -226,13 +193,13 @@ struct AITaskWorkspaceApplyTests {
         )
         var after = before
         after.isArchived = true
-        let archiveOperation = AITaskWorkspaceOperation.archiveTask(
+        let archiveOperation = TaskWorkspaceOperation.archiveTask(
             before: before,
             after: after,
             affectedDescendantIDs: [child.id]
         )
 
-        await #expect(throws: AITaskWorkspaceError.activeWorkMustStop) {
+        await #expect(throws: TaskWorkspaceError.activeWorkMustStop) {
             try await coordinator.apply([archiveOperation], to: baseline)
         }
         #expect(
@@ -249,7 +216,7 @@ struct AITaskWorkspaceApplyTests {
             TaskNode(
                 title: "Task \(index)",
                 parentID: nil,
-                deviceID: "ai-executor-seed",
+                deviceID: "workspace-seed",
                 sortOrder: Double(index)
             )
         }
@@ -261,8 +228,8 @@ struct AITaskWorkspaceApplyTests {
     private func updateOperation(
         taskID: UUID,
         title: String,
-        baseline: AITaskWorkspaceSnapshot
-    ) throws -> AITaskWorkspaceOperation {
+        baseline: TaskWorkspaceSnapshot
+    ) throws -> TaskWorkspaceOperation {
         let before = try #require(
             baseline.tasks.first { $0.id == taskID }
         )

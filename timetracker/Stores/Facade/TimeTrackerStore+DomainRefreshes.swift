@@ -38,27 +38,7 @@ extension TimeTrackerStore {
     }
 
     func refreshPreferenceDomain() throws {
-        let previous = preferences
-        try preferenceDomainStore.refresh(
-            syncedPreferences: fetchSyncedPreferences(),
-            localLLMCredential: llmCredentialStore.readCredential(),
-            localLLMAutomaticSuggestionsEnabled: AppDefaults.shared.bool(
-                forKey: AppLocalPreferenceKey.llmAutomaticSuggestionsEnabled
-            )
-        )
-        if previous.llmRequestConfiguration != preferences.llmRequestConfiguration ||
-            previous.llmInboxSuggestionInstructions != preferences.llmInboxSuggestionInstructions
-        {
-            cancelAllInboxSuggestionRequests()
-        } else if preferences.llmAutomaticSuggestionsEnabled == false {
-            cancelAutomaticInboxSuggestionRequests()
-        }
-        if previous.llmRequestConfiguration != preferences.llmRequestConfiguration ||
-            previous.llmChecklistVisualInstructions != preferences.llmChecklistVisualInstructions ||
-            preferences.llmAutomaticSuggestionsEnabled == false
-        {
-            cancelAllChecklistVisualSuggestionRequests()
-        }
+        try preferenceDomainStore.refresh(syncedPreferences: fetchSyncedPreferences())
     }
 
     func refreshChecklistDomain() throws {
@@ -66,8 +46,7 @@ extension TimeTrackerStore {
     }
 
     func refreshInboxDomain() throws {
-        try inboxDomainStore.refresh(items: fetchInboxItems(), suggestions: fetchInboxSuggestions())
-        cancelInvalidInboxSuggestionRequests()
+        try inboxDomainStore.refresh(items: fetchInboxItems())
     }
 
     func refreshRollupDomain() {

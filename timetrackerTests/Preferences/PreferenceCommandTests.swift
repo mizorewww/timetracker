@@ -13,35 +13,12 @@ struct PreferenceCommandTests {
             (.allowParallelTimers, false),
             (.quickStartTaskIDs, [taskID]),
             (.todayHeatmapPeriod, ActivityHeatmapPeriod.oneMonth),
-            (.llmTaskPlanInstructions, "Plan small steps"),
         ])
 
         let preferences = try AppPreferences(syncedPreferences: context.fetch(FetchDescriptor<SyncedPreference>()))
         #expect(preferences.allowParallelTimers == false)
         #expect(preferences.quickStartTaskIDs == [taskID])
         #expect(preferences.todayHeatmapPeriod == .oneMonth)
-        #expect(preferences.llmTaskPlanInstructions == "Plan small steps")
-    }
-
-    /// The endpoint syncs, the key stays on its device.
-    @Test @MainActor
-    func theAPIKeyIsNotUsedForAServerChosenOnAnotherDevice() throws {
-        let context = try makeTestContext()
-        let store = TimeTrackerStore(
-            llmCredentialStore: InMemoryCredentialStore(
-                LLMCredential(apiKey: "secret", endpoint: "https://api.example.com/v1")
-            )
-        )
-        try store.configureIfNeeded(context: context)
-        let otherDevice = StoreScopedPreferenceCommandCoordinator(session: StoreMutationSession(container: context.container))
-
-        try otherDevice.set([(.llmEndpoint, "https://api.example.com/v2")])
-        try store.refreshPreferenceDomain()
-        #expect(store.preferences.llmAPIKey == "secret")
-
-        try otherDevice.set([(.llmEndpoint, "https://other.example.com/v1")])
-        try store.refreshPreferenceDomain()
-        #expect(store.preferences.llmAPIKey.isEmpty)
     }
 
     /// Another device may run a newer app that knows more values.
@@ -50,7 +27,6 @@ struct PreferenceCommandTests {
         let values: [(AppPreferenceKey, String)] = [
             (.todayHeatmapPeriod, "\"futurePeriod\""),
             (.allowParallelTimers, "\"yes\""),
-            (.llmTaskPlanInstructions, "\"  \""),
         ]
         let preferences = AppPreferences(syncedPreferences: values.map { key, json in
             SyncedPreference(key: key.rawValue, valueJSON: json, deviceID: "other")
@@ -61,27 +37,27 @@ struct PreferenceCommandTests {
     @Test @MainActor
     func settingLogicalKeySupersedesActiveAndDeletedPhysicalSiblings() throws {
         let base = Date(timeIntervalSinceReferenceDate: 250_000)
-        let key = AppPreferenceKey.llmSelectedModel
+        let key = AppPreferenceKey.todayHeatmapPeriod
 
         for reverseInsertionOrder in [false, true] {
             let context = try makeTestContext()
             let activeWinner = try SyncedPreference(
                 key: key.rawValue,
-                valueJSON: PreferenceJSON.encode("model-a"),
+                valueJSON: PreferenceJSON.encode(ActivityHeatmapPeriod.oneMonth),
                 deviceID: "cloud-a"
             )
             activeWinner.createdAt = base
             activeWinner.updatedAt = base.addingTimeInterval(20)
             let activeSibling = try SyncedPreference(
                 key: key.rawValue,
-                valueJSON: PreferenceJSON.encode("model-b"),
+                valueJSON: PreferenceJSON.encode(ActivityHeatmapPeriod.threeMonths),
                 deviceID: "cloud-b"
             )
             activeSibling.createdAt = base.addingTimeInterval(10)
             activeSibling.updatedAt = base.addingTimeInterval(10)
             let deletedSibling = try SyncedPreference(
                 key: key.rawValue,
-                valueJSON: PreferenceJSON.encode("model-c"),
+                valueJSON: PreferenceJSON.encode(ActivityHeatmapPeriod.sixMonths),
                 deviceID: "cloud-c"
             )
             deletedSibling.createdAt = base.addingTimeInterval(30)
@@ -96,12 +72,12 @@ struct PreferenceCommandTests {
             try context.save()
 
             try StoreScopedPreferenceCommandCoordinator(session: StoreMutationSession(container: context.container))
-                .set([(key, "model-new")])
+                .set([(key, ActivityHeatmapPeriod.oneYear)])
 
             let stored = try ModelContext(context.container).fetch(FetchDescriptor<SyncedPreference>())
             let winner = try #require(stored.logicalWinners(by: \.key)[key.rawValue])
             #expect(winner.deletedAt == nil)
-            #expect(try winner.valueJSON == PreferenceJSON.encode("model-new"))
+            #expect(try winner.valueJSON == PreferenceJSON.encode(ActivityHeatmapPeriod.oneYear))
             #expect(stored.filter { $0 !== winner }.allSatisfy {
                 $0.deletedAt != nil && $0.updatedAt < winner.updatedAt
             })

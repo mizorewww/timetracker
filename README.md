@@ -27,7 +27,6 @@ The screenshots show demo data.
 - **Analytics**: time, focus rounds and heatmaps by day, week or month. When timers overlap, Gross Time adds them all up and Wall Time counts each minute once.
 - **Forecast**: estimates how much longer a task will take, from its estimate or its checklist progress.
 - **Inbox**: write it down now, sort it out later.
-- **AI Assistant** (optional): suggests where an inbox item belongs, or turns a sentence into a task plan. Nothing in a plan is saved until you confirm it. You bring your own OpenAI-compatible endpoint and API key; the key is stored only in the Keychain of that device.
 - **System integration**: widgets, Live Activities and the Dynamic Island, an Apple Watch app, and Shortcuts.
 - **Export**: all your records as JSON.
 
@@ -130,7 +129,7 @@ This is a personal project with one maintainer. If you find a problem, open an [
 
 ## Acknowledgments
 
-- [SnapKit](https://github.com/SnapKit/SnapKit), [MarkdownView](https://github.com/Lakr233/MarkdownView) and [OpenAI](https://github.com/MacPaw/OpenAI)
+- [SnapKit](https://github.com/SnapKit/SnapKit) and [MarkdownView](https://github.com/Lakr233/MarkdownView)
 - [FlowDown](https://github.com/Lakr233/FlowDown), the design reference for the interface and animations
 
 ## License

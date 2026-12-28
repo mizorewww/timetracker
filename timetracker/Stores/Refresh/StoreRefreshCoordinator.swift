@@ -12,7 +12,7 @@ enum StoreRefreshCoordinator {
                 schedulesPomodoroReconciliation: true
             )
             refreshDerivedDomains(on: store, plan: plan)
-            applyScenePostRefreshEffects(on: store, plan: plan)
+            if plan.validateSelection { store.validateSelectedTask() }
         }
     }
 
@@ -90,23 +90,6 @@ enum StoreRefreshCoordinator {
             PerformanceSignpost.interval("Analytics cache refresh") {
                 store.refreshAnalyticsDomain()
             }
-        }
-    }
-
-    private static func applyScenePostRefreshEffects(
-        on store: TimeTrackerStore,
-        plan: StoreRefreshPlan
-    ) {
-        if plan.validateSelection {
-            store.validateSelectedTask()
-        }
-
-        if plan.refreshInbox || plan.refreshTasks || plan.refreshPreferences {
-            store.autoSuggestInboxItemsIfNeeded()
-        }
-
-        if plan.refreshChecklist || plan.refreshTasks || plan.refreshPreferences {
-            store.autoSuggestChecklistVisualsIfNeeded()
         }
     }
 }

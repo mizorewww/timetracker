@@ -1,61 +1,55 @@
 import Foundation
 import SwiftData
 
-/// Reads the workspace an AI plan starts from, and applies the plan the user
-/// reviewed. Both cover every task, so they run off the main actor.
-actor StoreScopedAITaskWorkspaceCoordinator {
+/// Captures a workspace snapshot and applies validated operations atomically.
+/// Both cover every task, so they run off the main actor.
+actor StoreScopedTaskWorkspaceCoordinator {
     private let session: StoreMutationSession
 
     init(session: StoreMutationSession) {
         self.session = session
     }
 
-    func captureSnapshot() throws -> AITaskWorkspaceSnapshot {
-        try PerformanceSignpost.interval("AI workspace baseline capture") {
-            try session.withLockedFreshContext(AITaskWorkspaceSnapshot.init(context:))
+    func captureSnapshot() throws -> TaskWorkspaceSnapshot {
+        try PerformanceSignpost.interval("Task workspace baseline capture") {
+            try session.withLockedFreshContext(TaskWorkspaceSnapshot.init(context:))
         }
     }
 
-    /// Applies every operation or none, and only to the workspace the plan was
-    /// made from.
+    /// Applies every operation or none, and only to the baseline snapshot they
+    /// were built from.
     func apply(
-        _ operations: [AITaskWorkspaceOperation],
-        to baseline: AITaskWorkspaceSnapshot
+        _ operations: [TaskWorkspaceOperation],
+        to baseline: TaskWorkspaceSnapshot
     ) async throws -> Set<StoreDomainEvent> {
         try await AppCloudSync.requireUserWritesAllowed()
-        return try PerformanceSignpost.interval("AI workspace atomic apply") {
+        return try PerformanceSignpost.interval("Task workspace atomic apply") {
             try session.withLockedFreshContext { context in
                 try context.performAtomicMutation(author: .localMutation) {
-                    let changedItemIDs = Set(operations.compactMap(\.changedChecklistItemID))
-                    guard try AITaskWorkspaceSnapshot(context: context)
-                        .matches(baseline, changingItems: changedItemIDs)
-                    else {
-                        throw AITaskWorkspaceError.workspaceChanged
+                    guard try TaskWorkspaceSnapshot(context: context) == baseline else {
+                        throw TaskWorkspaceError.workspaceChanged
                     }
                     let archivedTaskIDs = operations.flatMap(\.archivedTaskIDs)
                     if archivedTaskIDs.isEmpty == false,
                        try context.taskIDsWithActiveWork().isDisjoint(with: archivedTaskIDs) == false
                     {
-                        throw AITaskWorkspaceError.activeWorkMustStop
+                        throw TaskWorkspaceError.activeWorkMustStop
                     }
                     for operation in operations {
                         try apply(operation, in: context)
                     }
-                    return Set(operations.compactMap(\.event))
+                    return Set(operations.map(\.event))
                 }
             }
         }
     }
 }
 
-private extension StoreScopedAITaskWorkspaceCoordinator {
-    func apply(_ operation: AITaskWorkspaceOperation, in context: ModelContext) throws {
+private extension StoreScopedTaskWorkspaceCoordinator {
+    func apply(_ operation: TaskWorkspaceOperation, in context: ModelContext) throws {
         let repository = SwiftDataTaskRepository(context: context)
         let checklist = ChecklistItemWriter(context: context, deviceID: DeviceIdentity.current, now: Date())
         switch operation {
-        case .useExistingCategory:
-            return
-
         case let .createCategory(category):
             let created = try repository.createCategory(
                 proposedID: category.id,
@@ -75,9 +69,6 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
                 includesInForecast: after.includesInForecast
             )
 
-        case let .deleteCategory(category, _):
-            try repository.softDeleteCategory(categoryID: category.id)
-
         case let .createTask(task):
             let created = try repository.createTask(
                 proposedID: task.id,
@@ -95,7 +86,7 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
 
         case let .updateTask(before, after):
             // The snapshot leaves out a parent or category that has not synced
-            // yet, so what the plan did not change is kept as stored. Only a
+            // yet, so what the update did not change is kept as stored. Only a
             // root task has a category, so choosing one gives up such a parent.
             let storedParentID = try repository.task(id: after.id)?.parentID
             let storedCategoryID = try repository.categoryID(forRootTaskID: after.id)
@@ -128,14 +119,10 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
         case let .updateChecklistItem(_, after):
             let stored = try storedChecklistItem(after.id, in: context)
             checklist.update(stored.item, visual: stored.visual, to: after.values)
-
-        case let .deleteChecklistItem(item):
-            let stored = try storedChecklistItem(item.id, in: context)
-            checklist.delete(stored.item, visual: stored.visual)
         }
     }
 
-    func saveProgress(of task: AITaskWorkspaceTask, in context: ModelContext) throws {
+    func saveProgress(of task: TaskWorkspaceTask, in context: ModelContext) throws {
         let draft = try TaskProgressDraftPersistencePolicy.prepare(
             quantityGoal: task.quantityGoal,
             dailyRecurrence: task.dailyRecurrence
@@ -151,7 +138,7 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
         guard let item = try context.fetch(
             FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.id == id })
         ).visibleDeduplicatedByID().first else {
-            throw AITaskWorkspaceError.workspaceChanged
+            throw TaskWorkspaceError.workspaceChanged
         }
         let visual = try context.fetch(
             FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { $0.checklistItemID == id })
@@ -160,7 +147,7 @@ private extension StoreScopedAITaskWorkspaceCoordinator {
     }
 }
 
-private nonisolated extension AITaskWorkspaceChecklistItem {
+private nonisolated extension TaskWorkspaceChecklistItem {
     var values: ChecklistItemWriter.Values {
         ChecklistItemWriter.Values(
             title: title,
@@ -172,21 +159,14 @@ private nonisolated extension AITaskWorkspaceChecklistItem {
     }
 }
 
-private nonisolated extension AITaskWorkspaceOperation {
-    var event: StoreDomainEvent? {
+private nonisolated extension TaskWorkspaceOperation {
+    var event: StoreDomainEvent {
         switch self {
-        case .useExistingCategory:
-            nil
-        case .createCategory, .updateCategory, .deleteCategory, .createTask, .updateTask, .archiveTask, .restoreTask:
+        case .createCategory, .updateCategory, .createTask, .updateTask, .archiveTask, .restoreTask:
             .tasksChanged
-        case .createChecklistItem, .updateChecklistItem, .deleteChecklistItem:
+        case .createChecklistItem, .updateChecklistItem:
             .checklistChanged
         }
-    }
-
-    var changedChecklistItemID: UUID? {
-        guard case let .updateChecklistItem(before, _) = self else { return nil }
-        return before.id
     }
 
     var archivedTaskIDs: [UUID] {

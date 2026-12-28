@@ -29,7 +29,8 @@ struct InboxManualRouteOutcome: Equatable {
 }
 
 extension StoreScopedInboxCommandCoordinator {
-    /// Without a destination the item becomes a task outside all categories.
+    /// Creates the destination and removes the inbox item in one save. Without
+    /// a destination the item becomes a task outside all categories.
     func route(
         baseline: InboxManualRouteBaseline,
         destination: InboxManualRouteDestination?
@@ -39,63 +40,49 @@ extension StoreScopedInboxCommandCoordinator {
                   item.suggestionRevisionID == baseline.revisionID,
                   item.isCompleted == false
             else { throw StoreScopedInboxMutationError.inboxChanged }
-            return try move(item, to: destination, suggestion: nil, context: context)
-        }
-    }
 
-    /// Creates the destination and removes the inbox item in one save.
-    func move(
-        _ item: InboxItem,
-        to destination: InboxManualRouteDestination?,
-        suggestion: InboxSuggestion?,
-        context: ModelContext
-    ) throws -> InboxManualRouteOutcome {
-        let now = Date()
-        let repository = SwiftDataTaskRepository(context: context)
-        func createTask(parentID: UUID? = nil, categoryID: UUID? = nil) throws -> InboxManualRouteOutcome {
-            let task = try repository.createTask(
-                title: item.title,
-                parentID: parentID,
-                categoryID: categoryID,
-                colorHex: suggestion?.colorHex,
-                iconName: suggestion?.iconName ?? TaskVisualPresentation.newTaskSymbolName,
-                notes: item.notes
-            )
-            return InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
-        }
-        let outcome: InboxManualRouteOutcome
-        switch destination {
-        case let .childTask(parentTaskID):
-            try requireTrackableTask(parentTaskID, context: context)
-            outcome = try createTask(parentID: parentTaskID)
-
-        case let .category(categoryID):
-            guard try repository.category(id: categoryID) != nil else {
-                throw StoreScopedInboxMutationError.categoryUnavailable
+            let now = Date()
+            let repository = SwiftDataTaskRepository(context: context)
+            func createTask(parentID: UUID? = nil, categoryID: UUID? = nil) throws -> InboxManualRouteOutcome {
+                let task = try repository.createTask(
+                    title: item.title,
+                    parentID: parentID,
+                    categoryID: categoryID,
+                    colorHex: nil,
+                    iconName: TaskVisualPresentation.newTaskSymbolName,
+                    notes: item.notes
+                )
+                return InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
             }
-            outcome = try createTask(categoryID: categoryID)
+            let outcome: InboxManualRouteOutcome
+            switch destination {
+            case let .childTask(parentTaskID):
+                try requireTrackableTask(parentTaskID, context: context)
+                outcome = try createTask(parentID: parentTaskID)
 
-        case nil:
-            outcome = try createTask()
+            case let .category(categoryID):
+                guard try repository.category(id: categoryID) != nil else {
+                    throw StoreScopedInboxMutationError.categoryUnavailable
+                }
+                outcome = try createTask(categoryID: categoryID)
 
-        case let .checklist(taskID):
-            try requireTrackableTask(taskID, context: context)
-            try insertChecklistItem(from: item, taskID: taskID, suggestion: suggestion, now: now, context: context)
-            outcome = InboxManualRouteOutcome(taskID: taskID, isNewTask: false)
+            case nil:
+                outcome = try createTask()
+
+            case let .checklist(taskID):
+                try requireTrackableTask(taskID, context: context)
+                try insertChecklistItem(from: item, taskID: taskID, context: context)
+                outcome = InboxManualRouteOutcome(taskID: taskID, isNewTask: false)
+            }
+
+            item.markDeleted(at: now, deviceID: DeviceIdentity.current)
+            return outcome
         }
-
-        try tombstoneSuggestions(for: item, context: context, now: now)
-        item.markDeleted(at: now, deviceID: DeviceIdentity.current)
-        return outcome
-    }
-
-    func trackableTaskIDs(context: ModelContext) throws -> Set<UUID> {
-        let tasks = try SwiftDataTaskRepository(context: context).allNodes()
-        return TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
     }
 
     private func requireTrackableTask(_ taskID: UUID, context: ModelContext) throws {
-        guard try trackableTaskIDs(context: context).contains(taskID) else {
+        let tasks = try SwiftDataTaskRepository(context: context).allNodes()
+        guard TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks).contains(taskID) else {
             throw StoreScopedInboxMutationError.taskUnavailable
         }
     }
@@ -103,8 +90,6 @@ extension StoreScopedInboxCommandCoordinator {
     private func insertChecklistItem(
         from item: InboxItem,
         taskID: UUID,
-        suggestion: InboxSuggestion?,
-        now: Date,
         context: ModelContext
     ) throws {
         let existingItems = try context.fetch(
@@ -120,11 +105,8 @@ extension StoreScopedInboxCommandCoordinator {
         context.insert(checklistItem)
         context.insert(ChecklistItemVisual(
             checklistItemID: checklistItem.id,
-            iconName: ChecklistVisualSanitizer.sanitizedIcon(suggestion?.iconName),
-            colorHex: ChecklistVisualSanitizer.sanitizedColor(suggestion?.colorHex),
-            suggestionTitleSnapshot: suggestion.map { _ in item.title },
-            suggestionModelID: suggestion?.modelID,
-            suggestionGeneratedAt: suggestion.map { _ in now },
+            iconName: ChecklistVisualSanitizer.defaultIcon,
+            colorHex: ChecklistVisualSanitizer.defaultColor,
             deviceID: DeviceIdentity.current
         ))
     }

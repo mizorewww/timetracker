@@ -31,8 +31,7 @@ extension TimeTrackerStore {
     }
 
     /// A system action has already committed. Refresh only the read models:
-    /// catching up must not record the mutation again or start automatic
-    /// suggestion requests as a side effect.
+    /// catching up must not record the mutation again.
     func refreshExternalStoreMutationReadModels(events: Set<StoreDomainEvent>) {
         guard events.isEmpty == false else { return }
 

@@ -169,6 +169,8 @@ final class PageLineView: UIView {
         [prominentTimerButton, swapButton].forEach(nextActionsRow.addArrangedSubview)
         nextActionsContainer.axis = .vertical; nextActionsContainer.alignment = .leading
         nextActionsContainer.addArrangedSubview(nextActionsRow)
+        nextActionsContainer.isLayoutMarginsRelativeArrangement = true; nextActionsContainer.insetsLayoutMarginsFromSafeArea = false
+        nextActionsContainer.directionalLayoutMargins = .init(top: 8, leading: 0, bottom: 0, trailing: 0)
 
         trailingTimerStack.spacing = 6; trailingTimerStack.alignment = .center
         trailingTimerStack.setContentHuggingPriority(.required, for: .horizontal)
@@ -178,7 +180,6 @@ final class PageLineView: UIView {
         textColumn.axis = .vertical; textColumn.spacing = 4
         textColumn.isLayoutMarginsRelativeArrangement = true; textColumn.insetsLayoutMarginsFromSafeArea = false
         [textView, detailsLabel, reasonLabel, nextActionsContainer].forEach(textColumn.addArrangedSubview)
-        textColumn.setCustomSpacing(10, after: detailsLabel); textColumn.setCustomSpacing(10, after: reasonLabel)
 
         mainRow.alignment = .top; mainRow.spacing = 4
         [completionSlot, textColumn, trailingTimerStack].forEach(mainRow.addArrangedSubview)

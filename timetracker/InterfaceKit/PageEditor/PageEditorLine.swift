@@ -110,9 +110,12 @@ extension [PageEditorLine] {
         return next
     }
 
-    func moving(lineID: UUID, toIndex destination: Int) -> [PageEditorLine] {
-        guard let source = firstIndex(where: { $0.id == lineID }), !isEmpty else { return self }
-        return relocated(from: source, to: Swift.min(Swift.max(0, destination), count - 1))
+    /// One line moved; the others keep their `sortOrder`.
+    func reordered(_ ids: [UUID]) -> [PageEditorLine] {
+        guard case let .insert(destination, id, _)? = ids.difference(from: map(\.id)).insertions.first,
+              let source = firstIndex(where: { $0.id == id }), indices.contains(destination)
+        else { return self }
+        return relocated(from: source, to: destination)
     }
 
     func moving(lineID: UUID, before targetID: UUID) -> [PageEditorLine] {

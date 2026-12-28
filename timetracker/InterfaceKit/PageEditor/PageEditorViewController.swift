@@ -2,7 +2,7 @@ import UIKit
 
 /// Inline document editor built on `ListViewController`.
 /// Holds one `lines` array in memory and routes every edit through `settle()`, `adopt()`, and `edit(_:focus:)`.
-class PageEditorViewController: ListViewController, UICollectionViewDragDelegate, UICollectionViewDropDelegate {
+class PageEditorViewController: ListViewController {
     private static let documentSectionID = "page.document"
     private nonisolated static let rowPrefix = "page.line."
 
@@ -48,7 +48,9 @@ class PageEditorViewController: ListViewController, UICollectionViewDragDelegate
         insertTask.accessibilityIdentifier = "page.toolbar.existingTask"
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
-        bar.items = [UIBarButtonItem(customView: kindControl), insertTask, .flexibleSpace(), dismiss]
+        let kind = UIBarButtonItem(customView: kindControl)
+        kind.hidesSharedBackground = true
+        bar.items = [kind, insertTask, .flexibleSpace(), dismiss]
         bar.sizeToFit()
         return bar
     }()
@@ -60,15 +62,15 @@ class PageEditorViewController: ListViewController, UICollectionViewDragDelegate
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.selfSizingInvalidation = .enabledIncludingConstraints
-        collectionView.dragInteractionEnabled = true
-        collectionView.dragDelegate = self
-        collectionView.dropDelegate = self
+        liftsRows = true
         let blankView = UIView()
         blankView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapOnBlank)))
         collectionView.backgroundView = blankView
         NotificationCenter.default.addObserver(self, selector: #selector(handleWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
     }
 
+    /// The app may have been stopped with the caret still in a new task.
+    override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); settle() }
     override func viewWillDisappear(_ animated: Bool) { super.viewWillDisappear(animated); settle() }
     @objc private func handleWillResignActive() { settle() }
 
@@ -116,7 +118,9 @@ class PageEditorViewController: ListViewController, UICollectionViewDragDelegate
             row.trailingSwipe = isBlank ? [] : trailingSwipeActions(for: line)
             return row
         }
-        return ListSection(id: Self.documentSectionID, rows: rows, appearance: .plain)
+        return ListSection(id: Self.documentSectionID, rows: rows, appearance: .plain, onReorder: isBlank ? nil : { [weak self] rowIDs in
+            self?.commit { $0.reordered(rowIDs.compactMap(Self.lineID(from:))) }
+        })
     }
 
     // MARK: - Three Core Functions & Undo
@@ -174,7 +178,17 @@ class PageEditorViewController: ListViewController, UICollectionViewDragDelegate
         updateToolbarKind()
     }
 
-    func commit(_ transform: ([PageEditorLine]) -> [PageEditorLine]) { edit(transform(lines), focus: nil) }
+    /// Another line than the one with the caret may change, so the caret stays.
+    func commit(_ transform: ([PageEditorLine]) -> [PageEditorLine]) {
+        let next = transform(lines)
+        if next != lines { edit(next, focus: caret(in: next)) }
+    }
+
+    private func caret(in target: [PageEditorLine]) -> (id: UUID, offset: Int)? {
+        guard let id = editingLine, let line = target.first(where: { $0.id == id }) else { return nil }
+        let end = (line.text as NSString).length
+        return (id, min(textView(for: id)?.selectedRange.location ?? end, end))
+    }
 
     func recordUndo(_ action: @escaping (PageEditorViewController) -> Void) {
         pageUndoManager.enableUndoRegistration()
@@ -203,12 +217,7 @@ class PageEditorViewController: ListViewController, UICollectionViewDragDelegate
         }
         let kept = Set(target.compactMap(\.taskID))
         let discarding = Set(lines.compactMap(\.taskID)).intersection(createdTaskIDs).subtracting(kept)
-        let focus: (id: UUID, offset: Int)? = editingLine.flatMap { id in
-            guard let line = target.first(where: { $0.id == id }) else { return nil }
-            let offset = textView(for: id)?.selectedRange.location ?? (line.text as NSString).length
-            return (id, min(offset, (line.text as NSString).length))
-        }
-        edit(target, focus: focus, discarding: discarding)
+        edit(target, focus: caret(in: target), discarding: discarding)
     }
 
     // MARK: - Text, Toolbar & Drag Callbacks
@@ -270,37 +279,13 @@ class PageEditorViewController: ListViewController, UICollectionViewDragDelegate
         }
     }
 
-    func collectionView(_: UICollectionView, itemsForBeginning _: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
-        guard !isBlankPlaceholder, sectionIdentifier(for: indexPath.section) == Self.documentSectionID,
-              let id = itemIdentifier(at: indexPath).flatMap(Self.lineID(from:)), editingLine != id
-        else { return [] }
-        settle()
-        let item = UIDragItem(itemProvider: NSItemProvider(object: id.uuidString as NSString))
-        item.localObject = id
-        return [item]
-    }
-
-    func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool { session.localDragSession != nil }
-
-    func collectionView(_: UICollectionView, dropSessionDidUpdate session: any UIDropSession, withDestinationIndexPath dest: IndexPath?) -> UICollectionViewDropProposal {
-        guard session.localDragSession != nil, let dest, sectionIdentifier(for: dest.section) == Self.documentSectionID
-        else { return .init(operation: .forbidden) }
-        return .init(operation: .move, intent: .insertAtDestinationIndexPath)
-    }
-
-    func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
-        guard let draggedID = coordinator.items.first?.dragItem.localObject as? UUID,
-              let dest = coordinator.destinationIndexPath, sectionIdentifier(for: dest.section) == Self.documentSectionID
-        else { return }
-        commit { $0.moving(lineID: draggedID, toIndex: dest.item) }
-    }
-
     private func focusLine(_ id: UUID, offset: Int) {
         let rowID = Self.rowPrefix + id.uuidString
         if cell(forRow: rowID) == nil { scrollToRow(rowID, at: .bottom, animated: false); collectionView.layoutIfNeeded() }
         guard let view = textView(for: id) else { return }
         if !view.isFirstResponder { view.becomeFirstResponder() }
         view.setCaret(utf16Offset: offset)
+        view.revealCaret()
     }
 
     private func textView(for id: UUID) -> PageTextView? {

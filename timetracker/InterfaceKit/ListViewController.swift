@@ -4,7 +4,9 @@ import UIKit
 /// A page or form drawn as a list. Subclasses describe the list in
 /// `makeSections()`; reading an `@Observable` value there refreshes the list
 /// when it changes. Call `reload()` after changing local state.
-class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureRecognizerDelegate {
+class ListViewController: UIViewController, UICollectionViewDelegate, UICollectionViewDragDelegate,
+    UICollectionViewDropDelegate, UIGestureRecognizerDelegate
+{
     private typealias DataSource = UICollectionViewDiffableDataSource<String, String>
     private typealias Snapshot = NSDiffableDataSourceSnapshot<String, String>
 
@@ -65,6 +67,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     func scrollViewWillBeginDragging(_: UIScrollView) {
         isScrollingToTop = false
+    }
+
+    /// For rows with both an order and a menu: a finger held still opens the
+    /// menu, one that moves drags the row.
+    var liftsRows = false {
+        didSet {
+            collectionView.dragInteractionEnabled = liftsRows
+            collectionView.dragDelegate = liftsRows ? self : nil
+            collectionView.dropDelegate = liftsRows ? self : nil
+        }
     }
 
     /// Drags a row by touch.
@@ -147,14 +159,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     func cell(forRow id: String) -> UICollectionViewCell? {
         dataSource.indexPath(for: id).flatMap(collectionView.cellForItem)
-    }
-
-    func itemIdentifier(at indexPath: IndexPath) -> String? {
-        dataSource.itemIdentifier(for: indexPath)
-    }
-
-    func sectionIdentifier(for sectionIndex: Int) -> String? {
-        dataSource.sectionIdentifier(for: sectionIndex)
     }
 
     // MARK: - Updates
@@ -434,11 +438,52 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     /// A long press drags a row, like the reorder control some rows show.
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        guard let indexPath = collectionView.indexPathForItem(at: gesture.location(in: collectionView)),
-              let id = dataSource.itemIdentifier(for: indexPath) else { return false }
-        // In a row that is being edited, dragging selects text.
-        return canReorder(id) && collectionView.cellForItem(at: indexPath)?.containsFirstResponder == false
+        guard liftsRows == false,
+              let indexPath = collectionView.indexPathForItem(at: gesture.location(in: collectionView))
+        else { return false }
+        return canDrag(at: indexPath)
     }
+
+    /// In a row that is being edited, dragging selects text.
+    private func canDrag(at indexPath: IndexPath) -> Bool {
+        dataSource.itemIdentifier(for: indexPath).map(canReorder) == true
+            && collectionView.cellForItem(at: indexPath)?.containsFirstResponder == false
+    }
+
+    func collectionView(
+        _: UICollectionView, itemsForBeginning _: any UIDragSession, at indexPath: IndexPath
+    ) -> [UIDragItem] {
+        guard canDrag(at: indexPath) else { return [] }
+        let item = UIDragItem(itemProvider: NSItemProvider())
+        item.localObject = dataSource.sectionIdentifier(for: indexPath.section)
+        return [item]
+    }
+
+    func collectionView(_: UICollectionView, dragSessionIsRestrictedToDraggingApplication _: any UIDragSession) -> Bool {
+        true
+    }
+
+    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
+        isHoldingUpdates = true
+    }
+
+    func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) {
+        isHoldingUpdates = false
+        reload()
+    }
+
+    func collectionView(
+        _: UICollectionView, dropSessionDidUpdate session: any UIDropSession,
+        withDestinationIndexPath destination: IndexPath?
+    ) -> UICollectionViewDropProposal {
+        guard let source = session.localDragSession?.items.first?.localObject as? String, let destination,
+              dataSource.sectionIdentifier(for: destination.section) == source
+        else { return UICollectionViewDropProposal(operation: .cancel) }
+        return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
+    }
+
+    /// The data source moves the row and reports it as `didReorder`.
+    func collectionView(_: UICollectionView, performDropWith _: any UICollectionViewDropCoordinator) {}
 
     @objc private func dragRow(_ gesture: UIGestureRecognizer) {
         let location = gesture.location(in: collectionView)
@@ -543,7 +588,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
               let id = dataSource.itemIdentifier(for: indexPath),
               rows[id]?.contextMenu.isEmpty == false,
               // A finger held on such a row drags it.
-              canReorder(id) == false || press.numberOfTouches == 0
+              liftsRows || canReorder(id) == false || press.numberOfTouches == 0
         else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
             self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }

@@ -8,6 +8,7 @@ nonisolated struct WatchStateProjectionService {
         widgetSnapshot: WidgetSnapshot,
         rankedTasks: [TaskNode],
         quickStartTasks: [TaskNode],
+        suggestions: [SystemSurfaceSuggestionSlot] = [],
         taskParentPathByID: [UUID: String]
     ) -> WatchStateSnapshot {
         let activeTimers = widgetSnapshot.activeTimers
@@ -45,7 +46,8 @@ nonisolated struct WatchStateProjectionService {
             recentTasks: selected.values.sorted {
                 (usageRankByTaskID[$0.taskID] ?? .max) <
                     (usageRankByTaskID[$1.taskID] ?? .max)
-            }
+            },
+            suggestions: suggestions
         )
     }
 }

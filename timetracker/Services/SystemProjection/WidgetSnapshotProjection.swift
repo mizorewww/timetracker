@@ -9,6 +9,8 @@ nonisolated enum WidgetSnapshotProjection {
         taskParentPathByID: [UUID: String],
         titleSnapshotBySessionID: [UUID: String] = [:],
         recentTasks: [TaskNode] = [],
+        suggestions: [SystemSurfaceSuggestionSlot] = [],
+        previousTimer: WidgetRecentTaskSnapshot? = nil,
         generatedAt: Date
     ) -> WidgetSnapshot {
         WidgetSnapshot(
@@ -31,9 +33,11 @@ nonisolated enum WidgetSnapshotProjection {
                     iconName: display.iconName
                 )
             },
-            recentTasks: recentTasks.prefix(SystemSurfaceLimits.maximumWidgetRecentTasks).map {
+            recentTasks: recentTasks.prefix(SystemSurfaceLimits.maximumWidgetSuggestionTasks).map {
                 WidgetRecentTaskSnapshot(task: $0, parentPath: taskParentPathByID[$0.id])
-            }
+            },
+            suggestions: suggestions,
+            previousTimer: previousTimer
         )
     }
 }

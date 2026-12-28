@@ -1,10 +1,5 @@
 import Foundation
 
-nonisolated struct TaskLedgerActivitySummary: Equatable, Sendable {
-    let segmentCount: Int
-    let lastStartedAt: Date
-}
-
 extension TimeTrackerStore {
     func isTaskAvailableForTracking(_ task: TaskNode) -> Bool {
         trackableTaskIDs.contains(task.id)
@@ -35,20 +30,6 @@ extension TimeTrackerStore {
             activePomodoroRun(for: taskID) != nil
     }
 
-    func taskUsageActivityByTaskID(
-        for availableTasks: [TaskNode]
-    ) -> [UUID: TaskLedgerActivitySummary] {
-        availableTasks.reduce(into: [:]) { activityByTaskID, task in
-            let snapshots = ledgerDomainStore.readableSnapshots(forTaskID: task.id)
-            if let lastStartedAt = snapshots.lazy.map(\.startedAt).max() {
-                activityByTaskID[task.id] = TaskLedgerActivitySummary(
-                    segmentCount: snapshots.count,
-                    lastStartedAt: lastStartedAt
-                )
-            }
-        }
-    }
-
     /// Tasks that can be timed, in the order of the tree.
     var trackableTasks: [TaskNode] {
         // Read the tree first: only that is observed.
@@ -76,21 +57,56 @@ extension TimeTrackerStore {
         AppPreferenceValueSanitizer.quickStartTaskIDs(preferences.quickStartTaskIDs.map(latestTaskID))
     }
 
-    func frequentRecentTasks(excluding excludedIDs: Set<UUID> = [], limit: Int = 3) -> [TaskNode] {
-        let availableTasks = suggestedTasks
-        let activityByTaskID = taskUsageActivityByTaskID(
-            for: availableTasks
-        )
-        return TaskUsageRankingService.frequentRecentTasks(
-            availableTasks: availableTasks,
-            rankedTasks: TaskUsageRankingService.rankedTasks(
-                availableTasks: availableTasks,
-                activityByTaskID: activityByTaskID
-            ),
-            activityByTaskID: activityByTaskID,
+    func rankedSuggestedTasks(
+        excluding excludedIDs: Set<UUID> = [],
+        pinnedTaskIDs: [UUID] = [],
+        at now: Date = Date(),
+        calendar: Calendar = .current,
+        limit: Int
+    ) -> [TaskNode] {
+        _ = analyticsRevision
+        _ = taskReadModelRevision
+        _ = pageLinesRevision
+        let candidates = suggestedTasks.map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
+        let windowStart = now.addingTimeInterval(-TaskUsageRankingService.historyWindowDays * 86400)
+        let starts: [RankingStartEvent] = ledgerDomainStore.segmentSnapshotByID.values.compactMap { snapshot in
+            guard snapshot.startedAt <= now,
+                  snapshot.startedAt >= windowStart,
+                  ledgerDomainStore.isReadable(snapshot)
+            else {
+                return nil
+            }
+            return RankingStartEvent(
+                taskID: latestTaskID(for: snapshot.taskID),
+                startedAt: snapshot.startedAt
+            )
+        }
+        let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
+        let planned: [RankingPlannedTask] = visiblePageLines(forDayKey: todayKey).compactMap { line in
+            guard line.kind == .task,
+                  let taskID = line.taskID,
+                  isPageLineCompleted(line) == false
+            else {
+                return nil
+            }
+            return RankingPlannedTask(
+                taskID: latestTaskID(for: taskID),
+                dayKey: line.dayKey,
+                startsAt: line.startsAt,
+                minutes: line.minutes
+            )
+        }
+        let ids = TaskUsageRankingService.rank(
+            candidates: candidates,
+            starts: starts,
+            planned: planned,
+            pinnedTaskIDs: pinnedTaskIDs,
             excluding: excludedIDs,
+            now: now,
+            calendar: calendar,
             limit: limit
         )
+        return ids.compactMap { taskByID[$0] }
     }
 
     var archivedTasks: [TaskNode] {

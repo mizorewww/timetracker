@@ -66,4 +66,15 @@ nonisolated extension PageLine {
     var hasCustomStep: Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
+
+    func isCompleted(taskByID: [UUID: TaskNode]) -> Bool {
+        guard kind == .task else { return false }
+        if hasCustomStep {
+            return completedAt != nil
+        }
+        if let taskID, let task = taskByID[taskID] {
+            return task.isCompleted
+        }
+        return completedAt != nil
+    }
 }

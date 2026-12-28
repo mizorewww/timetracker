@@ -81,7 +81,7 @@ struct EarlierDailyTaskTests {
         let store = fixture.store
 
         #expect(store.trackableTaskIDs == [fixture.yesterday, fixture.today])
-        #expect(store.frequentRecentTasks(limit: 4).map(\.id) == [fixture.today])
+        #expect(store.rankedSuggestedTasks(limit: 4).map(\.id) == [fixture.today])
         #expect(store.suggestedTasks.map(\.id) == [fixture.today])
         #expect(store.forecastDisplayItems().map(\.taskID) == [fixture.today])
     }

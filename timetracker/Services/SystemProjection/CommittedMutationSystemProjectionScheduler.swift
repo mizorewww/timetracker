@@ -22,12 +22,11 @@ nonisolated enum CommittedMutationSystemProjectionSink:
                  .pomodoroChanged,
                  .fullSync:
                 return Set(allCases)
-            case .preferenceChanged:
+            case .preferenceChanged, .pageLinesChanged:
                 sinks.formUnion([.widget, .watch])
             case .checklistChanged,
                  .countdownChanged,
-                 .inboxChanged,
-                 .pageLinesChanged:
+                 .inboxChanged:
                 break
             }
         }

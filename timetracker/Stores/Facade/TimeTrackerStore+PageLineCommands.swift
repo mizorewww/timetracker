@@ -28,14 +28,7 @@ extension TimeTrackerStore {
     func isPageLineCompleted(_ line: PageLine) -> Bool {
         _ = pageLinesRevision
         _ = taskReadModelRevision
-        guard line.kind == .task else { return false }
-        if line.hasCustomStep {
-            return line.completedAt != nil
-        }
-        if let taskID = line.taskID, let task = taskByID[taskID] {
-            return task.isCompleted
-        }
-        return line.completedAt != nil
+        return line.isCompleted(taskByID: taskByID)
     }
 
     func savePageTextLine(

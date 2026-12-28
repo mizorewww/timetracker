@@ -15,16 +15,7 @@ struct TodaySnapshot {
 extension TimeTrackerStore {
     /// Every pinned task, filled up to `limit` with suggestions.
     func quickStartTasks(limit: Int) -> [TaskNode] {
-        // Changes of the ledger and of a task in place publish only these.
-        _ = analyticsRevision
-        _ = taskReadModelRevision
-        let pinned = quickStartTaskIDs
-            .compactMap { task(for: $0) }
-            .filter(isTaskAvailableForTracking)
-            .deduplicatedByID()
-        return pinned + frequentRecentTasks(
-            excluding: Set(pinned.map(\.id)), limit: max(0, limit - pinned.count)
-        )
+        rankedSuggestedTasks(pinnedTaskIDs: quickStartTaskIDs, limit: limit)
     }
 
     func todaySnapshot(now: Date, calendar: Calendar = .current) -> TodaySnapshot {

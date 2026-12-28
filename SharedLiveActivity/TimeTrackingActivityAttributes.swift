@@ -11,6 +11,10 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     var startedAt: Date
     /// When a focus ends. The app may not run then to stop the timer.
     var endsAt: Date?
+    /// Previous eligible task title for the Go Back button (nil if none).
+    var previousTaskTitle: String? = nil
+    /// Start time of the newest running timer, for the 60s undo check.
+    var latestActiveStartedAt: Date? = nil
 }
 
 #if !targetEnvironment(macCatalyst)

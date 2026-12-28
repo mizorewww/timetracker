@@ -5,7 +5,7 @@ import Foundation
 nonisolated enum SystemSurfaceLimits {
     static let maximumFutureClockSkew: TimeInterval = 5 * 60
     static let maximumActiveTimers = 64
-    static let maximumWidgetRecentTasks = 3
+    static let maximumWidgetSuggestionTasks = 24
     static let maximumWatchTasks = 256
     static let maximumQuickStartTasks = 24
 
@@ -44,4 +44,9 @@ nonisolated struct SystemSurfaceRecentTaskSnapshot: Codable, Equatable, Identifi
     nonisolated var id: UUID {
         taskID
     }
+}
+
+nonisolated struct SystemSurfaceSuggestionSlot: Codable, Equatable, Sendable {
+    var from: Date
+    var taskIDs: [UUID]
 }

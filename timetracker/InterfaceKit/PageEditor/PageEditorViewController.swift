@@ -91,7 +91,7 @@ class PageEditorViewController: ListViewController {
         let isBlank = isBlankPlaceholder
         let rows = lines.map { line -> ListRow in
             let menu = isBlank ? [] : actions(for: line)
-            let swaps = line.task?.isNext == true ? swapOptions(excluding: line.id) : []
+            let swaps = line.task?.isNext == true && line.task?.runningSince == nil ? swapOptions(excluding: line.id) : []
             var row = ListRow(
                 id: Self.rowPrefix + line.id.uuidString,
                 content: RowContent(line: line, showPlaceholder: isBlank, menuTitles: menu.map(\.title), swapTitles: swaps.map(\.title)),
@@ -204,6 +204,8 @@ class PageEditorViewController: ListViewController {
         pendingSave?.cancel(); pendingSave = nil
         lines = []; saved = []; isDirty = false; createdTaskIDs = []
         pageUndoManager.removeAllActions()
+        // Removing all actions turned registration on again.
+        pageUndoManager.disableUndoRegistration()
     }
 
     private func restore(_ rawTarget: [PageEditorLine]) {

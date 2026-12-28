@@ -47,6 +47,104 @@ enum TimeTrackerSchemaV1: VersionedSchema {
         }
     }
 
+    @Model
+    final class InboxItem {
+        var id: UUID = UUID()
+        var suggestionRevisionID: UUID = UUID()
+        var dismissedSuggestionRevisionID: UUID?
+        var title: String = ""
+        var notes: String?
+        var isCompleted: Bool = false
+        var sortOrder: Double = 0
+        var completedAt: Date?
+        var createdAt: Date = Date()
+        var updatedAt: Date = Date()
+        var deletedAt: Date?
+        var deviceID: String = ""
+        var clientMutationID: UUID = UUID()
+
+        init(title: String, sortOrder: Double = 0, deviceID: String) {
+            id = UUID()
+            suggestionRevisionID = UUID()
+            self.title = title
+            self.sortOrder = sortOrder
+            createdAt = Date()
+            updatedAt = Date()
+            self.deviceID = deviceID
+            clientMutationID = UUID()
+        }
+    }
+
+    @Model
+    final class TaskRecurrenceRule {
+        var id: UUID = UUID()
+        var templateTaskID: UUID = UUID()
+        var cadenceRaw: String = TaskRecurrenceCadence.daily.rawValue
+        var startDayKey: String = ""
+        var timeZoneIdentifier: String = "UTC"
+        var isEnabled: Bool = false
+        var createdAt: Date = Date()
+        var updatedAt: Date = Date()
+        var deletedAt: Date?
+        var deviceID: String = ""
+        var clientMutationID: UUID = UUID()
+
+        init(
+            templateTaskID: UUID,
+            startDayKey: String,
+            timeZoneIdentifier: String,
+            cadence: TaskRecurrenceCadence = .daily,
+            deviceID: String
+        ) {
+            id = TaskProgressIdentity.recurrenceRuleID(
+                templateTaskID: templateTaskID
+            )
+            self.templateTaskID = templateTaskID
+            cadenceRaw = cadence.rawValue
+            self.startDayKey = startDayKey
+            self.timeZoneIdentifier = timeZoneIdentifier
+            isEnabled = true
+            self.deviceID = deviceID
+        }
+    }
+
+    @Model
+    final class TaskRecurrenceOccurrence {
+        var id: UUID = UUID()
+        var ruleID: UUID = UUID()
+        var templateTaskID: UUID = UUID()
+        var occurrenceDayKey: String = ""
+        var timeZoneIdentifier: String = "UTC"
+        var generatedTaskID: UUID = UUID()
+        var createdAt: Date = Date()
+        var updatedAt: Date = Date()
+        var deletedAt: Date?
+        var deviceID: String = ""
+        var clientMutationID: UUID = UUID()
+
+        init(
+            ruleID: UUID,
+            templateTaskID: UUID,
+            occurrenceDayKey: String,
+            timeZoneIdentifier: String,
+            deviceID: String
+        ) {
+            id = TaskProgressIdentity.recurrenceOccurrenceID(
+                ruleID: ruleID,
+                dayKey: occurrenceDayKey
+            )
+            self.ruleID = ruleID
+            self.templateTaskID = templateTaskID
+            self.occurrenceDayKey = occurrenceDayKey
+            self.timeZoneIdentifier = timeZoneIdentifier
+            generatedTaskID = TaskProgressIdentity.generatedTaskID(
+                ruleID: ruleID,
+                dayKey: occurrenceDayKey
+            )
+            self.deviceID = deviceID
+        }
+    }
+
     static var models: [any PersistentModel.Type] {
         [
             TaskNode.self,
@@ -69,7 +167,8 @@ enum TimeTrackerSchemaV1: VersionedSchema {
     }
 }
 
-/// Unreleased V2 schema adding `PageLine` and `TaskNode.completedAt`.
+/// Not released yet, so it still grows: pages of lines, completion apart from
+/// archiving, start days and reminders, and more repeat rules.
 enum TimeTrackerSchemaV2: VersionedSchema {
     static let versionIdentifier = Schema.Version(2, 0, 0)
 

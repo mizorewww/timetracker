@@ -9,6 +9,8 @@ final class InboxItem {
     /// Unused.
     var dismissedSuggestionRevisionID: UUID?
     var title: String = ""
+    /// The task being tracked when it was captured.
+    var trackedTaskID: UUID?
     var notes: String?
     var isCompleted: Bool = false
     var sortOrder: Double = 0

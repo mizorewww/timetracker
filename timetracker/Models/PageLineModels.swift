@@ -7,13 +7,18 @@ nonisolated enum PageLineKind: String, CaseIterable, Codable, Sendable {
     case task
 }
 
+/// One line of a page: of a day, or, with `projectID`, of a project. The tasks
+/// of a project are its subtasks, which share its order with these lines.
 @Model
 final class PageLine {
     var id: UUID = UUID()
     var dayKey: String = ""
+    var projectID: UUID?
     var kindRaw: String = PageLineKind.text.rawValue
     var text: String = ""
     var taskID: UUID?
+    /// Places the line on the timeline of its day, for `minutes`.
+    var startsAt: Date?
     var minutes: Int?
     var reason: String?
     var completedAt: Date?

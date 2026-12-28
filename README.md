@@ -81,22 +81,24 @@ Shortcuts offers these actions: Start Timer, Stop Timer, Stop All Timers, Get Ru
 
 ### Command line
 
-On the Mac, the `tt` command works with your tasks and timers. Turn on **Settings → Advanced → Command Line Access** (off by default) and run the install command shown there.
+On the Mac, the `tt` command reads and edits the whole Time Tracker database. Turn on **Settings → Advanced → Command Line Access** (off by default) and run the install command shown there.
 
 ```sh
 tt list
 tt add Abstract --parent "Work / Paper" --estimate 90m --due 2026-12-31
 tt start Abstract
+tt history --from 2026-12-28 --to 2026-12-29
+tt undo
 tt help                    # every command
 ```
 
-AI agents are better off writing JavaScript. Tasks are plain objects, and what a script changes is saved together or, if anything fails, not at all. `tt skill` prints the instructions for them; to install it as a skill:
+AI agents are better off writing JavaScript with `tt js`. Every business table is exposed as plain arrays in `db` (with deleted rows in `trash`), alongside views like `tasks`, `history()`, and `quickStart`. Everything a script changes—including stopping and starting timers—is saved in a single transaction, or not at all. `tt skill` prints the instructions for agents; to install it as a skill:
 
 ```sh
 mkdir -p ~/.claude/skills/tt && tt skill > ~/.claude/skills/tt/SKILL.md
 ```
 
-`--dry-run` only shows what would change. The app does the work, and opens in the background if it is not running. The command cannot delete tasks or change past records.
+`--dry-run` checks everything and shows what would change without writing, `--read-only` refuses any modification, and `tt undo` reverts the last write made by `tt`. The app does the work, and opens in the background if it is not running.
 
 iCloud sync is on by default. You can turn it off in **Settings → Data & Sync**; the change takes effect at the next launch.
 

@@ -277,52 +277,6 @@
         }
       }
     },
-    "taskWorkspace.error.activeWork": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop the active timer or focus before archiving the affected task."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "归档受影响的任务前，请先停止正在运行的计时或专注。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "封存受影響的任務前，請先停止正在執行的計時或專注。"
-          }
-        }
-      }
-    },
-    "taskWorkspace.error.workspaceChanged": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The task workspace changed before these changes could be applied. Nothing was saved."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任务工作区已发生变化。未保存任何更改。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "任務工作區已發生變化。未儲存任何變更。"
-          }
-        }
-      }
-    },
     "Timer": {
       "extractionState": "manual",
       "localizations": {
@@ -12036,19 +11990,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lets the tt command, and agents that use it, read tasks and timers, change and archive tasks, and start and stop timers on this Mac. It cannot delete tasks or change past records."
+            "value": "Lets the tt command, and agents that use it, read and edit your tasks, timers, time history, Inbox and preferences on this Mac."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许这台 Mac 上的 tt 命令以及使用它的 AI 代理查看任务和计时、修改和归档任务、开始和停止计时。它不能删除任务，也不能修改过去的记录。"
+            "value": "允许这台 Mac 上的 tt 命令以及使用它的 AI 代理读写你的任务、计时、历史记录、收件箱与偏好设置。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許這部 Mac 上的 tt 命令以及使用它的 AI 代理檢視任務和計時、修改和封存任務、開始和停止計時。它不能刪除任務，也不能修改過去的紀錄。"
+            "value": "允許這部 Mac 上的 tt 命令以及使用它的 AI 代理讀寫你的任務、計時、歷史紀錄、收件匣與偏好設定。"
           }
         }
       }

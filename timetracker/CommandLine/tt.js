@@ -1,297 +1,488 @@
-// What `tt` runs scripts and commands in. The app sends its tasks as JSON, this
-// file turns them into objects a script changes, and `finish()` compares them
-// with what the app sent. Nothing is written before the app accepts the result.
-(function (json, uuid) {
+// What `tt` runs scripts and commands in. The app sends a projection of every
+// business table (`db` + `trash`), scripts mutate `db` directly or through
+// views, and `finish()` diffs initial vs final rows into `{table, id, before, after}`.
+(function (json, uuid, deterministicID) {
   "use strict"
 
   const state = JSON.parse(json)
-
-  const fail = message => { throw new Error(message) }
-  const copy = value => value === undefined ? null : JSON.parse(JSON.stringify(value))
+  const fail = msg => { throw new Error(msg) }
+  const copy = v => v === undefined ? null : JSON.parse(JSON.stringify(v))
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-  const readOnly = (object, name, get, enumerable = true) => Object.defineProperty(object, name, { get, enumerable })
+  const readOnly = (obj, name, get, enumerable = true) => Object.defineProperty(obj, name, { get, enumerable })
+  const rw = (obj, name, get, set) => Object.defineProperty(obj, name, { get, set, enumerable: true })
+  const text = (v, f) => typeof v === "string" ? v : fail(`${f}: expected text`)
+  const flag = (v, f) => typeof v === "boolean" ? v : fail(`${f}: expected true or false`)
+  const checkFields = (obj, allowed, what) => {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) fail(`${what}: expected an object`)
+    for (const k of Object.keys(obj)) if (!allowed.includes(k)) fail(`${what}: unknown field "${k}". Fields: ${allowed.join(", ")}`)
+  }
 
   // MARK: Dates
 
-  const pad = number => String(number).padStart(2, "0")
-
-  /** Local time with its offset, so a date reads as the user's own day. */
+  const pad = n => String(n).padStart(2, "0")
   function localISO(date) {
-    const offset = -date.getTimezoneOffset()
-    const local = new Date(date.getTime() + offset * 60000).toISOString().slice(0, 19)
-    const size = Math.abs(offset)
-    return `${local}${offset < 0 ? "-" : "+"}${pad(Math.floor(size / 60))}:${pad(size % 60)}`
+    const off = -date.getTimezoneOffset(), size = Math.abs(off)
+    const local = new Date(date.getTime() + off * 60000).toISOString().slice(0, 19)
+    return `${local}${off < 0 ? "-" : "+"}${pad(Math.floor(size / 60))}:${pad(size % 60)}`
   }
-
-  /** A day without a time is due when it ends. */
-  function dateValue(value) {
-    if (value === null || value === undefined) return null
-    const isDay = typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value)
-    const date = new Date(isDay ? `${value}T23:59:00` : value)
-    if (isNaN(date)) fail(`dueAt: not a date: ${value}`)
-    return localISO(date)
+  const todayDayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+  const parseDate = (v, f, daySuffix) => {
+    if (v == null) return null
+    const isDay = typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v)
+    const d = v instanceof Date ? v : new Date(isDay ? `${v}${daySuffix}` : v)
+    if (isNaN(d)) fail(`${f}: not a date: ${v}`)
+    return d
   }
+  const parseDueDate = v => parseDate(v, "dueAt", "T23:59:00")?.toISOString() ?? null
+  const parseTimestampISO = (v, f) => parseDate(v, f, "T00:00:00").toISOString()
 
-  // MARK: Tasks and categories
+  // MARK: Raw database tables (`db` and `trash`)
 
-  const defaults = {
-    title: "", parentID: null, categoryID: null, notes: "", estimatedMinutes: null,
-    dueAt: null, archived: false, goal: null, daily: false,
+  const schemaList = state?.schema ?? []
+  const originalDB = new Map(), originalTrash = new Map(), originalIDByObject = new WeakMap()
+  const db = {}, trash = {}
+
+  for (const s of schemaList) {
+    const active = state.db[s.name] ?? [], trashed = state.trash[s.name] ?? []
+    const oA = new Map(), oT = new Map()
+    for (const r of active) { oA.set(r.id, copy(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
+    for (const r of trashed) { oT.set(r.id, copy(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
+    originalDB.set(s.name, oA); originalTrash.set(s.name, oT)
+    db[s.name] = active; trash[s.name] = trashed
   }
-  const taskByID = new Map()
-  const categoryByID = new Map()
-  const originals = new Map()
-  let taskList, categoryList
+  Object.seal(db); Object.seal(trash)
 
-  function checkFields(values, allowed, what) {
-    if (values === null || typeof values !== "object") fail(`${what}: expected an object`)
-    for (const name of Object.keys(values)) {
-      if (!allowed.includes(name)) fail(`${what}: unknown field "${name}". Fields: ${allowed.join(", ")}`)
+  function assignID(table, row) {
+    if (table === "taskQuantityGoals" && typeof row.taskID === "string") return deterministicID(table, row.taskID, "")
+    if (table === "taskRecurrenceRules" && typeof row.templateTaskID === "string") return deterministicID(table, row.templateTaskID, "")
+    if (table === "taskRecurrenceOccurrences" && typeof row.ruleID === "string" && typeof row.occurrenceDayKey === "string") {
+      return deterministicID(table, row.ruleID, row.occurrenceDayKey)
     }
+    return uuid()
   }
 
-  const parentOf = task => task.parentID === null ? undefined : taskByID.get(task.parentID)
+  // MARK: Live views over `db`
 
-  /** The task and its ancestors, nearest first. Stops at a cycle, which the app refuses. */
-  function lineage(task) {
-    const line = []
-    for (let next = task; next && !line.includes(next); next = parentOf(next)) line.push(next)
+  const SORT_STEP = 10
+  const nextSortOrder = rows => rows.reduce((m, r) => (typeof r.sortOrder === "number" && r.sortOrder > m ? r.sortOrder : m), 0) + SORT_STEP
+  const taskRowByID = id => db.tasks?.find(r => r.id === id)
+  const categoryRowByID = id => db.taskCategories?.find(r => r.id === id)
+  const sessionRowByID = id => db.sessions?.find(r => r.id === id)
+
+  function lineageRows(row) {
+    const line = [], seen = new Set()
+    for (let cur = row; cur && !seen.has(cur.id); cur = cur.parentID ? taskRowByID(cur.parentID) : undefined) {
+      seen.add(cur.id); line.push(cur)
+    }
     return line
   }
+  const pathOfRow = row => lineageRows(row).map(r => r.title).reverse().join(" / ")
 
-  function makeTask(id, values, isDailyOccurrence) {
-    const task = {}
-    readOnly(task, "id", () => id)
-    readOnly(task, "path", () => lineage(task).map(each => each.title).reverse().join(" / "))
-    readOnly(task, "category", () => categoryByID.get(lineage(task).at(-1).categoryID)?.title ?? null)
-    readOnly(task, "isDailyOccurrence", () => isDailyOccurrence)
-    readOnly(task, "children", () => [...taskByID.values()].filter(each => each.parentID === id), false)
-    for (const name in defaults) task[name] = values[name] ?? defaults[name]
-    task.checklist = values.checklist ?? []
-    taskByID.set(id, Object.seal(task))
-    taskList = undefined
-    return task
-  }
-
-  function makeCategory(id, title) {
-    const category = {}
-    readOnly(category, "id", () => id)
-    category.title = title
-    categoryByID.set(id, Object.seal(category))
-    categoryList = undefined
-    return category
-  }
-
-  function makeChecklistItem({ id, title, done }) {
-    const item = {}
-    readOnly(item, "id", () => id)
-    return Object.seal(Object.assign(item, { title, done }))
-  }
-
-  function text(value, field) {
-    return typeof value === "string" ? value : fail(`${field}: expected text`)
-  }
-
-  function flag(value, field) {
-    return typeof value === "boolean" ? value : fail(`${field}: expected true or false`)
-  }
-
-  /** The values of a task as the app stores them. */
-  function taskValues(task) {
-    const minutes = task.estimatedMinutes ?? null
-    if (minutes !== null && !Number.isInteger(minutes)) fail("estimatedMinutes: expected whole minutes or null")
-    if (task.goal) {
-      checkFields(task.goal, ["targetAmount", "unitLabel"], "goal")
-      if (!Number.isInteger(task.goal.targetAmount)) fail("goal.targetAmount: expected a whole number")
-      text(task.goal.unitLabel, "goal.unitLabel")
+  function subtreeTaskIDs(rootID) {
+    const ids = new Set([rootID])
+    for (let grew = true; grew;) {
+      grew = false
+      for (const r of db.tasks ?? []) if (!ids.has(r.id) && r.parentID && ids.has(r.parentID)) { ids.add(r.id); grew = true }
     }
-    for (const name of ["parentID", "categoryID"]) {
-      if (task[name] !== null && typeof task[name] !== "string") fail(`${name}: expected an ID or null`)
-    }
-    return {
-      title: text(task.title, "title"),
-      parentID: task.parentID,
-      categoryID: task.categoryID,
-      notes: text(task.notes ?? "", "notes"),
-      estimatedMinutes: minutes,
-      dueAt: dateValue(task.dueAt),
-      goal: task.goal ? { targetAmount: task.goal.targetAmount, unitLabel: task.goal.unitLabel } : null,
-      daily: flag(task.daily, "daily"),
-    }
+    return ids
   }
 
-  function itemValues(item) {
-    if (typeof item === "string") return { title: item, done: false }
-    checkFields(item, ["id", "title", "done"], "checklist item")
-    return { title: text(item.title, "checklist item title"), done: flag(item.done ?? false, "done") }
+  function makeLiveListProxy(readItems, writeItems) {
+    const target = []
+    const refresh = () => { target.splice(0, target.length, ...readItems()); return target }
+    const mutating = new Set(["push", "pop", "shift", "unshift", "splice", "reverse", "sort"])
+    const proxy = new Proxy(target, {
+      get(_, prop) {
+        if (typeof prop === "string" && mutating.has(prop)) {
+          return (...args) => {
+            const list = [...readItems()]
+            const res = list[prop](...args)
+            writeItems(list); refresh()
+            return prop === "reverse" || prop === "sort" ? proxy : res
+          }
+        }
+        refresh()
+        const v = Reflect.get(target, prop, target)
+        return typeof v === "function" ? v.bind(target) : v
+      },
+      set(_, prop, value) { const list = [...readItems()]; list[prop] = value; writeItems(list); refresh(); return true },
+      deleteProperty(_, prop) { const list = [...readItems()]; delete list[prop]; writeItems(list.filter((_, i) => i in list)); refresh(); return true },
+      has(_, prop) { refresh(); return Reflect.has(target, prop) },
+      ownKeys() { refresh(); return Reflect.ownKeys(target) },
+      getOwnPropertyDescriptor(_, prop) { refresh(); return Reflect.getOwnPropertyDescriptor(target, prop) },
+    })
+    return proxy
   }
 
-  if (state) {
-    for (const { id, title } of state.categories) {
-      makeCategory(id, title)
-      originals.set(id, { title })
-    }
-    for (const task of state.tasks) {
-      makeTask(task.id, {
-        ...task,
-        dueAt: dateValue(task.dueAt),
-        goal: task.goal ? Object.seal(task.goal) : null,
-        checklist: task.checklist.map(makeChecklistItem),
-      }, task.isDailyOccurrence)
-    }
-    for (const task of taskByID.values()) {
-      originals.set(task.id, {
-        values: taskValues(task),
-        archived: task.archived,
-        checklist: task.checklist.map(item => ({ id: item.id, values: itemValues(item) })),
-      })
-    }
+  function makeGoalView(row) {
+    const v = {}
+    rw(v, "targetAmount", () => row.targetAmount, n => { if (!Number.isInteger(n)) fail("goal.targetAmount: expected a whole number"); row.targetAmount = n })
+    rw(v, "unitLabel", () => row.unitLabel, s => { row.unitLabel = text(s, "goal.unitLabel") })
+    return Object.seal(v)
   }
 
-  // MARK: What a script can use
+  function makeChecklistItemView(row) {
+    const v = {}
+    readOnly(v, "id", () => row.id)
+    rw(v, "title", () => row.title, s => { row.title = text(s, "checklist item title") })
+    rw(v, "done", () => Boolean(row.isCompleted), b => {
+      const next = flag(b, "done")
+      if (Boolean(row.isCompleted) !== next) { row.isCompleted = next; row.completedAt = next ? new Date().toISOString() : null }
+    })
+    return Object.seal(v)
+  }
 
-  const starts = [], stops = [], inboxTitles = [], logs = []
-  const timers = (state?.timers ?? []).map(({ id, taskID, startedAt }) => Object.freeze({
-    id, taskID, path: taskByID.get(taskID)?.path ?? "", startedAt: localISO(new Date(startedAt)),
-  }))
+  const sortedChecklistRows = taskID => (db.checklistItems ?? [])
+    .filter(r => r.taskID === taskID)
+    .sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
 
-  /** Finds exactly one: by ID, by path or title, or by the start of an ID. */
-  function find(reference, all, what, name) {
-    if (reference && typeof reference === "object") reference = reference.id
-    const wanted = String(reference ?? "").trim().toLowerCase()
+  function replaceTaskChecklist(taskID, items) {
+    if (!Array.isArray(items)) fail("checklist: expected an array")
+    const prev = sortedChecklistRows(taskID), prevIDs = prev.map(r => r.id)
+    let order = nextSortOrder(prev)
+    const resolved = items.map(item => {
+      if (typeof item === "string") { const r = { id: uuid(), taskID, title: item, isCompleted: false, sortOrder: order, completedAt: null }; order += SORT_STEP; return r }
+      if (!item || typeof item !== "object" || Array.isArray(item)) fail("checklist item: expected an object or string")
+      if (typeof item.id === "string") {
+        const existing = db.checklistItems.find(r => r.id === item.id && r.taskID === taskID)
+        if (existing) return existing
+      }
+      checkFields(item, ["id", "title", "done"], "checklist item")
+      const done = flag(item.done ?? false, "done")
+      const r = { id: typeof item.id === "string" ? item.id : uuid(), taskID, title: text(item.title, "checklist item title"), isCompleted: done, sortOrder: order, completedAt: done ? new Date().toISOString() : null }
+      order += SORT_STEP
+      return r
+    })
+    const keptPrev = prevIDs.filter(id => resolved.some(r => r.id === id))
+    const keptNext = resolved.filter(r => prevIDs.includes(r.id)).map(r => r.id)
+    const reordered = keptPrev.length !== keptNext.length || keptPrev.some((id, i) => id !== keptNext[i])
+      || resolved.some((r, i) => i > 0 && r.sortOrder <= resolved[i - 1].sortOrder)
+    if (reordered) resolved.forEach((r, i) => { r.sortOrder = (i + 1) * SORT_STEP })
+    db.checklistItems = db.checklistItems.filter(r => r.taskID !== taskID).concat(resolved)
+  }
+
+  function makeTaskView(row) {
+    const v = {}
+    readOnly(v, "id", () => row.id)
+    readOnly(v, "path", () => pathOfRow(row))
+    readOnly(v, "category", () => {
+      const root = lineageRows(row).at(-1)
+      const a = (db.taskCategoryAssignments ?? []).find(x => x.taskID === root.id)
+      return a ? (categoryRowByID(a.categoryID)?.title ?? null) : null
+    })
+    readOnly(v, "isDailyOccurrence", () => (db.taskRecurrenceOccurrences ?? []).some(o => o.generatedTaskID === row.id))
+    readOnly(v, "children", () => (db.tasks ?? []).filter(t => t.parentID === row.id).map(makeTaskView), false)
+    rw(v, "title", () => row.title, s => { row.title = text(s, "title") })
+    rw(v, "notes", () => row.notes ?? "", s => { row.notes = (s == null || s === "") ? null : text(s, "notes") })
+    rw(v, "parentID", () => row.parentID, val => {
+      const next = val ?? null
+      if (next !== null && typeof next !== "string") fail("parentID: expected an ID or null")
+      if (row.parentID === null && next !== null) db.taskCategoryAssignments = db.taskCategoryAssignments.filter(a => a.taskID !== row.id)
+      row.parentID = next
+    })
+    rw(v, "categoryID",
+      () => row.parentID !== null ? null : ((db.taskCategoryAssignments ?? []).find(a => a.taskID === row.id)?.categoryID ?? null),
+      val => {
+        const next = val ?? null
+        if (next !== null && typeof next !== "string") fail("categoryID: expected an ID or null")
+        const existing = db.taskCategoryAssignments.find(a => a.taskID === row.id)
+        if (next === null) { if (existing) db.taskCategoryAssignments = db.taskCategoryAssignments.filter(a => a.taskID !== row.id) }
+        else if (existing) existing.categoryID = next
+        else db.taskCategoryAssignments.push({ id: uuid(), taskID: row.id, categoryID: next })
+      }
+    )
+    rw(v, "estimatedMinutes",
+      () => row.estimatedSeconds == null ? null : Math.round(row.estimatedSeconds / 60),
+      val => {
+        if (val == null) { row.estimatedSeconds = null; return }
+        if (!Number.isInteger(val)) fail("estimatedMinutes: expected whole minutes or null")
+        row.estimatedSeconds = val === 0 ? null : val * 60
+      }
+    )
+    rw(v, "dueAt", () => row.dueAt, val => { row.dueAt = parseDueDate(val) })
+    rw(v, "archived", () => row.archivedAt !== null, val => {
+      if (flag(val, "archived")) { if (row.archivedAt === null) row.archivedAt = new Date().toISOString() }
+      else row.archivedAt = null
+    })
+    rw(v, "goal",
+      () => { const g = (db.taskQuantityGoals ?? []).find(x => x.taskID === row.id); return g ? makeGoalView(g) : null },
+      val => {
+        if (val == null) { db.taskQuantityGoals = db.taskQuantityGoals.filter(g => g.taskID !== row.id); return }
+        checkFields(val, ["targetAmount", "unitLabel"], "goal")
+        if (!Number.isInteger(val.targetAmount)) fail("goal.targetAmount: expected a whole number")
+        const unitLabel = text(val.unitLabel, "goal.unitLabel")
+        const existing = db.taskQuantityGoals.find(g => g.taskID === row.id)
+        if (existing) { existing.targetAmount = val.targetAmount; existing.unitLabel = unitLabel; return }
+        const goalID = deterministicID("taskQuantityGoals", row.id, "")
+        const trashed = (trash.taskQuantityGoals ?? []).find(g => g.id === goalID)
+        if (trashed) { trashed.targetAmount = val.targetAmount; trashed.unitLabel = unitLabel; db.taskQuantityGoals.push(trashed) }
+        else db.taskQuantityGoals.push({ id: goalID, taskID: row.id, targetAmount: val.targetAmount, unitLabel })
+      }
+    )
+    rw(v, "daily",
+      () => (db.taskRecurrenceRules ?? []).find(r => r.templateTaskID === row.id)?.isEnabled === true,
+      val => {
+        const next = flag(val, "daily")
+        const existing = db.taskRecurrenceRules.find(r => r.templateTaskID === row.id)
+        if (existing) { existing.isEnabled = next; return }
+        if (!next) return
+        const ruleID = deterministicID("taskRecurrenceRules", row.id, "")
+        const trashed = (trash.taskRecurrenceRules ?? []).find(r => r.id === ruleID)
+        if (trashed) { trashed.isEnabled = true; db.taskRecurrenceRules.push(trashed) }
+        else db.taskRecurrenceRules.push({
+          id: ruleID, templateTaskID: row.id, cadence: "daily",
+          startDayKey: todayDayKey(), timeZoneIdentifier: state?.timeZoneIdentifier ?? "UTC", isEnabled: true,
+        })
+      }
+    )
+    rw(v, "checklist",
+      () => makeLiveListProxy(() => sortedChecklistRows(row.id).map(makeChecklistItemView), items => replaceTaskChecklist(row.id, items)),
+      val => replaceTaskChecklist(row.id, val)
+    )
+    return Object.seal(v)
+  }
+
+  function makeNamedView(row, fieldLabel) {
+    const v = {}
+    readOnly(v, "id", () => row.id)
+    rw(v, "title", () => row.title, s => { row.title = text(s, fieldLabel) })
+    return Object.seal(v)
+  }
+
+  function makeHistoryEntry(seg) {
+    const v = {}
+    readOnly(v, "id", () => seg.id)
+    readOnly(v, "sessionID", () => seg.sessionID)
+    rw(v, "taskID", () => seg.taskID, val => {
+      const next = text(val, "taskID")
+      if (next === seg.taskID) return
+      const session = sessionRowByID(seg.sessionID)
+      const siblings = (db.segments ?? []).filter(s => s.sessionID === seg.sessionID && s.id !== seg.id)
+      const title = taskRowByID(next)?.title ?? null
+      if (siblings.length) {
+        const sid = uuid()
+        db.sessions.push({ id: sid, taskID: next, titleSnapshot: title, source: seg.source, startedAt: seg.startedAt, endedAt: seg.endedAt, note: session?.note ?? null })
+        seg.sessionID = sid; seg.taskID = next
+      } else {
+        seg.taskID = next
+        if (session) { session.taskID = next; if (title !== null) session.titleSnapshot = title }
+      }
+    })
+    readOnly(v, "path", () => { const t = taskRowByID(seg.taskID); return t ? pathOfRow(t) : (sessionRowByID(seg.sessionID)?.titleSnapshot ?? "") })
+    rw(v, "startedAt", () => seg.startedAt, val => { seg.startedAt = parseTimestampISO(val, "startedAt") })
+    rw(v, "endedAt", () => seg.endedAt, val => { seg.endedAt = val == null ? null : parseTimestampISO(val, "endedAt") })
+    readOnly(v, "minutes", () => Math.round(Math.max(0, (seg.endedAt ? Date.parse(seg.endedAt) : Date.now()) - Date.parse(seg.startedAt)) / 6000) / 10)
+    readOnly(v, "source", () => seg.source)
+    rw(v, "note", () => sessionRowByID(seg.sessionID)?.note ?? null, val => {
+      const session = sessionRowByID(seg.sessionID)
+      if (!session) fail(`history entry ${seg.id}: owning session ${seg.sessionID} not found`)
+      session.note = (val == null || val === "") ? null : text(val, "note")
+    })
+    return Object.seal(v)
+  }
+
+  // MARK: Quick Start & Script Globals
+
+  function readQuickStart() {
+    const p = (db.syncedPreferences ?? []).find(x => x.key === "QuickStartTaskIDs")
+    return Array.isArray(p?.value) ? [...p.value] : []
+  }
+  function writeQuickStart(ids) {
+    if (!Array.isArray(ids)) fail("quickStart: expected an array of task IDs")
+    const cleaned = ids.map(id => text(id, "quickStart taskID"))
+    const existing = db.syncedPreferences.find(x => x.key === "QuickStartTaskIDs")
+    if (existing) { existing.value = cleaned; return }
+    const trashed = (trash.syncedPreferences ?? []).find(x => x.key === "QuickStartTaskIDs")
+    if (trashed) { trashed.value = cleaned; db.syncedPreferences.push(trashed) }
+    else db.syncedPreferences.push({ id: uuid(), key: "QuickStartTaskIDs", value: cleaned })
+  }
+  const quickStartProxy = makeLiveListProxy(readQuickStart, writeQuickStart)
+
+  const starts = [], stops = [], logs = []
+  const currentTimers = () => (db.segments ?? [])
+    .filter(s => s.endedAt === null && sessionRowByID(s.sessionID) && taskRowByID(s.taskID))
+    .sort((a, b) => (Date.parse(a.startedAt) - Date.parse(b.startedAt)) || a.id.localeCompare(b.id))
+    .map(s => Object.freeze({ id: s.id, taskID: s.taskID, path: pathOfRow(taskRowByID(s.taskID)), startedAt: s.startedAt }))
+
+  const listed = (ms, name) => ms.slice(0, 8).map(e => `${e.id} ${name(e)}`).join("; ")
+  function find(ref, all, what, name) {
+    if (ref && typeof ref === "object") ref = ref.id
+    const wanted = String(ref ?? "").trim().toLowerCase()
     if (!wanted) fail(`${what}: expected an ID, a path or a title`)
-    const tests = [
-      each => each.id.toLowerCase() === wanted,
-      each => name(each).toLowerCase() === wanted,
-      each => each.title.toLowerCase() === wanted,
-      each => wanted.length >= 4 && each.id.toLowerCase().startsWith(wanted),
-    ]
-    for (const test of tests) {
-      let matches = all.filter(test)
-      const current = matches.filter(each => !each.archived)
-      if (current.length) matches = current
-      if (matches.length === 1) return matches[0]
-      if (matches.length) fail(`"${reference}" matches several ${what}: ${listed(matches, name)}`)
+    for (const test of [
+      e => e.id.toLowerCase() === wanted,
+      e => name(e).toLowerCase() === wanted,
+      e => e.title.toLowerCase() === wanted,
+      e => wanted.length >= 4 && e.id.toLowerCase().startsWith(wanted),
+    ]) {
+      let m = all.filter(test)
+      const cur = m.filter(e => !e.archived)
+      if (cur.length) m = cur
+      if (m.length === 1) return m[0]
+      if (m.length) fail(`"${ref}" matches several ${what}: ${listed(m, name)}`)
     }
-    const near = all.filter(each => !each.archived && name(each).toLowerCase().includes(wanted))
-    return fail(`"${reference}" matches no ${what}` + (near.length ? `. Similar: ${listed(near, name)}` : ""))
+    const near = all.filter(e => !e.archived && name(e).toLowerCase().includes(wanted))
+    return fail(`"${ref}" matches no ${what}` + (near.length ? `. Similar: ${listed(near, name)}` : ""))
   }
 
-  const listed = (matches, name) => matches.slice(0, 8).map(each => `${each.id} ${name(each)}`).join("; ")
-  const task = reference => find(reference, [...taskByID.values()], "tasks", each => each.path)
-  const category = reference => find(reference, [...categoryByID.values()], "categories", each => each.title)
+  const task = ref => find(ref, (db.tasks ?? []).map(makeTaskView), "tasks", e => e.path)
+  const category = ref => find(ref, (db.taskCategories ?? []).map(r => makeNamedView(r, "category title")), "categories", e => e.title)
 
   function addTask(values) {
-    checkFields(values, [...Object.keys(defaults), "checklist"], "addTask")
-    return makeTask(uuid(), values, false)
+    const order = ["title", "parentID", "categoryID", "notes", "estimatedMinutes", "dueAt", "goal", "daily", "checklist", "archived"]
+    checkFields(values, order, "addTask")
+    const siblings = (db.tasks ?? []).filter(r => r.parentID === (values.parentID ?? null))
+    const row = { id: uuid(), title: "", parentID: null, sortOrder: nextSortOrder(siblings), colorHex: null, iconName: null, estimatedSeconds: null, dueAt: null, notes: null, archivedAt: null }
+    db.tasks.push(row)
+    const view = makeTaskView(row)
+    for (const k of order) if (Object.hasOwn(values, k) && values[k] !== undefined) view[k] = values[k]
+    return view
   }
-
   function addCategory(values) {
     checkFields(values, ["title"], "addCategory")
-    return makeCategory(uuid(), values.title)
+    const row = { id: uuid(), title: text(values.title, "category title"), colorHex: null, iconName: null, includesInForecast: true, sortOrder: nextSortOrder(db.taskCategories ?? []) }
+    db.taskCategories.push(row)
+    return makeNamedView(row, "category title")
   }
-
-  function start(reference) {
-    starts.push(task(reference).id)
-  }
-
-  function stop(reference) {
-    const { id, path } = task(reference)
-    const running = timers.filter(timer => timer.taskID === id)
-    if (!running.length) fail(`No timer is running for "${path}"`)
-    stops.push(...running.map(timer => timer.id))
-  }
-
-  function stopAll() {
-    stops.push(...timers.map(timer => timer.id))
-  }
-
   function addInboxItem(title) {
-    inboxTitles.push(text(title, "inbox item"))
+    const row = { id: uuid(), title: text(title, "inbox item"), notes: null, isCompleted: false, sortOrder: nextSortOrder((db.inboxItems ?? []).filter(i => !i.isCompleted)), completedAt: null }
+    db.inboxItems.push(row)
+    return makeNamedView(row, "inbox item")
+  }
+  const start = ref => { starts.push(task(ref).id) }
+  function stop(ref, note) {
+    const { id, path } = task(ref)
+    const running = currentTimers().filter(t => t.taskID === id)
+    if (!running.length) fail(`No timer is running for "${path}"`)
+    const stopNote = note == null ? null : text(note, "note")
+    for (const t of running) stops.push({ segmentID: t.id, note: stopNote })
+  }
+  const stopAll = () => { for (const t of currentTimers()) stops.push({ segmentID: t.id, note: null }) }
+
+  function history(options = {}) {
+    checkFields(options, ["from", "to", "task"], "history")
+    const fromMs = options.from != null ? parseDate(options.from, "from", "T00:00:00").getTime() : null
+    const toMs = options.to != null ? parseDate(options.to, "to", "T00:00:00").getTime() : null
+    if (fromMs !== null && toMs !== null && toMs <= fromMs) return []
+    const allowed = options.task != null ? subtreeTaskIDs(task(options.task).id) : null
+    const nowMs = Date.now()
+    return (db.segments ?? [])
+      .filter(s => {
+        if (allowed && !allowed.has(s.taskID)) return false
+        const startMs = Date.parse(s.startedAt), endMs = s.endedAt ? Date.parse(s.endedAt) : Math.max(nowMs, startMs)
+        return (toMs === null || startMs < toMs) && (fromMs === null || endMs > fromMs)
+      })
+      .sort((a, b) => (Date.parse(a.startedAt) - Date.parse(b.startedAt)) || a.id.localeCompare(b.id))
+      .map(makeHistoryEntry)
   }
 
-  // Frozen, because adding to or removing from these lists would do nothing.
-  readOnly(globalThis, "tasks", () => taskList ??= Object.freeze([...taskByID.values()]))
-  readOnly(globalThis, "categories", () => categoryList ??= Object.freeze([...categoryByID.values()]))
-  readOnly(globalThis, "timers", () => timers)
-  readOnly(globalThis, "inbox", () => state?.inbox ?? [])
-  Object.freeze(timers)
-  const log = (...values) => {
-    logs.push(values.map(value => typeof value === "string" ? value : JSON.stringify(value) ?? String(value)).join(" "))
-  }
-  const functions = { task, category, addTask, addCategory, start, stop, stopAll, addInboxItem, console: { log } }
-  for (const name in functions) readOnly(globalThis, name, () => functions[name])
+  readOnly(globalThis, "db", () => db)
+  readOnly(globalThis, "trash", () => trash)
+  readOnly(globalThis, "tasks", () => Object.freeze((db.tasks ?? []).map(makeTaskView)))
+  readOnly(globalThis, "categories", () => Object.freeze((db.taskCategories ?? []).map(r => makeNamedView(r, "category title"))))
+  readOnly(globalThis, "timers", () => Object.freeze(currentTimers()))
+  readOnly(globalThis, "inbox", () => Object.freeze(
+    (db.inboxItems ?? []).filter(i => !i.isCompleted).sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id)).map(r => makeNamedView(r, "inbox item"))
+  ))
+  rw(globalThis, "quickStart", () => quickStartProxy, writeQuickStart)
 
-  // MARK: What changed
+  const log = (...vals) => { logs.push(vals.map(v => typeof v === "string" ? v : JSON.stringify(v) ?? String(v)).join(" ")) }
+  const globals = { task, category, addTask, addCategory, start, stop, stopAll, addInboxItem, history, console: { log } }
+  for (const name in globals) readOnly(globalThis, name, () => globals[name])
+
+  // MARK: Diffing `finish()`
 
   function finish() {
-    const changes = [], summary = []
-    const record = (type, id, name, rest, details) => {
-      changes.push({ type, id, ...rest })
-      summary.push({ type, id, name, ...details })
-    }
-    const difference = (before, after) => Object.fromEntries(
-      Object.keys(after).filter(name => !same(before[name], after[name])).map(name => [name, [before[name], after[name]]])
-    )
-    const given = values => Object.fromEntries(
-      Object.entries(values).filter(([, value]) => value !== null && value !== "" && value !== false)
-    )
+    const changes = []
+    for (const s of schemaList) {
+      const table = s.name, rows = db[table]
+      if (!Array.isArray(rows)) fail(`db.${table}: expected an array`)
+      const allowed = new Set(s.fields), roSet = new Set(s.readOnlyFields), dateSet = new Set(s.dateFields)
+      const writable = s.fields.filter(f => !roSet.has(f))
+      const origMap = originalDB.get(table), trashMap = originalTrash.get(table), seen = new Set()
 
-    for (const each of categoryByID.values()) {
-      const before = originals.get(each.id), values = { title: text(each.title, "category title") }
-      if (!before) record("createCategory", each.id, each.title, { values }, {})
-      else if (!same(before, values)) {
-        record("updateCategory", each.id, each.title, { values }, { changed: difference(before, values) })
-      }
-    }
-
-    // From the root down, so a parent is there before its subtasks need it.
-    const depths = new Map([...taskByID.values()].map(each => [each, lineage(each).length]))
-    const ordered = [...taskByID.values()].sort((a, b) => depths.get(a) - depths.get(b))
-    for (const each of ordered) {
-      flag(each.archived, "archived")
-      if (originals.get(each.id)?.archived && !each.archived) record("restoreTask", each.id, each.path)
-    }
-    for (const each of ordered) {
-      const before = originals.get(each.id)?.values, values = taskValues(each)
-      // Only a root task has a category, so moving one below another gives it up.
-      if (before && values.parentID && !before.parentID && values.categoryID === before.categoryID) {
-        values.categoryID = null
-      }
-      if (!before) record("createTask", each.id, each.path, { values }, { values: given(values) })
-      else if (!same(before, values)) {
-        record("updateTask", each.id, each.path, { values }, { changed: difference(before, values) })
-      }
-    }
-    for (const each of ordered) {
-      if (!Array.isArray(each.checklist)) fail("checklist: expected a list")
-      const before = originals.get(each.id)?.checklist ?? []
-      if (!before.every((item, index) => each.checklist[index]?.id === item.id)) {
-        fail(`checklist of "${each.path}": items can only be changed or added at the end, not removed or reordered`)
-      }
-      each.checklist.forEach((item, index) => {
-        const values = itemValues(item), name = `${each.path}: ${values.title}`
-        if (!before[index]) record("createChecklistItem", uuid(), name, { taskID: each.id, values }, {})
-        else if (!same(before[index].values, values)) {
-          record("updateChecklistItem", item.id, name, { values }, { changed: difference(before[index].values, values) })
+      const norm = (id, f, raw) => {
+        if (dateSet.has(f) && raw instanceof Date) {
+          if (isNaN(raw)) fail(`${table} (${id}).${f}: invalid Date`)
+          return raw.toISOString()
         }
-      })
-    }
-    for (const each of ordered) {
-      if (each.archived && !originals.get(each.id)?.archived) record("archiveTask", each.id, each.path)
+        return copy(raw)
+      }
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i]
+        if (!row || typeof row !== "object" || Array.isArray(row)) fail(`${table}[${i}]: expected an object`)
+        const tracked = originalIDByObject.get(row)
+        if (tracked) {
+          if (tracked.table !== table) fail(`${table} (${tracked.id}): row belongs to table "${tracked.table}"`)
+          if (row.id !== tracked.id) fail(`${table} (${tracked.id}).id: read-only field cannot be changed`)
+        }
+        if (row.id == null) row.id = assignID(table, row)
+        else if (typeof row.id !== "string" || !row.id.trim()) fail(`${table}[${i}].id: expected a non-empty string`)
+        const id = row.id
+        if (seen.has(id)) fail(`${table} (${id}): duplicate id`)
+        seen.add(id)
+        for (const k of Object.keys(row)) if (!allowed.has(k)) fail(`${table} (${id}).${k}: unknown field. Fields: ${s.fields.join(", ")}`)
+
+        if (origMap.has(id)) {
+          const orig = origMap.get(id)
+          for (const ro of s.readOnlyFields) if (!same(row[ro], orig[ro])) fail(`${table} (${id}).${ro}: read-only field cannot be changed`)
+          const before = {}, after = {}
+          let changed = false
+          for (const f of writable) {
+            const curr = row[f] === undefined ? null : norm(id, f, row[f])
+            if (!same(orig[f], curr)) { before[f] = orig[f]; after[f] = curr; changed = true }
+          }
+          if (changed) changes.push({ table, id, before, after })
+        } else {
+          const trashed = trashMap.get(id)
+          for (const ro of s.readOnlyFields) {
+            if (ro === "id") continue
+            if (trashed ? (row[ro] !== undefined && !same(row[ro], trashed[ro])) : row[ro] !== undefined) {
+              fail(`${table} (${id}).${ro}: read-only field cannot be changed`)
+            }
+          }
+          const after = {}
+          for (const f of writable) {
+            if (row[f] !== undefined) after[f] = norm(id, f, row[f])
+            else if (Object.hasOwn(s.defaults, f)) after[f] = copy(s.defaults[f])
+            else fail(`${table} (${id}).${f}: required field is missing`)
+          }
+          changes.push({ table, id, before: null, after })
+        }
+      }
+      for (const [id, orig] of origMap.entries()) {
+        if (seen.has(id)) continue
+        const before = {}
+        for (const f of writable) before[f] = orig[f]
+        changes.push({ table, id, before, after: null })
+      }
     }
 
-    const stopped = [...new Set(stops)], started = [...new Set(starts)]
-    for (const id of stopped) summary.push({ type: "stopTimer", id, name: timers.find(each => each.id === id).path })
-    for (const id of started) summary.push({ type: "startTimer", id, name: taskByID.get(id).path })
-    for (const title of inboxTitles) summary.push({ type: "addInboxItem", name: title })
-    const commit = { revision: state.revision, changes, stops: stopped, starts: started, inbox: inboxTitles }
-    const lines = summary.map(each => [
-      `${each.type}  ${each.name}`,
-      ...Object.entries(each.changed ?? each.values ?? {}).map(([name, value]) =>
-        `  ${name}: ${each.changed ? value.map(one => JSON.stringify(one)).join(" -> ") : JSON.stringify(value)}`),
-    ].join("\n"))
-    return [...[commit, summary, logs].map(part => JSON.stringify(part)), lines.join("\n") || "Nothing would change"]
+    const stopMap = new Map()
+    for (const s of stops) stopMap.set(s.segmentID, { segmentID: s.segmentID, note: s.note ?? stopMap.get(s.segmentID)?.note ?? null })
+    const stopped = [...stopMap.values()], started = [...new Set(starts)]
+    const timersByID = new Map(currentTimers().map(t => [t.id, t]))
+
+    const summary = [
+      ...changes,
+      ...stopped.map(s => ({ action: "stop", segmentID: s.segmentID, name: timersByID.get(s.segmentID)?.path ?? s.segmentID, ...(s.note !== null ? { note: s.note } : {}) })),
+      ...started.map(id => ({ action: "start", taskID: id, name: taskRowByID(id) ? pathOfRow(taskRowByID(id)) : id })),
+    ]
+    const lines = [
+      ...changes.map(c => {
+        const sid = c.id.slice(0, 8)
+        if (c.before === null) {
+          const fs = Object.entries(c.after).filter(([, v]) => v !== null && v !== "" && v !== false).map(([k, v]) => `  ${k}: ${JSON.stringify(v)}`)
+          return [`+ ${c.table}  ${sid}`, ...fs].join("\n")
+        }
+        if (c.after === null) return `- ${c.table}  ${sid}${c.before.title ? `  ${c.before.title}` : ""}`
+        return [`~ ${c.table}  ${sid}`, ...Object.keys(c.after).map(k => `  ${k}: ${JSON.stringify(c.before[k])} -> ${JSON.stringify(c.after[k])}`)].join("\n")
+      }),
+      ...stopped.map(s => `stop  ${timersByID.get(s.segmentID)?.path ?? s.segmentID}${s.note !== null ? `  (${s.note})` : ""}`),
+      ...started.map(id => `start  ${taskRowByID(id) ? pathOfRow(taskRowByID(id)) : id}`),
+    ]
+    return [JSON.stringify({ changes, stops: stopped, starts: started }), JSON.stringify(summary), JSON.stringify(logs), lines.join("\n") || "Nothing would change"]
   }
 
   // MARK: Commands for people
@@ -314,143 +505,136 @@ you better than the commands below.
   restore <task>              Bring an archived task back
   start <task>                Start its timer
   stop [task]                 Stop its timer, or the only one running (--all)
+  history [task]              Time records (today by default; --from, --to)
   inbox [title]               List the Inbox, or add to it
-  js [script]                 Run JavaScript on the tasks, from the argument or
-                              standard input
+  undo                        Undo the last change written by tt
+  js [script]                 Run JavaScript on the database, from the argument
+                              or standard input
   skill                       Instructions for AI agents, as a SKILL.md
 
 <task> is a path ("Work / Paper"), a title, or the start of an ID.
---dry-run shows what would change and writes nothing.`
+--dry-run checks everything and writes nothing.
+--read-only refuses any change.`
 
   const flags = ["all", "archived", "undo"]
-
   function parse(words) {
     const rest = [], options = {}
-    for (let index = 0; index < words.length; index++) {
-      const word = words[index]
-      if (!word.startsWith("--")) {
-        rest.push(word)
-        continue
-      }
-      const name = word.slice(2)
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i]
+      if (!w.startsWith("--")) { rest.push(w); continue }
+      const name = w.slice(2)
       if (flags.includes(name)) options[name] = true
-      else if (index + 1 < words.length) options[name] = words[++index]
+      else if (i + 1 < words.length) options[name] = words[++i]
       else fail(`--${name} needs a value`)
     }
     return { rest, options }
   }
-
-  function minutes(value) {
-    const parts = /^(?:(\d+(?:\.\d+)?)h)?(?:(\d+)m?)?$/.exec(value)
-    if (!value || !parts) fail(`--estimate: expected something like 90m or 1h30m, not "${value}"`)
-    return Math.round(Number(parts[1] ?? 0) * 60) + Number(parts[2] ?? 0)
+  function minutes(v) {
+    const m = /^(?:(\d+(?:\.\d+)?)h)?(?:(\d+)m?)?$/.exec(v)
+    if (!v || !m) fail(`--estimate: expected something like 90m or 1h30m, not "${v}"`)
+    return Math.round(Number(m[1] ?? 0) * 60) + Number(m[2] ?? 0)
   }
-
-  const optional = (value, read) => value === "none" ? null : read(value)
+  const optional = (v, r) => v === "none" ? null : r(v)
   const editors = {
-    title: (each, value) => { each.title = value },
-    parent: (each, value) => { each.parentID = optional(value, reference => task(reference).id) },
-    category: (each, value) => { each.categoryID = optional(value, reference => category(reference).id) },
-    estimate: (each, value) => { each.estimatedMinutes = optional(value, minutes) },
-    due: (each, value) => { each.dueAt = optional(value, dateValue) },
-    notes: (each, value) => { each.notes = value },
+    title: (e, v) => { e.title = v },
+    parent: (e, v) => { e.parentID = optional(v, r => task(r).id) },
+    category: (e, v) => { e.categoryID = optional(v, r => category(r).id) },
+    estimate: (e, v) => { e.estimatedMinutes = optional(v, minutes) },
+    due: (e, v) => { e.dueAt = optional(v, parseDueDate) },
+    notes: (e, v) => { e.notes = v },
   }
-  const line = each => `${each.id.slice(0, 8)}  ${each.path}`
-
-  function details(each) {
-    const facts = []
-    if (each.archived) facts.push("archived")
-    if (each.dueAt) facts.push(`due ${each.dueAt.slice(0, 16).replace("T", " ")}`)
-    if (each.estimatedMinutes) facts.push(`${each.estimatedMinutes}m`)
-    if (each.checklist.length) facts.push(`${each.checklist.filter(item => item.done).length}/${each.checklist.length}`)
-    return facts.length ? `  (${facts.join(", ")})` : ""
+  const line = e => `${e.id.slice(0, 8)}  ${e.path}`
+  const localDT = iso => localISO(new Date(iso)).slice(0, 16).replace("T", " ")
+  const formatDuration = m => { const w = Math.round(m); return w < 60 ? `${w}m` : (w % 60 ? `${Math.floor(w / 60)}h${pad(w % 60)}m` : `${Math.floor(w / 60)}h`) }
+  function details(e) {
+    const f = []
+    if (e.archived) f.push("archived")
+    if (e.dueAt) f.push(`due ${localDT(e.dueAt)}`)
+    if (e.estimatedMinutes) f.push(`${e.estimatedMinutes}m`)
+    if (e.checklist.length) f.push(`${e.checklist.filter(i => i.done).length}/${e.checklist.length}`)
+    return f.length ? `  (${f.join(", ")})` : ""
   }
 
-  /** Each command with the options it takes. */
   const commands = {
-    status: [[], () => timers.map(timer => {
-      const elapsed = Math.floor((Date.now() - new Date(timer.startedAt)) / 60000)
-      return `${timer.path}  ${Math.floor(elapsed / 60)}:${pad(elapsed % 60)}`
+    status: [[], () => currentTimers().map(t => {
+      const m = Math.floor((Date.now() - Date.parse(t.startedAt)) / 60000)
+      return `${t.path}  ${Math.floor(m / 60)}:${pad(m % 60)}`
     }).join("\n") || "No timer is running"],
-    list: [["category", "archived"], (words, options) => {
-      const text = words.join(" ").toLowerCase()
-      const wanted = options.category && category(options.category).title
-      return tasks.filter(each => lineage(each).some(one => one.archived) === Boolean(options.archived)
-        && (!wanted || each.category === wanted) && each.path.toLowerCase().includes(text))
-        .map(each => line(each) + details(each)).join("\n") || "No tasks"
+    list: [["category", "archived"], (words, opt) => {
+      const q = words.join(" ").toLowerCase(), wanted = opt.category && category(opt.category).title
+      return (db.tasks ?? []).map(makeTaskView)
+        .filter(e => lineageRows(taskRowByID(e.id)).some(r => r.archivedAt !== null) === Boolean(opt.archived)
+          && (!wanted || e.category === wanted) && e.path.toLowerCase().includes(q))
+        .map(e => line(e) + details(e)).join("\n") || "No tasks"
     }],
     show: [[], words => {
-      const each = task(words.join(" "))
+      const e = task(words.join(" "))
       return [
-        line(each) + details(each),
-        each.category && `Category: ${each.category}`,
-        each.daily && "Repeats every day",
-        each.goal && `Goal: ${each.goal.targetAmount} ${each.goal.unitLabel}`,
-        each.notes && `\n${each.notes}\n`,
-        ...each.checklist.map((item, index) => `${index + 1}. [${item.done ? "x" : " "}] ${item.title}`),
+        line(e) + details(e), e.category && `Category: ${e.category}`, e.daily && "Repeats every day",
+        e.goal && `Goal: ${e.goal.targetAmount} ${e.goal.unitLabel}`, e.notes && `\n${e.notes}\n`,
+        ...e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`),
       ].filter(Boolean).join("\n")
     }],
-    add: [Object.keys(editors), (words, options) => {
-      const each = addTask({ title: words.join(" ") })
-      for (const name in options) editors[name](each, options[name])
-      return line(each) + details(each)
+    add: [Object.keys(editors), (words, opt) => {
+      const e = addTask({ title: words.join(" ") })
+      for (const k in opt) editors[k](e, opt[k])
+      return line(e) + details(e)
     }],
-    set: [Object.keys(editors), (words, options) => {
-      const each = task(words.join(" "))
-      if (!Object.keys(options).length) fail("Nothing to change. See tt help")
-      for (const name in options) editors[name](each, options[name])
-      return line(each) + details(each)
+    set: [Object.keys(editors), (words, opt) => {
+      const e = task(words.join(" "))
+      if (!Object.keys(opt).length) fail("Nothing to change. See tt help")
+      for (const k in opt) editors[k](e, opt[k])
+      return line(e) + details(e)
     }],
-    check: [["add", "undo"], ([reference, ...words], options) => {
-      const each = task(reference), wanted = words.join(" ")
-      if (options.add) each.checklist.push({ title: options.add, done: false })
+    check: [["add", "undo"], ([ref, ...words], opt) => {
+      const e = task(ref), wanted = words.join(" ")
+      if (opt.add) e.checklist.push({ title: opt.add, done: false })
       else {
-        const matches = each.checklist.filter((item, index) => String(index + 1) === wanted || item.title === wanted)
-        if (matches.length !== 1) fail(`${matches.length ? "Several items match" : "No item matches"} "${wanted}"`)
-        matches[0].done = !options.undo
+        const ms = e.checklist.filter((i, idx) => String(idx + 1) === wanted || i.title === wanted)
+        if (ms.length !== 1) fail(`${ms.length ? "Several items match" : "No item matches"} "${wanted}"`)
+        ms[0].done = !opt.undo
       }
-      return each.checklist.map((item, index) => `${index + 1}. [${item.done ? "x" : " "}] ${item.title}`).join("\n")
+      return e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`).join("\n")
     }],
-    archive: [[], words => {
-      const each = task(words.join(" "))
-      each.archived = true
-      return `Archived  ${line(each)}`
-    }],
-    restore: [[], words => {
-      const each = task(words.join(" "))
-      each.archived = false
-      return `Restored  ${line(each)}`
-    }],
-    start: [[], words => {
-      const each = task(words.join(" "))
-      start(each)
-      return `Started  ${each.path}`
-    }],
-    stop: [["all"], (words, options) => {
+    archive: [[], words => { const e = task(words.join(" ")); e.archived = true; return `Archived  ${line(e)}` }],
+    restore: [[], words => { const e = task(words.join(" ")); e.archived = false; return `Restored  ${line(e)}` }],
+    start: [[], words => { const e = task(words.join(" ")); start(e); return `Started  ${e.path}` }],
+    stop: [["all"], (words, opt) => {
+      const running = currentTimers()
       if (words.length) stop(words.join(" "))
-      else if (options.all || timers.length === 1) stopAll()
-      else fail(timers.length ? "Several timers are running. Name a task, or use --all" : "No timer is running")
-      return timers.filter(timer => stops.includes(timer.id)).map(timer => `Stopped  ${timer.path}`).join("\n")
-        || "No timer is running"
+      else if (opt.all || running.length === 1) stopAll()
+      else fail(running.length ? "Several timers are running. Name a task, or use --all" : "No timer is running")
+      const ids = new Set(stops.map(s => s.segmentID))
+      return running.filter(t => ids.has(t.id)).map(t => `Stopped  ${t.path}`).join("\n") || "No timer is running"
+    }],
+    history: [["from", "to"], (words, opt) => {
+      const q = {}
+      if (opt.from) q.from = opt.from
+      if (opt.to) q.to = opt.to
+      if (!opt.from && !opt.to) q.from = todayDayKey()
+      if (words.length) q.task = words.join(" ")
+      const list = history(q)
+      if (!list.length) return "No time records"
+      return list.map(e => {
+        const s = localISO(new Date(e.startedAt)), end = e.endedAt ? localISO(new Date(e.endedAt)) : null, day = s.slice(0, 10)
+        const endStr = end ? (end.slice(0, 10) === day ? end.slice(11, 16) : end.slice(0, 16).replace("T", " ")) : "now"
+        return `${day} ${s.slice(11, 16)}-${endStr}  ${formatDuration(e.minutes)}  ${e.path}${e.note ? `  (${e.note})` : ""}`
+      }).join("\n")
     }],
     inbox: [[], words => {
-      if (!words.length) return inbox.map(item => item.title).join("\n") || "The Inbox is empty"
+      if (!words.length) {
+        return (db.inboxItems ?? []).filter(i => !i.isCompleted).sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id)).map(i => i.title).join("\n") || "The Inbox is empty"
+      }
       addInboxItem(words.join(" "))
       return `Added  ${words.join(" ")}`
     }],
   }
 
   function command(name, words) {
-    const [allowed, run] = commands[name]
-    const { rest, options } = parse(words)
-    for (const option in options) if (!allowed.includes(option)) fail(`${name}: unknown option --${option}`)
+    const [allowed, run] = commands[name], { rest, options } = parse(words)
+    for (const o in options) if (!allowed.includes(o)) fail(`${name}: unknown option --${o}`)
     return run(rest, options)
   }
 
-  return {
-    usage, finish,
-    hasCommand: name => Object.hasOwn(commands, name),
-    command,
-    output: value => JSON.stringify(copy(value)),
-  }
+  return { usage, finish, hasCommand: name => Object.hasOwn(commands, name), command, output: v => JSON.stringify(copy(v)) }
 })

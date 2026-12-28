@@ -36,7 +36,7 @@ final class LedgerTransaction {
     private(set) var events: Set<StoreDomainEvent> = []
     private let context: ModelContext
 
-    fileprivate init(context: ModelContext, now: Date) {
+    init(context: ModelContext, now: Date) {
         self.context = context
         self.now = now
         tasks = SwiftDataTaskRepository(context: context)

@@ -4,54 +4,45 @@ import SwiftData
 /// Every synced business table, LWW-deduplicated and sorted by ID. Used only
 /// for the user-initiated JSON export, which is not a restorable backup.
 nonisolated struct UserDataSnapshot: Encodable, Sendable {
-    var tasks: [TaskRecord]
-    var taskCategories: [TaskCategoryRecord]
-    var taskCategoryAssignments: [TaskCategoryAssignmentRecord]
-    var sessions: [TimeSessionRecord]
-    var segments: [TimeSegmentRecord]
-    var pomodoroRuns: [PomodoroRunRecord]
-    var countdownEvents: [CountdownEventRecord]
-    var syncedPreferences: [SyncedPreferenceRecord]
-    var checklistItems: [ChecklistItemRecord]
-    var checklistItemVisuals: [ChecklistItemVisualRecord]
-    var inboxItems: [InboxItemRecord]
-    var inboxSuggestions: [InboxSuggestionRecord]
-    var taskRecurrenceRules: [TaskRecurrenceRuleRecord]
-    var taskRecurrenceOccurrences: [TaskRecurrenceOccurrenceRecord]
-    var taskQuantityGoals: [TaskQuantityGoalRecord]
-    var taskQuantityEntries: [TaskQuantityEntryRecord]
+    let tables: [String: [[String: ExportValue]]]
 
-    static func capture(context: ModelContext) throws -> UserDataSnapshot {
-        try UserDataSnapshot(
-            tasks: records(TaskNode.self, context, TaskRecord.init),
-            taskCategories: records(TaskCategory.self, context, TaskCategoryRecord.init),
-            taskCategoryAssignments: records(TaskCategoryAssignment.self, context, TaskCategoryAssignmentRecord.init),
-            sessions: records(TimeSession.self, context, TimeSessionRecord.init),
-            segments: records(TimeSegment.self, context, TimeSegmentRecord.init),
-            pomodoroRuns: records(PomodoroRun.self, context, PomodoroRunRecord.init),
-            countdownEvents: records(CountdownEvent.self, context, CountdownEventRecord.init),
-            syncedPreferences: context.fetch(FetchDescriptor<SyncedPreference>())
-                .deduplicatedByID()
-                .filter { AppPreferenceKey(rawValue: $0.key) != nil }
-                .map(SyncedPreferenceRecord.init)
-                .sortedByID(),
-            checklistItems: records(ChecklistItem.self, context, ChecklistItemRecord.init),
-            checklistItemVisuals: records(ChecklistItemVisual.self, context, ChecklistItemVisualRecord.init),
-            inboxItems: records(InboxItem.self, context, InboxItemRecord.init),
-            inboxSuggestions: records(InboxSuggestion.self, context, InboxSuggestionRecord.init),
-            taskRecurrenceRules: records(TaskRecurrenceRule.self, context, TaskRecurrenceRuleRecord.init),
-            taskRecurrenceOccurrences: records(TaskRecurrenceOccurrence.self, context, TaskRecurrenceOccurrenceRecord.init),
-            taskQuantityGoals: records(TaskQuantityGoal.self, context, TaskQuantityGoalRecord.init),
-            taskQuantityEntries: records(TaskQuantityEntry.self, context, TaskQuantityEntryRecord.init)
-        )
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(tables)
     }
 
-    private static func records<Model: PersistentModel & PersistentUUIDModel, Record: UserDataRecord>(
-        _: Model.Type,
-        _ context: ModelContext,
-        _ makeRecord: (Model) -> Record
-    ) throws -> [Record] {
-        try context.fetch(FetchDescriptor<Model>()).deduplicatedByID().map(makeRecord).sortedByID()
+    static func capture(context: ModelContext) throws -> UserDataSnapshot {
+        var tables: [String: [[String: ExportValue]]] = [:]
+        for table in DatabaseSchema.tables {
+            tables[table.name] = try table.exportRows(context: context)
+        }
+        tables["inboxSuggestions"] = try exportInboxSuggestions(context: context)
+        return UserDataSnapshot(tables: tables)
+    }
+
+    /// Retired table kept in JSON export so the schema-coverage format stays unchanged.
+    private static func exportInboxSuggestions(context: ModelContext) throws -> [[String: ExportValue]] {
+        try context.fetch(FetchDescriptor<InboxSuggestion>())
+            .deduplicatedByID()
+            .sorted { $0.id < $1.id }
+            .map { model in
+                var row: [String: ExportValue] = [
+                    "id": .uuid(model.id),
+                    "inboxItemID": .uuid(model.inboxItemID),
+                    "inboxItemRevisionID": .uuid(model.inboxItemRevisionID),
+                    "destinationID": .uuid(model.destinationID),
+                    "destinationKindRaw": .string(model.destinationKindRaw),
+                    "iconName": .string(model.iconName),
+                    "colorHex": .string(model.colorHex),
+                    "generatedAt": .date(model.generatedAt),
+                    "createdAt": .date(model.createdAt),
+                    "updatedAt": .date(model.updatedAt),
+                ]
+                if let reason = model.reason { row["reason"] = .string(reason) }
+                if let modelID = model.modelID { row["modelID"] = .string(modelID) }
+                if let deletedAt = model.deletedAt { row["deletedAt"] = .date(deletedAt) }
+                return row
+            }
     }
 }
 

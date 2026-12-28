@@ -29,8 +29,31 @@ struct CommandLineScript {
         self.context = context
         let makeTool = try context.evaluateScript(String(contentsOf: url, encoding: .utf8), withSourceURL: url)
         let uuid: @convention(block) () -> String = { UUID().uuidString }
+        let deterministicID: @convention(block) (String, String, String) -> String = { table, first, second in
+            switch table {
+            case "taskQuantityGoals":
+                if let taskID = UUID(uuidString: first) {
+                    return TaskProgressIdentity.quantityGoalID(taskID: taskID).uuidString
+                }
+            case "taskRecurrenceRules":
+                if let taskID = UUID(uuidString: first) {
+                    return TaskProgressIdentity.recurrenceRuleID(templateTaskID: taskID).uuidString
+                }
+            case "taskRecurrenceOccurrences":
+                if let ruleID = UUID(uuidString: first), second.isEmpty == false {
+                    return TaskProgressIdentity.recurrenceOccurrenceID(ruleID: ruleID, dayKey: second).uuidString
+                }
+            default:
+                break
+            }
+            return UUID().uuidString
+        }
         let json = state.map { String(decoding: $0, as: UTF8.self) } ?? "null"
-        guard let tool = makeTool?.call(withArguments: [json, JSValue(object: uuid, in: context) as Any])
+        guard let tool = makeTool?.call(withArguments: [
+            json,
+            JSValue(object: uuid, in: context) as Any,
+            JSValue(object: deterministicID, in: context) as Any,
+        ])
         else { throw CommandLineError(code: .script, message: "tt.js did not run.") }
         self.tool = tool
         try check()

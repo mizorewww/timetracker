@@ -6786,6 +6786,29 @@
         }
       }
     },
+    "inbox.context.whileTrackingFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While working on: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当时在做：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "當時在做：%@"
+          }
+        }
+      }
+    },
     "inbox.delete.confirm.message": {
       "extractionState": "manual",
       "localizations": {

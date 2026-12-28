@@ -54,6 +54,7 @@ final class ChecklistRowView: UIStackView {
     struct Content {
         let id: UUID
         let title: String
+        var subtitle: String?
         let isCompleted: Bool
         var colorHex = ChecklistVisualSanitizer.defaultColor
         let placeholder: String
@@ -73,6 +74,8 @@ final class ChecklistRowView: UIStackView {
 
     private let completionButton = CompletionButton()
     private let titleView = FormTextView()
+    private let subtitleLabel = UILabel()
+    private let texts = UIStackView()
     /// Extra controls after the title.
     let trailing = UIStackView()
     private var content: Content?
@@ -86,7 +89,17 @@ final class ChecklistRowView: UIStackView {
         // A tap reaches the row, so a long press can still drag it.
         titleView.isUserInteractionEnabled = false
         titleView.textContainerInset = .init(top: 11, left: 0, bottom: 11, right: 0)
-        for view in [completionButton, titleView, trailing] { addArrangedSubview(view) }
+        subtitleLabel.font = Theme.font(.caption1, monospacedDigits: true)
+        subtitleLabel.textColor = .secondaryLabel
+        subtitleLabel.adjustsFontForContentSizeCategory = true
+        subtitleLabel.numberOfLines = 0
+        subtitleLabel.isHidden = true
+        texts.axis = .vertical
+        texts.spacing = 2
+        texts.isLayoutMarginsRelativeArrangement = true
+        texts.directionalLayoutMargins = .zero
+        for view in [titleView, subtitleLabel] { texts.addArrangedSubview(view) }
+        for view in [completionButton, texts, trailing] { addArrangedSubview(view) }
         titleView.onChange = { [weak self] in self?.content?.onType?($0) }
         titleView.onEndEditing = { [weak self] in self?.commit() }
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in
@@ -114,6 +127,11 @@ final class ChecklistRowView: UIStackView {
         titleView.onReturn = content.onReturn
         titleView.onDeleteEmpty = content.onDeleteEmpty
         titleView.returnKeyType = content.onReturn == nil ? .done : .next
+        let hasSubtitle = content.subtitle?.isEmpty == false
+        subtitleLabel.text = content.subtitle
+        subtitleLabel.hide(when: hasSubtitle == false)
+        titleView.textContainerInset = .init(top: 11, left: 0, bottom: hasSubtitle ? 2 : 11, right: 0)
+        texts.directionalLayoutMargins = .init(top: 0, leading: 0, bottom: hasSubtitle ? 9 : 0, trailing: 0)
         guard titleView.isFirstResponder == false else {
             // A row that hears of every keystroke is given back what was typed.
             // Another title was made elsewhere and only goes on from here.

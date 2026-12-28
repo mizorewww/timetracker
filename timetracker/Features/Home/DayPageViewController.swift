@@ -1,13 +1,12 @@
 import UIKit
 
-/// The diary page of one day and, in a narrow window, Quick Start, the records
+/// The diary page of one day and Quick Start, the records
 /// of the day and the countdowns below it.
 final class DayPageViewController: PageEditorViewController {
     private let context: SceneContext
     private let supplementaryBuilder: HomeSupplementarySectionsBuilder
 
     private(set) var selectedDay = Calendar.current.startOfDay(for: Date())
-    var showsSupplementarySections = true { didSet { if showsSupplementarySections != oldValue { reload() } } }
     var isRecordsExpanded = false { didSet { if isRecordsExpanded != oldValue { reload() } } }
     var onToggleRecords: (() -> Void)?
 
@@ -42,17 +41,15 @@ final class DayPageViewController: PageEditorViewController {
 
         var result = [documentSection()]
 
-        if showsSupplementarySections {
-            let bg = UIColor.secondarySystemBackground
-            if !visibleLines.contains(where: { $0.kind == .task && $0.taskID != nil }) {
-                result.append(supplementaryBuilder.quickStartSection(limit: 4, backgroundColor: bg))
-            }
-            result.append(supplementaryBuilder.recordsSection(
-                snapshot: snapshot, isExpanded: isRecordsExpanded, presenter: self, backgroundColor: bg
-            ) { [weak self] in self?.onToggleRecords?() })
-            if let countdowns = supplementaryBuilder.countdownsSection(backgroundColor: bg) {
-                result.append(countdowns)
-            }
+        let bg = UIColor.secondarySystemBackground
+        if !visibleLines.contains(where: { $0.kind == .task && $0.taskID != nil }) {
+            result.append(supplementaryBuilder.quickStartSection(limit: 4, backgroundColor: bg))
+        }
+        result.append(supplementaryBuilder.recordsSection(
+            snapshot: snapshot, isExpanded: isRecordsExpanded, presenter: self, backgroundColor: bg
+        ) { [weak self] in self?.onToggleRecords?() })
+        if let countdowns = supplementaryBuilder.countdownsSection(backgroundColor: bg) {
+            result.append(countdowns)
         }
         return result
     }

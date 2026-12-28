@@ -1,8 +1,7 @@
 import UIKit
 
 /// Shared section builders for Today's supplementary blocks (Quick Start,
-/// collapsible Day Records, Countdowns) used both below the document on iPhone
-/// and in the side column on wide iPad/Mac layouts.
+/// collapsible Day Records, Countdowns) shown below the diary document.
 @MainActor
 final class HomeSupplementarySectionsBuilder {
     private let context: SceneContext
@@ -146,59 +145,5 @@ final class HomeSupplementarySectionsBuilder {
         }
         quickStartCache = (pinnedIDs, suggested.map(\.id))
         return suggested
-    }
-}
-
-/// Side column shown next to the diary page on wide iPad and Mac windows.
-final class HomeSideListController: ListViewController {
-    private let context: SceneContext
-    private let builder: HomeSupplementarySectionsBuilder
-
-    var selectedDay = Calendar.current.startOfDay(for: Date()) {
-        didSet { reload() }
-    }
-
-    var showsQuickStart = true {
-        didSet { reload() }
-    }
-
-    var isRecordsExpanded = false {
-        didSet { reload() }
-    }
-
-    var onToggleRecords: (() -> Void)?
-
-    init(context: SceneContext) {
-        self.context = context
-        builder = HomeSupplementarySectionsBuilder(context: context)
-        super.init()
-    }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        builder.resetQuickStartCache()
-    }
-
-    override func makeSections() -> [ListSection] {
-        let snapshot = context.store.daySnapshot(for: selectedDay, now: max(clock.now, Date()))
-        clock.refresh(
-            isLive: snapshot.isLive,
-            showsSeconds: snapshot.isLive && snapshot.metrics.wallSeconds < 60
-        )
-        var result: [ListSection] = []
-        if showsQuickStart {
-            result.append(builder.quickStartSection(limit: 6))
-        }
-        result.append(builder.recordsSection(
-            snapshot: snapshot,
-            isExpanded: isRecordsExpanded,
-            presenter: self
-        ) { [weak self] in
-            self?.onToggleRecords?()
-        })
-        if let countdowns = builder.countdownsSection() {
-            result.append(countdowns)
-        }
-        return result
     }
 }

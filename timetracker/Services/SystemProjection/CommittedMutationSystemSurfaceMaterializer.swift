@@ -67,6 +67,8 @@ actor CommittedMutationSystemSurfaceMaterializer {
         now: Date = Date(),
         calendar: Calendar = .current
     ) throws -> CommittedMutationSystemProjectionMaterialization {
+        // Before the facts: an ID here must never be ahead of what it did.
+        let processedCommandIDs = WatchProcessedCommandStore.load()
         let catalog = try TrackableTaskCatalog(context: modelContext)
         let ledger = SwiftDataTimeTrackingRepository(context: modelContext)
         let segments = try activitySegments(in: ledger, now: now, calendar: calendar)
@@ -124,18 +126,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             limit: nil,
             fallbackLimit: nil
         )
-        let quickStartRankedIDs = TaskUsageRankingService.rank(
-            candidates: candidates,
-            starts: starts,
-            planned: planned,
-            pinnedTaskIDs: quickStartTaskIDs,
-            excluding: [],
-            now: now,
-            calendar: calendar,
-            limit: SystemSurfaceLimits.maximumQuickStartTasks
-        )
         let rankedTasks = rankedTaskIDs.compactMap { availableTaskByID[$0] }
-        let quickStartTasks = quickStartRankedIDs.compactMap { availableTaskByID[$0] }
 
         // Deduplicated task metadata for all tasks referenced in 24h suggestions,
         // keeping the current slot's order first.
@@ -183,9 +174,13 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let watchSnapshot = WatchStateProjectionService().snapshot(
             widgetSnapshot: widgetSnapshot,
             rankedTasks: rankedTasks,
-            quickStartTasks: quickStartTasks,
             suggestions: suggestions,
-            taskParentPathByID: tree.taskParentPathByID
+            taskByID: tree.taskByID,
+            taskParentPathByID: tree.taskParentPathByID,
+            readableSegments: readableSegments,
+            sessions: sessions,
+            trackableTaskIDs: Set(catalog.trackableTasks.map(\.id)),
+            processedCommandIDs: processedCommandIDs
         )
         let liveActivity = CommittedMutationLiveActivityProjection.materialize(
             activeSegments: activeSegments,

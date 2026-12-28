@@ -125,7 +125,7 @@ final class TimeSession {
 extension TimeSession {
     /// Sentinel task ID for time tracked without choosing a task yet. Never
     /// stored in `TaskNode`.
-    nonisolated static let unassignedTaskID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    nonisolated static let unassignedTaskID = UnassignedTask.id
 
     /// Every task ID that a readable record may belong to: stored task rows
     /// (including tombstones) plus `unassignedTaskID`.

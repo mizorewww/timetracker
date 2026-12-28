@@ -1,738 +1,508 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "watch.active.empty.message": {
+    "watch.action.addInbox": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn the Digital Crown to open Quick Start."
+            "value": "Save to Inbox"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "旋转数码表冠即可打开“快速开始”。"
+            "value": "记到收件箱"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "旋轉數位錶冠即可開啟「快速開始」。"
+            "value": "記到收件匣"
           }
         }
       }
     },
-    "watch.active.empty.title": {
+    "watch.action.backToFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Active Timer"
+            "value": "Back to %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有正在计时"
+            "value": "回到 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "沒有正在計時"
+            "value": "回到 %@"
           }
         }
       }
     },
-    "watch.active.title": {
+    "watch.action.cancel": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active Timers"
+            "value": "Cancel"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在计时"
+            "value": "取消"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在計時"
+            "value": "取消"
           }
         }
       }
     },
-    "watch.attention.hint": {
+    "watch.action.continueFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens Active Timers to review command and connection status."
+            "value": "Continue %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开“正在计时”页面，查看操作和连接状态。"
+            "value": "继续 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開啟「正在計時」頁面，查看操作和連線狀態。"
+            "value": "繼續 %@"
           }
         }
       }
     },
-    "watch.attention.open": {
+    "watch.action.runAlongside": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review"
+            "value": "Run Alongside"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看状态"
+            "value": "同时计时"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看狀態"
+            "value": "同時計時"
           }
         }
       }
     },
-    "watch.command.discard": {
+    "watch.action.save": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Discard"
+            "value": "Save"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "丢弃"
+            "value": "保存"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "捨棄"
+            "value": "儲存"
           }
         }
       }
     },
-    "watch.command.retry": {
+    "watch.action.stop": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry"
+            "value": "Stop"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试"
+            "value": "停止"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重試"
+            "value": "停止"
           }
         }
       }
     },
-    "watch.command.startFallback": {
+    "watch.action.switch": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start Timer"
+            "value": "Switch"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始计时"
+            "value": "切换"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始計時"
+            "value": "切換"
           }
         }
       }
     },
-    "watch.command.stopFallback": {
+    "watch.action.trackNow": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop Timer"
+            "value": "Track Now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止计时"
+            "value": "先记一段"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止計時"
+            "value": "先記一段"
           }
         }
       }
     },
-    "watch.commandFailure.failed": {
+    "watch.action.undo": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone couldn't complete this action."
+            "value": "Undo"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 未能完成此操作。"
+            "value": "撤销"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 未能完成此操作。"
+            "value": "復原"
           }
         }
       }
     },
-    "watch.commandFailure.invalid": {
+    "watch.boundary.adjacentEndFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone couldn't understand this action."
+            "value": "%1$@ end → %2$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 无法识别此操作。"
+            "value": "%1$@ 结束 → %2$@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 無法識別此操作。"
+            "value": "%1$@ 結束 → %2$@"
           }
         }
       }
     },
-    "watch.commandFailure.missingTask": {
+    "watch.boundary.adjacentStartFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task is no longer available on iPhone."
+            "value": "%1$@ start → %2$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 上已没有这个任务。"
+            "value": "%1$@ 开始 → %2$@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 上已沒有這個任務。"
+            "value": "%1$@ 開始 → %2$@"
           }
         }
       }
     },
-    "watch.commandFailure.timeout": {
+    "watch.boundary.changedFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No confirmation arrived. You can safely retry."
+            "value": "Changed to %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未收到确认，你可以安全重试。"
+            "value": "已改到 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未收到確認，你可以安全重試。"
+            "value": "已改到 %@"
           }
         }
       }
     },
-    "watch.commandFailures.all": {
+    "watch.boundary.minutesFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All Issues"
+            "value": "%@m"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有待处理操作"
+            "value": "%@ 分"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有待處理操作"
+            "value": "%@ 分"
           }
         }
       }
     },
-    "watch.commandFailures.allHint": {
+    "watch.boundary.newEndFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows every action that needs attention."
+            "value": "New end %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示所有需要处理的操作。"
+            "value": "新的结束 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "顯示所有需要處理的操作。"
+            "value": "新的結束 %@"
           }
         }
       }
     },
-    "watch.commandFailures.footer": {
+    "watch.boundary.newStartFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retrying won't run an action twice. Discard only hides this notice."
+            "value": "New start %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试不会重复执行已完成的操作；丢弃只会隐藏此提示。"
+            "value": "新的开始 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重試不會重複執行已完成的操作；捨棄只會隱藏此提示。"
+            "value": "新的開始 %@"
           }
         }
       }
     },
-    "watch.commandFailures.listTitle": {
+    "watch.inbox.prompt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Issues"
+            "value": "Add to Inbox"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "待处理操作"
+            "value": "记到收件箱"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "待處理操作"
+            "value": "記到收件匣"
           }
         }
       }
     },
-    "watch.commandFailures.title": {
+    "watch.offline.pendingFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action Needs Attention"
+            "value": "Saved %lld, syncs when iPhone connects"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作需要处理"
+            "value": "已记下 %lld 条，连上 iPhone 后同步"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作需要處理"
+            "value": "已記下 %lld 條，連上 iPhone 後同步"
           }
         }
       }
     },
-    "watch.commandState.failed": {
+    "watch.resumeNote.prompt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Needs attention"
+            "value": "Where to pick up next"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要处理"
+            "value": "下次从哪继续"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要處理"
+            "value": "下次從哪繼續"
           }
         }
       }
     },
-    "watch.commandState.pending": {
+    "watch.resumeNote.title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pending"
+            "value": "Where to pick up"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "待确认"
+            "value": "下次从哪继续"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "待確認"
+            "value": "下次從哪繼續"
           }
         }
       }
     },
-    "watch.quickStart.empty.message": {
+    "watch.suggestions.title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn the Digital Crown to browse all tasks."
+            "value": "Suggestions"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "旋转数码表冠即可浏览所有任务。"
+            "value": "建议"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "旋轉數位錶冠即可瀏覽所有任務。"
+            "value": "建議"
           }
         }
       }
     },
-    "watch.quickStart.empty.title": {
+    "watch.task.unassigned": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Quick Start Tasks"
+            "value": "Unsorted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有快速开始任务"
+            "value": "未归类"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "沒有快速開始任務"
-          }
-        }
-      }
-    },
-    "watch.quickStart.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick Start"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "快速开始"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "快速開始"
-          }
-        }
-      }
-    },
-    "watch.status.error": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connection problem"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接出现问题"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "連線出現問題"
-          }
-        }
-      }
-    },
-    "watch.status.error.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Time Tracker on your iPhone to reconnect."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在 iPhone 上打开“时间追踪”以重新连接。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請在 iPhone 上開啟「時間追蹤」以重新連線。"
-          }
-        }
-      }
-    },
-    "watch.status.lastUpdated": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Updated"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新于"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新於"
-          }
-        }
-      }
-    },
-    "watch.status.queued": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Action queued"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "操作已排队"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "操作已排隊"
-          }
-        }
-      }
-    },
-    "watch.status.queued.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your iPhone is out of reach. This is sent only if it connects within a few seconds."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone 暂时无法连接。只有在几秒内恢复连接时才会发送。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone 暫時無法連接。只有在幾秒內恢復連接時才會傳送。"
-          }
-        }
-      }
-    },
-    "watch.status.sending": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sending action"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在发送操作"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在傳送操作"
-          }
-        }
-      }
-    },
-    "watch.status.sending.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for your iPhone to confirm."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在等待 iPhone 确认。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在等待 iPhone 確認。"
-          }
-        }
-      }
-    },
-    "watch.status.waiting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for iPhone"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在等待 iPhone"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在等待 iPhone"
-          }
-        }
-      }
-    },
-    "watch.status.waiting.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Time Tracker on your iPhone to sync."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在 iPhone 上打开“时间追踪”进行同步。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請在 iPhone 上開啟「時間追蹤」進行同步。"
+            "value": "未歸類"
           }
         }
       }
@@ -749,36 +519,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有任务"
+            "value": "全部任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有任務"
-          }
-        }
-      }
-    },
-    "watch.tasks.empty.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create a task on your iPhone to start tracking from your watch."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先在 iPhone 上创建任务，然后就能在手表上开始计时。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請先在 iPhone 上建立任務，之後就能在手錶上開始計時。"
+            "value": "全部任務"
           }
         }
       }
@@ -806,52 +553,6 @@
         }
       }
     },
-    "watch.tasks.failedHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retries this action safely."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安全地重试此操作。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安全地重試此操作。"
-          }
-        }
-      }
-    },
-    "watch.tasks.pendingHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This action is waiting for confirmation."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此操作正在等待确认。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此操作正在等待確認。"
-          }
-        }
-      }
-    },
     "watch.tasks.running": {
       "extractionState": "manual",
       "localizations": {
@@ -875,71 +576,71 @@
         }
       }
     },
-    "watch.tasks.runningHint": {
+    "watch.timer.editEndHint": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows this task on the active timers page."
+            "value": "Adjust end time with the Digital Crown."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在“正在计时”页面显示这个任务。"
+            "value": "使用数码表冠调整结束时间。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在「正在計時」頁面顯示這個任務。"
+            "value": "使用數位錶冠調整結束時間。"
           }
         }
       }
     },
-    "watch.tasks.startHint": {
+    "watch.timer.editStartHint": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Starts tracking this task."
+            "value": "Adjust start time with the Digital Crown."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始记录这个任务。"
+            "value": "使用数码表冠调整开始时间。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始記錄這個任務。"
+            "value": "使用數位錶冠調整開始時間。"
           }
         }
       }
     },
-    "watch.tasks.stopHint": {
+    "watch.waiting.message": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stops the running timer for this task."
+            "value": "Open Time Tracker on iPhone to sync."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止这个任务的计时。"
+            "value": "在 iPhone 上打开“时间追踪”进行同步。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止這個任務的計時。"
+            "value": "在 iPhone 上開啟「時間追蹤」進行同步。"
           }
         }
       }

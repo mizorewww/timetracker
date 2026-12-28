@@ -5,28 +5,19 @@ import Foundation
 enum WatchConnectivityPayloadCodec {
     private nonisolated static let kindKey = "kind"
     private nonisolated static let valueKey = "value"
-    private nonisolated static let commandKind = "timerCommand"
-    private nonisolated static let commandResultKind = "commandResult"
+    private nonisolated static let commandQueueKind = "commandQueue"
     private nonisolated static let stateKind = "stateSnapshot"
 
-    nonisolated static func encode(command: WatchTimerCommand) -> [String: Any] {
-        payload(kind: commandKind, value: command)
-    }
-
-    nonisolated static func encode(result: WatchCommandResult) -> [String: Any] {
-        payload(kind: commandResultKind, value: result)
+    nonisolated static func encode(commandQueue: [WatchTimerCommand]) -> [String: Any] {
+        payload(kind: commandQueueKind, value: commandQueue)
     }
 
     nonisolated static func encode(state: WatchStateSnapshot) -> [String: Any] {
         payload(kind: stateKind, value: state)
     }
 
-    nonisolated static func decodeCommand(from payload: [String: Any]) -> WatchTimerCommand? {
-        decode(WatchTimerCommand.self, kind: commandKind, from: payload)
-    }
-
-    nonisolated static func decodeCommandResult(from payload: [String: Any]) -> WatchCommandResult? {
-        decode(WatchCommandResult.self, kind: commandResultKind, from: payload)
+    nonisolated static func decodeCommandQueue(from payload: [String: Any]) -> [WatchTimerCommand]? {
+        decode([WatchTimerCommand].self, kind: commandQueueKind, from: payload)
     }
 
     nonisolated static func decodeState(from payload: [String: Any]) -> WatchStateSnapshot? {

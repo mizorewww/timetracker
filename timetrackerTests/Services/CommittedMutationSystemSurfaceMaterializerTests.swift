@@ -159,8 +159,7 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
             .materialize(now: now)
 
         #expect(surfaces.widgetSnapshot.recentTasks.map(\.taskID) == [pinned.id, used.id])
-        #expect(surfaces.watchSnapshot.recentTasks.sorted { ($0.quickStartRank ?? .max) < ($1.quickStartRank ?? .max) }
-            .map(\.taskID) == [pinned.id, used.id])
+        #expect(surfaces.watchSnapshot.suggestions.first?.taskIDs == [pinned.id, used.id])
     }
 
     private func insertClosedSegment(

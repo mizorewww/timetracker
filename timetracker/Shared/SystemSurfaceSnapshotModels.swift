@@ -18,6 +18,13 @@ nonisolated enum SystemSurfaceLimits {
     }
 }
 
+/// Time tracked without a task yet. No task row ever has this ID.
+nonisolated enum UnassignedTask {
+    static let id = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    static let iconName = "questionmark.circle"
+    static let colorHex = "8E8E93"
+}
+
 /// Shared DTO home for the widget and watch snapshot payloads, so both
 /// surfaces decode and encode identical wire shapes.
 nonisolated struct SystemSurfaceTimerSnapshot: Codable, Equatable, Identifiable, Sendable {
@@ -38,8 +45,6 @@ nonisolated struct SystemSurfaceRecentTaskSnapshot: Codable, Equatable, Identifi
     var path: String
     var colorHex: String?
     var iconName: String?
-    /// Position on the Watch Quick Start page; `nil` for tasks not offered there.
-    var quickStartRank: Int? = nil
 
     nonisolated var id: UUID {
         taskID

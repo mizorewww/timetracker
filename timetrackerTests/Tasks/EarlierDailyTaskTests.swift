@@ -105,7 +105,7 @@ struct EarlierDailyTaskTests {
         let before = try await materialize(after: 0)
         #expect(before.widgetSnapshot.recentTasks.map(\.taskID) == [fixture.today])
         #expect(before.watchSnapshot.recentTasks.map(\.taskID) == [fixture.today])
-        #expect(before.watchSnapshot.recentTasks.map(\.quickStartRank) == [0])
+        #expect(before.watchSnapshot.suggestions.first?.taskIDs == [fixture.today])
 
         try fixture.store.startTask(taskID: fixture.yesterday)
 
@@ -125,14 +125,15 @@ struct EarlierDailyTaskTests {
             .materialize(now: tomorrow)
         #expect(offered.watchSnapshot.recentTasks.map(\.taskID) == [fixture.today])
 
-        let outcome = try WatchCommandProcessor(session: session).process(
-            WatchTimerCommand(
-                id: UUID(), type: .startTask, taskID: fixture.today, segmentID: nil,
-                issuedAt: tomorrow
-            ),
+        let events = WatchCommandProcessor(session: session).process(
+            [WatchTimerCommand(
+                id: UUID(),
+                issuedAt: tomorrow,
+                action: .start(taskID: fixture.today, alongside: false)
+            )],
             now: tomorrow
         )
-        #expect(outcome.result.status == .success)
+        #expect(events.isEmpty == false)
 
         let started = try #require(try SwiftDataTimeTrackingRepository(
             context: ModelContext(fixture.context.container), deviceID: "seed"

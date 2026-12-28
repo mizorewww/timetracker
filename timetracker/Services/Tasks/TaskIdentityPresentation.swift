@@ -21,9 +21,6 @@ nonisolated struct TaskVisualPresentation: Hashable, Sendable {
 /// Single display resolver for time records (title, path, icon, color),
 /// handling live tasks, unassigned records, and unavailable tasks uniformly.
 nonisolated struct TrackedTaskDisplay: Equatable, Sendable {
-    static let unassignedIconName = "questionmark.circle"
-    static let unassignedColorHex = "8E8E93"
-
     static var unassignedTitle: String {
         AppStrings.localized("task.unassigned")
     }
@@ -50,8 +47,8 @@ nonisolated struct TrackedTaskDisplay: Equatable, Sendable {
             return TrackedTaskDisplay(
                 title: unassignedTitle,
                 path: "",
-                iconName: unassignedIconName,
-                colorHex: unassignedColorHex,
+                iconName: UnassignedTask.iconName,
+                colorHex: UnassignedTask.colorHex,
                 isUnassigned: true
             )
         }

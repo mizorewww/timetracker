@@ -1,17 +1,104 @@
 import ActivityKit
+import AppIntents
 import Foundation
 import SwiftUI
 import WidgetKit
 
 struct LockScreenTimerView: View {
+    @Environment(\.activityFamily) private var activityFamily
     let context: ActivityViewContext<TimeTrackingActivityAttributes>
 
     var body: some View {
-        LiveActivityTimerRow(
-            state: context.state,
-            style: .lockScreen
-        )
-        .padding(14)
+        if activityFamily == .small {
+            WatchSmartStackTimerView(state: context.state)
+        } else {
+            VStack(spacing: 10) {
+                LiveActivityTimerRow(
+                    state: context.state,
+                    style: .lockScreen
+                )
+                LiveActivityActionButtons(state: context.state)
+            }
+            .padding(14)
+        }
+    }
+}
+
+/// Compact Apple Watch Smart Stack presentation (`activityFamily == .small`).
+struct WatchSmartStackTimerView: View {
+    let state: TimeTrackingActivityAttributes.ContentState
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    ActivityIconView(state: state, size: 16)
+                    Text(state.taskTitle)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .privacySensitive()
+                }
+                liveActivityStopwatchText(state)
+                    .font(.title3.monospacedDigit().weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button(intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString)) {
+                Image(systemName: "stop.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(Color.red, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "live.action.stop"))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+    }
+}
+
+struct LiveActivityActionButtons: View {
+    let state: TimeTrackingActivityAttributes.ContentState
+
+    private var isUndo: Bool {
+        TimerGoBackPolicy.mode(
+            latestActiveStartedAt: state.latestActiveStartedAt ?? state.startedAt,
+            now: Date()
+        ) == .undo
+    }
+
+    private var showsGoBack: Bool {
+        isUndo || state.previousTaskTitle != nil
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if showsGoBack {
+                Button(intent: GoBackTimerIntent()) {
+                    Label(
+                        String(localized: isUndo ? "live.action.undo" : "live.action.previous"),
+                        systemImage: "arrow.uturn.backward"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .background(.white.opacity(0.18), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button(intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString)) {
+                Label(String(localized: "live.action.stop"), systemImage: "stop.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .background(Color.red, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 

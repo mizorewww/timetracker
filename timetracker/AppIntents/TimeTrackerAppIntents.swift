@@ -23,26 +23,45 @@ struct AddInboxItemIntent: AppIntent {
 
 struct StartTimerIntent: AppIntent {
     static var title: LocalizedStringResource = "Start Timer"
-    static var description = IntentDescription("Start tracking time for a Time Tracker task.")
+    static var description = IntentDescription("Start tracking time for a task, or start an unsorted timer when empty.")
     static var openAppWhenRun = false
 
     @Parameter(title: "Task")
-    var task: TaskNodeAppEntity
+    var task: TaskNodeAppEntity?
+
+    @Parameter(title: "Run Alongside", default: false)
+    var alongside: Bool
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let taskID = try task.uuid()
+        let taskID = try task?.uuid() ?? TimeSession.unassignedTaskID
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).start(taskID: taskID, source: .shortcut, movesToToday: true)
+        ).start(
+            taskID: taskID,
+            source: .shortcut,
+            movesToToday: task != nil,
+            alongside: alongside
+        )
         SystemActionEffects.apply(events: outcome.events)
         return .result()
     }
 }
 
-#if !targetEnvironment(macCatalyst)
-extension StartTimerIntent: LiveActivityIntent {}
-#endif
+struct GoBackTimerIntent: AppIntent {
+    static var title: LocalizedStringResource = "Continue Previous Timer"
+    static var description = IntentDescription("Resume the previous timer, or undo one started moments ago.")
+    static var openAppWhenRun = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let outcome = try StoreScopedTimerCommandCoordinator(
+            session: StoreMutationSession(container: SystemActionContextProvider.container)
+        ).goBack(source: .shortcut)
+        SystemActionEffects.apply(events: outcome.events)
+        return .result()
+    }
+}
 
 struct StopTimerIntent: AppIntent {
     static var title: LocalizedStringResource = "Stop Timer"
@@ -90,7 +109,65 @@ struct StopAllTimersIntent: AppIntent {
     }
 }
 
-/// What a button of the small widget does: the widget has an intent of the same
+/// Interactive widget button intent: starts or switches to a task directly in
+/// the app process without foregrounding the app.
+struct WidgetStartTimerIntent: AppIntent {
+    static var title: LocalizedStringResource = "Start Timer"
+    static var openAppWhenRun = false
+    static var isDiscoverable = false
+
+    @Parameter(title: "Task ID")
+    var taskID: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard let uuid = UUID(uuidString: taskID) else {
+            throw SystemActionCommandError.taskNotFound
+        }
+        let outcome = try StoreScopedTimerCommandCoordinator(
+            session: StoreMutationSession(container: SystemActionContextProvider.container)
+        ).start(taskID: uuid, source: .widget, movesToToday: true)
+        SystemActionEffects.apply(events: outcome.events)
+        return .result()
+    }
+}
+
+/// Interactive widget and Live Activity stop button intent.
+struct WidgetStopTimerIntent: AppIntent {
+    static var title: LocalizedStringResource = "Stop Timer"
+    static var openAppWhenRun = false
+    static var isDiscoverable = false
+
+    @Parameter(title: "Segment ID")
+    var segmentID: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard let uuid = UUID(uuidString: segmentID) else {
+            throw SystemActionCommandError.taskNotFound
+        }
+        let outcome = try StoreScopedTimerCommandCoordinator(
+            session: StoreMutationSession(container: SystemActionContextProvider.container)
+        ).stop(segmentID: uuid)
+        SystemActionEffects.apply(events: outcome.events)
+        return .result()
+    }
+}
+
+/// Opens the focused Inbox quick-capture sheet from the widget or Control Center.
+struct OpenInboxCaptureIntent: AppIntent {
+    static var title: LocalizedStringResource = "Capture to Inbox"
+    static var openAppWhenRun = true
+    static var isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await UIApplication.shared.open(SystemSurfaceDeepLinks.newInboxItem)
+        return .result()
+    }
+}
+
+/// What a Mac Catalyst widget button runs: the widget has an intent of the same
 /// name, and the system opens the app to run this one.
 struct OpenWidgetLinkIntent: AppIntent {
     static var title: LocalizedStringResource = "Open Time Tracker"
@@ -106,6 +183,13 @@ struct OpenWidgetLinkIntent: AppIntent {
         return .result()
     }
 }
+
+#if !targetEnvironment(macCatalyst)
+extension StartTimerIntent: LiveActivityIntent {}
+extension GoBackTimerIntent: LiveActivityIntent {}
+extension WidgetStartTimerIntent: LiveActivityIntent {}
+extension WidgetStopTimerIntent: LiveActivityIntent {}
+#endif
 
 struct ActiveTimerAppEntity: AppEntity, Identifiable {
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Running Timer")
@@ -191,6 +275,16 @@ struct TimeTrackerShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Start Timer",
             systemImageName: "play.fill"
+        )
+
+        AppShortcut(
+            intent: GoBackTimerIntent(),
+            phrases: [
+                "Continue previous timer in \(.applicationName)",
+                "Resume last timer in \(.applicationName)",
+            ],
+            shortTitle: "Continue Previous Timer",
+            systemImageName: "arrow.uturn.backward"
         )
 
         AppShortcut(

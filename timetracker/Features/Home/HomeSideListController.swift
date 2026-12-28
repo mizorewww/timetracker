@@ -38,6 +38,7 @@ final class HomeSupplementarySectionsBuilder {
                 id: "quickStart.\(task.id)",
                 actions: TaskActions(task: task, context: context),
                 onTimer: { [context] in context.toggleTimer(for: task) },
+                onStartAlongside: { [context] in context.start(task, alongside: true) },
                 onSelect: { [store] in store.openTaskDetail(task.id, in: .today) }
             )
         }

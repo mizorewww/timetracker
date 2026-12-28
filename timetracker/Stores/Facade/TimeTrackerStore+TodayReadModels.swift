@@ -45,12 +45,12 @@ extension TimeTrackerStore {
             guard let interval = TrackedTimePolicy.interval(
                 startedAt: segment.startedAt, endedAt: segment.endedAt, now: now, clippedTo: dayInterval
             ) else { return nil }
-            let task = task(for: segment.taskID)
+            let display = display(for: segment)
             return AnalyticsTimelineEntry(
                 id: segment.id,
                 taskID: segment.taskID,
-                title: displayTitle(for: segment),
-                visual: TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex),
+                title: display.title,
+                visual: display.visual,
                 recordEnd: segment.endedAt,
                 interval: interval,
                 day: dayInterval

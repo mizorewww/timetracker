@@ -6,7 +6,9 @@ extension TimeTrackerStore {
         guard let modelContext else { return }
         var descriptor = FetchDescriptor<TaskNode>()
         descriptor.propertiesToFetch = [\.id]
-        ledgerDomainStore.existingTaskIDs = try Set(modelContext.fetch(descriptor).map(\.id))
+        ledgerDomainStore.existingTaskIDs = try TimeSession.readableTaskIDs(
+            storedTaskIDs: modelContext.fetch(descriptor).map(\.id)
+        )
     }
 
     /// Publishes the running timers whose task and session have synced. The

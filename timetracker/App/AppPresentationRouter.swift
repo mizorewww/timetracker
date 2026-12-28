@@ -152,7 +152,7 @@ extension AppPresentationRouter {
         // A task that no longer takes time leaves the choice open.
         let target = taskID ?? store.openTask?.id ?? store.defaultTask?.id
         return present(.manualTime(ManualTimeDraft(
-            taskID: target.flatMap { store.trackableTaskIDs.contains($0) ? $0 : nil }
+            taskID: target.flatMap { store.canRecordTime(forTaskID: $0) ? $0 : nil }
         )))
     }
 

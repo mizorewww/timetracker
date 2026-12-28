@@ -21,7 +21,7 @@ The screenshots show demo data.
 
 ## Features
 
-- **Timers**: run several at once. Restart a task within a minute of stopping it and the last record continues. Forgot to start one? Add the time later.
+- **Timers**: starting another ends the previous one; press and hold to run timers alongside each other. Restart a task within a minute of stopping it and the last record continues. Forgot to start one? Add the time later.
 - **Tasks**: sort them into categories and nest them. Each can have a checklist, notes, an estimate, a due date and a quantity goal, and can repeat every day.
 - **Focus**: a Pomodoro timer with your own focus length, breaks and number of rounds.
 - **Analytics**: time, focus rounds and heatmaps by day, week or month. When timers overlap, Gross Time adds them all up and Wall Time counts each minute once.

@@ -8,6 +8,8 @@ final class TaskPickerViewController: SearchableListViewController {
     private var store: TimeTrackerStore { context.store }
     private let mode: () -> TaskHierarchyPickerMode
     private let onSelect: (UUID) -> Void
+    private let noneTitle: String
+    private let isNoneSelected: Bool?
     private let onSelectNone: (() -> Void)?
     private let onDismiss: () -> Void
     private let onCreateTask: (() -> Void)?
@@ -25,6 +27,8 @@ final class TaskPickerViewController: SearchableListViewController {
         showsCancel: Bool = true,
         onDismiss: @escaping () -> Void = {},
         onCreateTask: (() -> Void)? = nil,
+        noneTitle: String = AppStrings.localized("editor.task.rootLevel"),
+        isNoneSelected: Bool? = nil,
         onSelectNone: (() -> Void)? = nil,
         onSelect: @escaping (UUID) -> Void = { _ in }
     ) {
@@ -32,6 +36,8 @@ final class TaskPickerViewController: SearchableListViewController {
         self.mode = mode
         self.onDismiss = onDismiss
         self.onCreateTask = onCreateTask
+        self.noneTitle = noneTitle
+        self.isNoneSelected = isNoneSelected
         self.onSelectNone = onSelectNone
         self.onSelect = onSelect
         super.init()
@@ -79,15 +85,24 @@ final class TaskPickerViewController: SearchableListViewController {
         var sections: [ListSection] = []
         if mode == .timer {
             var seenTaskIDs = Set<UUID>()
-            let running = store.activeSegments.map(\.taskID)
-                .filter { seenTaskIDs.insert($0).inserted && matches?.contains($0) != false }
+            let running = store.activeSegments
+                .filter { segment in
+                    guard seenTaskIDs.insert(segment.taskID).inserted else { return false }
+                    if let matches {
+                        return matches.contains(segment.taskID)
+                            || store.displayTitle(for: segment).localizedStandardContains(query)
+                    }
+                    return true
+                }
             sections.append(ListSection(
                 id: "running",
                 header: AppStrings.localized("timer.picker.runningHeader"),
-                rows: running.compactMap { taskID in
-                    var row = row(for: taskID)
-                    row?.id = "running.\(taskID)"
-                    return row
+                rows: running.compactMap { segment in
+                    if var row = row(for: segment.taskID) {
+                        row.id = "running.\(segment.taskID)"
+                        return row
+                    }
+                    return runningWithoutTaskRow(for: segment)
                 }
             ))
         }
@@ -101,12 +116,12 @@ final class TaskPickerViewController: SearchableListViewController {
             if let onSelectNone {
                 var none = ListRow.text(
                     id: "none",
-                    title: AppStrings.localized("editor.task.rootLevel")
+                    title: noneTitle
                 ) {
                     UISelectionFeedbackGenerator().selectionChanged()
                     onSelectNone()
                 }
-                if selected.isEmpty { none.accessories = [.checkmark()] }
+                if isNoneSelected ?? selected.isEmpty { none.accessories = [.checkmark()] }
                 sections.append(ListSection(id: "none", rows: [none]))
             }
             sections += store.taskTreeSections(expandedTaskIDs: expandedTaskIDs).map { section in
@@ -223,6 +238,9 @@ final class TaskPickerViewController: SearchableListViewController {
                 self?.reload()
             },
             onTimer: select,
+            onStartAlongside: mode == .timer && isRunning == false && isEnabled
+                ? { [weak self] in self?.runTimerAction(taskID, alongside: true) }
+                : nil,
             // Only the button stops a timer; a tap on the row starts one.
             onSelect: mode == .timer ? (isRunning ? nil : {
                 TaskTimerButton.playFeedback()
@@ -231,13 +249,33 @@ final class TaskPickerViewController: SearchableListViewController {
         )
     }
 
-    private func runTimerAction(_ taskID: UUID) {
+    private func runningWithoutTaskRow(for segment: TimeSegment) -> ListRow {
+        let display = store.display(for: segment)
+        var content = TaskRowContent(
+            identity: TaskIdentityPresentation(
+                id: segment.taskID,
+                title: display.title,
+                parentPath: display.path.isEmpty ? nil : display.path,
+                fullPath: display.title,
+                visual: display.visual
+            )
+        )
+        content.runningSince = segment.startedAt
+        content.timer = .init(kind: .stop, isEnabled: true)
+        return .task(
+            content,
+            id: "running.\(segment.id)",
+            onTimer: { [context] in context.stop(segment) }
+        )
+    }
+
+    private func runTimerAction(_ taskID: UUID, alongside: Bool = false) {
         // A second tap while the sheet leaves would hit the row that moved there.
         guard navigationController?.isBeingDismissed != true, let task = store.task(for: taskID) else { return }
         if let segment = store.activeSegment(for: taskID) {
             context.stop(segment)
         } else {
-            context.start(task, onStart: onDismiss)
+            context.start(task, alongside: alongside, onStart: onDismiss)
         }
     }
 

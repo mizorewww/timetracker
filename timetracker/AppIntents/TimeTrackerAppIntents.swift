@@ -148,16 +148,24 @@ struct ActiveTimerEntityQuery: EntityQuery {
         let timeRepository = SwiftDataTimeTrackingRepository(context: context)
         let activeSegments = try timeRepository.activeSegments()
         let catalog = try TrackableTaskCatalog(context: context)
-        let readableSegments = try catalog.readableSegments(
-            activeSegments,
-            sessions: timeRepository.sessions(ids: Set(activeSegments.map(\.sessionID)))
-        )
-        return readableSegments.compactMap { segment in
-            guard let task = catalog.tree.taskByID[segment.taskID] else { return nil }
+        let sessions = try timeRepository.sessions(ids: Set(activeSegments.map(\.sessionID)))
+        let readableSegments = catalog.readableSegments(activeSegments, sessions: sessions)
+        let titleSnapshotBySessionID = sessions.reduce(into: [UUID: String]()) { result, session in
+            if let title = session.titleSnapshot, title.isEmpty == false {
+                result[session.id] = title
+            }
+        }
+        return readableSegments.map { segment in
+            let display = TrackedTaskDisplay.resolve(
+                taskID: segment.taskID,
+                task: catalog.tree.taskByID[segment.taskID],
+                parentPath: catalog.tree.taskParentPathByID[segment.taskID],
+                titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
+            )
             return ActiveTimerAppEntity(
                 id: segment.id.uuidString,
-                title: task.title,
-                path: catalog.tree.taskParentPathByID[task.id] ?? ""
+                title: display.title,
+                path: display.path
             )
         }
     }

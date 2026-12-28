@@ -3,8 +3,8 @@ import SwiftData
 
 extension TimeTrackerStore {
     @discardableResult
-    func startTask(_ task: TaskNode) throws -> Bool {
-        let didStart = try startTask(taskID: task.id)
+    func startTask(_ task: TaskNode, alongside: Bool = false) throws -> Bool {
+        let didStart = try startTask(taskID: task.id, alongside: alongside)
         if didStart {
             selectTask(task.id, revealInToday: false)
         }
@@ -15,17 +15,24 @@ extension TimeTrackerStore {
     func startTask(
         taskID: UUID,
         source: TimeSessionSource = .timer,
-        movesToToday: Bool = false
+        movesToToday: Bool = false,
+        alongside: Bool = false
     ) throws -> Bool {
         try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0)
-                .start(taskID: taskID, source: source, movesToToday: movesToToday)
+                .start(taskID: taskID, source: source, movesToToday: movesToToday, alongside: alongside)
         }.segmentID != nil
     }
 
     var timerPickerMode: TimerPickerMode {
-        guard activeSegments.isEmpty == false else { return .start }
-        return preferences.allowParallelTimers ? .startAnother : .switchTimer
+        activeSegments.isEmpty ? .start : .switchTimer
+    }
+
+    @discardableResult
+    func goBack(source: TimeSessionSource = .timer) throws -> UUID? {
+        try performLedgerCommand {
+            try StoreScopedTimerCommandCoordinator(session: $0).goBack(source: source)
+        }.segmentID
     }
 
     @discardableResult

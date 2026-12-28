@@ -21,15 +21,6 @@ func makeTestContext() throws -> ModelContext {
     return ModelContext(container)
 }
 
-@MainActor
-func setTestAllowParallelTimers(
-    _ isEnabled: Bool,
-    context: ModelContext
-) throws {
-    try StoreScopedPreferenceCommandCoordinator(session: StoreMutationSession(container: context.container))
-        .set([(.allowParallelTimers, isEnabled)])
-}
-
 /// History and failing saves need a store on disk. SwiftData may close its
 /// files late, so they are left to the system's cleanup.
 @MainActor

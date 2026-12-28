@@ -14,17 +14,22 @@ nonisolated enum CommittedMutationLiveActivityProjection:
         activeSegments: [TimeSegment],
         focusEndBySessionID: [UUID: Date],
         indexes: TaskTreeIndexes,
+        titleSnapshotBySessionID: [UUID: String] = [:],
         now: Date
     ) -> Self {
         guard let segment = activeSegments.first(where: { $0.startedAt <= now }) else { return .inactive }
-        let task = indexes.taskByID[segment.taskID]
-        let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
+        let display = TrackedTaskDisplay.resolve(
+            taskID: segment.taskID,
+            task: indexes.taskByID[segment.taskID],
+            parentPath: indexes.taskParentPathByID[segment.taskID],
+            titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
+        )
         return .active(LiveActivityTimer(
             segmentID: segment.id,
-            taskTitle: SystemSurfaceLimits.title(task?.title ?? AppStrings.activeTimers),
-            taskPath: SystemSurfaceLimits.path(indexes.taskParentPathByID[segment.taskID] ?? ""),
-            iconName: visual.symbolName,
-            colorHex: visual.colorHex,
+            taskTitle: SystemSurfaceLimits.title(display.title),
+            taskPath: SystemSurfaceLimits.path(display.path),
+            iconName: display.visual.symbolName,
+            colorHex: display.visual.colorHex,
             startedAt: segment.startedAt,
             endsAt: focusEndBySessionID[segment.sessionID]
         ))
@@ -103,11 +108,17 @@ actor CommittedMutationSystemSurfaceMaterializer {
             phases.compactMap { phase in phase.run.sessionID.map { ($0, phase.end) } },
             uniquingKeysWith: min
         )
+        let titleSnapshotBySessionID = sessions.reduce(into: [UUID: String]()) { result, session in
+            if let title = session.titleSnapshot, title.isEmpty == false {
+                result[session.id] = title
+            }
+        }
         let widgetSnapshot = WidgetSnapshotProjection.snapshot(
             activeSegments: activeSegments,
             focusEndBySessionID: focusEndBySessionID,
             taskByID: tree.taskByID,
             taskParentPathByID: tree.taskParentPathByID,
+            titleSnapshotBySessionID: titleSnapshotBySessionID,
             recentTasks: quickStartTasks.filter { activeTaskIDs.contains($0.id) == false },
             generatedAt: now
         )
@@ -121,6 +132,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             activeSegments: activeSegments,
             focusEndBySessionID: focusEndBySessionID,
             indexes: tree,
+            titleSnapshotBySessionID: titleSnapshotBySessionID,
             now: now
         )
         return CommittedMutationSystemProjectionMaterialization(

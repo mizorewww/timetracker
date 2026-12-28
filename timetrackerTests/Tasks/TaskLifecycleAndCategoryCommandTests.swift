@@ -142,7 +142,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         try store.startTask(parent)
-        try store.startTask(single)
+        try store.startTask(single, alongside: true)
         let picker = TaskPickerViewController(context: SceneContext(testing: store), mode: .timer)
 
         let sections = picker.makeSections()
@@ -156,7 +156,6 @@ struct TaskLifecycleAndCategoryCommandTests {
         let tasks = ["Focus", "Other"].map { TaskNode(title: $0, parentID: nil, deviceID: "test") }
         tasks.forEach(context.insert)
         try context.save()
-        try setTestAllowParallelTimers(false, context: context)
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let scene = SceneContext(testing: store)

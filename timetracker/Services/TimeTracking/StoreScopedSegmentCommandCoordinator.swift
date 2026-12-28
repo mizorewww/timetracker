@@ -22,11 +22,14 @@ struct StoreScopedSegmentCommandCoordinator {
     func update(draft: SegmentEditorDraft, taskID: UUID) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
             let (segment, run) = try target(draft.segmentID, expecting: draft.baseline, in: ledger)
+            if segment.source == .pomodoro || run != nil, taskID == TimeSession.unassignedTaskID {
+                throw TimeTrackingRepositoryError.taskUnavailable
+            }
             if draft.isActive {
                 guard draft.startedAt <= ledger.now else {
                     throw SegmentMutationError.activeTimerStartInFuture
                 }
-                if taskID != segment.taskID { try ledger.stopOthers(than: segment, for: taskID) }
+                if taskID != segment.taskID { try ledger.stopOthers(than: segment, for: taskID, alongside: true) }
             }
 
             // Moving a record to another task moves its whole session.

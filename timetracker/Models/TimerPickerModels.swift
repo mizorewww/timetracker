@@ -2,7 +2,6 @@ import Foundation
 
 enum TimerPickerMode: Equatable {
     case start
-    case startAnother
     case switchTimer
 }
 
@@ -11,8 +10,6 @@ extension TimerPickerMode {
         switch self {
         case .start:
             AppStrings.startTimer
-        case .startAnother:
-            AppStrings.localized("home.startAnotherTimer")
         case .switchTimer:
             AppStrings.localized("home.switchTimer")
         }
@@ -20,7 +17,7 @@ extension TimerPickerMode {
 
     var systemImage: String {
         switch self {
-        case .start, .startAnother:
+        case .start:
             "plus.circle"
         case .switchTimer:
             "arrow.left.arrow.right.circle"
@@ -31,8 +28,6 @@ extension TimerPickerMode {
         switch self {
         case .start:
             AppStrings.localized("timer.picker.startFooter")
-        case .startAnother:
-            AppStrings.localized("timer.picker.parallelFooter")
         case .switchTimer:
             AppStrings.localized("timer.picker.switchFooter")
         }

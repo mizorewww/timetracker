@@ -16,8 +16,8 @@ struct UserDataExportTests {
             deviceID: "test"
         ))
         context.insert(SyncedPreference(
-            key: AppPreferenceKey.allowParallelTimers.rawValue,
-            valueJSON: "true",
+            key: AppPreferenceKey.todayHeatmapPeriod.rawValue,
+            valueJSON: "\"oneMonth\"",
             deviceID: "test"
         ))
         try context.save()
@@ -26,7 +26,7 @@ struct UserDataExportTests {
 
         #expect(json.contains("\"timetracker.cloudSyncedData\""))
         #expect(json.contains(task.id.uuidString))
-        #expect(json.contains(AppPreferenceKey.allowParallelTimers.rawValue))
+        #expect(json.contains(AppPreferenceKey.todayHeatmapPeriod.rawValue))
         #expect(json.contains("secret-key") == false)
     }
 

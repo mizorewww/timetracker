@@ -10,6 +10,10 @@ extension TimeTrackerStore {
         trackableTaskIDs.contains(task.id)
     }
 
+    func canRecordTime(forTaskID taskID: UUID) -> Bool {
+        taskID == TimeSession.unassignedTaskID || trackableTaskIDs.contains(taskID)
+    }
+
     func isTaskVisible(_ task: TaskNode) -> Bool {
         visibleTaskIDs.contains(task.id)
     }

@@ -6671,29 +6671,6 @@
         }
       }
     },
-    "home.startAnotherTimer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start Another Timer"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再开始一个计时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再開始一個計時"
-          }
-        }
-      }
-    },
     "home.switchTimer": {
       "extractionState": "manual",
       "localizations": {
@@ -11478,29 +11455,6 @@
         }
       }
     },
-    "settings.allowParallelTimers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow Parallel Timers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允许多个任务同时计时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允許多個任務同時計時"
-          }
-        }
-      }
-    },
     "settings.archivedTasks.empty.description": {
       "extractionState": "manual",
       "localizations": {
@@ -12233,52 +12187,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "JSON 會匯出使用者原始記錄和同步偏好。檔案可能包含敏感資料，請妥善保存。可重建的分析快取和同步檢查點不包含在內。"
-          }
-        }
-      }
-    },
-    "settings.displayTiming": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Display and Timing"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示与计时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示與計時"
-          }
-        }
-      }
-    },
-    "settings.displayTiming.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When several tasks run at once, Wall Time counts the clock once, while Gross Time adds up every task."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "多个任务同时计时时，实际时间只计算一次，累计时间会把每个任务分别相加。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "多個任務同時計時時，實際時間只計算一次，累計時間會把每個任務分別相加。"
           }
         }
       }
@@ -15940,6 +15848,29 @@
         }
       }
     },
+    "task.unassigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsorted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未归类"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未歸類"
+          }
+        }
+      }
+    },
     "task.unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -16860,6 +16791,29 @@
         }
       }
     },
+    "timer.action.startAlongside": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Alongside"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時計時"
+          }
+        }
+      }
+    },
     "timer.action.stop": {
       "extractionState": "manual",
       "localizations": {
@@ -16948,29 +16902,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "切換"
-          }
-        }
-      }
-    },
-    "timer.picker.parallelFooter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starting another task keeps running timers active."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "为其他任务开始计时不会停止正在运行的计时。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "為其他任務開始計時不會停止正在執行的計時。"
           }
         }
       }

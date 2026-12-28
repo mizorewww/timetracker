@@ -85,23 +85,15 @@ final class LedgerTransaction {
     }
 
     /// Makes room for a timer on `taskID`: a task runs at most once, and other
-    /// tasks only keep running when parallel timers are allowed.
-    func stopOthers(than kept: TimeSegment?, for taskID: UUID) throws {
-        let allowsParallelTimers = try allowsParallelTimers()
+    /// tasks stop unless `alongside` is true. Never touches segments that
+    /// started at or after `now`.
+    func stopOthers(than kept: TimeSegment?, for taskID: UUID, alongside: Bool = false) throws {
         for segment in try time.activeSegments()
-            where segment.id != kept?.id && (segment.taskID == taskID || allowsParallelTimers == false)
+            where segment.id != kept?.id
+            && segment.startedAt < now
+            && (segment.taskID == taskID || alongside == false)
         {
             try stop(segment)
         }
-    }
-
-    /// Read inside the transaction: a scene, the Watch or a Shortcut may still
-    /// hold an older preference.
-    private func allowsParallelTimers() throws -> Bool {
-        let key = AppPreferenceKey.allowParallelTimers.rawValue
-        let preferences = try context.fetch(
-            FetchDescriptor<SyncedPreference>(predicate: #Predicate { $0.key == key })
-        ).deduplicatedByID()
-        return AppPreferences(syncedPreferences: preferences).allowParallelTimers
     }
 }

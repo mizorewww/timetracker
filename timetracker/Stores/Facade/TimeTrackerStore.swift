@@ -68,6 +68,9 @@ final class TimeTrackerStore {
     /// Subtree-active-timer index cache; see TimeTrackerStore+TaskReadModels.swift.
     @ObservationIgnored var taskIDsWithActiveTimerInSubtreeCache:
         (taskRevision: UInt64, analyticsRevision: UInt, taskIDs: Set<UUID>)?
+    /// Previous-timer cache; see TimeTrackerStore+LedgerReadModels.swift.
+    @ObservationIgnored var previousTimerCache:
+        (taskRevision: UInt64, analyticsRevision: UInt, value: PreviousTimer?)?
     var selectedTaskID: UUID?
     /// The task chosen on the Focus page, which the menu command uses too. An
     /// earlier day of a daily task was meant as such; any other day moves on.

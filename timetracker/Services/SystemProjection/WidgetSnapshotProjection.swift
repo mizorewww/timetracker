@@ -7,22 +7,28 @@ nonisolated enum WidgetSnapshotProjection {
         focusEndBySessionID: [UUID: Date],
         taskByID: [UUID: TaskNode],
         taskParentPathByID: [UUID: String],
+        titleSnapshotBySessionID: [UUID: String] = [:],
         recentTasks: [TaskNode] = [],
         generatedAt: Date
     ) -> WidgetSnapshot {
         WidgetSnapshot(
             generatedAt: generatedAt,
             activeTimers: activeSegments.prefix(SystemSurfaceLimits.maximumActiveTimers).map { segment in
-                let task = taskByID[segment.taskID]
+                let display = TrackedTaskDisplay.resolve(
+                    taskID: segment.taskID,
+                    task: taskByID[segment.taskID],
+                    parentPath: taskParentPathByID[segment.taskID],
+                    titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
+                )
                 return WidgetTimerSnapshot(
                     id: segment.id,
                     taskID: segment.taskID,
-                    title: SystemSurfaceLimits.title(task?.title ?? AppStrings.localized("task.unavailable")),
-                    path: SystemSurfaceLimits.path(taskParentPathByID[segment.taskID] ?? ""),
+                    title: SystemSurfaceLimits.title(display.title),
+                    path: SystemSurfaceLimits.path(display.path),
                     startedAt: min(segment.startedAt, generatedAt),
                     endsAt: focusEndBySessionID[segment.sessionID],
-                    colorHex: task?.colorHex,
-                    iconName: task?.iconName
+                    colorHex: display.colorHex,
+                    iconName: display.iconName
                 )
             },
             recentTasks: recentTasks.prefix(SystemSurfaceLimits.maximumWidgetRecentTasks).map {

@@ -38,7 +38,7 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
     /// Covers the page when nothing can be listed; nil shows the list.
     func showEmptyState(_ configuration: UIContentUnavailableConfiguration?) {
         var configuration = configuration
-        configuration?.background.backgroundColor = Theme.background
+        configuration?.background.backgroundColor = view.backgroundColor ?? Theme.background
         if (contentUnavailableConfiguration == nil) == (configuration == nil) {
             contentUnavailableConfiguration = configuration
         } else {

@@ -11,6 +11,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     private static let maximumContentWidth: CGFloat = 840
 
     let listAppearance: UICollectionLayoutListConfiguration.Appearance
+    var showsSeparators: Bool { true }
     /// For pages that show the time or something that runs.
     private(set) lazy var clock = PageClock { [weak self] in self?.reload() }
     private(set) lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
@@ -37,6 +38,24 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     func reload() {
         setNeedsUpdateProperties()
+    }
+
+    func beginHoldingUpdates() {
+        isHoldingUpdates = true
+    }
+
+    func endHoldingUpdates() {
+        guard isHoldingUpdates else { return }
+        isHoldingUpdates = false
+        reload()
+    }
+
+    func itemIdentifier(at indexPath: IndexPath) -> String? {
+        dataSource.itemIdentifier(for: indexPath)
+    }
+
+    func sectionIdentifier(for sectionIndex: Int) -> String? {
+        dataSource.sectionIdentifier(for: sectionIndex)
     }
 
     /// Until the list has arrived there.
@@ -220,6 +239,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
             var configuration = UICollectionLayoutListConfiguration(appearance: listAppearance)
             // The page draws it, or what the page is presented in.
             configuration.backgroundColor = .clear
+            configuration.showsSeparators = showsSeparators
             if let id = dataSource.sectionIdentifier(for: index), let section = sections[id] {
                 let hasHeader = section.header != nil || section.headerConfiguration != nil
                 configuration.headerMode = hasHeader ? .supplementary : .none
@@ -325,7 +345,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
             cell.accessibilityTraits.insert(.button)
         }
         // The list adds the swipe actions.
-        cell.accessibilityCustomActions = reorderingActions(rowID: rowID)
+        cell.accessibilityCustomActions = row.accessibilityCustomActions + reorderingActions(rowID: rowID)
         cell.automaticallyUpdatesBackgroundConfiguration = false
         cell.configurationUpdateHandler = { [weak self] cell, state in
             guard let cell = cell as? RowCell, let row = self?.rows[rowID] else { return }

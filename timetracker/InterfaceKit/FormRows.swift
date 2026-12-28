@@ -484,6 +484,8 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     }
 
     func textFieldShouldReturn(_: UITextField) -> Bool {
+        // Never intercept Return while an input method is composing candidates.
+        guard markedTextRange == nil else { return true }
         if let onReturn { onReturn() } else { resignFirstResponder() }
         return false
     }

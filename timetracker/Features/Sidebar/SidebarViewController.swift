@@ -1,11 +1,14 @@
 import UIKit
 
 /// The split shell's sidebar: destinations, Settings and the task tree.
+/// Keeps tree expansion while sharing subtask progress counts and collapsed
+/// "Completed n" handling with `TasksViewController`.
 final class SidebarViewController: ListViewController {
     private let context: SceneContext
     private var store: TimeTrackerStore { context.store }
     private var expandedTaskIDs: Set<UUID> = []
     private var collapsedSectionIDs: Set<String> = []
+    private var expandedCompletedSectionIDs: Set<String> = []
     /// The selected task and what was above it when it was last revealed.
     private var revealed: (taskID: UUID?, place: [UUID])?
     private var revealedNewTaskID: UUID?
@@ -44,7 +47,7 @@ final class SidebarViewController: ListViewController {
             )
         }
         let main = ListSection(id: "destinations", rows: destinations + [settingsRow()])
-        return [main] + store.taskTreeSections(expandedTaskIDs: expandedTaskIDs).map { section in
+        return [main] + store.taskTreeReadIndex.sections.map { section in
             let isExpanded = collapsedSectionIDs.contains(section.id) == false
             return ListSection(
                 id: section.id,
@@ -56,9 +59,75 @@ final class SidebarViewController: ListViewController {
                         self?.reload()
                     }
                 ),
-                rows: isExpanded ? section.rows.compactMap { taskRow($0, selectedTaskID: selectedTaskID) } : []
+                rows: isExpanded ? rows(for: section, selectedTaskID: selectedTaskID) : []
             )
         }
+    }
+
+    private func rows(for section: TaskTreeSection, selectedTaskID: UUID?) -> [ListRow] {
+        let partition = store.partitionedRootTasks(in: section)
+        var result = treeModels(below: partition.openRootTaskIDs)
+            .compactMap { taskRow($0, selectedTaskID: selectedTaskID) }
+
+        let completedIDs = partition.completedRootTaskIDs
+        if completedIDs.isEmpty == false {
+            let isShowingCompleted = expandedCompletedSectionIDs.contains(section.id)
+            result.append(completedToggleRow(
+                sectionID: section.id,
+                count: completedIDs.count,
+                isExpanded: isShowingCompleted
+            ))
+            if isShowingCompleted {
+                result += treeModels(below: completedIDs)
+                    .compactMap { taskRow($0, selectedTaskID: selectedTaskID) }
+            }
+        }
+        return result
+    }
+
+    private func treeModels(below rootTaskIDs: [UUID]) -> [TaskTreeRowModel] {
+        var models: [TaskTreeRowModel] = []
+        var pending = rootTaskIDs.reversed().map { (taskID: $0, depth: 0) }
+        while let current = pending.popLast() {
+            let children = store.nonGeneratedChildren(of: current.taskID)
+            let isExpanded = expandedTaskIDs.contains(current.taskID)
+            models.append(TaskTreeRowModel(
+                taskID: current.taskID,
+                depth: current.depth,
+                childCount: children.count,
+                isExpanded: isExpanded
+            ))
+            if isExpanded {
+                pending += children.reversed().map { ($0.id, current.depth + 1) }
+            }
+        }
+        return models
+    }
+
+    private func completedToggleRow(sectionID: String, count: Int, isExpanded: Bool) -> ListRow {
+        let title = String.localizedStringWithFormat(
+            AppStrings.localized("tasks.completed.countFormat"),
+            count
+        )
+        var row = ListRow(
+            id: "sidebar.completed.\(sectionID)",
+            content: [title, isExpanded.description],
+            configuration: { state in
+                var config = UIListContentConfiguration.cell()
+                config.text = title
+                config.textProperties.font = .preferredFont(forTextStyle: .footnote)
+                config.textProperties.color = .secondaryLabel
+                return config.updated(for: state)
+            },
+            isExpanded: isExpanded,
+            onSelect: { [weak self] in
+                self?.expandedCompletedSectionIDs.toggle(sectionID)
+                self?.reload()
+            }
+        )
+        row.actsOnFocus = false
+        row.accessibilityHint = AppStrings.localized(isExpanded ? "tasks.collapse" : "tasks.expand")
+        return row
     }
 
     private func destinationRow(
@@ -108,23 +177,31 @@ final class SidebarViewController: ListViewController {
     private func taskRow(_ model: TaskTreeRowModel, selectedTaskID: UUID?) -> ListRow? {
         guard let task = store.task(for: model.taskID) else { return nil }
         let taskID = task.id
+        let target = store.rowActionTarget(for: task)
+        let subtaskProgress = store.subtaskProgress(for: taskID)
         var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
         content.context = .hierarchical
         content.depth = model.depth
         content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
-        content.checklist = store.checklistProgress(for: task)
-        // The task of today has the name of its template.
-        let role = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]
-        if role == .template { content.note = role?.note }
+
+        let completedDateText = task.isCompleted ? task.completedAt.map { TaskAttributeFormatter.completedDateText($0) } : nil
+        if let completedDateText {
+            content.trailingCaption = completedDateText
+        } else if let subtaskProgress {
+            content.trailingCaption = subtaskProgress.label
+        }
+
+        if target.isRepeating {
+            content.note = .init(symbol: "repeat", text: AppStrings.localized("task.recurrence.row.generated"))
+        }
         content.isRunning = store.showsRunningMark(for: model)
+            || store.activeSegment(for: target.actionTask.id) != nil
         content.isOpen = taskID == selectedTaskID
         content.accessibilityValue = ListFormatter.localizedString(byJoining: [
             content.note?.text,
             content.isRunning ? AppStrings.running : nil,
-            content.checklist?.label,
-            model.childCount > 0
-                ? String.localizedStringWithFormat(AppStrings.localized("tasks.childCount"), model.childCount)
-                : nil,
+            subtaskProgress?.spokenLabel,
+            completedDateText.map { String(format: AppStrings.localized("tasks.completedOnFormat"), $0) },
         ].compactMap(\.self))
 
         var row = ListRow.task(
@@ -156,6 +233,14 @@ final class SidebarViewController: ListViewController {
         revealed = (taskID, place)
         guard let taskID else { return }
         store.reveal(taskID, expandedTaskIDs: &expandedTaskIDs, collapsedSectionIDs: &collapsedSectionIDs)
+        if let task = store.task(for: taskID) {
+            let root = store.rootTask(for: task)
+            if root.isCompleted,
+               let section = store.taskTreeReadIndex.sections.first(where: { $0.rootTaskIDs.contains(root.id) })
+            {
+                expandedCompletedSectionIDs.insert(section.id)
+            }
+        }
     }
 
     private func count(for destination: TimeTrackerStore.DesktopDestination) -> Int? {

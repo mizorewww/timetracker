@@ -10,13 +10,17 @@ struct AppPresentation: Identifiable {
         )
         case quantityEntryEditor(progress: TaskQuantityProgressSnapshot, entry: TaskQuantityEntrySnapshot?)
         case taskCategoryEditor(TaskCategoryEditorDraft)
-        case taskCategoryOrdering
         case manualTime(ManualTimeDraft)
         case segmentEditor(SegmentEditorDraft)
         case startTaskPicker
         case singleTaskPicker(SingleTaskPickerPresentation)
         /// Closes once the closure accepts the category.
-        case taskCategoryPicker(select: (UUID?) -> Bool)
+        case taskCategoryPicker(
+            title: String? = nil,
+            selectedCategoryID: UUID? = nil,
+            showsSelectedCheckmark: Bool = false,
+            select: (UUID?) -> Bool
+        )
         case quickStartEditor(selectedIDs: [UUID])
         /// Opens at a category, or at the list of them.
         case settings(SettingsCategory?)
@@ -110,7 +114,8 @@ extension AppPresentationRouter {
     /// When that edit cannot be saved and belongs to the archived task or one
     /// of its descendants, it stays in the detail and the archive is not
     /// performed; an unsaved edit on an unrelated task does not block it.
-    func archiveTask(_ taskID: UUID, using store: TimeTrackerStore) {
+    @discardableResult
+    func archiveTask(_ taskID: UUID, using store: TimeTrackerStore) -> Bool {
         if let openTaskDetailSave,
            openTaskDetailSave.save() == false,
            openTaskDetailSave.taskID == taskID ||
@@ -120,9 +125,9 @@ extension AppPresentationRouter {
                 title: AppStrings.localized("task.autosave.failed"),
                 message: AppStrings.localized("task.autosave.archiveBlocked")
             )
-            return
+            return false
         }
-        feedbackRouter.perform { try store.archiveSelectedTask(taskID: taskID) }
+        return feedbackRouter.perform { try store.archiveSelectedTask(taskID: taskID) } != nil
     }
 
     @discardableResult

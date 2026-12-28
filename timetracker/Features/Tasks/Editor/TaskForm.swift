@@ -2,13 +2,12 @@ import SnapKit
 import UIKit
 
 /// The editable parts of a task as list sections over a `TaskEditorSession`.
-/// The new-task sheet and the task detail page show the same ones.
+/// Used by `TaskDetailViewController` until the project page replaces it.
 final class TaskForm {
     private let context: SceneContext
     private let session: TaskEditorSession
     private unowned let page: ListViewController
     private var isEditingNotes: Bool
-    private var hasEditedTitle = false
     /// Comes back when the date is only switched off and on.
     private var removedDueDate: Date?
     /// Runs when an edit is complete: a field lost focus or a symbol was picked.
@@ -30,13 +29,6 @@ final class TaskForm {
         isEditingNotes = session.draft.taskID == nil
     }
 
-    /// The sections of the new-task sheet.
-    func sections() -> [ListSection] {
-        [
-            infoSection(titleRows), planSection, quantitySection, recurrenceSection, checklistSection, notesSection,
-        ]
-    }
-
     func openSymbolPicker() {
         page.view.endEditing(true)
         page.show(SymbolPickerViewController(symbolName: draft.iconName, colorHex: draft.colorHex) { [self] in
@@ -47,21 +39,6 @@ final class TaskForm {
     }
 
     // MARK: - Info
-
-    /// The title field of the new-task sheet; the detail page shows the title in
-    /// its header.
-    private var titleRows: [ListRow] {
-        var rows = [ListRow.textField(
-            id: "title",
-            text: draft.title,
-            placeholder: AppStrings.localized("editor.task.name")
-        ) { [self] in
-            hasEditedTitle = true
-            draft.title = $0
-        }]
-        if hasEditedTitle, let titleErrorRow { rows.append(titleErrorRow) }
-        return rows
-    }
 
     var titleErrorRow: ListRow? {
         session.titleError.map {

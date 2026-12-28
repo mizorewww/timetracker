@@ -84,7 +84,7 @@ final class TaskCategoryHeaderView: UIView {
             chevron.setExpanded(isExpanded, animated: window != nil && shownSectionID == section.id)
         }
         shownSectionID = section.id
-        let isExpanded = section.rows.isEmpty ? nil : isExpanded
+        let isExpanded = section.rootTaskIDs.isEmpty && section.rows.isEmpty ? nil : isExpanded
         chevron.alpha = isExpanded == nil ? 0 : 1
 
         toggle.isUserInteractionEnabled = isExpanded != nil

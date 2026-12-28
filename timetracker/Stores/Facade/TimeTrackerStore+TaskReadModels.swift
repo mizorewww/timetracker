@@ -5,6 +5,42 @@ nonisolated struct TaskLedgerActivitySummary: Equatable, Sendable {
     let lastStartedAt: Date
 }
 
+nonisolated struct TaskSubtaskProgress: Equatable, Hashable, Sendable {
+    let completedCount: Int
+    let totalCount: Int
+
+    var label: String {
+        "\(completedCount)/\(totalCount)"
+    }
+
+    var spokenLabel: String {
+        String(format: AppStrings.localized("tasks.subtaskProgressFormat"), completedCount, totalCount)
+    }
+}
+
+struct TaskListSectionPartition: Equatable {
+    let openRootTaskIDs: [UUID]
+    let completedRootTaskIDs: [UUID]
+}
+
+struct TaskDeletionImpact: Equatable {
+    let subtaskCount: Int
+    let timeRecordCount: Int
+}
+
+struct TaskRowActionTarget {
+    /// The task shown by the row (for a repeating task, the template).
+    let displayTask: TaskNode
+    /// The task that starting/stopping a timer and completing act on.
+    let actionTask: TaskNode
+    /// Non-nil when the row represents a repeating task (enabled or disabled).
+    let recurrenceTemplateID: UUID?
+    /// True only when repeating is actively enabled.
+    let isRepeating: Bool
+
+    var favoriteTaskID: UUID { actionTask.id }
+}
+
 extension TimeTrackerStore {
     func isTaskAvailableForTracking(_ task: TaskNode) -> Bool {
         trackableTaskIDs.contains(task.id)
@@ -181,6 +217,135 @@ extension TimeTrackerStore {
 
     func visibleChildCount(for taskID: UUID) -> Int {
         taskTreeReadIndex.visibleChildCount(for: taskID)
+    }
+
+    /// Direct visible children excluding generated recurrence occurrences.
+    func nonGeneratedChildren(of taskID: UUID) -> [TaskNode] {
+        _ = taskReadModelRevision
+        return (taskTreeReadIndex.visibleChildIDsByParentID[taskID] ?? [])
+            .filter { isGeneratedRecurrenceTask(taskID: $0) == false }
+            .compactMap { taskByID[$0] }
+    }
+
+    /// Shared subtask completion count ("3/8") across all visible non-generated
+    /// descendants, used identically by both the project list and the sidebar.
+    func subtaskProgress(for taskID: UUID) -> TaskSubtaskProgress? {
+        _ = taskReadModelRevision
+        var pending = (taskTreeReadIndex.visibleChildIDsByParentID[taskID] ?? [])
+            .filter { isGeneratedRecurrenceTask(taskID: $0) == false }
+        guard pending.isEmpty == false else { return nil }
+        var total = 0
+        var completed = 0
+        var visited = Set<UUID>()
+        while let currentID = pending.popLast() {
+            guard visited.insert(currentID).inserted,
+                  let child = taskByID[currentID]
+            else { continue }
+            total += 1
+            if child.isCompleted { completed += 1 }
+            let next = (taskTreeReadIndex.visibleChildIDsByParentID[currentID] ?? [])
+                .filter { isGeneratedRecurrenceTask(taskID: $0) == false }
+            pending.append(contentsOf: next)
+        }
+        guard total > 0 else { return nil }
+        return TaskSubtaskProgress(completedCount: completed, totalCount: total)
+    }
+
+    /// Splits a section's root tasks into open tasks (preserving sort order)
+    /// and completed tasks (newest completion first), shared by the project
+    /// list and the sidebar.
+    func partitionedRootTasks(in section: TaskTreeSection) -> TaskListSectionPartition {
+        _ = taskReadModelRevision
+        var open: [UUID] = []
+        var completed: [(id: UUID, completedAt: Date, index: Int)] = []
+        for (index, id) in section.rootTaskIDs.enumerated() {
+            guard let task = taskByID[id] else { continue }
+            if task.isCompleted {
+                completed.append((id, task.completedAt ?? .distantPast, index))
+            } else {
+                open.append(id)
+            }
+        }
+        completed.sort { lhs, rhs in
+            if lhs.completedAt != rhs.completedAt {
+                return lhs.completedAt > rhs.completedAt
+            }
+            return lhs.index < rhs.index
+        }
+        return TaskListSectionPartition(
+            openRootTaskIDs: open,
+            completedRootTaskIDs: completed.map(\.id)
+        )
+    }
+
+    /// How many non-generated subtasks and readable time records would be
+    /// hidden when deleting `taskID`.
+    func taskDeletionImpact(for taskID: UUID) -> TaskDeletionImpact {
+        _ = taskReadModelRevision
+        _ = analyticsRevision
+        let branchIDs = taskAndDescendantIDs(for: taskID)
+        let subtaskCount = branchIDs
+            .subtracting([taskID])
+            .filter { isGeneratedRecurrenceTask(taskID: $0) == false }
+            .count
+        let timeRecordCount = ledgerDomainStore.segments(forTaskIDs: branchIDs).count
+        return TaskDeletionImpact(subtaskCount: subtaskCount, timeRecordCount: timeRecordCount)
+    }
+
+    /// Resolves a task to its row display task and action target (latest
+    /// occurrence for a repeating task).
+    func rowActionTarget(for task: TaskNode) -> TaskRowActionTarget {
+        _ = taskReadModelRevision
+        if isTaskRecurrenceTemplate(task) {
+            let summary = recurrenceSummary(forTemplateTaskID: task.id)
+            let latest = summary?.latestOccurrenceTaskID.flatMap { taskByID[$0] }
+            return TaskRowActionTarget(
+                displayTask: task,
+                actionTask: latest ?? task,
+                recurrenceTemplateID: task.id,
+                isRepeating: summary?.isEnabled == true
+            )
+        }
+        if isGeneratedRecurrenceTask(taskID: task.id),
+           let occurrence = taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == task.id }),
+           let template = taskByID[occurrence.templateTaskID],
+           isTaskVisible(template)
+        {
+            let summary = recurrenceSummary(forTemplateTaskID: template.id)
+            let latest = summary?.latestOccurrenceTaskID.flatMap { taskByID[$0] } ?? task
+            return TaskRowActionTarget(
+                displayTask: template,
+                actionTask: latest,
+                recurrenceTemplateID: template.id,
+                isRepeating: summary?.isEnabled == true
+            )
+        }
+        return TaskRowActionTarget(
+            displayTask: task,
+            actionTask: task,
+            recurrenceTemplateID: nil,
+            isRepeating: false
+        )
+    }
+
+    /// Visible favorite tasks backed by `quickStartTaskIDs`, deduplicating
+    /// repeating templates/occurrences in order.
+    func visibleFavoriteActionTargets() -> [TaskRowActionTarget] {
+        _ = taskReadModelRevision
+        var seenDisplayIDs = Set<UUID>()
+        var result: [TaskRowActionTarget] = []
+        for id in quickStartTaskIDs {
+            guard let task = taskByID[id], isTaskVisible(task) else { continue }
+            let target = rowActionTarget(for: task)
+            guard seenDisplayIDs.insert(target.displayTask.id).inserted else { continue }
+            result.append(target)
+        }
+        return result
+    }
+
+    func isFavorited(_ target: TaskRowActionTarget) -> Bool {
+        let pinned = Set(quickStartTaskIDs)
+        return pinned.contains(target.favoriteTaskID) || pinned.contains(target.displayTask.id)
     }
 
     func validParentTasks(for taskID: UUID?) -> [TaskNode] {

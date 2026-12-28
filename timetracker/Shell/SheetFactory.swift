@@ -12,17 +12,15 @@ enum SheetFactory {
         let isOpen = { router.sheet?.id == presentation.id }
         return switch presentation.content {
         case let .taskEditor(draft, returnDestination, startsTimer):
-            sheet(TaskEditorViewController(
+            NewTaskSheetViewController(
                 context: context, draft: draft, returnDestination: returnDestination, startsTimer: startsTimer
-            ))
+            )
         case let .quantityEntryEditor(progress, entry):
             sheet(TaskQuantityEntryViewController(context: context, progress: progress, entry: entry))
         case let .taskCategoryEditor(draft):
             SheetNavigationController(
                 rootViewController: TaskCategoryEditorViewController(context: context, draft: draft)
             )
-        case .taskCategoryOrdering:
-            SheetNavigationController(rootViewController: TaskCategoryOrderingViewController(context: context))
         case .startTaskPicker:
             picker(TaskPickerViewController(context: context, mode: .timer, onDismiss: close, onCreateTask: {
                 router.replace(presentationID: presentation.id, with: .taskEditor(
@@ -38,9 +36,12 @@ enum SheetFactory {
                 onDismiss: close,
                 onSelect: { if isOpen(), picked.selectTask($0) { close() } }
             ))
-        case let .taskCategoryPicker(select):
+        case let .taskCategoryPicker(title, selectedCategoryID, showsSelectedCheckmark, select):
             picker(TaskCategoryPickerViewController(
                 store: store,
+                title: title ?? AppStrings.localized("inbox.route.categoryTask.title"),
+                selectedCategoryID: selectedCategoryID,
+                showsSelectedCheckmark: showsSelectedCheckmark,
                 onCancel: close,
                 onSelect: { if isOpen(), select($0) { close() } }
             ))

@@ -49,6 +49,7 @@ struct ListRow {
     /// For UI tests.
     var identifier: String?
     var accessibilityHint: String?
+    var accessibilityCustomActions: [UIAccessibilityCustomAction] = []
     /// For a row that shows or hides the rows below it; draws a chevron.
     var isExpanded: Bool?
     var indentationLevel = 0

@@ -44,6 +44,9 @@ struct TaskRowContent: Hashable {
     var depth = 0
     var disclosure = Disclosure.none
     var checklist: ChecklistProgress?
+    /// Optional compact trailing label used by the sidebar (e.g. "3/8"
+    /// subtask count or completion date), never truncated.
+    var trailingCaption: String?
     var workedSeconds: Int?
     var isRunning = false
     /// Shows a checkmark: the row is the picker's current choice.
@@ -220,7 +223,9 @@ final class TaskRowView: UIView {
         pathLabel.text = text.secondary
         pathLabel.hide(when: text.secondary == nil)
 
-        if let checklist = content.checklist {
+        if let caption = content.trailingCaption {
+            progressLabel.text = caption
+        } else if let checklist = content.checklist {
             progressBar.setProgress(Float(checklist.fraction), animated: previous != nil)
             progressBar.progressTintColor = UIColor.task(hex: content.identity.visual.colorHex)
             progressLabel.setText(
@@ -238,7 +243,7 @@ final class TaskRowView: UIView {
         }
         noteIcon.image = content.note.flatMap { UIImage(systemName: $0.symbol) }
         noteIcon.hide(when: content.note == nil)
-        reveal(progressStack, content.checklist != nil)
+        reveal(progressStack, content.trailingCaption != nil || content.checklist != nil)
         reveal(runningIcon, content.isRunning)
         reveal(rollingWorked, content.workedSeconds != nil)
         reveal(statusStack, content.isRunning || content.workedSeconds != nil)

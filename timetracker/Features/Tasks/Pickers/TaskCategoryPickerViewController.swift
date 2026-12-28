@@ -1,19 +1,26 @@
 import UIKit
 
-/// Chooses the category for a task made from an inbox item.
+/// Chooses a task category (or Uncategorized).
 final class TaskCategoryPickerViewController: SearchableListViewController {
     private let store: TimeTrackerStore
+    private let selectedCategoryID: UUID?
+    private let showsSelectedCheckmark: Bool
     private let onSelect: (UUID?) -> Void
 
     init(
         store: TimeTrackerStore,
+        title: String = AppStrings.localized("inbox.route.categoryTask.title"),
+        selectedCategoryID: UUID? = nil,
+        showsSelectedCheckmark: Bool = false,
         onCancel: @escaping () -> Void,
         onSelect: @escaping (UUID?) -> Void
     ) {
         self.store = store
+        self.selectedCategoryID = selectedCategoryID
+        self.showsSelectedCheckmark = showsSelectedCheckmark
         self.onSelect = onSelect
         super.init()
-        title = AppStrings.localized("inbox.route.categoryTask.title")
+        self.title = title
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             systemItem: .cancel,
@@ -35,9 +42,10 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
         let title = category?.title ?? AppStrings.localized("taskCategory.uncategorized")
         let symbol = category?.iconName ?? (category == nil ? "tray" : "square.grid.2x2")
         let color = UIColor.task(hex: category?.colorHex) ?? .secondaryLabel
+        let isSelected = showsSelectedCheckmark && id == selectedCategoryID
         var row = ListRow(
             id: id?.uuidString ?? "none",
-            content: [title, symbol, category?.colorHex] as [String?],
+            content: [title, symbol, category?.colorHex, isSelected.description] as [String?],
             configuration: { state in
                 var content = UIListContentConfiguration.cell()
                 content.text = title
@@ -49,6 +57,7 @@ final class TaskCategoryPickerViewController: SearchableListViewController {
                 onSelect(id)
             }
         )
+        if isSelected { row.accessories = [.checkmark()] }
         row.accessibilityHint = AppStrings.localized("inbox.route.categoryTask.selectionHint")
         return (title, row)
     }

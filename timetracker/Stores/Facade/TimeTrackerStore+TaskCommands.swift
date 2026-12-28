@@ -82,6 +82,64 @@ extension TimeTrackerStore {
         )
     }
 
+    @discardableResult
+    func deleteTasks(taskIDs: [UUID]) throws -> Date? {
+        try performStoreCommand(
+            eventsForOutcome: { $0 != nil ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).delete(taskIDs: taskIDs) }
+        )
+    }
+
+    func restoreDeletedTasks(deletedAt: Date) throws {
+        let restored = try performStoreCommand(
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: {
+                try StoreScopedTaskLifecycleCommandCoordinator(session: $0).restoreDeleted(deletedAt: deletedAt)
+            }
+        )
+        if restored {
+            materializeCurrentTaskRecurrences()
+        }
+    }
+
+    @discardableResult
+    func moveTasks(
+        taskIDs: [UUID],
+        to destination: TaskMoveDestination
+    ) throws -> TaskMoveUndoSnapshot {
+        try performStoreCommand(
+            eventsForOutcome: { $0.isEmpty ? [] : [.tasksChanged] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: {
+                try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
+                    .move(taskIDs: taskIDs, to: destination)
+            }
+        )
+    }
+
+    func restoreTaskMove(_ snapshot: TaskMoveUndoSnapshot) throws {
+        try performStoreCommand(
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: {
+                try StoreScopedTaskLifecycleCommandCoordinator(session: $0).restoreMove(snapshot)
+            }
+        )
+    }
+
+    func reorderRootTasks(categoryID: UUID?, orderedIDs: [UUID]) throws {
+        try performStoreCommand(
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: {
+                try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
+                    .reorderRootTasks(categoryID: categoryID, orderedIDs: orderedIDs)
+            }
+        )
+    }
+
     private func handleStoreScopedTaskLifecycleError(_ error: Error) {
         if error is TaskLifecycleMutationError || error is TaskRepositoryError {
             refreshStoreScopedTaskLifecycleReadModels()

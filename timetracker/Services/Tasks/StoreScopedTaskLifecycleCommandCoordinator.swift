@@ -86,6 +86,227 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         }
     }
 
+    /// Soft-deletes one or more tasks and their entire subtrees with a single
+    /// shared `deletedAt` timestamp without touching time records, checklists,
+    /// or quantities. Rejects when any task in the subtrees has active work.
+    /// Returns the shared `deletedAt` timestamp for `restoreDeleted`, or `nil`
+    /// when `taskIDs` is empty.
+    func delete(taskIDs: [UUID], now: Date = Date()) throws -> Date? {
+        let uniqueIDs = Set(taskIDs)
+        guard uniqueIDs.isEmpty == false else { return nil }
+        return try session.withFreshMutationContext { context in
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+            let tasks = try taskRepository.allNodes()
+            let indexes = TaskTreeService.indexes(tasks: tasks)
+            for id in uniqueIDs where indexes.taskByID[id] == nil {
+                throw TaskLifecycleMutationError.taskNotFound
+            }
+
+            let branch = TaskTreeService.withDescendants(
+                uniqueIDs,
+                childrenByParentID: indexes.childrenByParentID
+            )
+            guard try context.taskIDsWithActiveWork().isDisjoint(with: branch) else {
+                throw TaskLifecycleMutationError.activeWorkMustStop
+            }
+
+            let targets = branch.compactMap { indexes.taskByID[$0] }
+            let deletionTimestamp = PersistentLWWMutationDate.strictlyDominating(
+                preferred: now,
+                observed: targets.map(\.updatedAt)
+            )
+            let deviceID = DeviceIdentity.current
+            for task in targets {
+                task.updatedAt = deletionTimestamp
+                task.deletedAt = deletionTimestamp
+                task.deviceID = deviceID
+                task.clientMutationID = UUID()
+            }
+            return deletionTimestamp
+        }
+    }
+
+    /// Restores every task whose LWW winner was soft-deleted at `deletedAt`.
+    func restoreDeleted(deletedAt: Date, now: Date = Date()) throws -> Bool {
+        try session.withFreshMutationContext { context in
+            let allRows = try context.fetch(FetchDescriptor<TaskNode>())
+            let rowsByID = Dictionary(grouping: allRows, by: \.id)
+            let winners = allRows.deduplicatedByID()
+            let targets = winners.filter { $0.deletedAt == deletedAt }
+            guard targets.isEmpty == false else { return false }
+
+            let observedDates = targets.flatMap { rowsByID[$0.id]?.map(\.updatedAt) ?? [$0.updatedAt] }
+            let restoreDate = PersistentLWWMutationDate.strictlyDominating(
+                preferred: now,
+                observed: observedDates
+            )
+            let deviceID = DeviceIdentity.current
+            for task in targets {
+                task.deletedAt = nil
+                task.updatedAt = restoreDate
+                task.deviceID = deviceID
+                task.clientMutationID = UUID()
+            }
+            return true
+        }
+    }
+
+    /// Moves one or more tasks to the end of `destination`, keeping their
+    /// original relative order and moving only the topmost task whenever both
+    /// an ancestor and its descendant are selected. Returns a snapshot that
+    /// `restoreMove(_:)` can use to undo the whole move at once.
+    func move(
+        taskIDs: [UUID],
+        to destination: TaskMoveDestination,
+        now: Date = Date()
+    ) throws -> TaskMoveUndoSnapshot {
+        let selectedSet = Set(taskIDs)
+        guard selectedSet.isEmpty == false else {
+            return TaskMoveUndoSnapshot(entries: [])
+        }
+        return try session.withFreshMutationContext { context in
+            let deviceID = DeviceIdentity.current
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+            let tasks = try taskRepository.allNodes()
+            let indexes = TaskTreeService.indexes(tasks: tasks)
+            let visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
+
+            for id in selectedSet {
+                guard let task = indexes.taskByID[id] else {
+                    throw TaskLifecycleMutationError.taskNotFound
+                }
+                guard task.isArchivedForLifecycle == false, visibleTaskIDs.contains(id) else {
+                    throw TaskLifecycleMutationError.archivedCannotMove
+                }
+            }
+
+            let targetParentID: UUID?
+            let targetCategoryID: UUID?
+            switch destination {
+            case let .parent(parentID):
+                guard visibleTaskIDs.contains(parentID) else {
+                    throw TaskLifecycleMutationError.parentUnavailable
+                }
+                targetParentID = parentID
+                targetCategoryID = nil
+            case let .root(categoryID):
+                if let categoryID, try taskRepository.category(id: categoryID) == nil {
+                    throw TaskRepositoryError.categoryUnavailable
+                }
+                targetParentID = nil
+                targetCategoryID = categoryID
+            }
+
+            let topLevelIDs = selectedSet.filter { id in
+                TaskTreeService.ancestorIDs(of: id, parentIDs: indexes.parentIDs)
+                    .contains(where: selectedSet.contains) == false
+            }
+            let orderedMovedTasks = indexes.tasksInTreeOrder.filter { topLevelIDs.contains($0.id) }
+
+            if let targetParentID {
+                for task in orderedMovedTasks {
+                    if TaskTreeService.subtreeIDs(of: task.id, tasks: tasks).contains(targetParentID) {
+                        throw TaskRepositoryError.invalidMove
+                    }
+                }
+            }
+
+            var last = try taskRepository.lastSortOrder(inProject: targetParentID, nodes: tasks)
+            let undoEntries = try orderedMovedTasks.map { task in
+                let entry = try TaskMoveUndoEntry(
+                    taskID: task.id,
+                    parentID: task.parentID,
+                    sortOrder: task.sortOrder,
+                    categoryID: task.parentID == nil ? taskRepository.categoryID(forRootTaskID: task.id) : nil
+                )
+                last = SortOrderPolicy.after(last)
+                task.parentID = targetParentID
+                task.sortOrder = last ?? 0
+                task.markMutated(at: now, deviceID: deviceID)
+                if entry.categoryID != targetCategoryID {
+                    try taskRepository.setCategoryAssignment(
+                        categoryID: targetCategoryID, forRootTaskID: task.id, now: now
+                    )
+                }
+                return entry
+            }
+            return TaskMoveUndoSnapshot(entries: undoEntries)
+        }
+    }
+
+    /// Undoes a previous `move(taskIDs:to:)`, restoring parent, sortOrder and
+    /// category assignment for every moved task in a single transaction.
+    func restoreMove(_ snapshot: TaskMoveUndoSnapshot, now: Date = Date()) throws -> Bool {
+        guard snapshot.isEmpty == false else { return false }
+        return try session.withFreshMutationContext { context in
+            let deviceID = DeviceIdentity.current
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+            let tasks = try taskRepository.allNodes()
+            let taskByID = tasks.latestByID()
+
+            var changed = false
+            for entry in snapshot.entries {
+                guard let task = taskByID[entry.taskID] else {
+                    throw TaskLifecycleMutationError.taskNotFound
+                }
+                guard taskRepository.canMove(nodeID: entry.taskID, to: entry.parentID, nodes: tasks) else {
+                    if task.isArchivedForLifecycle {
+                        throw TaskLifecycleMutationError.archivedCannotMove
+                    }
+                    if let parentID = entry.parentID,
+                       taskRepository.canReceiveSubtasks(parentID, in: tasks) == false
+                    {
+                        throw TaskLifecycleMutationError.parentUnavailable
+                    }
+                    throw TaskRepositoryError.invalidMove
+                }
+
+                let currentCategoryID = try taskRepository.categoryID(forRootTaskID: entry.taskID)
+                let targetCategoryID = entry.parentID == nil ? entry.categoryID : nil
+
+                if task.parentID != entry.parentID || task.sortOrder != entry.sortOrder {
+                    task.parentID = entry.parentID
+                    task.sortOrder = entry.sortOrder
+                    task.markMutated(at: now, deviceID: deviceID)
+                    changed = true
+                }
+                if currentCategoryID != targetCategoryID {
+                    try taskRepository.setCategoryAssignment(
+                        categoryID: targetCategoryID,
+                        forRootTaskID: entry.taskID,
+                        now: now
+                    )
+                    changed = true
+                }
+            }
+            return changed
+        }
+    }
+
+    /// Puts the root tasks of a category, or without one, into a new order. Those
+    /// that `orderedIDs` leaves out, such as hidden ones, follow in their old order.
+    func reorderRootTasks(categoryID: UUID?, orderedIDs: [UUID], now: Date = Date()) throws -> Bool {
+        try session.withFreshMutationContext { context in
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+            let tasks = try taskRepository.allNodes()
+            let visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
+            let categoryByRootID = try Self.effectiveCategoryByRootTaskID(repository: taskRepository)
+            let siblings = (TaskTreeService.indexes(tasks: tasks).childrenByParentID[nil] ?? [])
+                .filter { visibleTaskIDs.contains($0.id) && categoryByRootID[$0.id] == categoryID }
+            let siblingByID = siblings.latestByID()
+            let ordered = orderedIDs.compactMap { siblingByID[$0] }
+            let rest = siblings.filter { orderedIDs.contains($0.id) == false }
+
+            var changed = false
+            for (index, task) in (ordered + rest).enumerated() where task.sortOrder != SortOrderPolicy.position(index) {
+                task.sortOrder = SortOrderPolicy.position(index)
+                task.markMutated(at: now, deviceID: DeviceIdentity.current)
+                changed = true
+            }
+            return changed
+        }
+    }
+
     /// Marks or unmarks the latest generated occurrence of a repeating task as
     /// skipped.
     func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool, now: Date = Date()) throws -> Bool {
@@ -93,6 +314,20 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             try TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: now)
                 .setOccurrenceSkipped(taskID: taskID, isSkipped: isSkipped)
         }
+    }
+
+    private static func effectiveCategoryByRootTaskID(
+        repository: SwiftDataTaskRepository
+    ) throws -> [UUID: UUID] {
+        let liveCategoryIDs = try Set(repository.categories().map(\.id))
+        return try repository.categoryAssignments()
+            .logicalWinners(by: \.taskID)
+            .compactMapValues { assignment in
+                guard assignment.deletedAt == nil, liveCategoryIDs.contains(assignment.categoryID) else {
+                    return nil
+                }
+                return assignment.categoryID
+            }
     }
 }
 

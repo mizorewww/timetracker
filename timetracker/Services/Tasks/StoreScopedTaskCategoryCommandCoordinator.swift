@@ -19,6 +19,21 @@ struct StoreScopedTaskCategoryCommandCoordinator {
         try withRepository { try $0.reorderCategories(orderedCategoryIDs: orderedCategoryIDs) }
     }
 
+    @discardableResult
+    func create(title: String) throws -> UUID {
+        try session.withFreshMutationContext { context in
+            let repository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+            let defaults = TaskCategoryEditorDraft()
+            let category = try repository.createCategory(
+                title: title,
+                colorHex: defaults.colorHex,
+                iconName: defaults.iconName,
+                includesInForecast: defaults.includesInForecast
+            )
+            return category.id
+        }
+    }
+
     func save(draft: TaskCategoryEditorDraft) throws -> Bool {
         try withRepository { repository in
             guard let baseline = draft.baseline else {

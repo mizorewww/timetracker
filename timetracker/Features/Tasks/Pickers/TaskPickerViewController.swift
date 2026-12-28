@@ -143,7 +143,67 @@ final class TaskPickerViewController: SearchableListViewController {
 
     // MARK: - Rows
 
-    /// `tree` is nil outside the tree, where the row names its parent instead.
+    /// Shared task row builder used by `TaskPickerViewController` and
+    /// `TaskLocationPickerViewController`. `tree` is nil outside the tree, where
+    /// the row names its parent instead.
+    static func taskRow(
+        for task: TaskNode,
+        in tree: TaskTreeRowModel?,
+        hasChildren: Bool,
+        store: TimeTrackerStore,
+        isSelected: Bool = false,
+        isEnabled: Bool = true,
+        showsRunningMark: Bool = true,
+        runningSegment: TimeSegment? = nil,
+        timer: TaskRowContent.Timer? = nil,
+        selectionAccessibilityStatus: String? = nil,
+        accessibilityHint: String? = nil,
+        menu: [RowAction] = [],
+        onToggleExpansion: @escaping () -> Void,
+        onTimer: (() -> Void)? = nil,
+        onSelect: (() -> Void)?
+    ) -> ListRow {
+        let taskID = task.id
+        var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
+        if let tree {
+            content.context = .hierarchical
+            content.depth = tree.depth
+            content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
+        }
+        content.checklist = store.checklistProgress(for: task)
+        content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
+        if let runningSegment {
+            content.runningSince = runningSegment.startedAt
+            content.note = store.focusNote(for: runningSegment) ?? content.note
+        } else {
+            content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
+        }
+        if showsRunningMark {
+            let isRunning = store.activeSegment(for: taskID) != nil
+            content.isRunning = tree.map(store.showsRunningMark) ?? isRunning
+        }
+        content.isChosen = isSelected
+        content.isEnabled = isEnabled
+        content.timer = timer
+        content.accessibilityValue = ListFormatter.localizedString(byJoining: [
+            content.identity.fullPath,
+            content.note?.text,
+            content.isRunning ? AppStrings.running : nil,
+            selectionAccessibilityStatus,
+            content.workedSeconds.map(\.spokenWorkedTime),
+            content.checklist?.spokenLabel,
+        ].compactMap(\.self))
+        content.accessibilityHint = accessibilityHint
+        var row = ListRow.task(
+            content,
+            onToggleExpansion: onToggleExpansion,
+            onTimer: onTimer ?? onSelect,
+            onSelect: onSelect
+        )
+        row.menu = menu
+        return row
+    }
+
     private func row(
         for task: TaskNode,
         in tree: TaskTreeRowModel?,
@@ -159,75 +219,63 @@ final class TaskPickerViewController: SearchableListViewController {
         // An unavailable task can still be stopped or taken out of a selection.
         let canLeave = mode == .timer ? isRunning : mode.allowsMultipleSelection && isSelected
         let isEnabled = (isAvailable || canLeave) && isLimitReached == false
-
-        var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
-        if let tree {
-            content.context = .hierarchical
-            content.depth = tree.depth
-            content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
-        }
-        content.checklist = store.checklistProgress(for: task)
-        content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
-        if mode == .timer, let runningSegment {
-            content.runningSince = runningSegment.startedAt
-            content.note = store.focusNote(for: runningSegment) ?? content.note
-        } else {
-            content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
-        }
-        // A timer is chosen below a list of those that run.
-        if mode != .timer { content.isRunning = tree.map(store.showsRunningMark) ?? isRunning }
-        content.isChosen = isSelected
-        content.isEnabled = isEnabled
-        content.accessibilityValue = ListFormatter.localizedString(byJoining: [
-            content.identity.fullPath,
-            content.note?.text,
-            content.isRunning ? AppStrings.running : nil,
-            mode.allowsMultipleSelection
-                ? AppStrings.localized(isSelected ? "taskPicker.selection.selected" : "taskPicker.selection.notSelected")
-                : nil,
-            content.workedSeconds.map(\.spokenWorkedTime),
-            content.checklist?.spokenLabel,
-        ].compactMap(\.self))
+        let selectionStatus = mode.allowsMultipleSelection
+            ? AppStrings.localized(isSelected ? "taskPicker.selection.selected" : "taskPicker.selection.notSelected")
+            : nil
         let unavailableReason = AppStrings.localized(
             store.isTaskRecurrenceTemplate(task)
                 ? "task.recurrence.template.trackingUnavailable"
                 : "task.parentUnavailable"
         )
 
-        let select: () -> Void
+        let timer: TaskRowContent.Timer?
+        let accessibilityHint: String?
+        let onTimer: () -> Void
+        let onRowSelect: (() -> Void)?
         if let selection = mode.selectionContext {
-            content.accessibilityHint = isLimitReached
+            timer = nil
+            accessibilityHint = isLimitReached
                 ? mode.limitReachedHint
                 : (isEnabled ? selection.selectionHint : unavailableReason)
-            select = { [onSelect] in
+            let select = { [onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
                 onSelect(taskID)
             }
+            onTimer = select
+            onRowSelect = select
         } else {
             let kind: TaskTimerActionKind = isRunning
                 ? .stop
                 : store.timerPickerMode == .switchTimer ? .switchTimer : .start
-            content.timer = .init(
-                kind: kind,
-                isEnabled: isEnabled
-            )
-            if isRunning == false {
-                content.accessibilityHint = isEnabled ? kind.accessibilityHint : unavailableReason
+            timer = .init(kind: kind, isEnabled: isEnabled)
+            accessibilityHint = isRunning ? nil : (isEnabled ? kind.accessibilityHint : unavailableReason)
+            let select: () -> Void = { [weak self] in self?.runTimerAction(taskID) }
+            onTimer = select
+            // Only the button stops a timer; a tap on the row starts one.
+            onRowSelect = isRunning ? nil : {
+                TaskTimerButton.playFeedback()
+                select()
             }
-            select = { [weak self] in self?.runTimerAction(taskID) }
         }
-        return .task(
-            content,
+
+        return Self.taskRow(
+            for: task,
+            in: tree,
+            hasChildren: hasChildren,
+            store: store,
+            isSelected: isSelected,
+            isEnabled: isEnabled,
+            showsRunningMark: mode != .timer,
+            runningSegment: mode == .timer ? runningSegment : nil,
+            timer: timer,
+            selectionAccessibilityStatus: selectionStatus,
+            accessibilityHint: accessibilityHint,
             onToggleExpansion: { [weak self] in
                 self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()
             },
-            onTimer: select,
-            // Only the button stops a timer; a tap on the row starts one.
-            onSelect: mode == .timer ? (isRunning ? nil : {
-                TaskTimerButton.playFeedback()
-                select()
-            }) : select
+            onTimer: onTimer,
+            onSelect: onRowSelect
         )
     }
 

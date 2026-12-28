@@ -98,7 +98,7 @@ struct StoreScopedInboxCommandCoordinatorTests {
         _ = try inbox.reorder(orderedItemIDs: [b.id, a.id])
         #expect(try openItems(context.container).map(\.id) == [b.id, a.id])
         _ = try inbox.updateTitle(itemID: a.id, title: "A renamed")
-        _ = try inbox.toggle(itemID: b.id)
+        _ = try inbox.setCompleted(itemID: b.id, isCompleted: true)
         _ = try inbox.delete(itemID: a.id)
 
         let rows = try ModelContext(context.container).fetch(FetchDescriptor<InboxItem>())

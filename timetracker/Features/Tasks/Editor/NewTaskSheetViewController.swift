@@ -185,15 +185,14 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
             make.height.equalTo(1 / max(traitCollection.displayScale, 1))
         }
 
-        destinationButton.showsMenuAsPrimaryAction = true
         destinationButton.accessibilityIdentifier = "newTask.destination.button"
         destinationButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         destinationButton.snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Theme.minimumTarget)
         }
-        destinationButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
-            completion(self?.destinationMenuElements() ?? [])
-        }])
+        destinationButton.addAction(UIAction { [weak self] _ in
+            self?.openLocationPicker()
+        }, for: .primaryActionTriggered)
 
         iconButton.accessibilityIdentifier = "newTask.icon.button"
         iconButton.accessibilityLabel = AppStrings.localized("editor.task.symbolColor")
@@ -343,71 +342,30 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
 
     // MARK: - Pickers
 
-    private func destinationMenuElements() -> [UIMenuElement] {
-        var elements: [UIMenuElement] = [
-            UIAction(
-                title: AppStrings.localized("newTask.destination.chooseCategory"),
-                image: UIImage(systemName: "square.grid.2x2")
-            ) { [weak self] _ in
-                self?.openCategoryPicker()
-            },
-        ]
-        if store.validParentTasks(for: nil).isEmpty == false {
-            elements.append(UIAction(
-                title: AppStrings.localized("newTask.destination.chooseProject"),
-                image: UIImage(systemName: "folder")
-            ) { [weak self] _ in
-                self?.openParentPicker()
-            })
-        }
-        return elements
-    }
-
-    private func openCategoryPicker() {
+    private func openLocationPicker() {
         view.endEditing(true)
-        let picker = TaskCategoryPickerViewController(
-            store: store,
-            title: AppStrings.localized("taskCategory.title"),
-            selectedCategoryID: draft.parentID == nil ? draft.categoryID : nil,
-            showsSelectedCheckmark: draft.parentID == nil,
+        let currentDestination: TaskMoveDestination = if let parentID = draft.parentID {
+            .parent(parentID)
+        } else {
+            .root(categoryID: draft.categoryID)
+        }
+        let picker = TaskLocationPickerViewController(
+            context: context,
+            title: AppStrings.localized("newTask.destination"),
+            currentDestination: currentDestination,
             onCancel: { [weak self] in
                 self?.presentedViewController?.dismiss(animated: true)
             },
-            onSelect: { [weak self] categoryID in
+            onSelect: { [weak self] destination in
                 guard let self else { return }
-                draft.parentID = nil
-                draft.categoryID = categoryID
-                presentedViewController?.dismiss(animated: true)
-                refreshUI()
-            }
-        )
-        presentModalPicker(picker)
-    }
-
-    private func openParentPicker() {
-        view.endEditing(true)
-        let candidateIDs = Set(store.validParentTasks(for: nil).map(\.id) + [draft.parentID].compactMap(\.self))
-        let mode = TaskHierarchyPickerMode.singleSelection(
-            selectedTaskID: draft.parentID,
-            context: .taskParent(candidateIDs: candidateIDs)
-        )
-        let picker = TaskPickerViewController(
-            context: context,
-            mode: mode,
-            showsCancel: true,
-            onDismiss: { [weak self] in
-                self?.presentedViewController?.dismiss(animated: true)
-            },
-            onSelectNone: { [weak self] in
-                guard let self else { return }
-                draft.parentID = nil
-                presentedViewController?.dismiss(animated: true)
-                refreshUI()
-            },
-            onSelect: { [weak self] parentID in
-                guard let self else { return }
-                draft.parentID = parentID
-                draft.categoryID = nil
+                switch destination {
+                case let .root(categoryID):
+                    draft.parentID = nil
+                    draft.categoryID = categoryID
+                case let .parent(parentID):
+                    draft.parentID = parentID
+                    draft.categoryID = nil
+                }
                 presentedViewController?.dismiss(animated: true)
                 refreshUI()
             }

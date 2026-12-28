@@ -8,11 +8,13 @@ enum UndoToast {
     private static let activeToasts = NSMapTable<UIView, UndoToastView>.weakToWeakObjects()
 
     /// Registers `undo` on `viewController.undoManager` and shows a bottom
-    /// dismissible toast with an Undo button.
+    /// dismissible toast with an Undo button. When `onOpen` is provided,
+    /// tapping the message area runs it and dismisses the toast.
     static func show(
         in viewController: UIViewController,
         message: String,
         actionName: String? = nil,
+        onOpen: (() -> Void)? = nil,
         undo: @escaping () -> Void
     ) {
         let entry = UndoToastEntry(undoManager: viewController.undoManager, undo: undo)
@@ -26,9 +28,12 @@ enum UndoToast {
         }
 
         guard let hostView = viewController.viewIfLoaded else { return }
+        if viewController.canBecomeFirstResponder, hostView.containsFirstResponder == false {
+            viewController.becomeFirstResponder()
+        }
         activeToasts.object(forKey: hostView)?.dismiss(animated: true)
 
-        let toast = UndoToastView(message: message) {
+        let toast = UndoToastView(message: message, onOpen: onOpen) {
             entry.performFromButton()
         }
         entry.toast = toast
@@ -80,7 +85,7 @@ private final class UndoToastView: UIView {
     private var onDismissed: (() -> Void)?
     private var isDismissing = false
 
-    init(message: String, onUndo: @escaping () -> Void) {
+    init(message: String, onOpen: (() -> Void)? = nil, onUndo: @escaping () -> Void) {
         super.init(frame: .zero)
         accessibilityIdentifier = "undo.toast"
 
@@ -125,7 +130,37 @@ private final class UndoToastView: UIView {
         }, for: .primaryActionTriggered)
 
         stack.spacing = 12
-        stack.addArrangedSubview(messageLabel)
+        if let onOpen {
+            let openControl = UIControl()
+            openControl.accessibilityIdentifier = "undo.toast.open"
+            openControl.isAccessibilityElement = true
+            openControl.accessibilityLabel = message
+            openControl.accessibilityTraits = .button
+            openControl.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            openControl.snp.makeConstraints { make in
+                make.height.greaterThanOrEqualTo(Theme.minimumTarget)
+            }
+
+            let chevron = UIImageView(image: UIImage(systemName: "chevron.right"))
+            chevron.preferredSymbolConfiguration = .init(textStyle: .caption1)
+            chevron.tintColor = .tertiaryLabel
+            chevron.setContentHuggingPriority(.required, for: .horizontal)
+            chevron.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+            let infoStack = UIStackView(arrangedSubviews: [messageLabel, chevron])
+            infoStack.spacing = 6
+            infoStack.alignment = .center
+            infoStack.isUserInteractionEnabled = false
+            infoStack.pin(to: openControl)
+
+            openControl.addAction(UIAction { [weak self] _ in
+                self?.dismiss(animated: true)
+                onOpen()
+            }, for: .touchUpInside)
+            stack.addArrangedSubview(openControl)
+        } else {
+            stack.addArrangedSubview(messageLabel)
+        }
         stack.addArrangedSubview(undoButton)
         stack.pin(to: surface.contentView, insets: NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 10))
 

@@ -5,10 +5,7 @@ import UIKit
 /// groups (root tasks only, inline "+ New Project", collapsed "Completed n"),
 /// and Uncategorized last. Supports native drag & drop for tasks and categories
 /// alongside context menus, swipes, and undo toasts.
-final class TasksViewController: SearchableListViewController,
-    UICollectionViewDragDelegate,
-    UICollectionViewDropDelegate
-{
+final class TasksViewController: SearchableListViewController {
     private enum SectionID {
         static let favorites = "favorites"
         static let projects = "projects"
@@ -51,7 +48,6 @@ final class TasksViewController: SearchableListViewController,
     /// Mirrors the currently rendered `"projects"` rows for exact drag/drop mapping.
     private var renderedProjectItems: [ProjectItem] = []
     private var renderedFavoriteTargets: [TaskRowActionTarget] = []
-    private var activeDragPayload: DragPayload?
 
     override var showsSeparators: Bool { false }
 
@@ -72,9 +68,7 @@ final class TasksViewController: SearchableListViewController,
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         collectionView.backgroundColor = .systemBackground
-        collectionView.dragDelegate = self
-        collectionView.dropDelegate = self
-        collectionView.dragInteractionEnabled = true
+        liftsRows = true
     }
 
     override func updateProperties() {
@@ -184,10 +178,12 @@ final class TasksViewController: SearchableListViewController,
                 showsParentPath: false,
                 categoryID: store.effectiveCategory(for: target.displayTask)?.id
             )
-            row.accessibilityCustomActions = favoriteReorderAccessibilityActions(
+            row.accessibilityCustomActions = reorderAccessibilityActions(
                 at: index,
-                targets: targets
-            )
+                count: targets.count
+            ) { [weak self] targetIndex in
+                self?.moveFavorite(from: index, to: targetIndex, targets: targets) ?? false
+            }
             return row
         }
         return ListSection(
@@ -234,11 +230,14 @@ final class TasksViewController: SearchableListViewController,
                     showsParentPath: false,
                     categoryID: section.categoryID
                 )
-                row.accessibilityCustomActions = openTaskReorderAccessibilityActions(
+                row.accessibilityCustomActions = reorderAccessibilityActions(
                     at: openIndex,
-                    openIDs: openIDs,
-                    categoryID: section.categoryID
-                )
+                    count: openIDs.count
+                ) { [weak self] targetIndex in
+                    var next = openIDs
+                    next.swapAt(openIndex, targetIndex)
+                    return self?.reorderOpenTasksWithUndo(categoryID: section.categoryID, previous: openIDs, next: next) ?? false
+                }
                 rows.append(row)
             }
 
@@ -318,12 +317,18 @@ final class TasksViewController: SearchableListViewController,
             },
             background: { _ in .clear() }
         )
-        row.isReorderable = false
         if let categoryID = section.categoryID {
-            row.accessibilityCustomActions = categoryReorderAccessibilityActions(
-                categoryID: categoryID,
-                at: categoryIndex
-            )
+            let ordered = store.taskCategories.map(\.id)
+            if ordered.indices.contains(categoryIndex), ordered[categoryIndex] == categoryID {
+                row.accessibilityCustomActions = reorderAccessibilityActions(
+                    at: categoryIndex,
+                    count: ordered.count
+                ) { [weak self] targetIndex in
+                    var next = ordered
+                    next.swapAt(categoryIndex, targetIndex)
+                    return self?.reorderCategoriesWithUndo(previous: ordered, next: next) ?? false
+                }
+            }
         }
         return row
     }
@@ -331,7 +336,7 @@ final class TasksViewController: SearchableListViewController,
     private func inlineAddRow(sectionID: String, categoryID: UUID?) -> ListRow {
         let isEditing = inlineAddSectionID == sectionID
         let rowID = "add.\(sectionID)"
-        var row = ListRow(
+        return ListRow(
             id: rowID,
             content: isEditing,
             configuration: { [weak self] _ in
@@ -353,8 +358,6 @@ final class TasksViewController: SearchableListViewController,
                 self?.beginInlineProjectCreation(in: sectionID)
             }
         )
-        row.isReorderable = false
-        return row
     }
 
     private func completedToggleRow(sectionID: String, count: Int, isExpanded: Bool) -> ListRow {
@@ -380,7 +383,6 @@ final class TasksViewController: SearchableListViewController,
                 self?.reload()
             }
         )
-        row.isReorderable = false
         row.accessibilityHint = AppStrings.localized(isExpanded ? "tasks.collapse" : "tasks.expand")
         return row
     }
@@ -479,7 +481,6 @@ final class TasksViewController: SearchableListViewController,
                 store.openTaskDetail(displayTask.id)
             }
         )
-        row.isReorderable = false
         row.leadingSwipe = actions.leading
         row.trailingSwipe = actions.trailing
         row.menu = actions.menu
@@ -562,11 +563,11 @@ final class TasksViewController: SearchableListViewController,
             self?.toggleCompleted(target)
         }
 
-        let moveToCategoryAction = RowAction(
-            title: AppStrings.localized("tasks.action.moveToCategory"),
+        let moveAction = RowAction(
+            title: AppStrings.localized("tasks.action.move"),
             symbol: "folder"
         ) { [weak self] in
-            self?.presentMoveToCategory(for: displayTask, currentCategoryID: currentCategoryID)
+            self?.presentMove(for: displayTask, currentCategoryID: currentCategoryID)
         }
 
         let archiveAction = RowAction(
@@ -592,7 +593,7 @@ final class TasksViewController: SearchableListViewController,
 
         let leading = [favoriteAction]
         let trailing = [deleteAction, archiveAction].filter(\.isEnabled)
-        let menu = [completeAction, favoriteAction, moveToCategoryAction, archiveAction, deleteAction]
+        let menu = [completeAction, favoriteAction, moveAction, archiveAction, deleteAction]
         return (leading, trailing, menu)
     }
 
@@ -633,30 +634,42 @@ final class TasksViewController: SearchableListViewController,
         }
     }
 
-    private func presentMoveToCategory(for task: TaskNode, currentCategoryID: UUID?) {
+    private func presentMove(for task: TaskNode, currentCategoryID: UUID?) {
         let taskID = task.id
         let taskTitle = task.title
-        context.presentationRouter.present(.taskCategoryPicker(
-            title: AppStrings.localized("tasks.action.moveToCategory.title"),
-            selectedCategoryID: currentCategoryID,
-            showsSelectedCheckmark: true
-        ) { [weak self] targetCategoryID in
-            self?.moveTaskWithUndo(taskID: taskID, taskTitle: taskTitle, toCategoryID: targetCategoryID) ?? false
-        })
+        let currentDestination: TaskMoveDestination = if let parentID = task.parentID {
+            .parent(parentID)
+        } else {
+            .root(categoryID: currentCategoryID)
+        }
+        let excludedIDs = TaskTreeService.subtreeIDs(of: taskID, tasks: store.tasks)
+        context.presentationRouter.present(.taskLocationPicker(TaskLocationPickerPresentation(
+            title: AppStrings.localized("tasks.action.move.title"),
+            currentDestination: currentDestination,
+            excludedTaskIDs: excludedIDs
+        ) { [weak self] destination in
+            guard destination != currentDestination else { return true }
+            return self?.moveTaskWithUndo(taskID: taskID, taskTitle: taskTitle, to: destination) ?? false
+        }))
     }
 
     @discardableResult
-    private func moveTaskWithUndo(taskID: UUID, taskTitle: String, toCategoryID: UUID?) -> Bool {
+    private func moveTaskWithUndo(taskID: UUID, taskTitle: String, to destination: TaskMoveDestination) -> Bool {
         let snapshot: TaskMoveUndoSnapshot? = context.feedbackRouter.perform {
-            try store.moveTasks(taskIDs: [taskID], to: .root(categoryID: toCategoryID))
+            try store.moveTasks(taskIDs: [taskID], to: destination)
         }
         guard let snapshot, snapshot.isEmpty == false else { return false }
-        let destinationName = toCategoryID.flatMap(store.taskCategory(for:))?.title
-            ?? AppStrings.localized("taskCategory.uncategorized")
+        let destinationName: String = switch destination {
+        case let .root(categoryID):
+            categoryID.flatMap(store.taskCategory(for:))?.title
+                ?? AppStrings.localized("taskCategory.uncategorized")
+        case let .parent(parentID):
+            store.task(for: parentID)?.title ?? ""
+        }
         UndoToast.show(
             in: self,
             message: String(format: AppStrings.localized("tasks.undo.movedFormat"), taskTitle, destinationName),
-            actionName: AppStrings.localized("tasks.action.moveToCategory.title")
+            actionName: AppStrings.localized("tasks.action.move.title")
         ) { [context] in
             context.feedbackRouter.perform { try context.store.restoreTaskMove(snapshot) }
         }
@@ -795,69 +808,15 @@ final class TasksViewController: SearchableListViewController,
 
     // MARK: - VoiceOver Reorder Actions
 
-    private func openTaskReorderAccessibilityActions(
+    private func reorderAccessibilityActions(
         at index: Int,
-        openIDs: [UUID],
-        categoryID: UUID?
+        count: Int,
+        move: @escaping (_ toIndex: Int) -> Bool
     ) -> [UIAccessibilityCustomAction] {
-        var actions: [UIAccessibilityCustomAction] = []
-        if index > 0 {
-            actions.append(UIAccessibilityCustomAction(name: AppStrings.localized("list.moveUp")) { [weak self] _ in
-                var next = openIDs
-                next.swapAt(index, index - 1)
-                return self?.reorderOpenTasksWithUndo(categoryID: categoryID, previous: openIDs, next: next) ?? false
-            })
+        [("list.moveUp", index - 1), ("list.moveDown", index + 1)].compactMap { key, target in
+            guard (0 ..< count).contains(target) else { return nil }
+            return UIAccessibilityCustomAction(name: AppStrings.localized(key)) { _ in move(target) }
         }
-        if index + 1 < openIDs.count {
-            actions.append(UIAccessibilityCustomAction(name: AppStrings.localized("list.moveDown")) { [weak self] _ in
-                var next = openIDs
-                next.swapAt(index, index + 1)
-                return self?.reorderOpenTasksWithUndo(categoryID: categoryID, previous: openIDs, next: next) ?? false
-            })
-        }
-        return actions
-    }
-
-    private func categoryReorderAccessibilityActions(
-        categoryID: UUID,
-        at index: Int
-    ) -> [UIAccessibilityCustomAction] {
-        let ordered = store.taskCategories.map(\.id)
-        guard ordered.indices.contains(index), ordered[index] == categoryID else { return [] }
-        var actions: [UIAccessibilityCustomAction] = []
-        if index > 0 {
-            actions.append(UIAccessibilityCustomAction(name: AppStrings.localized("list.moveUp")) { [weak self] _ in
-                var next = ordered
-                next.swapAt(index, index - 1)
-                return self?.reorderCategoriesWithUndo(previous: ordered, next: next) ?? false
-            })
-        }
-        if index + 1 < ordered.count {
-            actions.append(UIAccessibilityCustomAction(name: AppStrings.localized("list.moveDown")) { [weak self] _ in
-                var next = ordered
-                next.swapAt(index, index + 1)
-                return self?.reorderCategoriesWithUndo(previous: ordered, next: next) ?? false
-            })
-        }
-        return actions
-    }
-
-    private func favoriteReorderAccessibilityActions(
-        at index: Int,
-        targets: [TaskRowActionTarget]
-    ) -> [UIAccessibilityCustomAction] {
-        var actions: [UIAccessibilityCustomAction] = []
-        if index > 0 {
-            actions.append(UIAccessibilityCustomAction(name: AppStrings.localized("list.moveUp")) { [weak self] _ in
-                self?.moveFavorite(from: index, to: index - 1, targets: targets) ?? false
-            })
-        }
-        if index + 1 < targets.count {
-            actions.append(UIAccessibilityCustomAction(name: AppStrings.localized("list.moveDown")) { [weak self] _ in
-                self?.moveFavorite(from: index, to: index + 1, targets: targets) ?? false
-            })
-        }
-        return actions
     }
 
     // MARK: - Reorder Helpers with Undo
@@ -923,140 +882,85 @@ final class TasksViewController: SearchableListViewController,
         return true
     }
 
-    // MARK: - UICollectionViewDragDelegate
+    // MARK: - Drag & Drop
 
-    func collectionView(
-        _: UICollectionView,
-        itemsForBeginning _: any UIDragSession,
-        at indexPath: IndexPath
-    ) -> [UIDragItem] {
-        guard query.isEmpty, inlineAddSectionID == nil, let sectionID = sectionIdentifier(for: indexPath.section) else { return [] }
-
-        let payload: DragPayload?
+    override func dragPayload(at indexPath: IndexPath, inSection sectionID: String) -> Any? {
+        guard query.isEmpty, inlineAddSectionID == nil else { return nil }
         switch sectionID {
         case SectionID.favorites:
-            guard renderedFavoriteTargets.indices.contains(indexPath.item) else { return [] }
+            guard renderedFavoriteTargets.indices.contains(indexPath.item) else { return nil }
             let target = renderedFavoriteTargets[indexPath.item]
-            payload = .favorite(
+            return DragPayload.favorite(
                 displayTaskID: target.displayTask.id,
                 favoriteTaskID: target.favoriteTaskID,
                 sourceRowIndex: indexPath.item
             )
         case SectionID.projects:
-            guard renderedProjectItems.indices.contains(indexPath.item) else { return [] }
+            guard renderedProjectItems.indices.contains(indexPath.item) else { return nil }
             switch renderedProjectItems[indexPath.item] {
             case let .openTask(taskID, categoryID):
-                payload = .task(taskID: taskID, sourceCategoryID: categoryID, sourceRowIndex: indexPath.item)
+                return DragPayload.task(taskID: taskID, sourceCategoryID: categoryID, sourceRowIndex: indexPath.item)
             case let .categoryHeader(_, categoryID?, _):
                 // Uncategorized (categoryID == nil) always stays last.
-                guard store.taskCategories.count > 1 else { return [] }
-                payload = .category(categoryID: categoryID, sourceRowIndex: indexPath.item)
+                guard store.taskCategories.count > 1 else { return nil }
+                return DragPayload.category(categoryID: categoryID, sourceRowIndex: indexPath.item)
             default:
-                payload = nil
+                return nil
             }
         default:
-            payload = nil
+            return nil
         }
-
-        guard let payload else { return [] }
-        let dragItem = UIDragItem(itemProvider: NSItemProvider())
-        dragItem.localObject = payload
-        return [dragItem]
     }
 
-    func collectionView(_: UICollectionView, dragSessionWillBegin session: any UIDragSession) {
-        activeDragPayload = session.items.first?.localObject as? DragPayload
-        beginHoldingUpdates()
-    }
-
-    func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) {
-        activeDragPayload = nil
-        endHoldingUpdates()
-    }
-
-    // MARK: - UICollectionViewDropDelegate
-
-    func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool {
-        session.localDragSession != nil && session.items.first?.localObject is DragPayload
-    }
-
-    func collectionView(
-        _: UICollectionView,
-        dropSessionDidUpdate session: any UIDropSession,
-        withDestinationIndexPath destinationIndexPath: IndexPath?
-    ) -> UICollectionViewDropProposal {
-        guard let payload = (session.items.first?.localObject as? DragPayload) ?? activeDragPayload,
-              let destination = destinationIndexPath,
-              let sectionID = sectionIdentifier(for: destination.section)
-        else {
-            return UICollectionViewDropProposal(operation: .forbidden)
-        }
-
+    override func dropAction(
+        for payload: Any,
+        at destination: IndexPath,
+        inSection sectionID: String
+    ) -> (intent: UICollectionViewDropProposal.Intent, perform: (() -> Void)?)? {
+        guard let payload = payload as? DragPayload else { return nil }
         switch payload {
-        case .favorite:
-            guard sectionID == SectionID.favorites else {
-                return UICollectionViewDropProposal(operation: .forbidden)
-            }
-            return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
+        case let .favorite(_, _, sourceRowIndex):
+            guard sectionID == SectionID.favorites else { return nil }
+            return (.insertAtDestinationIndexPath, { [weak self] in
+                guard let self else { return }
+                let clamped = min(destination.item, max(0, renderedFavoriteTargets.count - 1))
+                moveFavorite(from: sourceRowIndex, to: clamped, targets: renderedFavoriteTargets)
+            })
 
-        case .category:
-            guard sectionID == SectionID.projects else {
-                return UICollectionViewDropProposal(operation: .forbidden)
-            }
+        case let .category(categoryID, sourceRowIndex):
+            guard sectionID == SectionID.projects else { return nil }
             if let uncategorizedIndex = renderedProjectItems.firstIndex(where: {
                 if case .categoryHeader(_, nil, _) = $0 { return true }
                 return false
             }), destination.item >= uncategorizedIndex {
-                return UICollectionViewDropProposal(operation: .forbidden)
+                return nil
             }
-            return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
-
-        case .task:
-            guard sectionID == SectionID.projects else {
-                return UICollectionViewDropProposal(operation: .forbidden)
-            }
-            if renderedProjectItems.indices.contains(destination.item),
-               case .categoryHeader = renderedProjectItems[destination.item]
-            {
-                // Dropping directly onto a category header (even collapsed) moves the task into it.
-                return UICollectionViewDropProposal(operation: .move, intent: .insertIntoDestinationIndexPath)
-            }
-            return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
-        }
-    }
-
-    func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
-        guard let dropItem = coordinator.items.first,
-              let payload = (dropItem.dragItem.localObject as? DragPayload) ?? activeDragPayload
-        else { return }
-
-        let destinationIndexPath = coordinator.destinationIndexPath
-        switch payload {
-        case let .favorite(_, _, sourceRowIndex):
-            guard let dest = destinationIndexPath,
-                  sectionIdentifier(for: dest.section) == SectionID.favorites
-            else { return }
-            let clamped = min(dest.item, max(0, renderedFavoriteTargets.count - 1))
-            moveFavorite(from: sourceRowIndex, to: clamped, targets: renderedFavoriteTargets)
-
-        case let .category(categoryID, sourceRowIndex):
-            guard let dest = destinationIndexPath,
-                  sectionIdentifier(for: dest.section) == SectionID.projects
-            else { return }
-            performCategoryDrop(categoryID: categoryID, sourceRowIndex: sourceRowIndex, destRow: dest.item)
+            return (.insertAtDestinationIndexPath, { [weak self] in
+                self?.performCategoryDrop(categoryID: categoryID, sourceRowIndex: sourceRowIndex, destRow: destination.item)
+            })
 
         case let .task(taskID, sourceCategoryID, sourceRowIndex):
-            guard let dest = destinationIndexPath,
-                  sectionIdentifier(for: dest.section) == SectionID.projects
-            else { return }
-            let droppedOnHeader = coordinator.proposal.intent == .insertIntoDestinationIndexPath
-            performTaskDrop(
-                taskID: taskID,
-                sourceCategoryID: sourceCategoryID,
-                sourceRowIndex: sourceRowIndex,
-                destRow: dest.item,
-                droppedOnHeader: droppedOnHeader
-            )
+            guard sectionID == SectionID.projects else { return nil }
+            let droppedOnHeader = if renderedProjectItems.indices.contains(destination.item),
+                                     case .categoryHeader = renderedProjectItems[destination.item]
+            {
+                true
+            } else {
+                false
+            }
+            // Dropping directly onto a category header (even collapsed) moves the task into it.
+            let intent: UICollectionViewDropProposal.Intent = droppedOnHeader
+                ? .insertIntoDestinationIndexPath
+                : .insertAtDestinationIndexPath
+            return (intent, { [weak self] in
+                self?.performTaskDrop(
+                    taskID: taskID,
+                    sourceCategoryID: sourceCategoryID,
+                    sourceRowIndex: sourceRowIndex,
+                    destRow: destination.item,
+                    droppedOnHeader: droppedOnHeader
+                )
+            })
         }
     }
 
@@ -1097,7 +1001,7 @@ final class TasksViewController: SearchableListViewController,
         {
             guard targetCategoryID != sourceCategoryID else { return }
             let taskTitle = store.task(for: taskID)?.title ?? ""
-            moveTaskWithUndo(taskID: taskID, taskTitle: taskTitle, toCategoryID: targetCategoryID)
+            moveTaskWithUndo(taskID: taskID, taskTitle: taskTitle, to: .root(categoryID: targetCategoryID))
             return
         }
 
@@ -1150,7 +1054,7 @@ final class TasksViewController: SearchableListViewController,
         UndoToast.show(
             in: self,
             message: String(format: AppStrings.localized("tasks.undo.movedFormat"), taskTitle, destinationName),
-            actionName: AppStrings.localized("tasks.action.moveToCategory.title")
+            actionName: AppStrings.localized("tasks.action.move.title")
         ) { [context] in
             context.feedbackRouter.perform {
                 try context.store.restoreTaskMove(moveSnapshot)

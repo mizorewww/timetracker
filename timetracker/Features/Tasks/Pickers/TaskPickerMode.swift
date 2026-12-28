@@ -3,8 +3,6 @@ import Foundation
 enum TaskHierarchyPickerSelectionContext: Equatable {
     case pomodoro
     case timeRecord
-    case inboxChildTaskParent
-    case inboxChecklistTarget
     case todayHeatmap
     case taskParent(candidateIDs: Set<UUID>)
     case pageLineTask
@@ -45,8 +43,6 @@ private extension TaskHierarchyPickerSelectionContext {
             store.trackableTaskIDs
         case .todayHeatmap:
             store.todayHeatmapSelectableTaskIDs
-        case .inboxChildTaskParent, .inboxChecklistTarget:
-            store.visibleTaskIDs
         case let .taskParent(candidateIDs):
             store.visibleTaskIDs.intersection(candidateIDs)
         }
@@ -60,10 +56,6 @@ extension TaskHierarchyPickerSelectionContext {
             AppStrings.localized("pomodoro.chooseTask")
         case .timeRecord:
             AppStrings.localized("segment.task")
-        case .inboxChildTaskParent:
-            AppStrings.localized("inbox.route.childTask.title")
-        case .inboxChecklistTarget:
-            AppStrings.localized("inbox.route.checklistItem.title")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.title")
         case .taskParent:
@@ -79,10 +71,6 @@ extension TaskHierarchyPickerSelectionContext {
             AppStrings.localized("pomodoro.taskPicker.selectionHint")
         case .timeRecord:
             AppStrings.localized("segment.task.selectionHint")
-        case .inboxChildTaskParent:
-            AppStrings.localized("inbox.route.childTask.selectionHint")
-        case .inboxChecklistTarget:
-            AppStrings.localized("inbox.route.checklistItem.selectionHint")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.selectionHint")
         case .taskParent:
@@ -96,7 +84,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.noTasks.title")
-        case .timeRecord, .inboxChildTaskParent, .inboxChecklistTarget, .todayHeatmap, .taskParent, .pageLineTask:
+        case .timeRecord, .todayHeatmap, .taskParent, .pageLineTask:
             AppStrings.localized("tasks.empty.title")
         }
     }
@@ -107,10 +95,6 @@ extension TaskHierarchyPickerSelectionContext {
             AppStrings.localized("pomodoro.noTasks.description")
         case .timeRecord, .taskParent, .pageLineTask:
             AppStrings.localized("tasks.empty.description")
-        case .inboxChildTaskParent:
-            AppStrings.localized("inbox.route.childTask.emptyDescription")
-        case .inboxChecklistTarget:
-            AppStrings.localized("inbox.route.checklistItem.emptyDescription")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.emptyDescription")
         }

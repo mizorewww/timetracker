@@ -5,6 +5,9 @@ enum StoreScopedInboxMutationError: LocalizedError, Equatable {
     case inboxChanged
     case taskUnavailable
     case categoryUnavailable
+    case undoRouteHasTimeRecords
+    case undoRouteHasSubtasks
+    case undoRouteUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -14,6 +17,12 @@ enum StoreScopedInboxMutationError: LocalizedError, Equatable {
             AppStrings.localized("inbox.route.error.taskUnavailable")
         case .categoryUnavailable:
             AppStrings.localized("taskCategory.error.unavailable")
+        case .undoRouteHasTimeRecords:
+            AppStrings.localized("inbox.undo.error.hasTimeRecords")
+        case .undoRouteHasSubtasks:
+            AppStrings.localized("inbox.undo.error.hasSubtasks")
+        case .undoRouteUnavailable:
+            AppStrings.localized("inbox.undo.error.unavailable")
         }
     }
 }
@@ -39,10 +48,11 @@ struct StoreScopedInboxCommandCoordinator {
         }
     }
 
-    func toggle(itemID: UUID) throws -> Bool {
+    func setCompleted(itemID: UUID, isCompleted: Bool) throws -> Bool {
         try mutate(itemID: itemID) { item, now in
-            item.isCompleted.toggle()
-            item.completedAt = item.isCompleted ? now : nil
+            guard item.isCompleted != isCompleted else { return false }
+            item.isCompleted = isCompleted
+            item.completedAt = isCompleted ? now : nil
             return true
         }
     }
@@ -69,6 +79,18 @@ struct StoreScopedInboxCommandCoordinator {
         }
     }
 
+    func restoreDeleted(itemID: UUID) throws -> Bool {
+        try session.withFreshMutationContext { context in
+            guard let item = try latestItem(id: itemID, context: context) else {
+                throw StoreScopedInboxMutationError.inboxChanged
+            }
+            guard item.deletedAt != nil else { return false }
+            item.deletedAt = nil
+            item.markMutated(at: Date(), deviceID: DeviceIdentity.current)
+            return true
+        }
+    }
+
     /// `orderedItemIDs` must name exactly the open items; anything else means
     /// the list changed since it was shown.
     func reorder(orderedItemIDs: [UUID]) throws -> Bool {
@@ -91,6 +113,14 @@ struct StoreScopedInboxCommandCoordinator {
     func visibleItem(id: UUID, context: ModelContext) throws -> InboxItem? {
         try context.fetch(FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == id }))
             .visibleDeduplicatedByID()
+            .first
+    }
+
+    /// Picks the LWW winner before filtering tombstones, so restore sees a
+    /// soft-deleted row without reviving an older duplicate.
+    func latestItem(id: UUID, context: ModelContext) throws -> InboxItem? {
+        try context.fetch(FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == id }))
+            .deduplicatedByID()
             .first
     }
 

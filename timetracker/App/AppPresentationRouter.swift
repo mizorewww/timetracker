@@ -14,13 +14,8 @@ struct AppPresentation: Identifiable {
         case segmentEditor(SegmentEditorDraft)
         case startTaskPicker
         case singleTaskPicker(SingleTaskPickerPresentation)
-        /// Closes once the closure accepts the category.
-        case taskCategoryPicker(
-            title: String? = nil,
-            selectedCategoryID: UUID? = nil,
-            showsSelectedCheckmark: Bool = false,
-            select: (UUID?) -> Bool
-        )
+        /// Closes once the closure accepts the location or checklist target.
+        case taskLocationPicker(TaskLocationPickerPresentation)
         case quickStartEditor(selectedIDs: [UUID])
         /// Opens at a category, or at the list of them.
         case settings(SettingsCategory?)
@@ -39,6 +34,28 @@ struct SingleTaskPickerPresentation {
     let selectedTaskID: UUID?
     let context: TaskHierarchyPickerSelectionContext
     let selectTask: (UUID) -> Bool
+}
+
+struct TaskLocationPickerPresentation {
+    let title: String
+    let currentDestination: TaskMoveDestination?
+    let excludedTaskIDs: Set<UUID>
+    let onChecklist: ((UUID) -> Bool)?
+    let onSelect: (TaskMoveDestination) -> Bool
+
+    init(
+        title: String,
+        currentDestination: TaskMoveDestination? = nil,
+        excludedTaskIDs: Set<UUID> = [],
+        onChecklist: ((UUID) -> Bool)? = nil,
+        onSelect: @escaping (TaskMoveDestination) -> Bool
+    ) {
+        self.title = title
+        self.currentDestination = currentDestination
+        self.excludedTaskIDs = excludedTaskIDs
+        self.onChecklist = onChecklist
+        self.onSelect = onSelect
+    }
 }
 
 @MainActor

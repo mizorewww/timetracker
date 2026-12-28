@@ -39,8 +39,11 @@ final class InboxCaptureView: UIStackView {
         field.onReturn = { [weak self] in self?.submit() }
 
         addButton.configuration?.title = AppStrings.localized("inbox.capture.submit")
+        addButton.configuration?.contentInsets = .init(top: 10, leading: 8, bottom: 10, trailing: 4)
         addButton.setContentHuggingPriority(.required, for: .horizontal)
         addButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        addButton.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget).isActive = true
+        addButton.widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.minimumTarget).isActive = true
         addButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.submit() }
         for view in [plus, field, addButton] { addArrangedSubview(view) }
         updateButton()

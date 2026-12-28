@@ -9,9 +9,10 @@ extension TimeTrackerStore {
         }
     }
 
-    func toggleInboxItem(_ item: InboxItem) throws {
+    @discardableResult
+    func setInboxItemCompleted(itemID: UUID, isCompleted: Bool) throws -> Bool {
         try performStoreScopedInboxMutation { coordinator in
-            try coordinator.toggle(itemID: item.id)
+            try coordinator.setCompleted(itemID: itemID, isCompleted: isCompleted)
         }
     }
 
@@ -24,9 +25,17 @@ extension TimeTrackerStore {
         }
     }
 
-    func deleteInboxItem(_ item: InboxItem) throws {
+    @discardableResult
+    func deleteInboxItem(itemID: UUID) throws -> Bool {
         try performStoreScopedInboxMutation { coordinator in
-            try coordinator.delete(itemID: item.id)
+            try coordinator.delete(itemID: itemID)
+        }
+    }
+
+    @discardableResult
+    func restoreDeletedInboxItem(itemID: UUID) throws -> Bool {
+        try performStoreScopedInboxMutation { coordinator in
+            try coordinator.restoreDeleted(itemID: itemID)
         }
     }
 

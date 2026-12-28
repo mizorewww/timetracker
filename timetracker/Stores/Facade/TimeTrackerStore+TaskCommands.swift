@@ -43,10 +43,18 @@ extension TimeTrackerStore {
         let targetID = taskID ?? selectedTaskID
         guard let targetID else { return }
         let wasSelected = selectedTaskID == targetID
-        try performStoreScopedTaskArchive(taskID: targetID)
+        try archiveTasks(taskIDs: [targetID])
         if wasSelected {
             selectedTaskID = suggestedTasks.first { $0.id != targetID }?.id
         }
+    }
+
+    func archiveTasks(taskIDs: [UUID]) throws {
+        try performStoreCommand(
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).archive(taskIDs: taskIDs) }
+        )
     }
 
     func unarchiveTask(taskID: UUID) throws {
@@ -55,31 +63,27 @@ extension TimeTrackerStore {
             onError: handleStoreScopedTaskLifecycleError,
             command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).unarchive(taskID: taskID) }
         )
-        // A daily task missed today's while it was archived.
-        materializeCurrentDailyTaskRecurrences()
+        // A repeating task may have missed its current occurrence while archived.
+        materializeCurrentTaskRecurrences()
     }
 
     func setTaskCompleted(taskID: UUID, isCompleted: Bool) throws {
+        try setTasksCompleted(taskIDs: [taskID], isCompleted: isCompleted)
+    }
+
+    func setTasksCompleted(taskIDs: [UUID], isCompleted: Bool) throws {
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
             command: {
                 try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
-                    .setCompleted(taskID: taskID, isCompleted: isCompleted)
+                    .setCompleted(taskIDs: taskIDs, isCompleted: isCompleted)
             }
         )
     }
 
-    private func performStoreScopedTaskArchive(taskID: UUID) throws {
-        try performStoreCommand(
-            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
-            onError: handleStoreScopedTaskLifecycleError,
-            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).archive(taskID: taskID) }
-        )
-    }
-
     private func handleStoreScopedTaskLifecycleError(_ error: Error) {
-        if error is TaskLifecycleMutationError {
+        if error is TaskLifecycleMutationError || error is TaskRepositoryError {
             refreshStoreScopedTaskLifecycleReadModels()
         }
     }

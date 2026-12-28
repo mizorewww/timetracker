@@ -107,6 +107,8 @@ final class TaskRecurrenceRule {
         startDayKey: String,
         timeZoneIdentifier: String,
         cadence: TaskRecurrenceCadence = .daily,
+        interval: Int = 1,
+        weekdayMask: Int = 0,
         deviceID: String
     ) {
         id = TaskProgressIdentity.recurrenceRuleID(
@@ -114,6 +116,8 @@ final class TaskRecurrenceRule {
         )
         self.templateTaskID = templateTaskID
         cadenceRaw = cadence.rawValue
+        self.interval = interval
+        self.weekdayMask = weekdayMask
         self.startDayKey = startDayKey
         self.timeZoneIdentifier = timeZoneIdentifier
         isEnabled = true

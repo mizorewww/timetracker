@@ -51,12 +51,12 @@ final class TaskEditorSession {
         return taskID
     }
 
-    func setDailyRecurrenceEnabled(_ isEnabled: Bool) {
-        if var rule = stored.dailyRecurrence {
+    func setRecurrenceEnabled(_ isEnabled: Bool) {
+        if var rule = draft.recurrence ?? stored.recurrence {
             rule.isEnabled = isEnabled
-            draft.dailyRecurrence = rule
+            draft.recurrence = rule
         } else {
-            draft.dailyRecurrence = isEnabled ? TaskDailyRecurrenceDraft() : nil
+            draft.recurrence = isEnabled ? TaskRecurrenceDraft() : nil
         }
     }
 }

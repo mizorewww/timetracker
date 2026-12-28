@@ -17,6 +17,7 @@ struct TaskStore {
         let taskIDs = Set(tasks.map(\.id))
         recurrence = try TaskRecurrenceFacts(
             taskIDs: taskIDs,
+            deletedTaskIDs: repository.deletedTaskIDs(),
             rules: repository.taskRecurrenceRules(),
             occurrences: repository.taskRecurrenceOccurrences()
         )

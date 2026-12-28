@@ -56,15 +56,50 @@ extension TimeTrackerStore {
     }
 
     /// What the app suggests when nobody chose a task: every task that can be
-    /// timed except the earlier days of a daily task.
+    /// timed except earlier occurrences of a repeating task and tasks whose
+    /// start day is still in the future.
     var suggestedTasks: [TaskNode] {
-        trackableTasks.filter { latestDailyTaskIDByEarlierID[$0.id] == nil }
+        let todayKey = TaskRecurrenceDayKey.value(for: Date(), timeZone: .autoupdatingCurrent)
+        return trackableTasks.filter {
+            latestRecurrenceTaskIDByEarlierID[$0.id] == nil
+                && $0.isStartDayInFuture(on: todayKey) == false
+        }
     }
 
-    /// The task to offer for one remembered from before: a daily task moves on
-    /// to its latest day.
+    /// The task to offer for one remembered from before: a repeating task moves
+    /// on to its latest occurrence.
     func latestTaskID(for taskID: UUID) -> UUID {
-        latestDailyTaskIDByEarlierID[taskID] ?? taskID
+        latestRecurrenceTaskIDByEarlierID[taskID] ?? taskID
+    }
+
+    /// Read-only recurrence summary of a template task for pages: localized
+    /// rule text, latest generated occurrence ID and skip state, and next date.
+    func recurrenceSummary(
+        forTemplateTaskID templateTaskID: UUID,
+        now: Date = Date(),
+        locale: Locale = .autoupdatingCurrent
+    ) -> TaskRecurrenceSummary? {
+        _ = taskReadModelRevision
+        guard let rule = taskRecurrenceRules.first(where: { $0.templateTaskID == templateTaskID }),
+              let schedule = TaskRecurrenceSchedule(rule: rule)
+        else {
+            return nil
+        }
+        let latest = taskRecurrenceOccurrences
+            .filter { $0.ruleID == rule.id }
+            .max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })
+        let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: schedule.timeZone)
+        let referenceKey = latest.map { max(todayKey, $0.occurrenceDayKey) } ?? todayKey
+        let nextDayKey = rule.isEnabled ? schedule.nextOccurrence(after: referenceKey) : nil
+        let nextDate = nextDayKey.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: schedule.timeZone) }
+        return TaskRecurrenceSummary(
+            summaryText: schedule.summaryText(locale: locale),
+            isEnabled: rule.isEnabled,
+            latestOccurrenceTaskID: latest?.generatedTaskID,
+            isLatestOccurrenceSkipped: latest?.skippedAt != nil,
+            nextOccurrenceDayKey: nextDayKey,
+            nextOccurrenceDate: nextDate
+        )
     }
 
     /// The pinned tasks, including any this device has not received yet.
@@ -279,10 +314,11 @@ extension TimeTrackerStore {
         visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
         trackableTaskIDs = TaskTrackingAvailabilityService.directWorkTaskIDs(
             tasks: tasks,
-            recurrenceRules: taskRecurrenceRules
+            recurrenceRules: taskRecurrenceRules,
+            recurrenceOccurrences: taskRecurrenceOccurrences
         ).subtracting(taskIDsWithIncompleteRecurrence)
-        latestDailyTaskIDByEarlierID = TaskTrackingAvailabilityService
-            .latestDailyTaskIDByEarlierID(taskRecurrenceOccurrences)
+        latestRecurrenceTaskIDByEarlierID = TaskTrackingAvailabilityService
+            .latestRecurrenceTaskIDByEarlierID(taskRecurrenceOccurrences)
         todayHeatmapRecurrenceProjection = TodayHeatmapRecurrenceProjection(
             taskIDs: Set(taskByID.keys),
             ownerByGeneratedID: Dictionary(
@@ -313,16 +349,16 @@ extension TimeTrackerStore {
         forecastEligibleTaskIDCache
     }
 
-    /// Whether a daily task, or an earlier day of it, leaves the forecast to
-    /// the latest day.
-    func isForecastOnTodaysTask(_ task: TaskNode) -> Bool {
-        guard isTaskRecurrenceTemplate(task) || latestDailyTaskIDByEarlierID[task.id] != nil else { return false }
+    /// Whether a repeating template, or an earlier occurrence of it, leaves the
+    /// forecast to the latest occurrence.
+    func isForecastOnLatestOccurrence(_ task: TaskNode) -> Bool {
+        guard isTaskRecurrenceTemplate(task) || latestRecurrenceTaskIDByEarlierID[task.id] != nil else { return false }
         let rootID = ancestorTaskIDs(for: task.id).last ?? task.id
         return taskCategory(for: taskCategoryIDByRootTaskID[rootID])?.includesInForecast ?? true
     }
 
     private func rebuildForecastEligibilityIndex() {
-        let eligibleTaskIDs = trackableTaskIDs.subtracting(latestDailyTaskIDByEarlierID.keys)
+        let eligibleTaskIDs = trackableTaskIDs.subtracting(latestRecurrenceTaskIDByEarlierID.keys)
         forecastEligibleTaskIDCache = rootTasks().reduce(into: Set<UUID>()) { result, root in
             let includesInForecast = taskCategory(for: taskCategoryIDByRootTaskID[root.id])?.includesInForecast ?? true
             guard includesInForecast else { return }

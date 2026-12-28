@@ -18,12 +18,12 @@ struct TaskLifecycleAndCategoryCommandTests {
         let started = try timer.start(taskID: child.id)
 
         #expect(throws: TaskLifecycleMutationError.activeWorkMustStop) {
-            try lifecycle.archive(taskID: parent.id)
+            try lifecycle.archive(taskIDs: [parent.id])
         }
         #expect(try task(parent.id, in: context.container).archivedAt == nil)
 
         _ = try timer.stop(segmentID: started.segmentID)
-        let archived = try lifecycle.archive(taskID: parent.id)
+        let archived = try lifecycle.archive(taskIDs: [parent.id])
 
         #expect(archived)
         #expect(try task(parent.id, in: context.container).archivedAt != nil)
@@ -37,8 +37,8 @@ struct TaskLifecycleAndCategoryCommandTests {
         try context.save()
         let lifecycle = StoreScopedTaskLifecycleCommandCoordinator(session: StoreMutationSession(container: context.container))
 
-        _ = try lifecycle.archive(taskID: created.id)
-        #expect(try lifecycle.archive(taskID: created.id) == false)
+        _ = try lifecycle.archive(taskIDs: [created.id])
+        #expect(try lifecycle.archive(taskIDs: [created.id]) == false)
         _ = try lifecycle.unarchive(taskID: created.id)
 
         let restored = try task(created.id, in: context.container)

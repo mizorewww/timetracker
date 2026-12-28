@@ -1,40 +1,52 @@
 import Foundation
 import SwiftData
 
-/// Serializes local task availability changes with every timer admission for
+/// Serializes local task lifecycle changes with every timer admission for
 /// the same SwiftData store. The canonical subtree and active work set are
-/// fetched only after the shared timer lock is held.
+/// fetched only after the shared store lock is held, and each transaction
+/// captures `now` once.
 @MainActor
 struct StoreScopedTaskLifecycleCommandCoordinator {
     let session: StoreMutationSession
 
-    /// Returns whether the task was not archived before.
-    func archive(taskID: UUID) throws -> Bool {
-        try session.withFreshMutationContext { context in
-            let taskRepository = SwiftDataTaskRepository(context: context)
+    /// Archives one or more tasks in a single transaction. Returns whether at
+    /// least one task was not already archived.
+    func archive(taskIDs: [UUID], now: Date = Date()) throws -> Bool {
+        let uniqueIDs = Set(taskIDs)
+        guard uniqueIDs.isEmpty == false else { return false }
+        return try session.withFreshMutationContext { context in
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
             let tasks = try taskRepository.allNodes()
-            guard let task = tasks.first(where: { $0.id == taskID }) else {
-                throw TaskLifecycleMutationError.taskNotFound
+            let indexes = TaskTreeService.indexes(tasks: tasks)
+            let targets = try uniqueIDs.map { id -> TaskNode in
+                guard let task = indexes.taskByID[id] else {
+                    throw TaskLifecycleMutationError.taskNotFound
+                }
+                return task
             }
-
-            guard task.archivedAt == nil else { return false }
+            let unarchived = targets.filter { $0.archivedAt == nil }
+            guard unarchived.isEmpty == false else { return false }
 
             let branch = TaskTreeService.withDescendants(
-                [taskID], childrenByParentID: TaskTreeService.indexes(tasks: tasks).childrenByParentID
+                Set(unarchived.map(\.id)),
+                childrenByParentID: indexes.childrenByParentID
             )
             guard try context.taskIDsWithActiveWork().isDisjoint(with: branch) else {
                 throw TaskLifecycleMutationError.activeWorkMustStop
             }
 
-            try taskRepository.archiveTask(taskID: taskID)
+            for task in unarchived {
+                task.archivedAt = now
+                task.markMutated(at: now, deviceID: DeviceIdentity.current)
+            }
             return true
         }
     }
 
     /// Returns whether the task was archived before.
-    func unarchive(taskID: UUID) throws -> Bool {
+    func unarchive(taskID: UUID, now: Date = Date()) throws -> Bool {
         try session.withFreshMutationContext { context in
-            let taskRepository = SwiftDataTaskRepository(context: context)
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
             let tasks = try taskRepository.allNodes()
             guard let task = tasks.first(where: { $0.id == taskID }) else {
                 throw TaskLifecycleMutationError.taskNotFound
@@ -45,19 +57,41 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
                 throw TaskLifecycleMutationError.archivedAncestorMustRestoreFirst
             }
 
-            try taskRepository.unarchiveTask(taskID: taskID)
+            try taskRepository.unarchiveTask(taskID: taskID, now: now)
             return true
         }
     }
 
-    /// Completes or reopens a task without archiving or deleting it.
-    func setCompleted(taskID: UUID, isCompleted: Bool) throws -> Bool {
-        try session.withFreshMutationContext { context in
-            let taskRepository = SwiftDataTaskRepository(context: context)
-            guard try taskRepository.task(id: taskID) != nil else {
-                throw TaskLifecycleMutationError.taskNotFound
+    /// Completes or reopens one or more tasks in a single transaction without
+    /// stopping timers or archiving them.
+    func setCompleted(taskIDs: [UUID], isCompleted: Bool, now: Date = Date()) throws -> Bool {
+        let uniqueIDs = Set(taskIDs)
+        guard uniqueIDs.isEmpty == false else { return false }
+        return try session.withFreshMutationContext { context in
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+            let taskByID = try taskRepository.allNodes().latestByID()
+            let targets = try uniqueIDs.map { id -> TaskNode in
+                guard let task = taskByID[id] else {
+                    throw TaskLifecycleMutationError.taskNotFound
+                }
+                return task
             }
-            return try taskRepository.setTaskCompleted(taskID: taskID, isCompleted: isCompleted)
+            var changed = false
+            for task in targets where task.isCompleted != isCompleted {
+                task.completedAt = isCompleted ? now : nil
+                task.markMutated(at: now, deviceID: DeviceIdentity.current)
+                changed = true
+            }
+            return changed
+        }
+    }
+
+    /// Marks or unmarks the latest generated occurrence of a repeating task as
+    /// skipped.
+    func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool, now: Date = Date()) throws -> Bool {
+        try session.withFreshMutationContext { context in
+            try TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: now)
+                .setOccurrenceSkipped(taskID: taskID, isSkipped: isSkipped)
         }
     }
 }
@@ -71,7 +105,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
         now: Date = Date()
     ) throws -> UUID {
         try session.withFreshMutationContext { context in
-            let taskRepository = SwiftDataTaskRepository(context: context)
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
             let tasks = try taskRepository.allNodes()
             var draft = draft.normalized(over: stored)
             let savedTaskID: UUID
@@ -93,8 +127,11 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                     iconName: draft.iconName,
                     notes: draft.notes.nilIfEmpty,
                     estimatedSeconds: TaskEstimatePolicy.seconds(fromMinutes: draft.estimatedMinutes),
+                    startDayKey: draft.startDayKey,
                     dueAt: draft.dueAt,
-                    existingNodes: tasks
+                    remindAt: draft.remindAt,
+                    existingNodes: tasks,
+                    now: now
                 )
             } else {
                 try Self.validateParent(draft.parentID, of: nil, tasks: tasks)
@@ -106,19 +143,23 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                     iconName: draft.iconName,
                     notes: draft.notes.nilIfEmpty,
                     estimatedSeconds: TaskEstimatePolicy.seconds(fromMinutes: draft.estimatedMinutes),
+                    startDayKey: draft.startDayKey,
                     dueAt: draft.dueAt,
-                    existingNodes: tasks
+                    remindAt: draft.remindAt,
+                    existingNodes: tasks,
+                    now: now
                 ).id
             }
             try ChecklistDraftService().save(
                 drafts: draft.checklistItems,
                 taskID: savedTaskID,
                 context: context,
-                deviceID: DeviceIdentity.current
+                deviceID: DeviceIdentity.current,
+                now: now
             )
             try TaskDraftProgressMutationService(context: context, deviceID: DeviceIdentity.current).apply(
                 TaskProgressDraftPersistencePolicy.prepare(
-                    quantityGoal: draft.quantityGoal, dailyRecurrence: draft.dailyRecurrence
+                    quantityGoal: draft.quantityGoal, recurrence: draft.recurrence
                 ),
                 to: savedTaskID,
                 now: now

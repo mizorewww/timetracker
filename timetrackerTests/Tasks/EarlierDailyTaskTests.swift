@@ -39,7 +39,7 @@ struct EarlierDailyTaskTests {
         let session = StoreMutationSession(container: context.container)
         try session.withFreshMutationContext {
             _ = try TaskRecurrenceService(context: $0, deviceID: "seed", now: dayBefore).save(
-                TaskDailyRecurrenceDraft(
+                TaskRecurrenceDraft(
                     isEnabled: true,
                     startDayKey: TaskRecurrenceDayKey.value(for: dayBefore, timeZone: .current),
                     timeZoneIdentifier: TimeZone.current.identifier

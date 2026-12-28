@@ -40,11 +40,12 @@ nonisolated struct CommittedMutationSystemProjectionMaterialization:
     let watchSnapshot: WatchStateSnapshot
     let liveActivity: CommittedMutationLiveActivityProjection
     var phaseEnd: PomodoroPhaseEnd?
+    var taskReminders: [ScheduledTaskReminder] = []
 }
 
 /// Reads one fresh generation of committed SwiftData facts on its dedicated
-/// model executor, then materializes the immutable Widget, Watch, and Live
-/// Activity values on that same executor.
+/// model executor, then materializes the immutable Widget, Watch, Live
+/// Activity and notification values on that same executor.
 ///
 /// The actor deliberately retains neither its input models nor its output DTO.
 /// A caller can therefore replace it together with a `ModelContainer` without
@@ -75,22 +76,30 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let activeSegments = readableSegments
             .filter { $0.endedAt == nil }
         let activeTaskIDs = Set(activeSegments.map(\.taskID))
-        let latestDailyTaskIDs = catalog.latestDailyTaskIDByEarlierID
+        let latestRecurrenceTaskIDs = catalog.latestRecurrenceTaskIDByEarlierID
         let quickStartTaskIDs = quickStartTaskIDs(
             preferences: preferences
-        ).map { latestDailyTaskIDs[$0] ?? $0 }
+        ).map { latestRecurrenceTaskIDs[$0] ?? $0 }
         let availableTasks = catalog.trackableTasks.filter {
-            latestDailyTaskIDs[$0.id] == nil || activeTaskIDs.contains($0.id)
+            latestRecurrenceTaskIDs[$0.id] == nil || activeTaskIDs.contains($0.id)
+        }
+        let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
+        let suggestedTasks = availableTasks.filter {
+            $0.isStartDayInFuture(on: todayKey) == false || activeTaskIDs.contains($0.id)
         }
         let rankedTasks = TaskUsageRankingService.rankedTasks(
             availableTasks: availableTasks,
             activityByTaskID: activityByTaskID
         )
+        let rankedSuggestedTasks = TaskUsageRankingService.rankedTasks(
+            availableTasks: suggestedTasks,
+            activityByTaskID: activityByTaskID
+        )
         let availableTaskByID = availableTasks.latestByID()
         let pinnedTasks = quickStartTaskIDs.compactMap { availableTaskByID[$0] }.deduplicatedByID()
         let quickStartTasks = pinnedTasks + TaskUsageRankingService.frequentRecentTasks(
-            availableTasks: availableTasks,
-            rankedTasks: rankedTasks,
+            availableTasks: suggestedTasks,
+            rankedTasks: rankedSuggestedTasks,
             activityByTaskID: activityByTaskID,
             excluding: Set(pinnedTasks.map(\.id)),
             limit: SystemSurfaceLimits.maximumQuickStartTasks - pinnedTasks.count
@@ -123,11 +132,13 @@ actor CommittedMutationSystemSurfaceMaterializer {
             indexes: tree,
             now: now
         )
+        let reminders = try taskReminders(catalog: catalog, now: now, calendar: calendar)
         return CommittedMutationSystemProjectionMaterialization(
             widgetSnapshot: widgetSnapshot,
             watchSnapshot: watchSnapshot,
             liveActivity: liveActivity,
-            phaseEnd: phaseEnd(phases, tree: tree, now: now)
+            phaseEnd: phaseEnd(phases, tree: tree, now: now),
+            taskReminders: reminders
         )
     }
 
@@ -141,6 +152,146 @@ actor CommittedMutationSystemSurfaceMaterializer {
             taskTitle: tree.taskByID[phase.run.taskID]?.title ?? AppStrings.localized("task.unavailable"),
             date: phase.end
         )
+    }
+
+    private func taskReminders(
+        catalog: TrackableTaskCatalog,
+        now: Date,
+        calendar: Calendar
+    ) throws -> [ScheduledTaskReminder] {
+        let taskRepository = SwiftDataTaskRepository(context: modelContext)
+        let categoryTitleByID = try Dictionary(
+            uniqueKeysWithValues: taskRepository.categories().map { ($0.id, $0.title) }
+        )
+        let categoryTitleByRootTaskID: [UUID: String] = try taskRepository.categoryAssignments()
+            .logicalWinners(by: \.taskID)
+            .compactMapValues { assignment in
+                guard assignment.deletedAt == nil else { return nil }
+                return categoryTitleByID[assignment.categoryID]
+            }
+
+        let canonicalTaskByID = Dictionary(uniqueKeysWithValues: catalog.canonicalTaskRows.map { ($0.id, $0) })
+        let allRules = try modelContext
+            .fetch(FetchDescriptor<TaskRecurrenceRule>())
+            .visibleDeduplicatedByID()
+        let allOccurrences = try modelContext
+            .fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
+            .visibleDeduplicatedByID()
+
+        let templateTaskIDs = Set(allRules.map(\.templateTaskID))
+            .union(catalog.recurrence.incompleteTemplateTaskIDs)
+        let skippedTaskIDs = Set(allOccurrences.filter { $0.skippedAt != nil }.map(\.generatedTaskID))
+
+        var occurrenceByRuleAndDayKey: [UUID: [String: TaskRecurrenceOccurrence]] = [:]
+        for occurrence in allOccurrences {
+            occurrenceByRuleAndDayKey[occurrence.ruleID, default: [:]][occurrence.occurrenceDayKey] = occurrence
+        }
+
+        func projectBody(for task: TaskNode) -> String {
+            let parentPath = catalog.tree.taskParentPathByID[task.id] ?? ""
+            if parentPath.isEmpty == false {
+                return parentPath
+            }
+            return categoryTitleByRootTaskID[task.id] ?? ""
+        }
+
+        var candidates: [ScheduledTaskReminder] = []
+
+        // 1. Ordinary tasks (and non-template tasks with explicit reminders).
+        for task in catalog.tree.tasksInTreeOrder {
+            guard templateTaskIDs.contains(task.id) == false,
+                  catalog.visibleTaskIDs.contains(task.id),
+                  task.isCompleted == false,
+                  skippedTaskIDs.contains(task.id) == false,
+                  let remindAt = task.remindAt,
+                  remindAt > now
+            else {
+                continue
+            }
+            candidates.append(ScheduledTaskReminder(
+                identifier: TaskReminderNotification.identifierPrefix + task.id.uuidString,
+                taskID: task.id,
+                title: task.title,
+                body: projectBody(for: task),
+                date: remindAt,
+                timeZoneIdentifier: calendar.timeZone.identifier
+            ))
+        }
+
+        // 2. Active recurrence templates with a reminder time.
+        for rule in allRules where rule.isEnabled {
+            guard catalog.visibleTaskIDs.contains(rule.templateTaskID),
+                  let template = catalog.tree.taskByID[rule.templateTaskID],
+                  template.isCompleted == false,
+                  let templateRemindAt = template.remindAt,
+                  let schedule = TaskRecurrenceSchedule(rule: rule)
+            else {
+                continue
+            }
+
+            var ruleCalendar = Calendar(identifier: .gregorian)
+            ruleCalendar.locale = Locale(identifier: "en_US_POSIX")
+            ruleCalendar.timeZone = schedule.timeZone
+            let timeParts = ruleCalendar.dateComponents([.hour, .minute], from: templateRemindAt)
+            let remindStartDayKey = TaskRecurrenceDayKey.value(for: templateRemindAt, timeZone: schedule.timeZone)
+            let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: schedule.timeZone)
+            let searchStartDayKey = max(remindStartDayKey, todayKey)
+            let occurrencesForRule = occurrenceByRuleAndDayKey[rule.id] ?? [:]
+            let body = projectBody(for: template)
+
+            for dayKey in schedule.occurrenceDayKeys(startingFrom: searchStartDayKey)
+                .prefix(TaskReminderNotification.maximumScheduledReminders)
+            {
+                guard let startOfDay = TaskRecurrenceDayKey.date(from: dayKey, timeZone: schedule.timeZone),
+                      let fireDate = ruleCalendar.date(
+                          bySettingHour: timeParts.hour ?? 0,
+                          minute: timeParts.minute ?? 0,
+                          second: 0,
+                          of: startOfDay
+                      ),
+                      fireDate > now
+                else {
+                    continue
+                }
+
+                let targetTaskID: UUID
+                if let occurrence = occurrencesForRule[dayKey] {
+                    if occurrence.skippedAt != nil {
+                        continue
+                    }
+                    if let generated = canonicalTaskByID[occurrence.generatedTaskID] {
+                        if generated.deletedAt != nil
+                            || generated.isCompleted
+                            || catalog.visibleTaskIDs.contains(generated.id) == false
+                        {
+                            continue
+                        }
+                        targetTaskID = generated.id
+                    } else {
+                        targetTaskID = template.id
+                    }
+                } else {
+                    targetTaskID = template.id
+                }
+
+                candidates.append(ScheduledTaskReminder(
+                    identifier: "\(TaskReminderNotification.identifierPrefix)\(template.id.uuidString).\(dayKey)",
+                    taskID: targetTaskID,
+                    title: template.title,
+                    body: body,
+                    date: fireDate,
+                    timeZoneIdentifier: schedule.timeZone.identifier
+                ))
+            }
+        }
+
+        candidates.sort { lhs, rhs in
+            if lhs.date != rhs.date {
+                return lhs.date < rhs.date
+            }
+            return lhs.identifier < rhs.identifier
+        }
+        return Array(candidates.prefix(TaskReminderNotification.maximumScheduledReminders))
     }
 
     /// Running segments plus every segment that ended inside the activity

@@ -12,30 +12,36 @@ nonisolated extension SwiftDataTaskRepository {
         iconName: String? = nil,
         notes: String? = nil,
         estimatedSeconds: Int? = nil,
+        startDayKey: String? = nil,
         dueAt: Date? = nil,
-        existingNodes: [TaskNode]? = nil
+        remindAt: Date? = nil,
+        existingNodes: [TaskNode]? = nil,
+        now: Date = Date()
     ) throws -> TaskNode {
         let title = try UserText.name(title, of: .task)
         let nodes = try existingNodes ?? allNodes()
         guard parentID.map({ canReceiveSubtasks($0, in: nodes) }) ?? true else {
             throw TaskRepositoryError.invalidMove
         }
-        let siblings = nodes.filter { $0.parentID == parentID }
-        let node = TaskNode(
+        let node = try TaskNode(
             title: title,
             parentID: parentID,
             deviceID: deviceID,
             colorHex: colorHex,
             iconName: iconName,
-            sortOrder: SortOrderPolicy.after(siblings.map(\.sortOrder).max())
+            sortOrder: SortOrderPolicy.after(lastSortOrder(inProject: parentID, nodes: nodes))
         )
         node.id = proposedID
         node.notes = notes
         node.estimatedSeconds = TaskEstimatePolicy.normalized(seconds: estimatedSeconds)
+        node.startDayKey = startDayKey
         node.dueAt = dueAt
+        node.remindAt = remindAt
+        node.createdAt = now
+        node.updatedAt = now
 
         context.insert(node)
-        try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id)
+        try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id, now: now)
         return node
     }
 
@@ -48,8 +54,11 @@ nonisolated extension SwiftDataTaskRepository {
         iconName: String?,
         notes: String?,
         estimatedSeconds: Int?,
+        startDayKey: String? = nil,
         dueAt: Date?,
-        existingNodes: [TaskNode]? = nil
+        remindAt: Date? = nil,
+        existingNodes: [TaskNode]? = nil,
+        now: Date = Date()
     ) throws {
         let title = try UserText.name(title, of: .task)
         let nodes = try existingNodes ?? allNodes()
@@ -64,7 +73,10 @@ nonisolated extension SwiftDataTaskRepository {
         if node.title != title || node.parentID != parentID || node.notes != notes
             || TaskVisualPresentation(iconName: node.iconName, colorHex: node.colorHex)
             != TaskVisualPresentation(iconName: iconName, colorHex: colorHex)
-            || node.estimatedSeconds != estimatedSeconds || node.dueAt != dueAt
+            || node.estimatedSeconds != estimatedSeconds
+            || node.startDayKey != startDayKey
+            || node.dueAt != dueAt
+            || node.remindAt != remindAt
         {
             node.title = title
             node.parentID = parentID
@@ -72,40 +84,49 @@ nonisolated extension SwiftDataTaskRepository {
             node.iconName = iconName
             node.notes = notes
             node.estimatedSeconds = estimatedSeconds
+            node.startDayKey = startDayKey
             node.dueAt = dueAt
-            node.markMutated(at: Date(), deviceID: deviceID)
+            node.remindAt = remindAt
+            node.markMutated(at: now, deviceID: deviceID)
         }
-        try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id)
+        try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id, now: now)
     }
 
-    func archiveTask(taskID: UUID) throws {
+    func archiveTask(taskID: UUID, now: Date = Date()) throws {
         guard let node = try task(id: taskID) else { return }
-        let now = Date()
         node.archivedAt = node.archivedAt ?? now
         node.markMutated(at: now, deviceID: deviceID)
     }
 
-    func unarchiveTask(taskID: UUID) throws {
+    func unarchiveTask(taskID: UUID, now: Date = Date()) throws {
         guard let node = try task(id: taskID), node.isArchivedForLifecycle else { return }
         node.archivedAt = nil
-        node.markMutated(at: Date(), deviceID: deviceID)
+        node.markMutated(at: now, deviceID: deviceID)
     }
 
     @discardableResult
-    func updateTaskTitle(taskID: UUID, title: String) throws -> Bool {
+    func updateTaskTitle(taskID: UUID, title: String, now: Date = Date()) throws -> Bool {
         let title = try UserText.name(title, of: .task)
         guard let node = try task(id: taskID), node.title != title else { return false }
         node.title = title
-        node.markMutated(at: Date(), deviceID: deviceID)
+        node.markMutated(at: now, deviceID: deviceID)
         return true
     }
 
     @discardableResult
-    func setTaskCompleted(taskID: UUID, isCompleted: Bool) throws -> Bool {
+    func setTaskCompleted(taskID: UUID, isCompleted: Bool, now: Date = Date()) throws -> Bool {
         guard let node = try task(id: taskID), node.isCompleted != isCompleted else { return false }
-        let now = Date()
         node.completedAt = isCompleted ? now : nil
         node.markMutated(at: now, deviceID: deviceID)
         return true
+    }
+
+    /// The subtasks of a project share one order with the lines of its page.
+    func lastSortOrder(inProject projectID: UUID?, nodes: [TaskNode]) throws -> Double? {
+        let tasks = nodes.filter { $0.parentID == projectID }.map(\.sortOrder)
+        guard let projectID else { return tasks.max() }
+        let lines = try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.projectID == projectID }))
+            .visibleDeduplicatedByID().map(\.sortOrder)
+        return (tasks + lines).max()
     }
 }

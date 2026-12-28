@@ -45,11 +45,13 @@ nonisolated struct TaskQuantityEntrySnapshot: Identifiable, Hashable, Sendable {
 nonisolated struct TaskRecurrenceOccurrenceSnapshot: Equatable, Sendable {
     let dayKey: String
     let timeZoneIdentifier: String
+    let isSkipped: Bool
 
     @MainActor
     init(occurrence: TaskRecurrenceOccurrence) {
         dayKey = occurrence.occurrenceDayKey
         timeZoneIdentifier = occurrence.timeZoneIdentifier
+        isSkipped = occurrence.skippedAt != nil
     }
 
     func formattedDateText(locale: Locale = .autoupdatingCurrent) -> String {

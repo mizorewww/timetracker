@@ -270,7 +270,7 @@ final class TaskForm {
 
     var recurrenceSection: ListSection {
         let isGenerated = draft.taskID.map(store.isGeneratedRecurrenceTask(taskID:)) ?? false
-        let isBlocked = session.stored.dailyRecurrence == nil
+        let isBlocked = session.stored.recurrence == nil
             && draft.taskID.map(store.taskHasActiveWork(taskID:)) ?? false
         let rows: [ListRow] = if isGenerated {
             [.text(
@@ -281,10 +281,10 @@ final class TaskForm {
         } else {
             [.toggle(
                 id: "recurrence.daily",
-                title: AppStrings.localized("task.recurrence.editor.daily"),
-                isOn: draft.dailyRecurrence?.isEnabled == true,
-                isEnabled: isBlocked == false || draft.dailyRecurrence != nil
-            ) { [session] in session.setDailyRecurrenceEnabled($0) }]
+                title: AppStrings.localized("task.recurrence.editor.repeat"),
+                isOn: draft.recurrence?.isEnabled == true,
+                isEnabled: isBlocked == false || draft.recurrence != nil
+            ) { [session] in session.setRecurrenceEnabled($0) }]
         }
         return ListSection(
             id: "recurrence",
@@ -300,7 +300,7 @@ final class TaskForm {
             key = "generatedFooter"
         } else if isBlocked {
             key = "activeWorkFooter"
-        } else if let recurrence = draft.dailyRecurrence {
+        } else if let recurrence = draft.recurrence {
             if recurrence.isEnabled, let goal = draft.quantityGoal {
                 return String.localizedStringWithFormat(
                     AppStrings.localized("task.recurrence.editor.quantityFooterFormat"),

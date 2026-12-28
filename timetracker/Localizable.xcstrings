@@ -5498,29 +5498,6 @@
         }
       }
     },
-    "forecast.reason.dailyTask": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A daily task is forecast on the page of today’s task."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每日任务的预测显示在今天那一项的页面中。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每日任務的預測顯示在今天那一項的頁面中。"
-          }
-        }
-      }
-    },
     "forecast.reason.explicitEstimate": {
       "extractionState": "manual",
       "localizations": {
@@ -5609,6 +5586,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "先為這個任務記錄時間，已完成項才有可用的平均用時。"
+          }
+        }
+      }
+    },
+    "forecast.reason.recurringTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A repeating task is forecast on the page of its latest occurrence."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复任务的预测显示在最近一次生成的任务页面中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重複任務的預測顯示在最近一次產生的任務頁面中。"
           }
         }
       }
@@ -5872,19 +5872,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose the default range and the tasks shown in Analytics heatmaps. Every selection includes its subtasks. Daily tasks count for their daily template; ordinary parent tasks and subtasks can still have separate heatmaps."
+            "value": "Choose the default range and the tasks shown in Analytics heatmaps. Every selection includes its subtasks. Repeating tasks count for their repeating template; ordinary parent tasks and subtasks can still have separate heatmaps."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择“分析”中热力图的默认范围和任务。每项选择都会包含其子任务；每日任务汇总到每日模板，普通父子任务仍可分别显示热力图。"
+            "value": "选择“分析”中热力图的默认范围和任务。每项选择都会包含其子任务；重复任务汇总到重复模板，普通父子任务仍可分别显示热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇「分析」中熱力圖的預設範圍和任務。每項選擇都會包含其子任務；每日任務會彙總到每日範本，普通父子任務仍可分別顯示熱力圖。"
+            "value": "選擇「分析」中熱力圖的預設範圍和任務。每項選擇都會包含其子任務；重複任務會彙總到重複範本，普通父子任務仍可分別顯示熱力圖。"
           }
         }
       }
@@ -14037,19 +14037,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Work stays recorded on this day’s task. The heatmap belongs to the daily template and combines every day."
+            "value": "Work stays recorded on this occurrence. The heatmap belongs to the repeating template and combines every occurrence."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "工作仍记录在当天的任务上；热力图归属于每日模板，并汇总每一天。"
+            "value": "工作仍记录在本次任务上；热力图归属于重复模板，并汇总每一次记录。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "工作仍記錄在當天的任務上；熱力圖歸屬於每日範本，並彙總每一天。"
+            "value": "工作仍記錄在本次任務上；熱力圖歸屬於重複範本，並彙總每一次記錄。"
           }
         }
       }
@@ -14060,19 +14060,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Daily Template in Heatmaps"
+            "value": "Show Repeating Template in Heatmaps"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在热力图中显示每日模板"
+            "value": "在热力图中显示重复模板"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在熱力圖中顯示每日範本"
+            "value": "在熱力圖中顯示重複範本"
           }
         }
       }
@@ -14129,19 +14129,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This heatmap is temporarily unavailable until its daily template has synced."
+            "value": "This heatmap is temporarily unavailable until its repeating template has synced."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日模板尚未同步完成，暂时无法设置此热力图。"
+            "value": "重复模板尚未同步完成，暂时无法设置此热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日範本尚未同步完成，暫時無法設定此熱力圖。"
+            "value": "重複範本尚未同步完成，暫時無法設定此熱力圖。"
           }
         }
       }
@@ -14612,19 +14612,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the daily template. Record progress on today’s task."
+            "value": "This is the repeating template. Record progress on its generated task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是每日模板。请在今天的任务上记录进度。"
+            "value": "这是重复模板。请在生成的任务上记录进度。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這是每日範本。請在今天的任務上記錄進度。"
+            "value": "這是重複範本。請在產生的任務上記錄進度。"
           }
         }
       }
@@ -15388,48 +15388,25 @@
         }
       }
     },
-    "task.recurrence.editor.daily": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repeat Daily"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每天重复"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每天重複"
-          }
-        }
-      }
-    },
     "task.recurrence.editor.footer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time Tracker creates only today’s task, without the checklist and due date. Record work on that task."
+            "value": "Time Tracker creates only the current occurrence, without the checklist, due date, or reminder. Record work on that task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间追踪只创建今天的任务，不会复制清单和截止日期；请在今天的任务上记录工作。"
+            "value": "时间追踪只创建当前这一次的任务，不会复制清单、截止日期和提醒；请在生成的任务上记录工作。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間追蹤只建立今天的任務，不會複製清單和截止日期；請在今天的任務上記錄工作。"
+            "value": "時間追蹤只建立目前這一次的任務，不會複製清單、截止日期和提醒；請在產生的任務上記錄工作。"
           }
         }
       }
@@ -15440,19 +15417,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set up repeating on this task’s daily template."
+            "value": "Set up repeating on this task’s template."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在此任务的每日模板上配置重复规则。"
+            "value": "请在此任务的重复模板上配置重复规则。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請在此任務的每日範本上設定重複規則。"
+            "value": "請在此任務的重複範本上設定重複規則。"
           }
         }
       }
@@ -15463,19 +15440,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daily Task"
+            "value": "Repeating Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日任务"
+            "value": "重复任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日任務"
+            "value": "重複任務"
           }
         }
       }
@@ -15486,19 +15463,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on Repeat Daily to create today’s task."
+            "value": "Turn on Repeat to create recurring tasks on schedule."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启每天重复后，将创建今天的任务。"
+            "value": "开启重复后，将按规则创建重复任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開啟每天重複後，將建立今天的任務。"
+            "value": "開啟重複後，將按規則建立重複任務。"
           }
         }
       }
@@ -15509,19 +15486,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Repeating is paused. Earlier daily tasks are kept; resuming creates only today’s task."
+            "value": "Repeating is paused. Earlier occurrences are kept; resuming creates only the current one."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重复已暂停。已有的每日任务会保留；恢复后只创建今天的任务。"
+            "value": "重复已暂停。已有的重复任务会保留；恢复后只创建当前这一次的任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重複已暫停。已有的每日任務會保留；恢復後只建立今天的任務。"
+            "value": "重複已暫停。已有的重複任務會保留；恢復後只建立目前這一次的任務。"
           }
         }
       }
@@ -15532,19 +15509,42 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today’s task copies the %1$lld %2$@ goal, but not the checklist or due date. Record progress on that task."
+            "value": "Each occurrence copies the %1$lld %2$@ goal, but not the checklist, due date, or reminder. Record progress on that task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天的任务会复制 %1$lld %2$@的目标，但不会复制清单和截止日期；请在今天的任务上记录进度。"
+            "value": "每次生成的任务会复制 %1$lld %2$@的目标，但不会复制清单、截止日期和提醒；请在生成的任务上记录进度。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天的任務會複製 %1$lld %2$@的目標，但不會複製清單和截止日期；請在今天的任務上記錄進度。"
+            "value": "每次產生的任務會複製 %1$lld %2$@的目標，但不會複製清單、截止日期和提醒；請在產生的任務上記錄進度。"
+          }
+        }
+      }
+    },
+    "task.recurrence.editor.repeat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repeat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重複"
           }
         }
       }
@@ -15572,48 +15572,25 @@
         }
       }
     },
-    "task.recurrence.error.existingRuleMustBePreserved": {
+    "task.recurrence.error.cannotSkip": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task already has a recurrence. Reload the latest version before editing it."
+            "value": "Only the latest occurrence of a repeating task can be skipped."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务已有重复规则。请重新载入最新版本后再编辑。"
+            "value": "只能跳过重复任务最近一次的任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務已有重複規則。請重新載入最新版本後再編輯。"
-          }
-        }
-      }
-    },
-    "task.recurrence.error.immutableConfiguration": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An existing recurrence cannot change its start date or time zone."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已有重复规则不能更改开始日期或时区。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已有重複規則不能更改開始日期或時區。"
+            "value": "只能略過重複任務最近一次的任務。"
           }
         }
       }
@@ -15676,13 +15653,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启每天重复前，请先停止此任务正在进行的计时或专注。"
+            "value": "开启重复前，请先停止此任务正在进行的计时或专注。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開啟每天重複前，請先停止此任務正在進行的計時或專注。"
+            "value": "開啟重複前，請先停止此任務正在進行的計時或專注。"
           }
         }
       }
@@ -15693,19 +15670,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task cannot be used as a daily template."
+            "value": "This task cannot be used as a repeating template."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务不能用作每日模板。"
+            "value": "此任务不能用作重复模板。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務不能用作每日範本。"
+            "value": "此任務不能用作重複範本。"
           }
         }
       }
@@ -15716,19 +15693,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daily Task"
+            "value": "Repeating Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日任务"
+            "value": "重复任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日任務"
+            "value": "重複任務"
           }
         }
       }
@@ -15739,19 +15716,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daily Task · %1$@"
+            "value": "Repeating · %1$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日任务 · %1$@"
+            "value": "重复任务 · %1$@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日任務 · %1$@"
+            "value": "重複任務 · %1$@"
           }
         }
       }
@@ -15762,19 +15739,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daily Template"
+            "value": "Repeating Template"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日模板"
+            "value": "重复模板"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日範本"
+            "value": "重複範本"
           }
         }
       }
@@ -15802,25 +15779,209 @@
         }
       }
     },
+    "task.recurrence.summary.daily": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天"
+          }
+        }
+      }
+    },
+    "task.recurrence.summary.everyNDaysFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every %lld days"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每 %lld 天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每 %lld 天"
+          }
+        }
+      }
+    },
+    "task.recurrence.summary.everyNMonthsDayFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every %1$lld months on day %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每 %1$lld 个月的 %2$lld 日"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每 %1$lld 個月的 %2$lld 日"
+          }
+        }
+      }
+    },
+    "task.recurrence.summary.everyNWeeksFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every %1$lld weeks on %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每 %1$lld 周的%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每 %1$lld 週的%2$@"
+          }
+        }
+      }
+    },
+    "task.recurrence.summary.monthlyDayFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly on day %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每月 %lld 日"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每月 %lld 日"
+          }
+        }
+      }
+    },
+    "task.recurrence.summary.weekdaySeparator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、"
+          }
+        }
+      }
+    },
+    "task.recurrence.summary.weekdays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekdays"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作日"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作日"
+          }
+        }
+      }
+    },
+    "task.recurrence.summary.weeklyFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每%@"
+          }
+        }
+      }
+    },
     "task.recurrence.template.title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daily Template"
+            "value": "Repeating Template"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日模板"
+            "value": "重复模板"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日範本"
+            "value": "重複範本"
           }
         }
       }
@@ -15831,19 +15992,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the daily template. Record time on today’s task instead."
+            "value": "This is the repeating template. Record time on its generated task instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是每日模板。请在今天的任务上记录时间。"
+            "value": "这是重复模板。请在生成的任务上记录时间。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這是每日範本。請在今天的任務上記錄時間。"
+            "value": "這是重複範本。請在產生的任務上記錄時間。"
           }
         }
       }

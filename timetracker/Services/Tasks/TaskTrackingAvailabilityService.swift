@@ -13,21 +13,24 @@ nonisolated enum TaskTrackingAvailabilityService {
     }
 
     /// Tasks that can receive newly recorded time. A recurrence template is a
-    /// hierarchy container and blueprint; only its generated occurrences are
-    /// concrete work for Timer, Pomodoro, manual time, and system surfaces.
+    /// hierarchy container and blueprint; only its non-skipped generated
+    /// occurrences are concrete work for Timer, Pomodoro, manual time, and
+    /// system surfaces.
     static func directWorkTaskIDs(
         tasks: [TaskNode],
-        recurrenceRules: [TaskRecurrenceRule]
+        recurrenceRules: [TaskRecurrenceRule],
+        recurrenceOccurrences: [TaskRecurrenceOccurrence] = []
     ) -> Set<UUID> {
         visibleTaskIDs(tasks: tasks)
             .subtracting(recurrenceRules.map(\.templateTaskID))
             .subtracting(tasks.filter(\.isCompleted).map(\.id))
+            .subtracting(recurrenceOccurrences.filter { $0.skippedAt != nil }.map(\.generatedTaskID))
     }
 
-    /// For each task a daily rule made for an earlier day, the rule's latest
-    /// one. Earlier days can still be opened and timed, but the app only offers
-    /// the latest.
-    static func latestDailyTaskIDByEarlierID(_ occurrences: [TaskRecurrenceOccurrence]) -> [UUID: UUID] {
+    /// For each task a recurrence rule made for an earlier day, the rule's
+    /// latest one. Earlier occurrences can still be opened and timed, but the
+    /// app only offers the latest.
+    static func latestRecurrenceTaskIDByEarlierID(_ occurrences: [TaskRecurrenceOccurrence]) -> [UUID: UUID] {
         Dictionary(grouping: occurrences.visibleDeduplicatedByID(), by: \.ruleID).values
             .reduce(into: [:]) { result, days in
                 guard let latest = days.max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey }) else { return }

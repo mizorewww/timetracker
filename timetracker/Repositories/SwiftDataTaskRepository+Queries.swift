@@ -27,9 +27,19 @@ nonisolated extension SwiftDataTaskRepository {
         }
         guard TaskTrackingAvailabilityService.visibleTaskIDs(tasks: branch).contains(id),
               try taskRecurrenceRules(taskID: id).isEmpty,
-              try taskRecurrenceOccurrences(templateTaskID: id).isEmpty
+              try taskRecurrenceOccurrences(templateTaskID: id).isEmpty,
+              try taskRecurrenceOccurrences(generatedTaskID: id).allSatisfy({ $0.skippedAt == nil })
         else { return nil }
         return task
+    }
+
+    func deletedTaskIDs() throws -> Set<UUID> {
+        try Set(
+            context.fetch(FetchDescriptor<TaskNode>())
+                .latestByID().values
+                .filter { $0.deletedAt != nil }
+                .map(\.id)
+        )
     }
 
     func taskRecurrenceRules() throws -> [TaskRecurrenceRule] {
@@ -75,10 +85,17 @@ nonisolated extension SwiftDataTaskRepository {
         return try context.fetch(descriptor).visibleDeduplicatedByID()
     }
 
-    /// The days of a daily task.
+    /// The generated occurrences of a repeating task template.
     func taskRecurrenceOccurrences(templateTaskID: UUID) throws -> [TaskRecurrenceOccurrence] {
         let descriptor = FetchDescriptor<TaskRecurrenceOccurrence>(
             predicate: #Predicate { $0.templateTaskID == templateTaskID }
+        )
+        return try context.fetch(descriptor).visibleDeduplicatedByID()
+    }
+
+    func taskRecurrenceOccurrences(generatedTaskID: UUID) throws -> [TaskRecurrenceOccurrence] {
+        let descriptor = FetchDescriptor<TaskRecurrenceOccurrence>(
+            predicate: #Predicate { $0.generatedTaskID == generatedTaskID }
         )
         return try context.fetch(descriptor).visibleDeduplicatedByID()
     }

@@ -3,7 +3,7 @@ import Foundation
 extension TimeTrackerStore {
     /// The task whose page is showing.
     var openTask: TaskNode? {
-        openTaskIDs[desktopDestination].flatMap(task(for:)).flatMap { isTaskVisible($0) ? $0 : nil }
+        openTaskPaths[desktopDestination]?.last.flatMap(task(for:)).flatMap { isTaskVisible($0) ? $0 : nil }
     }
 
     /// The task to preselect where nobody chose one: the last one used.
@@ -39,17 +39,19 @@ extension TimeTrackerStore {
     func selectTask(_ taskID: UUID, revealInToday: Bool = true) {
         selectedTaskID = taskID
         if revealInToday {
-            openTaskIDs = [:]
+            openTaskPaths = [:]
             desktopDestination = .today
         }
     }
 
     /// Opens a task on the page it was chosen on, so that going back returns
-    /// there.
-    func openTaskDetail(_ taskID: UUID, in destination: DesktopDestination = .tasks) {
+    /// there. A task chosen on another task's page opens above that one.
+    func openTaskDetail(_ taskID: UUID, in destination: DesktopDestination = .tasks, fromTask parentID: UUID? = nil) {
         guard isTaskDetailRouteValid(taskID) else { return }
         selectTask(taskID, revealInToday: false)
-        openTaskIDs[destination] = taskID
+        let path = openTaskPaths[destination] ?? []
+        let below = path.firstIndex { $0 == parentID }.map { path[...$0].filter { $0 != taskID } }
+        openTaskPaths[destination] = (below ?? []) + [taskID]
         desktopDestination = destination
     }
 
@@ -67,7 +69,7 @@ extension TimeTrackerStore {
     /// Shows a page itself, not the task last opened from it. Asking for the
     /// page that is open returns it to its start.
     func showDestination(_ destination: DesktopDestination) {
-        openTaskIDs[destination] = nil
+        openTaskPaths[destination] = nil
         if desktopDestination == destination { returnsToStart[destination, default: 0] += 1 }
         desktopDestination = destination
     }

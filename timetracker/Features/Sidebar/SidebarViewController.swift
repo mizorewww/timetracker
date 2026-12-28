@@ -36,7 +36,7 @@ final class SidebarViewController: ListViewController {
         // The Focus badge counts one day's rounds.
         clock.refresh(isLive: false)
         // A task opened on another page belongs to that page.
-        let openTaskID = store.desktopDestination == .tasks ? store.openTaskIDs[.tasks] : nil
+        let openTaskID = store.desktopDestination == .tasks ? store.openTaskPaths[.tasks]?.last : nil
         let selectedTaskID = openTaskID.flatMap { store.isTaskDetailRouteValid($0) ? $0 : nil }
         revealIfNeeded(selectedTaskID)
 

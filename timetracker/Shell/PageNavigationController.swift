@@ -1,12 +1,12 @@
 import UIKit
 
-/// The pages of one destination. The task opened there shows above the page it
-/// was opened from.
+/// The pages of one destination. The tasks opened there show above the page
+/// they were opened from.
 final class PageNavigationController: UINavigationController, UINavigationControllerDelegate {
     private let destination: TimeTrackerStore.DesktopDestination
     private let context: SceneContext
     private var store: TimeTrackerStore { context.store }
-    private var detail: (taskID: UUID, page: UIViewController)?
+    private var details: [(taskID: UUID, page: UIViewController)] = []
     private var returnsToStart = 0
     private var isOnScreen = false
 
@@ -37,27 +37,32 @@ final class PageNavigationController: UINavigationController, UINavigationContro
         super.updateProperties()
         let goesToStart = store.returnsToStart[destination, default: 0] != returnsToStart
         returnsToStart = store.returnsToStart[destination, default: 0]
-        let taskID = store.openTaskIDs[destination]
-        guard goesToStart || taskID != detail?.taskID else { return }
+        let path = store.openTaskPaths[destination] ?? []
+        let previous = details.map(\.taskID)
+        guard goesToStart || path != previous else { return }
 
-        var pages = viewControllers
-        if let index = pages.firstIndex(where: { $0 === detail?.page }) { pages.removeSubrange(index...) }
-        if goesToStart { pages = [pages[0]] }
-        let previous = detail
-        detail = taskID.flatMap(store.task(for:)).map {
-            ($0.id, TaskDetailViewController(context: context, task: $0, returnDestination: destination))
+        let kept = goesToStart ? [] : zip(path, details).prefix { $0 == $1.taskID }.map(\.1)
+        let opened = path.dropFirst(kept.count).compactMap(store.task(for:)).map {
+            (taskID: $0.id, page: TaskDetailViewController(context: context, task: $0, returnDestination: destination))
         }
-        if let detail { pages.append(detail.page) }
+        var pages = goesToStart ? [viewControllers[0]] : viewControllers
+        // What a closed detail had opened goes with it.
+        if kept.count < details.count, let index = pages.firstIndex(of: details[kept.count].page) {
+            pages.removeSubrange(index...)
+        }
+        pages += opened.map(\.page)
+        details = kept + opened.map { ($0.taskID, $0.page) }
         guard pages != viewControllers else { return }
-        // Moving between two details swaps them in place.
-        setViewControllers(pages, animated: isOnScreen && (previous == nil || detail == nil))
+        // Moving to an unrelated detail swaps the pages in place.
+        setViewControllers(pages, animated: isOnScreen && (path.starts(with: previous) || previous.starts(with: path)))
     }
 
     /// Runs once a pop has finished; a swipe back that was cancelled ends with
     /// the detail still in the stack.
     func navigationController(_: UINavigationController, didShow _: UIViewController, animated _: Bool) {
-        guard let detail, viewControllers.contains(detail.page) == false else { return }
-        self.detail = nil
-        store.openTaskIDs[destination] = nil
+        let shown = details.prefix { viewControllers.contains($0.page) }
+        guard shown.count < details.count else { return }
+        details = Array(shown)
+        store.openTaskPaths[destination] = shown.map(\.taskID)
     }
 }

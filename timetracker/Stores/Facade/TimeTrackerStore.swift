@@ -78,8 +78,8 @@ final class TimeTrackerStore {
     var desktopDestination: DesktopDestination = .today
     /// Counts how often each page was asked to return to its start.
     var returnsToStart: [DesktopDestination: Int] = [:]
-    /// The task open on each page.
-    var openTaskIDs: [DesktopDestination: UUID] = [:]
+    /// The tasks open on each page, each one opened from the one before it.
+    var openTaskPaths: [DesktopDestination: [UUID]] = [:]
     var cloudAccountCheck: CloudAccountCheckResult?
     @ObservationIgnored var cloudAccountCheckRequestID: UUID?
     var lastSyncActivity: SyncActivityOutcome?

@@ -56,9 +56,12 @@ final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewD
                 self?.shiftWeek(by: 1); return true
             },
         ]
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
-            view.heightConstraint?.update(offset: view.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 88 : 72)
-        }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.updateHeight() }
+        updateHeight()
+    }
+
+    private func updateHeight() {
+        heightConstraint?.update(offset: traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 88 : 72)
     }
 
     @available(*, unavailable)
@@ -211,9 +214,12 @@ private final class WeekDayCell: UICollectionViewCell {
             make.horizontalEdges.lessThanOrEqualToSuperview()
         }
 
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: Self, _) in
-            cell.circleSize?.update(offset: cell.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 42 : 34)
-        }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: Self, _) in cell.updateCircle() }
+        updateCircle()
+    }
+
+    private func updateCircle() {
+        circleSize?.update(offset: traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 42 : 34)
     }
 
     @available(*, unavailable)

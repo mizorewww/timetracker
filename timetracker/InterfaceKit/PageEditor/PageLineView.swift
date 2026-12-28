@@ -89,10 +89,10 @@ final class PageLineView: UIView {
                     if let id = self?.lineID { self?.editor?.commit { $0.moving(lineID: opt.id, before: id) } }
                 }
             })
-            nextActionsContainer.isHidden = false
+            nextActionsRow.isHidden = false
             hasCompactTimer = false
         } else {
-            nextActionsContainer.isHidden = true
+            nextActionsRow.isHidden = true
             swapButton.menu = nil
             if let task, let timerKind = task.timerKind {
                 hasCompactTimer = true
@@ -157,8 +157,8 @@ final class PageLineView: UIView {
         textView.onEndEditing = { [weak self] in if let id = self?.lineID { self?.editor?.didEndEditing(id) } }
 
         completionSlot.addSubview(completionButton)
-        completionSlot.setContentHuggingPriority(.required, for: .horizontal)
-        completionSlot.setContentCompressionResistancePriority(.required, for: .horizontal)
+        completionButton.setContentHuggingPriority(.required, for: .horizontal)
+        completionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         completionButton.snp.makeConstraints { make in
             make.horizontalEdges.equalToSuperview()
             completionTop = make.top.equalToSuperview().constraint
@@ -202,11 +202,14 @@ final class PageLineView: UIView {
         nextActionsRow.axis = isAX ? .vertical : .horizontal
         nextActionsRow.alignment = isAX ? .leading : .center
 
-        let host = isAX ? textColumn : mainRow
+        // Beside a large title there is no room for it.
+        let host = isAX ? nextActionsContainer : mainRow
         if trailingTimerStack.superview !== host { host.addArrangedSubview(trailingTimerStack) }
         trailingTimerStack.isHidden = !hasCompactTimer
+        nextActionsContainer.isHidden = nextActionsRow.isHidden && !(isAX && hasCompactTimer)
 
         if kind == .task {
+            completionButton.updateTraitsIfNeeded()
             let lineH = font(for: .task, isNext: isNext).lineHeight
             let circleH = completionButton.intrinsicContentSize.height
             textColumn.directionalLayoutMargins = .init(top: max(0, floor((circleH - lineH) / 2)), leading: 0, bottom: 0, trailing: 0)

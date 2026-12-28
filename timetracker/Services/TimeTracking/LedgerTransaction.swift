@@ -58,13 +58,18 @@ final class LedgerTransaction {
         events.insert(.pomodoroChanged(taskID: run.taskID))
     }
 
-    /// Today's task for one that a daily rule made earlier, creating it if the
-    /// app has not been opened today; any other task as it is.
+    /// Today's task for a daily template or one of its earlier generated days,
+    /// creating today's occurrence if needed; any other task as it is.
     func currentTaskID(for taskID: UUID) throws -> UUID {
-        let days = try context.fetchCount(
-            FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.generatedTaskID == taskID })
-        )
-        guard days > 0 else { return taskID }
+        let hasOccurrence = try context.fetchCount(
+            FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate {
+                $0.generatedTaskID == taskID || $0.templateTaskID == taskID
+            })
+        ) > 0
+        let hasRule = try context.fetchCount(
+            FetchDescriptor<TaskRecurrenceRule>(predicate: #Predicate { $0.templateTaskID == taskID })
+        ) > 0
+        guard hasOccurrence || hasRule else { return taskID }
         let recurrence = TaskRecurrenceService(context: context, deviceID: time.deviceID, now: now)
         try events.formUnion(recurrence.generateToday())
         return try recurrence.latestTaskID(for: taskID)

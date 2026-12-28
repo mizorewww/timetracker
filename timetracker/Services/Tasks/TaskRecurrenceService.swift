@@ -24,10 +24,16 @@ nonisolated struct TaskRecurrenceService {
         }
     }
 
-    /// The latest task of the daily rule that made the given one, or the task
-    /// itself.
+    /// The latest task of the daily rule that owns or made the given one, or
+    /// the task itself.
     func latestTaskID(for taskID: UUID) throws -> UUID {
-        let occurrences = try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
+        let occurrences = try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>()).visibleDeduplicatedByID()
+        if let latestForTemplate = occurrences
+            .filter({ $0.templateTaskID == taskID })
+            .max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })
+        {
+            return latestForTemplate.generatedTaskID
+        }
         return TaskTrackingAvailabilityService.latestDailyTaskIDByEarlierID(occurrences)[taskID] ?? taskID
     }
 

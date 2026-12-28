@@ -65,7 +65,7 @@ nonisolated struct CommandLineRequest: Codable, Sendable {
 
 nonisolated struct CommandLineReply: Codable, Sendable {
     var state: CommandLineState?
-    var undone: [CommandLineCommit.RowChange]?
+    var changes: [String]?
     var error: CommandLineError?
 }
 

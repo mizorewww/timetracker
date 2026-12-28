@@ -11990,19 +11990,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lets the tt command, and agents that use it, read and edit your tasks, timers, time history, Inbox and preferences on this Mac."
+            "value": "Lets the tt command, and agents that use it, read, edit and delete your tasks, timers, time history, Inbox and preferences on this Mac."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许这台 Mac 上的 tt 命令以及使用它的 AI 代理读写你的任务、计时、历史记录、收件箱与偏好设置。"
+            "value": "允许这台 Mac 上的 tt 命令以及使用它的 AI 代理读写你的任务、计时、历史记录、收件箱与偏好设置，也可以删除数据。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許這部 Mac 上的 tt 命令以及使用它的 AI 代理讀寫你的任務、計時、歷史紀錄、收件匣與偏好設定。"
+            "value": "允許這部 Mac 上的 tt 命令以及使用它的 AI 代理讀寫你的任務、計時、歷史紀錄、收件匣與偏好設定，也可以刪除資料。"
           }
         }
       }

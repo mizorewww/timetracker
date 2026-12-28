@@ -85,67 +85,42 @@ nonisolated enum JSONValue: Codable, Hashable, Sendable {
     }
 }
 
-/// Millisecond-precision UTC ISO-8601 formatting and parsing with lossless round-trip.
+/// Millisecond-precision local ISO-8601 formatting (with offset) and unified parsing.
 nonisolated enum CommandLineDate {
+    private static let withFraction = Date.ISO8601FormatStyle(
+        timeZoneSeparator: .colon, includingFractionalSeconds: true, timeZone: .autoupdatingCurrent
+    )
+    private static let withoutFraction = Date.ISO8601FormatStyle(
+        timeZoneSeparator: .colon, includingFractionalSeconds: false, timeZone: .autoupdatingCurrent
+    )
+    private static let localWithFraction = Date.ISO8601FormatStyle(timeZone: .autoupdatingCurrent)
+        .year().month().day().dateTimeSeparator(.standard).time(includingFractionalSeconds: true)
+    private static let localWithoutFraction = Date.ISO8601FormatStyle(timeZone: .autoupdatingCurrent)
+        .year().month().day().dateTimeSeparator(.standard).time(includingFractionalSeconds: false)
+
     static func format(_ date: Date) -> String {
-        let totalMs = Int64((date.timeIntervalSince1970 * 1000.0).rounded())
-        var sec = totalMs / 1000
-        var ms = totalMs % 1000
-        if ms < 0 { ms += 1000; sec -= 1 }
-        let c = utcCalendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date(timeIntervalSince1970: Double(sec)))
-        return String(
-            format: "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
-            locale: Locale(identifier: "en_US_POSIX"),
-            c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0, c.second ?? 0, Int(ms)
-        )
+        let roundedMs = (date.timeIntervalSince1970 * 1000.0).rounded()
+        // ISO8601FormatStyle truncates fractional seconds; +0.1ms prevents float-below-integer drift.
+        let text = withFraction.format(Date(timeIntervalSince1970: (roundedMs + 0.1) / 1000.0))
+        return text.hasSuffix("Z") ? String(text.dropLast()) + "+00:00" : text
     }
 
     static func parse(_ string: String) -> Date? {
-        let pattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|z|([+-])(\d{2}):?(\d{2}))$/
-        guard let m = string.wholeMatch(of: pattern),
-              let y = Int(m.1), let mo = Int(m.2), let d = Int(m.3),
-              let h = Int(m.4), let mi = Int(m.5), let s = Int(m.6)
-        else { return nil }
-
-        let cal = utcCalendar
-        var comps = DateComponents(calendar: cal, timeZone: cal.timeZone, year: y, month: mo, day: d, hour: h, minute: mi, second: s)
-        guard let whole = cal.date(from: comps) else { return nil }
-        comps = cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: whole)
-        guard comps.year == y, comps.month == mo, comps.day == d, comps.hour == h, comps.minute == mi, comps.second == s else { return nil }
-
-        let millis: Int64
-        if let frac = m.7 {
-            let digits = String(frac)
-            let scaled = digits.count <= 3
-                ? Double(Int(digits.padding(toLength: 3, withPad: "0", startingAt: 0)) ?? 0)
-                : (Double("0.\(digits)") ?? 0) * 1000.0
-            millis = Int64(scaled.rounded())
-        } else {
-            millis = 0
+        let s = string.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "T")
+        let normalized = switch s.count {
+        case 10 where s.allSatisfy { $0.isNumber || $0 == "-" }: "\(s)T00:00:00"
+        case 16 where s.contains("T"): "\(s):00"
+        default: s
         }
-
-        let offsetSec: Int64
-        if let sign = m.9, let oh = m.10.flatMap({ Int($0) }), let om = m.11.flatMap({ Int($0) }) {
-            guard oh <= 23, om <= 59 else { return nil }
-            let mag = Int64(oh * 3600 + om * 60)
-            offsetSec = sign == "-" ? -mag : mag
-        } else {
-            offsetSec = 0
-        }
-
-        let totalMs = Int64(whole.timeIntervalSince1970.rounded()) * 1000 + millis - offsetSec * 1000
-        return Date(timeIntervalSince1970: Double(totalMs) / 1000.0)
+        let parsed = (try? withFraction.parse(normalized))
+            ?? (try? withoutFraction.parse(normalized))
+            ?? (try? localWithFraction.parse(normalized))
+            ?? (try? localWithoutFraction.parse(normalized))
+        return parsed.map { Date(timeIntervalSince1970: ($0.timeIntervalSince1970 * 1000.0).rounded() / 1000.0) }
     }
 
     static func ceilToMillisecond(_ date: Date) -> Date {
         Date(timeIntervalSince1970: ceil(date.timeIntervalSince1970 * 1000.0) / 1000.0)
-    }
-
-    private static var utcCalendar: Calendar {
-        var cal = Calendar(identifier: .gregorian)
-        cal.locale = Locale(identifier: "en_US_POSIX")
-        cal.timeZone = TimeZone(secondsFromGMT: 0)!
-        return cal
     }
 }
 
@@ -325,14 +300,14 @@ nonisolated protocol AnyDatabaseTable {
     var name: String { get }
     var schemaDescriptor: CommandLineTableSchema { get }
     var writableFieldNames: Set<String> { get }
+    var dateFieldNames: Set<String> { get }
 
     func project(context: ModelContext) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]])
     func activeWritableRows(context: ModelContext) throws -> [UUID: [String: JSONValue]]
     func exportRows(context: ModelContext) throws -> [[String: ExportValue]]
-    func checkConflict(change: CommandLineCommit.RowChange, context: ModelContext) throws
-    func applyDelete(id: UUID, at now: Date, deviceID: String, context: ModelContext) throws
-    func applyUpsert(
-        id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool,
+    func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, context: ModelContext) throws
+    func applyUpserts(
+        _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
         protectedIDs: Set<UUID>, at now: Date, deviceID: String, context: ModelContext
     ) throws
 }
@@ -346,12 +321,12 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     let exportExtras: [(String, (Model) -> ExportValue?)]
     let makeEmpty: (UUID, Date, String) -> Model
 
-    private var fieldsByName: [String: DatabaseField<Model>] {
-        Dictionary(uniqueKeysWithValues: fields.map { ($0.name, $0) })
-    }
-
     var writableFieldNames: Set<String> {
         Set(fields.filter { $0.isReadOnly == false }.map(\.name))
+    }
+
+    var dateFieldNames: Set<String> {
+        Set(fields.filter(\.isDate).map(\.name))
     }
 
     var schemaDescriptor: CommandLineTableSchema {
@@ -383,7 +358,11 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         }
         return (
             winners.filter { $0.deletedAt == nil }.sorted(by: sortRows).map(read),
-            winners.filter { $0.deletedAt != nil }.sorted(by: sortRows).map(read)
+            winners.filter { $0.deletedAt != nil }.sorted(by: sortRows).map { row in
+                var obj = read(row)
+                if let deletedAt = row.deletedAt { obj["deletedAt"] = deletedAt.toJSON }
+                return obj
+            }
         )
     }
 
@@ -406,92 +385,77 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         }
     }
 
-    func checkConflict(change: CommandLineCommit.RowChange, context: ModelContext) throws {
-        let activeByID = try fetchWinners(context: context)
-            .filter { $0.deletedAt == nil }
-            .reduce(into: [UUID: Model]()) { $0[$1.id] = $1 }
-
-        switch (change.before, change.after) {
-        case (nil, .some):
-            if activeByID[change.id] != nil {
-                throw CommandLineError(code: .conflict, message: "\(name) (\(change.id.uuidString)): row already exists.")
-            }
-        case let (.some(before), _):
-            guard let current = activeByID[change.id] else {
-                throw CommandLineError(code: .conflict, message: "\(name) (\(change.id.uuidString)): row was deleted or does not exist.")
-            }
-            let byName = fieldsByName
-            for (fieldName, expected) in before.sorted(by: { $0.key < $1.key }) {
-                guard let field = byName[fieldName], field.isReadOnly == false else {
-                    throw CommandLineError(code: .refused, message: "\(name) (\(change.id.uuidString)).\(fieldName): unknown or read-only field.")
-                }
-                if field.read(current) != expected {
-                    throw CommandLineError(code: .conflict, message: "\(name) (\(change.id.uuidString)).\(fieldName): changed since read.")
-                }
-            }
-        case (nil, nil):
-            throw CommandLineError(code: .refused, message: "\(name) (\(change.id.uuidString)): empty change.")
-        }
-    }
-
-    func applyDelete(id: UUID, at now: Date, deviceID: String, context: ModelContext) throws {
+    func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, context: ModelContext) throws {
+        guard ids.isEmpty == false else { return }
         let allRows = try fetchDeduplicated(context: context)
         let winners = logicalKey.map { Array(allRows.logicalWinners(by: $0).values) } ?? allRows
-        guard let target = winners.first(where: { $0.id == id && $0.deletedAt == nil }) else { return }
-        let stamp = logicalKey.map { key in
-            PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: allRows.filter { key($0) == key(target) }.map(\.updatedAt))
-        } ?? now
-        target.markDeleted(at: stamp, deviceID: deviceID)
+        let latestByKey = logicalKey.map { key in
+            allRows.reduce(into: [String: Date]()) { $0[key($1)] = max($0[key($1)] ?? .distantPast, $1.updatedAt) }
+        }
+        for target in winners where ids.contains(target.id) && target.deletedAt == nil {
+            let stamp = logicalKey.flatMap { latestByKey?[$0(target)] }.map {
+                PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: $0)
+            } ?? now
+            target.markDeleted(at: stamp, deviceID: deviceID)
+        }
     }
 
-    func applyUpsert(
-        id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool,
+    func applyUpserts(
+        _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
         protectedIDs: Set<UUID>, at now: Date, deviceID: String, context: ModelContext
     ) throws {
-        let byName = fieldsByName
-        for fieldName in after.keys.sorted() {
-            guard let field = byName[fieldName], field.isReadOnly == false else {
-                throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(fieldName): unknown or read-only field.")
-            }
-        }
-
+        guard rows.isEmpty == false else { return }
+        let byName = Dictionary(uniqueKeysWithValues: fields.map { ($0.name, $0) })
+        let writable = fields.filter { $0.isReadOnly == false }
+        let required = writable.filter { $0.defaultValue == nil }
         let allRows = try fetchDeduplicated(context: context)
-        let existingByID = allRows.first { $0.id == id }
-        let target: Model
+        var byID = Dictionary(uniqueKeysWithValues: allRows.map { ($0.id, $0) })
+        var byKey = logicalKey.map { Dictionary(grouping: allRows, by: $0) } ?? [:]
 
-        if isCreateOrRestore {
-            for field in fields where field.isReadOnly == false && after[field.name] == nil && field.defaultValue == nil {
-                throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(field.name): required field is missing.")
+        for (id, after, isCreateOrRestore) in rows {
+            for fieldName in after.keys.sorted() {
+                guard let field = byName[fieldName], field.isReadOnly == false else {
+                    let allowed = writable.map(\.name).joined(separator: ", ")
+                    throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(fieldName): unknown or read-only field. Writable fields: \(allowed)")
+                }
             }
-            target = existingByID ?? { let created = makeEmpty(id, now, deviceID); context.insert(created); return created }()
-            for field in fields where field.isReadOnly == false {
-                try write(field: field, value: after[field.name] ?? field.defaultValue!, to: target, id: id)
-            }
-            target.deletedAt = nil
-        } else {
-            guard let existing = existingByID, existing.deletedAt == nil else {
-                throw CommandLineError(code: .conflict, message: "\(name) (\(id.uuidString)): row was deleted or does not exist.")
-            }
-            target = existing
-            guard after.isEmpty == false else { return }
-            for (fieldName, value) in after { try write(field: byName[fieldName]!, value: value, to: target, id: id) }
-        }
+            let existingByID = byID[id]
+            let prevKey = existingByID.flatMap { logicalKey?($0) }
+            let target: Model
 
-        var observed: [Date] = existingByID.map { [$0.updatedAt] } ?? []
-        if let logicalKey {
-            let key = logicalKey(target)
-            let sameKey = allRows.filter { $0.id != target.id && logicalKey($0) == key }
-            for loser in sameKey where loser.deletedAt == nil && protectedIDs.contains(loser.id) == false {
-                loser.markDeleted(at: now, deviceID: deviceID)
+            if isCreateOrRestore {
+                for field in required where after[field.name] == nil {
+                    throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(field.name): required field is missing.")
+                }
+                target = existingByID ?? { let m = makeEmpty(id, now, deviceID); context.insert(m); byID[id] = m; return m }()
+                for field in writable { try write(field: field, value: after[field.name] ?? field.defaultValue!, to: target, id: id) }
+                target.deletedAt = nil
+            } else {
+                guard let existing = existingByID, existing.deletedAt == nil else {
+                    throw CommandLineError(code: .conflict, message: "\(name) (\(id.uuidString)): row was deleted or does not exist.")
+                }
+                target = existing
+                guard after.isEmpty == false else { continue }
+                for (fieldName, value) in after { try write(field: byName[fieldName]!, value: value, to: target, id: id) }
             }
-            observed.append(contentsOf: sameKey.map(\.updatedAt))
-        }
-        if observed.isEmpty {
-            target.updatedAt = now
-            target.deviceID = deviceID
-            (target as? ClientMutationTrackedModel)?.clientMutationID = UUID()
-        } else {
-            target.markMutated(at: PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: observed), deviceID: deviceID)
+
+            var observed: [Date] = existingByID.map { [$0.updatedAt] } ?? []
+            if let logicalKey {
+                let key = logicalKey(target)
+                if let prevKey, prevKey != key { byKey[prevKey]?.removeAll { $0.id == target.id } }
+                let sameKey = (byKey[key] ?? []).filter { $0.id != target.id }
+                for loser in sameKey where loser.deletedAt == nil && protectedIDs.contains(loser.id) == false {
+                    loser.markDeleted(at: now, deviceID: deviceID)
+                }
+                observed.append(contentsOf: sameKey.map(\.updatedAt))
+                if existingByID == nil || prevKey != key { byKey[key, default: []].append(target) }
+            }
+            if observed.isEmpty {
+                target.updatedAt = now; target.deviceID = deviceID
+                (target as? ClientMutationTrackedModel)?.clientMutationID = UUID()
+            } else {
+                target.markMutated(at: PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: observed), deviceID: deviceID)
+            }
         }
     }
 

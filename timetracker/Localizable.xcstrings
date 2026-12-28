@@ -10995,6 +10995,29 @@
         }
       }
     },
+    "segment.error.boundaryOutOfRange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That time cannot be used because it would leave a record empty, cross another record, or lie in the future."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法调整到该时间：记录时长不能为零，且不能越过其他记录或晚于当前时间。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法調整到該時間：記錄時長不能為零，且不能越過其他記錄或晚於目前時間。"
+          }
+        }
+      }
+    },
     "segment.error.cannotReopen": {
       "extractionState": "manual",
       "localizations": {

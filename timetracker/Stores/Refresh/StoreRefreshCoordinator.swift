@@ -75,6 +75,11 @@ enum StoreRefreshCoordinator {
                     try store.refreshInboxDomain()
                 }
             }
+            if plan.refreshPageLines {
+                try PerformanceSignpost.interval("PageLine fetch") {
+                    try store.refreshPageLineDomain()
+                }
+            }
         } catch {
             // History catch-up never replays what a failed refresh missed.
             store.needsFullRefresh = true

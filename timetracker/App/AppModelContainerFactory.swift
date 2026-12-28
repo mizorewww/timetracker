@@ -57,6 +57,7 @@ enum AppModelContainerFactory {
     private static func open(_ configuration: ModelConfiguration) throws -> ModelContainer {
         try ModelContainer(
             for: schema,
+            migrationPlan: TimeTrackerMigrationPlan.self,
             configurations: [configuration]
         )
     }

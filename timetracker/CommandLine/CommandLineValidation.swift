@@ -34,6 +34,7 @@ enum CommandLineValidation {
         let recurrenceOccurrences = try live(DatabaseSchema.taskRecurrenceOccurrencesTable, deduplicated: true)
         let quantityGoals = try live(DatabaseSchema.taskQuantityGoalsTable, deduplicated: true)
         let quantityEntries = try live(DatabaseSchema.taskQuantityEntriesTable)
+        let pageLines = try live(DatabaseSchema.pageLinesTable)
 
         let taskByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         let categoryByID = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0) })
@@ -207,6 +208,22 @@ enum CommandLineValidation {
                 try require(TaskQuantityPolicy.valueRange.contains(entry.amount), "taskQuantityEntries", entry.id, "amount must be in \(TaskQuantityPolicy.valueRange)")
             }
         }
+
+        // Page lines
+        let touchedPageLines = v.upsertedIDs["pageLines"] ?? []
+        for line in pageLines where touchedPageLines.contains(line.id) || v.deletedTables.contains("tasks") {
+            if let tid = line.taskID {
+                try require(taskByID[tid] != nil, "pageLines", line.id, "taskID \(tid.uuidString) does not exist or is deleted")
+            }
+            if touchedPageLines.contains(line.id) {
+                try require(TaskRecurrenceDayKey.isCanonical(line.dayKey), "pageLines", line.id, "dayKey must be YYYY-MM-DD")
+                try require(PageLineKind(rawValue: line.kindRaw) != nil, "pageLines", line.id, "unknown kind \"\(line.kindRaw)\"")
+                try require(line.sortOrder.isFinite, "pageLines", line.id, "sortOrder must be finite")
+                if let minutes = line.minutes {
+                    try require((1 ... TaskEstimatePolicy.minuteRange.upperBound).contains(minutes), "pageLines", line.id, "minutes must be in 1...\(TaskEstimatePolicy.minuteRange.upperBound)")
+                }
+            }
+        }
     }
 
     // MARK: - Helpers
@@ -244,7 +261,7 @@ enum CommandLineValidation {
             throw refuse("syncedPreferences", pref.id, "value is not valid JSON")
         }
         switch key {
-        case .allowParallelTimers, .showGrossAndWallTogether:
+        case .allowParallelTimers:
             try require(value.boolValue != nil, "syncedPreferences", pref.id, "\(key.rawValue) requires a boolean")
         case .todayHeatmapPeriod:
             try require(value.stringValue.flatMap(ActivityHeatmapPeriod.init(rawValue:)) != nil, "syncedPreferences", pref.id, "invalid \(key.rawValue)")

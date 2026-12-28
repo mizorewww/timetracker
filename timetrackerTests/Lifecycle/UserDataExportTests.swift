@@ -51,6 +51,7 @@ struct UserDataExportTests {
             "TaskRecurrenceOccurrence": "taskRecurrenceOccurrences",
             "TaskQuantityGoal": "taskQuantityGoals",
             "TaskQuantityEntry": "taskQuantityEntries",
+            "PageLine": "pageLines",
         ]
         let context = try makeTestContext()
 

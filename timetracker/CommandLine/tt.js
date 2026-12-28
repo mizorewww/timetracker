@@ -200,6 +200,10 @@
       }
     )
     rw(v, "dueAt", () => row.dueAt, val => { row.dueAt = parseDueDate(val) })
+    rw(v, "done", () => row.completedAt !== null, val => {
+      if (flag(val, "done")) { if (row.completedAt === null) row.completedAt = new Date().toISOString() }
+      else row.completedAt = null
+    })
     rw(v, "archived", () => row.archivedAt !== null, val => {
       if (flag(val, "archived")) { if (row.archivedAt === null) row.archivedAt = new Date().toISOString() }
       else row.archivedAt = null
@@ -328,11 +332,115 @@
   const task = ref => find(ref, (db.tasks ?? []).map(makeTaskView), "tasks", e => e.path)
   const category = ref => find(ref, (db.taskCategories ?? []).map(r => makeNamedView(r, "category title")), "categories", e => e.title)
 
+  const lineRowByView = new WeakMap()
+  const normalizeDayKey = raw => {
+    if (raw == null) return todayDayKey()
+    if (raw instanceof Date) {
+      if (isNaN(raw)) fail("day: invalid Date")
+      return `${raw.getFullYear()}-${pad(raw.getMonth() + 1)}-${pad(raw.getDate())}`
+    }
+    const key = text(raw, "dayKey").trim()
+    if (!/^\d{4}-\d\d-\d\d$/.test(key)) fail(`day: expected "YYYY-MM-DD", not "${raw}"`)
+    return key
+  }
+  const sortedPageLineRows = dayKey => (db.pageLines ?? [])
+    .filter(r => r.dayKey === dayKey)
+    .sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
+
+  function makePageLineView(row) {
+    const v = {}
+    readOnly(v, "id", () => row.id)
+    readOnly(v, "dayKey", () => row.dayKey)
+    rw(v, "kind", () => row.kind, val => {
+      const k = text(val, "kind")
+      if (!["text", "heading", "task"].includes(k)) fail(`kind: expected text, heading or task, not "${k}"`)
+      row.kind = k
+    })
+    rw(v, "text", () => row.text ?? "", val => { row.text = val == null ? "" : text(val, "text") })
+    rw(v, "taskID", () => row.taskID, val => {
+      const next = val ?? null
+      if (next !== null && typeof next !== "string") fail("taskID: expected an ID or null")
+      row.taskID = next
+    })
+    rw(v, "task",
+      () => row.taskID ? (taskRowByID(row.taskID) ? pathOfRow(taskRowByID(row.taskID)) : row.taskID) : null,
+      val => {
+        if (val == null) { row.taskID = null; return }
+        row.taskID = task(val).id
+        row.kind = "task"
+      }
+    )
+    rw(v, "minutes", () => row.minutes, val => {
+      if (val == null) { row.minutes = null; return }
+      if (!Number.isInteger(val) || val <= 0) fail("minutes: expected a positive whole number or null")
+      row.minutes = val
+    })
+    rw(v, "reason", () => row.reason, val => { row.reason = (val == null || val === "") ? null : text(val, "reason") })
+    rw(v, "done", () => row.completedAt !== null, val => {
+      if (flag(val, "done")) { if (row.completedAt === null) row.completedAt = new Date().toISOString() }
+      else row.completedAt = null
+    })
+    lineRowByView.set(v, row)
+    return Object.seal(v)
+  }
+
+  function replaceDayLines(dayKey, items) {
+    if (!Array.isArray(items)) fail("day lines: expected an array")
+    const prev = sortedPageLineRows(dayKey), prevIDs = prev.map(r => r.id)
+    let order = nextSortOrder(prev)
+    const resolved = items.map(item => {
+      if (typeof item === "string") {
+        const r = { id: uuid(), dayKey, kind: "text", text: item, taskID: null, minutes: null, reason: null, completedAt: null, sortOrder: order }
+        order += SORT_STEP; return r
+      }
+      if (!item || typeof item !== "object" || Array.isArray(item)) fail("day line: expected an object or string")
+      const existingFromView = lineRowByView.get(item)
+      if (existingFromView) { existingFromView.dayKey = dayKey; return existingFromView }
+      if (typeof item.id === "string") {
+        const existing = (db.pageLines ?? []).find(r => r.id === item.id && r.dayKey === dayKey)
+        if (existing) return existing
+      }
+      checkFields(item, ["id", "kind", "text", "task", "taskID", "minutes", "reason", "done"], "day line")
+      const resolvedTaskID = item.task != null ? task(item.task).id : (item.taskID ?? null)
+      if (resolvedTaskID !== null && typeof resolvedTaskID !== "string") fail("taskID: expected an ID or null")
+      const kind = item.kind != null ? text(item.kind, "kind") : (resolvedTaskID != null ? "task" : "text")
+      if (!["text", "heading", "task"].includes(kind)) fail(`kind: expected text, heading or task, not "${kind}"`)
+      const done = flag(item.done ?? false, "done")
+      const minutes = item.minutes == null ? null : (Number.isInteger(item.minutes) && item.minutes > 0 ? item.minutes : fail("minutes: expected a positive whole number or null"))
+      const reason = (item.reason == null || item.reason === "") ? null : text(item.reason, "reason")
+      const r = {
+        id: typeof item.id === "string" ? item.id : uuid(),
+        dayKey,
+        kind,
+        text: item.text == null ? "" : text(item.text, "text"),
+        taskID: resolvedTaskID,
+        minutes,
+        reason,
+        completedAt: done ? new Date().toISOString() : null,
+        sortOrder: order,
+      }
+      order += SORT_STEP
+      return r
+    })
+    const keptPrev = prevIDs.filter(id => resolved.some(r => r.id === id))
+    const keptNext = resolved.filter(r => prevIDs.includes(r.id)).map(r => r.id)
+    const reordered = keptPrev.length !== keptNext.length || keptPrev.some((id, i) => id !== keptNext[i])
+      || resolved.some((r, i) => i > 0 && r.sortOrder <= resolved[i - 1].sortOrder)
+    if (reordered) resolved.forEach((r, i) => { r.sortOrder = (i + 1) * SORT_STEP })
+    const movedIDs = new Set(resolved.map(r => r.id))
+    db.pageLines = (db.pageLines ?? []).filter(r => r.dayKey !== dayKey && !movedIDs.has(r.id)).concat(resolved)
+  }
+
+  const day = raw => {
+    const key = normalizeDayKey(raw)
+    return makeLiveListProxy(() => sortedPageLineRows(key).map(makePageLineView), items => replaceDayLines(key, items))
+  }
+
   function addTask(values) {
-    const order = ["title", "parentID", "categoryID", "notes", "estimatedMinutes", "dueAt", "goal", "daily", "checklist", "archived"]
+    const order = ["title", "parentID", "categoryID", "notes", "estimatedMinutes", "dueAt", "goal", "daily", "checklist", "done", "archived"]
     checkFields(values, order, "addTask")
     const siblings = (db.tasks ?? []).filter(r => r.parentID === (values.parentID ?? null))
-    const row = { id: uuid(), title: "", parentID: null, sortOrder: nextSortOrder(siblings), colorHex: null, iconName: null, estimatedSeconds: null, dueAt: null, notes: null, archivedAt: null }
+    const row = { id: uuid(), title: "", parentID: null, sortOrder: nextSortOrder(siblings), colorHex: null, iconName: null, estimatedSeconds: null, dueAt: null, notes: null, completedAt: null, archivedAt: null }
     db.tasks.push(row)
     const view = makeTaskView(row)
     for (const k of order) if (Object.hasOwn(values, k) && values[k] !== undefined) view[k] = values[k]
@@ -387,7 +495,7 @@
   rw(globalThis, "quickStart", () => quickStartProxy, writeQuickStart)
 
   const log = (...vals) => { logs.push(vals.map(v => typeof v === "string" ? v : JSON.stringify(v) ?? String(v)).join(" ")) }
-  const globals = { task, category, addTask, addCategory, start, stop, stopAll, addInboxItem, history, console: { log } }
+  const globals = { task, category, addTask, addCategory, start, stop, stopAll, addInboxItem, history, day, console: { log } }
   for (const name in globals) readOnly(globalThis, name, () => globals[name])
 
   // MARK: Diffing `finish()`
@@ -548,6 +656,7 @@ you better than the commands below.
   const formatDuration = m => { const w = Math.round(m); return w < 60 ? `${w}m` : (w % 60 ? `${Math.floor(w / 60)}h${pad(w % 60)}m` : `${Math.floor(w / 60)}h`) }
   function details(e) {
     const f = []
+    if (e.done) f.push("done")
     if (e.archived) f.push("archived")
     if (e.dueAt) f.push(`due ${localDT(e.dueAt)}`)
     if (e.estimatedMinutes) f.push(`${e.estimatedMinutes}m`)

@@ -18,6 +18,7 @@ final class TaskNode {
     var notes: String?
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
+    var completedAt: Date?
     var archivedAt: Date?
     var deletedAt: Date?
     var deviceID: String = ""
@@ -104,5 +105,9 @@ final class TaskCategoryAssignment {
 extension TaskNode {
     var isArchivedForLifecycle: Bool {
         archivedAt != nil
+    }
+
+    var isCompleted: Bool {
+        completedAt != nil
     }
 }

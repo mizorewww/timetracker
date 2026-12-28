@@ -15,6 +15,7 @@ func makeTestContext() throws -> ModelContext {
     )
     let container = try ModelContainer(
         for: schema,
+        migrationPlan: TimeTrackerMigrationPlan.self,
         configurations: [configuration]
     )
     return ModelContext(container)
@@ -40,13 +41,17 @@ func makeDiskContainer(at url: URL? = nil, allowsSave: Bool = true) throws -> Mo
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
     let schema = TimeTrackerModelRegistry.currentSchema
-    return try ModelContainer(for: schema, configurations: [ModelConfiguration(
-        "TimeTrackerTests-\(UUID().uuidString)",
-        schema: schema,
-        url: url ?? directory.appending(path: "test.store"),
-        allowsSave: allowsSave,
-        cloudKitDatabase: .none
-    )])
+    return try ModelContainer(
+        for: schema,
+        migrationPlan: TimeTrackerMigrationPlan.self,
+        configurations: [ModelConfiguration(
+            "TimeTrackerTests-\(UUID().uuidString)",
+            schema: schema,
+            url: url ?? directory.appending(path: "test.store"),
+            allowsSave: allowsSave,
+            cloudKitDatabase: .none
+        )]
+    )
 }
 
 /// A seeded store in which every later save fails.

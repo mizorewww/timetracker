@@ -31,14 +31,14 @@ Every table in `db.<tableName>` is a normal JS array: edit objects in place, `pu
 
 | Table | Writable fields | Notes |
 | --- | --- | --- |
-| `tasks` | `title`, `parentID`, `sortOrder`, `colorHex`, `iconName`, `estimatedSeconds`, `dueAt`, `notes`, `archivedAt` | Deleting cascades to subtasks, checklists, goals, entries, recurrences, sessions, segments, Pomodoro runs. |
+| `tasks` | `title`, `parentID`, `sortOrder`, `colorHex`, `iconName`, `estimatedSeconds`, `dueAt`, `notes`, `completedAt`, `archivedAt` | Deleting cascades to subtasks, checklists, goals, entries, recurrences, sessions, segments, Pomodoro runs, page lines. |
 | `taskCategories` | `title`, `colorHex`, `iconName`, `includesInForecast`, `sortOrder` | Deleting cascades to its assignments. |
 | `taskCategoryAssignments` | `taskID`, `categoryID` | Logical key: `taskID`. Root tasks only. |
 | `sessions` | `taskID`, `titleSnapshot`, `source`, `startedAt`, `endedAt`, `note` | `startedAt`/`endedAt` auto-adjust from live segments. Deleting cascades to its segments and Pomodoro runs. |
 | `segments` | `sessionID`, `taskID`, `startedAt`, `endedAt`, `source` | `taskID` must match its session; `endedAt > startedAt`, not in future. Deleting last segment deletes the session. |
 | `pomodoroRuns` | `taskID`, `sessionID`, `focusSecondsPlanned`, `breakSecondsPlanned`, `longBreakSecondsPlanned`, `state`, `startedAt`, `endedAt`, `completedFocusRounds`, `targetRounds` | `state`: `planned\|focusing\|shortBreak\|longBreak\|completed\|cancelled\|interrupted`; `targetRounds`: `1..24`. |
 | `countdownEvents` | `title`, `date` | `date` may be in the future. |
-| `syncedPreferences` | `key`, `value` | Logical key: `key`. `value` is real JSON. Known keys: `PomodoroPlans`, `AllowParallelTimers`, `ShowGrossAndWallTogether`, `QuickStartTaskIDs`, `TodayHeatmapTaskIDs`, `TodayHeatmapPeriod`. |
+| `syncedPreferences` | `key`, `value` | Logical key: `key`. `value` is real JSON. Known keys: `PomodoroPlans`, `AllowParallelTimers`, `QuickStartTaskIDs`, `TodayHeatmapTaskIDs`, `TodayHeatmapPeriod`. |
 | `checklistItems` | `taskID`, `title`, `isCompleted`, `sortOrder`, `completedAt` | Deleting cascades to its visual. |
 | `checklistItemVisuals` | `checklistItemID`, `iconName`, `colorHex`, `userEditedAt` | Logical key: `checklistItemID`. |
 | `inboxItems` | `title`, `notes`, `isCompleted`, `sortOrder`, `completedAt` | |
@@ -46,6 +46,7 @@ Every table in `db.<tableName>` is a normal JS array: edit objects in place, `pu
 | `taskRecurrenceOccurrences` | `ruleID`, `templateTaskID`, `occurrenceDayKey`, `timeZoneIdentifier`, `generatedTaskID` | Logical key: `(ruleID, occurrenceDayKey)`. |
 | `taskQuantityGoals` | `taskID`, `targetAmount`, `unitLabel` | Logical key: `taskID`. `targetAmount`: `1..1000000`. |
 | `taskQuantityEntries` | `taskID`, `quantityGoalID`, `amount`, `recordedAt` | `amount`: `1..1000000`. |
+| `pageLines` | `dayKey`, `kind`, `text`, `taskID`, `minutes`, `reason`, `completedAt`, `sortOrder` | `dayKey`: `"YYYY-MM-DD"` (local calendar day); `kind`: `text\|heading\|task`. |
 
 `source` values: `manual`, `timer`, `pomodoro`, `shortcut`, `watch`, `widget`, `liveActivity`.
 `TodayHeatmapPeriod` values: `oneMonth`, `threeMonths`, `sixMonths`, `oneYear`.
@@ -54,7 +55,8 @@ Every table in `db.<tableName>` is a normal JS array: edit objects in place, `pu
 
 All views read and write `db` directly — mixing views and `db` in one script works seamlessly:
 
-- `tasks` (frozen list of views), `task(ref)`, `addTask({ title, ... })` — writable fields: `title`, `notes`, `parentID`, `categoryID`, `estimatedMinutes`, `dueAt` (Date, `"YYYY-MM-DD"`, or ISO), `archived`, `goal` (`{ targetAmount, unitLabel } | null`), `daily`, `checklist` (mutable array: edit `.title`/`.done`, `push`, `pop`, `splice`, `reverse`, reassign). Read-only: `id`, `path`, `category`, `children`, `isDailyOccurrence`.
+- `tasks` (frozen list of views), `task(ref)`, `addTask({ title, ... })` — writable fields: `title`, `notes`, `parentID`, `categoryID`, `estimatedMinutes`, `dueAt` (Date, `"YYYY-MM-DD"`, or ISO), `done`, `archived`, `goal` (`{ targetAmount, unitLabel } | null`), `daily`, `checklist` (mutable array: edit `.title`/`.done`, `push`, `pop`, `splice`, `reverse`, reassign). Read-only: `id`, `path`, `category`, `children`, `isDailyOccurrence`.
+- `day(dayKey?)` — mutable array of `pageLines` for that local calendar day (`"YYYY-MM-DD"`, defaults to today). Supports `push`, `splice`, `reverse`, `sort`, and editing each line (`kind`, `text`, `task`, `taskID`, `minutes`, `reason`, `done`). Passing a string pushes a `text` line; passing `{ task: "Reading / DDIA", text, minutes, reason }` resolves `task` and defaults `kind` to `"task"`.
 - `categories` (frozen list), `category(ref)`, `addCategory({ title })`
 - `timers` (running segments: `{ id, taskID, path, startedAt }`)
 - `start(ref)`, `stop(ref, note?)`, `stopAll()` — executed in the same transaction (`stops` first, then row changes, then `starts`).
@@ -116,5 +118,16 @@ db.tasks.push(removed)
 for (const item of trash.checklistItems.filter(i => i.taskID === removed.id)) {
   db.checklistItems.push(item)
 }
+EOS
+
+# 7. Write tomorrow's page (headings, notes, and concrete task steps)
+tt js <<'EOS'
+const tomorrow = day("2026-12-30")
+tomorrow.push(
+  { kind: "heading", text: "上午" },
+  { task: "Reading / DDIA", text: "从第 214 页继续读", minutes: 40, reason: "昨晚停在这里" },
+  { task: "Work / Paper", text: "补完第三节实验对比", minutes: 60, reason: "周五前要发给导师" },
+  "下午留半小时整理收件箱"
+)
 EOS
 ```

@@ -105,6 +105,7 @@ struct ClearAllDataCommandTests {
             ),
             TaskQuantityGoal(taskID: task.id, targetAmount: 3, unitLabel: "pages", deviceID: deviceID),
             TaskQuantityEntry(id: UUID(), taskID: task.id, amount: 1, deviceID: deviceID),
+            PageLine(dayKey: "2026-12-29", kind: .task, text: "Step", taskID: task.id, sortOrder: 10, deviceID: deviceID),
         ]
         for model in models {
             context.insert(model)

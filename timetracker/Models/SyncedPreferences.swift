@@ -3,7 +3,6 @@ import Foundation
 nonisolated enum AppPreferenceKey: String, CaseIterable {
     case pomodoroPlans = "PomodoroPlans"
     case allowParallelTimers = "AllowParallelTimers"
-    case showGrossAndWallTogether = "ShowGrossAndWallTogether"
     case quickStartTaskIDs = "QuickStartTaskIDs"
     case todayHeatmapTaskIDs = "TodayHeatmapTaskIDs"
     case todayHeatmapPeriod = "TodayHeatmapPeriod"
@@ -12,7 +11,6 @@ nonisolated enum AppPreferenceKey: String, CaseIterable {
 struct AppPreferences: Equatable {
     var pomodoroPlans = PomodoroPlan.defaultPlans
     var allowParallelTimers = true
-    var showGrossAndWallTogether = true
     var cloudSyncEnabled = AppCloudSync.isEnabled
     var quickStartTaskIDs: [UUID] = []
     var todayHeatmapTaskIDs: [UUID] = []
@@ -44,8 +42,6 @@ struct AppPreferences: Equatable {
             pomodoroPlans = AppPreferenceValueSanitizer.pomodoroPlans(value(default: pomodoroPlans))
         case .allowParallelTimers:
             allowParallelTimers = value(default: allowParallelTimers)
-        case .showGrossAndWallTogether:
-            showGrossAndWallTogether = value(default: showGrossAndWallTogether)
         case .quickStartTaskIDs:
             quickStartTaskIDs = AppPreferenceValueSanitizer.quickStartTaskIDs(taskIDs())
         case .todayHeatmapTaskIDs:

@@ -30,14 +30,6 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                     self?.perform(title) { try store.setAllowParallelTimers(value) }
                 }
                 .icon("timer.circle", .systemOrange),
-                .toggle(
-                    id: "grossAndWall",
-                    title: AppStrings.localized("settings.showWallGross"),
-                    isOn: store.preferences.showGrossAndWallTogether
-                ) { [weak self] value in
-                    self?.perform(title) { try store.setShowGrossAndWallTogether(value) }
-                }
-                .icon("rectangle.split.2x1", .systemTeal),
             ]
         )
     }

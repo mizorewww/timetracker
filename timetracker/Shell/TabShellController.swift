@@ -42,10 +42,13 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
     /// but does not scroll that to the top.
     func tabBarController(_: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
         if tab == selectedTab, let navigation = tab.viewController as? UINavigationController,
-           navigation.viewControllers.count == 1,
-           let scrollView = navigation.topViewController?.contentScrollView(for: .top)
+           navigation.viewControllers.count == 1
         {
-            (scrollView.delegate as? ListViewController)?.scrollToTop()
+            if let home = navigation.topViewController as? HomeViewController {
+                home.handleRetapTodayTab()
+            } else if let scrollView = navigation.topViewController?.contentScrollView(for: .top) {
+                (scrollView.delegate as? ListViewController)?.scrollToTop()
+            }
         }
         return true
     }

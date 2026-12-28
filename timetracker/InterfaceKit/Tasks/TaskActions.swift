@@ -64,6 +64,13 @@ struct TaskActions {
         ) { router.presentManualTime(taskID: taskID, using: store) } : nil
 
         let isArchiveBlocked = store.hasActiveTimer(inTaskSubtree: taskID)
+        let completion = isVisible ? RowAction(
+            title: AppStrings.localized(task.isCompleted ? "task.action.reopen" : "task.action.complete"),
+            symbol: task.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
+        ) {
+            feedback.perform { try store.setTaskCompleted(taskID: taskID, isCompleted: task.isCompleted == false) }
+        } : nil
+
         let archive = isVisible && (isArchiveBlocked == false || showsBlockedArchive) ? RowAction(
             title: AppStrings.localized("task.action.archive"),
             symbol: "archivebox",
@@ -72,7 +79,7 @@ struct TaskActions {
             tint: .tintColor
         ) { router.archiveTask(taskID, using: store) } : nil
 
-        menu = [timer, subtask, addTime, archive].compactMap(\.self)
+        menu = [timer, completion, subtask, addTime, archive].compactMap(\.self)
         leadingSwipe = [timer, subtask].compactMap(\.self)
         trailingSwipe = [archive].compactMap(\.self)
     }

@@ -7,6 +7,7 @@ enum TaskHierarchyPickerSelectionContext: Equatable {
     case inboxChecklistTarget
     case todayHeatmap
     case taskParent(candidateIDs: Set<UUID>)
+    case pageLineTask
 }
 
 enum TaskHierarchyPickerMode: Equatable {
@@ -40,7 +41,7 @@ extension TaskHierarchyPickerMode {
 private extension TaskHierarchyPickerSelectionContext {
     func selectionEligibleTaskIDs(in store: TimeTrackerStore) -> Set<UUID> {
         switch self {
-        case .pomodoro, .timeRecord:
+        case .pomodoro, .timeRecord, .pageLineTask:
             store.trackableTaskIDs
         case .todayHeatmap:
             store.todayHeatmapSelectableTaskIDs
@@ -67,6 +68,8 @@ extension TaskHierarchyPickerSelectionContext {
             AppStrings.localized("heatmap.picker.title")
         case .taskParent:
             AppStrings.localized("editor.task.parent")
+        case .pageLineTask:
+            AppStrings.localized("page.picker.addTask.title")
         }
     }
 
@@ -84,6 +87,8 @@ extension TaskHierarchyPickerSelectionContext {
             AppStrings.localized("heatmap.picker.selectionHint")
         case .taskParent:
             AppStrings.localized("task.parent.selectionHint")
+        case .pageLineTask:
+            AppStrings.localized("page.picker.addTask.hint")
         }
     }
 
@@ -91,7 +96,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.noTasks.title")
-        case .timeRecord, .inboxChildTaskParent, .inboxChecklistTarget, .todayHeatmap, .taskParent:
+        case .timeRecord, .inboxChildTaskParent, .inboxChecklistTarget, .todayHeatmap, .taskParent, .pageLineTask:
             AppStrings.localized("tasks.empty.title")
         }
     }
@@ -100,7 +105,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.noTasks.description")
-        case .timeRecord, .taskParent:
+        case .timeRecord, .taskParent, .pageLineTask:
             AppStrings.localized("tasks.empty.description")
         case .inboxChildTaskParent:
             AppStrings.localized("inbox.route.childTask.emptyDescription")

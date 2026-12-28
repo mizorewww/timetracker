@@ -48,7 +48,7 @@ nonisolated struct UserDataSnapshot: Encodable, Sendable {
 
 struct UserDataExport: Encodable {
     let format = "timetracker.cloudSyncedData"
-    let schemaVersion = 1
+    let schemaVersion = 2
     let exportedAt: Date
     let appVersion: String
     let data: UserDataSnapshot

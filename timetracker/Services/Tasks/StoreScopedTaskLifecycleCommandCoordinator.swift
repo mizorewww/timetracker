@@ -49,6 +49,17 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             return true
         }
     }
+
+    /// Completes or reopens a task without archiving or deleting it.
+    func setCompleted(taskID: UUID, isCompleted: Bool) throws -> Bool {
+        try session.withFreshMutationContext { context in
+            let taskRepository = SwiftDataTaskRepository(context: context)
+            guard try taskRepository.task(id: taskID) != nil else {
+                throw TaskLifecycleMutationError.taskNotFound
+            }
+            return try taskRepository.setTaskCompleted(taskID: taskID, isCompleted: isCompleted)
+        }
+    }
 }
 
 extension StoreScopedTaskLifecycleCommandCoordinator {

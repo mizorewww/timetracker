@@ -77,6 +77,7 @@ final class RemoteChangeHistoryCursor {
             (InboxSuggestion.self, [.inbox]),
             (SyncedPreference.self, [.preferences]),
             (CountdownEvent.self, [.countdown]),
+            (PageLine.self, [.pageLines]),
         ]
         var scopesByEntityName: [String: Set<StoreRefreshScope>] = [:]
         for (model, scopes) in entries {

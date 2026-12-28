@@ -6,10 +6,6 @@ extension TimeTrackerStore {
         try setPreference(.allowParallelTimers, to: value)
     }
 
-    func setShowGrossAndWallTogether(_ value: Bool) throws {
-        try setPreference(.showGrossAndWallTogether, to: value)
-    }
-
     func setPomodoroPlans(_ plans: [PomodoroPlan]) throws {
         try setPreference(
             .pomodoroPlans, to: AppPreferenceValueSanitizer.pomodoroPlans(plans)

@@ -113,6 +113,7 @@ final class TimeTrackerStore {
     var ledgerDomainStore = LedgerStore()
     var checklistDomainStore = ChecklistStore()
     var inboxDomainStore = InboxStore()
+    var pageLineDomainStore = PageLineStore()
     var preferenceDomainStore = PreferenceStore()
     var syncObservers: [SyncNotificationObserverToken] = []
     @ObservationIgnored var storeMutationObserver: SyncNotificationObserverToken?
@@ -124,6 +125,7 @@ final class TimeTrackerStore {
     var taskTreeIndexes = TaskTreeIndexes.empty
     var taskTreeReadIndex = TaskTreeReadIndex.empty
     var taskReadModelRevision: UInt64 = 0
+    var pageLinesRevision: UInt64 = 0
     @ObservationIgnored var todayHeatmapRecurrenceProjection =
         TodayHeatmapRecurrenceProjection()
     var visibleTaskIDs: Set<UUID> = []

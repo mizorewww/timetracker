@@ -517,6 +517,7 @@ nonisolated enum DatabaseSchema {
             checklistItemsTable, checklistItemVisualsTable, inboxItemsTable,
             taskRecurrenceRulesTable, taskRecurrenceOccurrencesTable,
             taskQuantityGoalsTable, taskQuantityEntriesTable,
+            pageLinesTable,
         ]
     }
 
@@ -528,7 +529,7 @@ nonisolated enum DatabaseSchema {
                 .col("sortOrder", default: 0.0, \.sortOrder),
                 .col("colorHex", \.colorHex), .col("iconName", \.iconName),
                 .col("estimatedSeconds", \.estimatedSeconds), .col("dueAt", \.dueAt),
-                .col("notes", \.notes), .col("archivedAt", \.archivedAt),
+                .col("notes", \.notes), .col("completedAt", \.completedAt), .col("archivedAt", \.archivedAt),
             ],
             logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.sortOrder, $0.title, $0.createdAt, $0.id) < ($1.sortOrder, $1.title, $1.createdAt, $1.id) },
@@ -787,6 +788,29 @@ nonisolated enum DatabaseSchema {
             makeEmpty: { id, now, dev in
                 let m = TaskQuantityEntry(id: id, taskID: UUID(), amount: 1, recordedAt: now, createdAt: now, deviceID: dev)
                 m.updatedAt = now; return m
+            }
+        )
+    }
+
+    static var pageLinesTable: DatabaseTable<PageLine> {
+        DatabaseTable(
+            name: "pageLines",
+            fields: meta() + [
+                .col("dayKey", \.dayKey),
+                .col("kind", exportName: "kindRaw", default: PageLineKind.text.rawValue, \.kindRaw),
+                .col("text", default: "", \.text),
+                .col("taskID", \.taskID),
+                .col("minutes", \.minutes),
+                .col("reason", \.reason),
+                .col("completedAt", \.completedAt),
+                .col("sortOrder", default: 0.0, \.sortOrder),
+            ],
+            logicalKey: nil, includeRow: { _ in true },
+            sortRows: { ($0.dayKey, $0.sortOrder, $0.createdAt, $0.id) < ($1.dayKey, $1.sortOrder, $1.createdAt, $1.id) },
+            exportExtras: [],
+            makeEmpty: { id, now, dev in
+                let m = PageLine(id: id, dayKey: "", kind: .text, text: "", deviceID: dev)
+                m.createdAt = now; m.updatedAt = now; return m
             }
         )
     }

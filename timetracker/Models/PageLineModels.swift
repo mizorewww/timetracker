@@ -1,0 +1,64 @@
+import Foundation
+import SwiftData
+
+nonisolated enum PageLineKind: String, CaseIterable, Codable, Sendable {
+    case text
+    case heading
+    case task
+}
+
+@Model
+final class PageLine {
+    var id: UUID = UUID()
+    var dayKey: String = ""
+    var kindRaw: String = PageLineKind.text.rawValue
+    var text: String = ""
+    var taskID: UUID?
+    var minutes: Int?
+    var reason: String?
+    var completedAt: Date?
+    var sortOrder: Double = 0
+    var createdAt: Date = Date()
+    var updatedAt: Date = Date()
+    var deletedAt: Date?
+    var deviceID: String = ""
+    var clientMutationID: UUID = UUID()
+
+    init(
+        id: UUID = UUID(),
+        dayKey: String,
+        kind: PageLineKind = .text,
+        text: String = "",
+        taskID: UUID? = nil,
+        minutes: Int? = nil,
+        reason: String? = nil,
+        completedAt: Date? = nil,
+        sortOrder: Double = 0,
+        deviceID: String
+    ) {
+        self.id = id
+        self.dayKey = dayKey
+        kindRaw = kind.rawValue
+        self.text = text
+        self.taskID = taskID
+        self.minutes = minutes
+        self.reason = reason
+        self.completedAt = completedAt
+        self.sortOrder = sortOrder
+        createdAt = Date()
+        updatedAt = Date()
+        self.deviceID = deviceID
+        clientMutationID = UUID()
+    }
+}
+
+nonisolated extension PageLine {
+    var kind: PageLineKind {
+        get { PageLineKind(rawValue: kindRaw) ?? .text }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    var hasCustomStep: Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+    }
+}

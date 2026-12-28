@@ -136,7 +136,6 @@ struct CommandLineService {
 
         let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
         let checklistWriter = ChecklistItemWriter(context: context, deviceID: deviceID, now: now)
-        let inboxCoordinator = StoreScopedInboxCommandCoordinator(session: session)
 
         for change in deletes {
             deletedByTable[change.table, default: []].insert(change.id)
@@ -150,12 +149,6 @@ struct CommandLineService {
                     let vis = try context.fetch(FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { $0.checklistItemID == id }))
                         .deduplicatedByID().logicalWinners(by: \.checklistItemID)[id]
                     checklistWriter.delete(item, visual: vis?.deletedAt == nil ? vis : nil)
-                }
-            case "inboxItems":
-                try tableByName["inboxItems"]!.applyDelete(id: change.id, at: now, deviceID: deviceID, context: context)
-                let id = change.id
-                if let item = try context.fetch(FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == id })).deduplicatedByID().first {
-                    try inboxCoordinator.tombstoneSuggestions(for: item, context: context, now: now)
                 }
             default:
                 try tableByName[change.table]!.applyDelete(id: change.id, at: now, deviceID: deviceID, context: context)
@@ -296,6 +289,7 @@ struct CommandLineService {
             try cascade(DatabaseSchema.pomodoroRunsTable, where: { deletedTasks.contains($0.taskID) }) {
                 if $0.isOpen { try ledger.pomodoro.discard($0) } else { $0.markDeleted(at: now, deviceID: deviceID) }
             }
+            try cascade(DatabaseSchema.pageLinesTable, where: { $0.taskID.map(deletedTasks.contains) == true })
         }
 
         if deletedSessions.isEmpty == false {
@@ -396,6 +390,7 @@ struct CommandLineService {
             case "checklistItems", "checklistItemVisuals": events.insert(.checklistChanged)
             case "inboxItems": events.insert(.inboxChanged)
             case "countdownEvents": events.insert(.countdownChanged)
+            case "pageLines": events.insert(.pageLinesChanged)
             case "syncedPreferences": events.insert(.preferenceChanged)
             case "segments":
                 if let p = preSegments[ch.id] { noteLedger(p.taskID, p.startedAt, p.endedAt) }

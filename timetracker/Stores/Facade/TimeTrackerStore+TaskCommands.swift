@@ -59,6 +59,17 @@ extension TimeTrackerStore {
         materializeCurrentDailyTaskRecurrences()
     }
 
+    func setTaskCompleted(taskID: UUID, isCompleted: Bool) throws {
+        try performStoreCommand(
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: {
+                try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
+                    .setCompleted(taskID: taskID, isCompleted: isCompleted)
+            }
+        )
+    }
+
     private func performStoreScopedTaskArchive(taskID: UUID) throws {
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },

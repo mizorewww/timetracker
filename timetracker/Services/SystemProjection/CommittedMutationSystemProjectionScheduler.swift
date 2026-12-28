@@ -26,7 +26,8 @@ nonisolated enum CommittedMutationSystemProjectionSink:
                 sinks.formUnion([.widget, .watch])
             case .checklistChanged,
                  .countdownChanged,
-                 .inboxChanged:
+                 .inboxChanged,
+                 .pageLinesChanged:
                 break
             }
         }

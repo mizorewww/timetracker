@@ -90,4 +90,22 @@ nonisolated extension SwiftDataTaskRepository {
         node.archivedAt = nil
         node.markMutated(at: Date(), deviceID: deviceID)
     }
+
+    @discardableResult
+    func updateTaskTitle(taskID: UUID, title: String) throws -> Bool {
+        let title = try UserText.name(title, of: .task)
+        guard let node = try task(id: taskID), node.title != title else { return false }
+        node.title = title
+        node.markMutated(at: Date(), deviceID: deviceID)
+        return true
+    }
+
+    @discardableResult
+    func setTaskCompleted(taskID: UUID, isCompleted: Bool) throws -> Bool {
+        guard let node = try task(id: taskID), node.isCompleted != isCompleted else { return false }
+        let now = Date()
+        node.completedAt = isCompleted ? now : nil
+        node.markMutated(at: now, deviceID: deviceID)
+        return true
+    }
 }

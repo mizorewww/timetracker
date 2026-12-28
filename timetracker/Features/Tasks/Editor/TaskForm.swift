@@ -336,7 +336,7 @@ final class TaskForm {
         )
         var row = ListRow(id: rowID, configuration: { [weak self] _ in
             ViewConfiguration<ChecklistRowView>(
-                insets: .init(top: 2, leading: 16, bottom: 2, trailing: 16),
+                insets: .init(top: 0, leading: 0, bottom: 0, trailing: 8),
                 make: {
                     let row = ChecklistRowView()
                     row.trailing.addArrangedSubview(ChecklistSymbolButton())
@@ -348,7 +348,7 @@ final class TaskForm {
                     button?.configure(item) { self?.openSymbolPicker(for: id) }
                 }
             )
-        }, onSelect: { [self] in page.beginEditing(row: rowID) })
+        })
         row.trailingSwipe = [RowAction(
             title: AppStrings.delete, symbol: "trash", isDestructive: true, allowsFullSwipe: false
         ) { [session] in session.deleteChecklistItem(id: id) }]

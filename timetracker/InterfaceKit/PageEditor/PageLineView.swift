@@ -18,6 +18,8 @@ final class PageLineView: UIView {
     private let compactTimerButton = TaskTimerButton()
     private let trailingTimerStack = UIStackView()
     private let textColumn = UIStackView()
+    /// The text and its timer, below each other at the largest text sizes.
+    private let contentRow = UIStackView()
     private let mainRow = UIStackView()
 
     private var completionTop: Constraint?
@@ -89,10 +91,10 @@ final class PageLineView: UIView {
                     if let id = self?.lineID { self?.editor?.commit { $0.moving(lineID: opt.id, before: id) } }
                 }
             })
-            nextActionsRow.isHidden = false
+            nextActionsContainer.isHidden = false
             hasCompactTimer = false
         } else {
-            nextActionsRow.isHidden = true
+            nextActionsContainer.isHidden = true
             swapButton.menu = nil
             if let task, let timerKind = task.timerKind {
                 hasCompactTimer = true
@@ -181,8 +183,12 @@ final class PageLineView: UIView {
         textColumn.isLayoutMarginsRelativeArrangement = true; textColumn.insetsLayoutMarginsFromSafeArea = false
         [textView, detailsLabel, reasonLabel, nextActionsContainer].forEach(textColumn.addArrangedSubview)
 
+        contentRow.spacing = 4
+        [textColumn, trailingTimerStack].forEach(contentRow.addArrangedSubview)
+        textColumn.snp.makeConstraints { $0.trailing.equalToSuperview().priority(.high) }
+
         mainRow.alignment = .top; mainRow.spacing = 4
-        [completionSlot, textColumn, trailingTimerStack].forEach(mainRow.addArrangedSubview)
+        [completionSlot, contentRow].forEach(mainRow.addArrangedSubview)
 
         let outer = UIStackView(arrangedSubviews: [eyebrowContainer, mainRow])
         outer.axis = .vertical; outer.spacing = 2
@@ -202,11 +208,9 @@ final class PageLineView: UIView {
         nextActionsRow.axis = isAX ? .vertical : .horizontal
         nextActionsRow.alignment = isAX ? .leading : .center
 
-        // Beside a large title there is no room for it.
-        let host = isAX ? nextActionsContainer : mainRow
-        if trailingTimerStack.superview !== host { host.addArrangedSubview(trailingTimerStack) }
+        contentRow.axis = isAX ? .vertical : .horizontal
+        contentRow.alignment = isAX ? .leading : .top
         trailingTimerStack.isHidden = !hasCompactTimer
-        nextActionsContainer.isHidden = nextActionsRow.isHidden && !(isAX && hasCompactTimer)
 
         if kind == .task {
             completionButton.updateTraitsIfNeeded()

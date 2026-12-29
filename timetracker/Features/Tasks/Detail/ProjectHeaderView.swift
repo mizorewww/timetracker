@@ -60,8 +60,8 @@ final class ProjectHeaderView: UIView {
     private let separator = UIView()
 
     private var completionCenterY: Constraint?
-    private var titleTopMargin: Constraint?
-    private var titleBottomMargin: Constraint?
+    private var occurrenceTop: Constraint?
+    private var occurrenceBottom: Constraint?
     private var timerLeading: Constraint?
     private var notesLeading: Constraint?
     private var separatorHeight: Constraint?
@@ -194,7 +194,8 @@ final class ProjectHeaderView: UIView {
             make.verticalEdges.equalToSuperview()
         }
         titleView.snp.makeConstraints { make in
-            titleTopMargin = make.top.equalToSuperview().offset(8).constraint
+            make.top.equalToSuperview()
+            make.bottom.lessThanOrEqualToSuperview()
             make.leading.equalTo(completionButton.snp.trailing).offset(Self.titleSpacing)
             make.trailing.equalTo(titleContainer.layoutMarginsGuide)
         }
@@ -205,9 +206,9 @@ final class ProjectHeaderView: UIView {
         occurrenceLabel.numberOfLines = 0
         titleContainer.addSubview(occurrenceLabel)
         occurrenceLabel.snp.makeConstraints { make in
-            make.top.equalTo(titleView.snp.bottom)
+            occurrenceTop = make.top.equalTo(titleView.snp.bottom).constraint
             make.horizontalEdges.equalTo(titleView)
-            titleBottomMargin = make.bottom.equalToSuperview().inset(6).constraint
+            occurrenceBottom = make.bottom.equalToSuperview().constraint
         }
 
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
@@ -270,13 +271,14 @@ final class ProjectHeaderView: UIView {
         timerRow.alignment = isAX ? .leading : .center
 
         let lineHeight = Theme.font(.title2, weight: .bold).lineHeight
-        completionCenterY?.update(offset: floor(lineHeight / 2))
-
         completionButton.updateTraitsIfNeeded()
         let circleHeight = completionButton.intrinsicContentSize.height
+        // Part of the text view, so that a tap there edits the title.
         let verticalMargin = max(6, ceil((circleHeight - lineHeight) / 2))
-        titleTopMargin?.update(offset: verticalMargin)
-        titleBottomMargin?.update(inset: verticalMargin)
+        titleView.textContainerInset = .init(top: verticalMargin, left: 0, bottom: verticalMargin, right: 0)
+        completionCenterY?.update(offset: verticalMargin + floor(lineHeight / 2))
+        occurrenceTop?.update(offset: -verticalMargin)
+        occurrenceBottom?.update(inset: verticalMargin)
 
         let titleLeading = completionButton.intrinsicContentSize.width + Self.titleSpacing
         chipsView.contentInsets = .init(top: 12, leading: titleLeading, bottom: 12, trailing: 0)

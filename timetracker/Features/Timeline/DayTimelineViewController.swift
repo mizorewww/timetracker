@@ -90,7 +90,7 @@ final class DayTimelineViewController: UIViewController,
             guard let self else { return }
             setSelectedLine(nil)
             if toInbox, let id = payload.draggedLineID, payload.canReturnToInbox {
-                planActions.perform({ try self.store.returnPageLineToInbox(lineID: id) }, message: AppStrings.localized("timeline.undo.returnedToInbox"))
+                planActions.perform({ try self.store.returnPageLineToInbox(lineID: id) }, undo: (AppStrings.localized("timeline.undo.returnedToInbox"), planActions.undoName("undo.timeline.returnedToInboxFormat", id)))
             } else if case let .pageLine(id, _, _?) = payload.source {
                 planActions.unschedule(id)
             }
@@ -211,16 +211,19 @@ final class DayTimelineViewController: UIViewController,
     @discardableResult
     private func commitDrop(payload: TimelineDragPayload, dayKey: String, startsAt: Date?) -> Bool {
         let mins: Int? = startsAt != nil ? payload.durationMinutes : nil
-        let addMsg = planActions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: startsAt, currentDay: day)
+        func added(_ title: String?) -> (String, String) {
+            (planActions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: startsAt, currentDay: day),
+             String(format: AppStrings.localized("undo.timeline.scheduledFormat"), title ?? ""))
+        }
         switch payload.source {
         case let .pageLine(id, _, _):
             guard let line = store.pageLine(id: id) else { return false }
             let msg = planActions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: startsAt, currentDay: day)
-            return planActions.perform({ try self.store.planPageLine(lineID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins ?? line.minutes) }, message: msg) != nil
+            return planActions.perform({ try self.store.planPageLine(lineID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins ?? line.minutes) }, undo: (msg, planActions.undoName("undo.timeline.movedFormat", id))) != nil
         case let .inboxItem(id):
-            return planActions.perform({ try self.store.scheduleInboxItemOnTimeline(itemID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins) }, message: addMsg) != nil
+            return planActions.perform({ try self.store.scheduleInboxItemOnTimeline(itemID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins) }, undo: added(store.inboxItems.first { $0.id == id }?.title)) != nil
         case let .dueTask(id, est):
-            return planActions.perform({ try self.store.createPlannedPageLine(dayKey: dayKey, title: nil, taskID: id, startsAt: startsAt, minutes: mins ?? est) }, message: addMsg) != nil
+            return planActions.perform({ try self.store.createPlannedPageLine(dayKey: dayKey, title: nil, taskID: id, startsAt: startsAt, minutes: mins ?? est) }, undo: added(store.task(for: id)?.title)) != nil
         }
     }
 
@@ -444,7 +447,7 @@ final class DayTimelineViewController: UIViewController,
             if state == .ended, let finished, finished.current != finished.initial {
                 let mins = max(TimelineDateMath.minimumBlockMinutes, Int((finished.current.duration / 60).rounded()))
                 let msg = String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(mins * 60))
-                planActions.perform({ try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }, message: msg)
+                planActions.perform({ try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }, undo: (msg, planActions.undoName("undo.timeline.resizedFormat", finished.lineID)))
             }
             rebuildSnapshot()
         default: break

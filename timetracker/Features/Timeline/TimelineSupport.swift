@@ -59,7 +59,8 @@ struct TimelineLinePresentation: Equatable {
     }
 }
 
-typealias TimelineUndoReceipt = (lineID: UUID, message: String, undoDay: Date?, undo: () -> Bool)
+/// `message` says what happened, `name` what is taken back: "Undid: Move “Reading”".
+typealias TimelineUndoReceipt = (lineID: UUID, message: String, name: String, undoDay: Date?, undo: () -> Bool)
 
 /// Timeline command runner using `UndoToast` for undo + Cmd+Z, shared free-slot
 /// lookup, and unified row actions for VoiceOver and the editor sheet.
@@ -73,7 +74,7 @@ final class TimelinePlanActions {
 
     func showUndo(_ receipt: TimelineUndoReceipt) {
         guard let timeline else { return }
-        UndoToast.show(in: timeline, message: receipt.message, actionName: receipt.message) { [weak timeline] in
+        UndoToast.show(in: timeline, message: receipt.message, actionName: receipt.name) { [weak timeline] in
             guard receipt.undo() else { return .failed }
             timeline?.goTo(receipt.lineID, plannedOn: receipt.undoDay)
             return .undone
@@ -82,20 +83,32 @@ final class TimelinePlanActions {
     }
 
     @discardableResult
-    func perform(_ command: () throws -> PlanChange?, message: String? = nil) -> PlanChange? {
+    func perform(_ command: () throws -> PlanChange?, undo toast: (message: String, name: String)? = nil) -> PlanChange? {
         guard let undo = context.feedbackRouter.perform(command) ?? nil else { return nil }
-        if let message { showUndo(receipt(for: undo, message: message)) }
+        if let toast { showUndo(receipt(for: undo, toast)) }
         return undo
     }
 
     func apply(_ change: PlanChange) -> Bool { context.feedbackRouter.perform { try self.store.undoPlanChange(change) } != nil }
-    func receipt(for undo: PlanChange, message: String) -> TimelineUndoReceipt { (undo.lineID, message, undoDay(for: undo), { [self] in apply(undo) }) }
+    func receipt(for undo: PlanChange, _ toast: (message: String, name: String)) -> TimelineUndoReceipt { (undo.lineID, toast.message, toast.name, undoDay(for: undo), { [self] in apply(undo) }) }
     func undoDay(for change: PlanChange) -> Date? { change.before.startsAt.map { Calendar.current.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: change.before.dayKey, timeZone: Calendar.current.timeZone) }
+
+    /// Asked for before the command: a line taken away has no title any more.
+    func undoName(_ key: String, _ lineID: UUID) -> String {
+        let title = store.pageLine(id: lineID).map { TimelineLinePresentation(line: $0, store: store).title }
+        return String(format: AppStrings.localized(key), title ?? "")
+    }
+
+    func completionName(_ line: PageLine, isCompleted: Bool) -> String {
+        let day = TaskRecurrenceDayKey.date(from: line.dayKey, timeZone: Calendar.current.timeZone) ?? Date()
+        let key = isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"
+        return String(format: AppStrings.localized(key), DayPageViewController.undoDayText(for: day), TimelineLinePresentation(line: line, store: store).title)
+    }
 
     func toggleCompletion(_ lineID: UUID) {
         guard let line = store.pageLine(id: lineID) else { return }
         let isCompleted = !store.isPageLineCompleted(line)
-        context.setCompletionWithUndo(isCompleted: isCompleted) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
+        context.setCompletionWithUndo(isCompleted: isCompleted, name: completionName(line, isCompleted: isCompleted)) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
     }
 
     @discardableResult
@@ -110,7 +123,7 @@ final class TimelinePlanActions {
 
     func unschedule(_ lineID: UUID) {
         guard let line = store.pageLine(id: lineID) else { return }
-        perform({ try self.store.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: nil, minutes: line.minutes) }, message: AppStrings.localized("timeline.undo.unscheduled"))
+        perform({ try self.store.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: nil, minutes: line.minutes) }, undo: (AppStrings.localized("timeline.undo.unscheduled"), undoName("undo.timeline.unscheduledFormat", lineID)))
     }
 
     /// From now on today, from 8:00 on another day, or else from 8:00 on the day after.
@@ -171,7 +184,7 @@ final class TimelinePlanActions {
                 let tomorrow = cal.date(byAdding: .day, value: 1, to: base)!
                 let moved = line.startsAt.map { TimelineDateMath.movingTimeOfDay($0, toDay: tomorrow, calendar: cal) }
                 let key = TaskRecurrenceDayKey.value(for: tomorrow, timeZone: cal.timeZone)
-                perform({ try self.store.planPageLine(lineID: lineID, dayKey: key, startsAt: moved, minutes: moved != nil ? self.store.resolvedPlannedMinutes(for: line) : line.minutes) }, message: targetMessage(key: "timeline.undo.movedFormat", dayKey: key, startsAt: moved, currentDay: base))
+                perform({ try self.store.planPageLine(lineID: lineID, dayKey: key, startsAt: moved, minutes: moved != nil ? self.store.resolvedPlannedMinutes(for: line) : line.minutes) }, undo: (targetMessage(key: "timeline.undo.movedFormat", dayKey: key, startsAt: moved, currentDay: base), undoName("undo.timeline.movedFormat", lineID)))
             }
             if isScheduled { add("timeline.action.unschedule", "tray.and.arrow.up") { [self] in unschedule(lineID) } }
         }
@@ -179,11 +192,13 @@ final class TimelinePlanActions {
         if let taskID { add("page.menu.openTask", "arrow.up.forward.app") { [self] in if let onOpenTask { onOpenTask(taskID) } else { store.openTaskDetail(taskID, in: .today) } } }
         if store.canReturnLineToInbox(lineID: lineID) {
             add("timeline.action.returnToInbox", "tray") { [self] in
-                if let undo = perform({ try self.store.returnPageLineToInbox(lineID: lineID) }) { deliver(receipt(for: undo, message: AppStrings.localized("timeline.undo.returnedToInbox"))) }
+                let name = undoName("undo.timeline.returnedToInboxFormat", lineID)
+                if let undo = perform({ try self.store.returnPageLineToInbox(lineID: lineID) }) { deliver(receipt(for: undo, (AppStrings.localized("timeline.undo.returnedToInbox"), name))) }
             }
         }
         add("page.menu.removeFromToday", "minus.circle", destructive: true) { [self] in
-            if let undo = perform({ try self.store.removePlannedPageLine(lineID: lineID) }) { deliver(receipt(for: undo, message: AppStrings.localized("timeline.undo.removed"))) }
+            let name = undoName("undo.timeline.removedFormat", lineID)
+            if let undo = perform({ try self.store.removePlannedPageLine(lineID: lineID) }) { deliver(receipt(for: undo, (AppStrings.localized("timeline.undo.removed"), name))) }
         }
         return list
     }

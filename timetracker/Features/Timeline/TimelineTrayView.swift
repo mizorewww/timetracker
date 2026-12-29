@@ -40,6 +40,8 @@ final class TimelineTrayView: UIView,
     private var mainItems: [StripItem] = []
     private var inboxItems: [StripItem] = []
     private var unfinishedCount = 0
+    /// A small window has no room for words beside the strip.
+    private var isNarrow = false
     private var inboxDropOp: UIDropOperation = .cancel
     private var activeItems: [StripItem] { inboxButton.isSelected ? inboxItems : mainItems }
 
@@ -117,11 +119,19 @@ final class TimelineTrayView: UIView,
         refreshView()
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0, isNarrow != (bounds.width < 340) else { return }
+        isNarrow.toggle()
+        refreshView()
+    }
+
     private func refreshView() {
         unfinishedButton.hide(when: unfinishedCount == 0)
         if unfinishedCount > 0 {
-            applyCountButton(unfinishedButton, symbol: "calendar.badge.clock", count: unfinishedCount, tint: .systemOrange, tinted: true, bordered: false)
-            unfinishedButton.accessibilityLabel = String(format: AppStrings.localized("timeline.tray.unfinishedFormat"), unfinishedCount)
+            let title = String(format: AppStrings.localized("timeline.tray.unfinishedFormat"), unfinishedCount)
+            applyButton(unfinishedButton, symbol: isNarrow ? "calendar.badge.clock" : nil, title: isNarrow ? "\(unfinishedCount)" : title, tint: .systemOrange, tinted: true, bordered: false)
+            unfinishedButton.accessibilityLabel = title
         }
         updateInboxButton()
         emptyLabel.font = Theme.font(.footnote, compatibleWith: traitCollection)
@@ -132,19 +142,19 @@ final class TimelineTrayView: UIView,
 
     private func updateInboxButton() {
         let (forbidden, targeted) = (inboxDropOp == .forbidden, inboxDropOp == .move)
-        applyCountButton(inboxButton, symbol: forbidden ? "nosign" : (inboxButton.isSelected ? "tray.fill" : "tray"), count: inboxItems.count, tint: forbidden ? .secondaryLabel : nil, tinted: forbidden || inboxButton.isSelected || targeted, bordered: targeted)
+        applyButton(inboxButton, symbol: forbidden ? "nosign" : (inboxButton.isSelected ? "tray.fill" : "tray"), title: "\(inboxItems.count)", tint: forbidden ? .secondaryLabel : nil, tinted: forbidden || inboxButton.isSelected || targeted, bordered: targeted)
         inboxButton.accessibilityLabel = "\(AppStrings.inbox), \(inboxItems.count)"
     }
 
-    private func applyCountButton(_ button: UIButton, symbol: String, count: Int, tint: UIColor?, tinted: Bool, bordered: Bool) {
+    private func applyButton(_ button: UIButton, symbol: String?, title: String, tint: UIColor?, tinted: Bool, bordered: Bool) {
         var config: UIButton.Configuration = tinted ? .tinted() : .plain()
         config.cornerStyle = .capsule
         config.baseBackgroundColor = tint
         config.baseForegroundColor = tint
-        config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
+        config.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)) }
         config.imagePadding = 4
         config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
-        config.attributedTitle = AttributedString("\(count)", attributes: AttributeContainer([.font: UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)]))
+        config.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)]))
         config.background.strokeColor = bordered ? .tintColor : nil
         config.background.strokeWidth = bordered ? 1.5 : 0
         button.configuration = config

@@ -19992,19 +19992,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d Unfinished"
+            "value": "Unfinished %d"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 件没做完"
+            "value": "没做完 %d"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 件沒做完"
+            "value": "沒做完 %d"
           }
         }
       }

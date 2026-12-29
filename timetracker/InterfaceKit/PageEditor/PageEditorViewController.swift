@@ -194,6 +194,8 @@ class PageEditorViewController: ListViewController {
     }
 
     func edit(_ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = []) {
+        // The list may not drop the row that has the keyboard: it would show other rows twice.
+        if focus == nil { view.endEditing(true) }
         pendingSave?.cancel(); pendingSave = nil
         let before = lines
         recordUndo { $0.restore(before) }
@@ -320,12 +322,21 @@ class PageEditorViewController: ListViewController {
             focusLine(first.id, offset: 0)
             return
         }
+        if isInLaterSection(gesture.location(in: collectionView)) { return }
         if let last = lines.last, last.isEmptyDraft { focusLine(last.id, offset: 0); return }
         if isDirty { settle() }
         let (next, id) = lines.appendingEmptyTextLine()
         lines = next; editingLine = id
         UIView.performWithoutAnimation { reload(); updatePropertiesIfNeeded() }
         focusLine(id, offset: 0); updateToolbarKind()
+    }
+
+    /// A tap that just misses something below the document is not meant for it.
+    private func isInLaterSection(_ point: CGPoint) -> Bool {
+        guard collectionView.numberOfSections > 1, let header = collectionView.layoutAttributesForSupplementaryElement(
+            ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: 1)
+        ) else { return false }
+        return (header.frame.minY ... max(header.frame.minY, collectionView.contentSize.height)).contains(point.y)
     }
 
     private func didSelectKindSegment() {
@@ -368,7 +379,12 @@ class PageEditorViewController: ListViewController {
 
     private func focusLine(_ id: UUID, offset: Int) {
         let rowID = Self.rowPrefix + id.uuidString
-        if cell(forRow: rowID) == nil { scrollToRow(rowID, at: .bottom, animated: false); collectionView.layoutIfNeeded() }
+        // A row that grew may have pushed this one out of sight. The list then hides its cell, which cannot take the caret.
+        collectionView.layoutIfNeeded()
+        if cell(forRow: rowID)?.isHidden != false {
+            scrollToRow(rowID, at: .bottom, animated: false)
+            collectionView.layoutIfNeeded()
+        }
         guard let view = textView(for: id) else { return }
         if !view.isFirstResponder { view.becomeFirstResponder() }
         view.setCaret(utf16Offset: offset)

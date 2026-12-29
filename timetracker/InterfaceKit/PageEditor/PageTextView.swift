@@ -89,7 +89,6 @@ final class PageTextView: UITextView, UITextViewDelegate {
             .foregroundColor: color,
             .strikethroughStyle: struckThrough ? NSUnderlineStyle.single.rawValue : 0,
         ]
-        typingAttributes = attributes
         let textChanged = text != value
         let styleSame = appliedStyle?.font == font && appliedStyle?.color == color && appliedStyle?.struck == struckThrough
         guard textChanged || !styleSame else { updatePlaceholderVisibility(); return }
@@ -97,6 +96,8 @@ final class PageTextView: UITextView, UITextViewDelegate {
         let previous = selectedRange
         appliedStyle = (font, color, struckThrough)
         attributedText = NSAttributedString(string: value, attributes: attributes)
+        // Setting an empty text leaves the attributes of the row shown before.
+        typingAttributes = attributes
         let maxOffset = (value as NSString).length
         if isFirstResponder {
             let loc = min(previous.location, maxOffset)

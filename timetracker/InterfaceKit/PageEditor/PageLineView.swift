@@ -317,6 +317,16 @@ extension PageLineView: UIGestureRecognizerDelegate {
             if current is UIControl { return false }
             view = current.superview
         }
+        // A tap that just misses a button does not start editing.
+        let point = touch.location(in: self)
+        let actions = nextActionsRow.convert(nextActionsRow.bounds, to: self)
+        let timer = trailingTimerStack.convert(trailingTimerStack.bounds, to: self)
+        if kind == .task, point.x < contentRow.frame.minX
+            || (nextActionsContainer.superview != nil && point.y >= actions.minY)
+            || (trailingTimerStack.superview != nil && point.x >= timer.minX)
+        {
+            return false
+        }
         if textView.isFirstResponder,
            touch.view?.isDescendant(of: textView) == true || textView.bounds.contains(touch.location(in: textView))
         {

@@ -23,7 +23,7 @@ enum Theme {
     static let focus = UIColor.systemPink
     static let breakTime = UIColor.systemMint
 
-    static let minimumTarget: CGFloat = 44
+    nonisolated static let minimumTarget: CGFloat = 44
 
     /// A text style at a given weight that still follows Dynamic Type.
     static func font(

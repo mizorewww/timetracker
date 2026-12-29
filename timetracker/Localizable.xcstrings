@@ -5498,52 +5498,6 @@
         }
       }
     },
-    "editor.task.parent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parent Task"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "父任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "父任務"
-          }
-        }
-      }
-    },
-    "editor.task.rootLevel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "None"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無"
-          }
-        }
-      }
-    },
     "editor.task.symbolColor": {
       "extractionState": "manual",
       "localizations": {
@@ -16028,29 +15982,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此任務已封存，還原後才能移動。"
-          }
-        }
-      }
-    },
-    "task.parent.selectionHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Makes this the parent task."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将此任务设为父任务。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "將此任務設為父任務。"
           }
         }
       }

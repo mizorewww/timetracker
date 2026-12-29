@@ -51,16 +51,16 @@ enum SheetFactory {
                 onSelect: { if isOpen(), picked.selectTask($0) { close() } }
             ))
         case let .taskLocationPicker(picked):
-            picker(TaskLocationPickerViewController(
+            picker(TaskPickerViewController(
                 context: context,
                 title: picked.title,
-                currentDestination: picked.currentDestination,
-                excludedTaskIDs: picked.excludedTaskIDs,
-                onCancel: close,
+                mode: .location(current: picked.currentDestination, excludedTaskIDs: picked.excludedTaskIDs),
+                onDismiss: close,
+                onSelectCategory: { if isOpen(), picked.onSelect(.root(categoryID: $0)) { close() } },
                 onChecklist: picked.onChecklist.map { checklist in
                     { if isOpen(), checklist($0) { close() } }
                 },
-                onSelect: { if isOpen(), picked.onSelect($0) { close() } }
+                onSelect: { if isOpen(), picked.onSelect(.parent($0)) { close() } }
             ))
         case let .settings(category):
             settingsSheet(category, context: context)

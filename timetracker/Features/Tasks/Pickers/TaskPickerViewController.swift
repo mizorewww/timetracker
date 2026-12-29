@@ -1,19 +1,22 @@
 import UIKit
 
 /// Chooses tasks from the category tree or by search: starts a timer, picks one
-/// task, or toggles several. `mode` is read on every refresh, so a selection
+/// task, toggles several, or picks a category or task to put something in. `mode` is read on every refresh, so a selection
 /// kept in the store updates the page by itself.
 final class TaskPickerViewController: SearchableListViewController {
-    private let context: SceneContext
-    private var store: TimeTrackerStore { context.store }
+    let context: SceneContext
+    var store: TimeTrackerStore { context.store }
     private let mode: () -> TaskHierarchyPickerMode
     private let onSelect: (UUID) -> Void
+    private let customTitle: String?
     private let noneTitle: String
     private let isNoneSelected: Bool?
     private let onSelectNone: (() -> Void)?
     private let onDismiss: () -> Void
     private let onCreateTask: (() -> Void)?
     private let onEditRunningSegment: ((UUID) -> Void)?
+    let onSelectCategory: (UUID?) -> Void
+    let onChecklist: ((UUID) -> Void)?
     private var expandedTaskIDs: Set<UUID> = []
     private var revealedTaskIDs = Set<UUID>()
     /// Keeps the suggestion order fixed for the lifetime of this picker sheet.
@@ -28,16 +31,22 @@ final class TaskPickerViewController: SearchableListViewController {
     ///   - onDismiss: closes the sheet, on Cancel and after a timer started.
     ///   - onEditRunningSegment: replaces the picker with the segment editor when
     ///     tapping a running row in timer mode.
+    ///   - onSelectCategory: receives the tapped category in location mode; nil
+    ///     for no category.
+    ///   - onChecklist: adds "Add to Checklist" to the menu of each task.
     init(
         context: SceneContext,
+        title: String? = nil,
         mode: @autoclosure @escaping () -> TaskHierarchyPickerMode,
         showsCancel: Bool = true,
         onDismiss: @escaping () -> Void = {},
         onCreateTask: (() -> Void)? = nil,
         onEditRunningSegment: ((UUID) -> Void)? = nil,
-        noneTitle: String = AppStrings.localized("editor.task.rootLevel"),
+        noneTitle: String = "",
         isNoneSelected: Bool? = nil,
         onSelectNone: (() -> Void)? = nil,
+        onSelectCategory: @escaping (UUID?) -> Void = { _ in },
+        onChecklist: ((UUID) -> Void)? = nil,
         onSelect: @escaping (UUID) -> Void = { _ in }
     ) {
         self.context = context
@@ -45,6 +54,9 @@ final class TaskPickerViewController: SearchableListViewController {
         self.onDismiss = onDismiss
         self.onCreateTask = onCreateTask
         self.onEditRunningSegment = onEditRunningSegment
+        customTitle = title
+        self.onSelectCategory = onSelectCategory
+        self.onChecklist = onChecklist
         self.noneTitle = noneTitle
         self.isNoneSelected = isNoneSelected
         self.onSelectNone = onSelectNone
@@ -57,7 +69,8 @@ final class TaskPickerViewController: SearchableListViewController {
                 primaryAction: UIAction { _ in onDismiss() }
             )
         }
-        installSearch(prompt: AppStrings.localized("tasks.searchPrompt"))
+        let searchesCategories = if case .location = mode() { true } else { false }
+        installSearch(prompt: AppStrings.localized(searchesCategories ? "taskLocation.searchPrompt" : "tasks.searchPrompt"))
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -67,7 +80,7 @@ final class TaskPickerViewController: SearchableListViewController {
 
     override func makeSections() -> [ListSection] {
         let mode = mode()
-        title = mode.selectionContext?.navigationTitle ?? store.timerPickerMode.title
+        title = customTitle ?? mode.selectionContext?.navigationTitle ?? store.timerPickerMode.title
         let selected = mode.selectedTaskIDs
         for taskID in selected.subtracting(revealedTaskIDs) {
             expandedTaskIDs.formUnion(store.ancestorTaskIDs(for: taskID))
@@ -119,6 +132,11 @@ final class TaskPickerViewController: SearchableListViewController {
                     return runningWithoutTaskRow(for: segment)
                 }
             ))
+        }
+        if case let .location(current, _) = mode {
+            sections.append(categorySection(current: current, hasMatchingTasks: matches?.contains {
+                isShown($0, isInTree: false)
+            } ?? true))
         }
         if let matches {
             sections.append(ListSection(
@@ -177,7 +195,7 @@ final class TaskPickerViewController: SearchableListViewController {
             ]))
         }
         showEmptyState(sections.isEmpty ? emptyState(mode: mode) : nil)
-        if sections.isEmpty == false { sections[sections.count - 1].footer = footer(mode) }
+        if let footer = footer(mode), sections.isEmpty == false { sections[sections.count - 1].footer = footer }
         return sections
     }
 
@@ -288,75 +306,12 @@ final class TaskPickerViewController: SearchableListViewController {
             store.timerPickerMode.footer
         case let .multipleSelection(selected, _, maximum?):
             String(format: AppStrings.localized("taskPicker.selection.countFormat"), selected.count, maximum)
-        case .singleSelection, .multipleSelection:
+        case .singleSelection, .multipleSelection, .location:
             nil
         }
     }
 
     // MARK: - Rows
-
-    /// Shared task row builder used by `TaskPickerViewController` and
-    /// `TaskLocationPickerViewController`. `tree` is nil outside the tree, where
-    /// the row names its parent instead.
-    static func taskRow(
-        for task: TaskNode,
-        in tree: TaskTreeRowModel?,
-        hasChildren: Bool,
-        store: TimeTrackerStore,
-        isSelected: Bool = false,
-        isEnabled: Bool = true,
-        showsRunningMark: Bool = true,
-        runningSegment: TimeSegment? = nil,
-        timer: TaskRowContent.Timer? = nil,
-        selectionAccessibilityStatus: String? = nil,
-        accessibilityHint: String? = nil,
-        menu: [RowAction] = [],
-        onToggleExpansion: @escaping () -> Void,
-        onTimer: (() -> Void)? = nil,
-        onStartAlongside: (() -> Void)? = nil,
-        onSelect: (() -> Void)?
-    ) -> ListRow {
-        let taskID = task.id
-        var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
-        if let tree {
-            content.context = .hierarchical
-            content.depth = tree.depth
-            content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
-        }
-        content.checklist = store.checklistProgress(for: task)
-        content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
-        if let runningSegment {
-            content.runningSince = runningSegment.startedAt
-            content.note = store.focusNote(for: runningSegment) ?? content.note
-        } else {
-            content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
-        }
-        if showsRunningMark {
-            let isRunning = store.activeSegment(for: taskID) != nil
-            content.isRunning = tree.map(store.showsRunningMark) ?? isRunning
-        }
-        content.isChosen = isSelected
-        content.isEnabled = isEnabled
-        content.timer = timer
-        content.accessibilityValue = ListFormatter.localizedString(byJoining: [
-            content.identity.fullPath,
-            content.note?.text,
-            content.isRunning ? AppStrings.running : nil,
-            selectionAccessibilityStatus,
-            content.workedSeconds.map(\.spokenWorkedTime),
-            content.checklist?.spokenLabel,
-        ].compactMap(\.self))
-        content.accessibilityHint = accessibilityHint
-        var row = ListRow.task(
-            content,
-            onToggleExpansion: onToggleExpansion,
-            onTimer: onTimer ?? onSelect,
-            onStartAlongside: onStartAlongside,
-            onSelect: onSelect
-        )
-        row.menu = menu
-        return row
-    }
 
     private func row(
         for task: TaskNode,
@@ -388,17 +343,23 @@ final class TaskPickerViewController: SearchableListViewController {
         let onRowSelect: (() -> Void)?
         var onStartAlongside: (() -> Void)?
         var menu: [RowAction] = []
-        if let selection = mode.selectionContext {
+        if mode != .timer {
             timer = nil
             accessibilityHint = isLimitReached
                 ? mode.limitReachedHint
-                : (isEnabled ? selection.selectionHint : unavailableReason)
+                : (isEnabled ? mode.selectionContext?.selectionHint : unavailableReason)
             let select = { [onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
                 onSelect(taskID)
             }
             onTimer = select
             onRowSelect = select
+            if let onChecklist {
+                menu = [RowAction(title: AppStrings.localized("inbox.route.checklistItem"), symbol: "checklist") {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    onChecklist(taskID)
+                }]
+            }
         } else {
             let kind: TaskTimerActionKind = isRunning
                 ? .stop
@@ -431,19 +392,37 @@ final class TaskPickerViewController: SearchableListViewController {
             }
         }
 
-        return Self.taskRow(
-            for: task,
-            in: tree,
-            hasChildren: hasChildren,
-            store: store,
-            isSelected: isSelected,
-            isEnabled: isEnabled,
-            showsRunningMark: mode != .timer,
-            runningSegment: mode == .timer ? runningSegment : nil,
-            timer: timer,
-            selectionAccessibilityStatus: selectionStatus,
-            accessibilityHint: accessibilityHint,
-            menu: menu,
+        var content = TaskRowContent(identity: store.taskIdentityPresentation(for: task))
+        if let tree {
+            content.context = .hierarchical
+            content.depth = tree.depth
+            content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
+        }
+        content.checklist = store.checklistProgress(for: task)
+        content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
+        if mode == .timer, let runningSegment {
+            content.runningSince = runningSegment.startedAt
+            content.note = store.focusNote(for: runningSegment) ?? content.note
+        } else {
+            content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
+        }
+        // A timer is chosen below a list of those that run.
+        if mode != .timer { content.isRunning = tree.map(store.showsRunningMark) ?? isRunning }
+        content.isChosen = isSelected
+        content.isEnabled = isEnabled
+        content.timer = timer
+        content.accessibilityValue = ListFormatter.localizedString(byJoining: [
+            content.identity.fullPath,
+            content.note?.text,
+            content.isRunning ? AppStrings.running : nil,
+            selectionStatus,
+            content.workedSeconds.map(\.spokenWorkedTime),
+            content.checklist?.spokenLabel,
+        ].compactMap(\.self))
+        content.accessibilityHint = accessibilityHint
+
+        var row = ListRow.task(
+            content,
             onToggleExpansion: { [weak self] in
                 self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()
@@ -452,6 +431,8 @@ final class TaskPickerViewController: SearchableListViewController {
             onStartAlongside: onStartAlongside,
             onSelect: onRowSelect
         )
+        row.menu = menu
+        return row
     }
 
     private func runningWithoutTaskRow(for segment: TimeSegment) -> ListRow {
@@ -528,10 +509,10 @@ final class TaskPickerViewController: SearchableListViewController {
 }
 
 private extension TaskHierarchyPickerMode {
-    /// Nil in timer mode.
+    /// Nil in timer and location mode.
     var selectionContext: TaskHierarchyPickerSelectionContext? {
         switch self {
-        case .timer: nil
+        case .timer, .location: nil
         case let .singleSelection(_, context): context
         case let .multipleSelection(_, context, _): context
         }
@@ -541,7 +522,7 @@ private extension TaskHierarchyPickerMode {
         switch self {
         case .timer: true
         case .singleSelection(_, .timeRecord), .singleSelection(_, .classifyRunningSegment): true
-        case .singleSelection, .multipleSelection: false
+        case .singleSelection, .multipleSelection, .location: false
         }
     }
 
@@ -550,6 +531,8 @@ private extension TaskHierarchyPickerMode {
         case .timer: []
         case let .singleSelection(taskID, _): Set([taskID].compactMap(\.self))
         case let .multipleSelection(taskIDs, _, _): taskIDs
+        case let .location(.parent(taskID), _): [taskID]
+        case .location: []
         }
     }
 

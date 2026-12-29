@@ -349,26 +349,22 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         } else {
             .root(categoryID: draft.categoryID)
         }
-        let picker = TaskLocationPickerViewController(
+        let choose = { [weak self] (parentID: UUID?, categoryID: UUID?) in
+            guard let self else { return }
+            draft.parentID = parentID
+            draft.categoryID = categoryID
+            presentedViewController?.dismiss(animated: true)
+            refreshUI()
+        }
+        let picker = TaskPickerViewController(
             context: context,
             title: AppStrings.localized("newTask.destination"),
-            currentDestination: currentDestination,
-            onCancel: { [weak self] in
+            mode: .location(current: currentDestination),
+            onDismiss: { [weak self] in
                 self?.presentedViewController?.dismiss(animated: true)
             },
-            onSelect: { [weak self] destination in
-                guard let self else { return }
-                switch destination {
-                case let .root(categoryID):
-                    draft.parentID = nil
-                    draft.categoryID = categoryID
-                case let .parent(parentID):
-                    draft.parentID = parentID
-                    draft.categoryID = nil
-                }
-                presentedViewController?.dismiss(animated: true)
-                refreshUI()
-            }
+            onSelectCategory: { choose(nil, $0) },
+            onSelect: { choose($0, nil) }
         )
         presentModalPicker(picker)
     }

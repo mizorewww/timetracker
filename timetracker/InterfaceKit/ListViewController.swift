@@ -26,7 +26,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     private var activeDragPayload: Any?
     private(set) var isMultiSelecting = false
     private(set) var selectedEditingRowIDs: Set<String> = []
-    private var bottomBarBeforeMultiSelect: UIView?
 
     /// Subclasses that allow multi-select return true and mark selectable rows
     /// with `ListRow.isSelectableInEditingMode`.
@@ -199,7 +198,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         willChangeMultiSelecting(editing)
         isMultiSelecting = editing
         if editing {
-            bottomBarBeforeMultiSelect = bottomBar
             selectedEditingRowIDs = []
             collectionView.isEditing = true
             if let initialRowID, rows[initialRowID]?.isSelectableInEditingMode == true {
@@ -213,8 +211,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                 collectionView.deselectItem(at: indexPath, animated: animated)
             }
             collectionView.isEditing = false
-            bottomBar = bottomBarBeforeMultiSelect
-            bottomBarBeforeMultiSelect = nil
+            bottomBar = nil
             synchronizeSelection()
         }
         didChangeMultiSelecting(editing)

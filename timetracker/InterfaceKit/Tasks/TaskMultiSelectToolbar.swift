@@ -1,7 +1,8 @@
 import UIKit
 
 /// Shared navigation Done button and system bottom toolbar for multi-selecting
-/// tasks in both the Projects list and a project page.
+/// tasks in both the Projects list and a project page. The actions are words, as
+/// in Mail, so that Archive and Delete cannot be mixed up.
 @MainActor
 final class TaskMultiSelectToolbar {
     private let context: SceneContext
@@ -20,8 +21,7 @@ final class TaskMultiSelectToolbar {
 
     private lazy var completeItem: UIBarButtonItem = {
         let item = UIBarButtonItem(primaryAction: UIAction(
-            title: AppStrings.localized("task.action.complete"),
-            image: UIImage(systemName: "checkmark.circle")
+            title: AppStrings.localized("task.action.complete")
         ) { [weak self] _ in self?.completeSelected() })
         item.accessibilityIdentifier = "tasks.multiselect.complete"
         return item
@@ -29,8 +29,7 @@ final class TaskMultiSelectToolbar {
 
     private lazy var moveItem: UIBarButtonItem = {
         let item = UIBarButtonItem(primaryAction: UIAction(
-            title: AppStrings.localized("tasks.action.move"),
-            image: UIImage(systemName: "folder")
+            title: AppStrings.localized("tasks.action.move")
         ) { [weak self] _ in self?.moveSelected() })
         item.accessibilityIdentifier = "tasks.multiselect.move"
         return item
@@ -38,8 +37,7 @@ final class TaskMultiSelectToolbar {
 
     private lazy var archiveItem: UIBarButtonItem = {
         let item = UIBarButtonItem(primaryAction: UIAction(
-            title: AppStrings.localized("task.action.archive"),
-            image: UIImage(systemName: "archivebox")
+            title: AppStrings.localized("task.action.archive")
         ) { [weak self] _ in self?.archiveSelected() })
         item.accessibilityIdentifier = "tasks.multiselect.archive"
         return item
@@ -47,15 +45,14 @@ final class TaskMultiSelectToolbar {
 
     private lazy var deleteItem: UIBarButtonItem = {
         let item = UIBarButtonItem(primaryAction: UIAction(
-            title: AppStrings.delete,
-            image: UIImage(systemName: "trash")
+            title: AppStrings.delete
         ) { [weak self] _ in self?.deleteSelected() })
         item.accessibilityIdentifier = "tasks.multiselect.delete"
         return item
     }()
 
     private(set) lazy var bar: UIToolbar = {
-        let toolbar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+        let toolbar = UIToolbar()
         toolbar.items = [
             completeItem,
             .flexibleSpace(),
@@ -65,7 +62,6 @@ final class TaskMultiSelectToolbar {
             .flexibleSpace(),
             deleteItem,
         ]
-        toolbar.sizeToFit()
         toolbar.accessibilityIdentifier = "tasks.multiselect.toolbar"
         return toolbar
     }()

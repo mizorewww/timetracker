@@ -289,6 +289,7 @@ final class TasksViewController: SearchableListViewController {
             iconName: section.iconName,
             colorHex: section.colorHex,
             includesInForecast: section.includesInForecast,
+            hiddenCount: isExpanded ? nil : store.partitionedRootTasks(in: section).openRootTaskIDs.count,
             isExpanded: isExpanded,
             isFirstGroup: isFirstGroup,
             hasMenu: menu.isEmpty == false

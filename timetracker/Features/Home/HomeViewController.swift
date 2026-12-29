@@ -32,6 +32,8 @@ final class HomeViewController: UIViewController {
     private var scrolledForWeek: CGFloat = 0
 
     private var store: TimeTrackerStore { context.store }
+    /// Turns the page at midnight.
+    private lazy var clock = PageClock { [weak self] in self?.setNeedsUpdateProperties() }
 
     /// The visible child page that should host bottom undo notices, or nil when
     /// wide layout centers notices on `HomeViewController` itself.
@@ -137,11 +139,18 @@ final class HomeViewController: UIViewController {
         dayPage.view.isHidden = showsTimeline
         timeline.view.isHidden = !isWide && !showsTimeline
         setContentScrollView(showsTimeline ? timeline.collectionView : dayPage.collectionView, for: .bottom)
+        updateWeekStrip()
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        clock.start()
         setNeedsUpdateProperties()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        clock.stop()
     }
 
     override func viewIsAppearing(_ animated: Bool) {
@@ -178,7 +187,8 @@ final class HomeViewController: UIViewController {
 
     override func updateProperties() {
         super.updateProperties()
-        let now = Date(), calendar = Calendar.current
+        clock.refresh(isLive: false)
+        let now = clock.now, calendar = Calendar.current
         let actualToday = calendar.startOfDay(for: now)
         if actualToday != lastObservedToday {
             let wasToday = calendar.isDate(selectedDay, inSameDayAs: lastObservedToday)
@@ -240,9 +250,10 @@ final class HomeViewController: UIViewController {
         dayPage.scrollToSection("records")
     }
 
-    /// On a phone held sideways the keyboard leaves room for the text or the week, not both.
+    /// On a phone held sideways there is room for the week or for what is below it,
+    /// be it the text above a keyboard or the timeline.
     private func updateWeekStrip() {
-        let hides = isWriting && traitCollection.verticalSizeClass == .compact
+        let hides = traitCollection.verticalSizeClass == .compact && (isWriting || dayPage.view.isHidden)
         guard hides != weekStrip.view.isHidden else { return }
         let list = dayPage.collectionView
         weekStrip.view.isHidden = hides

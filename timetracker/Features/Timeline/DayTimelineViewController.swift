@@ -9,7 +9,7 @@ final class DayTimelineViewController: UIViewController,
     UICollectionViewDragDelegate, UICollectionViewDropDelegate, UIGestureRecognizerDelegate
 {
     let context: SceneContext
-    var onSelectDay: ((Date) -> Void)? { didSet { planActions.onSelectDay = onSelectDay } }
+    var onSelectDay: ((Date) -> Void)?
 
     var day: Date = Calendar.current.startOfDay(for: Date()) {
         didSet {
@@ -80,13 +80,11 @@ final class DayTimelineViewController: UIViewController,
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        planActions.toastHost = self
-        planActions.onSelectDay = onSelectDay
-        planActions.onShowUndo = { [weak self] in self?.reveal($0) }
+        planActions.timeline = self
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
         trayView.canReturnToInbox = { [weak self] in self?.store.canReturnLineToInbox(lineID: $0) ?? false }
-        trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) } }
+        trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day), detents: [.large()]) } }
         trayView.onForbiddenInboxDrop = { [weak self] in self?.context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: AppStrings.localized("timeline.inbox.cannotReturn")) }
         trayView.onDrop = { [weak self] payload, toInbox in
             guard let self else { return }
@@ -189,7 +187,7 @@ final class DayTimelineViewController: UIViewController,
     private func scrollToDefaultPositionIfNeeded() {
         guard needsInitialScroll, let g = geometry, collectionView.bounds.height > 0 else { return }
         needsInitialScroll = false
-        let viewportH = collectionView.bounds.height
+        let viewportH = collectionView.bounds.height - collectionView.adjustedContentInset.bottom
         let firstOwn = g.planPlacements.first { $0.fullInterval.start >= g.dayInterval.start }?.span ?? actualItems.first { $0.startedAt >= g.dayInterval.start }?.placement.span
         let targetY: CGFloat = g.nowLineY.map { layout.collectionY(fromAxisY: $0) - viewportH * 0.30 }
             ?? firstOwn.map { layout.collectionY(fromAxisY: $0.lowerBound) - 24 }
@@ -251,27 +249,30 @@ final class DayTimelineViewController: UIViewController,
         let actualLanes = TimelineLaneAssigner.assign(snap.timeline.entries.map(\.interval)).placements.map(\.laneCount).max() ?? 1
         let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both), actualLanes: actualLanes)
         let nowH = max(28, ceil(nowFont.lineHeight) + 8)
-        let g = DayTimelineGeometry(
-            dayInterval: dayInterval, now: now, dayRelation: relation,
-            planItems: scheduled.compactMap { l in store.plannedInterval(for: l).map { (l.id, $0, l.hasCustomStep && !UserText.singleLine(l.text).isEmpty) } },
-            actualItems: hasActual ? snap.timeline.entries.map { ($0.id, $0.interval) } : [],
-            planColumnWidth: metrics.plan?.width ?? width,
-            minimumRowHeight: max(Theme.minimumTarget, ceil(tickFont.lineHeight) + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
-            stepExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
-            conflictMinimumRowHeight: ceil(tickFont.lineHeight) + ceil(Theme.font(.footnote, weight: .semibold, compatibleWith: traits).lineHeight) * 2 + Theme.minimumTarget + 8,
-            nowTickAvoidance: max(18, nowH * 0.72)
-        )
-
         // A task planned twice runs in the block of now, not in both.
         let runningTaskID: (PageLine) -> UUID? = { self.store.workTask(of: $0).flatMap { self.store.activeSegment(for: $0.id)?.taskID } }
         let running = Dictionary(grouping: scheduled.filter { runningTaskID($0) != nil }, by: runningTaskID)
         let runningLineIDs = Set(running.values.compactMap { lines in lines.first { (store.plannedInterval(for: $0)?.end ?? now) > now } ?? lines.last }.map(\.id))
+        let presentations = Dictionary(scheduled.map { ($0.id, TimelineLinePresentation(line: $0, store: store)) }) { first, _ in first }
+        let g = DayTimelineGeometry(
+            dayInterval: dayInterval, now: now, dayRelation: relation,
+            planItems: scheduled.compactMap { l in store.plannedInterval(for: l).map { (l.id, $0, presentations[l.id]?.stepText != nil || runningLineIDs.contains(l.id)) } },
+            actualItems: hasActual ? snap.timeline.entries.map { ($0.id, $0.interval) } : [],
+            planColumnWidth: metrics.plan?.width ?? width,
+            minimumRowHeight: max(Theme.minimumTarget, ceil(tickFont.lineHeight) + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
+            noteExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
+            conflictMinimumRowHeight: ceil(tickFont.lineHeight) + ceil(Theme.font(.footnote, weight: .semibold, compatibleWith: traits).lineHeight) * 2 + Theme.minimumTarget + 8,
+            nowTickAvoidance: max(18, nowH * 0.72)
+        )
+
         planItems = g.planPlacements.compactMap { p in
-            guard let line = scheduled.first(where: { $0.id == p.id }) else { return nil }
+            guard let line = scheduled.first(where: { $0.id == p.id }), let presentation = presentations[p.id] else { return nil }
             return TimelinePlanBlockItem(
-                taskID: line.taskID, presentation: TimelineLinePresentation(line: line, store: store),
+                taskID: line.taskID, presentation: presentation,
                 timeRangeText: TimelinePlanActions.timeRangeText(fullInterval: p.fullInterval, dayInterval: dayInterval, calendar: cal),
-                startTimeText: TimeDisplayFormatter.hourMinute(max(p.fullInterval.start, dayInterval.start), calendar: cal),
+                startTimeText: p.fullInterval.start < dayInterval.start
+                    ? "–\(TimeDisplayFormatter.hourMinute(p.fullInterval.end, calendar: cal))"
+                    : TimeDisplayFormatter.hourMinute(p.fullInterval.start, calendar: cal),
                 isRunning: runningLineIDs.contains(line.id), placement: p
             )
         }
@@ -287,7 +288,8 @@ final class DayTimelineViewController: UIViewController,
             ? scheduled.filter { unfinished($0) && (store.plannedInterval(for: $0)?.end ?? .distantFuture) <= now } + (relation == .past ? unscheduled.filter(unfinished) : [])
             : []
 
-        configureTray(dayInterval: dayInterval, unscheduled: unscheduled, calendar: cal)
+        let planned = Set((scheduled + unscheduled).compactMap(\.taskID))
+        configureTray(due: store.dueTasks(on: dayInterval).filter { !planned.contains($0.id) }, unscheduled: unscheduled, calendar: cal)
         layoutColumnHeader(metrics: metrics, showsToggle: showsToggle, width: width, traits: traits)
         layout.hourTickHeight = max(24, ceil(tickFont.lineHeight) + 4)
         layout.nowLineHeight = nowH
@@ -325,18 +327,18 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    private func configureTray(dayInterval: DateInterval, unscheduled: [PageLine], calendar: Calendar) {
+    /// `due` has only what is not in the day yet, or it could be put there twice.
+    private func configureTray(due: [TaskNode], unscheduled: [PageLine], calendar: Calendar) {
         let unscheduledChips: [TimelineTrayView.StripItem] = unscheduled.map { line in
             let p = TimelineLinePresentation(line: line, store: store)
             return .chip(.init(id: "timeline.tray.unscheduled.\(line.id.uuidString)", symbolName: p.symbolName, title: p.title, tint: p.accentColor, isCompleted: p.isCompleted, payload: TimelineDragPayload(source: .pageLine(lineID: line.id, durationMinutes: p.minutes, grabOffsetY: nil))))
         }
-        let allDayChips: [TimelineTrayView.StripItem] = store.dueTasks(on: dayInterval).map { task in
+        let allDayChips: [TimelineTrayView.StripItem] = due.map { task in
             let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
             let est = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task.estimatedSeconds)
-            return .chip(.init(id: "timeline.allDay.due.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, payload: TimelineDragPayload(source: .dueTask(taskID: task.id, durationMinutes: est))))
-        } + store.countdownEvents(on: day, calendar: calendar).map {
-            .chip(.init(id: "timeline.allDay.countdown.\($0.id.uuidString)", symbolName: "calendar", title: $0.title, tint: .systemPurple))
-        }
+            let time = task.dueAt.flatMap { TaskAttributeFormatter.hasExplicitDueTime($0) ? " · \(TimeDisplayFormatter.hourMinute($0, calendar: calendar))" : nil } ?? ""
+            return .chip(.init(id: "timeline.allDay.due.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title + time, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, payload: TimelineDragPayload(source: .dueTask(taskID: task.id, durationMinutes: est))))
+        } + store.countdownEvents(on: day, calendar: calendar).map { .label($0.title) }
         let inboxChips: [TimelineTrayView.StripItem] = store.openInboxItems.map {
             .chip(.init(id: "timeline.tray.inbox.\($0.id.uuidString)", symbolName: "tray", title: $0.title, tint: .tintColor, payload: TimelineDragPayload(source: .inboxItem(itemID: $0.id))))
         }
@@ -344,22 +346,21 @@ final class DayTimelineViewController: UIViewController,
     }
 
     private func handleTrayTap(_ chip: TimelineTrayChip) {
-        switch chip.payload?.source {
-        case let .pageLine(id, _, nil): presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day))
+        switch chip.payload.source {
+        case let .pageLine(id, _, _): presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day))
         case let .dueTask(id, mins):
             let slot = planActions.firstFreeSlot(on: day, durationMinutes: mins)
             presentBlockEditor(mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: mins, preselectedTaskID: id))
         case let .inboxItem(id):
             let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
             presentBlockEditor(mode: .scheduleInbox(itemID: id, day: slot.day, startsAt: slot.startsAt))
-        case .pageLine, nil: break
         }
     }
 
     private func trayAccessibilityActions(for chip: TimelineTrayChip) -> [RowAction] {
         let schedule = RowAction(title: AppStrings.localized("timeline.action.scheduleOnTimeline"), symbol: "calendar.badge.plus") { [weak self] in self?.handleTrayTap(chip) }
-        switch chip.payload?.source {
-        case let .pageLine(id, _, nil):
+        switch chip.payload.source {
+        case let .pageLine(id, _, _):
             guard let line = store.pageLine(id: id) else { return [] }
             return planActions.rowActions(lineID: id, taskID: line.taskID, isCompleted: store.isPageLineCompleted(line), isScheduled: false) { [weak self] in
                 if let self { presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day)) }
@@ -367,12 +368,17 @@ final class DayTimelineViewController: UIViewController,
         case let .dueTask(id, _):
             return [schedule, RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self] in self?.store.openTaskDetail(id, in: .today) }]
         case .inboxItem: return [schedule]
-        case .pageLine, nil: return []
         }
     }
 
+    /// Shows the day a line went back to, unless it can be seen here.
+    func goTo(_ lineID: UUID, plannedOn target: Date?) {
+        let isHere = store.scheduledPageLines(overlapping: TimelineDateMath.dayInterval(for: day)).contains { $0.id == lineID }
+        if let target, !isHere { onSelectDay?(target) }
+    }
+
     /// Brings a block that changed above the message about it.
-    private func reveal(_ lineID: UUID) {
+    func reveal(_ lineID: UUID) {
         updatePropertiesIfNeeded()
         guard var frame = layout.frameForPlanBlock(lineID: lineID) else { return }
         frame.size.height += Self.messageHeight
@@ -584,11 +590,11 @@ final class DayTimelineViewController: UIViewController,
         TimelineDateMath.snapped(g.axis.date(at: layout.axisY(fromCollectionY: location.y - payload.grabOffsetY)), within: g.dayInterval)
     }
 
-    private func presentSheet(_ controller: UIViewController) {
+    private func presentSheet(_ controller: UIViewController, detents: [UISheetPresentationController.Detent] = [.medium(), .large()]) {
         setSelectedLine(nil)
         let nav = SheetNavigationController(rootViewController: controller)
         nav.modalPresentationStyle = .formSheet
-        nav.sheetPresentationController?.detents = [.medium(), .large()]
+        nav.sheetPresentationController?.detents = detents
         nav.sheetPresentationController?.showsGrabberForTouch()
         present(nav, animated: true)
     }

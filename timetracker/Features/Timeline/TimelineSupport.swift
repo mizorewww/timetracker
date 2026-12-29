@@ -66,20 +66,19 @@ typealias TimelineUndoReceipt = (lineID: UUID, message: String, undoDay: Date?, 
 @MainActor
 final class TimelinePlanActions {
     let context: SceneContext
-    weak var toastHost: UIViewController?
-    var onSelectDay: ((Date) -> Void)?
-    var onShowUndo: ((UUID) -> Void)?
+    weak var timeline: DayTimelineViewController?
     var store: TimeTrackerStore { context.store }
 
     init(context: SceneContext) { self.context = context }
 
     func showUndo(_ receipt: TimelineUndoReceipt) {
-        guard let host = toastHost else { return }
-        UndoToast.show(in: host, message: receipt.message, actionName: receipt.message) { [weak self] in
-            if let day = receipt.undoDay { self?.onSelectDay?(day) }
-            return receipt.undo()
+        guard let timeline else { return }
+        UndoToast.show(in: timeline, message: receipt.message, actionName: receipt.message) { [weak timeline] in
+            guard receipt.undo() else { return false }
+            timeline?.goTo(receipt.lineID, plannedOn: receipt.undoDay)
+            return true
         }
-        onShowUndo?(receipt.lineID)
+        timeline.reveal(receipt.lineID)
     }
 
     @discardableResult
@@ -114,7 +113,8 @@ final class TimelinePlanActions {
         perform({ try self.store.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: nil, minutes: line.minutes) }, message: AppStrings.localized("timeline.undo.unscheduled"))
     }
 
-    func firstFreeSlot(on day: Date, durationMinutes: Int, ignoringLineID: UUID? = nil, fallbackToNextDay: Bool = false) -> (day: Date, startsAt: Date, isToday: Bool) {
+    /// From now on today, from 8:00 on another day, or else from 8:00 on the day after.
+    func firstFreeSlot(on day: Date, durationMinutes: Int, ignoringLineID: UUID? = nil) -> (day: Date, startsAt: Date, isToday: Bool) {
         let cal = Calendar.current
         let now = Date()
         let (today, target) = (cal.startOfDay(for: now), cal.startOfDay(for: day))
@@ -126,10 +126,9 @@ final class TimelinePlanActions {
         let isToday = cal.isDate(target, inSameDayAs: today)
         let earliest = isToday ? now : cal.date(bySettingHour: 8, minute: 0, second: 0, of: target)!
         if let start = slot(on: target, earliest: earliest) { return (target, start, isToday) }
-        if !isToday, !fallbackToNextDay, let early = slot(on: target, earliest: target) { return (target, early, false) }
         let next = cal.date(byAdding: .day, value: 1, to: isToday ? today : target)!
         let eight = cal.date(bySettingHour: 8, minute: 0, second: 0, of: next)!
-        return (next, slot(on: next, earliest: eight) ?? slot(on: next, earliest: next) ?? eight, false)
+        return (next, slot(on: next, earliest: eight) ?? eight, false)
     }
 
     func targetMessage(key: String, dayKey: String, startsAt: Date?, currentDay: Date) -> String {
@@ -153,13 +152,15 @@ final class TimelinePlanActions {
         func add(_ key: String, _ symbol: String, destructive: Bool = false, _ run: @escaping () -> Void) {
             list.append(RowAction(title: AppStrings.localized(key), symbol: symbol, isDestructive: destructive, handler: run))
         }
-        let task = store.pageLine(id: lineID).flatMap(store.workTask)
-        let running = task.map { store.activeSegment(for: $0.id) != nil } == true
-        if let task, running || store.isTaskAvailableForTracking(task) {
-            add(running ? "timer.action.stop" : "task.action.startTimer", running ? "stop.fill" : "play.fill") { [self] in
+        // The same choice as in the diary.
+        if let task = store.pageLine(id: lineID).flatMap(store.workTask),
+           case let running = store.activeSegment(for: task.id) != nil, running || (!isCompleted && store.isTaskAvailableForTracking(task))
+        {
+            let kind = store.timerActionKind(for: task)
+            list.append(RowAction(title: kind.title, symbol: kind.labeledSystemImage) { [self] in
                 TaskTimerButton.playFeedback()
                 context.toggleTimer(for: task.id)
-            }
+            })
         }
         if let onEditTime {
             add("timeline.action.editTime", "clock", onEditTime)

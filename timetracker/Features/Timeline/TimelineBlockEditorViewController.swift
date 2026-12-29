@@ -27,6 +27,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private var didAutoFocusTitle = false
     private var userEditedDuration = false
     private var store: TimeTrackerStore { actions.store }
+    private var editedLine: PageLine? { if case let .editLine(id, _, _) = mode { store.pageLine(id: id) } else { nil } }
     private var trimmedTitle: String { UserText.singleLine(draft.title) }
 
     init(actions: TimelinePlanActions, mode: Mode, disallowPast: Bool = false, onCommitted: ((TimelineUndoReceipt) -> Void)? = nil) {
@@ -82,8 +83,11 @@ final class TimelineBlockEditorViewController: EditorViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        let placeholder = AppStrings.localized("timeline.editor.titlePlaceholder")
-        var identityRows: [ListRow] = [
+        // The text of a line with a step of its own is that step, not the task.
+        let stepOwner = editedLine.flatMap { $0.hasCustomStep ? TimelineLinePresentation(line: $0, store: store) : nil }
+        let placeholder = AppStrings.localized(stepOwner == nil ? "timeline.editor.titlePlaceholder" : "page.stepEditor.title")
+        var identityRows: [ListRow] = stepOwner.map { [.detail(id: "task", DetailRow(icon: .init(symbol: $0.symbolName, tint: $0.accentColor), title: $0.title, lines: []))] } ?? []
+        identityRows += [
             ListRow(id: "title", configuration: { [weak self] _ in
                 ViewConfiguration<FormTextView>(insets: .init(top: 10, leading: 16, bottom: 10, trailing: 16), minimumHeight: Theme.minimumTarget, make: {
                     let tv = FormTextView()
@@ -199,9 +203,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
         if draft.durationMinutes < 1 { timeRows.append(.message(id: "durationError", text: AppStrings.localized("timeline.editor.invalidDuration"), color: .systemRed)) }
         if isPastViolation { timeRows.append(.message(id: "pastError", text: AppStrings.localized("timeline.editor.pastTimeError"), color: .systemRed)) }
         if let start = resolvedStart, draft.durationMinutes >= 1 {
-            let editingID: UUID? = if case let .editLine(id, _, _) = mode { id } else { nil }
             let conflicts = store.scheduledPageLines(overlapping: DateInterval(start: start, duration: TimeInterval(draft.durationMinutes * 60)))
-                .filter { $0.id != editingID }
+                .filter { $0.id != editedLine?.id }
                 .compactMap { TimelineLinePresentation(line: $0, store: store).title.nilIfEmpty }
             if !conflicts.isEmpty {
                 timeRows.append(.message(id: "conflictWarning", text: String(format: AppStrings.localized("timeline.editor.conflictWarningFormat"), conflicts.joined(separator: "、")), symbol: "exclamationmark.triangle.fill", color: .systemOrange))
@@ -213,7 +216,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             ListSection(id: "schedule", header: AppStrings.localized("timeline.editor.scheduleSection"), rows: timeRows),
         ]
         let dismissThen: (@escaping () -> Void) -> Void = { [weak self] work in self?.dismiss(animated: true, completion: work) }
-        if case let .editLine(lineID, _, _) = mode, let line = store.pageLine(id: lineID) {
+        if let line = editedLine {
             let rows = actions.rowActions(
                 lineID: line.id, taskID: line.taskID, isCompleted: store.isPageLineCompleted(line), isScheduled: true,
                 onRemoved: { [onCommitted] receipt in dismissThen { onCommitted?(receipt) } },
@@ -268,7 +271,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             guard let undo else { return }
             receipt = actions.receipt(for: undo, message: actions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: start, currentDay: originDay))
         case let .editLine(lineID, displayedDay, _):
-            guard store.pageLine(id: lineID) != nil else { break }
+            guard editedLine != nil else { break }
             let oldTitle = initialDraft.title
             let renamed = trimmed != oldTitle && !trimmed.isEmpty
             if renamed, !actions.rename(lineID, from: oldTitle, to: trimmed) { return }

@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 struct TimelinePlanBlockItem: Equatable {
@@ -28,6 +29,8 @@ private func sizeTimePill(_ label: UILabel, maxWidth: CGFloat) -> CGSize {
 
 // MARK: - Plan Block Cell
 
+/// The time, the task and today's step beside a capsule. Side by side with
+/// others the capsule becomes a bar and the circle moves below the text.
 final class TimelinePlanBlockCell: UICollectionViewCell {
     static let standardCapsuleX: CGFloat = 2
     static let standardCapsuleWidth: CGFloat = 40
@@ -35,35 +38,45 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     static let standardTextLeading: CGFloat = standardCapsuleX + standardCapsuleWidth + 10
 
     var onToggleComplete: (() -> Void)?
-    var lineID: UUID? { currentItem?.lineID }
+    private(set) var lineID: UUID?
 
     private let capsuleView = UIView()
     private let iconView = UIImageView()
     private let metaLabel = UILabel()
     private let titleLabel = UILabel()
-    private let stepLabel = UILabel()
+    private let noteLabel = UILabel()
+    private lazy var textStack = UIStackView(arrangedSubviews: [metaLabel, titleLabel, noteLabel])
     private let checkboxButton = PressableButton()
-    private var currentItem: TimelinePlanBlockItem?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         contentView.backgroundColor = .systemBackground
-        capsuleView.layer.cornerCurve = .continuous
+        capsuleView.cornerConfiguration = .capsule()
         iconView.contentMode = .scaleAspectFit
         iconView.tintColor = .onTaskColor
-        stepLabel.textColor = .secondaryLabel
+        metaLabel.adjustsFontSizeToFitWidth = true
+        metaLabel.minimumScaleFactor = 0.7
+        titleLabel.numberOfLines = 2
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        textStack.axis = .vertical
+        textStack.spacing = 1
         checkboxButton.addAction(UIAction { [weak self] _ in
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             self?.onToggleComplete?()
         }, for: .primaryActionTriggered)
         capsuleView.isUserInteractionEnabled = false
-        for v in [capsuleView, iconView, metaLabel, titleLabel, stepLabel, checkboxButton] { contentView.addSubview(v) }
+        capsuleView.addSubview(iconView)
+        for v in [capsuleView, textStack, checkboxButton] { contentView.addSubview(v) }
+        iconView.snp.makeConstraints {
+            $0.center.equalToSuperview()
+            $0.size.equalTo(24)
+        }
         isAccessibilityElement = false
         contentView.isAccessibilityElement = true
         contentView.accessibilityTraits = .button
         contentView.accessibilityHint = AppStrings.localized("timeline.block.accessibilityHint")
         accessibilityElements = [contentView, checkboxButton]
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (cell: Self, _) in cell.setNeedsLayout() }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (cell: Self, _) in cell.updateBorderColor() }
     }
 
     @available(*, unavailable)
@@ -71,24 +84,73 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        metaLabel.isHidden = false
+        metaLabel.alpha = 1
         contentView.accessibilityCustomActionsBlock = nil
     }
 
+    /// The card under the finger must not show the time it came from.
     override func dragStateDidChange(_ dragState: UICollectionViewCell.DragState) {
         super.dragStateDidChange(dragState)
-        metaLabel.isHidden = dragState != .none
+        metaLabel.alpha = dragState == .none ? 1 : 0
     }
 
     func setCheckboxHidden(_ hidden: Bool) { checkboxButton.isHidden = hidden }
 
+    private func updateBorderColor() { capsuleView.layer.borderColor = UIColor.systemRed.resolvedColor(with: traitCollection).cgColor }
+
     func configure(item: TimelinePlanBlockItem, isSelectedForResize: Bool) {
-        currentItem = item
+        lineID = item.lineID
         let p = item.presentation
+        let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
+        let style: UIFont.TextStyle = lanes > 2 && narrow ? .caption2 : .caption1
+
         capsuleView.backgroundColor = p.isCompleted ? p.accentColor.withAlphaComponent(0.42) : p.accentColor
         capsuleView.layer.borderWidth = item.isRunning ? 2 : 0
+        updateBorderColor()
+        iconView.isHidden = narrow
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
-        stepLabel.text = p.stepText
+
+        metaLabel.attributedText = meta(item, style: style)
+        titleLabel.attributedText = NSAttributedString(string: p.title, attributes: [
+            .font: Theme.font(narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline, weight: .semibold, compatibleWith: traitCollection),
+            .foregroundColor: p.isCompleted ? UIColor.secondaryLabel : .label,
+            // Written out, or the label keeps the line of its last text.
+            .strikethroughStyle: p.isCompleted ? NSUnderlineStyle.single.rawValue : 0,
+        ])
+        let note = NSMutableAttributedString()
+        if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: UIColor.systemRed])) }
+        if let step = p.stepText { note.append(NSAttributedString(string: (note.length > 0 ? " · " : "") + step, attributes: [.font: Theme.font(style, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel])) }
+        noteLabel.attributedText = note
+        noteLabel.isHidden = note.length == 0
+
+        capsuleView.snp.remakeConstraints {
+            $0.leading.equalToSuperview().offset(Self.standardCapsuleX)
+            $0.verticalEdges.equalToSuperview().inset(2)
+            $0.width.equalTo(narrow ? (lanes > 2 ? 6 : 8) : Self.standardCapsuleWidth)
+        }
+        checkboxButton.snp.remakeConstraints {
+            $0.size.equalTo(Theme.minimumTarget)
+            if narrow {
+                $0.leading.bottom.equalToSuperview()
+            } else {
+                $0.trailing.equalToSuperview()
+                $0.top.lessThanOrEqualToSuperview().offset(4)
+                $0.centerY.equalToSuperview().priority(.medium)
+            }
+        }
+        textStack.snp.remakeConstraints {
+            $0.top.equalToSuperview().offset(2)
+            if narrow {
+                $0.leading.equalTo(capsuleView.snp.trailing).offset(4)
+                $0.trailing.equalToSuperview().inset(2)
+                $0.bottom.lessThanOrEqualTo(checkboxButton.snp.top)
+            } else {
+                $0.leading.equalToSuperview().offset(Self.standardTextLeading)
+                // The circle is smaller than its button.
+                $0.trailing.equalTo(checkboxButton.snp.leading).offset(8)
+                $0.bottom.lessThanOrEqualToSuperview().inset(2)
+            }
+        }
 
         var check = UIButton.Configuration.bare
         check.image = UIImage(systemName: p.isCompleted ? "checkmark.circle.fill" : "circle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22))
@@ -107,104 +169,19 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
             item.isRunning ? AppStrings.running : nil,
             p.isCompleted ? AppStrings.localized("editor.checklist.state.completed") : nil,
         ].compactMap(\.self).joined(separator: ", ")
-        setNeedsLayout()
     }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let b = contentView.bounds
-        guard b.width > 0, let item = currentItem else { return }
-
-        let p = item.presentation
-        let narrow = item.placement.isNarrowConflict
-        let veryNarrow = narrow && (b.width < 95 || item.placement.laneCount >= 3)
-        let capW: CGFloat = veryNarrow ? 6 : (narrow ? 8 : Self.standardCapsuleWidth)
-        let capH = max(4, b.height - 4)
-        capsuleView.frame = CGRect(x: Self.standardCapsuleX, y: 2, width: capW, height: capH)
-        capsuleView.layer.cornerRadius = min(capW, capH) / 2
-        capsuleView.layer.borderColor = item.isRunning ? UIColor.systemRed.resolvedColor(with: traitCollection).cgColor : nil
-
-        iconView.isHidden = narrow
-        if !narrow {
-            let side = min(24, capW - 10, capH - 10)
-            iconView.frame = CGRect(x: capsuleView.frame.midX - side / 2, y: capsuleView.frame.midY - side / 2, width: side, height: side)
-        }
-
-        let check = Theme.minimumTarget
-        let leading = narrow ? (capsuleView.frame.maxX + 4) : Self.standardTextLeading
-        checkboxButton.frame = narrow
-            ? CGRect(x: max(0, leading - 10), y: b.height - check, width: check, height: check)
-            : CGRect(x: b.width - check, y: max(0, min((b.height - check) / 2, 4)), width: check, height: check)
-        let trailing = narrow ? (b.width - 2) : (checkboxButton.frame.minX - 2)
-        let textW = max(0, trailing - leading)
-
-        // The circle is smaller than its button, so the time line may reach into its margin.
-        let metaW = textW + (narrow ? 0 : 10)
-        metaLabel.lineBreakMode = narrow ? .byClipping : .byTruncatingTail
-        metaLabel.attributedText = buildMeta(item: item, style: veryNarrow ? .caption2 : .caption1, width: metaW)
-        metaLabel.frame = CGRect(x: leading, y: 2, width: metaW, height: ceil(metaLabel.sizeThatFits(CGSize(width: metaW, height: .greatestFiniteMagnitude)).height))
-
-        let titleFont = Theme.font(veryNarrow ? .caption1 : (narrow ? .footnote : .subheadline), weight: .semibold, compatibleWith: traitCollection)
-        var attrs: [NSAttributedString.Key: Any] = [.font: titleFont, .foregroundColor: p.isCompleted ? UIColor.secondaryLabel : .label]
-        if p.isCompleted { attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
-        titleLabel.attributedText = NSAttributedString(string: p.title, attributes: attrs)
-
-        let showsStep = !narrow && p.stepText != nil
-        stepLabel.isHidden = !showsStep
-        let stepFont = Theme.font(.caption1, compatibleWith: traitCollection)
-        let stepH = showsStep ? ceil(stepFont.lineHeight) : 0
-        let titleTop = metaLabel.frame.maxY + 1
-        let bottomLimit = (narrow ? checkboxButton.frame.minY : b.height) - 2
-        let titleAvailH = max(0, bottomLimit - titleTop - (showsStep ? stepH + 1 : 0))
-        titleLabel.numberOfLines = titleAvailH >= ceil(titleFont.lineHeight) * 2 - 1 ? 2 : 1
-        titleLabel.frame = CGRect(x: leading, y: titleTop, width: textW, height: min(ceil(titleLabel.sizeThatFits(CGSize(width: textW, height: titleAvailH)).height), titleAvailH))
-        if showsStep {
-            stepLabel.font = stepFont
-            stepLabel.frame = CGRect(x: leading, y: titleLabel.frame.maxY + 1, width: textW, height: min(stepH, max(0, bottomLimit - titleLabel.frame.maxY - 1)))
-        }
-    }
-
-    private func buildMeta(item: TimelinePlanBlockItem, style: UIFont.TextStyle, width: CGFloat) -> NSAttributedString {
-        let conflict = item.placement.isConflicting
-        let timeFont = Theme.font(style, weight: conflict ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection)
+    /// Orange says that it runs into its neighbor. Two beside each other have room
+    /// for both times, more only for the first.
+    private func meta(_ item: TimelinePlanBlockItem, style: UIFont.TextStyle) -> NSAttributedString {
+        let place = item.placement
+        let conflict = place.isConflicting
         let muted: UIColor = item.presentation.isCompleted ? .tertiaryLabel : .secondaryLabel
-        let base: [NSAttributedString.Key: Any] = [.font: Theme.font(style, monospacedDigits: true, compatibleWith: traitCollection), .foregroundColor: muted]
-        let timeAttrs: [NSAttributedString.Key: Any] = [.font: timeFont, .foregroundColor: conflict ? UIColor.systemOrange : muted]
-        func att(_ s: String, _ a: [NSAttributedString.Key: Any] = timeAttrs) -> NSAttributedString { NSAttributedString(string: s, attributes: a) }
-        // An icon takes more room in the label than the string says.
-        func fits(_ parts: NSAttributedString...) -> Bool {
-            let whole = NSMutableAttributedString()
-            parts.forEach(whole.append)
-            metaLabel.attributedText = whole
-            return metaLabel.intrinsicContentSize.width <= width
-        }
-        let warn = (UIImage(systemName: "exclamationmark.triangle.fill", withConfiguration: UIImage.SymbolConfiguration(font: timeFont))?.withTintColor(.systemOrange, renderingMode: .alwaysOriginal)).map {
-            let s = NSMutableAttributedString(attachment: NSTextAttachment(image: $0))
-            s.append(att(" "))
-            return s as NSAttributedString
-        } ?? NSAttributedString()
-
-        if item.placement.isNarrowConflict {
-            let plain = att(item.startTimeText)
-            let candidates = [item.timeRangeText, item.startTimeText].map {
-                let s = NSMutableAttributedString(attributedString: warn)
-                s.append(att($0))
-                return s as NSAttributedString
-            } + [plain]
-            if let fit = candidates.first(where: { fits($0) }) { return fit }
-            return att(item.startTimeText, [.font: timeFont.withSize(max(7, floor(timeFont.pointSize * width / max(1, ceil(plain.size().width))))), .foregroundColor: UIColor.systemOrange])
-        }
-        let out = NSMutableAttributedString()
-        if conflict { out.append(warn) }
-        if item.isRunning {
-            out.append(att(AppStrings.running, [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: UIColor.systemRed]))
-            out.append(att(" · ", base))
-        }
-        let range = att(item.timeRangeText)
-        out.append(fits(out, range) ? range : att(item.startTimeText))
-        let dur = att(" · \(item.durationText)", base)
-        if fits(out, dur) { out.append(dur) }
-        return out
+        let time = place.isNarrowConflict && place.laneCount > 2 ? item.startTimeText : item.timeRangeText
+        return NSAttributedString(string: conflict ? time : "\(time) · \(item.durationText)", attributes: [
+            .font: Theme.font(style, weight: conflict ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection),
+            .foregroundColor: conflict ? .systemOrange : muted,
+        ])
     }
 }
 
@@ -284,6 +261,7 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         clipsToBounds = true
         solidBar.layer.cornerCurve = .continuous
         titleLabel.textColor = .label
+        titleLabel.numberOfLines = 0
         runningDot.backgroundColor = .systemRed
         runningDot.layer.cornerRadius = 3
         for v in [solidBar, titleLabel, runningDot, elapsedLabel] { contentView.addSubview(v) }
@@ -329,12 +307,11 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         let x = barW + (isNarrow ? 3 : 5)
         let w = max(0, b.width - x - (isNarrow ? 1 : 4))
         let (lineH, durH) = (ceil(titleLabel.font.lineHeight), ceil(elapsedLabel.font.lineHeight))
-        // A narrow lane gives its height to the title, which wraps.
         elapsedLabel.isHidden = isNarrow || b.height < lineH + durH + 6
         runningDot.isHidden = elapsedLabel.isHidden || !isRunning
-        titleLabel.numberOfLines = isNarrow ? 0 : 1
-        let titleH = isNarrow ? titleLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height : lineH
-        titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(titleH, max(0, b.height - 6)))
+        // The title takes the height that is left.
+        let titleH = max(0, b.height - 6 - (elapsedLabel.isHidden ? 0 : durH + 1))
+        titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(titleLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height, titleH))
         if !elapsedLabel.isHidden {
             let durY = titleLabel.frame.maxY + 1
             let durX = isRunning ? (x + 10) : x

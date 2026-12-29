@@ -60,14 +60,14 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
 
     init(
         dayInterval: DateInterval, now: Date, dayRelation: TimelineDayRelation,
-        planItems: [(id: UUID, interval: DateInterval, hasStep: Bool)], actualItems: [(id: UUID, interval: DateInterval)],
-        planColumnWidth: CGFloat, minimumRowHeight: CGFloat, stepExtraHeight: CGFloat,
+        planItems: [(id: UUID, interval: DateInterval, hasNote: Bool)], actualItems: [(id: UUID, interval: DateInterval)],
+        planColumnWidth: CGFloat, minimumRowHeight: CGFloat, noteExtraHeight: CGFloat,
         conflictMinimumRowHeight: CGFloat, nowTickAvoidance: CGFloat
     ) {
         self.dayInterval = dayInterval
-        let plans: [(id: UUID, full: DateInterval, clipped: DateInterval, hasStep: Bool)] = planItems.compactMap { id, full, hasStep in
+        let plans: [(id: UUID, full: DateInterval, clipped: DateInterval, hasNote: Bool)] = planItems.compactMap { id, full, hasNote in
             let (s, e) = (max(full.start, dayInterval.start), min(full.end, dayInterval.end))
-            return e > s ? (id, full, DateInterval(start: s, end: e), hasStep) : nil
+            return e > s ? (id, full, DateInterval(start: s, end: e), hasNote) : nil
         }
         .sorted { ($0.clipped.start, $0.clipped.end, $0.id) < ($1.clipped.start, $1.clipped.end, $1.id) }
         let actuals = dayRelation == .future ? [] : actualItems.sorted { ($0.interval.start, $0.interval.end, $0.id) < ($1.interval.start, $1.interval.end, $1.id) }
@@ -80,7 +80,7 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
             anchorDates: [dayInterval.start, dayInterval.end] + plans.flatMap { [$0.clipped.start, $0.clipped.end] } + actuals.flatMap { [$0.interval.start, $0.interval.end] },
             pointsPerSecond: Self.pointsPerSecond,
             minimumSpans: zip(plans, narrow).map { item, isNarrow in
-                (item.clipped, isNarrow ? conflictMinimumRowHeight : (minimumRowHeight + (item.hasStep ? stepExtraHeight : 0)))
+                (item.clipped, (isNarrow ? conflictMinimumRowHeight : minimumRowHeight) + (item.hasNote ? noteExtraHeight : 0))
             } + actuals.map { ($0.interval, minimumRowHeight) }
         )
         self.axis = axis

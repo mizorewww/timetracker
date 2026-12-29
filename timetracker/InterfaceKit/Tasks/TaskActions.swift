@@ -49,11 +49,7 @@ struct TaskActions {
                 context.start(task)
             }
             if switches {
-                alongside = RowAction(
-                    title: AppStrings.localized("timer.action.startAlongside"),
-                    symbol: "plus.circle"
-                ) {
-                    TaskTimerButton.playFeedback()
+                alongside = TaskTimerButton.startAlongsideAction {
                     context.start(task, alongside: true)
                 }
             }

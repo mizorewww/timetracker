@@ -60,8 +60,10 @@ final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewD
         updateHeight()
     }
 
+    var isCollapsed = false { didSet { updateHeight() } }
+
     private func updateHeight() {
-        heightConstraint?.update(offset: traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 88 : 72)
+        heightConstraint?.update(offset: isCollapsed ? 0 : traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 88 : 72)
     }
 
     @available(*, unavailable)
@@ -105,9 +107,12 @@ final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewD
         if let cell = cell as? WeekDayCell { configureCell(cell, at: indexPath) }
     }
 
-    func collectionView(_: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+    /// Only `selectedDay` tells which day is chosen. A selection of the list's own
+    /// would stay on a day tapped earlier.
+    func collectionView(_: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         UISelectionFeedbackGenerator().selectionChanged()
         onSelectDay?(date(forItem: indexPath.item))
+        return false
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { selectLandedWeek(scrollView) }

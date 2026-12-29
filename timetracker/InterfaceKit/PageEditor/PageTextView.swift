@@ -113,7 +113,10 @@ final class PageTextView: UITextView, UITextViewDelegate {
     }
 
     func placeCaret(at point: CGPoint) {
-        if let pos = closestPosition(to: point) {
+        // Above or below the text the nearest place would be its start or end.
+        let first = caretRect(for: beginningOfDocument).midY, last = caretRect(for: endOfDocument).midY
+        let clamped = CGPoint(x: point.x, y: min(max(point.y, first), max(first, last)))
+        if let pos = closestPosition(to: clamped) {
             selectedTextRange = textRange(from: pos, to: pos)
         } else {
             setCaret(utf16Offset: (text as NSString).length)

@@ -482,7 +482,12 @@ final class TasksViewController: SearchableListViewController {
             }
             return false
         }
-        return createInlineProject(title: title, categoryID: categoryID)
+        guard createInlineProject(title: title, categoryID: categoryID) else { return false }
+        // The new project pushed the row down, maybe below the keyboard.
+        reload()
+        updatePropertiesIfNeeded()
+        scrollToRow("add.\(sectionID)")
+        return true
     }
 
     private func handleInlineEndEditing(title: String, sectionID: String, categoryID: UUID?) {

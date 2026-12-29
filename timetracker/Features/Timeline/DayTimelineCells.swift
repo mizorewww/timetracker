@@ -6,8 +6,10 @@ struct TimelinePlanBlockItem: Equatable {
     let presentation: TimelineLinePresentation
     let timeRangeText: String
     let startTimeText: String
-    let isRunning: Bool
+    /// How much of the plan is recorded, while its timer runs.
+    let progress: CGFloat?
     let placement: DayTimelineGeometry.PlanPlacement
+    var isRunning: Bool { progress != nil }
     var lineID: UUID { placement.id }
     var durationText: String { DurationFormatter.compact(placement.fullInterval.wholeSeconds) }
 }
@@ -41,6 +43,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     private(set) var lineID: UUID?
 
     private let capsuleView = UIView()
+    private let fillView = UIView()
     private let iconView = UIImageView()
     private let metaLabel = UILabel()
     private let titleLabel = UILabel()
@@ -53,7 +56,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         contentView.backgroundColor = .systemBackground
         capsuleView.cornerConfiguration = .capsule()
         iconView.contentMode = .scaleAspectFit
-        iconView.tintColor = .onTaskColor
+        capsuleView.clipsToBounds = true
         metaLabel.adjustsFontSizeToFitWidth = true
         metaLabel.minimumScaleFactor = 0.7
         titleLabel.numberOfLines = 2
@@ -65,6 +68,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
             self?.onToggleComplete?()
         }, for: .primaryActionTriggered)
         capsuleView.isUserInteractionEnabled = false
+        capsuleView.addSubview(fillView)
         capsuleView.addSubview(iconView)
         for v in [capsuleView, textStack, checkboxButton] { contentView.addSubview(v) }
         iconView.snp.makeConstraints {
@@ -104,7 +108,15 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
         let style: UIFont.TextStyle = lanes > 2 && narrow ? .caption2 : .caption1
 
-        capsuleView.backgroundColor = p.isCompleted ? p.accentColor.withAlphaComponent(0.42) : p.accentColor
+        // While it runs the color comes down from the top.
+        let progress = item.progress ?? 1
+        capsuleView.backgroundColor = item.isRunning ? .systemGray5 : .clear
+        fillView.backgroundColor = p.isCompleted ? p.accentColor.withAlphaComponent(0.42) : p.accentColor
+        fillView.snp.remakeConstraints {
+            $0.top.horizontalEdges.equalToSuperview()
+            $0.height.equalToSuperview().multipliedBy(progress)
+        }
+        iconView.tintColor = progress > 0.5 ? .onTaskColor : p.accentColor
         capsuleView.layer.borderWidth = item.isRunning ? 2 : 0
         updateBorderColor()
         iconView.isHidden = narrow

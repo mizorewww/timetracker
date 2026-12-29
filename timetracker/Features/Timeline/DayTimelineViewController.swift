@@ -265,6 +265,13 @@ final class DayTimelineViewController: UIViewController,
             nowTickAvoidance: max(18, nowH * 0.72)
         )
 
+        // What was recorded for the block: since the one before it for the same task.
+        let progress: (PageLine, DateInterval) -> CGFloat = { line, plan in
+            let from = scheduled.filter { $0.taskID == line.taskID && $0.id != line.id }.compactMap { self.store.plannedInterval(for: $0)?.end }.filter { $0 <= plan.start }.max() ?? dayInterval.start
+            let taskID = runningTaskID(line)
+            let tracked = snap.timeline.entries.filter { $0.taskID == taskID }.reduce(0) { $0 + max(0, $1.interval.end.timeIntervalSince(max(from, $1.interval.start))) }
+            return min(1, tracked / plan.duration)
+        }
         planItems = g.planPlacements.compactMap { p in
             guard let line = scheduled.first(where: { $0.id == p.id }), let presentation = presentations[p.id] else { return nil }
             return TimelinePlanBlockItem(
@@ -273,7 +280,7 @@ final class DayTimelineViewController: UIViewController,
                 startTimeText: p.fullInterval.start < dayInterval.start
                     ? "–\(TimeDisplayFormatter.hourMinute(p.fullInterval.end, calendar: cal))"
                     : TimeDisplayFormatter.hourMinute(p.fullInterval.start, calendar: cal),
-                isRunning: runningLineIDs.contains(line.id), placement: p
+                progress: runningLineIDs.contains(line.id) ? progress(line, p.fullInterval) : nil, placement: p
             )
         }
         actualItems = g.actualPlacements.compactMap { p in

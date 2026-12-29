@@ -134,15 +134,6 @@ final class HomeSupplementarySectionsBuilder {
                     subtitle: AppStrings.localized("empty.noTodaySegments.description"),
                     symbol: "clock"
                 )]
-            } else {
-                rows.insert(ListRow(id: "timeline.chart", configuration: { [context] _ in
-                    ViewConfiguration<TimelineChartView> { chart in
-                        chart.configure(snapshot.timeline) {
-                            context.presentationRouter.presentEditSegment($0, using: context.store)
-                        }
-                        chart.accessibilityIdentifier = "home.timeline.chart"
-                    }
-                }), at: 0)
             }
         }
         return ListSection(

@@ -3,14 +3,15 @@ import OSLog
 import SwiftData
 
 /// Keeps the recent Watch command IDs already processed by the iPhone so a
-/// re-delivered queue never executes a command twice.
+/// re-delivered queue never executes a command twice, and the records they
+/// ended up in.
 nonisolated enum WatchProcessedCommandStore {
     static let limit = 200
     private static let storageKey = "watch.processedCommandIDs"
+    private static let aliasStorageKey = "watch.segmentAliases"
 
     static func load(defaults: UserDefaults = AppDefaults.shared) -> [UUID] {
-        guard let values = defaults.stringArray(forKey: storageKey) else { return [] }
-        return values.compactMap(UUID.init(uuidString:))
+        (defaults.stringArray(forKey: storageKey) ?? []).compactMap(UUID.init(uuidString:))
     }
 
     static func record(_ ids: [UUID], defaults: UserDefaults = AppDefaults.shared) {
@@ -26,8 +27,30 @@ nonisolated enum WatchProcessedCommandStore {
         defaults.set(existing.map(\.uuidString), forKey: storageKey)
     }
 
+    /// The record that holds what the Watch knows as `id`. A start can join an
+    /// earlier record, and a later delivery still has to find it.
+    static func segmentID(for id: UUID, defaults: UserDefaults = AppDefaults.shared) -> UUID {
+        aliases(defaults: defaults).last { $0.id == id }?.segmentID ?? id
+    }
+
+    static func recordAlias(_ id: UUID, segmentID: UUID?, defaults: UserDefaults = AppDefaults.shared) {
+        guard let segmentID, segmentID != self.segmentID(for: id, defaults: defaults) else { return }
+        let entries = aliases(defaults: defaults).filter { $0.id != id } + [Alias(id: id, segmentID: segmentID)]
+        defaults.set(try? JSONEncoder().encode(Array(entries.suffix(limit))), forKey: aliasStorageKey)
+    }
+
     static func reset(defaults: UserDefaults = AppDefaults.shared) {
         defaults.removeObject(forKey: storageKey)
+        defaults.removeObject(forKey: aliasStorageKey)
+    }
+
+    private struct Alias: Codable {
+        let id: UUID
+        let segmentID: UUID
+    }
+
+    private static func aliases(defaults: UserDefaults) -> [Alias] {
+        defaults.data(forKey: aliasStorageKey).flatMap { try? JSONDecoder().decode([Alias].self, from: $0) } ?? []
     }
 }
 
@@ -56,13 +79,12 @@ struct WatchCommandProcessor {
     ) -> Set<StoreDomainEvent> {
         var seen = Set(WatchProcessedCommandStore.load(defaults: processedIDDefaults))
         var events: Set<StoreDomainEvent> = []
-        var segmentAliases: [UUID: UUID] = [:]
 
         for command in commands {
             guard seen.insert(command.id).inserted else { continue }
             let effectiveNow = min(command.issuedAt, now)
             do {
-                try events.formUnion(execute(command, at: effectiveNow, aliases: &segmentAliases))
+                try events.formUnion(execute(command, at: effectiveNow))
                 WatchProcessedCommandStore.record([command.id], defaults: processedIDDefaults)
             } catch where Self.isBusinessRejection(error) {
                 Self.logger.notice(
@@ -93,95 +115,59 @@ struct WatchCommandProcessor {
             || error is TaskRecurrenceMutationError
     }
 
-    private func execute(
-        _ command: WatchTimerCommand,
-        at effectiveNow: Date,
-        aliases: inout [UUID: UUID]
-    ) throws -> Set<StoreDomainEvent> {
+    private func execute(_ command: WatchTimerCommand, at effectiveNow: Date) throws -> Set<StoreDomainEvent> {
+        let timer = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { effectiveNow })
+        let segments = StoreScopedSegmentCommandCoordinator(session: session, nowProvider: { effectiveNow })
+
+        // Runs `action` on the record behind `id` and remembers which it was.
+        func onRecord(_ id: UUID, _ action: (UUID) throws -> LedgerCommandResult) throws -> Set<StoreDomainEvent> {
+            let outcome = try action(WatchProcessedCommandStore.segmentID(for: id, defaults: processedIDDefaults))
+            WatchProcessedCommandStore.recordAlias(id, segmentID: outcome.segmentID, defaults: processedIDDefaults)
+            return outcome.events
+        }
+
         switch command.action {
         case let .start(taskID, alongside):
-            let timer = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { effectiveNow })
-            let outcome: LedgerCommandResult
-            if let taskID {
-                do {
-                    outcome = try timer.start(
-                        taskID: taskID,
-                        source: .watch,
-                        movesToToday: true,
-                        alongside: alongside,
-                        segmentID: command.id
-                    )
-                } catch SystemActionCommandError.taskNotFound {
-                    outcome = try timer.start(
-                        taskID: TimeSession.unassignedTaskID,
-                        source: .watch,
-                        movesToToday: false,
-                        alongside: alongside,
-                        segmentID: command.id
-                    )
-                }
-            } else {
-                outcome = try timer.start(
-                    taskID: TimeSession.unassignedTaskID,
-                    source: .watch,
-                    movesToToday: false,
-                    alongside: alongside,
-                    segmentID: command.id
-                )
+            return try onRecord(command.id) {
+                try startTimer(taskID: taskID, alongside: alongside, segmentID: $0, using: timer)
             }
-            if let resolvedID = outcome.segmentID, resolvedID != command.id {
-                aliases[command.id] = resolvedID
-            }
-            return outcome.events
-
         case let .stop(segmentID, taskID):
-            let timer = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { effectiveNow })
-            let resolvedTarget = aliases[segmentID] ?? segmentID
-            let outcome = try timer.stop(segmentID: resolvedTarget, fallbackTaskID: taskID)
-            if let resolvedID = outcome.segmentID, resolvedID != segmentID {
-                aliases[segmentID] = resolvedID
-            }
-            return outcome.events
-
+            return try onRecord(segmentID) { try timer.stop(segmentID: $0, fallbackTaskID: taskID) }
         case let .undoStart(segmentID):
-            let timer = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { effectiveNow })
-            return try timer.undoStart(
-                segmentID: segmentID,
-                source: .watch,
-                replacementID: command.id
-            ).events
-
+            let started = WatchProcessedCommandStore.segmentID(for: segmentID, defaults: processedIDDefaults)
+            return try timer.undoStart(segmentID: started, source: .watch, replacementID: command.id).events
         case let .moveBoundary(segmentID, taskID, edge, date):
-            let segments = StoreScopedSegmentCommandCoordinator(session: session, nowProvider: { effectiveNow })
-            let resolvedTarget = aliases[segmentID] ?? segmentID
-            let outcome = try segments.moveBoundary(
-                segmentID: resolvedTarget,
-                fallbackTaskID: taskID,
-                edge: edge,
-                to: date
-            )
-            if let resolvedID = outcome.segmentID, resolvedID != segmentID {
-                aliases[segmentID] = resolvedID
+            return try onRecord(segmentID) {
+                try segments.moveBoundary(segmentID: $0, fallbackTaskID: taskID, edge: edge, to: date)
             }
-            return outcome.events
-
         case let .setNote(segmentID, taskID, text):
-            let segments = StoreScopedSegmentCommandCoordinator(session: session, nowProvider: { effectiveNow })
-            let resolvedTarget = aliases[segmentID] ?? segmentID
-            let outcome = try segments.setNote(
-                segmentID: resolvedTarget,
-                fallbackTaskID: taskID,
-                note: text
-            )
-            if let resolvedID = outcome.segmentID, resolvedID != segmentID {
-                aliases[segmentID] = resolvedID
+            return try onRecord(segmentID) {
+                try segments.setNote(segmentID: $0, fallbackTaskID: taskID, note: text)
             }
-            return outcome.events
-
         case let .addInboxItem(text):
-            let inbox = StoreScopedInboxCommandCoordinator(session: session)
-            let didAdd = try inbox.add(title: text, id: command.id, capturedAt: effectiveNow)
+            let didAdd = try StoreScopedInboxCommandCoordinator(session: session)
+                .add(title: text, id: command.id, capturedAt: effectiveNow)
             return didAdd ? [.inboxChanged] : []
         }
+    }
+
+    private func startTimer(
+        taskID: UUID?,
+        alongside: Bool,
+        segmentID: UUID,
+        using timer: StoreScopedTimerCommandCoordinator
+    ) throws -> LedgerCommandResult {
+        if let taskID {
+            do {
+                return try timer.start(
+                    taskID: taskID, source: .watch, movesToToday: true,
+                    alongside: alongside, segmentID: segmentID
+                )
+            } catch SystemActionCommandError.taskNotFound {}
+        }
+        return try timer.start(
+            taskID: TimeSession.unassignedTaskID, source: .watch, movesToToday: false,
+            alongside: alongside, segmentID: segmentID
+        )
     }
 }

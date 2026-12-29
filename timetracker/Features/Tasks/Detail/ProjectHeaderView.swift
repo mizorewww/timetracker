@@ -32,6 +32,7 @@ final class ProjectHeaderView: UIView {
         let onSymbolTap: () -> Void
         let onAttributesChange: (TaskAttributeValues) -> Void
         let onToggleSkip: (TaskOccurrenceSkip) -> Void
+        let addActions: [RowAction]
         let onTimerTap: () -> Void
         let onStartAlongside: () -> Void
         let onNotesBegin: () -> Void
@@ -118,6 +119,7 @@ final class ProjectHeaderView: UIView {
         chipsView.presenter = content.presenter
         chipsView.onChange = content.onAttributesChange
         chipsView.onToggleSkip = content.onToggleSkip
+        chipsView.addActions = content.addActions
         chipsView.configure(values: content.attributeValues, context: content.attributeContext)
 
         if let timerKind = content.timerKind {

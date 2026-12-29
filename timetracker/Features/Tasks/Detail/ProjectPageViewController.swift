@@ -372,6 +372,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 self?.applyAttributes(nextValues, toTaskID: task.id)
             },
             onToggleSkip: { [weak self] in self?.toggleSkip($0) },
+            addActions: addActions(showsNotes: showsNotes),
             onTimerTap: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
                 context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask.id)
@@ -873,22 +874,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let isBlocked = store.hasActiveTimer(inTaskSubtree: taskID)
         let hasNotes = isAddingNotes || UserText.note(editingNotesText ?? task.notes) != nil
 
-        var items: [RowAction] = []
-        if hasNotes == false {
-            items.append(RowAction(
-                title: AppStrings.localized("project.menu.addNotes"),
-                symbol: "note.text.badge.plus"
-            ) { [weak self] in
-                self?.beginAddingNotes()
-            })
-        }
-
-        items.append(RowAction(
-            title: AppStrings.localized("project.menu.addChecklist"),
-            symbol: "checklist"
-        ) { [weak self] in
-            self?.beginAddingChecklist()
-        })
+        var items = addActions(showsNotes: hasNotes)
 
         let hasSelectableSubtasks = lines.contains { $0.kind == .task && $0.taskID != nil && !$0.isBlank }
             || (isHidingCompleted && isCompletedExpanded && hiddenCompletedTasks.isEmpty == false)
@@ -965,6 +951,22 @@ final class ProjectPageViewController: PageEditorViewController {
         })
 
         return RowAction.menu(items)?.children ?? []
+    }
+
+    private func addActions(showsNotes: Bool) -> [RowAction] {
+        let notes = RowAction(
+            title: AppStrings.localized("project.menu.addNotes"),
+            symbol: "note.text.badge.plus"
+        ) { [weak self] in
+            self?.beginAddingNotes()
+        }
+        let checklist = RowAction(
+            title: AppStrings.localized("project.menu.addChecklist"),
+            symbol: "checklist"
+        ) { [weak self] in
+            self?.beginAddingChecklist()
+        }
+        return showsNotes ? [checklist] : [notes, checklist]
     }
 
     private func beginAddingNotes() {

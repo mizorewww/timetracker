@@ -10,11 +10,19 @@ final class TaskAttributeChipsView: UIView {
     weak var presenter: UIViewController?
     var onChange: ((TaskAttributeValues) -> Void)?
     var onToggleSkip: ((TaskOccurrenceSkip) -> Void)?
+    /// What else a page can hold, offered by a chip of its own before the others.
+    var addActions: [RowAction] = [] {
+        didSet {
+            addButton.menu = RowAction.menu(addActions)
+            addButton.hide(when: addActions.isEmpty)
+        }
+    }
 
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
     private var stackEdges: Constraint?
 
+    private let addButton = UIButton(configuration: .tinted())
     private let startButton = UIButton(configuration: .tinted())
     private let dueButton = UIButton(configuration: .tinted())
     private let remindButton = UIButton(configuration: .tinted())
@@ -76,12 +84,13 @@ final class TaskAttributeChipsView: UIView {
             stackEdges = make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets).constraint
         }
 
-        let menuButtons = [startButton, dueButton, remindButton, repeatButton, estimateButton]
+        let menuButtons = [addButton, startButton, dueButton, remindButton, repeatButton, estimateButton]
         for button in menuButtons {
             configureBaseChip(button)
             button.showsMenuAsPrimaryAction = true
             stack.addArrangedSubview(button)
         }
+        addButton.hide(when: true)
         configureBaseChip(quantityButton)
         quantityButton.addAction(UIAction { [weak self] _ in
             self?.presentQuantityEditor()
@@ -103,6 +112,7 @@ final class TaskAttributeChipsView: UIView {
             self, selector: #selector(checkNotifications), name: UIApplication.didBecomeActiveNotification, object: nil
         )
 
+        addButton.accessibilityIdentifier = "task.attr.add"
         startButton.accessibilityIdentifier = "task.attr.start"
         dueButton.accessibilityIdentifier = "task.attr.due"
         remindButton.accessibilityIdentifier = "task.attr.remind"
@@ -218,6 +228,9 @@ final class TaskAttributeChipsView: UIView {
 
     private func refreshAppearance() {
         let now = Date()
+        styleChip(addButton, symbol: "plus", shortName: AppStrings.localized("tasks.add"), valueText: nil)
+        addButton.accessibilityValue = nil
+
         let startText = TaskAttributeFormatter.startDayText(dayKey: values.startDayKey, now: now)
         styleChip(
             startButton,

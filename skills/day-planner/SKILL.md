@@ -55,8 +55,10 @@ JS
    ```sh
    tt js --read-only <<'JS'
    const today = "2026-12-30", weekAgo = "2026-12-23", last = {}, spent = {}
-   for (const h of history()) { if (h.note) last[h.taskID] = h.note; (spent[h.taskID] ??= []).push([h.startedAt.slice(5, 10), Math.round(h.minutes)]) }
-   const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o.occurrenceDayKey === today && !o.skippedAt]))
+   const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o]))
+   const root = id => repeats.get(id)?.templateTaskID ?? id // 重复任务每天各有一个 id，历史合在一起看
+   const isDue = t => { const o = repeats.get(t.id); return !o || (o.occurrenceDayKey === today && !o.skippedAt) }
+   for (const h of history()) { const k = root(h.taskID); if (h.note) last[k] = h.note; (spent[k] ??= []).push([h.startedAt.slice(5, 10), Math.round(h.minutes)]) }
    const recent = {}
    for (const h of history({ from: weekAgo })) {
      const k = h.startedAt.slice(0, 10), d = recent[k] ??= { minutes: 0, from: h.startedAt.slice(11, 16) }
@@ -67,8 +69,8 @@ JS
    ;({
      today: day(today).map(l => ({ kind: l.kind, task: l.task, text: l.text, minutes: l.minutes, startsAt: l.startsAt, reason: l.reason, done: l.done })),
      usual: { minutes: median("minutes"), from: median("from"), to: median("to") }, // 最近一周有记录的日子，取中位数
-     candidates: tasks.filter(t => !t.completed && !t.archived && !t.daily && !t.children.some(c => !c.completed && !c.archived) && (!t.startDay || t.startDay <= today) && repeats.get(t.id) !== false)
-       .map(t => ({ id: t.id, path: t.path, dueAt: t.dueAt, estimate: t.estimatedMinutes, lastTimes: (spent[t.id] ?? []).slice(-5), lastNote: last[t.id], goal: t.goal, notes: t.notes })),
+     candidates: tasks.filter(t => !t.completed && !t.archived && !t.daily && !t.children.some(c => !c.completed && !c.archived) && (!t.startDay || t.startDay <= today) && isDue(t))
+       .map(t => ({ id: t.id, path: t.path, dueAt: t.dueAt, estimate: t.estimatedMinutes, lastTimes: (spent[root(t.id)] ?? []).slice(-5), lastNote: last[root(t.id)], goal: t.goal, notes: t.notes })),
      countdown: db.countdownEvents.map(e => [e.title, e.date]),
      inbox: inbox.map(i => i.title),
    })
@@ -95,9 +97,11 @@ JS
    const plan = [
      { task: "候选的 id", text: "从实验设置接着写 3.4 节", minutes: 130, reason: "后天要交初稿" },
    ]
+   const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o.templateTaskID]))
+   const root = id => repeats.get(id) ?? id
    const taken = new Set([...db.pageLines, ...trash.pageLines]
-     .filter(l => !l.projectID && (l.dayKey === today || (l.dayKey > today && l.createdAt.slice(0, 10) === today))).map(l => l.taskID))
-   const isNew = p => !taken.has(task(p.task).id)
+     .filter(l => !l.projectID && (l.dayKey === today || (l.dayKey > today && l.createdAt.slice(0, 10) === today))).map(l => root(l.taskID)))
+   const isNew = p => !taken.has(root(task(p.task).id))
    day(today).push(...plan.filter(isNew))
    return { skipped: plan.filter(p => !isNew(p)).map(p => task(p.task).path) }
    JS

@@ -355,25 +355,31 @@ extension ProjectPageViewController {
     }
 
     private func overviewSection(_ snapshot: TaskAnalyticsSnapshot) -> ListSection {
-        ListSection(id: "summary", header: AppStrings.localized("analytics.summary.title"), rows: [
-            rangeRow,
-            timeRow(
+        // The same number twice says nothing new.
+        var rows = [rangeRow]
+        if snapshot.totals.grossSeconds != snapshot.totals.wallSeconds {
+            rows.append(timeRow(
                 "summary.gross", AppStrings.grossTime, snapshot.totals.grossSeconds,
                 symbol: "square.stack.3d.up", tint: Theme.grossTime
-            ),
-            timeRow(
-                "summary.wall", AppStrings.wallTime, snapshot.totals.wallSeconds,
-                symbol: "clock", tint: Theme.wallTime
-            ),
-            timeRow(
-                "summary.direct", AppStrings.localized("task.detail.direct"), snapshot.directSeconds,
-                symbol: "smallcircle.filled.circle", tint: Theme.directTime
-            ),
-            timeRow(
-                "summary.children", AppStrings.localized("task.detail.children"), snapshot.descendantSeconds,
-                symbol: "point.3.connected.trianglepath.dotted", tint: Theme.subtaskTime
-            ),
-        ])
+            ))
+        }
+        rows.append(timeRow(
+            "summary.wall", AppStrings.wallTime, snapshot.totals.wallSeconds,
+            symbol: "clock", tint: Theme.wallTime
+        ))
+        if snapshot.directSeconds > 0, snapshot.descendantSeconds > 0 {
+            rows += [
+                timeRow(
+                    "summary.direct", AppStrings.localized("task.detail.direct"), snapshot.directSeconds,
+                    symbol: "smallcircle.filled.circle", tint: Theme.directTime
+                ),
+                timeRow(
+                    "summary.children", AppStrings.localized("task.detail.children"), snapshot.descendantSeconds,
+                    symbol: "point.3.connected.trianglepath.dotted", tint: Theme.subtaskTime
+                ),
+            ]
+        }
+        return ListSection(id: "summary", header: AppStrings.localized("analytics.summary.title"), rows: rows)
     }
 
     private func timeRow(
@@ -404,11 +410,13 @@ extension ProjectPageViewController {
                     }
                 }))
             }
-            rows += [
-                timeRow(
+            if snapshot.rhythm.averageSegmentSeconds != snapshot.rhythm.longestContinuousSeconds {
+                rows.append(timeRow(
                     "analysis.average", AppStrings.localized("analytics.rhythm.averageSegment"),
                     snapshot.rhythm.averageSegmentSeconds, symbol: "timer", tint: .systemBlue
-                ),
+                ))
+            }
+            rows += [
                 timeRow(
                     "analysis.longest", AppStrings.localized("analytics.rhythm.longest"),
                     snapshot.rhythm.longestContinuousSeconds, symbol: "arrow.left.and.right", tint: .systemIndigo

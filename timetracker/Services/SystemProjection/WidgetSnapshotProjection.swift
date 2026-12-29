@@ -36,7 +36,12 @@ nonisolated enum WidgetSnapshotProjection {
             recentTasks: recentTasks.prefix(SystemSurfaceLimits.maximumWidgetSuggestionTasks).map {
                 WidgetRecentTaskSnapshot(task: $0, parentPath: taskParentPathByID[$0.id])
             },
-            suggestions: suggestions,
+            // Without a timer the previous task has a row of its own.
+            suggestions: suggestions.map { slot in
+                var slot = slot
+                if activeSegments.isEmpty { slot.taskIDs.removeAll { $0 == previousTimer?.taskID } }
+                return slot
+            },
             previousTimer: previousTimer
         )
     }
@@ -62,7 +67,7 @@ actor WidgetSnapshotProjectionWriter {
     func save(_ snapshot: WidgetSnapshot) throws {
         // The installed app and its widget share the App Group.
         guard AppRuntimeEnvironment.isTestHost == false else { return }
-        try store.save(snapshot)
+        try store.save(snapshot.keepingPlaces(of: store.load()))
         WidgetCenter.shared.reloadTimelines(ofKind: SharedWidgetSnapshotStore.widgetKind)
     }
 }

@@ -15,12 +15,7 @@ struct MediumWidgetContent: View {
     }
 
     private var regularContent: some View {
-        let excludedTaskID: UUID? = snapshot.activeTimers.isEmpty ? snapshot.previousTimer?.taskID : nil
-        let suggested = Array(
-            snapshot.suggestedTasks(at: date)
-                .filter { $0.taskID != excludedTaskID }
-                .prefix(4)
-        )
+        let suggested = Array(snapshot.suggestedTasks(at: date).prefix(WidgetSnapshot.tileCount))
         return VStack(spacing: 12) {
             topRow
 

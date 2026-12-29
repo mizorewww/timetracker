@@ -103,12 +103,10 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
             systemItem: .cancel,
             primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
         )
-        if includesTime {
-            navigationItem.rightBarButtonItem = UIBarButtonItem(
-                systemItem: .done,
-                primaryAction: UIAction { [weak self] _ in self?.commitSelection() }
-            )
-        }
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            systemItem: .done,
+            primaryAction: UIAction { [weak self] _ in self?.commitSelection() }
+        )
 
         calendarView.calendar = .current
         calendarView.locale = AppStrings.resolvedLocale
@@ -185,11 +183,8 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
         if let dateComponents {
             selectedDateComponents = dateComponents
         } else {
-            // The calendar clears a chosen day that is tapped again. Here that chooses it.
+            // The calendar clears a chosen day that is tapped again.
             selection.selectedDate = selectedDateComponents
-        }
-        if includesTime == false {
-            commitSelection()
         }
     }
 

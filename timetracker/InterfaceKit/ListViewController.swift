@@ -632,6 +632,9 @@ private final class RowCell: UICollectionViewListCell {
     private(set) lazy var menuButton: UIButton = {
         let button = UIButton(configuration: .plain())
         button.configuration?.image = UIImage(systemName: "ellipsis")
+        // The list sizes an accessory by its content.
+        button.configuration?.contentInsets.top = 12
+        button.configuration?.contentInsets.bottom = 12
         button.configuration?.baseForegroundColor = .secondaryLabel
         button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = AppStrings.localized("common.more")

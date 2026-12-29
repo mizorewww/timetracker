@@ -5,9 +5,6 @@ import UIKit
 final class RootViewController: UIViewController {
     private let context: SceneContext
     private var showsShell = false
-    private var hadFirstResponderBeforeHistoryMove = false
-    private var suppressNextRootHistoryCommand = false
-    private var isPerformingRootHistoryCommand = false
 
     private var sceneUndoManager: UndoManager? {
         context.undoManager ?? viewIfLoaded?.window?.undoManager
@@ -19,16 +16,6 @@ final class RootViewController: UIViewController {
         NotificationCenter.default.addObserver(
             self, selector: #selector(presentUndoNotice), name: .undoManagerDidApplyNamedStep, object: context.undoManager
         )
-        for name in [Notification.Name.NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange] {
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(historyWillMove), name: name, object: context.undoManager
-            )
-        }
-        for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(historyDidMove), name: name, object: context.undoManager
-            )
-        }
     }
 
     @available(*, unavailable)
@@ -82,41 +69,33 @@ final class RootViewController: UIViewController {
         command.attributes = appCommand.isEnabled(in: context) ? [] : .disabled
     }
 
-    /// UIKit runs undo on the first responder first; if that step clears the first
-    /// responder, UIKit forwards the same keypress here. Track that exact transition
-    /// so we suppress only the duplicate forwarded call, never subsequent presses.
-    @objc private func historyWillMove() {
-        hadFirstResponderBeforeHistoryMove = isPerformingRootHistoryCommand == false
-            && viewIfLoaded?.window?.firstResponder != nil
+    /// A text view would undo on its own, and UIKit then passes the same press on here
+    /// if that took the caret away. Taken first, one press is one step.
+    override var keyCommands: [UIKeyCommand]? {
+        let commands = [
+            UIKeyCommand(input: "z", modifierFlags: .command, action: #selector(undoWithKeys)),
+            UIKeyCommand(input: "z", modifierFlags: [.command, .shift], action: #selector(redoWithKeys)),
+        ]
+        for command in commands { command.wantsPriorityOverSystemBehavior = true }
+        return (super.keyCommands ?? []) + commands
     }
 
-    @objc private func historyDidMove() {
-        let lostFocus = hadFirstResponderBeforeHistoryMove && viewIfLoaded?.window?.firstResponder == nil
-        hadFirstResponderBeforeHistoryMove = false
-        guard lostFocus else { return }
-        suppressNextRootHistoryCommand = true
-        DispatchQueue.main.async { [weak self] in self?.suppressNextRootHistoryCommand = false }
+    /// What was typed in the field with the caret goes before the window's steps.
+    @objc private func undoWithKeys() {
+        if let typing = viewIfLoaded?.window?.firstResponder?.undoManager, typing.canUndo { typing.undo() } else { undo(nil) }
+    }
+
+    @objc private func redoWithKeys() {
+        if let typing = viewIfLoaded?.window?.firstResponder?.undoManager, typing.canRedo { typing.redo() } else { redo(nil) }
     }
 
     @objc func undo(_: Any?) {
-        if suppressNextRootHistoryCommand {
-            suppressNextRootHistoryCommand = false
-            return
-        }
         guard showsShell, let undoManager = sceneUndoManager, undoManager.canUndo else { return }
-        isPerformingRootHistoryCommand = true
-        defer { isPerformingRootHistoryCommand = false }
         undoManager.undo()
     }
 
     @objc func redo(_: Any?) {
-        if suppressNextRootHistoryCommand {
-            suppressNextRootHistoryCommand = false
-            return
-        }
         guard showsShell, let undoManager = sceneUndoManager, undoManager.canRedo else { return }
-        isPerformingRootHistoryCommand = true
-        defer { isPerformingRootHistoryCommand = false }
         undoManager.redo()
     }
 

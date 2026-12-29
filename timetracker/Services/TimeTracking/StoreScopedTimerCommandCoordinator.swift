@@ -53,9 +53,7 @@ struct StoreScopedTimerCommandCoordinator {
 
     func stopAll() throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
-            for segment in try ledger.time.activeSegments() {
-                try ledger.stop(segment)
-            }
+            try Self.stopAll(in: ledger)
             return nil
         }
     }
@@ -159,25 +157,28 @@ struct StoreScopedTimerCommandCoordinator {
         note: String? = nil,
         in ledger: LedgerTransaction
     ) throws -> UUID? {
+        let segment: TimeSegment
         if let segmentID {
-            guard let segment = try ledger.time.resolveReadableSegment(
+            guard let named = try ledger.time.resolveReadableSegment(
                 id: segmentID,
                 fallbackTaskID: fallbackTaskID,
                 at: ledger.now
-            ), taskID == nil || segment.taskID == taskID else {
+            ), taskID == nil || named.taskID == taskID else {
                 if fallbackTaskID != nil {
                     throw SegmentMutationError.staleDraft
                 }
                 return nil
             }
-            if segment.endedAt == nil {
-                try ledger.stop(segment)
-                if let note, let session = try ledger.time.session(id: segment.sessionID) {
-                    session.note = UserText.note(note)
-                    session.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
-                }
-                return segment.id
-            }
+            segment = named
+        } else {
+            let matches = try ledger.time.activeSegments().filter { taskID == nil || $0.taskID == taskID }
+            guard matches.count == 1 else { return nil }
+            segment = matches[0]
+        }
+
+        if segment.endedAt == nil {
+            try ledger.stop(segment)
+        } else {
             // Late stop for a segment closed by a later switch (not stopped directly).
             guard let endedAt = segment.endedAt,
                   endedAt > ledger.now,
@@ -191,25 +192,10 @@ struct StoreScopedTimerCommandCoordinator {
             segment.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
             ledger.note(segment)
             if let session = try ledger.time.session(id: segment.sessionID) {
-                let records = try ledger.time.segments(sessionIDs: [session.id])
-                if let note {
-                    session.note = UserText.note(note)
-                }
-                ledger.time.updateEnd(of: session, from: records)
+                try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
             }
-            return segment.id
         }
-
-        let matches = try ledger.time.activeSegments().filter {
-            taskID == nil || $0.taskID == taskID
-        }
-        guard matches.count == 1 else { return nil }
-        let segment = matches[0]
-        try ledger.stop(segment)
-        if let note, let session = try ledger.time.session(id: segment.sessionID) {
-            session.note = UserText.note(note)
-            session.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
-        }
+        if let note { try ledger.setNote(note, of: segment) }
         return segment.id
     }
 

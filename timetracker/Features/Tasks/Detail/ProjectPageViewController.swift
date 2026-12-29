@@ -73,7 +73,7 @@ final class ProjectPageViewController: PageEditorViewController {
     override var supportsMultiSelect: Bool { true }
     override var supportsIndentation: Bool { true }
     override var showsAttributeChipsForEditingTask: Bool { true }
-    override var documentVerticalInsets: (top: CGFloat, bottom: CGFloat)? { (top: 4, bottom: 48) }
+    override var documentVerticalInsets: (top: CGFloat?, bottom: CGFloat?)? { (top: 4, bottom: 48) }
     override var pageUndoNoticeName: String? {
         let title = store.task(for: taskID)?.title ?? navigationItem.backButtonTitle ?? ""
         return String(format: AppStrings.localized("undo.page.projectTextFormat"), title)

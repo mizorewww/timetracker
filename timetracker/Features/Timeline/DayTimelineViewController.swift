@@ -251,27 +251,30 @@ final class DayTimelineViewController: UIViewController,
         let actualLanes = TimelineLaneAssigner.assign(snap.timeline.entries.map(\.interval)).placements.map(\.laneCount).max() ?? 1
         let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both), actualLanes: actualLanes)
         let nowH = max(28, ceil(nowFont.lineHeight) + 8)
-        let g = DayTimelineGeometry(
-            dayInterval: dayInterval, now: now, dayRelation: relation,
-            planItems: scheduled.compactMap { l in store.plannedInterval(for: l).map { (l.id, $0, l.hasCustomStep && !UserText.singleLine(l.text).isEmpty) } },
-            actualItems: hasActual ? snap.timeline.entries.map { ($0.id, $0.interval) } : [],
-            planColumnWidth: metrics.plan?.width ?? width,
-            minimumRowHeight: max(Theme.minimumTarget, ceil(tickFont.lineHeight) + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
-            stepExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
-            conflictMinimumRowHeight: ceil(tickFont.lineHeight) + ceil(Theme.font(.footnote, weight: .semibold, compatibleWith: traits).lineHeight) * 2 + Theme.minimumTarget + 8,
-            nowTickAvoidance: max(18, nowH * 0.72)
-        )
-
         // A task planned twice runs in the block of now, not in both.
         let runningTaskID: (PageLine) -> UUID? = { self.store.workTask(of: $0).flatMap { self.store.activeSegment(for: $0.id)?.taskID } }
         let running = Dictionary(grouping: scheduled.filter { runningTaskID($0) != nil }, by: runningTaskID)
         let runningLineIDs = Set(running.values.compactMap { lines in lines.first { (store.plannedInterval(for: $0)?.end ?? now) > now } ?? lines.last }.map(\.id))
+        let presentations = Dictionary(scheduled.map { ($0.id, TimelineLinePresentation(line: $0, store: store)) }) { first, _ in first }
+        let g = DayTimelineGeometry(
+            dayInterval: dayInterval, now: now, dayRelation: relation,
+            planItems: scheduled.compactMap { l in store.plannedInterval(for: l).map { (l.id, $0, presentations[l.id]?.stepText != nil || runningLineIDs.contains(l.id)) } },
+            actualItems: hasActual ? snap.timeline.entries.map { ($0.id, $0.interval) } : [],
+            planColumnWidth: metrics.plan?.width ?? width,
+            minimumRowHeight: max(Theme.minimumTarget, ceil(tickFont.lineHeight) + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
+            noteExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
+            conflictMinimumRowHeight: ceil(tickFont.lineHeight) + ceil(Theme.font(.footnote, weight: .semibold, compatibleWith: traits).lineHeight) * 2 + Theme.minimumTarget + 8,
+            nowTickAvoidance: max(18, nowH * 0.72)
+        )
+
         planItems = g.planPlacements.compactMap { p in
-            guard let line = scheduled.first(where: { $0.id == p.id }) else { return nil }
+            guard let line = scheduled.first(where: { $0.id == p.id }), let presentation = presentations[p.id] else { return nil }
             return TimelinePlanBlockItem(
-                taskID: line.taskID, presentation: TimelineLinePresentation(line: line, store: store),
+                taskID: line.taskID, presentation: presentation,
                 timeRangeText: TimelinePlanActions.timeRangeText(fullInterval: p.fullInterval, dayInterval: dayInterval, calendar: cal),
-                startTimeText: TimeDisplayFormatter.hourMinute(max(p.fullInterval.start, dayInterval.start), calendar: cal),
+                startTimeText: p.fullInterval.start < dayInterval.start
+                    ? "–\(TimeDisplayFormatter.hourMinute(p.fullInterval.end, calendar: cal))"
+                    : TimeDisplayFormatter.hourMinute(p.fullInterval.start, calendar: cal),
                 isRunning: runningLineIDs.contains(line.id), placement: p
             )
         }

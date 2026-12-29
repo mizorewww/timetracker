@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// The header of a category's tasks: symbol, title, an optional chevron that
@@ -15,7 +16,6 @@ final class TaskCategoryHeaderView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.numberOfLines = 0
         forecastIcon.preferredSymbolConfiguration = .init(textStyle: .caption1)
         forecastIcon.tintColor = .secondaryLabel
         for view in [chevron, symbolView, forecastIcon] {
@@ -23,11 +23,15 @@ final class TaskCategoryHeaderView: UIView {
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
 
-        let identity = UIStackView(arrangedSubviews: [chevron, symbolView, titleLabel, forecastIcon, UIView()])
+        let identity = UIStackView(arrangedSubviews: [chevron, symbolView, titleLabel, forecastIcon])
         identity.spacing = 8
         identity.alignment = .center
         identity.isUserInteractionEnabled = false
-        identity.pin(to: toggle)
+        toggle.addSubview(identity)
+        identity.snp.makeConstraints { make in
+            make.verticalEdges.leading.equalToSuperview()
+            make.trailing.lessThanOrEqualToSuperview()
+        }
         toggle.isAccessibilityElement = true
         toggle.addAction(UIAction { [weak self] _ in self?.onToggle?() }, for: .touchUpInside)
 

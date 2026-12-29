@@ -152,13 +152,15 @@ final class TimelinePlanActions {
         func add(_ key: String, _ symbol: String, destructive: Bool = false, _ run: @escaping () -> Void) {
             list.append(RowAction(title: AppStrings.localized(key), symbol: symbol, isDestructive: destructive, handler: run))
         }
-        let task = store.pageLine(id: lineID).flatMap(store.workTask)
-        let running = task.map { store.activeSegment(for: $0.id) != nil } == true
-        if let task, running || store.isTaskAvailableForTracking(task) {
-            add(running ? "timer.action.stop" : "task.action.startTimer", running ? "stop.fill" : "play.fill") { [self] in
+        // The same choice as in the diary.
+        if let task = store.pageLine(id: lineID).flatMap(store.workTask),
+           case let running = store.activeSegment(for: task.id) != nil, running || (!isCompleted && store.isTaskAvailableForTracking(task))
+        {
+            let kind = store.timerActionKind(for: task)
+            list.append(RowAction(title: kind.title, symbol: kind.labeledSystemImage) { [self] in
                 TaskTimerButton.playFeedback()
                 context.toggleTimer(for: task.id)
-            }
+            })
         }
         if let onEditTime {
             add("timeline.action.editTime", "clock", onEditTime)

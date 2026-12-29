@@ -38,6 +38,8 @@ final class TimelineReplanViewController: ListViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        // At the largest sizes the bar draws a subtitle that changes without its own limit.
+        navigationController?.navigationBar.maximumContentSizeCategory = .extraExtraLarge
         for ip in collectionView.indexPathsForSelectedItems ?? [] { collectionView.deselectItem(at: ip, animated: false) }
     }
 

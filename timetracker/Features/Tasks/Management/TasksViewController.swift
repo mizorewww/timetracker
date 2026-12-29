@@ -24,6 +24,9 @@ final class TasksViewController: SearchableListViewController {
 
     private var expandedCompletedSectionIDs: Set<String> = []
     private var inlineAddSectionID: String?
+    /// Every new project is typed in a row of its own. Clearing one while keys are still
+    /// on their way would lose them.
+    private var inlineAddCount = 0
     private var revealedTaskID: UUID?
 
     private lazy var addButton: UIBarButtonItem = {
@@ -325,11 +328,14 @@ final class TasksViewController: SearchableListViewController {
         return row
     }
 
+    private func inlineAddRowID(sectionID: String, isEditing: Bool) -> String {
+        isEditing ? "add.\(sectionID).\(inlineAddCount)" : "add.\(sectionID)"
+    }
+
     private func inlineAddRow(sectionID: String, categoryID: UUID?) -> ListRow {
         let isEditing = inlineAddSectionID == sectionID
-        let rowID = "add.\(sectionID)"
         var row = ListRow(
-            id: rowID,
+            id: inlineAddRowID(sectionID: sectionID, isEditing: isEditing),
             content: isEditing,
             configuration: { [weak self] _ in
                 ViewConfiguration<InlineProjectCreateRowView>(
@@ -337,8 +343,8 @@ final class TasksViewController: SearchableListViewController {
                     minimumHeight: Theme.minimumTarget
                 ) { view in
                     view.configure(isEditing: isEditing)
-                    view.onSubmitTitle = { title in
-                        self?.handleInlineSubmit(title: title, sectionID: sectionID, categoryID: categoryID) ?? false
+                    view.onReturn = { title in
+                        self?.handleInlineReturn(title: title, sectionID: sectionID, categoryID: categoryID) ?? false
                     }
                     view.onEndEditing = { title in
                         self?.handleInlineEndEditing(title: title, sectionID: sectionID, categoryID: categoryID)
@@ -468,29 +474,21 @@ final class TasksViewController: SearchableListViewController {
             view.endEditing(true)
         }
         inlineAddSectionID = sectionID
-        reload()
-        updatePropertiesIfNeeded()
-        let rowID = "add.\(sectionID)"
-        if cell(forRow: rowID) == nil {
-            scrollToRow(rowID, animated: false)
-            collectionView.layoutIfNeeded()
-        }
-        cell(forRow: rowID)?.firstDescendant(InlineProjectCreateRowView.self)?.focusField()
+        inlineAddCount += 1
+        beginEditing(row: inlineAddRowID(sectionID: sectionID, isEditing: true))
     }
 
-    private func handleInlineSubmit(title: String, sectionID: String, categoryID: UUID?) -> Bool {
+    private func handleInlineReturn(title: String, sectionID: String, categoryID: UUID?) -> Bool {
         guard title.isEmpty == false else {
-            if inlineAddSectionID == sectionID {
-                inlineAddSectionID = nil
-                reload()
-            }
-            return false
+            inlineAddSectionID = nil
+            view.endEditing(true)
+            reload()
+            return true
         }
         guard createInlineProject(title: title, categoryID: categoryID) else { return false }
+        beginInlineProjectCreation(in: sectionID)
         // The new project pushed the row down, maybe below the keyboard.
-        reload()
-        updatePropertiesIfNeeded()
-        scrollToRow("add.\(sectionID)")
+        scrollToRow(inlineAddRowID(sectionID: sectionID, isEditing: true))
         return true
     }
 

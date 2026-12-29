@@ -110,7 +110,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
     private var titleTrailingConstraint: Constraint?
     private let subtitleLabel = UILabel()
     private let texts = UIStackView()
-    /// Extra controls after the title.
+    /// Extra controls after the title, set before `configure`.
     let trailing = UIStackView()
     private var content: Content?
     /// What the field showed before anything was typed.
@@ -161,7 +161,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         let isSameItem = self.content?.id == content.id
         let changesState = isSameItem && self.content?.isCompleted != content.isCompleted
         self.content = content
-        let hasTrailing = trailing.arrangedSubviews.isEmpty == false
+        let hasTrailing = trailing.arrangedSubviews.contains { $0.isHidden == false }
         trailing.hide(when: hasTrailing == false)
         titleTrailingConstraint?.update(inset: hasTrailing ? 4 : 16)
         completionButton.configure(

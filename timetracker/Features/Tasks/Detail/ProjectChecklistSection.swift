@@ -85,9 +85,9 @@ final class ProjectChecklistSection {
                     return row
                 },
                 update: { row in
-                    row.configure(content)
                     let button = row.trailing.arrangedSubviews.first as? ChecklistSymbolButton
                     button?.configure(item) { self?.openSymbolPicker(for: id) }
+                    row.configure(content)
                 }
             )
         })
@@ -95,6 +95,11 @@ final class ProjectChecklistSection {
             title: AppStrings.delete, symbol: "trash", isDestructive: true, allowsFullSwipe: false
         ) { [weak self] in
             self?.deleteChecklistItem(id: id)
+        }]
+        row.menu = [RowAction(
+            title: AppStrings.localized("editor.task.symbolColor"), symbol: "paintpalette"
+        ) { [weak self] in
+            self?.openSymbolPicker(for: id)
         }]
         return row
     }
@@ -133,7 +138,7 @@ final class ProjectChecklistSection {
     }
 }
 
-/// Shows a checklist item's symbol and opens its picker.
+/// Shows the symbol or color a checklist item was given and opens its picker.
 private final class ChecklistSymbolButton: PressableButton {
     init() {
         super.init(frame: .zero)
@@ -153,9 +158,9 @@ private final class ChecklistSymbolButton: PressableButton {
         let visual = TaskVisualPresentation(iconName: item.iconName, colorHex: item.colorHex)
         // The default symbol is a checkmark, which would look like the circle before the title.
         let hasSymbol = visual.symbolName != ChecklistVisualSanitizer.defaultIcon
-        let isDefault = ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex)
-        configuration?.image = UIImage(systemName: hasSymbol ? visual.symbolName : "square.dashed")
-        configuration?.baseForegroundColor = isDefault ? .tertiaryLabel : UIColor.task(hex: visual.colorHex) ?? .tintColor
+        configuration?.image = UIImage(systemName: hasSymbol ? visual.symbolName : "circle.fill")
+        configuration?.baseForegroundColor = UIColor.task(hex: visual.colorHex) ?? .tintColor
+        hide(when: ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex))
         alpha = item.isCompleted ? 0.4 : 1
         onlyAction(for: .primaryActionTriggered, action)
     }

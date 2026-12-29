@@ -38,7 +38,7 @@ final class ProjectHeaderView: UIView {
     private let stack = UIStackView()
     private let titleContainer = UIView()
     private let completionButton = CompletionButton()
-    private let titleView = ProjectHeaderTextView()
+    private let titleView = PageTextView(isInteractiveWhenIdle: true)
     private let symbolButton = PressableButton(type: .system)
     private let chipsView = TaskAttributeChipsView()
     private let timerContainer = UIView()
@@ -46,7 +46,7 @@ final class ProjectHeaderView: UIView {
     private let timerButton = TaskTimerButton()
     private let elapsedLabel = ElapsedTimeLabel()
     private let notesContainer = UIView()
-    private let notesView = ProjectHeaderTextView()
+    private let notesView = PageTextView(isInteractiveWhenIdle: true)
     private let separatorContainer = UIView()
     private let separator = UIView()
 
@@ -93,7 +93,7 @@ final class ProjectHeaderView: UIView {
         titleView.pageUndoManager = content.undoManager
         titleView.onBeginEditing = content.onTitleBegin
         titleView.onChange = content.onTitleChange
-        titleView.onReturn = content.onTitleReturn
+        titleView.onReturn = { _ in content.onTitleReturn() }
         titleView.onEndEditing = content.onTitleEnd
         titleView.apply(
             text: content.title,
@@ -207,7 +207,6 @@ final class ProjectHeaderView: UIView {
             make.trailing.lessThanOrEqualToSuperview().inset(16)
         }
 
-        notesView.isSingleParagraph = false
         notesView.placeholder = AppStrings.localized("project.notes.placeholder")
         notesView.accessibilityLabel = AppStrings.localized("editor.task.notes")
         notesView.accessibilityIdentifier = "project.header.notes.field"
@@ -267,128 +266,6 @@ final class ProjectHeaderView: UIView {
             if target.arrangedSubviews.indices.contains(index), target.arrangedSubviews[index] === view { continue }
             target.insertArrangedSubview(view, at: index)
         }
-    }
-}
-
-/// Self-sizing `UITextView` for header title and notes that shares the page's
-/// `UndoManager` and never disturbs IME composition.
-final class ProjectHeaderTextView: UITextView, UITextViewDelegate {
-    weak var pageUndoManager: UndoManager?
-
-    var isSingleParagraph = false
-    var onBeginEditing: (() -> Void)?
-    var onChange: ((String) -> Void)?
-    var onReturn: (() -> Void)?
-    var onEndEditing: (() -> Void)?
-
-    var placeholder: String? {
-        didSet { placeholderLabel.text = placeholder; updatePlaceholderVisibility() }
-    }
-
-    private let placeholderLabel = UILabel()
-    private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool)?
-
-    override var undoManager: UndoManager? { pageUndoManager ?? super.undoManager }
-
-    init() {
-        super.init(frame: .zero, textContainer: nil)
-        backgroundColor = .clear
-        isScrollEnabled = false
-        scrollsToTop = false
-        showsHorizontalScrollIndicator = false
-        showsVerticalScrollIndicator = false
-        textContainerInset = .zero
-        textContainer.lineFragmentPadding = 0
-        adjustsFontForContentSizeCategory = true
-        smartDashesType = .no
-        smartQuotesType = .no
-        delegate = self
-
-        placeholderLabel.textColor = .tertiaryLabel
-        placeholderLabel.numberOfLines = 0
-        placeholderLabel.isUserInteractionEnabled = false
-        placeholderLabel.adjustsFontForContentSizeCategory = true
-        addSubview(placeholderLabel)
-        placeholderLabel.snp.makeConstraints { $0.top.horizontalEdges.equalToSuperview() }
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    func apply(text value: String, font: UIFont, color: UIColor, struckThrough: Bool) {
-        placeholderLabel.font = font
-        guard markedTextRange == nil else { return }
-        if isFirstResponder {
-            // Never overwrite active typing; only update style if font changed.
-            if appliedStyle?.font != font {
-                appliedStyle = (font, color, struckThrough)
-                self.font = font
-            }
-            updatePlaceholderVisibility()
-            return
-        }
-
-        let styleSame = appliedStyle?.font == font
-            && appliedStyle?.color == color
-            && appliedStyle?.struck == struckThrough
-        let textChanged = text != value
-        guard textChanged || !styleSame else {
-            updatePlaceholderVisibility()
-            return
-        }
-
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: color,
-            .strikethroughStyle: struckThrough ? NSUnderlineStyle.single.rawValue : 0,
-        ]
-        appliedStyle = (font, color, struckThrough)
-        attributedText = NSAttributedString(string: value, attributes: attributes)
-        typingAttributes = attributes
-        updatePlaceholderVisibility()
-    }
-
-    private func updatePlaceholderVisibility() {
-        placeholderLabel.isHidden = !(text ?? "").isEmpty || markedTextRange != nil || placeholder == nil
-    }
-
-    func textViewDidBeginEditing(_: UITextView) {
-        onBeginEditing?()
-    }
-
-    func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
-        guard markedTextRange == nil, isSingleParagraph,
-              replacement.contains(where: { $0.isNewline || $0 == "\t" })
-        else { return true }
-        if replacement == "\n" {
-            onReturn?()
-            return false
-        }
-        if replacement == "\t" {
-            resignFirstResponder()
-            return false
-        }
-        if let start = position(from: beginningOfDocument, offset: range.location),
-           let end = position(from: start, offset: range.length),
-           let target = textRange(from: start, to: end)
-        {
-            replace(target, withText: UserText.singleLine(replacement))
-        }
-        return false
-    }
-
-    func textViewDidChange(_: UITextView) {
-        updatePlaceholderVisibility()
-        invalidateCellSize()
-        revealCaret()
-        guard markedTextRange == nil else { return }
-        onChange?(text ?? "")
-    }
-
-    func textViewDidEndEditing(_: UITextView) {
-        onEndEditing?()
     }
 }
 

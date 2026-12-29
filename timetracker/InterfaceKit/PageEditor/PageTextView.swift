@@ -1,13 +1,18 @@
 import SnapKit
 import UIKit
 
-/// Single-row `UITextView` that owns its own `isUserInteractionEnabled` lifecycle:
-/// enabled right before becoming first responder and disabled after resigning,
-/// so cell reconfiguration never disturbs editing or first responder state.
+/// Self-sizing text of a page: a line of the document, or the title or notes above it.
+/// A line owns its `isUserInteractionEnabled` lifecycle: enabled right before becoming
+/// first responder and disabled after resigning, so cell reconfiguration never disturbs
+/// editing or first responder state.
 final class PageTextView: UITextView, UITextViewDelegate {
     private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
     weak var pageUndoManager: UndoManager?
+    /// False for a line, whose row takes the taps and drags until it has the caret.
+    private let isInteractiveWhenIdle: Bool
+    /// Keeps a pasted text in one paragraph.
+    var isSingleParagraph = false
 
     var onBeginEditing: (() -> Void)?
     var onChange: ((String) -> Void)?
@@ -26,7 +31,7 @@ final class PageTextView: UITextView, UITextViewDelegate {
     private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool, showingLinks: Bool)?
 
     override var undoManager: UndoManager? { pageUndoManager ?? super.undoManager }
-    /// `isUserInteractionEnabled` stays false while idle so taps and drags pass
+    /// A line has `isUserInteractionEnabled` false while idle so taps and drags pass
     /// through; keep `canBecomeFirstResponder` true so UIKit can restore focus
     /// after an alert dismisses.
     override var canBecomeFirstResponder: Bool { isEditable && !isHidden && window != nil }
@@ -47,10 +52,11 @@ final class PageTextView: UITextView, UITextViewDelegate {
         return commands
     }
 
-    init() {
+    init(isInteractiveWhenIdle: Bool = false) {
+        self.isInteractiveWhenIdle = isInteractiveWhenIdle
         super.init(frame: .zero, textContainer: nil)
         backgroundColor = .clear
-        isUserInteractionEnabled = false
+        isUserInteractionEnabled = isInteractiveWhenIdle
         isScrollEnabled = false
         scrollsToTop = false
         showsHorizontalScrollIndicator = false
@@ -77,14 +83,14 @@ final class PageTextView: UITextView, UITextViewDelegate {
     override func becomeFirstResponder() -> Bool {
         isUserInteractionEnabled = true
         let became = super.becomeFirstResponder()
-        if !became { isUserInteractionEnabled = false }
+        if !became { isUserInteractionEnabled = isInteractiveWhenIdle }
         return became
     }
 
     @discardableResult
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
-        if resigned { isUserInteractionEnabled = false }
+        if resigned { isUserInteractionEnabled = isInteractiveWhenIdle }
         return resigned
     }
 
@@ -224,14 +230,22 @@ final class PageTextView: UITextView, UITextViewDelegate {
     func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
         guard markedTextRange == nil else { return true }
         if replacement == "\t", let onIndent { onIndent(); return false }
-        if replacement == "\n" { onReturn?(range); return false }
-        if replacement.contains(where: \.isNewline) {
+        if replacement == "\n", let onReturn { onReturn(range); return false }
+        if isSingleParagraph, replacement.contains(where: \.isNewline),
+           let start = position(from: beginningOfDocument, offset: range.location),
+           let end = position(from: start, offset: range.length),
+           let target = textRange(from: start, to: end)
+        {
+            replace(target, withText: UserText.singleLine(replacement))
+            return false
+        }
+        if let onPasteLines, replacement.contains(where: \.isNewline) {
             let parts = replacement
                 .replacingOccurrences(of: "\r\n", with: "\n")
                 .replacingOccurrences(of: "\r", with: "\n")
                 .split(separator: "\n", omittingEmptySubsequences: false)
                 .map(String.init)
-            if parts.count >= 2 { onPasteLines?(parts, range); return false }
+            if parts.count >= 2 { onPasteLines(parts, range); return false }
         }
         return true
     }
@@ -245,7 +259,7 @@ final class PageTextView: UITextView, UITextViewDelegate {
     }
 
     func textViewDidEndEditing(_: UITextView) {
-        isUserInteractionEnabled = false
+        isUserInteractionEnabled = isInteractiveWhenIdle
         refreshLinkStyling()
         onEndEditing?()
     }

@@ -16205,13 +16205,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "分类中的任务会保留，并变为未分类。"
+            "value": "分类中的任务会保留，并变为无分类。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "分類中的任務會保留，並變成未分類。"
+            "value": "分類中的任務會保留，並變成無分類。"
           }
         }
       }
@@ -16550,13 +16550,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未分类"
+            "value": "无分类"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未分類"
+            "value": "無分類"
           }
         }
       }

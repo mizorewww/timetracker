@@ -447,13 +447,36 @@ extension UITextInput where Self: UIView {
     }
 }
 
+/// What was typed in one field. Without any left, undo and redo go on with the
+/// history of the window, so that Cmd+Z in an empty field takes back the last entry.
+private final class FieldUndoManager: UndoManager {
+    private weak var field: UIResponder?
+
+    init(field: UIResponder) {
+        self.field = field
+        super.init()
+    }
+
+    private var windowHistory: UndoManager? { field?.next?.undoManager }
+
+    override var canUndo: Bool { super.canUndo || windowHistory?.canUndo == true }
+    override var canRedo: Bool { super.canRedo || windowHistory?.canRedo == true }
+    override var undoActionName: String { super.canUndo ? super.undoActionName : windowHistory?.undoActionName ?? "" }
+    override var redoActionName: String { super.canRedo ? super.redoActionName : windowHistory?.redoActionName ?? "" }
+    override func undo() { if super.canUndo { super.undo() } else { windowHistory?.undo() } }
+    override func redo() { if super.canRedo { super.redo() } else { windowHistory?.redo() } }
+}
+
 final class FormTextField: UITextField, UITextFieldDelegate {
     private var echo = TypingEcho()
+    private lazy var typingHistory = FieldUndoManager(field: self)
     var onChange: ((String) -> Void)?
     var onReturn: (() -> Void)?
     var onEndEditing: (() -> Void)?
     /// What a number field takes, whatever is typed or pasted.
     var maximumDigits = 9
+
+    override var undoManager: UndoManager? { typingHistory }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -482,6 +505,7 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         guard isEditing == false else { return waitingText = value }
         guard echo.isNew(value), text != value else { return }
         text = value
+        typingHistory.removeAllActions()
     }
 
     func resetInputTraits() {
@@ -551,6 +575,7 @@ final class SegmentedControl: UISegmentedControl {
 /// A text view that grows with its content.
 final class FormTextView: UITextView, UITextViewDelegate {
     private var echo = TypingEcho()
+    private lazy var typingHistory = FieldUndoManager(field: self)
     var onChange: ((String) -> Void)?
     var onEndEditing: (() -> Void)?
     /// Return ends editing, or runs `onReturn`, instead of starting a new line.
@@ -562,6 +587,8 @@ final class FormTextView: UITextView, UITextViewDelegate {
     var onReturn: (() -> Void)?
     var onDeleteEmpty: (() -> Void)?
     var onAccessibilityActivate: (() -> Void)?
+
+    override var undoManager: UndoManager? { typingHistory }
 
     override func accessibilityActivate() -> Bool {
         if isUserInteractionEnabled == false, let onAccessibilityActivate {
@@ -612,6 +639,7 @@ final class FormTextView: UITextView, UITextViewDelegate {
     func setTextIfNeeded(_ value: String) {
         guard isFirstResponder == false, echo.isNew(value), text != value else { return }
         text = value
+        typingHistory.removeAllActions()
     }
 
     /// Shows `value` whatever was typed before.
@@ -622,6 +650,7 @@ final class FormTextView: UITextView, UITextViewDelegate {
             completed: isStruckThrough,
             font: .preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
         )
+        typingHistory.removeAllActions()
     }
 
     func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText: String) -> Bool {

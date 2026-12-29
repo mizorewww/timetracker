@@ -319,8 +319,10 @@ extension ProjectPageViewController {
                 titleColor: .secondaryLabel
             ))
         }
-        rows.append(value("worked", DurationFormatter.compact(rollup.workedSeconds)))
-        if item != nil {
+        // The time worked stands in the row that opened these.
+        if item == nil {
+            rows.append(.text(id: "forecast.reason", title: rollup.reason, titleColor: .secondaryLabel))
+        } else {
             rows += [
                 value("remaining", DurationFormatter.compact(rollup.remainingSeconds ?? 0)),
                 value("projectedDays", rollup.projectedDaysDisplayText),
@@ -336,7 +338,7 @@ extension ProjectPageViewController {
             ),
             footer: store.task(for: taskID).map(store.isForecastOnLatestOccurrence) == true
                 ? AppStrings.localized("forecast.reason.recurringTask")
-                : [rollup.reason, item == nil ? nil : rollup.historicalPaceDisplayText]
+                : item == nil ? nil : [rollup.reason, rollup.historicalPaceDisplayText]
                 .compactMap(\.self).joined(separator: "\n"),
             rows: rows
         )
@@ -410,28 +412,31 @@ extension ProjectPageViewController {
                     }
                 }))
             }
-            if snapshot.rhythm.averageSegmentSeconds != snapshot.rhythm.longestContinuousSeconds {
+            // Not again what the summary above already says.
+            let shown = [total, snapshot.totals.wallSeconds, direct, children]
+            let average = snapshot.rhythm.averageSegmentSeconds, longest = snapshot.rhythm.longestContinuousSeconds
+            if average != longest, shown.contains(average) == false {
                 rows.append(timeRow(
                     "analysis.average", AppStrings.localized("analytics.rhythm.averageSegment"),
-                    snapshot.rhythm.averageSegmentSeconds, symbol: "timer", tint: .systemBlue
+                    average, symbol: "timer", tint: .systemBlue
                 ))
             }
-            rows += [
-                timeRow(
+            if shown.contains(longest) == false {
+                rows.append(timeRow(
                     "analysis.longest", AppStrings.localized("analytics.rhythm.longest"),
-                    snapshot.rhythm.longestContinuousSeconds, symbol: "arrow.left.and.right", tint: .systemIndigo
-                ),
-                .detail(
-                    id: "analysis.switches",
-                    DetailRow(
-                        icon: .init(symbol: "arrow.triangle.swap", tint: .systemOrange),
-                        title: AppStrings.localized("analytics.quality.switches"),
-                        value: "\(snapshot.quality.switchCount)",
-                        amount: snapshot.quality.switchCount
-                    )
-                ),
-            ]
-            rows += (children > 0 ? snapshot.childBreakdown : []).map { item in
+                    longest, symbol: "arrow.left.and.right", tint: .systemIndigo
+                ))
+            }
+            rows.append(.detail(
+                id: "analysis.switches",
+                DetailRow(
+                    icon: .init(symbol: "arrow.triangle.swap", tint: .systemOrange),
+                    title: AppStrings.localized("analytics.quality.switches"),
+                    value: "\(snapshot.quality.switchCount)",
+                    amount: snapshot.quality.switchCount
+                )
+            ))
+            rows += (snapshot.childBreakdown.count > 1 ? snapshot.childBreakdown : []).map { item in
                 .detail(id: "analysis.child.\(item.id)", DetailRow(
                     icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue),
                     title: item.title,

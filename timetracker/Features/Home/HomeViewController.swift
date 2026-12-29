@@ -32,6 +32,8 @@ final class HomeViewController: UIViewController {
     private var scrolledForWeek: CGFloat = 0
 
     private var store: TimeTrackerStore { context.store }
+    /// Turns the page at midnight.
+    private lazy var clock = PageClock { [weak self] in self?.setNeedsUpdateProperties() }
 
     /// The visible child page that should host bottom undo notices, or nil when
     /// wide layout centers notices on `HomeViewController` itself.
@@ -141,7 +143,13 @@ final class HomeViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        clock.start()
         setNeedsUpdateProperties()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        clock.stop()
     }
 
     override func viewIsAppearing(_ animated: Bool) {
@@ -178,7 +186,8 @@ final class HomeViewController: UIViewController {
 
     override func updateProperties() {
         super.updateProperties()
-        let now = Date(), calendar = Calendar.current
+        clock.refresh(isLive: false)
+        let now = clock.now, calendar = Calendar.current
         let actualToday = calendar.startOfDay(for: now)
         if actualToday != lastObservedToday {
             let wasToday = calendar.isDate(selectedDay, inSameDayAs: lastObservedToday)

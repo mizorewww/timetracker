@@ -54,14 +54,6 @@ extension TaskEditorSession {
         return (removed, index)
     }
 
-    /// Restores a previously deleted checklist item at its former position,
-    /// keeping the same ID, title, completion state, and symbol/color.
-    func restoreChecklistItem(_ item: ChecklistEditorDraft, at index: Int) {
-        guard draft.checklistItems.contains(where: { $0.id == item.id }) == false else { return }
-        let clamped = min(max(0, index), draft.checklistItems.count)
-        draft.checklistItems.insert(item, at: clamped)
-    }
-
     /// Adds an item below the given one, or as the last open item.
     func addChecklistItem(after id: UUID? = nil) -> UUID {
         let newItem = ChecklistEditorDraft()

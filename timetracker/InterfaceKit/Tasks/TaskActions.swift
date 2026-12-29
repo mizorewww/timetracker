@@ -13,14 +13,11 @@ struct TaskActions {
     ///     a toast.
     ///   - preservingDestination: where saving a new subtask returns to; nil
     ///     keeps the destination that is current when it is created.
-    ///   - showsBlockedArchive: a pull-down menu keeps Archive visible but
-    ///     disabled while a timer runs in the subtree; context menus hide it.
     init(
         task: TaskNode,
         context: SceneContext,
         presenter: UIViewController? = nil,
-        preservingDestination: TimeTrackerStore.DesktopDestination? = nil,
-        showsBlockedArchive: Bool = false
+        preservingDestination: TimeTrackerStore.DesktopDestination? = nil
     ) {
         let store = context.store
         let router = context.presentationRouter
@@ -84,10 +81,9 @@ struct TaskActions {
             Self.toggleCompleted([task], in: context, presenter: presenter)
         } : nil
 
-        let archive = isVisible && (isArchiveBlocked == false || showsBlockedArchive) ? RowAction(
+        let archive = isVisible && isArchiveBlocked == false ? RowAction(
             title: AppStrings.localized("task.action.archive"),
             symbol: "archivebox",
-            isEnabled: isArchiveBlocked == false,
             allowsFullSwipe: false,
             tint: .tintColor
         ) { [weak presenter] in

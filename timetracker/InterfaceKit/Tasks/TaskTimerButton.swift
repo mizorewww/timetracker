@@ -215,8 +215,6 @@ final class TaskTimerButton: PressableButton {
         case iconOnly
         /// A plain symbol without a circle, for compact inline rows.
         case quiet
-        /// A capsule with a title.
-        case labeled
         /// A filled primary capsule.
         case prominent
     }
@@ -272,13 +270,6 @@ final class TaskTimerButton: PressableButton {
             configuration.baseForegroundColor = kind == .stop ? .systemRed : .secondaryLabel
             configuration.image = UIImage(systemName: kind.labeledSystemImage)
             configuration.preferredSymbolConfigurationForImage = .init(textStyle: .body)
-        case .labeled:
-            configuration = .tinted()
-            configuration.cornerStyle = .capsule
-            configuration.title = kind.title
-            configuration.image = UIImage(systemName: kind.labeledSystemImage)
-            configuration.imagePadding = 6
-            configuration.preferredSymbolConfigurationForImage = .init(textStyle: .body, scale: .small)
         case .prominent:
             configuration = .filled()
             configuration.cornerStyle = .capsule

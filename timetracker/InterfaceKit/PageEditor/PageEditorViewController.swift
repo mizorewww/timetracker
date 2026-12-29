@@ -598,8 +598,8 @@ class PageEditorViewController: ListViewController {
         if let current = lines.first(where: { $0.id == id }), current.kind == .task, chosen != .task,
            !canConvertOrRemoveLine(current)
         {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             updateToolbarKind()
+            context.feedbackRouter.present(ProjectPageMutationError.cannotRemoveTaskWithContent)
             return
         }
         var next = lines.settingKind(chosen, for: id)

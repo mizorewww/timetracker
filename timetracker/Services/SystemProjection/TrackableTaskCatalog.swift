@@ -12,8 +12,6 @@ nonisolated struct TrackableTaskCatalog {
     let tree: TaskTreeIndexes
     /// Visible, directly trackable tasks in the order of the tree.
     let trackableTasks: [TaskNode]
-    /// Earlier occurrences of repeating tasks, which are trackable but not offered.
-    let latestRecurrenceTaskIDByEarlierID: [UUID: UUID]
 
     init(context: ModelContext) throws {
         canonicalTaskRows = try context
@@ -42,8 +40,6 @@ nonisolated struct TrackableTaskCatalog {
             .subtracting(recurrence.incompleteGeneratedTaskIDs)
         tree = TaskTreeService.indexes(tasks: tasks)
         trackableTasks = tree.tasksInTreeOrder.filter { trackableTaskIDs.contains($0.id) }
-        latestRecurrenceTaskIDByEarlierID = TaskTrackingAvailabilityService
-            .latestRecurrenceTaskIDByEarlierID(recurrence.occurrences)
     }
 
     /// Segments whose task row and owning session have arrived, in

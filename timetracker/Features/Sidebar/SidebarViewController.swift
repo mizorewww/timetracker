@@ -172,7 +172,7 @@ final class SidebarViewController: ListViewController {
         content.depth = model.depth
         content.disclosure = .init(hasChildren: model.hasChildren, isExpanded: model.isExpanded)
 
-        let completedDateText = task.isCompleted ? task.completedAt.map { TaskAttributeFormatter.completedDateText($0) } : nil
+        let completedDateText = target.actionTask.completedAt.map { TaskAttributeFormatter.completedDateText($0) }
         if let completedDateText {
             content.trailingCaption = completedDateText
         } else if let subtaskProgress {
@@ -223,7 +223,7 @@ final class SidebarViewController: ListViewController {
         store.reveal(taskID, expandedTaskIDs: &expandedTaskIDs, collapsedSectionIDs: &collapsedSectionIDs)
         if let task = store.task(for: taskID) {
             let root = store.rootTask(for: task)
-            if root.isCompleted,
+            if store.rowActionTarget(for: root).actionTask.isCompleted,
                let section = store.taskTreeReadIndex.sections.first(where: { $0.rootTaskIDs.contains(root.id) })
             {
                 expandedCompletedSectionIDs.insert(section.id)

@@ -2,12 +2,17 @@
 import Foundation
 
 /// A Unix socket in the App Group container. Each connection carries one
-/// request, ended by closing the sending side, and one reply.
+/// request, a line of JSON, and one reply, which ends with the connection. The
+/// end of the line ends the request: closing the sending side before the app
+/// has accepted the connection can go unnoticed there.
 nonisolated enum CommandLineSocket {
     struct Failure: Error {
         let call: String
         let code = errno
     }
+
+    /// JSON has no bare line break inside.
+    static let endOfRequest = UInt8(ascii: "\n")
 
     static var path: String? {
         FileManager.default
@@ -49,13 +54,16 @@ nonisolated enum CommandLineSocket {
         }
     }
 
-    static func readToEnd(_ descriptor: Int32) throws -> Data {
+    /// Reads up to `end`, or without one until the other side closes. Nil when
+    /// it closed before `end`: a request cut short must not run.
+    static func readData(from descriptor: Int32, upTo end: UInt8? = nil) throws -> Data? {
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
         while true {
             let count = read(descriptor, &buffer, buffer.count)
-            if count == 0 { return data }
+            if count == 0 { return end == nil ? data : nil }
             if count > 0 {
+                if let end, let index = buffer[..<count].firstIndex(of: end) { return data + buffer[..<index] }
                 data.append(contentsOf: buffer[..<count])
             } else if errno != EINTR {
                 throw Failure(call: "read")
@@ -86,9 +94,8 @@ nonisolated enum CommandLineSocket {
             if errno == ENOENT || errno == ECONNREFUSED { return nil }
             throw Failure(call: "connect")
         }
-        try write(request, to: descriptor)
-        shutdown(descriptor, SHUT_WR)
-        return try readToEnd(descriptor)
+        try write(request + [endOfRequest], to: descriptor)
+        return try readData(from: descriptor)
     }
 }
 
@@ -120,7 +127,7 @@ final nonisolated class CommandLineListener {
             guard connection >= 0 else { return }
             CommandLineSocket.disableSignal(on: connection)
             queue.async {
-                guard let request = try? CommandLineSocket.readToEnd(connection) else {
+                guard let request = try? CommandLineSocket.readData(from: connection, upTo: CommandLineSocket.endOfRequest) else {
                     close(connection)
                     return
                 }

@@ -124,10 +124,11 @@ final class TimelineReplanViewController: ListViewController {
     }
 
     private func complete(_ lineID: UUID) {
-        let set: (Bool) -> Bool = { [actions] done in
-            actions.context.feedbackRouter.perform { try actions.store.setPageLineCompleted(lineID: lineID, isCompleted: done) } != nil
+        let router = actions.context.feedbackRouter
+        guard let change = router.perform({ try store.setPageLineCompleted(lineID: lineID, isCompleted: true) }) else { return }
+        advance(name: AppStrings.localized("task.action.complete")) { [store] in
+            router.perform { try store.restoreCompletion(change) } != nil
         }
-        if set(true) { advance(name: AppStrings.localized("task.action.complete")) { set(false) } }
     }
 
     /// A step without a name wrote nothing and leaves the history with the sheet.

@@ -11,10 +11,13 @@ extension TimeTrackerStore {
     func visiblePageLines(forDayKey dayKey: String) -> [PageLine] {
         _ = pageLinesRevision
         _ = taskReadModelRevision
-        return pageLineDomainStore.lines(forDayKey: dayKey).filter { line in
-            guard let taskID = line.taskID else { return true }
-            return taskByID[taskID] != nil
-        }
+        return pageLineDomainStore.lines(forDayKey: dayKey).filter(isShown)
+    }
+
+    func isShown(_ line: PageLine) -> Bool {
+        guard let taskID = line.taskID else { return true }
+        return visibleTaskIDs.contains(taskID)
+            && line.workTaskID(in: taskDomainStore.recurrence).map(visibleTaskIDs.contains) == true
     }
 
     /// Visible text/heading lines belonging to `projectID`.
@@ -43,7 +46,7 @@ extension TimeTrackerStore {
     func isPageLineCompleted(_ line: PageLine) -> Bool {
         _ = pageLinesRevision
         _ = taskReadModelRevision
-        return line.isCompleted(taskByID: taskByID)
+        return line.isCompleted(taskByID: taskByID, recurrence: taskDomainStore.recurrence)
     }
 
     @discardableResult
@@ -61,8 +64,9 @@ extension TimeTrackerStore {
         }.createdTaskIDs
     }
 
-    func setPageLineCompleted(lineID: UUID, isCompleted: Bool) throws {
-        try performStoreCommand(eventsForOutcome: { $0 }) { session in
+    @discardableResult
+    func setPageLineCompleted(lineID: UUID, isCompleted: Bool) throws -> CompletionChange {
+        try performStoreCommand(eventsForOutcome: \.events) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).setCompleted(
                 lineID: lineID, isCompleted: isCompleted
             )

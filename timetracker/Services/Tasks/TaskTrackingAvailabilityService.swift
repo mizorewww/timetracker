@@ -26,17 +26,4 @@ nonisolated enum TaskTrackingAvailabilityService {
             .subtracting(tasks.filter(\.isCompleted).map(\.id))
             .subtracting(recurrenceOccurrences.filter { $0.skippedAt != nil }.map(\.generatedTaskID))
     }
-
-    /// For each task a recurrence rule made for an earlier day, the rule's
-    /// latest one. Earlier occurrences can still be opened and timed, but the
-    /// app only offers the latest.
-    static func latestRecurrenceTaskIDByEarlierID(_ occurrences: [TaskRecurrenceOccurrence]) -> [UUID: UUID] {
-        Dictionary(grouping: occurrences.visibleDeduplicatedByID(), by: \.ruleID).values
-            .reduce(into: [:]) { result, days in
-                guard let latest = days.max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey }) else { return }
-                for day in days where day.occurrenceDayKey < latest.occurrenceDayKey {
-                    result[day.generatedTaskID] = latest.generatedTaskID
-                }
-            }
-    }
 }

@@ -132,18 +132,19 @@ extension UndoManager {
 
 @MainActor
 extension SceneContext {
-    /// Checks something off, or on again. Undo and redo turn it back and forth.
+    /// Checks something off, or on again. Undo and redo write back the times
+    /// from before.
     @discardableResult
     func setCompletionWithUndo(
         isCompleted: Bool,
-        apply: @escaping (TimeTrackerStore, Bool) throws -> Void
+        apply: (TimeTrackerStore) throws -> CompletionChange
     ) -> Bool {
-        guard feedbackRouter.perform({ try apply(store, isCompleted) }) != nil else { return false }
+        guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
         undoManager?.record(
             name: AppStrings.localized(isCompleted ? "task.action.complete" : "task.action.reopen"),
             owner: store
         ) {
-            setCompletionWithUndo(isCompleted: !isCompleted, apply: apply)
+            setCompletionWithUndo(isCompleted: isCompleted) { try $0.restoreCompletion(change) }
         }
         return true
     }

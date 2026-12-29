@@ -6,6 +6,11 @@ extension TimeTrackerStore {
         openTaskPaths[desktopDestination]?.last.flatMap(task(for:)).flatMap { isTaskVisible($0) ? $0 : nil }
     }
 
+    /// The task timed from that page.
+    var openWorkTask: TaskNode? {
+        openTask.map { rowActionTarget(for: $0).actionTask }
+    }
+
     /// The task to preselect where nobody chose one: the last one used.
     var defaultTask: TaskNode? {
         let lastTask = selectedTaskID.flatMap { task(for: latestTaskID(for: $0)) }

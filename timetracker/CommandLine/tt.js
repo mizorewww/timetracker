@@ -111,6 +111,18 @@
   const nextSortOrder = rows => rows.reduce((m, r) => (typeof r.sortOrder === "number" && r.sortOrder > m ? r.sortOrder : m), 0) + SORT_STEP
   const templateByGenerated = () => new Map((db.taskRecurrenceOccurrences ?? []).map(o => [o.generatedTaskID, o.templateTaskID]))
 
+  // Which task a repeating one means: `TaskRecurrenceFacts.workTaskID` in the app is the same rule.
+  // On a day page that day's task, or the one named; elsewhere the latest, or the task itself once it no longer repeats.
+  const isRepeating = id => (db.taskRecurrenceRules ?? []).some(r => r.templateTaskID === id && r.isEnabled)
+  function workTaskID(id, day = null) {
+    const all = db.taskRecurrenceOccurrences ?? [], template = all.find(o => o.generatedTaskID === id)?.templateTaskID ?? id
+    if (day === null && !isRepeating(template)) return template
+    return all.filter(o => o.templateTaskID === template && (day === null || o.occurrenceDayKey === day))
+      .sort((a, b) => a.occurrenceDayKey < b.occurrenceDayKey ? 1 : -1)
+      .find(o => byID(db.tasks, o.generatedTaskID))?.generatedTaskID ?? id
+  }
+  const workRow = row => isRepeating(row.id) ? byID(db.tasks, workTaskID(row.id)) : row
+
   function lineageRows(row, taskMap) {
     const line = [], seen = new Set()
     for (let cur = row; cur && !seen.has(cur.id); cur = cur.parentID ? byID(db.tasks, cur.parentID, taskMap) : undefined) {
@@ -208,6 +220,8 @@
     db.checklistItems = db.checklistItems.filter(r => r.taskID !== taskID).concat(resolved)
   }
 
+  const setCompleted = (row, done) => { row.completedAt = done ? (row.completedAt ?? localISO(new Date())) : null }
+
   function makeTaskView(row) {
     const v = {}
     readOnly(v, "id", () => row.id)
@@ -248,9 +262,7 @@
     rw(v, "dueAt", () => row.dueAt, val => { row.dueAt = parseDueDate(val) })
     rw(v, "remindAt", () => row.remindAt, val => { row.remindAt = formatDate(val, "remindAt") })
     rw(v, "startDay", () => row.startDayKey, val => { row.startDayKey = val == null ? null : dayKey(val, "startDay") })
-    rw(v, "completed", () => row.completedAt !== null, val => {
-      row.completedAt = flag(val, "completed") ? (row.completedAt ?? localISO(new Date())) : null
-    })
+    rw(v, "completed", () => workRow(row).completedAt !== null, val => setCompleted(workRow(row), flag(val, "completed")))
     rw(v, "archived", () => row.archivedAt !== null, val => {
       row.archivedAt = flag(val, "archived") ? (row.archivedAt ?? localISO(new Date())) : null
     })
@@ -420,6 +432,17 @@
   const sortedDayLineRows = key => (db.pageLines ?? []).filter(r => r.dayKey === key && !r.projectID)
     .sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
 
+  // As `PageLine.isCompleted` and `setCompleted` in the app: a tick is the task's own, unless the
+  // line names a step or a repeating task that has none that day.
+  const lineTask = row => row.taskID ? byID(db.tasks, workTaskID(row.taskID, row.dayKey)) : undefined
+  const keepsOwnTick = (row, t) => !t || row.text.trim() !== "" || isRepeating(t.id)
+  function setLineDone(row, done) {
+    if (row.kind !== "task") { if (done) fail("done: only a task line can be done"); return }
+    const t = lineTask(row), own = keepsOwnTick(row, t)
+    if (own) setCompleted(row, done)
+    if (t && !(own && done)) setCompleted(t, done)
+  }
+
   function makeDayLineView(row) {
     const v = {}
     readOnly(v, "id", () => row.id)
@@ -433,7 +456,10 @@
     rw(v, "startsAt", () => row.startsAt, val => { row.startsAt = formatDate(val, "startsAt") })
     rw(v, "minutes", () => row.minutes, val => { row.minutes = val ?? null })
     rw(v, "reason", () => row.reason, val => { row.reason = (val == null || val === "") ? null : text(val, "reason") })
-    rw(v, "done", () => row.completedAt !== null, val => { row.completedAt = flag(val, "done") ? (row.completedAt ?? localISO(new Date())) : null })
+    rw(v, "done", () => {
+      const t = lineTask(row)
+      return row.kind === "task" && ((keepsOwnTick(row, t) && row.completedAt !== null) || (t?.completedAt ?? null) !== null)
+    }, val => setLineDone(row, flag(val, "done")))
     const proxy = sealView(v, "day line")
     lineRowByView.set(proxy, row)
     return proxy
@@ -445,7 +471,13 @@
     let next = nextSortOrder(prev)
     const rows = items.map(item => {
       const backed = item && typeof item === "object" ? lineRowByView.get(item) : null
-      if (backed) { backed.dayKey = key; return backed }
+      if (backed) {
+        if (backed.startsAt && backed.dayKey !== key) {
+          const at = new Date(backed.startsAt), [y, m, d] = key.split("-").map(Number)
+          at.setFullYear(y, m - 1, d); backed.startsAt = localISO(at)
+        }
+        backed.dayKey = key; return backed
+      }
       const values = typeof item === "string" ? { text: item } : item
       checkFields(values, order, "day line")
       const row = { id: uuid(), dayKey: key, projectID: null, kind: "text", text: "", taskID: null, startsAt: null, minutes: null, reason: null, completedAt: null, sortOrder: next }
@@ -725,7 +757,7 @@ you better than the commands below.
   const formatDuration = m => { const w = Math.round(m); return w < 60 ? `${w}m` : (w % 60 ? `${Math.floor(w / 60)}h${pad(w % 60)}m` : `${Math.floor(w / 60)}h`) }
   function details(e, checkCounts) {
     const f = []
-    if (e.completed ?? e.completedAt !== null) f.push("completed")
+    if (e.completed ?? workRow(e).completedAt !== null) f.push("completed")
     if (e.archived ?? e.archivedAt !== null) f.push("archived")
     if (e.dueAt) f.push(`due ${localDT(e.dueAt)}`)
     const est = e.estimatedMinutes ?? (e.estimatedSeconds == null ? 0 : Math.round(e.estimatedSeconds / 60))

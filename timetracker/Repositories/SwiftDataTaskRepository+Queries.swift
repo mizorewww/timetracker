@@ -56,6 +56,21 @@ nonisolated extension SwiftDataTaskRepository {
             .sorted(by: persistentIdentityOrder)
     }
 
+    /// With `now`, as it was then: a command that arrives late does not reach
+    /// the days that began after it.
+    func recurrenceFacts(tasks: [TaskNode]? = nil, at now: Date? = nil) throws -> TaskRecurrenceFacts {
+        try TaskRecurrenceFacts(
+            taskIDs: Set((tasks ?? allNodes()).map(\.id)),
+            deletedTaskIDs: deletedTaskIDs(),
+            rules: taskRecurrenceRules(),
+            occurrences: taskRecurrenceOccurrences().filter { occurrence in
+                guard let now else { return true }
+                let timeZone = TimeZone(identifier: occurrence.timeZoneIdentifier) ?? .current
+                return occurrence.occurrenceDayKey <= TaskRecurrenceDayKey.value(for: now, timeZone: timeZone)
+            }
+        )
+    }
+
     func taskQuantityGoals() throws -> [TaskQuantityGoal] {
         try context.fetch(FetchDescriptor<TaskQuantityGoal>())
             .visibleDeduplicatedByID()

@@ -24,6 +24,7 @@ final class TimelineTrayView: UIView,
     var onSelectChip: ((TimelineTrayChip) -> Void)?
     var accessibilityActionsForChip: ((TimelineTrayChip) -> [RowAction])?
     var onTapReplan: (() -> Void)?
+    var onDragEnd: (() -> Void)?
     var onDrop: ((TimelineDragPayload, _ toInbox: Bool) -> Void)?
 
     private let collectionView: UICollectionView
@@ -178,6 +179,8 @@ final class TimelineTrayView: UIView,
         guard case let .chip(chip) = activeItems[ip.item], let payload = chip.payload else { return [] }
         return [payload.makeDragItem(title: chip.title)]
     }
+
+    func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) { onDragEnd?() }
 
     func dropInteraction(_: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { TimelineDragPayload.from(session)?.draggedLineID != nil }
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit _: any UIDropSession) { setDropHighlight(inboxButton: interaction.view === inboxButton, active: false) }

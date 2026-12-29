@@ -19986,50 +19986,6 @@
         }
       }
     },
-    "timeline.resize.bottomHandle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adjust end time"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "调整结束时间"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "調整結束時間"
-          }
-        }
-      }
-    },
-    "timeline.resize.topHandle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adjust start time"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "调整开始时间"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "調整開始時間"
-          }
-        }
-      }
-    },
     "timeline.tray.empty": {
       "extractionState": "manual",
       "localizations": {

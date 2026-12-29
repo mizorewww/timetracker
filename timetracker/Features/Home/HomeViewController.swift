@@ -130,6 +130,18 @@ final class HomeViewController: UIViewController {
         dayPage.view.isHidden = showsTimeline
         timeline.view.isHidden = !isWide && !showsTimeline
         setContentScrollView(showsTimeline ? timeline.collectionView : dayPage.collectionView, for: .bottom)
+        claimUndo()
+    }
+
+    /// The hidden page would take a shake or ⌘Z meant for the one on screen.
+    private func claimUndo() {
+        guard viewIfLoaded?.window != nil, !isWide else { return }
+        if modeControl.selectedSegmentIndex == 1 { timeline.becomeFirstResponder() } else { dayPage.becomeFirstResponder() }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        claimUndo()
     }
 
     override func viewWillAppear(_ animated: Bool) {

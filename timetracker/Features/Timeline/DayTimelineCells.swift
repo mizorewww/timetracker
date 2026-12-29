@@ -129,8 +129,10 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         let trailing = narrow ? (b.width - 2) : (checkboxButton.frame.minX - 2)
         let textW = max(0, trailing - leading)
 
-        metaLabel.attributedText = buildMeta(item: item, style: veryNarrow ? .caption2 : .caption1, width: textW)
-        metaLabel.frame = CGRect(x: leading, y: 2, width: textW, height: ceil(metaLabel.sizeThatFits(CGSize(width: textW, height: .greatestFiniteMagnitude)).height))
+        // The circle is smaller than its button, so the line of the time may reach into it.
+        let metaW = textW + (narrow ? 0 : 10)
+        metaLabel.attributedText = buildMeta(item: item, style: veryNarrow ? .caption2 : .caption1, width: metaW)
+        metaLabel.frame = CGRect(x: leading, y: 2, width: metaW, height: ceil(metaLabel.sizeThatFits(CGSize(width: metaW, height: .greatestFiniteMagnitude)).height))
 
         let titleFont = Theme.font(veryNarrow ? .caption1 : (narrow ? .footnote : .subheadline), weight: .semibold, compatibleWith: traitCollection)
         var attrs: [NSAttributedString.Key: Any] = [.font: titleFont, .foregroundColor: p.isCompleted ? UIColor.secondaryLabel : .label]
@@ -447,9 +449,11 @@ final class TimelineDropPlaceholderView: UIView {
 final class TimelineResizeOverlayView: UIView, UIGestureRecognizerDelegate {
     enum Edge { case top, bottom }
 
-    var onResize: ((Edge, UIGestureRecognizer.State, CGPoint) -> Void)?
+    /// With the way of the finger since it came down.
+    var onResize: ((Edge, UIGestureRecognizer.State, CGFloat) -> Void)?
     weak var blockedScrollPan: UIGestureRecognizer?
     private let handles = [UIView(), UIView()]
+    private var touchDownY: CGFloat = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -459,20 +463,16 @@ final class TimelineResizeOverlayView: UIView, UIGestureRecognizerDelegate {
         layer.borderWidth = 2
         layer.cornerRadius = 10
         layer.cornerCurve = .continuous
-        for (handle, (dotY, labelKey, id)) in zip(handles, [(CGFloat(34), "timeline.resize.topHandle", "timeline.resize.top"), (10, "timeline.resize.bottomHandle", "timeline.resize.bottom")]) {
-            handle.isAccessibilityElement = true
-            handle.accessibilityTraits = .adjustable
-            handle.accessibilityLabel = AppStrings.localized(labelKey)
-            handle.accessibilityIdentifier = id
+        for (handle, dotY) in zip(handles, [CGFloat(34), 10]) {
             let dot = CALayer()
             dot.borderWidth = 2.5
             dot.cornerRadius = 6
             dot.frame = CGRect(x: Theme.minimumTarget / 2 - 6, y: dotY - 6, width: 12, height: 12)
             handle.layer.addSublayer(dot)
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
-            pan.cancelsTouchesInView = true
-            pan.delegate = self
-            handle.addGestureRecognizer(pan)
+            let press = UILongPressGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
+            press.minimumPressDuration = 0
+            press.delegate = self
+            handle.addGestureRecognizer(press)
             addSubview(handle)
         }
     }
@@ -500,5 +500,11 @@ final class TimelineResizeOverlayView: UIView, UIGestureRecognizerDelegate {
     override func point(inside point: CGPoint, with _: UIEvent?) -> Bool { !isHidden && handles.contains { !$0.isHidden && $0.frame.contains(point) } }
     func hitsHandle(atSuperviewPoint pt: CGPoint) -> Bool { !isHidden && point(inside: convert(pt, from: superview), with: nil) }
     func gestureRecognizer(_: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other === blockedScrollPan }
-    @objc private func handlePan(_ pan: UIPanGestureRecognizer) { onResize?(pan.view === handles[0] ? .top : .bottom, pan.state, pan.location(in: superview)) }
+    /// A recognizer begins a little after the touch, and a quick finger is on its way by then.
+    func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        touchDownY = touch.location(in: superview).y
+        return true
+    }
+
+    @objc private func handleDrag(_ press: UILongPressGestureRecognizer) { onResize?(press.view === handles[0] ? .top : .bottom, press.state, press.location(in: superview).y - touchDownY) }
 }

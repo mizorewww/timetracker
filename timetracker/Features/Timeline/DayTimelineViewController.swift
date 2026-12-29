@@ -56,7 +56,7 @@ final class DayTimelineViewController: UIViewController,
     private var actualItems: [TimelineActualSegmentItem] = []
     private var unfinishedLines: [PageLine] = []
     private var selectedResizeLineID: UUID?
-    private var activeResize: (lineID: UUID, dayKey: String, edge: TimelineResizeOverlayView.Edge, initial: DateInterval, startY: CGFloat, current: DateInterval)?
+    private var activeResize: (lineID: UUID, dayKey: String, edge: TimelineResizeOverlayView.Edge, initial: DateInterval, current: DateInterval)?
     private var activeDrag: (origin: CGPoint, moved: Bool)?
     private var activeDrop: (payload: TimelineDragPayload, viewPoint: CGPoint, lastStart: Date)?
     private var selectedAXColumn: DayTimelineColumnMode = .planOnly
@@ -78,6 +78,7 @@ final class DayTimelineViewController: UIViewController,
         planActions.onSelectDay = onSelectDay
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
+        trayView.onDragEnd = { [weak self] in self?.claimUndo() }
         trayView.onTapReplan = { [weak self] in
             if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) }
         }
@@ -145,7 +146,7 @@ final class DayTimelineViewController: UIViewController,
             collectionView.addGestureRecognizer(g)
         }
         resizeOverlay.blockedScrollPan = collectionView.panGestureRecognizer
-        resizeOverlay.onResize = { [weak self] in self?.handleOverlayResize(edge: $0, state: $1, location: $2) }
+        resizeOverlay.onResize = { [weak self] in self?.handleOverlayResize(edge: $0, state: $1, dy: $2) }
         columnDividerView.backgroundColor = UIColor.separator.withAlphaComponent(0.45)
         columnDividerView.isUserInteractionEnabled = false
         emptyPlanHintLabel.textColor = .secondaryLabel
@@ -385,6 +386,11 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
+    /// The first responder is who a shake or ⌘Z reaches, and a drag gives it back to whoever had it before.
+    func claimUndo() {
+        if planUndoManager.canUndo { becomeFirstResponder() }
+    }
+
     // MARK: - Selection & Resize Overlay
 
     private func setSelectedLine(_ lineID: UUID?) {
@@ -406,18 +412,18 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    private func handleOverlayResize(edge: TimelineResizeOverlayView.Edge, state: UIGestureRecognizer.State, location: CGPoint) {
+    private func handleOverlayResize(edge: TimelineResizeOverlayView.Edge, state: UIGestureRecognizer.State, dy: CGFloat) {
         guard let g = geometry else { return }
         switch state {
         case .began:
             guard let lineID = selectedResizeLineID, let line = store.pageLine(id: lineID), let interval = store.plannedInterval(for: line) else { return }
-            activeResize = (lineID, line.dayKey, edge, interval, location.y, interval)
+            activeResize = (lineID, line.dayKey, edge, interval, interval)
             resizeOverlay.isHidden = true
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             showPlaceholder(for: interval, ignoringLineID: lineID, in: g)
         case .changed:
             guard var r = activeResize else { return }
-            let updated = g.resizedInterval(initial: r.initial, movesStart: r.edge == .top, dy: location.y - r.startY)
+            let updated = g.resizedInterval(initial: r.initial, movesStart: r.edge == .top, dy: dy)
             if updated != r.current {
                 r.current = updated
                 activeResize = r
@@ -427,7 +433,7 @@ final class DayTimelineViewController: UIViewController,
         case .ended, .cancelled, .failed:
             let finished = activeResize
             activeResize = nil
-            endDropPreview(clearSelection: true)
+            endDropPreview()
             if state == .ended, let finished, finished.current != finished.initial {
                 let mins = max(TimelineDateMath.minimumBlockMinutes, Int((finished.current.duration / 60).rounded()))
                 let msg = String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(mins * 60))
@@ -542,6 +548,7 @@ final class DayTimelineViewController: UIViewController,
         let moved = activeDrag?.moved ?? true
         activeDrag = nil
         if !moved, selectedResizeLineID != nil { updateResizeOverlay() } else { setSelectedLine(nil) }
+        claimUndo()
     }
 
     func collectionView(_ cv: UICollectionView, dropSessionDidUpdate session: any UIDropSession, withDestinationIndexPath _: IndexPath?) -> UICollectionViewDropProposal {

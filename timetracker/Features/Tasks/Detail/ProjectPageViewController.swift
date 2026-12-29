@@ -148,6 +148,19 @@ final class ProjectPageViewController: PageEditorViewController {
             session.synchronize()
         }
         super.updateProperties()
+        updateTitle()
+    }
+
+    func scrollViewDidScroll(_: UIScrollView) {
+        updateTitle()
+    }
+
+    /// The bar names the project once the title in the page has scrolled away.
+    private func updateTitle() {
+        guard isMultiSelecting == false else { return }
+        let scrolled = collectionView.contentOffset.y + collectionView.adjustedContentInset.top
+        let shown = scrolled > Theme.minimumTarget ? store.task(for: taskID)?.title : nil
+        if title != shown { title = shown }
     }
 
     // MARK: - Saving (Header, Checklist, Body)
@@ -232,7 +245,7 @@ final class ProjectPageViewController: PageEditorViewController {
             navigationItem.rightBarButtonItems = [multiSelectToolbar.doneItem]
             bottomBar = multiSelectToolbar.bar
         } else {
-            title = nil
+            updateTitle()
             navigationItem.hidesBackButton = false
             navigationItem.rightBarButtonItems = [moreItem, favoriteItem]
         }

@@ -844,6 +844,18 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }
 }
 
+/// A `bottomBar` that takes every tap on it and in the gap around it. A toolbar passes on
+/// those between its buttons, and the row below would open.
+final class BottomToolbar: UIToolbar {
+    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
+        bounds.insetBy(dx: 0, dy: -8).contains(point)
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        super.hitTest(point, with: event) ?? (self.point(inside: point, with: event) ? self : nil)
+    }
+}
+
 /// Takes touches up to the edges of its row, where a thumb lands.
 private final class RowMenuButton: UIButton {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {

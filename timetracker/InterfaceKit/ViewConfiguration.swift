@@ -6,17 +6,22 @@ import UIKit
 struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
     var insets: NSDirectionalEdgeInsets
     var minimumHeight: CGFloat
+    /// Gives the content the whole width of the row and the margins as its own, for
+    /// a part of it that scrolls to the edges of the screen.
+    let fillsWidth: Bool
     let make: () -> Content
     let update: (Content) -> Void
 
     init(
         insets: NSDirectionalEdgeInsets = NSDirectionalEdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16),
         minimumHeight: CGFloat = 0,
+        fillsWidth: Bool = false,
         make: @escaping () -> Content = { Content() },
         update: @escaping (Content) -> Void
     ) {
         self.insets = insets
         self.minimumHeight = minimumHeight
+        self.fillsWidth = fillsWidth
         self.make = make
         self.update = update
     }
@@ -46,13 +51,14 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
         // Lines the content up with system content, whose margins follow the
         // cell's horizontally.
         preservesSuperviewLayoutMargins = true
+        content.preservesSuperviewLayoutMargins = configuration.fillsWidth
         let guide = layoutMarginsGuide
         // The self-sizing pass may briefly impose an estimated height.
         bottom.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             top,
-            content.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+            content.leadingAnchor.constraint(equalTo: configuration.fillsWidth ? leadingAnchor : guide.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: configuration.fillsWidth ? trailingAnchor : guide.trailingAnchor),
             bottom,
             minimumHeight,
         ])

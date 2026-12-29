@@ -6,10 +6,6 @@ extension TimeTrackerStore {
         checklistDomainStore.items(for: taskID)
     }
 
-    func checklistVisual(for item: ChecklistItem) -> ChecklistItemVisual? {
-        checklistDomainStore.visual(for: item.id)
-    }
-
     /// What a row shows of a task's checklist. Nobody ticks off the one of a
     /// daily task itself.
     func checklistProgress(for task: TaskNode) -> ChecklistProgress? {

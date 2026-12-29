@@ -60,11 +60,6 @@ final class TimeTrackerStore {
     /// Set when a read-model refresh fails, so the next foreground reloads
     /// everything rather than catching up only on history it already read.
     @ObservationIgnored var needsFullRefresh = false
-    /// Tasks-page row supplement projection cache (recurrence roles +
-    /// quantity progress). Keyed by taskReadModelRevision; see
-    /// TimeTrackerStore+TaskReadModels.swift.
-    @ObservationIgnored var taskManagementRowSupplementProjectionCache:
-        (revision: UInt64, projection: TaskManagementRowSupplementProjection)?
     /// Subtree-active-timer index cache; see TimeTrackerStore+TaskReadModels.swift.
     @ObservationIgnored var taskIDsWithActiveTimerInSubtreeCache:
         (taskRevision: UInt64, analyticsRevision: UInt, taskIDs: Set<UUID>)?

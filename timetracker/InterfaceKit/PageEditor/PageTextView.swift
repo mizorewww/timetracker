@@ -29,6 +29,12 @@ final class PageTextView: UITextView, UITextViewDelegate {
     }
 
     private let placeholderLabel = UILabel()
+    private var placeholderTop: Constraint?
+
+    override var textContainerInset: UIEdgeInsets {
+        didSet { placeholderTop?.update(offset: textContainerInset.top) }
+    }
+
     /// What the list wants in the line that has the caret, until `writePending()`.
     private var pending: (text: String, font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool)?
     private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool, showingLinks: Bool)?
@@ -77,7 +83,10 @@ final class PageTextView: UITextView, UITextViewDelegate {
         placeholderLabel.isUserInteractionEnabled = false
         placeholderLabel.adjustsFontForContentSizeCategory = true
         addSubview(placeholderLabel)
-        placeholderLabel.snp.makeConstraints { $0.top.horizontalEdges.equalToSuperview() }
+        placeholderLabel.snp.makeConstraints { make in
+            placeholderTop = make.top.equalToSuperview().constraint
+            make.horizontalEdges.equalToSuperview()
+        }
     }
 
     @available(*, unavailable)

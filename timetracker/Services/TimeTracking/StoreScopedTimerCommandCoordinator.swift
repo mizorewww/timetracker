@@ -83,7 +83,8 @@ struct StoreScopedTimerCommandCoordinator {
             let runningTaskIDs = try Set(ledger.time.activeSegments().map(\.taskID))
             guard let candidate = try ledger.time.previousTrackableEndedSegment(
                 before: ledger.now,
-                excludingTaskIDs: runningTaskIDs
+                excludingTaskIDs: runningTaskIDs,
+                trackableTaskIDs: Set(TrackableTaskCatalog(context: ledger.time.context).trackableTasks.map(\.id))
             ) else {
                 return nil
             }

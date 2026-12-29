@@ -137,7 +137,7 @@ final class ProjectListRowView: UIView {
 
         runningDot.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
         runningDot.adjustsImageSizeForAccessibilityContentSizeCategory = true
-        runningDot.tintColor = .systemGreen
+        runningDot.tintColor = .systemRed
         runningDot.setContentHuggingPriority(.required, for: .horizontal)
         runningDot.setContentCompressionResistancePriority(.required, for: .horizontal)
 
@@ -183,13 +183,14 @@ final class ProjectListRowView: UIView {
         ))
         if content.isRepeating {
             attributed.append(NSAttributedString(string: " ", attributes: [.font: font]))
-            let symbolConfig = UIImage.SymbolConfiguration(
-                font: .preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
-            )
-            if let image = UIImage(systemName: "repeat", withConfiguration: symbolConfig)?
-                .withTintColor(.secondaryLabel, renderingMode: .alwaysOriginal)
-            {
-                attributed.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
+            // The symbol takes its size from the font, as a letter does.
+            if let image = UIImage(systemName: "repeat") {
+                let symbol = NSMutableAttributedString(attachment: NSTextAttachment(image: image))
+                symbol.addAttributes([
+                    .font: UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection),
+                    .foregroundColor: UIColor.secondaryLabel,
+                ], range: NSRange(location: 0, length: symbol.length))
+                attributed.append(symbol)
             }
         }
         titleLabel.attributedText = attributed
@@ -372,47 +373,48 @@ final class ProjectCategoryHeaderCellView: UIView {
 
 // MARK: - Inline "+ New Project" Row
 
-final class InlineProjectCreateRowView: UIView, UITextFieldDelegate {
-    /// Returns true if a project was created (so the field clears and stays
-    /// ready for the next one); false ends editing.
-    var onSubmitTitle: ((String) -> Bool)?
-    /// Called when editing ends by losing focus.
+final class InlineProjectCreateRowView: UIView {
+    /// Runs on Return. Returns whether the title was taken, and the next one goes into another row.
+    var onReturn: ((String) -> Bool)?
+    /// Runs when the caret leaves a title that Return has not taken.
     var onEndEditing: ((String) -> Void)?
 
     private let icon = IconView(.title3)
     private let promptLabel = UILabel()
-    private let textField = UITextField()
-    private let stack = UIStackView()
-
-    private var isInlineEditing = false
-    private var isEndingFromReturn = false
+    private let titleView = FormTextView()
+    private var isTaken = false
+    private var isEditing = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        icon.configure(symbol: "plus", tint: .secondaryLabel)
-
-        promptLabel.text = AppStrings.localized("tasks.newProject")
         promptLabel.font = .preferredFont(forTextStyle: .body)
-        promptLabel.textColor = .secondaryLabel
         promptLabel.adjustsFontForContentSizeCategory = true
         promptLabel.numberOfLines = 0
 
-        textField.font = .preferredFont(forTextStyle: .body)
-        textField.textColor = .label
-        textField.placeholder = AppStrings.localized("tasks.newProject.placeholder")
-        textField.adjustsFontForContentSizeCategory = true
-        textField.returnKeyType = .next
-        textField.clearButtonMode = .whileEditing
-        textField.delegate = self
-        textField.accessibilityLabel = AppStrings.localized("tasks.newProject")
+        titleView.isSingleParagraph = true
+        titleView.returnKeyType = .next
+        titleView.accessibilityLabel = AppStrings.localized("tasks.newProject")
+        titleView.onChange = { [weak self] in self?.promptLabel.isHidden = $0.isEmpty == false }
+        titleView.onReturn = { [weak self] in
+            guard let self else { return }
+            // Set first: the next row takes the caret before this one hears the answer.
+            isTaken = true
+            isTaken = onReturn?(title) == true
+        }
+        titleView.onEndEditing = { [weak self] in
+            guard let self, isTaken == false else { return }
+            onEndEditing?(title)
+        }
 
-        stack.axis = .horizontal
+        let texts = UIView()
+        texts.addSubview(promptLabel)
+        promptLabel.snp.makeConstraints { $0.edges.equalToSuperview() }
+        titleView.pin(to: texts)
+
+        let stack = UIStackView(arrangedSubviews: [icon, texts])
         stack.spacing = 12
         stack.alignment = .center
-        stack.addArrangedSubview(icon)
-        stack.addArrangedSubview(promptLabel)
-        stack.addArrangedSubview(textField)
         stack.pin(to: self)
 
         snp.makeConstraints { make in
@@ -425,55 +427,25 @@ final class InlineProjectCreateRowView: UIView, UITextFieldDelegate {
         fatalError("init(coder:) is not supported")
     }
 
+    private var title: String { UserText.singleLine(titleView.text) }
+
     func configure(isEditing: Bool) {
-        let changed = isInlineEditing != isEditing
-        isInlineEditing = isEditing
         icon.configure(
             symbol: isEditing ? TaskVisualPresentation.newTaskSymbolName : "plus",
             tint: isEditing ? UIColor(resource: .accent) : .secondaryLabel
         )
-        promptLabel.hide(when: isEditing)
-        textField.hide(when: isEditing == false)
+        promptLabel.text = AppStrings.localized(isEditing ? "tasks.newProject.placeholder" : "tasks.newProject")
+        promptLabel.textColor = isEditing ? .placeholderText : .secondaryLabel
+        titleView.isHidden = isEditing == false
         isAccessibilityElement = isEditing == false
-        if isEditing == false {
-            accessibilityLabel = AppStrings.localized("tasks.newProject")
-            accessibilityTraits = .button
-            textField.text = nil
-        } else if changed {
-            textField.text = ""
+        accessibilityLabel = AppStrings.localized("tasks.newProject")
+        accessibilityTraits = .button
+        // The row may have held another title before.
+        if titleView.isFirstResponder == false, isEditing == false || self.isEditing == false || isTaken {
+            isTaken = false
+            titleView.replaceText("", isStruckThrough: false)
+            promptLabel.isHidden = false
         }
-    }
-
-    func focusField() {
-        guard isInlineEditing else { return }
-        textField.becomeFirstResponder()
-    }
-
-    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        // Never intercept Return while an input method (e.g. Chinese Pinyin)
-        // is composing candidates.
-        guard textField.markedTextRange == nil else { return true }
-        let raw = textField.text ?? ""
-        let trimmed = UserText.singleLine(raw)
-        if trimmed.isEmpty {
-            isEndingFromReturn = true
-            textField.resignFirstResponder()
-            isEndingFromReturn = false
-            _ = onSubmitTitle?("")
-            return false
-        }
-        if onSubmitTitle?(trimmed) == true {
-            textField.text = ""
-            // Keep focus for continuous rapid entry.
-            textField.becomeFirstResponder()
-        }
-        return false
-    }
-
-    func textFieldDidEndEditing(_ textField: UITextField) {
-        guard isEndingFromReturn == false, isInlineEditing else { return }
-        let trimmed = UserText.singleLine(textField.text ?? "")
-        textField.text = nil
-        onEndEditing?(trimmed)
+        self.isEditing = isEditing
     }
 }

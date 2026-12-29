@@ -292,8 +292,9 @@ final class PageLineView: UIView {
         topContainer.addSubview(contentRow)
 
         contentRow.snp.makeConstraints { make in
-            make.top.trailing.bottom.equalToSuperview()
-            contentLeading = make.leading.equalToSuperview().constraint
+            make.verticalEdges.equalToSuperview()
+            make.trailing.equalTo(topContainer.layoutMarginsGuide)
+            contentLeading = make.leading.equalTo(topContainer.layoutMarginsGuide).constraint
         }
         textColumn.snp.makeConstraints { make in
             textColumnFullWidth = make.width.equalTo(contentRow).constraint
@@ -301,13 +302,12 @@ final class PageLineView: UIView {
         textColumnFullWidth?.deactivate()
 
         completionButton.snp.makeConstraints { make in
-            completionLeading = make.leading.equalToSuperview().constraint
+            completionLeading = make.leading.equalTo(topContainer.layoutMarginsGuide).constraint
             completionCenterY = make.centerY.equalTo(textView.snp.top).constraint
             completionBottom = make.bottom.lessThanOrEqualToSuperview().constraint
         }
 
-        attributeChipsView.scrollsToScreenEdges = true
-
+        for view in [outerStack, topContainer, attributeChipsView] { view.preservesSuperviewLayoutMargins = true }
         outerStack.axis = .vertical
         outerStack.spacing = 2
         outerStack.addArrangedSubview(topContainer)

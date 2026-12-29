@@ -213,10 +213,36 @@ extension StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    /// Whether removing the line of a task would take more than its title with it.
-    static func hasProtectedContent(_ task: TaskNode, context: ModelContext) throws -> Bool {
-        try UserText.note(task.notes) != nil
+    /// Whether removing the task would take more with it than its title, `notes`
+    /// that are kept elsewhere, and the day line it is removed with.
+    static func hasProtectedContent(
+        _ task: TaskNode,
+        besides lineID: UUID? = nil,
+        notes: String? = nil,
+        context: ModelContext
+    ) throws -> Bool {
+        let taskID = task.id
+        func hasAny<Model: PersistentModel & PersistentUUIDModel>(
+            _: Model.Type,
+            where predicate: Predicate<Model>
+        ) throws -> Bool {
+            try context.fetch(FetchDescriptor<Model>(predicate: predicate))
+                .visibleDeduplicatedByID()
+                .isEmpty == false
+        }
+        return try UserText.note(task.notes) != UserText.note(notes)
             || task.remindAt != nil || task.startDayKey != nil || task.dueAt != nil
-            || StoreScopedInboxCommandCoordinator.hasWork(taskID: task.id, context: context)
+            || hasAny(TimeSegment.self, where: #Predicate { $0.taskID == taskID })
+            || hasAny(TimeSession.self, where: #Predicate { $0.taskID == taskID })
+            || hasAny(PomodoroRun.self, where: #Predicate { $0.taskID == taskID })
+            || hasAny(TaskNode.self, where: #Predicate { $0.parentID == taskID })
+            || hasAny(ChecklistItem.self, where: #Predicate { $0.taskID == taskID })
+            || hasAny(TaskQuantityGoal.self, where: #Predicate { $0.taskID == taskID })
+            || hasAny(TaskQuantityEntry.self, where: #Predicate { $0.taskID == taskID })
+            || hasAny(TaskRecurrenceRule.self, where: #Predicate { $0.templateTaskID == taskID })
+            || hasAny(TaskRecurrenceOccurrence.self, where: #Predicate { $0.generatedTaskID == taskID })
+            || hasAny(PageLine.self, where: #Predicate { $0.projectID == taskID })
+            || context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID }))
+            .visibleDeduplicatedByID().contains { $0.id != lineID }
     }
 }

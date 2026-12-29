@@ -241,8 +241,11 @@ final class TimelineTrayView: UIView,
                 content.directionalLayoutMargins = .init(top: 0, leading: 10, bottom: 0, trailing: 10)
                 content.image = UIImage(systemName: chip.symbolName, withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium))
                 content.imageProperties.tintColor = chip.isCompleted ? chip.tint.withAlphaComponent(0.5) : chip.tint
-                var attrs: [NSAttributedString.Key: Any] = [.font: Theme.font(.subheadline, weight: .medium, compatibleWith: traitCollection), .foregroundColor: chip.isCompleted ? UIColor.secondaryLabel : .label]
-                if chip.isCompleted { attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: Theme.font(.subheadline, weight: .medium, compatibleWith: traitCollection), .foregroundColor: chip.isCompleted ? UIColor.secondaryLabel : .label,
+                    // Written out, or the label keeps the line of its last text.
+                    .strikethroughStyle: chip.isCompleted ? NSUnderlineStyle.single.rawValue : 0,
+                ]
                 content.attributedText = NSAttributedString(string: chip.title, attributes: attrs)
                 bg.backgroundColor = .secondarySystemBackground
                 bg.cornerRadius = 10

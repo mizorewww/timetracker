@@ -172,32 +172,33 @@ nonisolated extension SwiftDataTimeTrackingRepository {
                 guard let end = segment.endedAt else { return false }
                 return inclusive ? end <= date : end < date
             },
-            sort: { lhs, rhs in
-                let lhsEnd = lhs.endedAt ?? .distantPast
-                let rhsEnd = rhs.endedAt ?? .distantPast
-                if lhsEnd != rhsEnd { return lhsEnd > rhsEnd }
-                return DatedIdentityOrder.newestFirst(lhs.startOrderKey, rhs.startOrderKey)
-            },
+            sort: { Self.endedLater(($0.endedAt ?? .distantPast, $0.startOrderKey), ($1.endedAt ?? .distantPast, $1.startOrderKey)) },
             accept: accept
         )
     }
 
-    /// Latest readable ended segment at or before `date` whose task is trackable
-    /// and not in `excludingTaskIDs` — the previous timer to resume. Must stay
-    /// aligned with `TimeTrackerStore.previousTimer`.
+    /// The previous timer to resume: the latest readable segment that ended at
+    /// or before `date` and that `canResume` allows.
     func previousTrackableEndedSegment(
         before date: Date,
         excludingTaskIDs: Set<UUID>,
-        trackableTaskIDs: Set<UUID>? = nil
+        trackableTaskIDs: Set<UUID>
     ) throws -> TimeSegment? {
-        try latestReadableEndedSegment(before: date, inclusive: true) { segment in
-            guard excludingTaskIDs.contains(segment.taskID) == false else { return false }
-            if let trackableTaskIDs {
-                return segment.taskID == TimeSession.unassignedTaskID
-                    || trackableTaskIDs.contains(segment.taskID)
-            }
-            return try isTrackableTask(id: segment.taskID)
+        try latestReadableEndedSegment(before: date, inclusive: true) {
+            Self.canResume($0.taskID, running: excludingTaskIDs, trackable: trackableTaskIDs)
         }
+    }
+
+    /// Whether an ended timer can be the previous one.
+    static func canResume(_ taskID: UUID, running: Set<UUID>, trackable: Set<UUID>) -> Bool {
+        running.contains(taskID) == false && (taskID == TimeSession.unassignedTaskID || trackable.contains(taskID))
+    }
+
+    static func endedLater(
+        _ lhs: (endedAt: Date, start: (Date, UUID)),
+        _ rhs: (endedAt: Date, start: (Date, UUID))
+    ) -> Bool {
+        lhs.endedAt == rhs.endedAt ? DatedIdentityOrder.newestFirst(lhs.start, rhs.start) : lhs.endedAt > rhs.endedAt
     }
 
     /// Earliest readable segment that started strictly after `date` (and at or

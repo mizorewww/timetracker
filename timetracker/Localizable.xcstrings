@@ -6349,29 +6349,6 @@
         }
       }
     },
-    "forecast.worked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Worked Total"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "累计已用"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "累計已用"
-          }
-        }
-      }
-    },
     "heatmap.picker.clear": {
       "extractionState": "manual",
       "localizations": {
@@ -9661,29 +9638,6 @@
         }
       }
     },
-    "persistence.openDataFolderFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The data folder could not be opened in Finder. Copy the diagnostics for the store location."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法在访达中打开数据文件夹。请复制诊断信息以查看存储位置。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法在 Finder 中開啟資料夾。請複製診斷資訊以查看儲存位置。"
-          }
-        }
-      }
-    },
     "persistence.openSettings": {
       "extractionState": "manual",
       "localizations": {
@@ -9703,29 +9657,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟設定"
-          }
-        }
-      }
-    },
-    "persistence.openSettingsFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings could not be opened. Open Settings from the Home Screen and check iCloud access for Time Tracker."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法打开设置。请从主屏幕打开“设置”，并检查时间追踪的 iCloud 访问权限。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法開啟設定。請從主畫面開啟「設定」，並檢查時間追蹤的 iCloud 存取權限。"
           }
         }
       }
@@ -10784,6 +10715,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "未命名計畫"
+          }
+        }
+      }
+    },
+    "project.completed.hide": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏"
+          }
+        }
+      }
+    },
+    "project.completed.show": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Place"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放回原处"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放回原處"
           }
         }
       }
@@ -17113,75 +17090,6 @@
         }
       }
     },
-    "task.recurrence.row.generatedDateFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repeating · %1$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重复任务 · %1$@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重複任務 · %1$@"
-          }
-        }
-      }
-    },
-    "task.recurrence.row.template": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repeating Template"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重复模板"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重複範本"
-          }
-        }
-      }
-    },
-    "task.recurrence.row.today": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Today’s Task"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天的任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天的任務"
-          }
-        }
-      }
-    },
     "task.recurrence.summary.daily": {
       "extractionState": "manual",
       "localizations": {
@@ -17372,19 +17280,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the repeating template. Record time on its generated task instead."
+            "value": "The first day of this repeating task has not come yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是重复模板。请在生成的任务上记录时间。"
+            "value": "这个重复任务还没到第一次的日子。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這是重複範本。請在產生的任務上記錄時間。"
+            "value": "這個重複任務還沒到第一次的日子。"
           }
         }
       }
@@ -17753,29 +17661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增分類"
-          }
-        }
-      }
-    },
-    "taskCategory.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Category"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分类"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分類"
           }
         }
       }

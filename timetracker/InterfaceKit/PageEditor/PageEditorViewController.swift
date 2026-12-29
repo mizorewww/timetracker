@@ -104,7 +104,7 @@ class PageEditorViewController: ListViewController {
     }()
 
     private lazy var editingToolbar: UIToolbar = {
-        let bar = PageEditorToolbar()
+        let bar = BottomToolbar()
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
@@ -282,7 +282,7 @@ class PageEditorViewController: ListViewController {
                     swapTitles: swaps.map(\.title)
                 ),
                 configuration: { [weak self] state in
-                    ViewConfiguration<PageLineView>(insets: Self.insets(for: line)) { view in
+                    ViewConfiguration<PageLineView>(insets: Self.insets(for: line), fillsWidth: true) { view in
                         guard let self else { return }
                         // The cell also asks again between two reloads, when more has been typed.
                         let current = self.lines.first { $0.id == line.id } ?? line
@@ -799,17 +799,5 @@ private final class PageUndoTarget {
 
     isolated deinit {
         undoManager?.removeAllActions(withTarget: self)
-    }
-}
-
-/// Takes every tap on it and in the gap around it. A toolbar passes on those between
-/// its buttons, and the row below would open.
-private final class PageEditorToolbar: UIToolbar {
-    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
-        bounds.insetBy(dx: 0, dy: -8).contains(point)
-    }
-
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        super.hitTest(point, with: event) ?? (self.point(inside: point, with: event) ? self : nil)
     }
 }

@@ -10,18 +10,29 @@ final class TaskAttributeChipsView: UIView {
     weak var presenter: UIViewController?
     var onChange: ((TaskAttributeValues) -> Void)?
     var onToggleSkip: ((TaskOccurrenceSkip) -> Void)?
+    /// What else a page can hold, offered by a chip of its own before the others.
+    var addActions: [RowAction] = [] {
+        didSet {
+            addButton.menu = RowAction.menu(addActions)
+            addButton.hide(when: addActions.isEmpty)
+        }
+    }
 
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
+    private var stackEdges: Constraint?
 
+    private let addButton = UIButton(configuration: .tinted())
     private let startButton = UIButton(configuration: .tinted())
     private let dueButton = UIButton(configuration: .tinted())
     private let remindButton = UIButton(configuration: .tinted())
-    /// Beside a reminder that cannot ring. It opens the system's settings.
+    /// Below the chips while a reminder cannot ring, where it needs no scrolling. It opens the system's settings.
     private let silencedButton = UIButton(configuration: .tinted())
     private let repeatButton = UIButton(configuration: .tinted())
     private let estimateButton = UIButton(configuration: .tinted())
     private let quantityButton = UIButton(configuration: .tinted())
+    private let silencedRow = UIView()
+    private var silencedLeading: Constraint?
 
     private var values = TaskAttributeValues()
     private var context = TaskAttributeContext()
@@ -29,18 +40,27 @@ final class TaskAttributeChipsView: UIView {
     private var areNotificationsDenied = false
 
     var contentInsets: NSDirectionalEdgeInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16) {
-        didSet {
-            guard contentInsets != oldValue else { return }
-            stack.snp.updateConstraints { make in
-                make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets)
-            }
-            invalidateIntrinsicContentSize()
-        }
+        didSet { if contentInsets != oldValue { updateInsets() } }
     }
 
-    /// On a page without cards the row runs on below the page's margins.
-    var scrollsToScreenEdges = false {
-        didSet { scrollView.clipsToBounds = !scrollsToScreenEdges }
+    /// On a page without cards the row scrolls through the page's margins.
+    override var preservesSuperviewLayoutMargins: Bool {
+        didSet { updateInsets() }
+    }
+
+    override func layoutMarginsDidChange() {
+        super.layoutMarginsDidChange()
+        updateInsets()
+    }
+
+    private func updateInsets() {
+        var insets = contentInsets
+        if preservesSuperviewLayoutMargins {
+            insets.leading += directionalLayoutMargins.leading
+            insets.trailing += directionalLayoutMargins.trailing
+        }
+        stackEdges?.update(inset: insets)
+        silencedLeading?.update(offset: insets.leading)
     }
 
     override init(frame: CGRect) {
@@ -49,7 +69,9 @@ final class TaskAttributeChipsView: UIView {
         scrollView.showsVerticalScrollIndicator = false
         scrollView.alwaysBounceHorizontal = true
         scrollView.delaysContentTouches = false
-        scrollView.pin(to: self)
+        let rows = UIStackView(arrangedSubviews: [scrollView, silencedRow])
+        rows.axis = .vertical
+        rows.pin(to: self)
 
         stack.axis = .horizontal
         stack.spacing = 8
@@ -59,15 +81,16 @@ final class TaskAttributeChipsView: UIView {
             make.height.equalTo(scrollView.frameLayoutGuide)
         }
         stack.snp.makeConstraints { make in
-            make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets)
+            stackEdges = make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets).constraint
         }
 
-        let menuButtons = [startButton, dueButton, remindButton, repeatButton, estimateButton]
+        let menuButtons = [addButton, startButton, dueButton, remindButton, repeatButton, estimateButton]
         for button in menuButtons {
             configureBaseChip(button)
             button.showsMenuAsPrimaryAction = true
             stack.addArrangedSubview(button)
         }
+        addButton.hide(when: true)
         configureBaseChip(quantityButton)
         quantityButton.addAction(UIAction { [weak self] _ in
             self?.presentQuantityEditor()
@@ -77,12 +100,19 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.addAction(UIAction { _ in
             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
         }, for: .primaryActionTriggered)
-        stack.insertArrangedSubview(silencedButton, at: 3)
+        silencedRow.addSubview(silencedButton)
+        silencedButton.snp.makeConstraints { make in
+            make.top.equalToSuperview()
+            make.bottom.equalToSuperview().inset(6)
+            silencedLeading = make.leading.equalToSuperview().offset(contentInsets.leading).constraint
+            make.trailing.lessThanOrEqualToSuperview()
+        }
         // Also the answer to the system's question brings the app back here.
         NotificationCenter.default.addObserver(
             self, selector: #selector(checkNotifications), name: UIApplication.didBecomeActiveNotification, object: nil
         )
 
+        addButton.accessibilityIdentifier = "task.attr.add"
         startButton.accessibilityIdentifier = "task.attr.start"
         dueButton.accessibilityIdentifier = "task.attr.due"
         remindButton.accessibilityIdentifier = "task.attr.remind"
@@ -204,6 +234,9 @@ final class TaskAttributeChipsView: UIView {
 
     private func refreshAppearance() {
         let now = Date()
+        styleChip(addButton, symbol: "plus", shortName: AppStrings.localized("tasks.add"), valueText: nil)
+        addButton.accessibilityValue = nil
+
         let startText = TaskAttributeFormatter.startDayText(dayKey: values.startDayKey, now: now)
         styleChip(
             startButton,
@@ -239,7 +272,7 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.configuration?.baseForegroundColor = .systemOrange
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
-        silencedButton.hide(when: values.remindAt == nil || areNotificationsDenied == false)
+        silencedRow.hide(when: values.remindAt == nil || areNotificationsDenied == false)
 
         repeatButton.hide(when: context.isGeneratedRecurrence)
         let repeatText = TaskAttributeFormatter.recurrenceText(draft: values.recurrence)
@@ -630,12 +663,11 @@ final class TaskAttributeChipsView: UIView {
         let existing = values.quantityGoal
         let hasProgress = context.hasQuantityProgress
 
+        let explanation = AppStrings.localized(
+            hasProgress ? "task.quantity.editor.unitLockedFooter" : "task.quantity.editor.footer"
+        )
         let alert = UIAlertController(
-            title: AppStrings.localized("task.quantity.editor.section"),
-            message: hasProgress
-                ? AppStrings.localized("task.quantity.editor.unitLockedFooter")
-                : AppStrings.localized("task.quantity.editor.footer"),
-            preferredStyle: .alert
+            title: AppStrings.localized("task.quantity.editor.section"), message: explanation, preferredStyle: .alert
         )
 
         var targetFieldRef: UITextField?
@@ -653,14 +685,16 @@ final class TaskAttributeChipsView: UIView {
             updateValues { $0.quantityGoal = candidate }
         }
 
-        let validate: () -> Void = {
+        let validate: () -> Void = { [weak alert] in
             let rawTarget = targetFieldRef?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let targetAmount = Int(rawTarget) ?? 0
             let unit = hasProgress
                 ? (existing?.unitLabel ?? "")
                 : UserText.singleLine(unitFieldRef?.text ?? "")
             let candidate = TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unit)
-            saveAction.isEnabled = TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate) == nil
+            let error = TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate)
+            saveAction.isEnabled = error == nil
+            alert?.message = rawTarget.isEmpty ? explanation : error?.localizedDescription ?? explanation
         }
 
         alert.addTextField { field in

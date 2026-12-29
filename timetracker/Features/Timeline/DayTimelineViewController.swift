@@ -32,7 +32,10 @@ final class DayTimelineViewController: UIViewController,
     private let columnSegment = UISegmentedControl(items: [AppStrings.localized("timeline.column.plan"), AppStrings.localized("timeline.column.actual")])
     private var columnHeaderHeight: Constraint?
     private let layout = DayTimelineCollectionViewLayout()
-    private(set) lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
+    private(set) lazy var collectionView: UICollectionView = ListCollectionView(
+        frame: .zero,
+        collectionViewLayout: layout
+    )
     private let placeholderView = TimelineDropPlaceholderView()
     private let resizeOverlay = TimelineResizeOverlayView()
     private let columnDividerView = UIView()

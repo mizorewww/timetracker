@@ -289,6 +289,7 @@ final class TasksViewController: SearchableListViewController {
             iconName: section.iconName,
             colorHex: section.colorHex,
             includesInForecast: section.includesInForecast,
+            hiddenCount: isExpanded ? nil : store.partitionedRootTasks(in: section).openRootTaskIDs.count,
             isExpanded: isExpanded,
             isFirstGroup: isFirstGroup,
             hasMenu: menu.isEmpty == false
@@ -482,7 +483,12 @@ final class TasksViewController: SearchableListViewController {
             }
             return false
         }
-        return createInlineProject(title: title, categoryID: categoryID)
+        guard createInlineProject(title: title, categoryID: categoryID) else { return false }
+        // The new project pushed the row down, maybe below the keyboard.
+        reload()
+        updatePropertiesIfNeeded()
+        scrollToRow("add.\(sectionID)")
+        return true
     }
 
     private func handleInlineEndEditing(title: String, sectionID: String, categoryID: UUID?) {
@@ -664,7 +670,7 @@ final class TasksViewController: SearchableListViewController {
 
     // MARK: - Reordering
 
-    /// A task that comes from another category moves here. The section it left also gets its new rows and has nothing to do.
+    /// A task that comes from another category moves here.
     private func didReorder(_ rowIDs: [String], in section: TaskTreeSection, isExpanded: Bool) {
         let previous = store.partitionedRootTasks(in: section).openRootTaskIDs
         let next = rowIDs.compactMap(UUID.init).filter { store.task(for: $0)?.isCompleted == false }

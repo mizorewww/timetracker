@@ -261,6 +261,8 @@ struct ProjectCategoryHeaderContent: Hashable {
     let iconName: String
     let colorHex: String?
     let includesInForecast: Bool
+    /// The open projects a collapsed category hides.
+    let hiddenCount: Int?
     let isExpanded: Bool
     let isFirstGroup: Bool
     let hasMenu: Bool
@@ -272,6 +274,7 @@ final class ProjectCategoryHeaderCellView: UIView {
     private let iconView = UIImageView()
     private let titleLabel = UILabel()
     private let forecastIcon = UIImageView(image: UIImage(systemName: "chart.line.downtrend.xyaxis"))
+    private let countLabel = UILabel()
     private let menuButton = UIButton(configuration: .bare)
     private let headerTapArea = UIControl()
     private let rowStack = UIStackView()
@@ -299,12 +302,16 @@ final class ProjectCategoryHeaderCellView: UIView {
         forecastIcon.adjustsImageSizeForAccessibilityContentSizeCategory = true
         forecastIcon.tintColor = .secondaryLabel
 
-        for view in [chevron, iconView, forecastIcon] {
+        countLabel.font = Theme.font(.subheadline, monospacedDigits: true)
+        countLabel.textColor = .secondaryLabel
+        countLabel.adjustsFontForContentSizeCategory = true
+
+        for view in [chevron, iconView, forecastIcon, countLabel] {
             view.setContentHuggingPriority(.required, for: .horizontal)
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
 
-        let identity = UIStackView(arrangedSubviews: [iconView, titleLabel, forecastIcon, chevron, UIView()])
+        let identity = UIStackView(arrangedSubviews: [iconView, titleLabel, forecastIcon, countLabel, chevron, UIView()])
         identity.spacing = 8
         identity.alignment = .center
         identity.isUserInteractionEnabled = false
@@ -355,14 +362,17 @@ final class ProjectCategoryHeaderCellView: UIView {
         iconView.image = UIImage(systemName: content.iconName)
         iconView.tintColor = UIColor.task(hex: content.colorHex) ?? .secondaryLabel
         forecastIcon.hide(when: content.includesInForecast)
+        countLabel.text = content.hiddenCount.map { $0.formatted() }
+        countLabel.hide(when: content.hiddenCount == nil)
 
         chevron.setExpanded(content.isExpanded, animated: window != nil && shownSectionID == content.sectionID)
         shownSectionID = content.sectionID
 
         headerTapArea.accessibilityLabel = content.title
-        headerTapArea.accessibilityValue = content.includesInForecast
-            ? nil
-            : AppStrings.localized("taskCategory.forecastDisabled")
+        headerTapArea.accessibilityValue = ListFormatter.localizedString(byJoining: [
+            countLabel.text,
+            content.includesInForecast ? nil : AppStrings.localized("taskCategory.forecastDisabled"),
+        ].compactMap(\.self))
         headerTapArea.accessibilityHint = AppStrings.localized(content.isExpanded ? "tasks.collapse" : "tasks.expand")
         headerTapArea.accessibilityExpandedStatus = content.isExpanded ? .expanded : .collapsed
         headerTapArea.accessibilityTraits = [.header, .button]

@@ -6,10 +6,11 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
     private(set) var query = ""
     private let search = UISearchController()
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        // Rows must not show through the search field.
-        collectionView.topEdgeEffect.style = .hard
+    /// Rows must not show through the search field, and nothing is below it at the top.
+    func scrollViewDidScroll(_: UIScrollView) {
+        let isAtTop = collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top
+        let style: UIScrollEdgeEffect.Style = isAtTop ? .automatic : .hard
+        if collectionView.topEdgeEffect.style != style { collectionView.topEdgeEffect.style = style }
     }
 
     func installSearch(prompt: String) {

@@ -191,6 +191,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
         willChangeMultiSelecting(editing)
         isMultiSelecting = editing
+        // The actions take the place of the tabs, as in the system's apps.
+        tabBarController?.setTabBarHidden(editing, animated: animated)
         if editing {
             selectedEditingRowIDs = []
             collectionView.isEditing = true
@@ -432,13 +434,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                 for: indexPath
             )
         }
-        source.reorderingHandlers.canReorderItem = { [weak self] in self?.canReorder($0) ?? false }
-        source.reorderingHandlers.didReorder = { [weak self] transaction in
-            for change in transaction.sectionTransactions where change.difference.isEmpty == false {
-                UISelectionFeedbackGenerator().selectionChanged()
-                self?.sections[change.sectionIdentifier]?.onReorder?(change.finalSnapshot.items)
-            }
-        }
         return source
     }
 
@@ -661,8 +656,27 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
     }
 
-    /// The data source moves the row and reports it as `didReorder`.
-    func collectionView(_: UICollectionView, performDropWith _: any UICollectionViewDropCoordinator) {}
+    /// Left to the data source, a row dropped on the edge of a section landed
+    /// above the section's title row, wherever the gap was shown.
+    func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
+        guard let item = coordinator.items.first, let source = item.sourceIndexPath,
+              let proposed = coordinator.destinationIndexPath,
+              let id = dataSource.itemIdentifier(for: source)
+        else { return }
+        let target = destination(ofRowAt: source, proposed: proposed)
+        guard target != source, let sectionID = dataSource.sectionIdentifier(for: target.section) else { return }
+        var snapshot = dataSource.snapshot()
+        let others = snapshot.itemIdentifiers(inSection: sectionID).filter { $0 != id }
+        if others.indices.contains(target.item) {
+            snapshot.moveItem(id, beforeItem: others[target.item])
+        } else if let last = others.last {
+            snapshot.moveItem(id, afterItem: last)
+        } else { return }
+        dataSource.apply(snapshot, animatingDifferences: UIAccessibility.isReduceMotionEnabled == false)
+        coordinator.drop(item.dragItem, toItemAt: target)
+        UISelectionFeedbackGenerator().selectionChanged()
+        sections[sectionID]?.onReorder?(snapshot.itemIdentifiers(inSection: sectionID))
+    }
 
     /// Dragging for VoiceOver.
     private func reorderingActions(rowID: String) -> [UIAccessibilityCustomAction] {
@@ -691,13 +705,17 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     // MARK: - UICollectionViewDelegate
 
-    /// A dragged row stays among the reorderable rows of a section it may be in.
     func collectionView(
         _: UICollectionView,
         targetIndexPathForMoveOfItemFromOriginalIndexPath original: IndexPath,
         atCurrentIndexPath _: IndexPath,
         toProposedIndexPath proposed: IndexPath
     ) -> IndexPath {
+        destination(ofRowAt: original, proposed: proposed)
+    }
+
+    /// A dragged row stays among the reorderable rows of a section it may be in.
+    private func destination(ofRowAt original: IndexPath, proposed: IndexPath) -> IndexPath {
         guard let sectionID = dataSource.sectionIdentifier(for: original.section), let section = sections[sectionID]
         else { return original }
         if proposed.section != original.section,

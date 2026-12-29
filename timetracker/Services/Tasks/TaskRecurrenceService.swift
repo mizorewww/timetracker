@@ -62,6 +62,7 @@ nonisolated struct TaskRecurrenceService {
         )
         let stored = storedRows.latestByID()[ruleID]
         let current = stored?.deletedAt == nil ? stored : nil
+        let startsRepeating = current?.isEnabled != true
         let dominatingDate = PersistentLWWMutationDate.strictlyDominating(
             preferred: now,
             observed: storedRows.map(\.updatedAt)
@@ -147,7 +148,23 @@ nonisolated struct TaskRecurrenceService {
                 context.insert(rule)
             }
         }
-        return try generateToday(rule, templates: templates)
+        let events = try generateToday(rule, templates: templates)
+        if startsRepeating, events.isEmpty == false { try keepCompletion(of: templateTaskID, ruleID: rule.id) }
+        return events
+    }
+
+    /// A task that was done before it repeats has also done the day it starts on.
+    private func keepCompletion(of templateTaskID: UUID, ruleID: UUID) throws {
+        let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+        let tasks = try taskRepository.allNodes()
+        guard let completedAt = tasks.first(where: { $0.id == templateTaskID })?.completedAt,
+              let first = try context.fetch(
+                  FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.ruleID == ruleID })
+              ).max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey }),
+              let task = tasks.first(where: { $0.id == first.generatedTaskID })
+        else { return }
+        task.completedAt = completedAt
+        task.markMutated(at: now, deviceID: deviceID)
     }
 
     /// Marks or unmarks the latest occurrence of a rule as skipped without

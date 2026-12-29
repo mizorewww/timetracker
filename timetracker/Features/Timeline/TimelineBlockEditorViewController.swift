@@ -187,7 +187,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
                     self?.reload()
                 }
                 stepper.value = Double(max(5, draft.durationMinutes))
-                stepper.onlyAction(for: .valueChanged) { [weak self, weak stepper] in
+                stepper.onlyAction(for: .valueChanged) { [weak self, weak stepper, weak field] in
+                    field?.resignFirstResponder()
                     if let stepper { self?.draft.durationMinutes = Int(stepper.value) }
                     self?.userEditedDuration = true
                     self?.reload()

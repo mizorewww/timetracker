@@ -154,7 +154,8 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
     private func setUpViews() {
         titleField.font = Theme.font(.title3, weight: .semibold)
         titleField.returnKeyType = .done
-        titleField.clearButtonMode = .whileEditing
+        // Right above the attributes it was hit by taps meant for them.
+        titleField.clearButtonMode = .never
         titleField.accessibilityIdentifier = "newTask.title.field"
         titleField.setTextIfNeeded(draft.title)
         titleField.onChange = { [weak self] text in

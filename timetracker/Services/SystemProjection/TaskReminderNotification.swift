@@ -22,6 +22,13 @@ nonisolated struct ScheduledTaskReminder: Equatable, Hashable, Sendable {
 enum NotificationAuthorization {
     private static var isRequesting = false
 
+    /// Whether the user turned the app's notifications off, so that nothing rings.
+    static var isDenied: Bool {
+        get async {
+            await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+        }
+    }
+
     static func requestIfNeeded() {
         guard isRequesting == false else { return }
         isRequesting = true

@@ -264,7 +264,10 @@ extension ListRow {
     /// The number pad has no key that closes it.
     static func doneBar(for field: UITextField) -> UIView {
         let bar = UIToolbar()
-        bar.items = [.flexibleSpace(), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in
+        // The system's Done is a blue check mark and looks like the one that saves.
+        bar.items = [.flexibleSpace(), UIBarButtonItem(primaryAction: UIAction(
+            title: AppStrings.done, image: UIImage(systemName: "keyboard.chevron.compact.down")
+        ) { [weak field] _ in
             field?.resignFirstResponder()
         })]
         bar.sizeToFit()
@@ -470,9 +473,14 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         fatalError("init(coder:) is not supported")
     }
 
-    /// Leaves marked text (an unfinished input-method composition) alone.
+    /// What the row asked for while the user was typing.
+    private var waitingText: String?
+
+    /// A field being edited keeps its own text until the editing ends. Setting
+    /// it makes UIKit handle the keys still waiting, here amid a list update.
     func setTextIfNeeded(_ value: String) {
-        guard markedTextRange == nil, echo.isNew(value), text != value else { return }
+        guard isEditing == false else { return waitingText = value }
+        guard echo.isNew(value), text != value else { return }
         text = value
     }
 
@@ -523,6 +531,10 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     }
 
     func textFieldDidEndEditing(_: UITextField) {
+        if let waitingText {
+            self.waitingText = nil
+            setTextIfNeeded(waitingText)
+        }
         onEndEditing?()
     }
 }
@@ -596,8 +608,9 @@ final class FormTextView: UITextView, UITextViewDelegate {
         fatalError("init(coder:) is not supported")
     }
 
+    /// A view being edited keeps its own text, as in `FormTextField`.
     func setTextIfNeeded(_ value: String) {
-        guard markedTextRange == nil, echo.isNew(value), text != value else { return }
+        guard isFirstResponder == false, echo.isNew(value), text != value else { return }
         text = value
     }
 

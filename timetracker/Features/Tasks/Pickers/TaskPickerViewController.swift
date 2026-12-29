@@ -463,7 +463,10 @@ final class TaskPickerViewController: SearchableListViewController {
             content.depth = tree.depth
             content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
         }
+        // The same count as in the project list, which leaves out checklists.
+        let subtaskProgress = isCompactSuggestion ? nil : store.subtaskProgress(for: taskID)
         if isCompactSuggestion == false {
+            content.trailingCaption = subtaskProgress?.label
             content.checklist = store.checklistProgress(for: task)
             content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
         }
@@ -484,7 +487,7 @@ final class TaskPickerViewController: SearchableListViewController {
             content.isRunning ? AppStrings.running : nil,
             selectionStatus,
             content.workedSeconds.map(\.spokenWorkedTime),
-            content.checklist?.spokenLabel,
+            subtaskProgress?.spokenLabel ?? content.checklist?.spokenLabel,
         ].compactMap(\.self))
         content.accessibilityHint = accessibilityHint
 

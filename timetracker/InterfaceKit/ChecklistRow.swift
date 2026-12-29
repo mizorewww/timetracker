@@ -110,7 +110,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
     private var titleTrailingConstraint: Constraint?
     private let subtitleLabel = UILabel()
     private let texts = UIStackView()
-    /// Extra controls after the title.
+    /// Extra controls after the title, set before `configure`.
     let trailing = UIStackView()
     private var content: Content?
     /// What the field showed before anything was typed.
@@ -161,7 +161,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         let isSameItem = self.content?.id == content.id
         let changesState = isSameItem && self.content?.isCompleted != content.isCompleted
         self.content = content
-        let hasTrailing = trailing.arrangedSubviews.isEmpty == false
+        let hasTrailing = trailing.arrangedSubviews.contains { $0.isHidden == false }
         trailing.hide(when: hasTrailing == false)
         titleTrailingConstraint?.update(inset: hasTrailing ? 4 : 16)
         completionButton.configure(
@@ -179,12 +179,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         subtitleLabel.hide(when: hasSubtitle == false)
         titleView.textContainerInset = .init(top: 13, left: 0, bottom: hasSubtitle ? 2 : 13, right: 0)
         texts.directionalLayoutMargins = .init(top: 0, leading: 0, bottom: hasSubtitle ? 9 : 0, trailing: 0)
-        guard titleView.isFirstResponder == false else {
-            // A row that hears of every keystroke is given back what was typed.
-            // Another title was made elsewhere and only goes on from here.
-            if content.onType != nil { titleView.setTextIfNeeded(content.title) }
-            return
-        }
+        guard titleView.isFirstResponder == false else { return }
         if changesState { Motion.crossfade(titleView, showTitle) } else { showTitle() }
     }
 

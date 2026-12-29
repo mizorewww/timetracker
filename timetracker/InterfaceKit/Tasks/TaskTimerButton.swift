@@ -227,6 +227,9 @@ final class TaskTimerButton: PressableButton {
             configuration.baseBackgroundColor = .systemRed
         }
         configuration.symbolContentTransition = Motion.symbolReplacement
+        maximumContentSizeCategory = (style == .iconOnly || style == .quiet)
+            ? IconView.maximumContentSizeCategory
+            : nil
         self.configuration = configuration
         currentKind = kind
         updateMenu()

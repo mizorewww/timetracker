@@ -162,6 +162,7 @@ final class TaskRowView: UIView {
     private let timerButton = TaskTimerButton()
     private let progressStack = UIStackView()
     private let statusStack = UIStackView()
+    private let detailSpacer = UIView()
     private let detailLine = UIStackView()
     private let texts = UIStackView()
     private let summary = UIStackView()
@@ -319,14 +320,23 @@ final class TaskRowView: UIView {
             label.textColor = .secondaryLabel
         }
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        pathLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        for label in [titleLabel, pathLabel, progressLabel, workedLabel] {
+            label.setContentCompressionResistancePriority(.required, for: .vertical)
+        }
         titleLabel.showsExpansionTextWhenTruncated = true
     }
 
     private func setUpStacks() {
-        // A hidden bar still claims its width, which must not cost the time its own.
+        // Shrink the bar before truncating the "1/3" progress text when horizontal space is tight.
         let progressWidth = progressBar.widthAnchor.constraint(equalToConstant: 76)
-        progressWidth.priority = .defaultHigh
+        progressWidth.priority = UILayoutPriority(500)
         progressWidth.isActive = true
+        let progressMinWidth = progressBar.widthAnchor.constraint(greaterThanOrEqualToConstant: 20)
+        progressMinWidth.priority = UILayoutPriority(740)
+        progressMinWidth.isActive = true
+        progressBar.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        progressBar.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         progressBar.hide(when: style == .sidebar)
         progressStack.addArrangedSubviews([progressBar, rollingProgress])
         progressStack.spacing = 7
@@ -338,17 +348,15 @@ final class TaskRowView: UIView {
         statusStack.addArrangedSubviews([runningIcon, rollingWorked])
         statusStack.spacing = 6
         statusStack.alignment = .center
-        // The title gets the rest of the row.
-        for view in [rollingWorked, workedLabel] + (style == .sidebar ? [rollingProgress, progressLabel] : []) {
-            view.setContentHuggingPriority(.required, for: .horizontal)
-            view.setContentCompressionResistancePriority(.required, for: .horizontal)
-        }
+        detailSpacer.setContentHuggingPriority(.fittingSizeLevel, for: .horizontal)
+        detailSpacer.setContentCompressionResistancePriority(.fittingSizeLevel, for: .horizontal)
 
         texts.addArrangedSubviews([titleLabel, pathLabel])
         texts.axis = .vertical
         texts.spacing = 4
+        texts.alignment = .fill
         if style == .list {
-            detailLine.addArrangedSubviews([progressStack, UIView()])
+            detailLine.addArrangedSubviews([progressStack, detailSpacer])
             detailLine.spacing = 10
             detailLine.alignment = .center
             texts.addArrangedSubviews([detailLine, factsLabel])
@@ -384,11 +392,29 @@ final class TaskRowView: UIView {
         let isNarrow = style == .list && traitCollection.horizontalSizeClass == .compact
         titleLabel.numberOfLines = isLarge ? 0 : (style == .list ? 2 : 1)
         pathLabel.numberOfLines = isLarge ? 0 : 2
-        for label in [progressLabel, workedLabel] { label.numberOfLines = isLarge ? 0 : 1 }
+        for label in [titleLabel, pathLabel] {
+            label.lineBreakMode = isLarge ? .byWordWrapping : .byTruncatingTail
+        }
+        for label in [progressLabel, workedLabel] {
+            label.numberOfLines = isLarge ? 0 : 1
+            label.lineBreakMode = isLarge ? .byWordWrapping : .byTruncatingTail
+        }
+        let statusPriority: UILayoutPriority = isLarge ? .defaultLow : .required
+        for view in [rollingWorked, workedLabel] {
+            view.setContentHuggingPriority(statusPriority, for: .horizontal)
+            view.setContentCompressionResistancePriority(statusPriority, for: .horizontal)
+        }
+        let progressHugging: UILayoutPriority = isLarge ? .defaultLow : .required
+        let progressCompression: UILayoutPriority = isLarge ? .defaultHigh : .required
+        for view in [rollingProgress, progressLabel] {
+            view.setContentHuggingPriority(progressHugging, for: .horizontal)
+            view.setContentCompressionResistancePriority(progressCompression, for: .horizontal)
+        }
+        elapsedLabel.setContentHuggingPriority(isLarge ? .defaultLow : .required, for: .horizontal)
+        elapsedLabel.setContentCompressionResistancePriority(isLarge ? .defaultHigh : .required, for: .horizontal)
         summary.alignment = isLarge ? .top : .center
         row.alignment = isLarge ? .top : .center
-        // The time on a line of its own would else give the others its width.
-        texts.alignment = isLarge ? .leading : .fill
+        texts.alignment = .fill
         if isNarrow, isLarge == false {
             detailLine.insertArrangedSubview(statusStack, at: 1)
         } else {

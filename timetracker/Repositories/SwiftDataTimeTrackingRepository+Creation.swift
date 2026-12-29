@@ -30,6 +30,8 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         if let segmentID {
             segment.id = segmentID
         }
+        // An offline command arrives later than it was given.
+        segment.createdAt = now
         context.insert(session)
         context.insert(segment)
         return segment

@@ -56,16 +56,18 @@ final class ElapsedTimeLabel: UILabel {
         }
     }
 
+    static func formattedText(startedAt: Date, endedAt: Date?, now: Date = Date()) -> String {
+        if let endedAt, endedAt <= now {
+            return DurationFormatter.compact(TrackedTimePolicy.elapsedSeconds(
+                startedAt: startedAt, endedAt: endedAt, now: now
+            ))
+        }
+        // Counts from the start itself, as the Live Activity does.
+        return DurationFormatter.clock(max(0, Int(now.timeIntervalSince(startedAt))))
+    }
+
     private func refresh() {
         guard let interval else { return }
-        let now = Date()
-        if isOver {
-            text = DurationFormatter.compact(TrackedTimePolicy.elapsedSeconds(
-                startedAt: interval.start, endedAt: interval.end, now: now
-            ))
-        } else {
-            // Counts from the start itself, as the Live Activity does.
-            text = DurationFormatter.clock(max(0, Int(now.timeIntervalSince(interval.start))))
-        }
+        text = Self.formattedText(startedAt: interval.start, endedAt: interval.end, now: Date())
     }
 }

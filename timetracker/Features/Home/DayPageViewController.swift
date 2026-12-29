@@ -101,7 +101,11 @@ final class DayPageViewController: PageEditorViewController {
                 details.append(AppStrings.localized("project.occurrences.status.skipped"))
             }
             if isStep, workTask?.isCompleted == true { details.append(AppStrings.localized("page.meta.wholeTaskDone")) }
-            if let mins = line.minutes, mins > 0 {
+            if let plan = store.plannedInterval(for: line) {
+                details.append(TimelinePlanActions.timeRangeText(
+                    fullInterval: plan, dayInterval: TimelineDateMath.dayInterval(for: selectedDay)
+                ))
+            } else if let mins = line.minutes, mins > 0 {
                 details.append(String(
                     format: AppStrings.localized("page.meta.dayEstimateFormat"),
                     DurationFormatter.compact(mins * 60)

@@ -15089,6 +15089,29 @@
         }
       }
     },
+    "task.attr.remind.silenced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are off, so this won’t alert"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知已关闭，不会响"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知已關閉，不會響"
+          }
+        }
+      }
+    },
     "task.attr.remind.timeOnlyFormat": {
       "extractionState": "manual",
       "localizations": {

@@ -17,6 +17,8 @@ final class TaskAttributeChipsView: UIView {
     private let startButton = UIButton(configuration: .tinted())
     private let dueButton = UIButton(configuration: .tinted())
     private let remindButton = UIButton(configuration: .tinted())
+    /// Beside a reminder that cannot ring. It opens the system's settings.
+    private let silencedButton = UIButton(configuration: .tinted())
     private let repeatButton = UIButton(configuration: .tinted())
     private let estimateButton = UIButton(configuration: .tinted())
     private let quantityButton = UIButton(configuration: .tinted())
@@ -24,6 +26,7 @@ final class TaskAttributeChipsView: UIView {
     private var values = TaskAttributeValues()
     private var context = TaskAttributeContext()
     private var hasConfigured = false
+    private var areNotificationsDenied = false
 
     var contentInsets: NSDirectionalEdgeInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16) {
         didSet {
@@ -70,10 +73,20 @@ final class TaskAttributeChipsView: UIView {
             self?.presentQuantityEditor()
         }, for: .primaryActionTriggered)
         stack.addArrangedSubview(quantityButton)
+        configureBaseChip(silencedButton)
+        silencedButton.addAction(UIAction { _ in
+            UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
+        }, for: .primaryActionTriggered)
+        stack.insertArrangedSubview(silencedButton, at: 3)
+        // Also the answer to the system's question brings the app back here.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(checkNotifications), name: UIApplication.didBecomeActiveNotification, object: nil
+        )
 
         startButton.accessibilityIdentifier = "task.attr.start"
         dueButton.accessibilityIdentifier = "task.attr.due"
         remindButton.accessibilityIdentifier = "task.attr.remind"
+        silencedButton.accessibilityIdentifier = "task.attr.remind.silenced"
         repeatButton.accessibilityIdentifier = "task.attr.repeat"
         estimateButton.accessibilityIdentifier = "task.attr.estimate"
         quantityButton.accessibilityIdentifier = "task.attr.quantity"
@@ -111,6 +124,7 @@ final class TaskAttributeChipsView: UIView {
         self.values = values
         self.context = context
         refreshAppearance()
+        checkNotifications()
     }
 
     func configure(draft: TaskEditorDraft, store: TimeTrackerStore? = nil) {
@@ -210,6 +224,17 @@ final class TaskAttributeChipsView: UIView {
             valueText: remindText
         )
 
+        styleChip(
+            silencedButton,
+            symbol: "bell.slash",
+            shortName: AppStrings.localized("task.attr.remind.silenced"),
+            valueText: nil
+        )
+        silencedButton.configuration?.baseForegroundColor = .systemOrange
+        silencedButton.configuration?.baseBackgroundColor = .systemOrange
+        silencedButton.accessibilityValue = nil
+        silencedButton.hide(when: values.remindAt == nil || areNotificationsDenied == false)
+
         repeatButton.hide(when: context.isGeneratedRecurrence)
         let repeatText = TaskAttributeFormatter.recurrenceText(draft: values.recurrence)
         let repeatEnabled = !(context.isRecurrenceBlockedByActiveWork && values.activeRecurrence == nil)
@@ -241,12 +266,23 @@ final class TaskAttributeChipsView: UIView {
         )
     }
 
+    @objc private func checkNotifications() {
+        guard values.remindAt != nil else { return }
+        Task { [weak self] in
+            let isDenied = await NotificationAuthorization.isDenied
+            guard let self, areNotificationsDenied != isDenied else { return }
+            areNotificationsDenied = isDenied
+            refreshAppearance()
+        }
+    }
+
     private func updateValues(_ mutate: (inout TaskAttributeValues) -> Void) {
         var next = values
         mutate(&next)
         guard next != values else { return }
         values = next
         refreshAppearance()
+        checkNotifications()
         onChange?(next)
     }
 

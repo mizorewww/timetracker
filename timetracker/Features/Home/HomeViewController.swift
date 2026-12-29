@@ -23,6 +23,9 @@ final class HomeViewController: UIViewController {
     private var isRecordsExpanded = false
     private var seenReturnsToStart = 0
     private var isWriting = false
+    private var pageTopWithoutWeek: Constraint?
+    /// How far the page scrolled to keep its text in place when the week went.
+    private var scrolledForWeek: CGFloat = 0
 
     private var store: TimeTrackerStore { context.store }
     override var undoManager: UndoManager? { dayPage.undoManager }
@@ -74,10 +77,12 @@ final class HomeViewController: UIViewController {
             make.top.horizontalEdges.equalTo(mainColumn.safeAreaLayoutGuide)
         }
         dayPage.view.snp.makeConstraints { make in
-            make.top.equalTo(weekStrip.snp.bottom)
+            make.top.equalTo(weekStrip.snp.bottom).priority(.high)
+            pageTopWithoutWeek = make.top.equalTo(mainColumn.safeAreaLayoutGuide).constraint
             make.horizontalEdges.bottom.equalToSuperview()
         }
 
+        pageTopWithoutWeek?.deactivate()
         registerForTraitChanges([UITraitVerticalSizeClass.self]) { (controller: Self, _) in controller.updateWeekStrip() }
 
         columns.isLayoutMarginsRelativeArrangement = true
@@ -198,14 +203,16 @@ final class HomeViewController: UIViewController {
     /// On a phone held sideways the keyboard leaves room for the text or the week, not both.
     private func updateWeekStrip() {
         let hides = isWriting && traitCollection.verticalSizeClass == .compact
-        guard hides != weekStrip.isCollapsed else { return }
+        guard hides != weekStrip.isHidden else { return }
         let list = dayPage.collectionView
-        let height = weekStrip.bounds.height
-        weekStrip.isCollapsed = hides
+        weekStrip.isHidden = hides
+        pageTopWithoutWeek?.isActive = hides
         view.layoutIfNeeded()
         // The text stays where it is on the screen.
-        let moved = hides ? -height : weekStrip.bounds.height
-        list.contentOffset.y = max(-list.adjustedContentInset.top, list.contentOffset.y + moved)
+        let old = list.contentOffset.y
+        let wanted = hides ? old - weekStrip.bounds.height : old + scrolledForWeek
+        list.contentOffset.y = max(-list.adjustedContentInset.top, wanted)
+        scrolledForWeek = hides ? old - list.contentOffset.y : 0
     }
 
     private func updateNavigationItems() {

@@ -60,10 +60,8 @@ final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewD
         updateHeight()
     }
 
-    var isCollapsed = false { didSet { updateHeight() } }
-
     private func updateHeight() {
-        heightConstraint?.update(offset: isCollapsed ? 0 : traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 88 : 72)
+        heightConstraint?.update(offset: traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 88 : 72)
     }
 
     @available(*, unavailable)

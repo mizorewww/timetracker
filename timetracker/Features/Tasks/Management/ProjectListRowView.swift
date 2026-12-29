@@ -12,7 +12,6 @@ struct ProjectListRowContent: Hashable {
         case running(startedAt: Date)
         case subtasks(label: String, hasRunningDescendant: Bool)
         case completedDate(String)
-        case completedMark
     }
 
     let taskID: UUID
@@ -47,7 +46,6 @@ final class ProjectListRowView: UIView {
     private let accessoryStack = UIStackView()
     private let runningDot = UIImageView(image: UIImage(systemName: "timer.circle.fill"))
     private let trailingTextLabel = UILabel()
-    private let completedIcon = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     private let elapsedLabel = ElapsedTimeLabel()
     private let timerButton = TaskTimerButton()
     private let mainStack = UIStackView()
@@ -149,12 +147,6 @@ final class ProjectListRowView: UIView {
         trailingTextLabel.setContentHuggingPriority(.required, for: .horizontal)
         trailingTextLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        completedIcon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .body)
-        completedIcon.adjustsImageSizeForAccessibilityContentSizeCategory = true
-        completedIcon.tintColor = .tertiaryLabel
-        completedIcon.setContentHuggingPriority(.required, for: .horizontal)
-        completedIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
-
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
         elapsedLabel.textColor = .systemGreen
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
@@ -167,7 +159,6 @@ final class ProjectListRowView: UIView {
         accessoryStack.alignment = .center
         accessoryStack.addArrangedSubview(runningDot)
         accessoryStack.addArrangedSubview(trailingTextLabel)
-        accessoryStack.addArrangedSubview(completedIcon)
         accessoryStack.addArrangedSubview(elapsedLabel)
         accessoryStack.addArrangedSubview(timerButton)
         accessoryStack.setContentHuggingPriority(.required, for: .horizontal)
@@ -207,7 +198,6 @@ final class ProjectListRowView: UIView {
     private func configureTrailing(_ content: ProjectListRowContent) {
         runningDot.hide(when: true)
         trailingTextLabel.hide(when: true)
-        completedIcon.hide(when: true)
         elapsedLabel.hide(when: true)
         timerButton.hide(when: true)
 
@@ -232,9 +222,6 @@ final class ProjectListRowView: UIView {
             elapsedLabel.stop()
             trailingTextLabel.text = text
             trailingTextLabel.hide(when: false)
-        case .completedMark:
-            elapsedLabel.stop()
-            completedIcon.hide(when: false)
         }
 
         let hasVisibleAccessory = accessoryStack.arrangedSubviews.contains { $0.isHidden == false }

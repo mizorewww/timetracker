@@ -19,18 +19,18 @@ nonisolated struct RankingPlannedTask: Equatable, Sendable {
     static func from(
         lines: [PageLine],
         taskByID: [UUID: TaskNode],
-        latestTaskID: (UUID) -> UUID
+        recurrence: TaskRecurrenceFacts
     ) -> [Self] {
         lines.compactMap { line in
             guard line.kind == .task,
                   let taskID = line.taskID,
                   taskByID[taskID] != nil,
-                  line.isCompleted(taskByID: taskByID) == false
+                  line.isCompleted(taskByID: taskByID, recurrence: recurrence) == false
             else {
                 return nil
             }
             return Self(
-                taskID: latestTaskID(taskID),
+                taskID: recurrence.workTaskID(for: taskID),
                 dayKey: line.dayKey,
                 startsAt: line.startsAt,
                 minutes: line.minutes

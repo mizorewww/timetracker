@@ -400,7 +400,7 @@ struct TaskNodeEntityQuery: EntityStringQuery {
         let todayKey = TaskRecurrenceDayKey.value(for: Date(), timeZone: .autoupdatingCurrent)
         let tasks = catalog.trackableTasks.filter {
             suggestedOnly == false
-                || (catalog.latestRecurrenceTaskIDByEarlierID[$0.id] == nil
+                || (catalog.recurrence.workTaskID(for: $0.id) == $0.id
                     && $0.isStartDayInFuture(on: todayKey) == false)
         }
         return tasks.map { task in

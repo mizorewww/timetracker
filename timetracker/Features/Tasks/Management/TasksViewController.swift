@@ -366,7 +366,7 @@ final class TasksViewController: SearchableListViewController {
         if let activeSegment {
             trailing = .running(startedAt: activeSegment.startedAt)
             trailingSpoken = AppStrings.running
-        } else if let completedAt = displayTask.completedAt {
+        } else if let completedAt = actionTask.completedAt {
             let dateText = TaskAttributeFormatter.completedDateText(completedAt)
             trailing = .completedDate(dateText)
             trailingSpoken = String(format: AppStrings.localized("tasks.completedOnFormat"), dateText)
@@ -376,9 +376,6 @@ final class TasksViewController: SearchableListViewController {
                 subtaskProgress.spokenLabel,
                 hasRunningDescendant ? AppStrings.running : nil,
             ].compactMap(\.self))
-        } else if actionTask.isCompleted {
-            trailing = .completedMark
-            trailingSpoken = AppStrings.localized("tasks.completed.spoken")
         } else if store.isTaskAvailableForTracking(actionTask) {
             trailing = .timer(store.timerActionKind(for: actionTask))
             trailingSpoken = nil
@@ -390,7 +387,7 @@ final class TasksViewController: SearchableListViewController {
         let now = Date()
         // Only a start day still ahead matters here.
         let startDayKey = displayTask.startDayKey.flatMap { $0 > TaskAttributeFormatter.todayDayKey(now: now) ? $0 : nil }
-        let dates = displayTask.isCompleted ? [] : [
+        let dates = actionTask.isCompleted ? [] : [
             TaskAttributeFormatter.startDayText(dayKey: startDayKey, now: now),
             displayTask.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
         ].compactMap(\.self)
@@ -411,7 +408,7 @@ final class TasksViewController: SearchableListViewController {
             dates: dates.isEmpty ? nil : dates.joined(separator: " · "),
             isOverdue: displayTask.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } ?? false,
             isRepeating: target.isRepeating,
-            isCompleted: displayTask.isCompleted,
+            isCompleted: actionTask.isCompleted,
             trailing: trailing,
             accessibilityValue: spokenValue.isEmpty ? nil : spokenValue,
             accessibilityHint: AppStrings.localized("tasks.openDetail")
@@ -673,7 +670,9 @@ final class TasksViewController: SearchableListViewController {
     /// A task that comes from another category moves here.
     private func didReorder(_ rowIDs: [String], in section: TaskTreeSection, isExpanded: Bool) {
         let previous = store.partitionedRootTasks(in: section).openRootTaskIDs
-        let next = rowIDs.compactMap(UUID.init).filter { store.task(for: $0)?.isCompleted == false }
+        let next = rowIDs.compactMap(UUID.init).filter {
+            store.task(for: $0).map(store.rowActionTarget)?.actionTask.isCompleted == false
+        }
         if let moved = next.first(where: { previous.contains($0) == false }).flatMap(store.task) {
             _ = TaskActions.move(
                 tasks: [moved],
@@ -692,7 +691,7 @@ final class TasksViewController: SearchableListViewController {
     private func reorderFavorites(_ rowIDs: [String], targets: [TaskRowActionTarget]) {
         let previous = store.quickStartTaskIDs
         let reordered = rowIDs.compactMap(Self.taskID).compactMap { id in
-            targets.first { $0.displayTask.id == id }?.favoriteTaskID
+            targets.first { $0.displayTask.id == id }?.actionTask.id
         }
         let next = reordered + previous.filter { reordered.contains($0) == false }
         reorder(from: previous, to: next) { try $0.setQuickStartTaskIDs($1) }

@@ -8,8 +8,8 @@ nonisolated enum CommittedMutationLiveActivityProjection:
     case inactive
     case active(LiveActivityTimer)
 
-    /// Shows the timer that has run the longest. `activeSegments` are in ledger
-    /// order.
+    /// Shows the newest-started running timer. `activeSegments` are ordered
+    /// newest-started first.
     static func materialize(
         activeSegments: [TimeSegment],
         focusEndBySessionID: [UUID: Date],
@@ -34,8 +34,7 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             colorHex: display.visual.colorHex,
             startedAt: segment.startedAt,
             endsAt: focusEndBySessionID[segment.sessionID],
-            previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title),
-            latestActiveStartedAt: running.last?.startedAt
+            previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title)
         ))
     }
 }
@@ -270,10 +269,11 @@ actor CommittedMutationSystemSurfaceMaterializer {
         now: Date
     ) throws -> WidgetRecentTaskSnapshot? {
         let trackableIDs = Set(catalog.trackableTasks.map(\.id))
-        guard let previous = try ledger.latestReadableEndedSegment(before: now, inclusive: true, matching: { segment in
-            activeTaskIDs.contains(segment.taskID) == false
-                && (segment.taskID == TimeSession.unassignedTaskID || trackableIDs.contains(segment.taskID))
-        }) else {
+        guard let previous = try ledger.previousTrackableEndedSegment(
+            before: now,
+            excludingTaskIDs: activeTaskIDs,
+            trackableTaskIDs: trackableIDs
+        ) else {
             return nil
         }
         let titleSnapshot: String? = if let cached = titleSnapshotBySessionID[previous.sessionID] {

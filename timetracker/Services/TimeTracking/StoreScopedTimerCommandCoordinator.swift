@@ -82,7 +82,9 @@ struct StoreScopedTimerCommandCoordinator {
         {
             ledger.note(run)
         }
-        let running = try ledger.time.activeSegments().first { $0.taskID == taskID && $0.startedAt <= ledger.now }
+        let running = try ledger.time.activeSegments()
+            .filter { $0.taskID == taskID && $0.startedAt <= ledger.now }
+            .min { DatedIdentityOrder.oldestFirst($0.startOrderKey, $1.startOrderKey) }
         try ledger.stopOthers(than: running, for: taskID, alongside: alongside)
         if let running {
             return running.id
@@ -225,14 +227,9 @@ struct StoreScopedTimerCommandCoordinator {
             return resumedID
         }
 
-        let runningTaskIDs = Set(runningAtT.map(\.taskID))
-        guard let candidate = try ledger.time.latestReadableEndedSegment(
+        guard let candidate = try ledger.time.previousTrackableEndedSegment(
             before: ledger.now,
-            inclusive: true,
-            matching: { segment in
-                try runningTaskIDs.contains(segment.taskID) == false
-                    && (ledger.time.isTrackableTask(id: segment.taskID))
-            }
+            excludingTaskIDs: Set(runningAtT.map(\.taskID))
         ) else {
             return nil
         }

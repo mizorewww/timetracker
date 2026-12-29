@@ -206,26 +206,38 @@ final class TaskTimerButton: PressableButton {
         accessibilityHint = kind.accessibilityHint
     }
 
+    /// Shared context menu for switching to or running a task alongside the
+    /// current timer.
+    static func switchOrAlongsideActions(
+        onSwitch: @escaping () -> Void,
+        onAlongside: @escaping () -> Void
+    ) -> [RowAction] {
+        [
+            RowAction(
+                title: TaskTimerActionKind.switchTimer.title,
+                symbol: TaskTimerActionKind.switchTimer.labeledSystemImage
+            ) {
+                playFeedback()
+                onSwitch()
+            },
+            RowAction(
+                title: AppStrings.localized("timer.action.startAlongside"),
+                symbol: "plus.circle"
+            ) {
+                playFeedback()
+                onAlongside()
+            },
+        ]
+    }
+
     private func updateMenu() {
         guard currentKind == .switchTimer, onStartAlongside != nil else {
             menu = nil
             return
         }
-        menu = UIMenu(children: [
-            UIAction(
-                title: TaskTimerActionKind.switchTimer.title,
-                image: UIImage(systemName: TaskTimerActionKind.switchTimer.labeledSystemImage)
-            ) { [weak self] _ in
-                Self.playFeedback()
-                self?.onTap?()
-            },
-            UIAction(
-                title: AppStrings.localized("timer.action.startAlongside"),
-                image: UIImage(systemName: "plus.circle")
-            ) { [weak self] _ in
-                Self.playFeedback()
-                self?.onStartAlongside?()
-            },
-        ])
+        menu = RowAction.menu(Self.switchOrAlongsideActions(
+            onSwitch: { [weak self] in self?.onTap?() },
+            onAlongside: { [weak self] in self?.onStartAlongside?() }
+        ))
     }
 }

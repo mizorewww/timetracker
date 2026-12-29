@@ -2,12 +2,14 @@ import Foundation
 import SwiftData
 
 nonisolated extension SwiftDataTimeTrackingRepository {
+    /// Running segments, newest-started first.
     func activeSegments() throws -> [TimeSegment] {
         try canonicalSegments(
             nominating: FetchDescriptor<TimeSegment>(
                 predicate: #Predicate { $0.endedAt == nil }
             ),
-            matching: { $0.endedAt == nil }
+            matching: { $0.endedAt == nil },
+            order: DatedIdentityOrder.newestFirst
         )
     }
 
@@ -195,6 +197,23 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         )
     }
 
+    /// Latest readable ended segment at or before `date` whose task is trackable
+    /// and not in `excludingTaskIDs` — the candidate `goBack` resumes.
+    func previousTrackableEndedSegment(
+        before date: Date,
+        excludingTaskIDs: Set<UUID>,
+        trackableTaskIDs: Set<UUID>? = nil
+    ) throws -> TimeSegment? {
+        try latestReadableEndedSegment(before: date, inclusive: true) { segment in
+            guard excludingTaskIDs.contains(segment.taskID) == false else { return false }
+            if let trackableTaskIDs {
+                return segment.taskID == TimeSession.unassignedTaskID
+                    || trackableTaskIDs.contains(segment.taskID)
+            }
+            return try isTrackableTask(id: segment.taskID)
+        }
+    }
+
     /// Earliest readable segment that started strictly after `date`, scanning in
     /// bounded batches rather than loading all history.
     func earliestReadableStartedSegment(
@@ -230,8 +249,9 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             ),
             matching: { segment in
                 segment.startedAt <= date && (segment.endedAt == nil || segment.endedAt! > date)
-            }
-        ).sorted(byKey: \.startOrderKey, by: DatedIdentityOrder.newestFirst)
+            },
+            order: DatedIdentityOrder.newestFirst
+        )
     }
 
     func allStoredTaskIDs() throws -> [UUID] {
@@ -282,12 +302,13 @@ nonisolated extension SwiftDataTimeTrackingRepository {
 
     private func canonicalSegments(
         nominating descriptor: FetchDescriptor<TimeSegment>,
-        matching postFilter: (TimeSegment) -> Bool
+        matching postFilter: (TimeSegment) -> Bool,
+        order: ((Date, UUID), (Date, UUID)) -> Bool = DatedIdentityOrder.oldestFirst
     ) throws -> [TimeSegment] {
         let candidateIDs = try Set(context.fetch(descriptor).map(\.id))
         return try canonicalSegments(ids: candidateIDs)
             .filter(postFilter)
-            .sorted(byKey: \.startOrderKey, by: DatedIdentityOrder.oldestFirst)
+            .sorted(byKey: \.startOrderKey, by: order)
     }
 
     func isTrackableTask(id taskID: UUID) throws -> Bool {

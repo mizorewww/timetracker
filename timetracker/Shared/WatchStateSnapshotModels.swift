@@ -47,11 +47,9 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
         generatedAt.timeIntervalSince(now) <= SystemSurfaceLimits.maximumFutureClockSkew
     }
 
-    /// Newest-started running timer, matching `segmentsRunning(at:)`.
+    /// Newest-started running timer (`activeTimers` is ordered newest-first).
     var latestActiveTimer: WatchActiveTimerSnapshot? {
-        activeTimers.min { lhs, rhs in
-            lhs.startedAt != rhs.startedAt ? lhs.startedAt > rhs.startedAt : lhs.id < rhs.id
-        }
+        activeTimers.first
     }
 
     /// Most recently ended segment.
@@ -179,8 +177,10 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
             let display = resolveDisplay(for: requestedTaskID)
 
             let running = active
-                .sorted(by: Self.oldestActiveFirst)
-                .first { $0.taskID == display.taskID && $0.startedAt <= t }
+                .filter { $0.taskID == display.taskID && $0.startedAt <= t }
+                .min { lhs, rhs in
+                    lhs.startedAt != rhs.startedAt ? lhs.startedAt < rhs.startedAt : lhs.id < rhs.id
+                }
 
             let toStop = active.filter {
                 $0.id != running?.id
@@ -448,7 +448,7 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
 
         return WatchStateSnapshot(
             generatedAt: generatedAt,
-            activeTimers: active.sorted(by: Self.oldestActiveFirst),
+            activeTimers: active.sorted(by: Self.newestActiveFirst),
             recentEndedSegments: ended.sorted(by: Self.newestEndedFirst),
             suggestions: suggestions,
             recentTasks: recentTasks,
@@ -456,8 +456,8 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
         )
     }
 
-    private static func oldestActiveFirst(_ lhs: WatchActiveTimerSnapshot, _ rhs: WatchActiveTimerSnapshot) -> Bool {
-        lhs.startedAt != rhs.startedAt ? lhs.startedAt < rhs.startedAt : lhs.id < rhs.id
+    private static func newestActiveFirst(_ lhs: WatchActiveTimerSnapshot, _ rhs: WatchActiveTimerSnapshot) -> Bool {
+        lhs.startedAt != rhs.startedAt ? lhs.startedAt > rhs.startedAt : lhs.id < rhs.id
     }
 
     private static func newestEndedFirst(_ lhs: WatchEndedSegmentSnapshot, _ rhs: WatchEndedSegmentSnapshot) -> Bool {

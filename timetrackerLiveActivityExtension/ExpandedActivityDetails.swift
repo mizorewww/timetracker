@@ -11,7 +11,7 @@ struct ExpandedActivityDetails: View {
                 state: context.state,
                 style: .expanded
             )
-            LiveActivityActionButtons(state: context.state)
+            LiveActivityActionButtons(state: context.state, isStale: context.isStale)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

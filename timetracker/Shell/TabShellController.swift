@@ -126,7 +126,6 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
             make.leading.greaterThanOrEqualTo(view.safeAreaLayoutGuide).inset(16)
             make.trailing.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(16)
             make.width.equalTo(520).priority(.high)
-            make.height.greaterThanOrEqualTo(54)
             make.bottom.lessThanOrEqualTo(view.keyboardLayoutGuide.snp.top).offset(-8)
             make.bottom.lessThanOrEqualTo(tabBar.snp.top).offset(-8)
             make.bottom.equalTo(view.keyboardLayoutGuide.snp.top).offset(-8).priority(.high)

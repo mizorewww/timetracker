@@ -17,7 +17,7 @@ struct LockScreenTimerView: View {
                     state: context.state,
                     style: .lockScreen
                 )
-                LiveActivityActionButtons(state: context.state)
+                LiveActivityActionButtons(state: context.state, isStale: context.isStale)
             }
             .padding(14)
         }
@@ -51,6 +51,8 @@ struct WatchSmartStackTimerView: View {
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
                     .background(Color.red, in: Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "live.action.stop"))
@@ -62,12 +64,11 @@ struct WatchSmartStackTimerView: View {
 
 struct LiveActivityActionButtons: View {
     let state: TimeTrackingActivityAttributes.ContentState
+    let isStale: Bool
 
     private var isUndo: Bool {
-        TimerGoBackPolicy.mode(
-            latestActiveStartedAt: state.latestActiveStartedAt ?? state.startedAt,
-            now: Date()
-        ) == .undo
+        isStale == false
+            && TimerGoBackPolicy.mode(latestActiveStartedAt: state.startedAt, now: Date()) == .undo
     }
 
     private var showsGoBack: Bool {
@@ -84,8 +85,9 @@ struct LiveActivityActionButtons: View {
                     )
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .background(.white.opacity(0.18), in: Capsule())
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -94,8 +96,9 @@ struct LiveActivityActionButtons: View {
                 Label(String(localized: "live.action.stop"), systemImage: "stop.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .background(Color.red, in: Capsule())
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
         }

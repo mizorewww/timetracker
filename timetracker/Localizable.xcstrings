@@ -10696,6 +10696,29 @@
         }
       }
     },
+    "segment.classify.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort Into"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归类到"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歸類到"
+          }
+        }
+      }
+    },
     "segment.delete.action": {
       "extractionState": "manual",
       "localizations": {
@@ -17182,25 +17205,25 @@
         }
       }
     },
-    "timer.picker.previousNotePlaceholder": {
+    "timer.picker.previousNotePlaceholderFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Note where you left off on previous"
+            "value": "Note where you left off on “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给上一件写一句下次从哪继续"
+            "value": "给「%@」写下次从哪继续"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "給上一件寫一句下次從哪繼續"
+            "value": "給「%@」寫下次從哪繼續"
           }
         }
       }
@@ -17349,19 +17372,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switching stops other timers first. To end a timer without switching, choose Stop above."
+            "value": "Switching stops other timers first. Touch and hold a task to run timers alongside. To end a timer without switching, choose Stop above."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "切换会先停止其他计时。若只想结束计时，请点按上方的“停止”。"
+            "value": "切换会先停止其他计时。按住任务可以同时计时。若只想结束计时，请点按上方的“停止”。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "切換會先停止其他計時。若只想結束計時，請點按上方的「停止」。"
+            "value": "切換會先停止其他計時。按住任務可以同時計時。若只想結束計時，請點按上方的「停止」。"
           }
         }
       }

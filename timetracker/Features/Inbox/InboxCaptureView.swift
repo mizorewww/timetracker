@@ -62,10 +62,6 @@ final class InboxCaptureView: UIStackView {
         addButton.isEnabled = title.isEmpty == false
     }
 
-    func beginEditing() {
-        field.becomeFirstResponder()
-    }
-
     private func submit() {
         guard title.isEmpty == false else {
             field.resignFirstResponder()

@@ -19,6 +19,7 @@ extension TimeTrackerStore {
         alongside: Bool = false
     ) throws -> Bool {
         finishRecentlyStoppedTimer(saveDraft: true)
+        recentlyClassifiedSegment = nil
         return try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0)
                 .start(taskID: taskID, source: source, movesToToday: movesToToday, alongside: alongside)
@@ -32,6 +33,7 @@ extension TimeTrackerStore {
     @discardableResult
     func goBack(source: TimeSessionSource = .timer) throws -> UUID? {
         finishRecentlyStoppedTimer(saveDraft: true)
+        recentlyClassifiedSegment = nil
         return try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0).goBack(source: source)
         }.segmentID
@@ -51,6 +53,9 @@ extension TimeTrackerStore {
             try StoreScopedTimerCommandCoordinator(session: $0).stop(segmentID: segmentID, taskID: taskID)
         }
         if let stoppedID = result.segmentID {
+            if recentlyClassifiedSegment?.segmentID == stoppedID {
+                recentlyClassifiedSegment = nil
+            }
             recordRecentlyStopped(segmentID: stoppedID)
             return true
         }

@@ -140,9 +140,10 @@ final class SplitShellController: UISplitViewController, PageShell {
             barWidthConstraint?.constant = barWidth
         }
 
-        let clearance: CGFloat = glassContainer.isHidden
-            ? 0
-            : max(timerBar.intrinsicContentSize.height, glassContainer.bounds.height) + Self.bottomMargin * 2
+        let barHeight = glassContainer.bounds.height > 0
+            ? glassContainer.bounds.height
+            : glassContainer.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+        let clearance: CGFloat = glassContainer.isHidden ? 0 : barHeight + Self.bottomMargin * 2
         if insetSecondaryController !== secondary {
             clearSecondaryBottomInset()
             insetSecondaryController = secondary

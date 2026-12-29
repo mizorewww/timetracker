@@ -198,7 +198,7 @@ final class TaskPickerViewController: SearchableListViewController {
     private func timerQuickRows() -> [ListRow] {
         var rows: [ListRow] = []
         let now = max(clock.now, Date())
-        let isUndoWindow = store.activeSegments.last.map {
+        let isUndoWindow = store.activeSegments.first.map {
             TimerGoBackPolicy.mode(latestActiveStartedAt: $0.startedAt, now: now) == .undo
         } ?? false
 
@@ -207,8 +207,7 @@ final class TaskPickerViewController: SearchableListViewController {
                 let title = String(format: AppStrings.localized("timer.picker.goBackFormat"), previous.title)
                 var goBackRow = ListRow.text(
                     id: "quick.goBack",
-                    title: title,
-                    subtitle: previous.note
+                    title: title
                 ) { [weak self] in
                     self?.runGoBack()
                 }
@@ -224,7 +223,10 @@ final class TaskPickerViewController: SearchableListViewController {
             rows.append(.textField(
                 id: "quick.previousNote.\(previous.segmentID)",
                 text: currentText,
-                placeholder: AppStrings.localized("timer.picker.previousNotePlaceholder"),
+                placeholder: String(
+                    format: AppStrings.localized("timer.picker.previousNotePlaceholderFormat"),
+                    previous.title
+                ),
                 returnKey: .done,
                 onChange: { [weak self] text in
                     self?.previousNoteDraft = (previous.segmentID, initial, text)
@@ -245,7 +247,7 @@ final class TaskPickerViewController: SearchableListViewController {
             }
             unassignedRow = unassignedRow.icon("questionmark.circle", .secondaryLabel)
             if store.timerPickerMode == .switchTimer {
-                unassignedRow.menu = timerContextMenu(
+                unassignedRow.menu = TaskTimerButton.switchOrAlongsideActions(
                     onSwitch: { [weak self] in self?.startUnassigned(alongside: false) },
                     onAlongside: { [weak self] in self?.startUnassigned(alongside: true) }
                 )
@@ -276,28 +278,6 @@ final class TaskPickerViewController: SearchableListViewController {
         guard navigationController?.isBeingDismissed != true else { return }
         savePreviousNoteIfNeeded()
         context.start(taskID: TimeSession.unassignedTaskID, alongside: alongside, onStart: onDismiss)
-    }
-
-    private func timerContextMenu(
-        onSwitch: @escaping () -> Void,
-        onAlongside: @escaping () -> Void
-    ) -> [RowAction] {
-        [
-            RowAction(
-                title: TaskTimerActionKind.switchTimer.title,
-                symbol: TaskTimerActionKind.switchTimer.labeledSystemImage
-            ) {
-                TaskTimerButton.playFeedback()
-                onSwitch()
-            },
-            RowAction(
-                title: AppStrings.localized("timer.action.startAlongside"),
-                symbol: "plus.circle"
-            ) {
-                TaskTimerButton.playFeedback()
-                onAlongside()
-            },
-        ]
     }
 
     private func footer(_ mode: TaskHierarchyPickerMode) -> String? {
@@ -418,7 +398,7 @@ final class TaskPickerViewController: SearchableListViewController {
             onSelect: rowSelect
         )
         if mode == .timer, isRunning == false, isEnabled, store.timerPickerMode == .switchTimer {
-            listRow.menu = timerContextMenu(
+            listRow.menu = TaskTimerButton.switchOrAlongsideActions(
                 onSwitch: { [weak self] in self?.runTimerAction(taskID, alongside: false) },
                 onAlongside: { [weak self] in self?.runTimerAction(taskID, alongside: true) }
             )
@@ -512,7 +492,7 @@ private extension TaskHierarchyPickerMode {
     var showsSuggestions: Bool {
         switch self {
         case .timer: true
-        case .singleSelection(_, .timeRecord): true
+        case .singleSelection(_, .timeRecord), .singleSelection(_, .classifyRunningSegment): true
         case .singleSelection, .multipleSelection: false
         }
     }

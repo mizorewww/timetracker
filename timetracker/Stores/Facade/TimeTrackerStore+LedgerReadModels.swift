@@ -22,6 +22,12 @@ struct RecentlyStoppedTimer: Equatable, Sendable {
     let initialNote: String
 }
 
+/// In-memory record of classifying an unassigned running timer from `TimerBarView`.
+struct RecentlyClassifiedSegment: Equatable, Sendable {
+    let segmentID: UUID
+    let classifiedAt: Date
+}
+
 extension TimeTrackerStore {
     func activeSegment(for taskID: UUID) -> TimeSegment? {
         activeSegments.first { $0.taskID == taskID }

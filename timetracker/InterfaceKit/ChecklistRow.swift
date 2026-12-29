@@ -91,6 +91,8 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         let placeholder: String
         /// For UI tests: "<prefix>.<id>" is the title, "<prefix>.completion.<id>" the circle.
         var identifierPrefix: String?
+        /// Whether the controls after the title stay when it is not being edited.
+        var showsTrailingWhenIdle = false
         /// Receives the trimmed, changed, non-empty title.
         let onRename: (String) -> Void
         let onToggle: () -> Void
@@ -110,7 +112,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
     private var titleTrailingConstraint: Constraint?
     private let subtitleLabel = UILabel()
     private let texts = UIStackView()
-    /// Extra controls after the title, set before `configure`.
+    /// Extra controls after the title. A title being edited always has them.
     let trailing = UIStackView()
     private var content: Content?
     /// What the field showed before anything was typed.
@@ -142,7 +144,10 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         titleContainer.addGestureRecognizer(titleTap)
         trailing.alignment = .top
         for view in [completionButton, titleContainer, trailing] { addArrangedSubview(view) }
-        titleView.onChange = { [weak self] in self?.content?.onType?($0) }
+        titleView.onChange = { [weak self] in
+            self?.content?.onType?($0)
+            self?.updateTrailing(isEditing: true)
+        }
         titleView.onEndEditing = { [weak self] in self?.commit() }
         titleView.onAccessibilityActivate = { [weak self] in self?.beginEditing() }
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in
@@ -161,9 +166,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         let isSameItem = self.content?.id == content.id
         let changesState = isSameItem && self.content?.isCompleted != content.isCompleted
         self.content = content
-        let hasTrailing = trailing.arrangedSubviews.contains { $0.isHidden == false }
-        trailing.hide(when: hasTrailing == false)
-        titleTrailingConstraint?.update(inset: hasTrailing ? 4 : 16)
+        updateTrailing(isEditing: titleView.isFirstResponder)
         completionButton.configure(
             isCompleted: content.isCompleted, colorHex: content.colorHex, animated: isSameItem && window != nil
         )
@@ -190,9 +193,19 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
     func beginEditing(at point: CGPoint?) {
         titleView.isUserInteractionEnabled = true
         titleView.becomeFirstResponder()
+        updateTrailing(isEditing: true)
         if let point, let position = titleView.closestPosition(to: point) {
             titleView.selectedTextRange = titleView.textRange(from: position, to: position)
         }
+    }
+
+    /// An item without a title goes away with the editing, so it gets no controls yet.
+    private func updateTrailing(isEditing: Bool) {
+        let isTitled = titleView.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        let shows = trailing.arrangedSubviews.isEmpty == false
+            && (content?.showsTrailingWhenIdle == true || isEditing && isTitled)
+        trailing.hide(when: shows == false)
+        titleTrailingConstraint?.update(inset: shows ? 4 : 16)
     }
 
     /// Saves a title still being typed without ending the editing.
@@ -228,6 +241,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
 
     private func commit() {
         titleView.isUserInteractionEnabled = false
+        updateTrailing(isEditing: false)
         guard let content else { return }
         if let title = typedTitle { content.onRename(title) } else { showTitle() }
         content.onEndEditing?()

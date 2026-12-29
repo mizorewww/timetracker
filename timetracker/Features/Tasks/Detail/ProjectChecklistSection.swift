@@ -57,6 +57,7 @@ final class ProjectChecklistSection {
             isCompleted: item.isCompleted,
             colorHex: item.colorHex,
             placeholder: AppStrings.localized("editor.checklist.itemPlaceholder"),
+            showsTrailingWhenIdle: ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex) == false,
             onRename: { [session] title in session.updateChecklistItem(id: id) { $0.title = title } },
             onToggle: { [self] in
                 session.toggleChecklistItem(id: id)
@@ -139,7 +140,7 @@ final class ProjectChecklistSection {
     }
 }
 
-/// Shows the symbol or color a checklist item was given and opens its picker.
+/// Shows the symbol or color of a checklist item and opens its picker.
 private final class ChecklistSymbolButton: PressableButton {
     init() {
         super.init(frame: .zero)
@@ -159,9 +160,9 @@ private final class ChecklistSymbolButton: PressableButton {
         let visual = TaskVisualPresentation(iconName: item.iconName, colorHex: item.colorHex)
         // The default symbol is a checkmark, which would look like the circle before the title.
         let hasSymbol = visual.symbolName != ChecklistVisualSanitizer.defaultIcon
-        configuration?.image = UIImage(systemName: hasSymbol ? visual.symbolName : "circle.fill")
-        configuration?.baseForegroundColor = UIColor.task(hex: visual.colorHex) ?? .tintColor
-        hide(when: ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex))
+        let isDefault = ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex)
+        configuration?.image = UIImage(systemName: isDefault ? "paintpalette" : hasSymbol ? visual.symbolName : "circle.fill")
+        configuration?.baseForegroundColor = isDefault ? .tintColor : UIColor.task(hex: visual.colorHex) ?? .tintColor
         alpha = item.isCompleted ? 0.4 : 1
         onlyAction(for: .primaryActionTriggered, action)
     }

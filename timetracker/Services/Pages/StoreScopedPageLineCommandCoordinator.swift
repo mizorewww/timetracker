@@ -23,7 +23,7 @@ struct StoreScopedPageLineCommandCoordinator {
         case let .day(key):
             try saveDay(dayKey: key, from: old, to: new, editing: editing, discarding: discarding)
         case let .project(projectID):
-            try saveProject(projectID: projectID, from: old, to: new, editing: editing, discarding: discarding)
+            try saveProject(projectID: projectID, from: old, to: new, discarding: discarding)
         }
     }
 

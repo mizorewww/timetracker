@@ -17,7 +17,6 @@ extension StoreScopedPageLineCommandCoordinator {
         projectID: UUID,
         from old: [PageEditorLine],
         to new: [PageEditorLine],
-        editing _: UUID?,
         discarding: Set<UUID>
     ) throws -> (events: Set<StoreDomainEvent>, createdTaskIDs: Set<UUID>) {
         try session.withFreshMutationContext { context in

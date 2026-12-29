@@ -182,17 +182,20 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
-        guard line.kind == .task, line.taskID != nil else {
-            return [RowAction(title: AppStrings.delete, symbol: "trash", isDestructive: true, allowsFullSwipe: false) { [weak self] in
+        guard line.kind == .task else {
+            // It can be undone, so a full swipe is enough.
+            return [RowAction(title: AppStrings.delete, symbol: "trash", tint: .systemRed) { [weak self] in
                 self?.commit { $0.removing(lineID: line.id) }
             }]
         }
+        let remove = RowAction(
+            title: AppStrings.localized("page.menu.removeFromToday"),
+            swipeTitle: AppStrings.localized("page.swipe.remove"),
+            symbol: "minus.circle", isDestructive: true
+        ) { [weak self] in self?.commit { $0.removing(lineID: line.id) } }
+        guard line.taskID != nil else { return [remove] }
         return [
-            RowAction(
-                title: AppStrings.localized("page.menu.removeFromToday"),
-                swipeTitle: AppStrings.localized("page.swipe.remove"),
-                symbol: "minus.circle", isDestructive: true, allowsFullSwipe: false
-            ) { [weak self] in self?.commit { $0.removing(lineID: line.id) } },
+            remove,
             RowAction(
                 title: AppStrings.localized("page.menu.editStep"),
                 symbol: "pencil.line", allowsFullSwipe: false, tint: UIColor(resource: .accent)

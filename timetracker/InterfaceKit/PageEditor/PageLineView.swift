@@ -211,7 +211,7 @@ final class PageLineView: UIView {
         textView.onBackspaceAtStart = { [weak self] in if let id = self?.lineID { self?.editor?.didBackspaceAtStart(on: id) } }
         textView.onEndEditing = { [weak self] in if let id = self?.lineID { self?.editor?.didEndEditing(id) } }
 
-        nextActionsRow.spacing = 10
+        nextActionsRow.spacing = 16
         nextActionsContainer.axis = .vertical; nextActionsContainer.alignment = .leading
         nextActionsContainer.isLayoutMarginsRelativeArrangement = true; nextActionsContainer.insetsLayoutMarginsFromSafeArea = false
         nextActionsContainer.directionalLayoutMargins = .init(top: 8, leading: 0, bottom: 0, trailing: 0)

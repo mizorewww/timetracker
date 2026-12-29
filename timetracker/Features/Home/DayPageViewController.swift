@@ -168,7 +168,7 @@ final class DayPageViewController: PageEditorViewController {
                 self?.presentEstimateAlert(for: line.id)
             },
             RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [store] in
-                store.openTaskDetail(taskID, in: .today)
+                store.openTaskDetail(store.pageLine(id: line.id).flatMap(store.pageTaskID) ?? taskID, in: .today)
             },
         ]
         if line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) {

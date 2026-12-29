@@ -97,6 +97,13 @@ extension TimeTrackerStore {
         return line.workTaskID(in: taskDomainStore.recurrence).flatMap { taskByID[$0] }
     }
 
+    /// The page a line opens: the one of the task it names, unless that acts on
+    /// another day than the line does.
+    func pageTaskID(of line: PageLine) -> UUID? {
+        guard let taskID = line.taskID, let workTask = workTask(of: line) else { return line.taskID }
+        return latestTaskID(for: taskID) == workTask.id ? taskID : workTask.id
+    }
+
     /// Read-only recurrence summary of a template task for pages: localized
     /// rule text and latest generated occurrence ID and skip state.
     func recurrenceSummary(forTemplateTaskID templateTaskID: UUID) -> TaskRecurrenceSummary? {

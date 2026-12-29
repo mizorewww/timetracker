@@ -122,7 +122,8 @@ final nonisolated class CommandLineListener {
             throw failure
         }
         self.path = path
-        let queue = DispatchQueue(label: "\(AppIdentity.bundleIdentifier).cli", attributes: .concurrent)
+        // Someone waits for the answer, also while the app is in the background.
+        let queue = DispatchQueue(label: "\(AppIdentity.bundleIdentifier).cli", qos: .userInitiated, attributes: .concurrent)
         source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
         source.setEventHandler {
             let connection = accept(descriptor, nil, nil)
@@ -133,7 +134,7 @@ final nonisolated class CommandLineListener {
                     close(connection)
                     return
                 }
-                Task {
+                Task(priority: .userInitiated) {
                     let reply = await handler(request)
                     try? CommandLineSocket.write(reply, to: connection)
                     close(connection)

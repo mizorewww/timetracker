@@ -105,7 +105,7 @@ struct StoreScopedPageLineCommandCoordinator {
 
             // Undo takes back a task it created, unless something was added to it since.
             for taskID in discarding {
-                guard let node = try taskRepo.task(id: taskID), try !hasProtectedContent(node, context: context) else { continue }
+                guard let node = try taskRepo.task(id: taskID), try !Self.hasProtectedContent(node, context: context) else { continue }
                 node.markDeleted(at: now, deviceID: deviceID)
                 events.insert(.tasksChanged)
             }

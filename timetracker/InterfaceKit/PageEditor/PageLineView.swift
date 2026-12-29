@@ -265,6 +265,7 @@ final class PageLineView: UIView {
         prominentTimerButton.onStartAlongside = onStartAlongside; compactTimerButton.onStartAlongside = onStartAlongside
         textView.onBeginEditing = { [weak self] in if let id = self?.lineID { self?.editor?.didBeginEditing(id) } }
         textView.onChange = { [weak self] t in if let id = self?.lineID { self?.editor?.didChangeText(t, for: id) } }
+        textView.onCompose = { [weak self] t in if let id = self?.lineID { self?.editor?.beginTypingStep(t, for: id) } }
         textView.onReturn = { [weak self] r in if let id = self?.lineID { self?.editor?.didReturn(on: id, range: r) } }
         textView.onPasteLines = { [weak self] p, r in if let id = self?.lineID { self?.editor?.didPaste(p, into: id, range: r) } }
         textView.onBackspaceAtStart = { [weak self] in if let id = self?.lineID { self?.editor?.didBackspaceAtStart(on: id) } }
@@ -400,7 +401,8 @@ extension PageLineView: UIGestureRecognizerDelegate {
         let timer = trailingStack.convert(trailingStack.bounds, to: topContainer)
         if kind == .task, point.x < contentRow.frame.minX
             || (nextActionsContainer.superview != nil && point.y >= actions.minY)
-            || (trailingStack.superview != nil && point.x >= timer.minX)
+            || (trailingStack.superview != nil
+                && (contentRow.axis == .vertical ? point.y >= timer.minY : point.x >= timer.minX))
         {
             return false
         }

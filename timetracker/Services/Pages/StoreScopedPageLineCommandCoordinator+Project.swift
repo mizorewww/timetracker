@@ -44,7 +44,7 @@ extension StoreScopedPageLineCommandCoordinator {
             for oldLine in old where newByID[oldLine.id] == nil {
                 if oldLine.kind == .task {
                     if let task = allTasksByID[oldLine.id], task.deletedAt == nil {
-                        if try hasProtectedContent(task, context: context) {
+                        if try Self.hasProtectedContent(task, context: context) {
                             throw ProjectPageMutationError.cannotRemoveTaskWithContent
                         }
                         task.markDeleted(at: now, deviceID: deviceID)
@@ -64,7 +64,7 @@ extension StoreScopedPageLineCommandCoordinator {
                       let task = allTasksByID[taskID],
                       task.deletedAt == nil
                 else { continue }
-                if try hasProtectedContent(task, context: context) {
+                if try Self.hasProtectedContent(task, context: context) {
                     throw ProjectPageMutationError.cannotRemoveTaskWithContent
                 }
                 task.markDeleted(at: now, deviceID: deviceID)
@@ -148,7 +148,7 @@ extension StoreScopedPageLineCommandCoordinator {
                 } else {
                     // Task converted to text/heading: verify no protected content, then tombstone TaskNode.
                     if let liveTask = allTasksByID[line.id], liveTask.deletedAt == nil {
-                        if try hasProtectedContent(liveTask, context: context) {
+                        if try Self.hasProtectedContent(liveTask, context: context) {
                             throw ProjectPageMutationError.cannotRemoveTaskWithContent
                         }
                         liveTask.markDeleted(at: now, deviceID: deviceID)
@@ -214,7 +214,7 @@ extension StoreScopedPageLineCommandCoordinator {
     }
 
     /// Whether removing the line of a task would take more than its title with it.
-    func hasProtectedContent(_ task: TaskNode, context: ModelContext) throws -> Bool {
+    static func hasProtectedContent(_ task: TaskNode, context: ModelContext) throws -> Bool {
         try UserText.note(task.notes) != nil
             || task.remindAt != nil || task.startDayKey != nil || task.dueAt != nil
             || StoreScopedInboxCommandCoordinator.hasWork(taskID: task.id, context: context)

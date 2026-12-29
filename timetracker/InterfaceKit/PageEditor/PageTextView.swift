@@ -15,6 +15,8 @@ final class PageTextView: UITextView, UITextViewDelegate {
 
     var onBeginEditing: (() -> Void)?
     var onChange: ((String) -> Void)?
+    /// Characters are being composed (pinyin, for one) and are not part of the text yet.
+    var onCompose: ((String) -> Void)?
     var onReturn: ((NSRange) -> Void)?
     var onPasteLines: (([String], NSRange) -> Void)?
     var onBackspaceAtStart: (() -> Void)?
@@ -27,6 +29,8 @@ final class PageTextView: UITextView, UITextViewDelegate {
     }
 
     private let placeholderLabel = UILabel()
+    /// What the list wants in the line that has the caret, until `writePending()`.
+    private var pending: (text: String, font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool)?
     private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool, showingLinks: Bool)?
 
     /// Route Cmd+Z and shake to the window's shared undo manager instead of UITextView's private one.
@@ -116,8 +120,32 @@ final class PageTextView: UITextView, UITextViewDelegate {
         onOutdent?()
     }
 
+    /// Setting text delivers key presses that are still queued. A Return among them would
+    /// edit the list in the middle of its refresh, so the line with the caret waits.
     func apply(text value: String, font: UIFont, color: UIColor, struckThrough: Bool, detectsLinks: Bool = false) {
+        pending = (value, font, color, struckThrough, detectsLinks)
+        if isFirstResponder == false { writePending() }
+    }
+
+    /// Call this outside a refresh of the list.
+    func writePending() {
+        guard pending != nil, markedTextRange == nil else { return }
+        if isFirstResponder {
+            // Queued key presses go in first. They change what is to be written.
+            inputDelegate?.selectionWillChange(self)
+            inputDelegate?.selectionDidChange(self)
+        }
+        guard let latest = pending, markedTextRange == nil else { return }
+        pending = nil
+        write(
+            text: latest.text, font: latest.font, color: latest.color,
+            struckThrough: latest.struck, detectsLinks: latest.detectsLinks
+        )
+    }
+
+    private func write(text value: String, font: UIFont, color: UIColor, struckThrough: Bool, detectsLinks: Bool) {
         placeholderLabel.font = font
+        updatePlaceholderVisibility()
         guard markedTextRange == nil else { return }
 
         let showingLinks = detectsLinks && !isFirstResponder
@@ -193,10 +221,12 @@ final class PageTextView: UITextView, UITextViewDelegate {
     }
 
     func setCaret(utf16Offset: Int) {
+        guard markedTextRange == nil else { return }
         selectedRange = NSRange(location: min(max(0, utf16Offset), (text as NSString).length), length: 0)
     }
 
     func placeCaret(at point: CGPoint) {
+        guard markedTextRange == nil else { return }
         // Above or below the text the nearest place would be its start or end.
         let first = caretRect(for: beginningOfDocument).midY, last = caretRect(for: endOfDocument).midY
         let clamped = CGPoint(x: point.x, y: min(max(point.y, first), max(first, last)))
@@ -207,13 +237,26 @@ final class PageTextView: UITextView, UITextViewDelegate {
         }
     }
 
+    /// Drops characters still being composed, with the caret back where they began.
+    func discardComposition(keeping value: String) {
+        guard let start = markedTextRange?.start else { return }
+        let caret = offset(from: beginningOfDocument, to: start)
+        // Text set during a composition leaves the composed characters in place.
+        unmarkText()
+        text = value
+        pending?.text = value
+        setCaret(utf16Offset: caret)
+        updatePlaceholderVisibility()
+    }
+
     private func updatePlaceholderVisibility() {
         placeholderLabel.isHidden = !(text ?? "").isEmpty || markedTextRange != nil || placeholder == nil
     }
 
     private func refreshLinkStyling() {
+        writePending()
         guard let style = appliedStyle, style.detectsLinks else { return }
-        apply(
+        write(
             text: text ?? "",
             font: style.font,
             color: style.color,
@@ -251,10 +294,12 @@ final class PageTextView: UITextView, UITextViewDelegate {
     }
 
     func textViewDidChange(_: UITextView) {
+        // What was typed is newer than what waits to be written.
+        if markedTextRange == nil { pending?.text = text ?? "" }
         updatePlaceholderVisibility()
         invalidateCellSize()
         revealCaret()
-        guard markedTextRange == nil else { return }
+        guard markedTextRange == nil else { onCompose?(text ?? ""); return }
         onChange?(text ?? "")
     }
 

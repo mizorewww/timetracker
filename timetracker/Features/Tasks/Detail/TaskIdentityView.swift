@@ -25,6 +25,7 @@ final class TaskIdentityView: UIStackView {
         let onTitleEnd: () -> Void
         let onSymbol: () -> Void
         let onTimer: () -> Void
+        var onStartAlongside: (() -> Void)?
     }
 
     private let symbolButton = PressableButton()
@@ -96,6 +97,7 @@ final class TaskIdentityView: UIStackView {
             timerButton.configure(kind: timer.kind, taskTitle: content.title, style: timer.style)
         }
         timerButton.onTap = content.onTimer
+        timerButton.onStartAlongside = content.onStartAlongside
     }
 
     private func updateForTraits() {

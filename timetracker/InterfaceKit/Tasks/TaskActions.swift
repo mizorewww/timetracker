@@ -26,6 +26,7 @@ struct TaskActions {
         let isVisible = store.isTaskVisible(task)
 
         var timer: RowAction?
+        var alongside: RowAction?
         if let segment = store.activeSegment(for: taskID) {
             timer = RowAction(
                 title: AppStrings.localized("timer.action.stop"),
@@ -46,6 +47,15 @@ struct TaskActions {
             ) {
                 TaskTimerButton.playFeedback()
                 context.start(task)
+            }
+            if switches {
+                alongside = RowAction(
+                    title: AppStrings.localized("timer.action.startAlongside"),
+                    symbol: "plus.circle"
+                ) {
+                    TaskTimerButton.playFeedback()
+                    context.start(task, alongside: true)
+                }
             }
         }
 
@@ -79,7 +89,7 @@ struct TaskActions {
             tint: .tintColor
         ) { router.archiveTask(taskID, using: store) } : nil
 
-        menu = [timer, completion, subtask, addTime, archive].compactMap(\.self)
+        menu = [timer, alongside, completion, subtask, addTime, archive].compactMap(\.self)
         leadingSwipe = [timer, subtask].compactMap(\.self)
         trailingSwipe = [archive].compactMap(\.self)
     }

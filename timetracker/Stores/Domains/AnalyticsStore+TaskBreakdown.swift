@@ -10,15 +10,13 @@ nonisolated extension AnalyticsStore {
             let gross = taskItems.reduce(0) { $0 + $1.durationSeconds }
             guard gross > 0 else { return nil }
 
-            let task = input.taskByID[taskID]
+            let display = input.display(ofTask: taskID)
             return TaskAnalyticsPoint(
                 taskID: taskID,
-                title: input.title(ofTask: taskID),
-                path: task == nil
-                    ? AppStrings.localized("task.unavailable.path")
-                    : input.taskParentPathByID[taskID] ?? "",
-                colorHex: task?.colorHex,
-                iconName: task?.iconName,
+                title: display.title,
+                path: display.path,
+                colorHex: display.colorHex,
+                iconName: display.iconName,
                 grossSeconds: gross
             )
         }

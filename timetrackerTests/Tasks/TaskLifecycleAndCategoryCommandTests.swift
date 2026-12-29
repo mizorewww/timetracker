@@ -142,12 +142,15 @@ struct TaskLifecycleAndCategoryCommandTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         try store.startTask(parent)
-        try store.startTask(single)
+        try store.startTask(single, alongside: true)
         let picker = TaskPickerViewController(context: SceneContext(testing: store), mode: .timer)
 
         let sections = picker.makeSections()
         #expect(sections.first?.rows.count == 2)
-        #expect(sections.dropFirst().flatMap(\.rows).map(\.id) == [parent.id.uuidString])
+        let treeRows = sections
+            .filter { ["running", "quick", "suggestions"].contains($0.id) == false }
+            .flatMap(\.rows)
+        #expect(treeRows.map(\.id) == [parent.id.uuidString])
     }
 
     @Test
@@ -156,7 +159,6 @@ struct TaskLifecycleAndCategoryCommandTests {
         let tasks = ["Focus", "Other"].map { TaskNode(title: $0, parentID: nil, deviceID: "test") }
         tasks.forEach(context.insert)
         try context.save()
-        try setTestAllowParallelTimers(false, context: context)
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         let scene = SceneContext(testing: store)

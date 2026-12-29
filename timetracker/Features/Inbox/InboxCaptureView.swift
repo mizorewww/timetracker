@@ -9,6 +9,9 @@ final class InboxCaptureView: UIStackView {
     var onSubmit: ((String) -> Bool)?
     /// Receives the text after every change.
     var onType: ((String) -> Void)?
+    /// True in the Inbox list so multiple items can be entered in a row; false
+    /// in the quick-capture sheet which closes after submitting.
+    var keepsFocusAfterSubmit = true
 
     /// What is typed but not added yet.
     var draft: String {
@@ -67,7 +70,13 @@ final class InboxCaptureView: UIStackView {
         if onSubmit?(title) == true {
             draft = ""
             onType?("")
+            if keepsFocusAfterSubmit {
+                field.becomeFirstResponder()
+            } else {
+                field.resignFirstResponder()
+            }
+        } else if keepsFocusAfterSubmit {
+            field.becomeFirstResponder()
         }
-        field.becomeFirstResponder()
     }
 }

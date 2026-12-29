@@ -47,6 +47,29 @@
         }
       }
     },
+    "Continue previous timer in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue previous timer in ${applicationName}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在${applicationName}中继续上一个计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在${applicationName}中繼續上一個計時"
+          }
+        }
+      }
+    },
     "Get running timers in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
@@ -66,6 +89,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "在${applicationName}中取得正在執行的計時"
+          }
+        }
+      }
+    },
+    "Resume last timer in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume last timer in ${applicationName}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用${applicationName}继续上一件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用${applicationName}繼續上一件"
           }
         }
       }

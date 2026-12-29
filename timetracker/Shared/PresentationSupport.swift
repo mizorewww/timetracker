@@ -1,9 +1,11 @@
+import AppIntents
 import Foundation
 import SwiftUI
 
 /// Links the widget and Live Activity open in the app.
 nonisolated enum SystemSurfaceDeepLinks {
     static let today = URL(string: "timetracker://open/today")!
+    static let newInboxItem = URL(string: "timetracker://inbox/new")!
 }
 
 extension Text {
@@ -14,6 +16,26 @@ extension Text {
         } else {
             self.init(start, style: .timer)
         }
+    }
+}
+
+/// Circular red stop button shared by widgets and Watch Smart Stack Live Activities.
+struct CircularStopButton<Intent: AppIntent>: View {
+    let intent: Intent
+    let accessibilityLabel: String
+
+    var body: some View {
+        Button(intent: intent) {
+            Image(systemName: "stop.fill")
+                .font(.subheadline.weight(.bold))
+                .frame(width: 20, height: 20)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.red)
+        .buttonBorderShape(.circle)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityLabel(Text(accessibilityLabel))
     }
 }
 

@@ -66,9 +66,21 @@ nonisolated extension AnalyticsStore {
 }
 
 nonisolated extension AnalyticsSnapshotInput {
+    func display(ofTask taskID: UUID) -> TrackedTaskDisplay {
+        let task = taskByID[taskID]
+        return TrackedTaskDisplay.resolve(
+            taskID: taskID,
+            taskTitle: task?.title,
+            parentPath: taskParentPathByID[taskID],
+            iconName: task?.iconName,
+            colorHex: task?.colorHex,
+            titleSnapshot: recordedTitleByTaskID[taskID]
+        )
+    }
+
     /// A task that is gone keeps the name of its latest record.
     func title(ofTask taskID: UUID) -> String {
-        taskByID[taskID]?.title ?? recordedTitleByTaskID[taskID] ?? AppStrings.localized("task.unavailable")
+        display(ofTask: taskID).title
     }
 
     func rootTask(of taskID: UUID) -> AnalyticsTaskRecord? {

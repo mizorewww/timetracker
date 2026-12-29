@@ -7,98 +7,93 @@ import Testing
 @MainActor
 struct WatchAndQuantityCommandTests {
     @Test
-    func aWatchCommandWithoutAnAnswerCanBeRetried() throws {
-        var queue = WatchCommandQueueState()
-        let tap = Date()
-        let command = WatchTimerCommand(id: UUID(), type: .startTask, taskID: UUID(), segmentID: nil, issuedAt: tap)
-        var secondTap = command
-        secondTap.id = UUID()
-        let accepted = [queue.enqueue(command), queue.enqueue(secondTap)]
-        #expect(accepted == [true, false])
-
-        queue.timeOut(commandID: command.id)
-        #expect(queue.pendingCommands.isEmpty)
-        #expect(queue.failedCommands.map(\.command) == [command])
-        let retried = queue.retry(commandID: command.id, issuedAt: tap + 60)
-        #expect(retried?.issuedAt == tap + 60)
-        #expect(queue.failedCommands.isEmpty)
-
-        let payload = WatchConnectivityPayloadCodec.encode(result: .init(commandID: command.id, status: .success))
-        let answer = try #require(WatchConnectivityPayloadCodec.decodeCommandResult(from: payload))
-        queue.resolve(answer)
-        #expect(queue == WatchCommandQueueState())
-    }
-
-    @Test
     func repeatedWatchStartKeepsOneRunningSegment() throws {
+        WatchProcessedCommandStore.reset()
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Walk", parentID: nil)
         try context.save()
         let processor = WatchCommandProcessor(session: StoreMutationSession(container: context.container))
         let now = Date()
-
-        let first = try processor.process(
-            command(.startTask, taskID: task.id, issuedAt: now), now: now
-        )
-        let retry = try processor.process(
-            command(.startTask, taskID: task.id, issuedAt: now), now: now
+        let firstCommand = WatchTimerCommand(
+            id: UUID(),
+            issuedAt: now,
+            action: .start(taskID: task.id, alongside: false)
         )
 
-        #expect(first.result.status == .success)
-        #expect(retry.result.status == .success)
-        #expect(retry.events.isEmpty)
+        let first = processor.process([firstCommand], now: now)
+        let replay = processor.process([firstCommand], now: now)
+        let secondStart = processor.process(
+            [WatchTimerCommand(id: UUID(), issuedAt: now, action: .start(taskID: task.id, alongside: false))],
+            now: now
+        )
+
+        #expect(first.isEmpty == false)
+        #expect(replay.isEmpty)
+        #expect(secondStart.isEmpty)
         #expect(try runningSegments(in: context.container).map(\.taskID) == [task.id])
     }
 
     @Test
     func watchStopClosesTheSegmentAndARepeatChangesNothing() throws {
+        WatchProcessedCommandStore.reset()
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read", parentID: nil)
         try context.save()
         let processor = WatchCommandProcessor(session: StoreMutationSession(container: context.container))
         let now = Date()
-        let started = try processor.process(
-            command(.startTask, taskID: task.id, issuedAt: now), now: now
+        let startID = UUID()
+        _ = processor.process(
+            [WatchTimerCommand(id: startID, issuedAt: now, action: .start(taskID: task.id, alongside: false))],
+            now: now
         )
-        #expect(started.result.status == .success)
-        let segmentID = try #require(try runningSegments(in: context.container).first?.id)
 
-        let stop = command(.stopSegment, segmentID: segmentID, issuedAt: now)
-        let stopped = try processor.process(stop, now: now)
-        let repeated = try processor.process(stop, now: now)
+        let stop = WatchTimerCommand(id: UUID(), issuedAt: now, action: .stop(segmentID: startID, taskID: task.id))
+        let stopped = processor.process([stop], now: now)
+        let repeated = processor.process([stop], now: now)
 
-        #expect(stopped.result.status == .success)
-        #expect(repeated.result.status == .success)
-        #expect(repeated.events.isEmpty)
+        #expect(stopped.isEmpty == false)
+        #expect(repeated.isEmpty)
         #expect(try runningSegments(in: context.container).isEmpty)
     }
 
     @Test
-    func staleOrUnknownWatchCommandsDoNotWrite() throws {
+    func offlineAndMissingTaskWatchStartsPreserveTrackedTime() throws {
+        WatchProcessedCommandStore.reset()
         let context = try makeTestContext()
         let processor = WatchCommandProcessor(session: StoreMutationSession(container: context.container))
         let now = Date()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
-            .createTask(title: "Old tap", parentID: nil)
+            .createTask(title: "Offline tap", parentID: nil)
+        try context.save()
         let missingTaskID = UUID()
 
-        let stale = try processor.process(
-            command(
-                .startTask,
-                taskID: task.id,
-                issuedAt: now.addingTimeInterval(-WatchTransportLimits.maximumCommandAge - 1)
-            ),
+        let oldStartTime = now.addingTimeInterval(-3600)
+        let oldStartID = UUID()
+        let missingStartID = UUID()
+        _ = processor.process(
+            [
+                WatchTimerCommand(
+                    id: oldStartID,
+                    issuedAt: oldStartTime,
+                    action: .start(taskID: task.id, alongside: false)
+                ),
+                WatchTimerCommand(
+                    id: missingStartID,
+                    issuedAt: now.addingTimeInterval(-600),
+                    action: .start(taskID: missingTaskID, alongside: false)
+                ),
+            ],
             now: now
         )
-        let missing = try processor.process(
-            command(.startTask, taskID: missingTaskID, issuedAt: now), now: now
-        )
 
-        #expect(stale.result.status == .invalid)
-        #expect(missing.result.status == .missingTask)
-        #expect(try ModelContext(context.container).fetch(FetchDescriptor<TimeSegment>()).isEmpty)
+        let segments = try SwiftDataTimeTrackingRepository(context: ModelContext(context.container)).allSegments()
+        #expect(segments.map(\.id) == [oldStartID, missingStartID])
+        #expect(segments[0].startedAt == oldStartTime)
+        #expect(segments[0].endedAt == now.addingTimeInterval(-600))
+        #expect(segments[1].taskID == TimeSession.unassignedTaskID)
+        #expect(segments[1].endedAt == nil)
     }
 
     @Test
@@ -158,21 +153,6 @@ struct WatchAndQuantityCommandTests {
         #expect(throws: TaskQuantityEntryMutationError.entryUnavailable) {
             try store.deleteTaskQuantityEntry(updated)
         }
-    }
-
-    private func command(
-        _ type: WatchTimerCommandType,
-        taskID: UUID? = nil,
-        segmentID: UUID? = nil,
-        issuedAt: Date
-    ) -> WatchTimerCommand {
-        WatchTimerCommand(
-            id: UUID(),
-            type: type,
-            taskID: taskID,
-            segmentID: segmentID,
-            issuedAt: issuedAt
-        )
     }
 
     private func runningSegments(in container: ModelContainer) throws -> [TimeSegment] {

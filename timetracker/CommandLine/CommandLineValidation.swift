@@ -215,8 +215,6 @@ enum CommandLineValidation {
         do { value = try JSONDecoder().decode(JSONValue.self, from: data) }
         catch { throw refuse("syncedPreferences", pref.id, "value is not valid JSON") }
         switch key {
-        case .allowParallelTimers:
-            try require(value.boolValue != nil, "syncedPreferences", pref.id, "\(key.rawValue) requires a boolean")
         case .todayHeatmapPeriod:
             try require(value.stringValue.flatMap(ActivityHeatmapPeriod.init(rawValue:)) != nil, "syncedPreferences", pref.id, "invalid \(key.rawValue)")
         case .quickStartTaskIDs, .todayHeatmapTaskIDs:

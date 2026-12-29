@@ -2,10 +2,6 @@ import Foundation
 import SwiftData
 
 extension TimeTrackerStore {
-    func setAllowParallelTimers(_ value: Bool) throws {
-        try setPreference(.allowParallelTimers, to: value)
-    }
-
     func setPomodoroPlans(_ plans: [PomodoroPlan]) throws {
         try setPreference(
             .pomodoroPlans, to: AppPreferenceValueSanitizer.pomodoroPlans(plans)

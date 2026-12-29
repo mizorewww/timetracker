@@ -55,7 +55,6 @@ struct StoreScopedTimerCommandCoordinatorTests {
         )
         _ = try repository.startTask(taskID: otherTask.id, source: .watch)
         try context.save()
-        try setTestAllowParallelTimers(false, context: context)
 
         let outcome = try StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: container)).start(taskID: selectedTask.id)
 

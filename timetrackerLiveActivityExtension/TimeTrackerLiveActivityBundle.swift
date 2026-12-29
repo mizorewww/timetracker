@@ -52,6 +52,7 @@ struct TimeTrackerLiveActivityWidget: Widget {
             .keylineTint(Color(hex: context.state.colorHex) ?? .blue)
             .widgetURL(SystemSurfaceDeepLinks.today)
         }
+        .supplementalActivityFamilies([.small])
     }
 }
 

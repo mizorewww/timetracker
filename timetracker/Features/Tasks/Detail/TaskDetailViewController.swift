@@ -140,7 +140,8 @@ final class TaskDetailViewController: ListViewController {
             onTitleChange: { [session] in session.draft.title = $0 },
             onTitleEnd: { [weak self] in self?.commitField() },
             onSymbol: { [weak self] in self?.form.openSymbolPicker() },
-            onTimer: { [context] in context.toggleTimer(for: task) }
+            onTimer: { [context] in context.toggleTimer(for: task) },
+            onStartAlongside: { [context] in context.start(task, alongside: true) }
         ))
     }
 

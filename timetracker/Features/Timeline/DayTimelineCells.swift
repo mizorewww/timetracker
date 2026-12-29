@@ -320,11 +320,13 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         let w = max(0, b.width - x - (isNarrow ? 1 : 4))
         let (lineH, durH) = (ceil(titleLabel.font.lineHeight), ceil(elapsedLabel.font.lineHeight))
         elapsedLabel.isHidden = isNarrow || b.height < lineH + durH + 6
-        runningDot.isHidden = elapsedLabel.isHidden || !isRunning
-        // The title takes the height that is left.
-        let titleH = max(0, b.height - 6 - (elapsedLabel.isHidden ? 0 : durH + 1))
+        runningDot.isHidden = !isRunning
+        // The title takes the height that is left. Without room for the time the dot says that it runs.
+        let titleH = max(0, b.height - 6 - (elapsedLabel.isHidden ? (isRunning ? 8 : 0) : durH + 1))
         titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(titleLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height, titleH))
-        if !elapsedLabel.isHidden {
+        if elapsedLabel.isHidden {
+            runningDot.frame = CGRect(x: x, y: titleLabel.frame.maxY + 2, width: 6, height: 6)
+        } else {
             let durY = titleLabel.frame.maxY + 1
             let durX = isRunning ? (x + 10) : x
             runningDot.frame = CGRect(x: x, y: durY + (durH - 6) / 2, width: 6, height: 6)

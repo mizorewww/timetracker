@@ -6,14 +6,14 @@ nonisolated struct TaskIdentityText: Equatable, Sendable {
 }
 
 nonisolated struct TaskVisualPresentation: Hashable, Sendable {
-    /// Of a new task. The checkmark of the checklist would look done.
+    /// Of a task without its own. The checkmark of the checklist would look done.
     static let newTaskSymbolName = "target"
 
     let symbolName: String
     let colorHex: String
 
     init(iconName: String?, colorHex: String?) {
-        symbolName = ChecklistVisualSanitizer.sanitizedIcon(iconName)
+        symbolName = iconName.map(ChecklistVisualSanitizer.sanitizedIcon) ?? Self.newTaskSymbolName
         self.colorHex = ChecklistVisualSanitizer.sanitizedColor(colorHex)
     }
 }

@@ -74,6 +74,7 @@ struct TimeTrackerActiveTimerWidget: Widget {
         .configurationDisplayName(localized("widget.active.displayName"))
         .description(localized("widget.active.description"))
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }
 

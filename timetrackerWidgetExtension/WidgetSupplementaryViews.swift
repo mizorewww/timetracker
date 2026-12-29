@@ -16,7 +16,7 @@ struct MediumWidgetContent: View {
 
     private var regularContent: some View {
         let suggested = Array(snapshot.suggestedTasks(at: date).prefix(WidgetSnapshot.tileCount))
-        return VStack(spacing: 12) {
+        return VStack(spacing: 6) {
             topRow
 
             if suggested.isEmpty {
@@ -30,6 +30,8 @@ struct MediumWidgetContent: View {
                 suggestionGrid(suggested)
             }
         }
+        // Tighter outer margins give the two candidate rows taller tap targets.
+        .padding(10)
     }
 
     private var topRow: some View {
@@ -68,7 +70,7 @@ struct MediumWidgetContent: View {
                         .foregroundStyle(.white)
                         .frame(width: 38, height: 38)
                         .background(Color.red, in: Circle())
-                        .frame(minWidth: 52, minHeight: 48)
+                        .frame(minWidth: 48, minHeight: 44)
                         .frame(maxHeight: .infinity)
                         .contentShape(Rectangle())
                 }
@@ -116,20 +118,20 @@ struct MediumWidgetContent: View {
                     .foregroundStyle(Color.accentColor)
                     .frame(width: 38, height: 38)
                     .background(Color.accentColor.opacity(0.16), in: Circle())
-                    .frame(minWidth: 52, minHeight: 48)
+                    .frame(minWidth: 48, minHeight: 44)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(localized("widget.control.inboxCapture")))
         }
-        .frame(height: 48)
+        .frame(height: 44)
     }
 
     private func suggestionGrid(_ tasks: [WidgetRecentTaskSnapshot]) -> some View {
         let topPair = Array(tasks.prefix(2))
         let bottomPair = Array(tasks.dropFirst(2).prefix(2))
-        return VStack(spacing: 6) {
+        return VStack(spacing: 5) {
             suggestionRow(topPair)
             if bottomPair.isEmpty == false {
                 suggestionRow(bottomPair)

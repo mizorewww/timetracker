@@ -229,6 +229,7 @@ final class TaskRowView: UIView {
         pathLabel.text = text.secondary
         pathLabel.hide(when: text.secondary == nil)
 
+        progressBar.hide(when: style == .sidebar || content.trailingCaption != nil)
         if let caption = content.trailingCaption {
             progressLabel.text = caption
         } else if let checklist = content.checklist {
@@ -342,7 +343,6 @@ final class TaskRowView: UIView {
         progressMinWidth.isActive = true
         progressBar.setContentHuggingPriority(.defaultLow, for: .horizontal)
         progressBar.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        progressBar.hide(when: style == .sidebar)
         progressStack.addArrangedSubviews([progressBar, rollingProgress])
         progressStack.spacing = 7
         progressStack.alignment = .center

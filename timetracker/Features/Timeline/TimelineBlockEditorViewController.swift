@@ -4,9 +4,9 @@ import UIKit
 /// Sheet for creating, editing, or scheduling a timeline block.
 final class TimelineBlockEditorViewController: EditorViewController {
     enum Mode {
-        case create(day: Date, startsAt: Date?, defaultMinutes: Int)
-        case editLine(lineID: UUID, displayedDay: Date)
-        case scheduleInbox(itemID: UUID, day: Date, startsAt: Date?)
+        case create(day: Date, startsAt: Date?, defaultMinutes: Int, preselectedTaskID: UUID? = nil)
+        case editLine(lineID: UUID, displayedDay: Date, suggestedSlot: (day: Date, startsAt: Date)? = nil)
+        case scheduleInbox(itemID: UUID, day: Date, startsAt: Date)
     }
 
     private struct Draft: Equatable {
@@ -20,163 +20,218 @@ final class TimelineBlockEditorViewController: EditorViewController {
 
     private let actions: TimelinePlanActions
     private let mode: Mode
-    private let onSaved: (() -> Void)?
+    private let disallowPast: Bool
+    private let onCommitted: ((TimelineUndoReceipt) -> Void)?
     private let initialDraft: Draft
     private var draft: Draft
     private var didAutoFocusTitle = false
     private var userEditedDuration = false
     private var store: TimeTrackerStore { actions.store }
+    private var hasTitleText: Bool { !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    init(actions: TimelinePlanActions, mode: Mode, onSaved: (() -> Void)? = nil) {
+    init(actions: TimelinePlanActions, mode: Mode, disallowPast: Bool = false, onCommitted: ((TimelineUndoReceipt) -> Void)? = nil) {
         self.actions = actions
         self.mode = mode
-        self.onSaved = onSaved
-
+        self.disallowPast = disallowPast
+        self.onCommitted = onCommitted
         let cal = Calendar.current
         let store = actions.store
-        func makeDraft(title: String = "", taskID: UUID? = nil, day: Date, start: Date?, minutes: Int) -> Draft {
-            let d = cal.startOfDay(for: day)
-            return Draft(title: title, selectedTaskID: taskID, day: d, hasStartTime: start != nil, startTime: start ?? cal.date(bySettingHour: 9, minute: 0, second: 0, of: d)!, durationMinutes: max(1, minutes))
-        }
-        let (titleKey, built): (String, Draft)
+        let titleKey: String
         switch mode {
-        case let .create(day, startsAt, mins):
-            (titleKey, built) = ("timeline.editor.newTitle", makeDraft(day: day, start: startsAt, minutes: mins))
-        case let .editLine(lineID, displayedDay):
+        case let .create(day, startsAt, mins, taskID):
+            titleKey = taskID == nil ? "timeline.editor.newTitle" : "timeline.editor.scheduleInboxTitle"
+            draft = Draft(title: taskID.flatMap { store.task(for: $0)?.title } ?? "", selectedTaskID: taskID, day: cal.startOfDay(for: day), hasStartTime: startsAt != nil, startTime: startsAt ?? actions.firstFreeSlot(on: day, durationMinutes: mins).startsAt, durationMinutes: max(1, mins))
+        case let .editLine(lineID, displayedDay, suggestedSlot):
+            titleKey = "timeline.editor.editTitle"
             let line = store.pageLine(id: lineID)
             let p = line.map { TimelineLinePresentation(line: $0, store: store) }
-            let base = line?.startsAt ?? line.flatMap { TaskRecurrenceDayKey.date(from: $0.dayKey, timeZone: cal.timeZone) } ?? displayedDay
-            (titleKey, built) = ("timeline.editor.editTitle", makeDraft(title: p?.title ?? "", taskID: line?.taskID, day: base, start: line?.startsAt, minutes: p?.minutes ?? TimelineDateMath.defaultBlockMinutes))
+            let mins = p?.minutes ?? TimelineDateMath.defaultBlockMinutes
+            let storedDay = cal.startOfDay(for: line?.startsAt ?? line.flatMap { TaskRecurrenceDayKey.date(from: $0.dayKey, timeZone: cal.timeZone) } ?? displayedDay)
+            let start = suggestedSlot?.startsAt ?? line?.startsAt
+            draft = Draft(title: p?.editableText ?? "", selectedTaskID: line?.taskID, day: suggestedSlot.map { cal.startOfDay(for: $0.day) } ?? storedDay, hasStartTime: start != nil, startTime: start ?? actions.firstFreeSlot(on: storedDay, durationMinutes: mins, ignoringLineID: lineID).startsAt, durationMinutes: max(1, mins))
         case let .scheduleInbox(itemID, day, startsAt):
-            (titleKey, built) = ("timeline.editor.scheduleInboxTitle", makeDraft(title: store.inboxItems.first { $0.id == itemID }?.title ?? "", day: day, start: startsAt, minutes: TimelineDateMath.defaultBlockMinutes))
+            titleKey = "timeline.editor.scheduleInboxTitle"
+            draft = Draft(title: store.inboxItems.first { $0.id == itemID }?.title ?? "", day: cal.startOfDay(for: day), hasStartTime: true, startTime: startsAt, durationMinutes: TimelineDateMath.defaultBlockMinutes)
         }
-        initialDraft = built
-        draft = built
+        initialDraft = draft
         super.init()
         title = AppStrings.localized(titleKey)
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if case .create = mode, !didAutoFocusTitle {
+        if case .create(_, _, _, nil) = mode, !didAutoFocusTitle {
             didAutoFocusTitle = true
             beginEditing(row: "title")
         }
     }
 
+    private var resolvedStart: Date? { draft.hasStartTime ? TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day) : nil }
+    private var isPastViolation: Bool {
+        guard disallowPast else { return false }
+        let now = Date()
+        return Calendar.current.startOfDay(for: draft.day) < Calendar.current.startOfDay(for: now) || resolvedStart.map { $0 < now } == true
+    }
+
     override var hasUnsavedChanges: Bool {
         switch mode {
-        case .create: !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.selectedTaskID != nil
-        case .editLine: draft != initialDraft
+        case .create: hasTitleText || draft.selectedTaskID != nil
+        case let .editLine(_, _, slot): slot != nil || draft != initialDraft
         case .scheduleInbox: true
         }
     }
 
     override var canSave: Bool {
-        guard draft.durationMinutes >= 1 else { return false }
-        let hasText = !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return if case .create = mode { draft.selectedTaskID != nil || hasText } else { hasText }
+        guard draft.durationMinutes >= 1, !isPastViolation else { return false }
+        return if case .create = mode { draft.selectedTaskID != nil || hasTitleText } else { hasTitleText }
     }
 
     override func makeSections() -> [ListSection] {
+        let placeholder = AppStrings.localized("timeline.editor.titlePlaceholder")
         var identityRows: [ListRow] = [
-            .textField(
-                id: "title", text: draft.title, placeholder: AppStrings.localized("timeline.editor.titlePlaceholder"), returnKey: .done,
-                onChange: { [weak self] in
-                    self?.draft.title = $0
-                    self?.setNeedsUpdateProperties()
-                },
-                onReturn: { [weak self] in if self?.canSave == true { self?.save() } }
-            ),
+            ListRow(id: "title", configuration: { [weak self] _ in
+                ViewConfiguration<FormTextView>(insets: .init(top: 10, leading: 16, bottom: 10, trailing: 16), minimumHeight: Theme.minimumTarget, make: {
+                    let tv = FormTextView()
+                    tv.isSingleParagraph = true
+                    let hint = UILabel()
+                    hint.tag = 901
+                    hint.font = .preferredFont(forTextStyle: .body)
+                    hint.adjustsFontForContentSizeCategory = true
+                    hint.textColor = .placeholderText
+                    hint.numberOfLines = 0
+                    tv.addSubview(hint)
+                    hint.snp.makeConstraints { $0.top.horizontalEdges.equalTo(tv.frameLayoutGuide) }
+                    return tv
+                }, update: { [weak self] tv in
+                    guard let self else { return }
+                    let hint = tv.viewWithTag(901) as? UILabel
+                    hint?.text = placeholder
+                    tv.accessibilityLabel = placeholder
+                    tv.onChange = { [weak self, weak hint] text in
+                        hint?.isHidden = !text.isEmpty
+                        self?.draft.title = text
+                        self?.setNeedsUpdateProperties()
+                    }
+                    tv.onReturn = { [weak self] in if self?.canSave == true { self?.save() } }
+                    tv.setTextIfNeeded(draft.title)
+                    hint?.isHidden = !tv.text.isEmpty
+                })
+            }),
         ]
-        if case .create = mode {
-            identityRows.append(.text(
-                id: "chooseExistingTask", title: AppStrings.localized("timeline.editor.chooseExistingTask"),
-                value: draft.selectedTaskID.flatMap { store.task(for: $0)?.title }, symbol: "checklist", showsDisclosure: true
-            ) { [weak self] in self?.pushExistingTaskPicker() })
+        if case .create(_, _, _, nil) = mode {
+            identityRows.append(.text(id: "chooseExistingTask", title: AppStrings.localized("timeline.editor.chooseExistingTask"), value: draft.selectedTaskID.flatMap { store.task(for: $0)?.title }, symbol: "checklist", showsDisclosure: true) { [weak self] in self?.pushExistingTaskPicker() })
         }
 
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
         let startTitle = AppStrings.localized("timeline.editor.hasStartTime")
         let durTitle = AppStrings.localized("timeline.editor.duration")
         let cap = TaskEstimatePolicy.minuteRange.upperBound
+
         var timeRows: [ListRow] = [
-            .date(id: "date", title: AppStrings.localized("timeline.editor.date"), date: draft.day, mode: .date) { [weak self] picked in
+            .date(id: "date", title: AppStrings.localized("timeline.editor.date"), date: draft.day, mode: .date, range: (minimum: disallowPast ? today : nil, maximum: nil)) { [weak self] picked in
                 guard let self else { return }
-                draft.day = Calendar.current.startOfDay(for: picked)
-                draft.startTime = TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day)
+                draft.day = cal.startOfDay(for: picked)
+                draft.startTime = TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day, calendar: cal)
                 reload()
             },
-            .control(id: "startTime", title: startTitle, make: { StartTimeControl() }, update: { [weak self] c in
-                guard let self else { return }
-                if c.toggle.isOn != draft.hasStartTime { c.toggle.setOn(draft.hasStartTime, animated: c.window != nil) }
-                c.toggle.accessibilityLabel = startTitle
-                c.toggle.onlyAction(for: .valueChanged) { [weak self, weak t = c.toggle] in
-                    if let t { self?.draft.hasStartTime = t.isOn }
+            .control(id: "startTime", title: startTitle, make: { () -> UIStackView in
+                let picker = UIDatePicker()
+                picker.datePickerMode = .time
+                picker.preferredDatePickerStyle = .compact
+                let stack = UIStackView(arrangedSubviews: [picker, UISwitch()])
+                stack.alignment = .center
+                stack.spacing = 8
+                return stack
+            }, update: { [weak self] stack in
+                guard let self, let picker = stack.arrangedSubviews.first as? UIDatePicker, let toggle = stack.arrangedSubviews.last as? UISwitch else { return }
+                if toggle.isOn != draft.hasStartTime { toggle.setOn(draft.hasStartTime, animated: stack.window != nil) }
+                toggle.accessibilityLabel = startTitle
+                toggle.onlyAction(for: .valueChanged) { [weak self, weak toggle] in
+                    if let toggle { self?.draft.hasStartTime = toggle.isOn }
                     self?.reload()
                 }
-                c.picker.hide(when: !draft.hasStartTime)
-                if c.picker.date != draft.startTime { c.picker.date = draft.startTime }
-                c.picker.accessibilityLabel = startTitle
-                c.picker.onlyAction(for: .valueChanged) { [weak self, weak p = c.picker] in
-                    if let self, let p { draft.startTime = TimelineDateMath.movingTimeOfDay(p.date, toDay: draft.day) }
+                picker.hide(when: !draft.hasStartTime)
+                picker.minimumDate = (disallowPast && cal.isDate(draft.day, inSameDayAs: today)) ? Date() : nil
+                if picker.date != draft.startTime { picker.date = draft.startTime }
+                picker.accessibilityLabel = startTitle
+                picker.onlyAction(for: .valueChanged) { [weak self, weak picker] in
+                    if let self, let picker { draft.startTime = TimelineDateMath.movingTimeOfDay(picker.date, toDay: draft.day, calendar: cal) }
                     self?.reload()
                 }
             }),
-            .control(id: "duration", title: durTitle, subtitle: endTimeCaption(), make: { DurationControl() }, update: { [weak self] c in
-                guard let self else { return }
-                c.field.accessibilityLabel = durTitle
-                c.field.setTextIfNeeded(draft.durationMinutes == 0 ? "" : "\(draft.durationMinutes)")
-                c.field.onChange = { [weak self] text in
+            .control(id: "duration", title: durTitle, subtitle: endTimeCaption(), make: { () -> UIStackView in
+                let field = FormTextField()
+                field.keyboardType = .numberPad
+                field.maximumDigits = 4
+                field.textAlignment = .center
+                field.borderStyle = .roundedRect
+                field.inputAccessoryView = ListRow.doneBar(for: field)
+                field.snp.makeConstraints { $0.width.greaterThanOrEqualTo(56) }
+                let unit = UILabel()
+                unit.font = .preferredFont(forTextStyle: .subheadline)
+                unit.textColor = .secondaryLabel
+                unit.text = AppStrings.localized("timeline.editor.minutesUnit")
+                unit.adjustsFontForContentSizeCategory = true
+                let stepper = UIStepper()
+                stepper.minimumValue = 5
+                stepper.maximumValue = Double(cap)
+                stepper.stepValue = 5
+                let stack = UIStackView(arrangedSubviews: [field, unit, stepper])
+                stack.alignment = .center
+                stack.spacing = 6
+                return stack
+            }, update: { [weak self] stack in
+                guard let self, let field = stack.arrangedSubviews.first as? FormTextField, let stepper = stack.arrangedSubviews.last as? UIStepper else { return }
+                field.accessibilityLabel = durTitle
+                field.setTextIfNeeded(draft.durationMinutes == 0 ? "" : "\(draft.durationMinutes)")
+                field.onChange = { [weak self] text in
                     self?.userEditedDuration = true
                     self?.draft.durationMinutes = min(text.compactMap(\.wholeNumberValue).reduce(0) { $0 * 10 + $1 }, cap)
                     self?.reload()
                 }
-                c.stepper.accessibilityLabel = durTitle
-                c.stepper.value = Double(max(5, draft.durationMinutes))
-                c.stepper.onlyAction(for: .valueChanged) { [weak self, weak s = c.stepper] in
-                    if let s { self?.draft.durationMinutes = Int(s.value) }
+                stepper.accessibilityLabel = durTitle
+                stepper.value = Double(max(5, draft.durationMinutes))
+                stepper.onlyAction(for: .valueChanged) { [weak self, weak stepper] in
+                    if let stepper { self?.draft.durationMinutes = Int(stepper.value) }
                     self?.userEditedDuration = true
                     self?.reload()
                 }
             }),
         ]
-        if draft.hasStartTime {
-            let candidate = DateInterval(start: TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day), duration: TimeInterval(draft.durationMinutes * 60))
-            let editingID: UUID? = if case let .editLine(id, _) = mode { id } else { nil }
-            let conflicts = store.scheduledPageLines(overlapping: candidate)
+
+        if isPastViolation { timeRows.append(.message(id: "pastError", text: AppStrings.localized("timeline.editor.pastTimeError"), color: .systemRed)) }
+        if let start = resolvedStart {
+            let editingID: UUID? = if case let .editLine(id, _, _) = mode { id } else { nil }
+            let conflicts = store.scheduledPageLines(overlapping: DateInterval(start: start, duration: TimeInterval(draft.durationMinutes * 60)))
                 .filter { $0.id != editingID }
                 .compactMap { TimelineLinePresentation(line: $0, store: store).title.nilIfEmpty }
             if !conflicts.isEmpty {
-                timeRows.append(.message(
-                    id: "conflictWarning",
-                    text: String(format: AppStrings.localized("timeline.editor.conflictWarningFormat"), conflicts.joined(separator: "、")),
-                    symbol: "exclamationmark.triangle.fill", color: .systemOrange
-                ))
+                timeRows.append(.message(id: "conflictWarning", text: String(format: AppStrings.localized("timeline.editor.conflictWarningFormat"), conflicts.joined(separator: "、")), symbol: "exclamationmark.triangle.fill", color: .systemOrange))
             }
         }
 
-        var sections = [
-            ListSection(id: "identity", rows: identityRows),
-            ListSection(id: "schedule", header: AppStrings.localized("timeline.editor.scheduleSection"), rows: timeRows),
-        ]
-        if case let .editLine(lineID, _) = mode, let line = store.pageLine(id: lineID) {
-            let dismissThen: (@escaping () -> Void) -> Void = { [weak self] work in self?.dismiss(animated: true, completion: work) }
+        var sections = [ListSection(id: "identity", rows: identityRows), ListSection(id: "schedule", header: AppStrings.localized("timeline.editor.scheduleSection"), rows: timeRows)]
+        let dismissThen: (@escaping () -> Void) -> Void = { [weak self] work in self?.dismiss(animated: true, completion: work) }
+        if case let .editLine(lineID, _, _) = mode, let line = store.pageLine(id: lineID) {
             let rows = actions.rowActions(
                 lineID: line.id, taskID: line.taskID, isCompleted: store.isPageLineCompleted(line), isScheduled: true,
-                onRemoved: { [onSaved] in dismissThen { onSaved?() } },
+                onRemoved: { [onCommitted] receipt in dismissThen { onCommitted?(receipt) } },
                 onOpenTask: { [store] taskID in dismissThen { store.openTaskDetail(taskID, in: .today) } }
             ).enumerated().map { idx, action in
                 ListRow.button(id: "action.\(idx)", title: action.title, symbol: action.symbol, isDestructive: action.isDestructive || action.symbol == "stop.fill", action: action.handler)
             }
             sections.append(ListSection(id: "actions", rows: rows))
+        } else if case let .create(_, _, _, taskID?) = mode {
+            sections.append(ListSection(id: "actions", rows: [ListRow.button(id: "openTask", title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [store] in dismissThen { store.openTaskDetail(taskID, in: .today) } }]))
         }
         return sections
     }
 
     private func endTimeCaption() -> String? {
-        guard draft.hasStartTime, draft.durationMinutes >= 1 else { return nil }
+        guard let start = resolvedStart, draft.durationMinutes >= 1 else { return nil }
         let cal = Calendar.current
-        let end = TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day, calendar: cal).addingTimeInterval(TimeInterval(draft.durationMinutes * 60))
+        let end = start.addingTimeInterval(TimeInterval(draft.durationMinutes * 60))
         let text = cal.isDate(end, inSameDayAs: draft.day) ? TimeDisplayFormatter.hourMinute(end, calendar: cal) : TimelinePlanActions.relativeDayTime(end, relativeTo: draft.day, calendar: cal)
         return String(format: AppStrings.localized("timeline.editor.endsAtFormat"), text)
     }
@@ -184,115 +239,65 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private func pushExistingTaskPicker() {
         view.endEditing(true)
         let selectedID = draft.selectedTaskID
-        let picker = TaskPickerViewController(
-            context: actions.context,
-            mode: .singleSelection(selectedTaskID: selectedID, context: .pageLineTask),
-            showsCancel: false,
+        navigationController?.pushViewController(TaskPickerViewController(
+            context: actions.context, mode: .singleSelection(selectedTaskID: selectedID, context: .pageLineTask), showsCancel: false,
             onSelect: { [weak self] taskID in
                 guard let self else { return }
                 let oldTitle = draft.selectedTaskID.flatMap { self.store.task(for: $0)?.title }
                 draft.selectedTaskID = taskID
                 if let task = store.task(for: taskID) {
-                    if draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.title == oldTitle { draft.title = task.title }
+                    if !hasTitleText || draft.title == oldTitle { draft.title = task.title }
                     if !userEditedDuration, let sec = task.estimatedSeconds, sec > 0 { draft.durationMinutes = max(1, sec / 60) }
                 }
                 navigationController?.popViewController(animated: true)
                 reload()
             }
-        )
-        navigationController?.pushViewController(picker, animated: true)
+        ), animated: true)
     }
 
     override func save() {
         view.endEditing(true)
         guard canSave else { return }
-        let cal = Calendar.current
-        let dayKey = TaskRecurrenceDayKey.value(for: draft.day, timeZone: cal.timeZone)
-        let start = draft.hasStartTime ? TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day, calendar: cal) : nil
+        let dayKey = TaskRecurrenceDayKey.value(for: draft.day, timeZone: Calendar.current.timeZone)
+        let start = resolvedStart
         let minutes = max(1, draft.durationMinutes)
         let trimmed = UserText.singleLine(draft.title)
-        var didMutate = true
+        let receipt: TimelineUndoReceipt?
 
         switch mode {
-        case .create:
-            let existing = draft.selectedTaskID.flatMap(store.task(for:))
-            let step = (existing != nil && trimmed != existing?.title && !trimmed.isEmpty) ? trimmed : nil
-            guard actions.perform({
-                try self.store.createPlannedPageLine(dayKey: dayKey, title: self.draft.selectedTaskID == nil ? trimmed : nil, taskID: self.draft.selectedTaskID, stepText: step, startsAt: start, minutes: minutes)
-            }) else { return }
-
-        case let .editLine(lineID, _):
-            guard store.pageLine(id: lineID) != nil else {
-                dismiss(animated: true)
-                return
+        case let .create(originDay, _, _, _), let .scheduleInbox(_, originDay, _):
+            let undo: PlanChange? = if case let .scheduleInbox(itemID, _, _) = mode {
+                actions.perform { try self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: start, minutes: minutes, titleOverride: trimmed.isEmpty ? nil : trimmed) }
+            } else {
+                actions.perform {
+                    let existing = self.draft.selectedTaskID.flatMap(self.store.task(for:))
+                    let step = (existing != nil && trimmed != existing?.title && !trimmed.isEmpty) ? trimmed : nil
+                    return try self.store.createPlannedPageLine(dayKey: dayKey, title: self.draft.selectedTaskID == nil ? trimmed : nil, taskID: self.draft.selectedTaskID, stepText: step, startsAt: start, minutes: minutes)
+                }
             }
-            actions.undoManager.beginUndoGrouping()
-            defer { actions.undoManager.endUndoGrouping() }
-            var renamed = false
-            if trimmed != initialDraft.title, !trimmed.isEmpty {
-                guard actions.rename(lineID, to: trimmed) else { return }
-                renamed = true
+            guard let undo else { return }
+            receipt = actions.receipt(for: undo, message: actions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: start, currentDay: originDay))
+        case let .editLine(lineID, displayedDay, _):
+            let oldTitle = initialDraft.title
+            let renamed = store.pageLine(id: lineID) != nil && trimmed != oldTitle && !trimmed.isEmpty
+            if renamed, !actions.rename(lineID, to: trimmed) { return }
+            let planUndo = store.pageLine(id: lineID) != nil ? actions.perform { try self.store.planPageLine(lineID: lineID, dayKey: dayKey, startsAt: start, minutes: minutes) } : nil
+            if renamed || planUndo != nil {
+                let moved = planUndo.map { $0.line.dayKey != dayKey || $0.line.startsAt != start } ?? false
+                let msg: String = if start == nil, planUndo?.line.startsAt != nil { AppStrings.localized("timeline.undo.unscheduled") }
+                else if moved { actions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: start, currentDay: displayedDay) }
+                else if planUndo != nil { String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(minutes * 60)) }
+                else { AppStrings.localized("timeline.undo.updated") }
+                receipt = (msg, planUndo.flatMap(actions.undoDay(for:)) ?? initialDraft.day, { [actions] in
+                    if let planUndo { actions.apply(planUndo) }
+                    if renamed { actions.rename(lineID, to: oldTitle) }
+                })
+            } else {
+                receipt = nil
             }
-            didMutate = actions.perform { try self.store.planPageLine(lineID: lineID, dayKey: dayKey, startsAt: start, minutes: minutes) } || renamed
-
-        case let .scheduleInbox(itemID, _, _):
-            guard actions.perform({
-                try self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: start, minutes: minutes, titleOverride: trimmed.isEmpty ? nil : trimmed)
-            }) else { return }
         }
-        let callback = didMutate ? onSaved : nil
-        dismiss(animated: true) { callback?() }
+
+        let callback = onCommitted
+        dismiss(animated: true) { if let receipt { callback?(receipt) } }
     }
-}
-
-private final class StartTimeControl: UIStackView {
-    let picker = UIDatePicker()
-    let toggle = UISwitch()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        alignment = .center
-        spacing = 8
-        picker.datePickerMode = .time
-        picker.preferredDatePickerStyle = .compact
-        for v: UIView in [picker, toggle] { addArrangedSubview(v) }
-    }
-
-    @available(*, unavailable)
-    required init(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
-}
-
-private final class DurationControl: UIStackView {
-    let field = FormTextField()
-    let stepper = UIStepper()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        alignment = .center
-        spacing = 6
-        field.keyboardType = .numberPad
-        field.maximumDigits = 4
-        field.textAlignment = .center
-        field.clearButtonMode = .never
-        field.backgroundColor = .tertiarySystemFill
-        field.layer.cornerRadius = 8
-        field.layer.cornerCurve = .continuous
-        field.inputAccessoryView = ListRow.doneBar(for: field)
-        field.snp.makeConstraints {
-            $0.width.greaterThanOrEqualTo(56)
-            $0.height.greaterThanOrEqualTo(34)
-        }
-        let unit = UILabel()
-        unit.font = .preferredFont(forTextStyle: .subheadline)
-        unit.textColor = .secondaryLabel
-        unit.text = AppStrings.localized("timeline.editor.minutesUnit")
-        unit.adjustsFontForContentSizeCategory = true
-        stepper.minimumValue = 5
-        stepper.maximumValue = Double(TaskEstimatePolicy.minuteRange.upperBound)
-        stepper.stepValue = 5
-        for v: UIView in [field, unit, stepper] { addArrangedSubview(v) }
-    }
-
-    @available(*, unavailable)
-    required init(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 }

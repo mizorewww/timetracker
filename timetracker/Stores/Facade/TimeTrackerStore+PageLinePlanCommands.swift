@@ -6,16 +6,14 @@ extension TimeTrackerStore {
         return pageLineDomainStore.lines.first { $0.id == id }
     }
 
-    /// Planned duration in minutes for a task line: explicit `line.minutes`,
-    /// else task estimate, else 30 minutes.
+    /// Planned duration in minutes for a task line using the shared fallback rule.
     func resolvedPlannedMinutes(for line: PageLine) -> Int {
         _ = pageLinesRevision
         _ = taskReadModelRevision
-        if let minutes = line.minutes, minutes > 0 { return minutes }
-        if let taskID = line.taskID, let seconds = task(for: taskID)?.estimatedSeconds, seconds > 0 {
-            return max(1, seconds / 60)
-        }
-        return TimelineDateMath.defaultBlockMinutes
+        return TimelineDateMath.resolvedMinutes(
+            existing: line.minutes,
+            taskEstimatedSeconds: line.taskID.flatMap { task(for: $0)?.estimatedSeconds }
+        )
     }
 
     func plannedInterval(for line: PageLine) -> DateInterval? {
@@ -23,27 +21,15 @@ extension TimeTrackerStore {
         return DateInterval(start: startsAt, duration: TimeInterval(resolvedPlannedMinutes(for: line) * 60))
     }
 
-    /// Whether returning `lineID` to Inbox creates an InboxItem and deletes the
-    /// task (lonely task) instead of merely removing the schedule line.
+    /// Shared query deciding whether returning `lineID` to Inbox converts a
+    /// lonely task into an `InboxItem` instead of merely unlinking the line.
     func canReturnLineToInbox(lineID: UUID) -> Bool {
         _ = pageLinesRevision
         _ = taskReadModelRevision
         _ = analyticsRevision
         _ = checklistItems
-        guard let line = pageLineDomainStore.lines.first(where: { $0.id == lineID }),
-              let taskID = line.taskID,
-              let task = taskByID[taskID]
-        else { return false }
-
-        let connections = PlanTaskReturnPolicy.Connections(
-            hasCategory: taskCategoryIDByRootTaskID[taskID] != nil,
-            hasChildren: !(childrenByParentID[taskID]?.isEmpty ?? true),
-            hasChecklist: !checklistDomainStore.items(for: taskID).isEmpty,
-            hasRecords: !(ledgerDomainStore.segmentIDsByTaskID[taskID]?.isEmpty ?? true)
-                || ledgerDomainStore.taskIDBySessionID.values.contains(taskID),
-            hasOtherLines: pageLineDomainStore.lines.contains { $0.taskID == taskID && $0.id != lineID }
-        )
-        return PlanTaskReturnPolicy.isLonely(task, connections: connections)
+        guard let modelContext else { return false }
+        return (try? StoreScopedPageLineCommandCoordinator.canReturnLineToInbox(lineID: lineID, in: modelContext)) ?? false
     }
 
     /// Visible scheduled task lines intersecting `dayInterval` (including

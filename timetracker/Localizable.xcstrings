@@ -19275,29 +19275,6 @@
         }
       }
     },
-    "timeline.action.undo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Undo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤销"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "還原"
-          }
-        }
-      }
-    },
     "timeline.action.unschedule": {
       "extractionState": "manual",
       "localizations": {
@@ -19368,24 +19345,23 @@
       }
     },
     "timeline.block.accessibilityHint": {
-      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap to edit time, or use custom actions"
+            "value": "Tap to edit time, or hold to drag or resize"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻点编辑时间，或使用操作菜单"
+            "value": "轻点编辑时间，按住拖动或调时长"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點一下編輯時間，或使用操作選單"
+            "value": "輕點編輯時間，按住拖曳或調整時長"
           }
         }
       }
@@ -19712,6 +19688,28 @@
         }
       }
     },
+    "timeline.editor.pastTimeError": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot reschedule to a past time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不能改到过去的时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不能改到過去的時間"
+          }
+        }
+      }
+    },
     "timeline.editor.scheduleInboxTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -19988,6 +19986,50 @@
         }
       }
     },
+    "timeline.resize.bottomHandle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust end time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调整结束时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "調整結束時間"
+          }
+        }
+      }
+    },
+    "timeline.resize.topHandle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust start time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调整开始时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "調整開始時間"
+          }
+        }
+      }
+    },
     "timeline.tray.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -20057,25 +20099,178 @@
         }
       }
     },
-    "timeline.tray.unscheduledLabel": {
-      "extractionState": "manual",
+    "timeline.undo.addedFormat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unscheduled"
+            "value": "Scheduled for %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未定"
+            "value": "已安排到 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未定"
+            "value": "已安排至 %@"
+          }
+        }
+      }
+    },
+    "timeline.undo.addedUnscheduled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to Unscheduled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加到未定时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已新增至未定時間"
+          }
+        }
+      }
+    },
+    "timeline.undo.movedFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移到 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移至 %@"
+          }
+        }
+      }
+    },
+    "timeline.undo.removed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed from day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从这天拿掉"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已從這天移除"
+          }
+        }
+      }
+    },
+    "timeline.undo.resizedFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changed to %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已改为 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已改為 %@"
+          }
+        }
+      }
+    },
+    "timeline.undo.returnedToInbox": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Returned to Inbox"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已退回收件箱"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已退回收件匣"
+          }
+        }
+      }
+    },
+    "timeline.undo.unscheduled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to Unscheduled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已变回未定时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已變回未定時間"
+          }
+        }
+      }
+    },
+    "timeline.undo.updated": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated plan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新安排"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新安排"
           }
         }
       }

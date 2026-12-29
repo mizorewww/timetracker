@@ -29,7 +29,9 @@ final class HomeViewController: UIViewController {
     private var isWriting = false
 
     private var store: TimeTrackerStore { context.store }
-    override var undoManager: UndoManager? { dayPage.undoManager }
+    override var undoManager: UndoManager? {
+        (!isWide && modeControl.selectedSegmentIndex == 1) ? timeline.undoManager : dayPage.undoManager
+    }
 
     init(context: SceneContext) {
         self.context = context
@@ -66,6 +68,7 @@ final class HomeViewController: UIViewController {
         dayPage.onToggleRecords = { [weak self] in self?.toggleRecordsExpanded() }
         weekStrip.canDrop = { [weak self] in self?.timeline.canAcceptDayDrop($0) ?? false }
         weekStrip.onDrop = { [weak self] in self?.timeline.acceptDayDrop($0, on: $1) }
+        timeline.onSelectDay = { [weak self] in self?.selectDay($0) }
         for (symbol, title) in [
             ("list.bullet.rectangle", "today.mode.diary"), ("calendar.day.timeline.left", "today.mode.timeline"),
         ] {

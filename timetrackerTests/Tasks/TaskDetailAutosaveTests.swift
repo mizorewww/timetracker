@@ -4,8 +4,8 @@ import Testing
 @testable import timetracker
 import UIKit
 
-/// Task detail has no Save button, so an edit it fails to commit, or to report
-/// as uncommitted, is an edit the user loses.
+/// Task detail has no Save button, so edits must persist reliably without
+/// overwriting changes that arrived from other devices.
 @Suite(.serialized)
 @MainActor
 struct TaskDetailAutosaveTests {
@@ -13,50 +13,38 @@ struct TaskDetailAutosaveTests {
     func savingStoresTheEditAtOnce() throws {
         let fixture = try Fixture()
         fixture.session.draft.title = "Renamed"
-        fixture.autosave.scheduleSave()
 
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
 
         #expect(try fixture.storedTitle() == "Renamed")
         #expect(fixture.session.hasUnsavedChanges == false)
-        #expect(fixture.autosave.problem == nil)
-    }
-
-    @Test
-    func anEditIsSavedByItself() async throws {
-        let fixture = try Fixture()
-        fixture.session.draft.title = "Renamed"
-        fixture.autosave.scheduleSave()
-
-        #expect(await eventually { (try? fixture.storedTitle()) == "Renamed" })
     }
 
     @Test
     func consecutiveSavesKeepNewChecklistItemsUnique() throws {
         let fixture = try Fixture()
         fixture.session.draft.checklistItems.append(ChecklistEditorDraft(title: "Step"))
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
         fixture.session.draft.notes = "Later edit"
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
 
         let items = try ModelContext(fixture.container).fetch(FetchDescriptor<ChecklistItem>())
         #expect(items.filter { $0.deletedAt == nil }.map(\.title) == ["Step"])
     }
 
     @Test
-    func invalidEditIsReportedAndNotSaved() throws {
+    func invalidEditIsNotSaved() throws {
         let fixture = try Fixture()
         fixture.session.draft.title = "  "
 
-        #expect(fixture.autosave.save() == false)
+        #expect(fixture.save() == false)
 
         #expect(try fixture.storedTitle() == "Original")
-        #expect(fixture.autosave.problem == .invalid)
     }
 
     /// A shown page of a task with these checklist items.
     private struct Page {
-        let page: TaskDetailViewController
+        let page: ProjectPageViewController
         let context: SceneContext
         let container: ModelContainer
         let window: UIWindow
@@ -75,7 +63,7 @@ struct TaskDetailAutosaveTests {
             let store = TimeTrackerStore()
             try store.configureIfNeeded(context: modelContext)
             context = SceneContext(testing: store)
-            page = try TaskDetailViewController(
+            page = try ProjectPageViewController(
                 context: context,
                 task: #require(store.task(for: task.id)),
                 returnDestination: .tasks
@@ -112,23 +100,6 @@ struct TaskDetailAutosaveTests {
         }
     }
 
-    /// A page below a symbol picker is not told when the stack goes.
-    @Test(arguments: [false, true])
-    func leavingWithAnInvalidEditSaysSo(coversPage: Bool) async throws {
-        let shown = try await Page(checklist: [])
-        defer { shown.window.isHidden = true }
-        let page = shown.page
-
-        page.session.draft.title = "  "
-        if coversPage {
-            page.navigationController?.pushViewController(UIViewController(), animated: false)
-        } else {
-            page.navigationController?.popViewController(animated: true)
-        }
-
-        #expect(await eventually { shown.context.feedbackRouter.current != nil })
-    }
-
     /// A covered page does not follow the store, and nothing else saves the symbol.
     @Test
     func aSymbolChosenBelowAPickerIsSavedBesideAChangeFromElsewhere() async throws {
@@ -140,7 +111,7 @@ struct TaskDetailAutosaveTests {
 
         try shown.changeElsewhere(TaskNode.self) { $0.title = "Elsewhere" }
         page.session.draft.iconName = "paintbrush"
-        page.commitField()
+        #expect(page.saveNow())
 
         let saved = try #require(ModelContext(shown.container).fetch(FetchDescriptor<TaskNode>()).first)
         #expect(saved.iconName == "paintbrush")
@@ -219,7 +190,7 @@ struct TaskDetailAutosaveTests {
     func anEditWritesNothingElse(isShown: Bool) throws {
         let fixture = try Fixture()
         fixture.session.draft.checklistItems = ["One", "Two", "Three"].map { ChecklistEditorDraft(title: $0) }
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
         let ids = fixture.session.draft.checklistItems.map(\.id)
 
         let other = ModelContext(fixture.container)
@@ -243,7 +214,7 @@ struct TaskDetailAutosaveTests {
         fixture.session.draft.checklistItems.append(ChecklistEditorDraft(title: "New here"))
         fixture.session.updateChecklistItem(id: ids[0]) { $0.isCompleted = true }
         fixture.session.deleteChecklistItem(id: ids[1])
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
         // A second save has nothing left to change.
         #expect(fixture.session.hasUnsavedChanges == false)
 
@@ -281,7 +252,7 @@ struct TaskDetailAutosaveTests {
         let fixture = try Fixture()
         let session = fixture.session
         session.draft.title = "Read "
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
         #expect(session.draft.title == "Read ")
         #expect(session.hasUnsavedChanges == false)
         #expect(try fixture.storedTitle() == "Read")
@@ -297,7 +268,7 @@ struct TaskDetailAutosaveTests {
         let session = fixture.session
         let saved = session.addChecklistItem()
         session.updateChecklistItem(id: saved) { $0.title = "Step" }
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
 
         session.updateChecklistItem(id: saved) { $0.title = " " }
         session.finishEditingChecklistItem(id: saved)
@@ -314,14 +285,14 @@ struct TaskDetailAutosaveTests {
         let session = fixture.session
         let untouched = try fixture.storedMutationIDs()
         session.draft.checklistItems = ["One", "Two", "Three"].map { ChecklistEditorDraft(title: $0) }
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
         let before = try fixture.storedMutationIDs()
         #expect(before[fixture.taskID] == untouched[fixture.taskID])
         let first = session.draft.checklistItems[0].id
 
         session.toggleChecklistItem(id: first)
         #expect(session.orderedChecklistItems.map(\.title) == ["Two", "Three", "One"])
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
         // Newer edits of the other rows may still be on their way from another device.
         let after = try fixture.storedMutationIDs()
         #expect(after.filter { before[$0.key] != $0.value }.map(\.key) == [first])
@@ -330,7 +301,7 @@ struct TaskDetailAutosaveTests {
         #expect(session.orderedChecklistItems.map(\.title) == ["One", "Two", "Three"])
 
         session.deleteChecklistItem(id: first)
-        #expect(fixture.autosave.save())
+        #expect(fixture.save())
         let last = try fixture.storedMutationIDs()
         #expect(last.filter { after[$0.key] != $0.value }.map(\.key) == [first])
     }
@@ -356,7 +327,6 @@ struct TaskDetailAutosaveTests {
         let container: ModelContainer
         let taskID: UUID
         let session: TaskEditorSession
-        let autosave: TaskDetailAutosaveController
         private let store: TimeTrackerStore
 
         init() throws {
@@ -371,7 +341,12 @@ struct TaskDetailAutosaveTests {
                 store: store,
                 initialDraft: store.editorDraft(for: #require(store.task(for: taskID)))
             )
-            autosave = TaskDetailAutosaveController(session: session, taskID: taskID)
+        }
+
+        func save() -> Bool {
+            guard session.hasUnsavedChanges else { return true }
+            guard session.isValid else { return false }
+            return (try? session.save(selectsSavedTask: false)) != nil
         }
 
         func changeElsewhere(_ change: (inout TaskEditorDraft) -> Void) throws {

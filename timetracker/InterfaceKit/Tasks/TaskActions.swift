@@ -124,13 +124,15 @@ struct TaskActions {
     static func archive(
         _ task: TaskNode,
         in context: SceneContext,
-        presenter: UIViewController?
+        presenter: UIViewController?,
+        undoHost: UIViewController? = nil
     ) {
         let taskID = task.id
         let taskTitle = task.title
         guard context.presentationRouter.archiveTask(taskID, using: context.store), let presenter else { return }
         UndoToast.show(
             in: presenter,
+            undoHost: undoHost,
             message: String(format: AppStrings.localized("tasks.undo.archivedFormat"), taskTitle),
             actionName: AppStrings.localized("task.action.archive")
         ) {
@@ -142,7 +144,9 @@ struct TaskActions {
     static func confirmDelete(
         _ task: TaskNode,
         in context: SceneContext,
-        presenter: UIViewController
+        presenter: UIViewController,
+        toastHost: UIViewController? = nil,
+        undoHost: UIViewController? = nil
     ) {
         let taskID = task.id
         let taskTitle = task.title
@@ -171,14 +175,15 @@ struct TaskActions {
             title: String(format: AppStrings.localized("common.deleteNamedFormat"), taskTitle),
             message: message,
             actionTitle: AppStrings.delete
-        ) { [weak presenter] in
+        ) { [weak presenter, weak toastHost, weak undoHost] in
             context.presentationRouter.saveOpenTaskDetail()
             let deletedAt: Date? = context.feedbackRouter.perform {
                 try context.store.deleteTasks(taskIDs: [taskID])
             } ?? nil
-            guard let deletedAt, let presenter else { return }
+            guard let deletedAt, let host = toastHost ?? presenter else { return }
             UndoToast.show(
-                in: presenter,
+                in: host,
+                undoHost: undoHost,
                 message: String(format: AppStrings.localized("tasks.undo.deletedFormat"), taskTitle),
                 actionName: AppStrings.delete
             ) {

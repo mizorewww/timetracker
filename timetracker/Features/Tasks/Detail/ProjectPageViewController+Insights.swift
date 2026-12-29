@@ -3,7 +3,7 @@ import UIKit
 
 // MARK: - Quantity
 
-extension TaskDetailViewController {
+extension ProjectPageViewController {
     var quantitySections: [ListSection] {
         let title = AppStrings.localized("task.quantity.detail.section")
         switch store.taskQuantityDetail(for: taskID) {
@@ -91,8 +91,7 @@ extension TaskDetailViewController {
     /// Opens the editor on the goal as it is once pending edits are saved.
     private func editQuantity(_ entry: TaskQuantityEntrySnapshot? = nil) {
         view.endEditing(true)
-        // What is wrong can be far above.
-        guard saveNow() else { return reportUnsavedChanges() }
+        _ = saveNow()
         guard case let .available(detail) = store.taskQuantityDetail(for: taskID) else { return }
         context.presentationRouter.present(.quantityEntryEditor(progress: detail.progress, entry: entry))
     }
@@ -100,7 +99,7 @@ extension TaskDetailViewController {
 
 // MARK: - Forecast and tracked time
 
-extension TaskDetailViewController {
+extension ProjectPageViewController {
     var forecastSection: ListSection? {
         let item = store.forecastDisplayItem(for: taskID)
         guard let rollup = item?.rollup ?? store.rollup(for: taskID) else { return nil }

@@ -12,13 +12,19 @@ enum UndoToast {
     /// tapping the message area runs it and dismisses the toast.
     static func show(
         in viewController: UIViewController,
+        undoHost: UIViewController? = nil,
         message: String,
         actionName: String? = nil,
         onOpen: (() -> Void)? = nil,
         undo: @escaping () -> Void
     ) {
-        let entry = UndoToastEntry(undoManager: viewController.undoManager, undo: undo)
-        if let undoManager = viewController.undoManager {
+        let undoController = undoHost ?? viewController
+        let entry = UndoToastEntry(undoManager: undoController.undoManager, undo: undo)
+        if let undoManager = undoController.undoManager {
+            let wasDisabled = undoManager.isUndoRegistrationEnabled == false
+            let manualGroup = undoManager.groupsByEvent == false
+            if wasDisabled { undoManager.enableUndoRegistration() }
+            if manualGroup { undoManager.beginUndoGrouping() }
             undoManager.registerUndo(withTarget: entry) { _ in
                 // UndoManager does not retain its target; capture `entry`
                 // strongly so ⌘Z / shake after dismissal never hits a freed object.
@@ -27,11 +33,13 @@ enum UndoToast {
             if let actionName {
                 undoManager.setActionName(actionName)
             }
+            if manualGroup { undoManager.endUndoGrouping() }
+            if wasDisabled { undoManager.disableUndoRegistration() }
         }
 
         guard let hostView = viewController.viewIfLoaded else { return }
-        if viewController.canBecomeFirstResponder, hostView.containsFirstResponder == false {
-            viewController.becomeFirstResponder()
+        if undoController.canBecomeFirstResponder, hostView.containsFirstResponder == false {
+            undoController.becomeFirstResponder()
         }
         activeToasts.object(forKey: hostView)?.dismiss(animated: true)
 

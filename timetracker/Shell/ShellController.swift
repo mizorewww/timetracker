@@ -42,8 +42,10 @@ final class ShellController: UIViewController {
         guard view.bounds.width > 0 else { return }
         let kind = RootLayoutPolicy.shell(forWidth: view.bounds.width, traits: traitCollection)
         guard kind != shell?.kind else { return }
-        let typing = view.firstResponder as? (UIView & UITextInput)
-        let caret = typing?.selectedTextRange
+        // Leaving the window takes the caret from a page being written.
+        let writer = sequence(first: view.firstResponder as UIResponder?, next: { $0?.next })
+            .lazy.compactMap { $0 as? PageEditorViewController }.first
+        let resumeWriting = writer?.caretKeeper()
         // Before the next shell takes the pages: the old one would take them
         // out of the window again.
         removeContent()
@@ -54,12 +56,10 @@ final class ShellController: UIViewController {
         // Before it is in the window: the tabs would open the first page.
         next.show(context.store.desktopDestination)
         setContent(next)
-        // Leaving the window took the caret from the text being written.
-        guard let typing else { return }
-        DispatchQueue.main.async {
-            guard typing.window != nil else { return }
-            typing.becomeFirstResponder()
-            typing.selectedTextRange = caret
+        guard let resumeWriting else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.view.layoutIfNeeded()
+            resumeWriting()
         }
     }
 }

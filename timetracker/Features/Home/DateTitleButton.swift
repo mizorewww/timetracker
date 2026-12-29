@@ -42,8 +42,10 @@ final class DateTitleButton: PressableButton {
             primary = day.formatted(Date.FormatStyle(calendar: calendar).month(.abbreviated).day())
             subtitle = day.formatted(Date.FormatStyle(calendar: calendar).weekday(.wide))
         } else {
-            primary = day.formatted(Date.FormatStyle(calendar: calendar).year().month(.abbreviated).day())
-            subtitle = day.formatted(Date.FormatStyle(calendar: calendar).weekday(.wide))
+            primary = day.formatted(Date.FormatStyle(calendar: calendar).month(.abbreviated).day())
+            let year = day.formatted(Date.FormatStyle(calendar: calendar).year())
+            let weekday = day.formatted(Date.FormatStyle(calendar: calendar).weekday(.abbreviated))
+            subtitle = "\(year) \(weekday)"
         }
 
         var config = UIButton.Configuration.plain()

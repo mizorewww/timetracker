@@ -70,7 +70,7 @@ final class TimeTrackerStore {
         (taskRevision: UInt64, analyticsRevision: UInt, taskIDs: Set<UUID>)?
     /// Previous-timer cache; see TimeTrackerStore+LedgerReadModels.swift.
     @ObservationIgnored var previousTimerCache:
-        (taskRevision: UInt64, analyticsRevision: UInt, value: PreviousTimer?)?
+        (taskRevision: UInt64, analyticsRevision: UInt, validUntil: Date?, value: PreviousTimer?)?
     /// In-memory post-stop prompt shown in `TimerBarView` right after a local stop.
     var recentlyStoppedTimer: RecentlyStoppedTimer?
     /// In-memory record of an unassigned running segment just classified from

@@ -117,6 +117,18 @@ class PageEditorViewController: ListViewController {
         if let editingLine { DispatchQueue.main.async { [weak self] in self?.textView(for: editingLine)?.revealCaret() } }
     }
 
+    /// A row above that grows must not push the caret below the bar.
+    override func updateProperties() {
+        super.updateProperties()
+        guard let editingLine else { return }
+        let height = collectionView.contentSize.height
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            collectionView.layoutIfNeeded()
+            if collectionView.contentSize.height != height { textView(for: editingLine)?.revealCaret() }
+        }
+    }
+
     // MARK: - Subclass Hooks
 
     func storedLines() -> [PageEditorLine] { [] }

@@ -60,7 +60,7 @@ struct TimelineLinePresentation: Equatable {
 }
 
 /// `message` says what happened, `name` what is taken back: "Undid: Move “Reading”".
-typealias TimelineUndoReceipt = (lineID: UUID, message: String, name: String, undoDay: Date?, undo: () -> Bool)
+typealias TimelineUndoReceipt = (lineID: UUID, message: String, name: String, undoDay: Date?, undo: () -> UndoStepOutcome)
 
 /// Timeline command runner using `UndoToast` for undo + Cmd+Z, shared free-slot
 /// lookup, and unified row actions for VoiceOver and the editor sheet.
@@ -75,9 +75,9 @@ final class TimelinePlanActions {
     func showUndo(_ receipt: TimelineUndoReceipt) {
         guard let timeline else { return }
         UndoToast.show(in: timeline, message: receipt.message, actionName: receipt.name) { [weak timeline] in
-            guard receipt.undo() else { return .failed }
-            timeline?.goTo(receipt.lineID, plannedOn: receipt.undoDay)
-            return .undone
+            let outcome = receipt.undo()
+            if outcome == .undone { timeline?.goTo(receipt.lineID, plannedOn: receipt.undoDay) }
+            return outcome
         }
         timeline.reveal(receipt.lineID)
     }
@@ -89,7 +89,11 @@ final class TimelinePlanActions {
         return undo
     }
 
-    func apply(_ change: PlanChange) -> Bool { context.feedbackRouter.perform { try self.store.undoPlanChange(change) } != nil }
+    func apply(_ change: PlanChange) -> UndoStepOutcome {
+        guard let didUndo = context.feedbackRouter.perform({ try self.store.undoPlanChange(change) }) else { return .failed }
+        return didUndo ? .undone : .refused(AppStrings.localized("undo.refused.itemChanged"))
+    }
+
     func receipt(for undo: PlanChange, _ toast: (message: String, name: String)) -> TimelineUndoReceipt { (undo.lineID, toast.message, toast.name, undoDay(for: undo), { [self] in apply(undo) }) }
     func undoDay(for change: PlanChange) -> Date? { change.before.startsAt.map { Calendar.current.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: change.before.dayKey, timeZone: Calendar.current.timeZone) }
 

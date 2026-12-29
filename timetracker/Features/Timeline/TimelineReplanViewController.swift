@@ -11,7 +11,7 @@ final class TimelineReplanViewController: ListViewController {
     private var store: TimeTrackerStore { actions.store }
 
     private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in
-        self?.advance(name: nil) { true }
+        self?.advance(name: nil) { .undone }
     })
 
     private lazy var undoBarItem = UIBarButtonItem(title: AppStrings.localized("common.undo"), primaryAction: UIAction { [weak self] _ in
@@ -133,19 +133,20 @@ final class TimelineReplanViewController: ListViewController {
         let router = actions.context.feedbackRouter
         guard let line = store.pageLine(id: lineID), let change = router.perform({ try store.setPageLineCompleted(lineID: lineID, isCompleted: true) }) else { return }
         advance(name: actions.completionName(line, isCompleted: true)) { [store] in
-            router.perform { try store.restoreCompletion(change) } != nil
+            router.perform { try store.restoreCompletion(change) } != nil ? .undone : .failed
         }
     }
 
     /// A step without a name wrote nothing and leaves the history with the sheet.
-    private func advance(name: String?, undo: @escaping () -> Bool) {
+    private func advance(name: String?, undo: @escaping () -> UndoStepOutcome) {
         let index = currentIndex
         actions.context.undoManager?.record(name: name, owner: name == nil ? self : store) { [weak self, actions, displayedDay] in
-            guard undo() else { return .failed }
+            let outcome = undo()
+            guard outcome == .undone else { return outcome }
             actions.timeline?.onSelectDay?(displayedDay)
             self?.currentIndex = index
             self?.reload()
-            return .undone
+            return outcome
         }
         currentIndex += 1
         reload()

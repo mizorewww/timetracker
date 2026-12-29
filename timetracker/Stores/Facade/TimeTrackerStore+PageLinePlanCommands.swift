@@ -132,9 +132,10 @@ extension TimeTrackerStore {
         }?.change
     }
 
-    func undoPlanChange(_ change: PlanChange) throws {
-        _ = try performStoreCommand(eventsForOutcome: { $0 }) { session in
+    /// False when nothing of `change` was left to take back.
+    func undoPlanChange(_ change: PlanChange) throws -> Bool {
+        try !performStoreCommand(eventsForOutcome: { $0 }) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).undoPlanChange(change)
-        }
+        }.isEmpty
     }
 }

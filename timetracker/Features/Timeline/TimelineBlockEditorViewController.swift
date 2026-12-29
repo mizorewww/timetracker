@@ -284,8 +284,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
                     : planUndo != nil ? (String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(minutes * 60)), "undo.timeline.resizedFormat")
                     : (AppStrings.localized("timeline.undo.updated"), "undo.checklist.renamedFormat")
                 receipt = (lineID, msg, actions.undoName(name, lineID), planUndo.flatMap(actions.undoDay(for:)) ?? initialDraft.day, { [actions] in
-                    let didMove = planUndo.map(actions.apply) ?? true
-                    return (!renamed || actions.rename(lineID, from: trimmed, to: oldTitle)) && didMove
+                    let outcome = planUndo.map(actions.apply) ?? .undone
+                    return !renamed || actions.rename(lineID, from: trimmed, to: oldTitle) ? outcome : .failed
                 })
             }
         }

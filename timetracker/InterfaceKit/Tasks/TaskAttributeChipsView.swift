@@ -18,11 +18,13 @@ final class TaskAttributeChipsView: UIView {
     private let startButton = UIButton(configuration: .tinted())
     private let dueButton = UIButton(configuration: .tinted())
     private let remindButton = UIButton(configuration: .tinted())
-    /// Beside a reminder that cannot ring. It opens the system's settings.
+    /// Below the chips while a reminder cannot ring, where it needs no scrolling. It opens the system's settings.
     private let silencedButton = UIButton(configuration: .tinted())
     private let repeatButton = UIButton(configuration: .tinted())
     private let estimateButton = UIButton(configuration: .tinted())
     private let quantityButton = UIButton(configuration: .tinted())
+    private let silencedRow = UIView()
+    private var silencedLeading: Constraint?
 
     private var values = TaskAttributeValues()
     private var context = TaskAttributeContext()
@@ -50,6 +52,7 @@ final class TaskAttributeChipsView: UIView {
             insets.trailing += directionalLayoutMargins.trailing
         }
         stackEdges?.update(inset: insets)
+        silencedLeading?.update(offset: insets.leading)
     }
 
     override init(frame: CGRect) {
@@ -58,7 +61,9 @@ final class TaskAttributeChipsView: UIView {
         scrollView.showsVerticalScrollIndicator = false
         scrollView.alwaysBounceHorizontal = true
         scrollView.delaysContentTouches = false
-        scrollView.pin(to: self)
+        let rows = UIStackView(arrangedSubviews: [scrollView, silencedRow])
+        rows.axis = .vertical
+        rows.pin(to: self)
 
         stack.axis = .horizontal
         stack.spacing = 8
@@ -86,7 +91,13 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.addAction(UIAction { _ in
             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
         }, for: .primaryActionTriggered)
-        stack.insertArrangedSubview(silencedButton, at: 3)
+        silencedRow.addSubview(silencedButton)
+        silencedButton.snp.makeConstraints { make in
+            make.top.equalToSuperview()
+            make.bottom.equalToSuperview().inset(6)
+            silencedLeading = make.leading.equalToSuperview().offset(contentInsets.leading).constraint
+            make.trailing.lessThanOrEqualToSuperview()
+        }
         // Also the answer to the system's question brings the app back here.
         NotificationCenter.default.addObserver(
             self, selector: #selector(checkNotifications), name: UIApplication.didBecomeActiveNotification, object: nil
@@ -242,7 +253,7 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.configuration?.baseForegroundColor = .systemOrange
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
-        silencedButton.hide(when: values.remindAt == nil || areNotificationsDenied == false)
+        silencedRow.hide(when: values.remindAt == nil || areNotificationsDenied == false)
 
         repeatButton.hide(when: context.isGeneratedRecurrence)
         let repeatText = TaskAttributeFormatter.recurrenceText(draft: values.recurrence)

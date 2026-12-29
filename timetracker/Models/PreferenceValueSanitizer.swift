@@ -12,7 +12,7 @@ enum AppPreferenceValueSanitizer {
             .prefix(maximumPomodoroPlanCount).map { $0.normalized() }
     }
 
-    static func quickStartTaskIDs(_ ids: [UUID]) -> [UUID] {
+    nonisolated static func quickStartTaskIDs(_ ids: [UUID]) -> [UUID] {
         distinct(ids, limit: maximumQuickStartTaskCount)
     }
 
@@ -20,7 +20,7 @@ enum AppPreferenceValueSanitizer {
         distinct(ids, limit: maximumTodayHeatmapTaskCount)
     }
 
-    private static func distinct(_ ids: [UUID], limit: Int) -> [UUID] {
+    private nonisolated static func distinct(_ ids: [UUID], limit: Int) -> [UUID] {
         var seen = Set<UUID>()
         return Array(ids.filter { seen.insert($0).inserted }.prefix(limit))
     }

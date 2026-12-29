@@ -77,10 +77,7 @@ extension TimeTrackerStore {
     /// start day is still in the future.
     var suggestedTasks: [TaskNode] {
         let todayKey = TaskRecurrenceDayKey.value(for: Date(), timeZone: .autoupdatingCurrent)
-        return trackableTasks.filter {
-            latestTaskID(for: $0.id) == $0.id
-                && $0.isStartDayInFuture(on: todayKey) == false
-        }
+        return TaskRankingInput.suggested(trackableTasks, recurrence: taskDomainStore.recurrence, todayKey: todayKey)
     }
 
     /// The task to offer for one remembered from before: a repeating task moves
@@ -140,32 +137,23 @@ extension TimeTrackerStore {
         _ = analyticsRevision
         _ = taskReadModelRevision
         _ = pageLinesRevision
-        // A pinned task stays even when it starts later.
-        let pinnedTasks = trackableTasks.filter { pinnedTaskIDs.contains($0.id) }
-        let candidates = (suggestedTasks + pinnedTasks).map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
         let windowStart = now.addingTimeInterval(-Double(TaskUsageRankingService.historyWindowDays) * 86400)
-        let starts: [RankingStartEvent] = ledgerDomainStore.segmentSnapshotByID.values.compactMap { snapshot in
-            guard snapshot.startedAt <= now,
-                  snapshot.startedAt >= windowStart,
-                  ledgerDomainStore.isReadable(snapshot)
-            else {
-                return nil
-            }
-            return RankingStartEvent(
-                taskID: latestTaskID(for: snapshot.taskID),
-                startedAt: snapshot.startedAt
-            )
-        }
         let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
-        let planned = RankingPlannedTask.from(
+        let input = TaskRankingInput(
+            trackableTasks: trackableTasks,
+            pinnedTaskIDs: pinnedTaskIDs,
+            starts: ledgerDomainStore.segmentSnapshotByID.values
+                .filter { $0.startedAt <= now && $0.startedAt >= windowStart && ledgerDomainStore.isReadable($0) }
+                .map { ($0.taskID, $0.startedAt) },
             lines: visiblePageLines(forDayKey: todayKey),
             taskByID: taskByID,
-            recurrence: taskDomainStore.recurrence
+            recurrence: taskDomainStore.recurrence,
+            todayKey: todayKey
         )
         let ids = TaskUsageRankingService.rank(
-            candidates: candidates,
-            starts: starts,
-            planned: planned,
+            candidates: input.candidates,
+            starts: input.starts,
+            planned: input.planned,
             pinnedTaskIDs: pinnedTaskIDs,
             excluding: excludedIDs,
             now: now,

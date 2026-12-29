@@ -7,7 +7,6 @@ nonisolated enum SystemSurfaceLimits {
     static let maximumActiveTimers = 64
     static let maximumWidgetSuggestionTasks = 24
     static let maximumWatchTasks = 256
-    static let maximumQuickStartTasks = 24
 
     static func title(_ value: String) -> String {
         String(value.prefix(80))

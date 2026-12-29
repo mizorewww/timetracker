@@ -119,13 +119,21 @@ private final class UndoToastEntry {
     }
 }
 
+/// Takes the touches that `UndoToastView` leaves to it, wherever they start.
+private final class UndoToastButton: UIButton {
+    var claims: (CGPoint) -> Bool = { _ in false }
+
+    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool { claims(point) }
+}
+
 private final class UndoToastView: UIView {
     let hasUndoButton: Bool
 
     private let surface = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
     private let stack = UIStackView()
     private let messageLabel = UILabel()
-    private let undoButton = UIButton(configuration: .tinted())
+    private let undoButton = UndoToastButton(configuration: .tinted())
+    private var openControl: UIControl?
     private var dismissTask: Task<Void, Never>?
     private var onDismissed: (() -> Void)?
     private var isDismissing = false
@@ -187,6 +195,7 @@ private final class UndoToastView: UIView {
                 onOpen()
             }, for: .touchUpInside)
             stack.addArrangedSubview(openControl)
+            self.openControl = openControl
         } else {
             // Wrap the label so multi-line text yields width to the trailing Undo button.
             let area = UIView()
@@ -219,6 +228,12 @@ private final class UndoToastView: UIView {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 onUndo()
             }, for: .primaryActionTriggered)
+            // All of the banner undoes, except for the part that opens something.
+            undoButton.claims = { [weak self] point in
+                guard let self else { return false }
+                let opens = openControl.map { $0.bounds.contains(self.undoButton.convert(point, to: $0)) } ?? false
+                return opens == false && self.point(inside: undoButton.convert(point, to: self), with: nil)
+            }
             stack.addArrangedSubview(undoButton)
         }
 
@@ -253,6 +268,15 @@ private final class UndoToastView: UIView {
     /// never fall through to rows underneath.
     override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
         bounds.insetBy(dx: -8, dy: -8).contains(point)
+    }
+
+    /// A banner on its way out still takes the tap that was meant for it.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if isDismissing { return self.point(inside: point, with: event) ? self : nil }
+        guard hasUndoButton, undoButton.point(inside: convert(point, to: undoButton), with: event) else {
+            return super.hitTest(point, with: event)
+        }
+        return undoButton
     }
 
     /// Stays above `area`, safe area, and the keyboard (including candidate bar changes).
@@ -294,6 +318,8 @@ private final class UndoToastView: UIView {
         let durationSeconds = UIAccessibility.isVoiceOverRunning ? 20 : (hasUndoButton ? 10 : 4)
         dismissTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(durationSeconds))
+            // A finger already down on Undo gets to finish.
+            while self?.undoButton.isTracking == true { try? await Task.sleep(for: .milliseconds(100)) }
             guard Task.isCancelled == false else { return }
             self?.dismiss(animated: true)
         }

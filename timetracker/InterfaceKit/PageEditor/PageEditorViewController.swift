@@ -584,7 +584,10 @@ class PageEditorViewController: ListViewController {
         guard let line = lines.first(where: { $0.id == id }) else { return }
         // Outdenting a nested task does not delete or convert it; only converting a top-level task to text checks protection.
         if line.kind == .task, line.parentID == nil, !canConvertOrRemoveLine(line) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            // Once, while Delete is held down.
+            if context.feedbackRouter.current == nil {
+                context.feedbackRouter.present(ProjectPageMutationError.cannotRemoveTaskWithContent)
+            }
             return
         }
         guard let r = lines.mergingUp(lineID: id) else { return }

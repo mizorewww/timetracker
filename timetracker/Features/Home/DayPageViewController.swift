@@ -220,7 +220,7 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func toggleTimer(_ line: PageEditorLine) {
-        if let taskID = line.taskID, let task = store.task(for: taskID) { context.toggleTimer(for: task) }
+        if let taskID = line.taskID, let task = store.task(for: taskID) { context.toggleTimer(for: task.id) }
     }
 
     override func startTimerAlongside(_ line: PageEditorLine) {

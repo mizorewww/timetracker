@@ -78,11 +78,9 @@ extension TimeTrackerStore {
 
     func recordRecentlyStopped(segmentID: UUID) {
         finishRecentlyStoppedTimer(saveDraft: true)
-        guard activeSegments.isEmpty,
-              let segment = ledgerDomainStore.segment(for: segmentID)
-        else {
-            return
-        }
+        guard let segment = ledgerDomainStore.segment(for: segmentID) else { return }
+        lastStop = (segment.taskID, Date())
+        guard activeSegments.isEmpty else { return }
         let display = display(for: segment)
         let initialNote = UserText.note(ledgerDomainStore.session(for: segment.sessionID)?.note) ?? ""
         recentlyStoppedDraftNote = initialNote

@@ -73,6 +73,8 @@ final class TimeTrackerStore {
         (taskRevision: UInt64, analyticsRevision: UInt, validUntil: Date?, value: PreviousTimer?)?
     /// In-memory post-stop prompt shown in `TimerBarView` right after a local stop.
     var recentlyStoppedTimer: RecentlyStoppedTimer?
+    /// The last stop made here, also while another timer goes on.
+    @ObservationIgnored var lastStop: (taskID: UUID, date: Date)?
     /// In-memory record of an unassigned running segment just classified from
     /// `TimerBarView`, so tapping Undo within 60s reverts the classification.
     var recentlyClassifiedSegment: RecentlyClassifiedSegment?

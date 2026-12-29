@@ -144,7 +144,7 @@ final class TasksViewController: SearchableListViewController {
                 self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()
             },
-            onTimer: { [context] in context.toggleTimer(for: task) },
+            onTimer: { [context] in context.toggleTimer(for: task.id) },
             onStartAlongside: { [context] in context.start(task, alongside: true) },
             onSelect: { [store] in store.openTaskDetail(taskID) }
         )

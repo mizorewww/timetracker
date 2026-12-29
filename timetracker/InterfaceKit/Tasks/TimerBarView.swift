@@ -474,17 +474,16 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case .hidden:
             break
         case let .running(segmentID, _, _, _, _, _, _, _):
-            guard let segment = store.activeSegments.first(where: { $0.id == segmentID }),
-                  context.isDoubleTap(onTimerOf: segment.taskID) == false else { return }
-            context.stop(segment)
+            guard let segment = store.activeSegments.first(where: { $0.id == segmentID }) else { return }
+            context.toggleTimer(for: segment.taskID)
         case let .recentlyStopped(stopped):
             if isEditingNote {
                 finishInlineEditing(save: true)
-            } else if context.isDoubleTap(onTimerOf: stopped.taskID) == false {
-                context.start(taskID: stopped.taskID, movesToToday: true)
+            } else {
+                context.toggleTimer(for: stopped.taskID, movesToToday: true)
             }
         case let .idle(previous):
-            context.start(taskID: previous.taskID, movesToToday: true)
+            context.toggleTimer(for: previous.taskID, movesToToday: true)
         }
     }
 

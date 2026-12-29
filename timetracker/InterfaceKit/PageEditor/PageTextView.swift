@@ -8,7 +8,6 @@ import UIKit
 final class PageTextView: UITextView, UITextViewDelegate {
     private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
-    weak var pageUndoManager: UndoManager?
     /// False for a line, whose row takes the taps and drags until it has the caret.
     private let isInteractiveWhenIdle: Bool
     /// Keeps a pasted text in one paragraph.
@@ -30,7 +29,8 @@ final class PageTextView: UITextView, UITextViewDelegate {
     private let placeholderLabel = UILabel()
     private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool, showingLinks: Bool)?
 
-    override var undoManager: UndoManager? { pageUndoManager ?? super.undoManager }
+    /// Route Cmd+Z and shake to the window's shared undo manager instead of UITextView's private one.
+    override var undoManager: UndoManager? { next?.undoManager }
     /// A line has `isUserInteractionEnabled` false while idle so taps and drags pass
     /// through; keep `canBecomeFirstResponder` true so UIKit can restore focus
     /// after an alert dismisses.

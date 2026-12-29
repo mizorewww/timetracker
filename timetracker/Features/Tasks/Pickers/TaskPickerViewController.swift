@@ -305,11 +305,12 @@ final class TaskPickerViewController: SearchableListViewController {
         guard navigationController?.isBeingDismissed != true else { return }
         if let current = store.activeSegments.current,
            previous.endedAt == current.startedAt,
-           store.undoStartDeadline(for: current, now: Date()) != nil
+           store.latestTimerChange(at: Date())?.change == .start(segmentID: current.id)
         {
             TaskTimerButton.playFeedback()
-            switch context.feedbackRouter.perform({ try store.undoStart(segmentID: current.id) }) {
+            switch context.feedbackRouter.perform({ try store.undoTimerChange(.start(segmentID: current.id)).segmentID }) {
             case .some(.some):
+                context.undoManager?.pruneStaleTimerActions(using: store)
                 onDismiss()
                 return
             case .none:
@@ -336,20 +337,8 @@ final class TaskPickerViewController: SearchableListViewController {
             onDismiss: onDismiss,
             onSelect: { [weak self, context, onDismiss] chosenTaskID in
                 guard let self, didClassify == false, navigationController?.isBeingDismissed != true else { return }
-                guard var draft = context.store.segmentEditorDraft(for: segmentID) else {
-                    context.feedbackRouter.present(SegmentMutationError.staleDraft)
-                    return
-                }
-                draft.taskID = chosenTaskID
-                let committed = context.feedbackRouter.perform {
-                    try context.store.commitSegmentDraft(draft)
-                } != nil
-                if committed {
+                if context.classifyRunningSegment(segmentID, to: chosenTaskID) {
                     didClassify = true
-                    context.store.recentlyClassifiedSegment = RecentlyClassifiedSegment(
-                        segmentID: segmentID,
-                        classifiedAt: Date()
-                    )
                     onDismiss()
                 }
             }

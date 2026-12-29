@@ -330,7 +330,6 @@ final class ProjectPageViewController: PageEditorViewController {
             notes: notesText,
             showsNotes: showsNotes,
             presenter: self,
-            undoManager: undoManager,
             onToggleCompletion: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
                 TaskActions.toggleCompleted([latest], in: context, presenter: self)
@@ -925,16 +924,15 @@ final class ProjectPageViewController: PageEditorViewController {
         })
 
         let popToastHost = navigationController ?? self
-        let popUndoHost = navigationController?.viewControllers.dropLast().last ?? popToastHost
 
         items.append(RowAction(
             title: AppStrings.localized("task.action.archive"),
             symbol: "archivebox",
             isEnabled: isBlocked == false
-        ) { [weak self, weak popToastHost, weak popUndoHost] in
+        ) { [weak self, weak popToastHost] in
             guard let self, let latest = store.task(for: taskID) else { return }
             view.endEditing(true)
-            TaskActions.archive([latest], in: context, presenter: popToastHost ?? self, undoHost: popUndoHost)
+            TaskActions.archive([latest], in: context, presenter: popToastHost ?? self)
         })
 
         items.append(RowAction(
@@ -942,15 +940,14 @@ final class ProjectPageViewController: PageEditorViewController {
             symbol: "trash",
             isDestructive: true,
             isEnabled: isBlocked == false
-        ) { [weak self, weak popToastHost, weak popUndoHost] in
+        ) { [weak self, weak popToastHost] in
             guard let self, let latest = store.task(for: taskID) else { return }
             view.endEditing(true)
             TaskActions.confirmDelete(
                 [latest],
                 in: context,
                 presenter: self,
-                toastHost: popToastHost,
-                undoHost: popUndoHost
+                toastHost: popToastHost
             )
         })
 
@@ -1059,7 +1056,7 @@ final class ProjectPageViewController: PageEditorViewController {
             message: message,
             actionName: message
         ) { [context] in
-            _ = TaskAttributeChipsView.save(values: previous, forTaskID: targetTaskID, in: context)
+            TaskAttributeChipsView.save(values: previous, forTaskID: targetTaskID, in: context)
         }
     }
 
@@ -1080,7 +1077,7 @@ final class ProjectPageViewController: PageEditorViewController {
         ) { [context] in
             context.feedbackRouter.perform {
                 try context.store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
-            }
+            } != nil
         }
     }
 

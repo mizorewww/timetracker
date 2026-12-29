@@ -111,10 +111,11 @@ final class ProjectChecklistSection {
             message: String(format: AppStrings.localized("tasks.undo.deletedFormat"), item.title),
             actionName: AppStrings.delete
         ) { [weak self] in
-            guard let self else { return }
+            guard let self else { return false }
             session.synchronize()
             session.restoreChecklistItem(item, at: index)
             onCommit()
+            return true
         }
     }
 

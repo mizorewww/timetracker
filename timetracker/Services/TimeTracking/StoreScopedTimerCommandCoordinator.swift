@@ -60,16 +60,16 @@ struct StoreScopedTimerCommandCoordinator {
         }
     }
 
-    /// Undoes `segmentID` if it started less than 60s before command time,
-    /// restoring whatever ended when it began. Focus segments are rejected.
-    func undoStart(
-        segmentID: UUID,
+    /// Undoes `change` only if it is still the latest undoable timer change at
+    /// command time. Focus segments are rejected.
+    func undo(
+        _ change: TimerChange,
         source: TimeSessionSource = .timer,
         replacementID: UUID? = nil
     ) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
-            try Self.undoStart(
-                segmentID: segmentID,
+            try Self.undo(
+                change,
                 source: source,
                 replacementID: replacementID,
                 in: ledger
@@ -219,8 +219,8 @@ struct StoreScopedTimerCommandCoordinator {
     }
 
     @discardableResult
-    static func undoStart(
-        segmentID: UUID,
+    static func undo(
+        _ change: TimerChange,
         source: TimeSessionSource = .timer,
         replacementID: UUID? = nil,
         in ledger: LedgerTransaction
@@ -228,75 +228,102 @@ struct StoreScopedTimerCommandCoordinator {
         if let replacementID, try ledger.time.hasAnySegment(id: replacementID) {
             return replacementID
         }
-        guard let current = try ledger.time.readableSegments(ledger.time.segments(ids: [segmentID])).first else {
+        let change = try ledger.time.current(change)
+        guard let target = try ledger.time.readableSegments(ledger.time.segments(ids: [change.segmentID])).first else {
             return nil
         }
-        let isFocus = try current.source == .pomodoro
-            || (ledger.pomodoro.openRuns(sessionID: current.sessionID).isEmpty == false)
-        if isFocus {
+        if try ledger.time.isFocusSegment(target) {
             throw SegmentMutationError.cannotUndoFocus
         }
-        if let stopped = try ledger.time.stoppedTimer(continuedBy: current) {
-            // It ran before: only what came after the stop is taken back.
-            guard TimerGoBackPolicy.canUndo(startedAt: current.createdAt, now: ledger.now) else { return nil }
-            ledger.note(current)
-            current.endedAt = stopped.endedAt
-            current.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
-            ledger.note(current)
-            if let session = try ledger.time.session(id: current.sessionID) {
-                try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
-            }
-            return nil
-        }
-        guard TimerGoBackPolicy.canUndo(startedAt: current.startedAt, now: ledger.now) else {
+        // Only undo when this exact change is still the latest; stale commands must be no-ops.
+        guard try ledger.time.latestTimerChange(at: ledger.now)?.change == change else {
             return nil
         }
 
-        let switchTime = current.startedAt
-        let inheritedEnd = current.endedAt
-        let endedAtSwitch = try ledger.time.readableSegments(ledger.time.segmentsEnded(at: switchTime))
-            .filter { $0.id != current.id }
-
-        for sibling in try ledger.time.segments(sessionIDs: [current.sessionID]) {
-            ledger.note(sibling)
-        }
-        try ledger.time.softDeleteSegment(segmentID: current.id)
-
-        let runningAtT = try ledger.time.readableSegments(ledger.time.segmentsRunning(at: ledger.now))
-        var runningTaskIDs = Set(runningAtT.filter { $0.id != current.id }.map(\.taskID))
-        var pendingSegmentID = replacementID
-        var resumedID: UUID?
-        for previous in endedAtSwitch {
-            guard previous.source != .manual,
-                  runningTaskIDs.contains(previous.taskID) == false,
-                  try ledger.time.isTrackableTask(id: previous.taskID)
-            else {
-                continue
+        switch change {
+        case .start:
+            if let stopped = try ledger.time.stoppedTimer(continuedBy: target) {
+                // It ran before: only what came after the stop is taken back.
+                ledger.note(target)
+                target.endedAt = stopped.endedAt
+                target.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
+                ledger.note(target)
+                if let session = try ledger.time.session(id: target.sessionID) {
+                    try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
+                }
+                return nil
             }
-            if let continued = try ledger.time.continueSegment(
-                previous,
-                replacementID: pendingSegmentID,
-                endedAt: inheritedEnd
-            ) {
-                ledger.note(continued.replaced)
-                ledger.note(continued.segment)
-                runningTaskIDs.insert(previous.taskID)
-                pendingSegmentID = nil
-                resumedID = resumedID ?? continued.segment.id
-            } else {
-                // Pomodoro segments cannot be stitched back; start a fresh ordinary timer.
-                let restarted = try ledger.time.startTask(
-                    taskID: previous.taskID,
+
+            let switchTime = target.startedAt
+            let inheritedEnd = target.endedAt
+            let endedAtSwitch = try ledger.time.readableSegments(ledger.time.segmentsEnded(at: switchTime))
+                .filter { $0.id != target.id }
+
+            for sibling in try ledger.time.segments(sessionIDs: [target.sessionID]) {
+                ledger.note(sibling)
+            }
+            try ledger.time.softDeleteSegment(segmentID: target.id)
+
+            let runningAtT = try ledger.time.readableSegments(ledger.time.segmentsRunning(at: ledger.now))
+            var runningTaskIDs = Set(runningAtT.filter { $0.id != target.id }.map(\.taskID))
+            var pendingSegmentID = replacementID
+            var resumedID: UUID?
+            for previous in endedAtSwitch {
+                guard previous.source != .manual,
+                      runningTaskIDs.contains(previous.taskID) == false,
+                      try ledger.time.isTrackableTask(id: previous.taskID)
+                else {
+                    continue
+                }
+                let id = try resumeSegment(
+                    previous,
                     source: source,
-                    segmentID: pendingSegmentID,
-                    endedAt: inheritedEnd
+                    replacementID: pendingSegmentID,
+                    endedAt: inheritedEnd,
+                    in: ledger
                 )
-                ledger.note(restarted)
                 runningTaskIDs.insert(previous.taskID)
                 pendingSegmentID = nil
-                resumedID = resumedID ?? restarted.id
+                resumedID = resumedID ?? id
             }
+            return resumedID
+
+        case .stop:
+            return try resumeSegment(
+                target,
+                source: source,
+                replacementID: replacementID,
+                endedAt: nil,
+                in: ledger
+            )
         }
-        return resumedID
+    }
+
+    @discardableResult
+    private static func resumeSegment(
+        _ previous: TimeSegment,
+        source: TimeSessionSource,
+        replacementID: UUID?,
+        endedAt: Date?,
+        in ledger: LedgerTransaction
+    ) throws -> UUID {
+        if let continued = try ledger.time.continueSegment(
+            previous,
+            replacementID: replacementID,
+            endedAt: endedAt
+        ) {
+            ledger.note(continued.replaced)
+            ledger.note(continued.segment)
+            return continued.segment.id
+        }
+        // Segments that cannot be stitched back resume as a fresh ordinary timer.
+        let restarted = try ledger.time.startTask(
+            taskID: previous.taskID,
+            source: source,
+            segmentID: replacementID,
+            endedAt: endedAt
+        )
+        ledger.note(restarted)
+        return restarted.id
     }
 }

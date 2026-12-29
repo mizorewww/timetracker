@@ -21,9 +21,6 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    private let planUndoManager = UndoManager()
-    override var undoManager: UndoManager? { planUndoManager }
-    override var canBecomeFirstResponder: Bool { true }
     private var store: TimeTrackerStore { context.store }
     private var currentDayKey: String { TaskRecurrenceDayKey.value(for: day, timeZone: Calendar.current.timeZone) }
 
@@ -87,7 +84,6 @@ final class DayTimelineViewController: UIViewController,
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
         trayView.canReturnToInbox = { [weak self] in self?.store.canReturnLineToInbox(lineID: $0) ?? false }
-        trayView.onDragEnd = { [weak self] in self?.claimUndo() }
         trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) } }
         trayView.onForbiddenInboxDrop = { [weak self] in self?.context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: AppStrings.localized("timeline.inbox.cannotReturn")) }
         trayView.onDrop = { [weak self] payload, toInbox in
@@ -372,11 +368,6 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    /// The first responder is who a shake or ⌘Z reaches, and a drag gives it back to whoever had it before.
-    func claimUndo() {
-        if planUndoManager.canUndo { becomeFirstResponder() }
-    }
-
     // MARK: - Selection & Resize Overlay
 
     private func setSelectedLine(_ lineID: UUID?) {
@@ -527,7 +518,6 @@ final class DayTimelineViewController: UIViewController,
             if activeDrag?.moved == true { setSelectedLine(nil) }
             activeDrag = nil
         }
-        claimUndo()
     }
 
     func collectionView(_ cv: UICollectionView, dropSessionDidUpdate session: any UIDropSession, withDestinationIndexPath _: IndexPath?) -> UICollectionViewDropProposal {

@@ -135,7 +135,7 @@ struct WatchCommandProcessor {
             return try onRecord(segmentID) { try timer.stop(segmentID: $0, fallbackTaskID: taskID) }
         case let .undoStart(segmentID):
             let started = WatchProcessedCommandStore.segmentID(for: segmentID, defaults: processedIDDefaults)
-            return try timer.undoStart(segmentID: started, source: .watch, replacementID: command.id).events
+            return try timer.undo(.start(segmentID: started), source: .watch, replacementID: command.id).events
         case let .moveBoundary(segmentID, taskID, edge, date):
             return try onRecord(segmentID) {
                 try segments.moveBoundary(segmentID: $0, fallbackTaskID: taskID, edge: edge, to: date)

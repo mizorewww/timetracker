@@ -1,5 +1,19 @@
 import Foundation
 
+/// Identifies a specific undoable timer start or stop so every undo targets
+/// the exact operation it was offered for.
+nonisolated enum TimerChange: Hashable, Sendable {
+    case start(segmentID: UUID)
+    case stop(segmentID: UUID)
+
+    var segmentID: UUID {
+        switch self {
+        case let .start(segmentID), let .stop(segmentID):
+            segmentID
+        }
+    }
+}
+
 /// Decides whether a running timer can still be undone. Shared by the app,
 /// Watch, and Live Activity.
 nonisolated enum TimerGoBackPolicy {

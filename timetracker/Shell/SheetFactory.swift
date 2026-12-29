@@ -107,7 +107,8 @@ enum SheetFactory {
         let context = SceneContext(
             store: context.store,
             presentationRouter: AppPresentationRouter(feedbackRouter: context.feedbackRouter),
-            feedbackRouter: context.feedbackRouter
+            feedbackRouter: context.feedbackRouter,
+            undoManager: context.undoManager
         )
         let settings = SettingsViewController(context: context)
         let sheet = sheet(settings)

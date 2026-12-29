@@ -135,7 +135,9 @@ struct WatchHomeView: View {
             .listSectionSpacing(.compact)
             .task(id: undoTaskKey) {
                 undoReferenceDate = Date()
-                guard let latest = snapshot.activeTimers.current, latest.endsAt == nil else { return }
+                guard let latest = snapshot.activeTimers.current,
+                      snapshot.canUndoStart(of: latest, now: undoReferenceDate)
+                else { return }
                 let remaining = latest.startedAt
                     .addingTimeInterval(TimerGoBackPolicy.undoWindow + 0.1)
                     .timeIntervalSinceNow
@@ -191,16 +193,13 @@ struct WatchHomeView: View {
 
     private var undoTaskKey: String {
         guard let latest = snapshot.activeTimers.current else { return "none" }
-        return "\(latest.id.uuidString)-\(latest.startedAt.timeIntervalSinceReferenceDate)"
+        let latestEnded = snapshot.latestEndedSegment?.endedAt.timeIntervalSinceReferenceDate ?? 0
+        return "\(latest.id.uuidString)-\(latest.startedAt.timeIntervalSinceReferenceDate)-\(latestEnded)"
     }
 
     @ViewBuilder
     private func undoOrBackSection(latestActive: WatchActiveTimerSnapshot) -> some View {
-        if TimerGoBackPolicy.canUndo(
-            startedAt: latestActive.startedAt,
-            isFocus: latestActive.endsAt != nil,
-            now: undoReferenceDate
-        ) {
+        if snapshot.canUndoStart(of: latestActive, now: max(undoReferenceDate, Date())) {
             Section {
                 Button {
                     store.undoStart(segmentID: latestActive.id)

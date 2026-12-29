@@ -170,7 +170,7 @@ struct LiveActivityUndoStartIntent: AppIntent {
         }
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).undoStart(segmentID: uuid, source: .widget)
+        ).undo(.start(segmentID: uuid), source: .widget)
         SystemActionEffects.apply(events: outcome.events)
         return .result()
     }

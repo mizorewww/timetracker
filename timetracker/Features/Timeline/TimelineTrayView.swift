@@ -25,7 +25,6 @@ final class TimelineTrayView: UIView,
     var accessibilityActionsForChip: ((TimelineTrayChip) -> [RowAction])?
     var canReturnToInbox: ((UUID) -> Bool)?
     var onTapReplan: (() -> Void)?
-    var onDragEnd: (() -> Void)?
     var onDrop: ((TimelineDragPayload, _ toInbox: Bool) -> Void)?
     var onForbiddenInboxDrop: (() -> Void)?
 
@@ -181,8 +180,6 @@ final class TimelineTrayView: UIView,
         if let lineID = payload.draggedLineID { payload.canReturnToInbox = canReturnToInbox?(lineID) ?? false }
         return [payload.makeDragItem(title: chip.title)]
     }
-
-    func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) { onDragEnd?() }
 
     func dropInteraction(_: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { TimelineDragPayload.from(session)?.draggedLineID != nil }
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit _: any UIDropSession) { updateDropVisual(for: interaction, op: .cancel) }

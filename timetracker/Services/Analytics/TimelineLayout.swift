@@ -6,7 +6,6 @@ import Foundation
 nonisolated struct TimelineLanePlacement: Equatable, Sendable {
     let lane: Int
     let laneCount: Int
-    let group: Int
 }
 
 nonisolated enum TimelineLaneAssigner {
@@ -42,13 +41,7 @@ nonisolated enum TimelineLaneAssigner {
             rawLanes.append((lane, groupIndex))
         }
 
-        let placements = rawLanes.map { place in
-            TimelineLanePlacement(
-                lane: place.lane,
-                laneCount: laneCounts[place.group],
-                group: place.group
-            )
-        }
+        let placements = rawLanes.map { TimelineLanePlacement(lane: $0.lane, laneCount: laneCounts[$0.group]) }
         return (placements, clusterGaps)
     }
 }

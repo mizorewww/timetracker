@@ -171,6 +171,13 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         let base: [NSAttributedString.Key: Any] = [.font: Theme.font(style, monospacedDigits: true, compatibleWith: traitCollection), .foregroundColor: muted]
         let timeAttrs: [NSAttributedString.Key: Any] = [.font: timeFont, .foregroundColor: conflict ? UIColor.systemOrange : muted]
         func att(_ s: String, _ a: [NSAttributedString.Key: Any] = timeAttrs) -> NSAttributedString { NSAttributedString(string: s, attributes: a) }
+        // An icon takes more room in the label than the string says.
+        func fits(_ parts: NSAttributedString...) -> Bool {
+            let whole = NSMutableAttributedString()
+            parts.forEach(whole.append)
+            metaLabel.attributedText = whole
+            return metaLabel.intrinsicContentSize.width <= width
+        }
         let warn = (UIImage(systemName: "exclamationmark.triangle.fill", withConfiguration: UIImage.SymbolConfiguration(font: timeFont))?.withTintColor(.systemOrange, renderingMode: .alwaysOriginal)).map {
             let s = NSMutableAttributedString(attachment: NSTextAttachment(image: $0))
             s.append(att(" "))
@@ -184,7 +191,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
                 s.append(att($0))
                 return s as NSAttributedString
             } + [plain]
-            if let fit = candidates.first(where: { ceil($0.size().width) <= width }) { return fit }
+            if let fit = candidates.first(where: { fits($0) }) { return fit }
             return att(item.startTimeText, [.font: timeFont.withSize(max(7, floor(timeFont.pointSize * width / max(1, ceil(plain.size().width))))), .foregroundColor: UIColor.systemOrange])
         }
         let out = NSMutableAttributedString()
@@ -194,9 +201,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
             out.append(att(" · ", base))
         }
         let range = att(item.timeRangeText)
-        out.append(ceil(out.size().width + range.size().width) <= width ? range : att(item.startTimeText))
+        out.append(fits(out, range) ? range : att(item.startTimeText))
         let dur = att(" · \(item.durationText)", base)
-        if ceil(out.size().width + dur.size().width) <= width { out.append(dur) }
+        if fits(out, dur) { out.append(dur) }
         return out
     }
 }

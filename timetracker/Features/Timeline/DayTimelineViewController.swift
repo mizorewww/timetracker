@@ -153,8 +153,9 @@ final class DayTimelineViewController: UIViewController,
         stack.axis = .vertical
         view.addSubview(stack)
         stack.snp.makeConstraints {
-            $0.top.equalTo(view.safeAreaLayoutGuide.snp.top)
-            $0.horizontalEdges.bottom.equalToSuperview()
+            // Not below a sidebar.
+            $0.top.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
+            $0.bottom.equalToSuperview()
         }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: Self, _) in vc.setNeedsUpdateProperties() }
     }
@@ -172,6 +173,8 @@ final class DayTimelineViewController: UIViewController,
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        // The list is one level deeper and has its size only after this.
+        collectionView.superview?.layoutIfNeeded()
         let width = collectionView.bounds.width
         if width > 0, abs(width - lastBoundsWidth) > 0.5 {
             lastBoundsWidth = width

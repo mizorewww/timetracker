@@ -184,7 +184,7 @@ class PageEditorViewController: ListViewController {
 
     var supportsIndentation: Bool { false }
     var showsAttributeChipsForEditingTask: Bool { false }
-    var documentVerticalInsets: (top: CGFloat, bottom: CGFloat)? { nil }
+    var documentVerticalInsets: (top: CGFloat?, bottom: CGFloat?)? { nil }
     /// Shown in an "Undid / Redid" notice only when a body edit is undone while this page is off screen.
     var pageUndoNoticeName: String? { nil }
 

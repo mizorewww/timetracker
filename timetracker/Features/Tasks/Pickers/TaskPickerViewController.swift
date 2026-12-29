@@ -244,6 +244,11 @@ final class TaskPickerViewController: SearchableListViewController {
         }
         showEmptyState(sections.isEmpty ? emptyState(mode: mode) : nil)
         if let footer = footer(mode), sections.isEmpty == false { sections[sections.count - 1].footer = footer }
+        if mode == .timer {
+            for index in sections.indices where ["running", "quick", "suggestions", "search"].contains(sections[index].id) {
+                sections[index].separatesRows = true
+            }
+        }
         return sections
     }
 

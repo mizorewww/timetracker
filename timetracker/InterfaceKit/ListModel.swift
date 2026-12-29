@@ -109,7 +109,7 @@ struct ListRow {
 }
 
 struct ListSection {
-    let id: String
+    var id: String
     var header: String?
     /// Replaces the plain text header.
     var headerConfiguration: (any UIContentConfiguration)?
@@ -117,14 +117,34 @@ struct ListSection {
     var rows: [ListRow]
     /// Overrides the list's own appearance for this section.
     var appearance: UICollectionLayoutListConfiguration.Appearance?
-    /// Overrides top/bottom content insets for `.plain` sections inside an insetGrouped list.
-    var verticalInsets: (top: CGFloat, bottom: CGFloat)?
+    /// Overrides the room above and below the section inside an insetGrouped list.
+    var verticalInsets: (top: CGFloat?, bottom: CGFloat?)?
     /// Overrides the default cell background color for rows without a custom `background`.
     var backgroundColor: UIColor?
+    /// Gives every row a card of its own. A tap in the gap between two does nothing,
+    /// where it would have started the wrong timer.
+    var separatesRows = false
     /// Makes the section's rows draggable; receives every row ID in its new
     /// order.
     var onReorder: (([String]) -> Void)?
     /// Rows can also be dragged between sections with the same group. Both then
     /// receive their new rows.
     var reorderGroup: String?
+
+    var cards: [ListSection] {
+        guard separatesRows, rows.count > 1 else { return [self] }
+        return rows.enumerated().map { index, row in
+            let isFirst = index == 0, isLast = index == rows.count - 1
+            var card = self
+            card.rows = [row]
+            card.verticalInsets = (isFirst ? nil : 6, isLast ? nil : 6)
+            if isFirst == false {
+                card.id = "\(id).\(row.id)"
+                card.header = nil
+                card.headerConfiguration = nil
+            }
+            if isLast == false { card.footer = nil }
+            return card
+        }
+    }
 }

@@ -96,7 +96,8 @@ final class HomeSupplementarySectionsBuilder {
             headerConfiguration: SectionHeaderView.configuration(title: AppStrings.quickStart),
             footer: tasks.isEmpty ? AppStrings.localized("quickStart.empty.description") : nil,
             rows: rows + [edit],
-            backgroundColor: backgroundColor
+            backgroundColor: backgroundColor,
+            separatesRows: true
         )
     }
 

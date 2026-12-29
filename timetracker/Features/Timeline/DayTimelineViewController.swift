@@ -90,7 +90,7 @@ final class DayTimelineViewController: UIViewController,
             guard let self else { return }
             setSelectedLine(nil)
             if toInbox, let id = payload.draggedLineID, payload.canReturnToInbox {
-                planActions.perform({ try self.store.returnPageLineToInbox(lineID: id) }, message: AppStrings.localized("timeline.undo.returnedToInbox"))
+                planActions.perform({ try self.store.returnPageLineToInbox(lineID: id) }, undo: (AppStrings.localized("timeline.undo.returnedToInbox"), planActions.undoName("undo.timeline.returnedToInboxFormat", id)))
             } else if case let .pageLine(id, _, _?) = payload.source {
                 planActions.unschedule(id)
             }
@@ -211,16 +211,19 @@ final class DayTimelineViewController: UIViewController,
     @discardableResult
     private func commitDrop(payload: TimelineDragPayload, dayKey: String, startsAt: Date?) -> Bool {
         let mins: Int? = startsAt != nil ? payload.durationMinutes : nil
-        let addMsg = planActions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: startsAt, currentDay: day)
+        func added(_ title: String?) -> (String, String) {
+            (planActions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: startsAt, currentDay: day),
+             String(format: AppStrings.localized("undo.timeline.scheduledFormat"), title ?? ""))
+        }
         switch payload.source {
         case let .pageLine(id, _, _):
             guard let line = store.pageLine(id: id) else { return false }
             let msg = planActions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: startsAt, currentDay: day)
-            return planActions.perform({ try self.store.planPageLine(lineID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins ?? line.minutes) }, message: msg) != nil
+            return planActions.perform({ try self.store.planPageLine(lineID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins ?? line.minutes) }, undo: (msg, planActions.undoName("undo.timeline.movedFormat", id))) != nil
         case let .inboxItem(id):
-            return planActions.perform({ try self.store.scheduleInboxItemOnTimeline(itemID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins) }, message: addMsg) != nil
+            return planActions.perform({ try self.store.scheduleInboxItemOnTimeline(itemID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins) }, undo: added(store.inboxItems.first { $0.id == id }?.title)) != nil
         case let .dueTask(id, est):
-            return planActions.perform({ try self.store.createPlannedPageLine(dayKey: dayKey, title: nil, taskID: id, startsAt: startsAt, minutes: mins ?? est) }, message: addMsg) != nil
+            return planActions.perform({ try self.store.createPlannedPageLine(dayKey: dayKey, title: nil, taskID: id, startsAt: startsAt, minutes: mins ?? est) }, undo: added(store.task(for: id)?.title)) != nil
         }
     }
 
@@ -265,6 +268,13 @@ final class DayTimelineViewController: UIViewController,
             nowTickAvoidance: max(18, nowH * 0.72)
         )
 
+        // What was recorded for the block: since the one before it for the same task.
+        let progress: (PageLine, DateInterval) -> CGFloat = { line, plan in
+            let from = scheduled.filter { $0.taskID == line.taskID && $0.id != line.id }.compactMap { self.store.plannedInterval(for: $0)?.end }.filter { $0 <= plan.start }.max() ?? dayInterval.start
+            let taskID = runningTaskID(line)
+            let tracked = snap.timeline.entries.filter { $0.taskID == taskID }.reduce(0) { $0 + max(0, $1.interval.end.timeIntervalSince(max(from, $1.interval.start))) }
+            return min(1, tracked / plan.duration)
+        }
         planItems = g.planPlacements.compactMap { p in
             guard let line = scheduled.first(where: { $0.id == p.id }), let presentation = presentations[p.id] else { return nil }
             return TimelinePlanBlockItem(
@@ -273,7 +283,7 @@ final class DayTimelineViewController: UIViewController,
                 startTimeText: p.fullInterval.start < dayInterval.start
                     ? "–\(TimeDisplayFormatter.hourMinute(p.fullInterval.end, calendar: cal))"
                     : TimeDisplayFormatter.hourMinute(p.fullInterval.start, calendar: cal),
-                isRunning: runningLineIDs.contains(line.id), placement: p
+                progress: runningLineIDs.contains(line.id) ? progress(line, p.fullInterval) : nil, placement: p
             )
         }
         actualItems = g.actualPlacements.compactMap { p in
@@ -417,6 +427,7 @@ final class DayTimelineViewController: UIViewController,
         switch state {
         case .began:
             guard let lineID = selectedResizeLineID, let line = store.pageLine(id: lineID), let interval = store.plannedInterval(for: line) else { return }
+            UndoToast.dismiss(in: view.window)
             activeResize = (lineID, line.dayKey, edge, interval, interval)
             resizeOverlay.setChromeVisible(false)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -437,7 +448,7 @@ final class DayTimelineViewController: UIViewController,
             if state == .ended, let finished, finished.current != finished.initial {
                 let mins = max(TimelineDateMath.minimumBlockMinutes, Int((finished.current.duration / 60).rounded()))
                 let msg = String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(mins * 60))
-                planActions.perform({ try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }, message: msg)
+                planActions.perform({ try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }, undo: (msg, planActions.undoName("undo.timeline.resizedFormat", finished.lineID)))
             }
             rebuildSnapshot()
         default: break
@@ -526,6 +537,9 @@ final class DayTimelineViewController: UIViewController,
         let payload = TimelineDragPayload(source: .pageLine(lineID: item.lineID, durationMinutes: mins, grabOffsetY: min(max(0, touch.y - f.minY), max(0, f.height))), grabOffsetX: min(max(0, touch.x - f.minX), max(0, f.width)), canReturnToInbox: store.canReturnLineToInbox(lineID: item.lineID))
         return [payload.makeDragItem(title: item.presentation.title)]
     }
+
+    /// The banner would catch what is dropped on it.
+    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) { UndoToast.dismiss(in: view.window) }
 
     func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool { activeResize == nil && layout.columnMetrics.plan != nil && TimelineDragPayload.from(session) != nil }
     func collectionView(_: UICollectionView, dropSessionDidEnd _: any UIDropSession) { endDropPreview() }

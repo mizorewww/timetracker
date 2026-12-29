@@ -6,8 +6,10 @@ struct TimelinePlanBlockItem: Equatable {
     let presentation: TimelineLinePresentation
     let timeRangeText: String
     let startTimeText: String
-    let isRunning: Bool
+    /// How much of the plan is recorded, while its timer runs.
+    let progress: CGFloat?
     let placement: DayTimelineGeometry.PlanPlacement
+    var isRunning: Bool { progress != nil }
     var lineID: UUID { placement.id }
     var durationText: String { DurationFormatter.compact(placement.fullInterval.wholeSeconds) }
 }
@@ -41,6 +43,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     private(set) var lineID: UUID?
 
     private let capsuleView = UIView()
+    private let fillView = UIView()
     private let iconView = UIImageView()
     private let metaLabel = UILabel()
     private let titleLabel = UILabel()
@@ -53,7 +56,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         contentView.backgroundColor = .systemBackground
         capsuleView.cornerConfiguration = .capsule()
         iconView.contentMode = .scaleAspectFit
-        iconView.tintColor = .onTaskColor
+        capsuleView.clipsToBounds = true
         metaLabel.adjustsFontSizeToFitWidth = true
         metaLabel.minimumScaleFactor = 0.7
         titleLabel.numberOfLines = 2
@@ -65,6 +68,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
             self?.onToggleComplete?()
         }, for: .primaryActionTriggered)
         capsuleView.isUserInteractionEnabled = false
+        capsuleView.addSubview(fillView)
         capsuleView.addSubview(iconView)
         for v in [capsuleView, textStack, checkboxButton] { contentView.addSubview(v) }
         iconView.snp.makeConstraints {
@@ -96,7 +100,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
     func setCheckboxHidden(_ hidden: Bool) { checkboxButton.isHidden = hidden }
 
-    private func updateBorderColor() { capsuleView.layer.borderColor = UIColor.systemRed.resolvedColor(with: traitCollection).cgColor }
+    private func updateBorderColor() { capsuleView.layer.borderColor = Theme.runningTime.resolvedColor(with: traitCollection).cgColor }
 
     func configure(item: TimelinePlanBlockItem, isSelectedForResize: Bool) {
         lineID = item.lineID
@@ -104,21 +108,25 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
         let style: UIFont.TextStyle = lanes > 2 && narrow ? .caption2 : .caption1
 
-        capsuleView.backgroundColor = p.isCompleted ? p.accentColor.withAlphaComponent(0.42) : p.accentColor
+        // While it runs the color comes down from the top.
+        let progress = item.progress ?? 1
+        capsuleView.backgroundColor = item.isRunning ? .systemGray5 : .clear
+        fillView.backgroundColor = p.isCompleted ? p.accentColor.withAlphaComponent(0.42) : p.accentColor
+        fillView.snp.remakeConstraints {
+            $0.top.horizontalEdges.equalToSuperview()
+            $0.height.equalToSuperview().multipliedBy(progress)
+        }
+        iconView.tintColor = progress > 0.5 ? .onTaskColor : p.accentColor
         capsuleView.layer.borderWidth = item.isRunning ? 2 : 0
         updateBorderColor()
         iconView.isHidden = narrow
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
 
         metaLabel.attributedText = meta(item, style: style)
-        titleLabel.attributedText = NSAttributedString(string: p.title, attributes: [
-            .font: Theme.font(narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline, weight: .semibold, compatibleWith: traitCollection),
-            .foregroundColor: p.isCompleted ? UIColor.secondaryLabel : .label,
-            // Written out, or the label keeps the line of its last text.
-            .strikethroughStyle: p.isCompleted ? NSUnderlineStyle.single.rawValue : 0,
-        ])
+        let titleStyle: UIFont.TextStyle = narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline
+        titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection))
         let note = NSMutableAttributedString()
-        if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: UIColor.systemRed])) }
+        if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: Theme.runningTime])) }
         if let step = p.stepText { note.append(NSAttributedString(string: (note.length > 0 ? " · " : "") + step, attributes: [.font: Theme.font(style, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel])) }
         noteLabel.attributedText = note
         noteLabel.isHidden = note.length == 0
@@ -131,7 +139,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         checkboxButton.snp.remakeConstraints {
             $0.size.equalTo(Theme.minimumTarget)
             if narrow {
-                $0.leading.bottom.equalToSuperview()
+                // Its circle stands clear of the bar.
+                $0.leading.equalToSuperview().offset(4)
+                $0.bottom.equalToSuperview()
             } else {
                 $0.trailing.equalToSuperview()
                 $0.top.lessThanOrEqualToSuperview().offset(4)
@@ -172,13 +182,15 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     }
 
     /// Orange says that it runs into its neighbor. Two beside each other have room
-    /// for both times, more only for the first.
+    /// for both times, more only for the first. "Yesterday" or "tomorrow" takes the
+    /// place of the duration.
     private func meta(_ item: TimelinePlanBlockItem, style: UIFont.TextStyle) -> NSAttributedString {
         let place = item.placement
         let conflict = place.isConflicting
         let muted: UIColor = item.presentation.isCompleted ? .tertiaryLabel : .secondaryLabel
         let time = place.isNarrowConflict && place.laneCount > 2 ? item.startTimeText : item.timeRangeText
-        return NSAttributedString(string: conflict ? time : "\(time) · \(item.durationText)", attributes: [
+        let oneDay = Calendar.current.isDate(place.fullInterval.start, inSameDayAs: place.fullInterval.end)
+        return NSAttributedString(string: conflict || !oneDay ? time : "\(time) · \(item.durationText)", attributes: [
             .font: Theme.font(style, weight: conflict ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection),
             .foregroundColor: conflict ? .systemOrange : muted,
         ])
@@ -262,7 +274,7 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         solidBar.layer.cornerCurve = .continuous
         titleLabel.textColor = .label
         titleLabel.numberOfLines = 0
-        runningDot.backgroundColor = .systemRed
+        runningDot.backgroundColor = Theme.runningTime
         runningDot.layer.cornerRadius = 3
         for v in [solidBar, titleLabel, runningDot, elapsedLabel] { contentView.addSubview(v) }
         isAccessibilityElement = true
@@ -285,7 +297,7 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         solidBar.backgroundColor = item.accentColor
         contentView.backgroundColor = UIColor { item.accentColor.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.22 : 0.12) }
         elapsedLabel.font = Theme.font(.caption2, weight: isRunning ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection)
-        elapsedLabel.textColor = isRunning ? .systemRed : .secondaryLabel
+        elapsedLabel.textColor = isRunning ? Theme.runningTime : .secondaryLabel
         elapsedLabel.configure(startedAt: item.startedAt, endedAt: item.endedAt)
         let start = TimeDisplayFormatter.hourMinute(item.placement.interval.start)
         let end = TimeDisplayFormatter.hourMinute(item.placement.interval.end)
@@ -414,9 +426,13 @@ final class TimelineDropPlaceholderView: UIView {
         let gutterW = layout.columnMetrics.gutterWidth
 
         let boxRect = CGRect(x: plan.x, y: startY, width: plan.width, height: max(4, endY - startY))
+        // A layer of its own would fade in from black.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         boxLayer.fillColor = color.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.22 : 0.14).cgColor
         boxLayer.strokeColor = color.cgColor
         boxLayer.path = UIBezierPath(roundedRect: boxRect.insetBy(dx: 0.75, dy: 0.75), cornerRadius: 10).cgPath
+        CATransaction.commit()
 
         let sizes = zip(tags, [interval.start, interval.end]).map { tag, date -> CGSize in
             (tag.font, tag.backgroundColor, tag.text) = (font, color, TimeDisplayFormatter.hourMinute(date))

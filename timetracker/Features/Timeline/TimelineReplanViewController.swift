@@ -82,7 +82,7 @@ final class TimelineReplanViewController: ListViewController {
             guard let self else { return }
             let dayKey = TaskRecurrenceDayKey.value(for: slot.day, timeZone: Calendar.current.timeZone)
             if let undo = actions.perform({ try self.store.planPageLine(lineID: item.lineID, dayKey: dayKey, startsAt: slot.startsAt, minutes: item.presentation.minutes) }) {
-                advance(name: moveTitle) { [actions] in actions.apply(undo) }
+                advance(name: actions.undoName("undo.timeline.movedFormat", item.lineID)) { [actions] in actions.apply(undo) }
             }
         }
         moveRow.identifier = "timeline.replan.moveFirstSlot"
@@ -97,7 +97,7 @@ final class TimelineReplanViewController: ListViewController {
         let resolveRows = [
             row("timeline.replan.pickTime", "timeline.replan.pickTime", "clock") { [weak self] in
                 guard let self else { return }
-                let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance(name: $0.message, undo: $0.undo) }
+                let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance(name: $0.name, undo: $0.undo) }
                 let nav = SheetNavigationController(rootViewController: editor)
                 nav.modalPresentationStyle = .formSheet
                 present(nav, animated: true)
@@ -108,13 +108,17 @@ final class TimelineReplanViewController: ListViewController {
         ]
         let removeRows = [
             row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
-                if let self, let undo = actions.perform({ try self.store.removePlannedPageLine(lineID: item.lineID) }) { advance(name: AppStrings.localized("timeline.undo.removed")) { [actions] in actions.apply(undo) } }
+                guard let self else { return }
+                let name = actions.undoName("undo.timeline.removedFormat", item.lineID)
+                if let undo = actions.perform({ try self.store.removePlannedPageLine(lineID: item.lineID) }) { advance(name: name) { [actions] in actions.apply(undo) } }
             },
         ]
         // Last and apart, so that its coming and going moves nothing.
         let inboxRows = store.canReturnLineToInbox(lineID: item.lineID) ? [
             row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
-                if let self, let undo = actions.perform({ try self.store.returnPageLineToInbox(lineID: item.lineID) }) { advance(name: AppStrings.localized("timeline.undo.returnedToInbox")) { [actions] in actions.apply(undo) } }
+                guard let self else { return }
+                let name = actions.undoName("undo.timeline.returnedToInboxFormat", item.lineID)
+                if let undo = actions.perform({ try self.store.returnPageLineToInbox(lineID: item.lineID) }) { advance(name: name) { [actions] in actions.apply(undo) } }
             },
         ] : []
         return [
@@ -127,8 +131,8 @@ final class TimelineReplanViewController: ListViewController {
 
     private func complete(_ lineID: UUID) {
         let router = actions.context.feedbackRouter
-        guard let change = router.perform({ try store.setPageLineCompleted(lineID: lineID, isCompleted: true) }) else { return }
-        advance(name: AppStrings.localized("task.action.complete")) { [store] in
+        guard let line = store.pageLine(id: lineID), let change = router.perform({ try store.setPageLineCompleted(lineID: lineID, isCompleted: true) }) else { return }
+        advance(name: actions.completionName(line, isCompleted: true)) { [store] in
             router.perform { try store.restoreCompletion(change) } != nil
         }
     }

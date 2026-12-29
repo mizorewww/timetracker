@@ -7,7 +7,8 @@ final class WeekStripViewController: UIPageViewController, UIPageViewControllerD
         var selected: Date
         var today: Date
         var calendar: Calendar
-        var hasActivity: (Date) -> Bool
+        /// The colors of the tasks planned for a day.
+        var dots: (Date) -> [UIColor]
 
         func weekStart(of day: Date) -> Date {
             calendar.dateInterval(of: .weekOfYear, for: day)?.start ?? calendar.startOfDay(for: day)
@@ -50,7 +51,7 @@ final class WeekStripViewController: UIPageViewController, UIPageViewControllerD
         }
     }
 
-    private var height: CGFloat { traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 88 : 72 }
+    private var height: CGFloat { traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 92 : 76 }
 
     func configure(_ days: Days) {
         self.days = days
@@ -144,7 +145,7 @@ private final class WeekViewController: UIViewController {
                 day: day,
                 isToday: days.calendar.isDate(day, inSameDayAs: days.today),
                 isSelected: days.calendar.isDate(day, inSameDayAs: days.selected),
-                hasActivity: days.hasActivity(day),
+                dots: days.dots(day),
                 calendar: days.calendar
             )
             view.onlyAction(for: .touchUpInside) { [weak self] in
@@ -164,7 +165,8 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
     private let weekdayLabel = UILabel()
     private let circleView = CircleBadgeView()
     private let numberLabel = UILabel()
-    private let dotView = UIView()
+    /// Overlapping like coins, the middle one on top. More tasks than these are cut off.
+    private let dotViews = (0 ..< 5).map { _ in UIView() }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -190,10 +192,18 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
             make.horizontalEdges.greaterThanOrEqualToSuperview().inset(2)
         }
         circleView.snp.makeConstraints { $0.size.equalTo(circleSize) }
-        dotView.layer.cornerRadius = 2.5
-        dotView.snp.makeConstraints { $0.size.equalTo(5) }
+        let dots = UIStackView(arrangedSubviews: dotViews)
+        dots.spacing = -5
+        dots.snp.makeConstraints { $0.height.equalTo(12) }
+        for dot in dotViews {
+            dot.layer.cornerRadius = 6
+            dot.layer.borderWidth = 1
+            dot.snp.makeConstraints { $0.width.equalTo(12) }
+        }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Self, _) in view.updateDotBorders() }
+        updateDotBorders()
 
-        let stack = UIStackView(arrangedSubviews: [weekdayLabel, circleView, dotView])
+        let stack = UIStackView(arrangedSubviews: [weekdayLabel, circleView, dots])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 4
@@ -218,12 +228,16 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
     func dropInteraction(_: UIDropInteraction, sessionDidUpdate _: any UIDropSession) -> UIDropProposal { .init(operation: .move) }
     func dropInteraction(_: UIDropInteraction, performDrop session: any UIDropSession) { onDrop?(session) }
 
+    private func updateDotBorders() {
+        for dot in dotViews { dot.layer.borderColor = UIColor.systemBackground.resolvedColor(with: traitCollection).cgColor }
+    }
+
     private var circleSize: CGFloat { traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 42 : 34 }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(day: Date, isToday: Bool, isSelected: Bool, hasActivity: Bool, calendar: Calendar) {
+    func configure(day: Date, isToday: Bool, isSelected: Bool, dots: [UIColor], calendar: Calendar) {
         weekdayLabel.text = calendar.shortStandaloneWeekdaySymbols[calendar.component(.weekday, from: day) - 1]
         numberLabel.text = "\(calendar.component(.day, from: day))"
 
@@ -239,8 +253,12 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
             weekdayLabel.textColor = .secondaryLabel; circleView.backgroundColor = .clear; numberLabel.textColor = .label
         }
 
-        dotView.alpha = hasActivity ? 1 : 0
-        dotView.backgroundColor = isToday ? .tintColor : .tertiaryLabel
+        let shown = min(dots.count, dotViews.count)
+        for (index, dot) in dotViews.enumerated() {
+            dot.isHidden = index >= shown
+            dot.backgroundColor = index < shown ? dots[index] : nil
+            dot.layer.zPosition = -abs(CGFloat(index) - CGFloat(shown - 1) / 2)
+        }
 
         accessibilityIdentifier = "home.week.day.\(TaskRecurrenceDayKey.value(for: day, timeZone: calendar.timeZone))"
         let spoken = day.formatted(Date.FormatStyle(calendar: calendar).month(.wide).day().weekday(.wide))

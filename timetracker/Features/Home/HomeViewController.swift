@@ -8,7 +8,7 @@ final class HomeViewController: UIViewController {
 
     private let context: SceneContext
     private let dateTitleButton = DateTitleButton()
-    private let weekStrip = WeekStripView()
+    private let weekStrip = WeekStripViewController()
     private let dayPage: DayPageViewController
     private let side: HomeSideListController
     private let columns = UIStackView()
@@ -67,17 +67,19 @@ final class HomeViewController: UIViewController {
 
         let mainColumn = UIView()
         mainColumn.backgroundColor = .systemBackground
-        mainColumn.addSubview(weekStrip)
+        addChild(weekStrip)
+        mainColumn.addSubview(weekStrip.view)
+        weekStrip.didMove(toParent: self)
         addChild(dayPage)
         mainColumn.addSubview(dayPage.view)
         dayPage.didMove(toParent: self)
 
-        weekStrip.snp.makeConstraints { make in
+        weekStrip.view.snp.makeConstraints { make in
             // Not below a sidebar.
             make.top.horizontalEdges.equalTo(mainColumn.safeAreaLayoutGuide)
         }
         dayPage.view.snp.makeConstraints { make in
-            make.top.equalTo(weekStrip.snp.bottom).priority(.high)
+            make.top.equalTo(weekStrip.view.snp.bottom).priority(.high)
             pageTopWithoutWeek = make.top.equalTo(mainColumn.safeAreaLayoutGuide).constraint
             make.horizontalEdges.bottom.equalToSuperview()
         }
@@ -158,9 +160,9 @@ final class HomeViewController: UIViewController {
         _ = store.analyticsRevision
         _ = store.taskReadModelRevision
 
-        weekStrip.configure(selectedDay: selectedDay, today: actualToday, calendar: calendar) { [weak self] day, _ in
+        weekStrip.configure(.init(selected: selectedDay, today: actualToday, calendar: calendar) { [weak self] day in
             self?.hasActivity(on: day, calendar: calendar, now: now) ?? false
-        }
+        })
 
         dayPage.show(selectedDay)
         dayPage.isRecordsExpanded = isRecordsExpanded
@@ -203,14 +205,14 @@ final class HomeViewController: UIViewController {
     /// On a phone held sideways the keyboard leaves room for the text or the week, not both.
     private func updateWeekStrip() {
         let hides = isWriting && traitCollection.verticalSizeClass == .compact
-        guard hides != weekStrip.isHidden else { return }
+        guard hides != weekStrip.view.isHidden else { return }
         let list = dayPage.collectionView
-        weekStrip.isHidden = hides
+        weekStrip.view.isHidden = hides
         pageTopWithoutWeek?.isActive = hides
         view.layoutIfNeeded()
         // The text stays where it is on the screen.
         let old = list.contentOffset.y
-        let wanted = hides ? old - weekStrip.bounds.height : old + scrolledForWeek
+        let wanted = hides ? old - weekStrip.view.bounds.height : old + scrolledForWeek
         list.contentOffset.y = max(-list.adjustedContentInset.top, wanted)
         scrolledForWeek = hides ? old - list.contentOffset.y : 0
     }

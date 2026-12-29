@@ -30,7 +30,8 @@ final class ProjectPageViewController: PageEditorViewController {
     private var notesUndoBaseline: String?
     private var pendingHeaderSave: Task<Void, Never>?
     private var pendingChecklistSave: Task<Void, Never>?
-    private var hiddenCompletedTasks: [TaskNode] = []
+    /// Done, with nothing left to do below them.
+    private var finishedTasks: [TaskNode] = []
     private struct HeaderRowKey: Hashable {
         let taskID: UUID
         let title: String
@@ -290,7 +291,7 @@ final class ProjectPageViewController: PageEditorViewController {
             documentSection(),
         ]
 
-        if isHidingCompleted, hiddenCompletedTasks.isEmpty == false {
+        if finishedTasks.isEmpty == false {
             sections.append(completedSection())
         }
 
@@ -422,22 +423,47 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func completedSection() -> ListSection {
-        let toggleRow = ListRow.completedToggle(
+        let isHiding = isHidingCompleted
+        var toggleRow = ListRow.completedToggle(
             id: "project.completed.toggle",
-            count: hiddenCompletedTasks.count,
+            count: finishedTasks.count,
             isExpanded: isCompletedExpanded
         ) { [weak self] in
             self?.isCompletedExpanded.toggle()
             self?.reload()
         }
+        toggleRow.content = toggleRow.content.map { [$0, isHiding] as [AnyHashable] }
+        toggleRow.accessories = [hideCompletedButton(isHiding: isHiding)]
+        if isHiding == false {
+            // They stand in the text above.
+            toggleRow.isExpanded = nil
+            toggleRow.onSelect = nil
+            toggleRow.accessibilityHint = nil
+        }
 
         var rows = [toggleRow]
-        if isCompletedExpanded {
-            rows += hiddenCompletedTasks.map(completedTaskRow)
+        if isHiding, isCompletedExpanded {
+            rows += finishedTasks.map(completedTaskRow)
         }
         var section = ListSection(id: Self.completedSectionID, rows: rows, appearance: .plain)
         section.verticalInsets = (top: 0, bottom: 20)
         return section
+    }
+
+    private func hideCompletedButton(isHiding: Bool) -> UICellAccessory {
+        var configuration = UIButton.Configuration.plain()
+        configuration.title = AppStrings.localized(isHiding ? "project.completed.show" : "project.completed.hide")
+        configuration.contentInsets = .init(top: 12, leading: 12, bottom: 12, trailing: 0)
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var attributes = incoming
+            attributes.font = .preferredFont(forTextStyle: .subheadline)
+            return attributes
+        }
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+            self?.toggleHideCompleted()
+        })
+        button.accessibilityIdentifier = "project.completed.hide"
+        return .customView(configuration: .init(customView: button, placement: .trailing()))
     }
 
     private func completedTaskRow(_ task: TaskNode) -> ListRow {
@@ -528,12 +554,12 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func storedLines() -> [PageEditorLine] {
         guard let project = store.task(for: taskID) else {
-            hiddenCompletedTasks = []
+            finishedTasks = []
             return []
         }
 
         let hideCompleted = isHidingCompleted
-        var hidden: [TaskNode] = []
+        var finished: [TaskNode] = []
 
         func directSubtasks(of parent: TaskNode) -> [TaskNode] {
             store.children(of: parent).filter { store.isGeneratedRecurrenceTask(taskID: $0.id) == false }
@@ -553,21 +579,14 @@ final class ProjectPageViewController: PageEditorViewController {
             return result
         }
 
-        func collectHiddenSubtree(_ node: TaskNode) {
-            hidden.append(node)
-            for child in directSubtasks(of: node) {
-                collectHiddenSubtree(child)
-            }
-        }
-
         var result: [PageEditorLine] = []
 
         func appendTask(_ node: TaskNode, parentLineID: UUID?) {
-            if hideCompleted, isTaskDone(node), hasOpenDescendant(node) == false {
-                collectHiddenSubtree(node)
-                return
+            let isFinished = isTaskDone(node) && hasOpenDescendant(node) == false
+            if isFinished { finished.append(node) }
+            if isFinished == false || hideCompleted == false {
+                result.append(makeEditorLine(for: node, parentLineID: parentLineID))
             }
-            result.append(makeEditorLine(for: node, parentLineID: parentLineID))
             for child in directSubtasks(of: node) {
                 appendTask(child, parentLineID: node.id)
             }
@@ -604,7 +623,7 @@ final class ProjectPageViewController: PageEditorViewController {
             }
         }
 
-        hiddenCompletedTasks = hidden.sorted { lhs, rhs in
+        finishedTasks = finished.sorted { lhs, rhs in
             let lhsDate = store.rowActionTarget(for: lhs).actionTask.completedAt ?? .distantPast
             let rhsDate = store.rowActionTarget(for: rhs).actionTask.completedAt ?? .distantPast
             if lhsDate != rhsDate { return lhsDate > rhsDate }
@@ -877,7 +896,7 @@ final class ProjectPageViewController: PageEditorViewController {
         var items = addActions(showsNotes: hasNotes)
 
         let hasSelectableSubtasks = lines.contains { $0.kind == .task && $0.taskID != nil && !$0.isBlank }
-            || (isHidingCompleted && isCompletedExpanded && hiddenCompletedTasks.isEmpty == false)
+            || (isHidingCompleted && isCompletedExpanded && finishedTasks.isEmpty == false)
         items.append(RowAction(
             title: AppStrings.localized("tasks.action.select"),
             symbol: "checkmark.square",

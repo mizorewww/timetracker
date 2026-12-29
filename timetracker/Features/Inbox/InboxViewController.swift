@@ -176,11 +176,11 @@ final class InboxViewController: ListViewController {
         return row
     }
 
-    private func contextSubtitle(for item: InboxItem) -> String? {
-        guard let trackedTaskID = item.trackedTaskID else { return nil }
+    private func contextSubtitle(for item: InboxItem) -> String {
         let time = Calendar.current.isDateInToday(item.createdAt)
             ? TimeDisplayFormatter.hourMinute(item.createdAt)
             : TimeDisplayFormatter.monthDayHourMinute(item.createdAt)
+        guard let trackedTaskID = item.trackedTaskID else { return time }
         let taskTitle = store.taskDisplay(for: trackedTaskID).title
         let context = String(format: AppStrings.localized("inbox.context.whileTrackingFormat"), taskTitle)
         return "\(time) · \(context)"

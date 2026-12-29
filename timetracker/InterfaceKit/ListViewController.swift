@@ -102,6 +102,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }()
 
     private func showBottomBar() {
+        // Rows would show between the buttons of the bar.
+        collectionView.bottomEdgeEffect.style = bottomBar == nil ? .automatic : .hard
         guard let bottomBar else { return }
         view.addSubview(bottomBar)
         bottomBar.addInteraction(bottomBarEdge)

@@ -30,6 +30,20 @@ extension TimeTrackerStore {
         activeSegments.isEmpty ? .start : .switchTimer
     }
 
+    /// Until when the start of `segment` can be taken back, or nil when it cannot.
+    func undoStartDeadline(for segment: TimeSegment, now: Date) -> Date? {
+        guard segment.source != .pomodoro, focusRun(of: segment) == nil else { return nil }
+        var start = segment.startedAt
+        if TimerGoBackPolicy.canUndo(startedAt: segment.createdAt, now: now),
+           (try? timeRepository?.stoppedTimer(continuedBy: segment)) != nil
+        {
+            start = segment.createdAt
+        }
+        return TimerGoBackPolicy.canUndo(startedAt: start, now: now)
+            ? start.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+            : nil
+    }
+
     @discardableResult
     func undoStart(segmentID: UUID, source: TimeSessionSource = .timer) throws -> UUID? {
         finishRecentlyStoppedTimer(saveDraft: true)

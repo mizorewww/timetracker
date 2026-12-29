@@ -49,7 +49,6 @@ enum TimerBarMode: Equatable {
             let display = store.display(for: latest)
             let focusRun = store.focusRun(of: latest)
             let endsAt = focusRun?.phaseDeadline
-            let isFocus = latest.source == .pomodoro || focusRun != nil
             let undoAction: UndoAction? = if let recentlyClassified,
                                              recentlyClassified.segmentID == latest.id,
                                              latest.taskID != TimeSession.unassignedTaskID,
@@ -59,11 +58,8 @@ enum TimerBarMode: Equatable {
                     segmentID: latest.id,
                     expiresAt: recentlyClassified.classifiedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow)
                 )
-            } else if TimerGoBackPolicy.canUndo(startedAt: latest.startedAt, isFocus: isFocus, now: now) {
-                .undoStart(
-                    segmentID: latest.id,
-                    expiresAt: latest.startedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow)
-                )
+            } else if let deadline = store.undoStartDeadline(for: latest, now: now) {
+                .undoStart(segmentID: latest.id, expiresAt: deadline)
             } else {
                 nil
             }

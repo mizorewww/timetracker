@@ -160,7 +160,7 @@ final class TaskPickerViewController: SearchableListViewController {
                 let suggestedRows = suggestedTaskIDs(for: mode)
                     .filter { isShown($0, isInTree: false) }
                     .compactMap { taskID -> ListRow? in
-                        guard var item = row(for: taskID, isCompactSuggestion: mode == .timer) else { return nil }
+                        guard var item = row(for: taskID, isCompactSuggestion: true) else { return nil }
                         item.id = "suggested.\(taskID)"
                         return item
                     }
@@ -220,7 +220,10 @@ final class TaskPickerViewController: SearchableListViewController {
         if let frozenSuggestedTaskIDs {
             return frozenSuggestedTaskIDs
         }
-        let excluded = mode == .timer ? Set(store.activeSegments.map(\.taskID)) : Set<UUID>()
+        // A timer list has the running ones and the previous one in rows of their own.
+        let excluded = mode == .timer
+            ? Set(store.activeSegments.map(\.taskID) + [store.previousTimer?.taskID].compactMap(\.self))
+            : Set<UUID>()
         let ids = store.rankedSuggestedTasks(
             excluding: excluded,
             pinnedTaskIDs: store.quickStartTaskIDs,
@@ -282,14 +285,9 @@ final class TaskPickerViewController: SearchableListViewController {
 
     private func runGoBack(to previous: PreviousTimer) {
         guard navigationController?.isBeingDismissed != true else { return }
-        let now = Date()
         if let current = store.activeSegments.first,
            previous.endedAt == current.startedAt,
-           TimerGoBackPolicy.canUndo(
-               startedAt: current.startedAt,
-               isFocus: current.source == .pomodoro || store.focusRun(of: current) != nil,
-               now: now
-           )
+           store.undoStartDeadline(for: current, now: Date()) != nil
         {
             TaskTimerButton.playFeedback()
             switch context.feedbackRouter.perform({ try store.undoStart(segmentID: current.id) }) {

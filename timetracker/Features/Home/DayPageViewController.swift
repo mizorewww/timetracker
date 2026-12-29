@@ -179,7 +179,7 @@ final class DayPageViewController: PageEditorViewController {
                 symbol: completeWhole ? "checkmark.circle" : "arrow.uturn.backward.circle"
             ) { [context] in
                 let name = String(
-                    format: AppStrings.localized(completeWhole ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"),
+                    format: AppStrings.localized(completeWhole ? "undo.task.completeFormat" : "undo.task.reopenFormat"),
                     taskTitle
                 )
                 context.setCompletionWithUndo(isCompleted: completeWhole, name: name) {
@@ -187,12 +187,13 @@ final class DayPageViewController: PageEditorViewController {
                 }
             })
         }
+        let removeName = String(format: AppStrings.localized("undo.editor.removeFromDayFormat"), line.task?.title ?? line.text)
         items.append(RowAction(
             title: AppStrings.localized("page.menu.removeFromToday"),
             symbol: "minus.circle",
             isDestructive: true
         ) { [weak self] in
-            self?.commit { $0.removing(lineID: line.id) }
+            self?.commit(name: removeName) { $0.removing(lineID: line.id) }
         })
         return items
     }
@@ -208,14 +209,15 @@ final class DayPageViewController: PageEditorViewController {
         guard line.kind == .task else {
             // It can be undone, so a full swipe is enough.
             return [RowAction(title: AppStrings.delete, symbol: "trash", tint: .systemRed) { [weak self] in
-                self?.commit { $0.removing(lineID: line.id) }
+                self?.commit(name: AppStrings.localized("undo.editor.deleteLine")) { $0.removing(lineID: line.id) }
             }]
         }
+        let removeName = String(format: AppStrings.localized("undo.editor.removeFromDayFormat"), line.task?.title ?? line.text)
         let remove = RowAction(
             title: AppStrings.localized("page.menu.removeFromToday"),
             swipeTitle: AppStrings.localized("page.swipe.remove"),
             symbol: "minus.circle", isDestructive: true
-        ) { [weak self] in self?.commit { $0.removing(lineID: line.id) } }
+        ) { [weak self] in self?.commit(name: removeName) { $0.removing(lineID: line.id) } }
         guard line.taskID != nil else { return [remove] }
         return [
             remove,
@@ -264,7 +266,8 @@ final class DayPageViewController: PageEditorViewController {
             keyboard: .default
         ) { [weak self] raw in
             let cleaned = UserText.singleLine(raw ?? "")
-            self?.commit { lines in
+            let name = String(format: AppStrings.localized("undo.editor.editStepFormat"), fallback)
+            self?.commit(name: name) { lines in
                 var next = lines
                 guard let idx = next.firstIndex(where: { $0.id == lineID }) else { return next }
                 next[idx].isStep = !cleaned.isEmpty

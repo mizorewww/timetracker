@@ -441,6 +441,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
     func save(
         draft: TaskEditorDraft,
         from stored: TaskEditorDraft,
+        restoringEntryIDs: Set<UUID> = [],
         now: Date = Date()
     ) throws -> UUID {
         try session.withFreshMutationContext { context in
@@ -501,6 +502,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                     quantityGoal: draft.quantityGoal, recurrence: draft.recurrence
                 ),
                 to: savedTaskID,
+                restoringEntryIDs: restoringEntryIDs,
                 now: now
             )
             return savedTaskID

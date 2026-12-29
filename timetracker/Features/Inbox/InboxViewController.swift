@@ -192,8 +192,10 @@ final class InboxViewController: ListViewController {
             reload()
         }
         let messageKey = nextCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"
+        let actionKey = nextCompleted ? "undo.task.completeFormat" : "undo.task.reopenFormat"
         let message = String(format: AppStrings.localized(messageKey), itemTitle)
-        context.registerUndo(name: message, toastIn: self) {
+        let actionName = String(format: AppStrings.localized(actionKey), itemTitle)
+        context.registerUndo(name: actionName, toastIn: self, message: message) {
             try $0.setInboxItemCompleted(
                 itemID: itemID,
                 isCompleted: nextCompleted == false,
@@ -210,7 +212,8 @@ final class InboxViewController: ListViewController {
             return
         }
         let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), itemTitle)
-        context.registerUndo(name: message, toastIn: self) {
+        let actionName = String(format: AppStrings.localized("undo.task.deleteFormat"), itemTitle)
+        context.registerUndo(name: actionName, toastIn: self, message: message) {
             try $0.restoreDeletedInboxItem(itemID: itemID)
         }
     }

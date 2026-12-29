@@ -10,9 +10,10 @@ nonisolated struct TaskDraftProgressMutationService {
     func apply(
         _ draft: PreparedTaskProgressDraft,
         to taskID: UUID,
+        restoringEntryIDs: Set<UUID>,
         now: Date
     ) throws {
-        try saveQuantityGoal(draft.quantityGoal, taskID: taskID, now: now)
+        try saveQuantityGoal(draft.quantityGoal, taskID: taskID, restoringEntryIDs: restoringEntryIDs, now: now)
         _ = try TaskRecurrenceService(context: context, deviceID: deviceID, now: now)
             .save(draft.recurrence, templateTaskID: taskID)
     }

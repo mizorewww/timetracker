@@ -689,7 +689,7 @@ final class ProjectPageViewController: PageEditorViewController {
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, let id = line.taskID, let task = store.task(for: id) else {
             return [RowAction(title: AppStrings.delete, symbol: "trash", tint: .systemRed) { [weak self] in
-                self?.commit { $0.removing(lineID: line.id) }
+                self?.commit(name: AppStrings.localized("undo.editor.deleteLine")) { $0.removing(lineID: line.id) }
             }]
         }
         return taskRowTrailingSwipeActions(for: task)
@@ -1024,7 +1024,7 @@ final class ProjectPageViewController: PageEditorViewController {
     private func finishTitleEditing() {
         let baseline = titleUndoBaseline
         titleUndoBaseline = nil
-        if saveHeaderNow(), let baseline, let current = store.task(for: taskID)?.title, current != baseline {
+        if saveHeaderNow(), let baseline, let current = store.task(for: taskID)?.title {
             registerHeaderTitleUndo(from: current, to: baseline)
         }
         editingTitleText = nil
@@ -1032,25 +1032,34 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func registerHeaderTitleUndo(from current: String, to previous: String) {
-        recordUndo { editor in
+        let cleanCurrent = UserText.singleLine(current)
+        let cleanPrevious = UserText.singleLine(previous)
+        guard cleanCurrent != cleanPrevious else { return }
+        recordUndo(name: AppStrings.localized("undo.page.editTitle")) { editor in
             guard let page = editor as? ProjectPageViewController else { return }
-            page.restoreHeaderTitle(previous, current: current)
+            page.restoreHeaderTitle(cleanPrevious, current: cleanCurrent)
         }
     }
 
     private func restoreHeaderTitle(_ targetTitle: String, current: String) {
+        pendingHeaderSave?.cancel()
+        pendingHeaderSave = nil
+        titleUndoBaseline = nil
+        editingTitleText = nil
+        // End editing before writing so an active title field does not mask the restored value.
+        if viewIfLoaded?.window != nil { view.endEditing(true) }
+        let before = store.task(for: taskID)?.title ?? current
         guard editTask({ $0.title = targetTitle }) else { return }
-        registerHeaderTitleUndo(from: targetTitle, to: current)
+        registerHeaderTitleUndo(from: targetTitle, to: before)
+        reload()
     }
 
     private func finishNotesEditing() {
         let baseline = notesUndoBaseline
         notesUndoBaseline = nil
-        if saveHeaderNow() {
+        if saveHeaderNow(), let baseline {
             let current = store.task(for: taskID)?.notes ?? ""
-            if let baseline, UserText.note(current) != UserText.note(baseline) {
-                registerHeaderNotesUndo(from: current, to: baseline)
-            }
+            registerHeaderNotesUndo(from: current, to: baseline)
         }
         editingNotesText = nil
         if UserText.note(store.task(for: taskID)?.notes) == nil {
@@ -1060,16 +1069,24 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func registerHeaderNotesUndo(from current: String, to previous: String) {
-        recordUndo { editor in
+        guard UserText.note(current) != UserText.note(previous) else { return }
+        recordUndo(name: AppStrings.localized("undo.page.editNotes")) { editor in
             guard let page = editor as? ProjectPageViewController else { return }
             page.restoreHeaderNotes(previous, current: current)
         }
     }
 
     private func restoreHeaderNotes(_ targetNotes: String, current: String) {
+        pendingHeaderSave?.cancel()
+        pendingHeaderSave = nil
+        notesUndoBaseline = nil
+        editingNotesText = nil
+        if viewIfLoaded?.window != nil { view.endEditing(true) }
+        let before = store.task(for: taskID)?.notes ?? current
         guard editTask({ $0.notes = targetNotes }) else { return }
         isAddingNotes = UserText.note(targetNotes) != nil
-        registerHeaderNotesUndo(from: targetNotes, to: current)
+        registerHeaderNotesUndo(from: targetNotes, to: before)
+        reload()
     }
 
     private func openHeaderSymbolPicker() {
@@ -1094,7 +1111,8 @@ final class ProjectPageViewController: PageEditorViewController {
         let previous = TaskAttributeValues(draft: store.editorDraft(for: task))
         guard previous != nextValues else { return }
         let message = Self.attributeUndoMessage(from: previous, to: nextValues)
-        let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, message)
+        let attributeName = AppStrings.localized(Self.changedAttributeNameKey(from: previous, to: nextValues))
+        let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, attributeName)
         if TaskAttributeChipsView.save(
             values: nextValues,
             forTaskID: targetTaskID,
@@ -1137,6 +1155,18 @@ final class ProjectPageViewController: PageEditorViewController {
         let dayText = TaskAttributeFormatter.shortDayLabel(for: date, now: now)
         let timeText = TimeDisplayFormatter.hourMinute(date, locale: AppStrings.resolvedLocale)
         return String(format: AppStrings.localized("project.completedAtFormat"), dayText, timeText)
+    }
+
+    private static func changedAttributeNameKey(
+        from previous: TaskAttributeValues,
+        to next: TaskAttributeValues
+    ) -> String {
+        if previous.startDayKey != next.startDayKey { return "task.attr.start" }
+        if previous.dueAt != next.dueAt { return "task.attr.due" }
+        if previous.remindAt != next.remindAt { return "task.attr.remind" }
+        if previous.recurrence != next.recurrence { return "task.attr.repeat" }
+        if previous.estimatedMinutes != next.estimatedMinutes { return "task.attr.estimate" }
+        return "task.attr.quantity"
     }
 
     /// A date says by itself which one it is. The other values need the name of the attribute.

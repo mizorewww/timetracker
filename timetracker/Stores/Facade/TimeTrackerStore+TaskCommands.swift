@@ -22,12 +22,15 @@ extension TimeTrackerStore {
         _ draft: TaskEditorDraft,
         from stored: TaskEditorDraft,
         returnDestination: DesktopDestination? = nil,
-        selectsSavedTask: Bool = true
+        selectsSavedTask: Bool = true,
+        restoringEntryIDs: Set<UUID> = []
     ) throws -> UUID {
         let taskID = try performStoreCommand(
             eventsForOutcome: { _ in [.tasksChanged, .checklistChanged] },
             onError: handleStoreScopedTaskLifecycleError,
-            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).save(draft: draft, from: stored) }
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
+                .save(draft: draft, from: stored, restoringEntryIDs: restoringEntryIDs)
+            }
         )
         if selectsSavedTask {
             selectedTaskID = taskID

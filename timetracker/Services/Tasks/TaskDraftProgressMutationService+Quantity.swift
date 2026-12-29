@@ -2,9 +2,12 @@ import Foundation
 import SwiftData
 
 nonisolated extension TaskDraftProgressMutationService {
+    /// `restoringEntryIDs` are the amounts that clearing the goal deleted with
+    /// it, when undo brings the goal back.
     func saveQuantityGoal(
         _ draft: TaskQuantityGoalDraft?,
         taskID: UUID,
+        restoringEntryIDs: Set<UUID> = [],
         now: Date
     ) throws {
         let requestedTaskID = taskID
@@ -46,6 +49,14 @@ nonisolated extension TaskDraftProgressMutationService {
         }
 
         if let existing {
+            if existing.deletedAt != nil {
+                for entry in entryRows.latestByID().values
+                    where restoringEntryIDs.contains(entry.id) && entry.deletedAt != nil
+                {
+                    entry.deletedAt = nil
+                    entry.markMutated(at: now, deviceID: deviceID)
+                }
+            }
             return update(existing, from: draft, activeEntries: activeEntries, now: now)
         }
         try insert(draft, taskID: taskID, now: now)

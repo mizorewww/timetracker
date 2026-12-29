@@ -249,6 +249,12 @@ private final class UndoToastView: UIView {
         dismissTask?.cancel()
     }
 
+    /// Absorb near-misses within 8pt around the banner so taps in the margin
+    /// never fall through to rows underneath.
+    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -8, dy: -8).contains(point)
+    }
+
     /// Stays above `area`, safe area, and the keyboard (including candidate bar changes).
     func present(in hostView: UIView, inside area: UILayoutGuide, onDismissed: @escaping () -> Void) {
         self.onDismissed = onDismissed

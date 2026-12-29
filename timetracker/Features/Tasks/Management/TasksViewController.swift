@@ -645,7 +645,12 @@ final class TasksViewController: SearchableListViewController {
                 RowAction(title: AppStrings.localized(key), symbol: symbol) { [weak self] in
                     var next = ordered
                     next.swapAt(index, target)
-                    self?.reorder(from: ordered, to: next, message: "tasks.undo.categoriesReordered") {
+                    self?.reorder(
+                        from: ordered,
+                        to: next,
+                        message: "tasks.undo.categoriesReordered",
+                        actionName: "undo.category.reorder"
+                    ) {
                         try $0.reorderTaskCategories(orderedCategoryIDs: $1)
                     }
                 }
@@ -718,11 +723,15 @@ final class TasksViewController: SearchableListViewController {
         from previous: [UUID],
         to next: [UUID],
         message: String = "tasks.undo.reordered",
+        actionName: String = "undo.task.reorder",
         save: @escaping (TimeTrackerStore, [UUID]) throws -> Void
     ) {
         guard next != previous, context.feedbackRouter.perform({ try save(store, next) }) != nil else { return }
-        let message = AppStrings.localized(message)
-        context.registerUndo(name: message, toastIn: self) {
+        context.registerUndo(
+            name: AppStrings.localized(actionName),
+            toastIn: self,
+            message: AppStrings.localized(message)
+        ) {
             try save($0, previous)
             return true
         }

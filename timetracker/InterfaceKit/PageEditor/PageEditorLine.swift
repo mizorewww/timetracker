@@ -364,6 +364,22 @@ extension [PageEditorLine] {
         return next
     }
 
+    /// Whether two line arrays represent the same persisted document content,
+    /// ignoring unsaved empty drafts and transient UI metadata.
+    func hasSamePersistedContent(as other: [PageEditorLine]) -> Bool {
+        let lhs = cleaningEmptyDrafts(keeping: nil)
+        let rhs = other.cleaningEmptyDrafts(keeping: nil)
+        guard lhs.count == rhs.count else { return false }
+        return zip(lhs, rhs).allSatisfy { a, b in
+            a.id == b.id
+                && a.kind == b.kind
+                && a.text == b.text
+                && a.taskID == b.taskID
+                && a.parentID == b.parentID
+                && a.isStep == b.isStep
+        }
+    }
+
     private func relocated(from source: Int, to destination: Int) -> [PageEditorLine] {
         guard source != destination else { return self }
         var next = self

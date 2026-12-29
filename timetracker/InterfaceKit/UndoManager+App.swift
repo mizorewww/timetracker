@@ -69,6 +69,7 @@ extension UndoManager {
         name: String? = nil,
         owner: AnyObject,
         allowsRedo: Bool = false,
+        notifies: Bool = true,
         timerChange: TimerChange? = nil,
         retainOwner: Bool = false,
         at now: Date = Date(),
@@ -92,7 +93,7 @@ extension UndoManager {
             }
             switch outcome {
             case .undone:
-                if Self.isSilenced == false, let name {
+                if Self.isSilenced == false, notifies, let name {
                     postNotice(actionName: name, isRedo: wasRedo)
                 }
             case let .refused(reason):
@@ -296,10 +297,16 @@ extension SceneContext {
     ) -> Bool {
         let savedDraft = draft.normalized(over: stored)
         guard savedDraft.hasChanges(from: stored) else { return true }
+        // Clearing the goal deletes its amounts, which the draft does not hold.
+        let clearedEntryIDs = stored.quantityGoal != nil && savedDraft.quantityGoal == nil
+            ? Set(store.taskQuantityEntries.filter { $0.taskID == stored.taskID }.map(\.id)) : []
         guard feedbackRouter.perform({
             try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
         }) != nil else { return false }
-        recordTaskSaveUndo(from: stored, to: savedDraft, name: name, toastIn: host, toastMessage: toastMessage)
+        recordTaskSaveUndo(
+            from: stored, to: savedDraft, name: name, clearedEntryIDs: clearedEntryIDs,
+            toastIn: host, toastMessage: toastMessage
+        )
         return true
     }
 
@@ -309,12 +316,15 @@ extension SceneContext {
         from stored: TaskEditorDraft,
         to savedDraft: TaskEditorDraft,
         name: String,
+        clearedEntryIDs: Set<UUID> = [],
         toastIn host: UIViewController? = nil,
         toastMessage: String? = nil
     ) {
         guard savedDraft.hasChanges(from: stored) else { return }
         registerUndo(name: name, toastIn: host, message: toastMessage) {
-            try $0.saveTaskDraft(stored, from: savedDraft, selectsSavedTask: false)
+            try $0.saveTaskDraft(
+                stored, from: savedDraft, selectsSavedTask: false, restoringEntryIDs: clearedEntryIDs
+            )
             return true
         }
     }

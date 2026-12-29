@@ -324,7 +324,9 @@ class PageEditorViewController: ListViewController {
             guard let self else { return }
             let moved = draggingLineID
             draggingLineID = nil
-            commit { $0.reordered(rowIDs.compactMap(Self.lineID(from:)), movedID: moved) }
+            commit(name: AppStrings.localized("undo.editor.moveLine")) {
+                $0.reordered(rowIDs.compactMap(Self.lineID(from:)), movedID: moved)
+            }
         })
         section.verticalInsets = documentVerticalInsets
         return section
@@ -385,14 +387,17 @@ class PageEditorViewController: ListViewController {
         lines = next
     }
 
-    func edit(_ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = []) {
+    func edit(_ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = [], name: String) {
         let visible = isVisibleOnScreen
         let focus = visible ? focus : nil
         // The list may not drop the row that has the keyboard: it would show other rows twice.
         if focus == nil, visible { view.endEditing(true) }
         pendingSave?.cancel(); pendingSave = nil
         let before = lines
-        recordUndo { $0.restore(before, from: new) }
+        // Skip registering steps that only add/drop empty drafts or leave persisted lines identical.
+        if before.hasSamePersistedContent(as: new) == false {
+            recordUndo(name: name) { $0.restore(before, from: new, name: name) }
+        }
         for line in before where line.taskID != nil { formerTasks[line.id] = line }
 
         lines = new; editingLine = focus?.id; typingLine = nil; isDirty = true
@@ -410,9 +415,9 @@ class PageEditorViewController: ListViewController {
     }
 
     /// Another line than the one with the caret may change, so the caret stays.
-    func commit(_ transform: ([PageEditorLine]) -> [PageEditorLine]) {
+    func commit(name: String, _ transform: ([PageEditorLine]) -> [PageEditorLine]) {
         let next = transform(lines)
-        if next != lines { edit(next, focus: caret(in: next)) }
+        if next != lines { edit(next, focus: caret(in: next), name: name) }
     }
 
     private func caret(in target: [PageEditorLine]) -> (id: UUID, offset: Int)? {
@@ -434,18 +439,19 @@ class PageEditorViewController: ListViewController {
         return (id, (line.text as NSString).length)
     }
 
-    func recordUndo(name: String? = nil, _ action: @escaping (PageEditorViewController) -> Void) {
+    func recordUndo(name: String, _ action: @escaping (PageEditorViewController) -> Void) {
         context.undoManager?.record(
             name: name,
             owner: pageUndoTarget,
-            allowsRedo: true
+            allowsRedo: true,
+            notifies: false
         ) { [weak self] in
             guard let self else { return .failed }
             let wasVisible = isVisibleOnScreen
             let wasRedo = context.undoManager?.isRedoing == true
-            let offScreenName = wasVisible ? nil : (name ?? pageUndoNoticeName)
+            let offScreenName = wasVisible ? nil : pageUndoNoticeName
             action(self)
-            if let offScreenName, name == nil {
+            if let offScreenName {
                 context.undoManager?.postNotice(actionName: offScreenName, isRedo: wasRedo)
             }
             return .undone
@@ -491,7 +497,7 @@ class PageEditorViewController: ListViewController {
         updateToolbarKind()
     }
 
-    private func restore(_ before: [PageEditorLine], from after: [PageEditorLine]) {
+    private func restore(_ before: [PageEditorLine], from after: [PageEditorLine], name: String) {
         pendingSave?.cancel(); pendingSave = nil
         if !isDirty { adopt() }
         if let line = lines.first(where: { $0.id == editingLine }) {
@@ -508,7 +514,7 @@ class PageEditorViewController: ListViewController {
         // Only undo takes back making the task; redo may just take its line off the page again.
         let discarding = context.undoManager?.isUndoing == true
             ? Set(lines.compactMap { line in line.taskID.flatMap { createdTasks[line.id] == $0 ? $0 : nil } }).subtracting(kept) : []
-        edit(target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding)
+        edit(target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding, name: name)
     }
 
     // MARK: - Text, Toolbar & Drag Callbacks
@@ -530,7 +536,9 @@ class PageEditorViewController: ListViewController {
         let before = lines
         var after = lines
         after[idx].text = text
-        recordUndo { $0.restore(before, from: after) }
+        guard before.hasSamePersistedContent(as: after) == false else { return }
+        let name = AppStrings.localized("undo.editor.type")
+        recordUndo(name: name) { $0.restore(before, from: after, name: name) }
         typingLine = id
     }
 
@@ -555,8 +563,22 @@ class PageEditorViewController: ListViewController {
         pendingSave = Task { [weak self] in self?.settle() }
     }
 
-    func didReturn(on id: UUID, range: NSRange) { if let r = lines.splitting(lineID: id, replacing: range) { edit(r.lines, focus: r.focus) } }
-    func didPaste(_ parts: [String], into id: UUID, range: NSRange) { if let r = lines.pasting(parts: parts, into: id, replacing: range) { edit(r.lines, focus: r.focus) } }
+    func didReturn(on id: UUID, range: NSRange) {
+        guard let line = lines.first(where: { $0.id == id }),
+              let r = lines.splitting(lineID: id, replacing: range)
+        else { return }
+        let name = if line.kind != .text, line.isEmptyDraft {
+            AppStrings.localized(line.parentID != nil ? "undo.editor.outdent" : "undo.editor.makeText")
+        } else {
+            AppStrings.localized("undo.editor.newLine")
+        }
+        edit(r.lines, focus: r.focus, name: name)
+    }
+
+    func didPaste(_ parts: [String], into id: UUID, range: NSRange) {
+        guard let r = lines.pasting(parts: parts, into: id, replacing: range) else { return }
+        edit(r.lines, focus: r.focus, name: AppStrings.localized("undo.editor.paste"))
+    }
 
     func didBackspaceAtStart(on id: UUID) {
         guard let line = lines.first(where: { $0.id == id }) else { return }
@@ -565,17 +587,27 @@ class PageEditorViewController: ListViewController {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             return
         }
-        if let r = lines.mergingUp(lineID: id) { edit(r.lines, focus: r.focus) }
+        guard let r = lines.mergingUp(lineID: id) else { return }
+        let name: String = if line.isStep, line.isBlank {
+            String(format: AppStrings.localized("undo.editor.editStepFormat"), line.task?.title ?? "")
+        } else if line.kind == .task, line.parentID != nil {
+            AppStrings.localized("undo.editor.outdent")
+        } else if line.kind != .text {
+            AppStrings.localized("undo.editor.makeText")
+        } else {
+            AppStrings.localized("undo.editor.mergeLines")
+        }
+        edit(r.lines, focus: r.focus, name: name)
     }
 
     func didIndent(_ id: UUID) {
         guard supportsIndentation, let next = lines.indenting(lineID: id) else { return }
-        edit(next, focus: caret(in: next))
+        edit(next, focus: caret(in: next), name: AppStrings.localized("undo.editor.indent"))
     }
 
     func didOutdent(_ id: UUID) {
         guard supportsIndentation, let next = lines.outdenting(lineID: id) else { return }
-        edit(next, focus: caret(in: next))
+        edit(next, focus: caret(in: next), name: AppStrings.localized("undo.editor.outdent"))
     }
 
     func performOnLine(_ id: UUID, _ action: (PageEditorViewController, PageEditorLine) -> Void) {
@@ -584,7 +616,7 @@ class PageEditorViewController: ListViewController {
     }
 
     func swapNext(currentID: UUID, with candidateID: UUID) {
-        commit { $0.moving(lineID: candidateID, before: currentID) }
+        commit(name: AppStrings.localized("undo.editor.moveLine")) { $0.moving(lineID: candidateID, before: currentID) }
         scrollToRow(Self.rowPrefix + candidateID.uuidString, at: .centeredVertically, animated: true)
     }
 
@@ -663,7 +695,14 @@ class PageEditorViewController: ListViewController {
             next[index].taskID = former.taskID
             next[index].isStep = former.isStep
         }
-        if next != lines { edit(next, focus: (id, textView(for: id)?.selectedRange.location ?? 0)) }
+        if next != lines {
+            let key = switch chosen {
+            case .text: "undo.editor.makeText"
+            case .heading: "undo.editor.makeHeading"
+            case .task: "undo.editor.makeTask"
+            }
+            edit(next, focus: (id, textView(for: id)?.selectedRange.location ?? 0), name: AppStrings.localized(key))
+        }
     }
 
     @objc private func runSecondaryToolbarAction() {
@@ -687,7 +726,8 @@ class PageEditorViewController: ListViewController {
             let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)
             let focus: (UUID, Int)? = anchorID == nil ? nil
                 : next.first(where: { $0.taskID == taskID }).map { ($0.id, ($0.text as NSString).length) }
-            edit(next, focus: focus)
+            let name = String(format: AppStrings.localized("undo.checklist.addedFormat"), title)
+            edit(next, focus: focus, name: name)
         }
     }
 

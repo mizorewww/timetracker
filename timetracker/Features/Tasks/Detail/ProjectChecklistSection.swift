@@ -80,7 +80,7 @@ final class ProjectChecklistSection {
                 let title = updated?.title ?? item.title
                 let isCompleted = updated?.isCompleted ?? !item.isCompleted
                 let name = String(
-                    format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"),
+                    format: AppStrings.localized(isCompleted ? "undo.task.completeFormat" : "undo.task.reopenFormat"),
                     title
                 )
                 if context.saveTask(session.draft, from: before, name: name) {
@@ -164,10 +164,11 @@ final class ProjectChecklistSection {
             return
         }
         let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), removed.item.title)
+        let actionName = String(format: AppStrings.localized("undo.task.deleteFormat"), removed.item.title)
         if context.saveTask(
             session.draft,
             from: before,
-            name: message,
+            name: actionName,
             toastIn: page,
             toastMessage: message
         ) {

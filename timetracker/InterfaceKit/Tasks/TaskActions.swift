@@ -122,7 +122,13 @@ struct TaskActions {
         let message = ids.count == 1
             ? String(format: AppStrings.localized(completes ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
             : String.localizedStringWithFormat(AppStrings.localized("tasks.undo.completedCountFormat"), ids.count)
-        context.registerUndo(name: message, toastIn: presenter) {
+        let actionName = ids.count == 1
+            ? String(format: AppStrings.localized(completes ? "undo.task.completeFormat" : "undo.task.reopenFormat"), title)
+            : String.localizedStringWithFormat(
+                AppStrings.localized(completes ? "undo.task.completeCountFormat" : "undo.task.reopenCountFormat"),
+                ids.count
+            )
+        context.registerUndo(name: actionName, toastIn: presenter, message: message) {
             try $0.restoreCompletion(change)
             return true
         }
@@ -146,7 +152,12 @@ struct TaskActions {
         } else {
             String.localizedStringWithFormat(AppStrings.localized("tasks.undo.archivedCountFormat"), unique.count)
         }
-        context.registerUndo(name: message, toastIn: presenter) {
+        let actionName = if unique.count == 1 {
+            String(format: AppStrings.localized("undo.task.archiveFormat"), unique[0].title)
+        } else {
+            String.localizedStringWithFormat(AppStrings.localized("undo.task.archiveCountFormat"), unique.count)
+        }
+        context.registerUndo(name: actionName, toastIn: presenter, message: message) {
             try $0.unarchiveTasks(taskIDs: archiveIDs)
             return true
         }
@@ -197,6 +208,11 @@ struct TaskActions {
         } else {
             String.localizedStringWithFormat(AppStrings.localized("tasks.undo.deletedCountFormat"), unique.count)
         }
+        let undoActionName = if unique.count == 1 {
+            String(format: AppStrings.localized("undo.task.deleteFormat"), unique[0].title)
+        } else {
+            String.localizedStringWithFormat(AppStrings.localized("undo.task.deleteCountFormat"), unique.count)
+        }
         presenter.confirm(
             title: title,
             message: message,
@@ -208,7 +224,7 @@ struct TaskActions {
             } ?? nil
             guard let deletedAt else { return }
             onPerformed?()
-            context.registerUndo(name: undoMessage, toastIn: toastHost ?? presenter) {
+            context.registerUndo(name: undoActionName, toastIn: toastHost ?? presenter, message: undoMessage) {
                 try $0.restoreDeletedTasks(deletedAt: deletedAt)
                 return true
             }
@@ -264,7 +280,11 @@ struct TaskActions {
             format: AppStrings.localized(isFavorited ? "tasks.undo.unfavoritedFormat" : "tasks.undo.favoritedFormat"),
             target.displayTask.title
         )
-        context.registerUndo(name: message, toastIn: presenter) {
+        let actionName = String(
+            format: AppStrings.localized(isFavorited ? "undo.task.unfavoriteFormat" : "undo.task.favoriteFormat"),
+            target.displayTask.title
+        )
+        context.registerUndo(name: actionName, toastIn: presenter, message: message) {
             try $0.setQuickStartTaskIDs(previousIDs)
             return true
         }
@@ -307,7 +327,12 @@ struct TaskActions {
                 destinationName
             )
         }
-        context.registerUndo(name: message, toastIn: presenter) {
+        let actionName = if unique.count == 1 {
+            String(format: AppStrings.localized("undo.task.moveFormat"), unique[0].title)
+        } else {
+            String.localizedStringWithFormat(AppStrings.localized("undo.task.moveCountFormat"), unique.count)
+        }
+        context.registerUndo(name: actionName, toastIn: presenter, message: message) {
             try $0.restoreTaskMove(snapshot)
             return true
         }

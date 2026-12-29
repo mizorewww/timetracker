@@ -11,10 +11,13 @@ extension TimeTrackerStore {
     func visiblePageLines(forDayKey dayKey: String) -> [PageLine] {
         _ = pageLinesRevision
         _ = taskReadModelRevision
-        return pageLineDomainStore.lines(forDayKey: dayKey).filter { line in
-            guard let taskID = line.taskID else { return true }
-            return taskByID[taskID] != nil
-        }
+        return pageLineDomainStore.lines(forDayKey: dayKey).filter(isShown)
+    }
+
+    func isShown(_ line: PageLine) -> Bool {
+        guard let taskID = line.taskID else { return true }
+        return visibleTaskIDs.contains(taskID)
+            && line.workTaskID(in: taskDomainStore.recurrence).map(visibleTaskIDs.contains) == true
     }
 
     /// Visible text/heading lines belonging to `projectID`.

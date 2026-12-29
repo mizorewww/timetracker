@@ -63,7 +63,7 @@ final class DayPageViewController: PageEditorViewController {
         let raw = store.visiblePageLines(forDayKey: dayKey)
         let isToday = Calendar.current.isDateInToday(selectedDay)
         let nextUpID = isToday
-            ? raw.first(where: { $0.kind == .task && $0.taskID != nil && !store.isPageLineCompleted($0) })?.id
+            ? raw.first { !store.isPageLineCompleted($0) && store.workTask(of: $0).map(store.isTaskAvailableForTracking) == true }?.id
             : nil
 
         return raw.map { line in

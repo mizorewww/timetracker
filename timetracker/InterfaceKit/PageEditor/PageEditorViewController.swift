@@ -745,7 +745,7 @@ class PageEditorViewController: ListViewController {
     }
 
     private func swapOptions(excluding lineID: UUID) -> [(id: UUID, title: String)] {
-        lines.compactMap { $0.id != lineID && $0.kind == .task && $0.taskID != nil && $0.task?.isCompleted == false ? ($0.id, $0.text) : nil }
+        lines.compactMap { $0.id != lineID && $0.task?.isCompleted == false && $0.task?.timerKind != nil ? ($0.id, $0.text) : nil }
     }
 
     nonisolated static func rowID(for lineID: UUID) -> String {

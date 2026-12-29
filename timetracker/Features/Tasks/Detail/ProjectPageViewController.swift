@@ -329,6 +329,7 @@ final class ProjectPageViewController: PageEditorViewController {
             taskID: task.id,
             title: titleText,
             isCompleted: actionTask.isCompleted,
+            occurrenceText: occurrenceText(for: task),
             visual: visual,
             attributeValues: TaskAttributeValues(draft: draft),
             attributeContext: TaskAttributeContext(draft: draft, store: store),
@@ -366,9 +367,7 @@ final class ProjectPageViewController: PageEditorViewController {
             onAttributesChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: task.id)
             },
-            onSkipLatestOccurrence: { [weak self] occurrenceID in
-                self?.setOccurrenceSkipped(taskID: occurrenceID, isSkipped: true)
-            },
+            onToggleSkip: { [weak self] in self?.toggleSkip($0) },
             onTimerTap: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
                 context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask)
@@ -670,9 +669,7 @@ final class ProjectPageViewController: PageEditorViewController {
             onChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: id)
             },
-            onSkipLatestOccurrence: { [weak self] occurrenceID in
-                self?.setOccurrenceSkipped(taskID: occurrenceID, isSkipped: true)
-            }
+            onToggleSkip: { [weak self] in self?.toggleSkip($0) }
         )
     }
 
@@ -831,14 +828,7 @@ final class ProjectPageViewController: PageEditorViewController {
             },
         ]
 
-        if let skip = skipActionState(for: task) {
-            items.append(RowAction(
-                title: AppStrings.localized(skip.isSkipped ? "project.menu.undoSkip" : "task.attr.repeat.skipThis"),
-                symbol: skip.isSkipped ? "arrow.uturn.backward" : "forward.end"
-            ) { [weak self] in
-                self?.setOccurrenceSkipped(taskID: skip.occurrenceTaskID, isSkipped: skip.isSkipped == false)
-            })
-        }
+        if let skip = skipAction(for: task) { items.append(skip) }
 
         items += [
             RowAction(
@@ -955,14 +945,7 @@ final class ProjectPageViewController: PageEditorViewController {
             self?.toggleHideCompleted()
         })
 
-        if let skip = skipActionState(for: task) {
-            items.append(RowAction(
-                title: AppStrings.localized(skip.isSkipped ? "project.menu.undoSkip" : "task.attr.repeat.skipThis"),
-                symbol: skip.isSkipped ? "arrow.uturn.backward" : "forward.end"
-            ) { [weak self] in
-                self?.setOccurrenceSkipped(taskID: skip.occurrenceTaskID, isSkipped: skip.isSkipped == false)
-            })
-        }
+        if let skip = skipAction(for: task) { items.append(skip) }
 
         if store.isTaskAvailableForTracking(actionTask) {
             let targetID = actionTask.id
@@ -1149,48 +1132,25 @@ final class ProjectPageViewController: PageEditorViewController {
         }
     }
 
-    func setOccurrenceSkipped(taskID occurrenceTaskID: UUID, isSkipped: Bool) {
-        guard context.feedbackRouter.perform({
-            try store.setOccurrenceSkipped(taskID: occurrenceTaskID, isSkipped: isSkipped)
-        }) != nil else { return }
-        let message = AppStrings.localized(isSkipped ? "project.undo.skipped" : "project.undo.unskipped")
-        UndoToast.show(
-            in: self,
-            message: message,
-            actionName: AppStrings.localized(isSkipped ? "task.attr.repeat.skipThis" : "project.menu.undoSkip")
-        ) { [context] in
-            context.feedbackRouter.perform {
-                try context.store.setOccurrenceSkipped(taskID: occurrenceTaskID, isSkipped: isSkipped == false)
-            }
+    func skipAction(for task: TaskNode) -> RowAction? {
+        store.occurrenceSkip(for: task).map { skip in
+            RowAction(title: skip.actionTitle, symbol: skip.actionSymbol) { [weak self] in self?.toggleSkip(skip) }
         }
     }
 
-    private func skipActionState(for task: TaskNode) -> (occurrenceTaskID: UUID, isSkipped: Bool)? {
-        if let summary = store.recurrenceSummary(forTemplateTaskID: task.id),
-           summary.isEnabled,
-           let latestID = summary.latestOccurrenceTaskID,
-           let latestTask = store.task(for: latestID)
-        {
-            if summary.isLatestOccurrenceSkipped {
-                return (latestID, true)
-            }
-            if latestTask.isCompleted == false {
-                return (latestID, false)
-            }
-            return nil
-        }
-        if let occurrence = store.taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == task.id }),
-           let summary = store.recurrenceSummary(forTemplateTaskID: occurrence.templateTaskID),
-           summary.latestOccurrenceTaskID == task.id
-        {
-            if summary.isLatestOccurrenceSkipped {
-                return (task.id, true)
-            }
-            if task.isCompleted == false {
-                return (task.id, false)
+    private func toggleSkip(_ skip: TaskOccurrenceSkip) {
+        guard context.feedbackRouter.perform({
+            try store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped == false)
+        }) != nil else { return }
+        UndoToast.show(
+            in: self,
+            message: AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped"),
+            actionName: skip.actionTitle
+        ) { [context] in
+            context.feedbackRouter.perform {
+                try context.store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
             }
         }
-        return nil
     }
 
     static func completedTimestampText(_ date: Date) -> String {

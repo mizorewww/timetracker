@@ -11,6 +11,8 @@ final class ProjectHeaderView: UIView {
         let taskID: UUID
         let title: String
         let isCompleted: Bool
+        /// Which day of a repeating task this is.
+        let occurrenceText: String?
         let visual: TaskVisualPresentation
         let attributeValues: TaskAttributeValues
         let attributeContext: TaskAttributeContext
@@ -27,7 +29,7 @@ final class ProjectHeaderView: UIView {
         let onTitleEnd: () -> Void
         let onSymbolTap: () -> Void
         let onAttributesChange: (TaskAttributeValues) -> Void
-        let onSkipLatestOccurrence: (UUID) -> Void
+        let onToggleSkip: (TaskOccurrenceSkip) -> Void
         let onTimerTap: () -> Void
         let onStartAlongside: () -> Void
         let onNotesBegin: () -> Void
@@ -40,6 +42,7 @@ final class ProjectHeaderView: UIView {
     private let completionButton = CompletionButton()
     private let titleView = PageTextView(isInteractiveWhenIdle: true)
     private let symbolButton = PressableButton(type: .system)
+    private let occurrenceLabel = UILabel()
     private let chipsView = TaskAttributeChipsView()
     private let timerContainer = UIView()
     private let timerRow = UIStackView()
@@ -107,7 +110,7 @@ final class ProjectHeaderView: UIView {
 
         chipsView.presenter = content.presenter
         chipsView.onChange = content.onAttributesChange
-        chipsView.onSkipLatestOccurrence = content.onSkipLatestOccurrence
+        chipsView.onToggleSkip = content.onToggleSkip
         chipsView.configure(values: content.attributeValues, context: content.attributeContext)
 
         if let timerKind = content.timerKind {
@@ -138,6 +141,7 @@ final class ProjectHeaderView: UIView {
             struckThrough: false
         )
 
+        occurrenceLabel.text = content.occurrenceText
         var arranged: [UIView] = [titleContainer, chipsView]
         if content.timerKind != nil { arranged.append(timerContainer) }
         if content.showsNotes { arranged.append(notesContainer) }
@@ -187,9 +191,19 @@ final class ProjectHeaderView: UIView {
         }
         titleView.snp.makeConstraints { make in
             titleTopMargin = make.top.equalToSuperview().offset(8).constraint
-            titleBottomMargin = make.bottom.equalToSuperview().inset(6).constraint
             make.leading.equalTo(completionButton.snp.trailing).offset(4)
             make.trailing.equalTo(symbolButton.snp.leading).offset(-8)
+        }
+
+        occurrenceLabel.font = .preferredFont(forTextStyle: .subheadline)
+        occurrenceLabel.textColor = .secondaryLabel
+        occurrenceLabel.adjustsFontForContentSizeCategory = true
+        occurrenceLabel.numberOfLines = 0
+        titleContainer.addSubview(occurrenceLabel)
+        occurrenceLabel.snp.makeConstraints { make in
+            make.top.equalTo(titleView.snp.bottom)
+            make.horizontalEdges.equalTo(titleView)
+            titleBottomMargin = make.bottom.equalToSuperview().inset(6).constraint
         }
 
         chipsView.contentInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)

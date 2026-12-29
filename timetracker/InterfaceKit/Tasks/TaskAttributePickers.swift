@@ -354,6 +354,7 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
 
     private var draft: TaskRecurrenceDraft
     private let anchorDate: Date
+    private let settledDayKey: String?
     private let onSelect: (TaskRecurrenceDraft) -> Void
 
     private let scrollView = UIScrollView()
@@ -368,9 +369,11 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
     init(
         initial: TaskRecurrenceDraft?,
         anchorDate: Date,
+        settledDayKey: String?,
         onSelect: @escaping (TaskRecurrenceDraft) -> Void
     ) {
         self.anchorDate = anchorDate
+        self.settledDayKey = settledDayKey
         self.onSelect = onSelect
         if var existing = initial?.normalized() {
             existing.isEnabled = true
@@ -537,7 +540,7 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
             button.accessibilityTraits = isSelected ? [.button, .selected] : .button
         }
 
-        nextDateLabel.text = TaskAttributeFormatter.nextOccurrenceLine(for: draft)
+        nextDateLabel.text = TaskAttributeFormatter.nextOccurrenceLine(for: draft, settledDayKey: settledDayKey)
         TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 260)
     }
 

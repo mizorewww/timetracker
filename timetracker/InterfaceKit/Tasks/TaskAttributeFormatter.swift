@@ -50,17 +50,17 @@ nonisolated struct TaskAttributeValues: Equatable, Sendable {
 }
 
 /// Read-only context needed by `TaskAttributeChipsView` to enforce quantity
-/// unit-locking, removal confirmation, recurrence eligibility and "Skip this
-/// occurrence".
+/// unit-locking, removal confirmation, recurrence eligibility, "Skip this
+/// occurrence" and the next date.
 nonisolated struct TaskAttributeContext: Equatable, Sendable {
     var quantityTotalAmount: Int64 = 0
     var hasQuantityProgress = false
     var isQuantityIncomplete = false
     var isGeneratedRecurrence = false
     var isRecurrenceBlockedByActiveWork = false
-    /// Set only when the template has an uncompleted, non-skipped latest
-    /// occurrence.
-    var skippableOccurrenceTaskID: UUID?
+    var skip: TaskOccurrenceSkip?
+    /// The latest day of the repeating task when it is done or skipped.
+    var settledDayKey: String?
 }
 
 @MainActor
@@ -87,17 +87,10 @@ extension TaskAttributeContext {
         let isGenerated = store.isGeneratedRecurrenceTask(taskID: taskID)
         let summary = store.recurrenceSummary(forTemplateTaskID: taskID)
         let isRecurrenceBlocked = summary == nil && store.taskHasActiveWork(taskID: taskID)
-        let skippableID: UUID? = if let summary,
-                                    summary.isEnabled,
-                                    summary.isLatestOccurrenceSkipped == false,
-                                    let latestID = summary.latestOccurrenceTaskID,
-                                    let latestTask = store.task(for: latestID),
-                                    latestTask.isCompleted == false
-        {
-            latestID
-        } else {
-            nil
-        }
+        let isLatestSettled = summary.map { summary in
+            summary.isLatestOccurrenceSkipped
+                || summary.latestOccurrenceTaskID.flatMap(store.task)?.isCompleted == true
+        } ?? false
 
         self.init(
             quantityTotalAmount: total,
@@ -105,7 +98,8 @@ extension TaskAttributeContext {
             isQuantityIncomplete: isIncomplete,
             isGeneratedRecurrence: isGenerated,
             isRecurrenceBlockedByActiveWork: isRecurrenceBlocked,
-            skippableOccurrenceTaskID: skippableID
+            skip: store.task(for: taskID).flatMap(store.occurrenceSkip),
+            settledDayKey: isLatestSettled ? summary?.latestOccurrenceDayKey : nil
         )
     }
 }
@@ -331,14 +325,17 @@ nonisolated enum TaskAttributeFormatter {
 
     static func nextOccurrenceLine(
         for draft: TaskRecurrenceDraft,
+        settledDayKey: String?,
         now: Date = Date(),
         calendar: Calendar = .autoupdatingCurrent
     ) -> String? {
         guard let schedule = TaskRecurrenceSchedule(draft: draft) else { return nil }
         let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: schedule.timeZone)
         let referenceKey = max(todayKey, draft.startDayKey)
-        guard let nextDayKey = schedule.occurrenceDayKeys(startingFrom: referenceKey).first(where: { _ in true }),
-              let date = TaskRecurrenceDayKey.date(from: nextDayKey, timeZone: schedule.timeZone)
+        let settledKey = settledDayKey.flatMap { $0 >= referenceKey ? $0 : nil }
+        guard let nextDayKey = settledKey.map(schedule.nextOccurrence(after:))
+            ?? schedule.occurrenceDayKeys(startingFrom: referenceKey).first(where: { _ in true }),
+            let date = TaskRecurrenceDayKey.date(from: nextDayKey, timeZone: schedule.timeZone)
         else { return nil }
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
         var style = Date.FormatStyle(locale: AppStrings.resolvedLocale, calendar: calendar, timeZone: schedule.timeZone)

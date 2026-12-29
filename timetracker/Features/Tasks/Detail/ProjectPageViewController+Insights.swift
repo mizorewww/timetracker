@@ -130,28 +130,28 @@ extension ProjectPageViewController {
             empty.isReorderable = false
             rows.append(empty)
         } else {
-            let latestOccurrenceIDByRuleID: [UUID: UUID] = Dictionary(grouping: occurrences, by: \.ruleID)
-                .compactMapValues { group in
-                    group.max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })?.id
-                }
-            rows += occurrences.map { occurrence in
-                pastOccurrenceRow(
-                    occurrence,
-                    isLatestForRule: latestOccurrenceIDByRuleID[occurrence.ruleID] == occurrence.id
-                )
-            }
+            rows += occurrences.map(pastOccurrenceRow)
         }
         return ListSection(id: "project.occurrences", rows: rows)
     }
 
-    private func pastOccurrenceRow(
-        _ occurrence: TaskRecurrenceOccurrence,
-        isLatestForRule: Bool
-    ) -> ListRow {
+    /// The day of a repeating task, for the page of that day.
+    func occurrenceText(for task: TaskNode) -> String? {
+        guard let occurrence = store.taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == task.id })
+        else { return nil }
+        let date = Self.dateText(occurrence)
+        guard occurrence.skippedAt != nil else { return date }
+        return [date, AppStrings.localized("project.occurrences.status.skipped")].joined(separator: " · ")
+    }
+
+    private static func dateText(_ occurrence: TaskRecurrenceOccurrence) -> String {
+        TaskRecurrenceOccurrenceSnapshot(occurrence: occurrence).formattedDateText(locale: AppStrings.resolvedLocale)
+    }
+
+    private func pastOccurrenceRow(_ occurrence: TaskRecurrenceOccurrence) -> ListRow {
         let generated = store.task(for: occurrence.generatedTaskID)
         let isOpenable = store.isTaskDetailRouteValid(occurrence.generatedTaskID)
-        let dateText = TaskRecurrenceOccurrenceSnapshot(occurrence: occurrence)
-            .formattedDateText(locale: AppStrings.resolvedLocale)
+        let dateText = Self.dateText(occurrence)
 
         let statusText: String
         let symbol: String
@@ -196,24 +196,7 @@ extension ProjectPageViewController {
         }
         row.isReorderable = false
 
-        if isLatestForRule, let generated, store.isTaskVisible(generated) {
-            let occurrenceTaskID = occurrence.generatedTaskID
-            if occurrence.skippedAt != nil {
-                row.menu = [RowAction(
-                    title: AppStrings.localized("project.menu.undoSkip"),
-                    symbol: "arrow.uturn.backward"
-                ) { [weak self] in
-                    self?.setOccurrenceSkipped(taskID: occurrenceTaskID, isSkipped: false)
-                }]
-            } else if generated.isCompleted == false {
-                row.menu = [RowAction(
-                    title: AppStrings.localized("task.attr.repeat.skipThis"),
-                    symbol: "forward.end"
-                ) { [weak self] in
-                    self?.setOccurrenceSkipped(taskID: occurrenceTaskID, isSkipped: true)
-                }]
-            }
-        }
+        row.menu = generated.flatMap(skipAction).map { [$0] } ?? []
         return row
     }
 

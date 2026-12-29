@@ -9,7 +9,7 @@ final class TaskAttributeChipsView: UIView {
 
     weak var presenter: UIViewController?
     var onChange: ((TaskAttributeValues) -> Void)?
-    var onSkipLatestOccurrence: ((UUID) -> Void)?
+    var onToggleSkip: ((TaskOccurrenceSkip) -> Void)?
 
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
@@ -482,53 +482,45 @@ final class TaskAttributeChipsView: UIView {
             && (active?.weekdayMask == weekdayMask || active?.weekdayMask == 0)
         let isMonthly = active?.cadence == .monthly && active?.interval == 1
 
-        var items: [UIMenuElement] = [
-            UIAction(
-                title: AppStrings.localized("task.attr.repeat.none"),
-                state: active == nil ? .on : .off
-            ) { [weak self] _ in
-                self?.updateValues { $0.recurrence = nil }
-            },
-            UIAction(
-                title: dailyDraft.summaryText() ?? AppStrings.localized("task.recurrence.summary.daily"),
-                state: isDaily ? .on : .off
-            ) { [weak self] _ in
-                self?.updateValues { $0.recurrence = dailyDraft }
-            },
-            UIAction(
-                title: weekdaysDraft.summaryText() ?? AppStrings.localized("task.recurrence.summary.weekdays"),
-                state: isWeekdays ? .on : .off
-            ) { [weak self] _ in
-                self?.updateValues { $0.recurrence = weekdaysDraft }
-            },
-            UIAction(
-                title: weeklyDraft.summaryText() ?? AppStrings.localized("task.attr.repeat"),
-                state: isThisWeekly ? .on : .off
-            ) { [weak self] _ in
-                self?.updateValues { $0.recurrence = weeklyDraft }
-            },
-            UIAction(
-                title: monthlyDraft.summaryText() ?? AppStrings.localized("task.attr.repeat"),
-                state: isMonthly ? .on : .off
-            ) { [weak self] _ in
-                self?.updateValues { $0.recurrence = monthlyDraft }
-            },
-            UIAction(
-                title: AppStrings.localized("task.attr.repeat.custom"),
-                image: UIImage(systemName: "slider.horizontal.3"),
-                state: active != nil && !isDaily && !isWeekdays && !isThisWeekly && !isMonthly ? .on : .off
-            ) { [weak self] _ in
-                self?.presentCustomRecurrence()
-            },
+        let presets = [
+            (dailyDraft, isDaily), (weekdaysDraft, isWeekdays), (weeklyDraft, isThisWeekly), (monthlyDraft, isMonthly),
         ]
+        let nextLine = values.activeRecurrence.flatMap {
+            TaskAttributeFormatter.nextOccurrenceLine(for: $0, settledDayKey: context.settledDayKey)
+        }
+        let isCustom = active != nil && presets.contains(where: \.1) == false
 
-        if let skippableID = context.skippableOccurrenceTaskID {
+        var items: [UIMenuElement] = [UIAction(
+            title: AppStrings.localized("task.attr.repeat.none"),
+            state: active == nil ? .on : .off
+        ) { [weak self] _ in
+            self?.updateValues { $0.recurrence = nil }
+        }]
+        items += presets.map { draft, isOn in
+            UIAction(
+                title: draft.summaryText() ?? AppStrings.localized("task.attr.repeat"),
+                subtitle: isOn ? nextLine : nil,
+                state: isOn ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.recurrence = draft }
+            }
+        }
+        items.append(UIAction(
+            title: AppStrings.localized("task.attr.repeat.custom"),
+            subtitle: isCustom ? nextLine : nil,
+            image: UIImage(systemName: "slider.horizontal.3"),
+            state: isCustom ? .on : .off
+        ) { [weak self] _ in
+            self?.presentCustomRecurrence()
+        })
+
+        if let skip = context.skip {
             items.append(UIMenu(options: .displayInline, children: [
                 UIAction(
-                    title: AppStrings.localized("task.attr.repeat.skipThis"),
-                    image: UIImage(systemName: "forward.end")
+                    title: skip.actionTitle,
+                    image: UIImage(systemName: skip.actionSymbol)
                 ) { [weak self] _ in
-                    self?.onSkipLatestOccurrence?(skippableID)
+                    self?.onToggleSkip?(skip)
                 },
             ]))
         }
@@ -539,7 +531,8 @@ final class TaskAttributeChipsView: UIView {
         guard let presenter else { return }
         let picker = CustomRecurrenceViewController(
             initial: values.activeRecurrence,
-            anchorDate: recurrenceAnchorDate()
+            anchorDate: recurrenceAnchorDate(),
+            settledDayKey: context.settledDayKey
         ) { [weak self] next in
             self?.updateValues { $0.recurrence = next }
         }

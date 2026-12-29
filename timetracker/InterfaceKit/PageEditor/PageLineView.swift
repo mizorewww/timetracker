@@ -8,7 +8,7 @@ struct PageLineAttributeChips {
     let context: TaskAttributeContext
     weak var presenter: UIViewController?
     let onChange: (TaskAttributeValues) -> Void
-    let onSkipLatestOccurrence: (UUID) -> Void
+    let onToggleSkip: (TaskOccurrenceSkip) -> Void
 }
 
 /// Content view for one `PageEditorLine` inside `ViewConfiguration<PageLineView>`.
@@ -179,7 +179,7 @@ final class PageLineView: UIView {
         if let attributeChips {
             attributeChipsView.presenter = attributeChips.presenter
             attributeChipsView.onChange = attributeChips.onChange
-            attributeChipsView.onSkipLatestOccurrence = attributeChips.onSkipLatestOccurrence
+            attributeChipsView.onToggleSkip = attributeChips.onToggleSkip
             attributeChipsView.configure(values: attributeChips.values, context: attributeChips.context)
             setArranged([topContainer, attributeChipsView], in: outerStack)
         } else {

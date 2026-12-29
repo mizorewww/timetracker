@@ -212,6 +212,10 @@ final class TimelineBlockEditorViewController: EditorViewController {
             }
         }
 
+        if let due = draft.selectedTaskID.flatMap(store.task(for:))?.dueAt {
+            timeRows.append(.text(id: "due", title: TaskAttributeFormatter.dueText(date: due)))
+        }
+
         var sections = [
             ListSection(id: "identity", rows: identityRows),
             ListSection(id: "schedule", header: AppStrings.localized("timeline.editor.scheduleSection"), rows: timeRows),

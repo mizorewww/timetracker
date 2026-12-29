@@ -290,7 +290,8 @@ final class DayTimelineViewController: UIViewController,
             ? scheduled.filter { unfinished($0) && (store.plannedInterval(for: $0)?.end ?? .distantFuture) <= now } + (relation == .past ? unscheduled.filter(unfinished) : [])
             : []
 
-        configureTray(dayInterval: dayInterval, unscheduled: unscheduled, calendar: cal)
+        let planned = Set((scheduled + unscheduled).compactMap(\.taskID))
+        configureTray(due: store.dueTasks(on: dayInterval).filter { !planned.contains($0.id) }, unscheduled: unscheduled, calendar: cal)
         layoutColumnHeader(metrics: metrics, showsToggle: showsToggle, width: width, traits: traits)
         layout.hourTickHeight = max(24, ceil(tickFont.lineHeight) + 4)
         layout.nowLineHeight = nowH
@@ -328,18 +329,18 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    private func configureTray(dayInterval: DateInterval, unscheduled: [PageLine], calendar: Calendar) {
+    /// `due` has only what is not in the day yet, or it could be put there twice.
+    private func configureTray(due: [TaskNode], unscheduled: [PageLine], calendar: Calendar) {
         let unscheduledChips: [TimelineTrayView.StripItem] = unscheduled.map { line in
             let p = TimelineLinePresentation(line: line, store: store)
             return .chip(.init(id: "timeline.tray.unscheduled.\(line.id.uuidString)", symbolName: p.symbolName, title: p.title, tint: p.accentColor, isCompleted: p.isCompleted, payload: TimelineDragPayload(source: .pageLine(lineID: line.id, durationMinutes: p.minutes, grabOffsetY: nil))))
         }
-        let allDayChips: [TimelineTrayView.StripItem] = store.dueTasks(on: dayInterval).map { task in
+        let allDayChips: [TimelineTrayView.StripItem] = due.map { task in
             let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
             let est = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task.estimatedSeconds)
-            return .chip(.init(id: "timeline.allDay.due.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, payload: TimelineDragPayload(source: .dueTask(taskID: task.id, durationMinutes: est))))
-        } + store.countdownEvents(on: day, calendar: calendar).map {
-            .chip(.init(id: "timeline.allDay.countdown.\($0.id.uuidString)", symbolName: "calendar", title: $0.title, tint: .systemPurple))
-        }
+            let time = task.dueAt.flatMap { TaskAttributeFormatter.hasExplicitDueTime($0) ? " · \(TimeDisplayFormatter.hourMinute($0, calendar: calendar))" : nil } ?? ""
+            return .chip(.init(id: "timeline.allDay.due.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title + time, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, payload: TimelineDragPayload(source: .dueTask(taskID: task.id, durationMinutes: est))))
+        } + store.countdownEvents(on: day, calendar: calendar).map { .label($0.title) }
         let inboxChips: [TimelineTrayView.StripItem] = store.openInboxItems.map {
             .chip(.init(id: "timeline.tray.inbox.\($0.id.uuidString)", symbolName: "tray", title: $0.title, tint: .tintColor, payload: TimelineDragPayload(source: .inboxItem(itemID: $0.id))))
         }
@@ -347,22 +348,21 @@ final class DayTimelineViewController: UIViewController,
     }
 
     private func handleTrayTap(_ chip: TimelineTrayChip) {
-        switch chip.payload?.source {
-        case let .pageLine(id, _, nil): presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day))
+        switch chip.payload.source {
+        case let .pageLine(id, _, _): presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day))
         case let .dueTask(id, mins):
             let slot = planActions.firstFreeSlot(on: day, durationMinutes: mins)
             presentBlockEditor(mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: mins, preselectedTaskID: id))
         case let .inboxItem(id):
             let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
             presentBlockEditor(mode: .scheduleInbox(itemID: id, day: slot.day, startsAt: slot.startsAt))
-        case .pageLine, nil: break
         }
     }
 
     private func trayAccessibilityActions(for chip: TimelineTrayChip) -> [RowAction] {
         let schedule = RowAction(title: AppStrings.localized("timeline.action.scheduleOnTimeline"), symbol: "calendar.badge.plus") { [weak self] in self?.handleTrayTap(chip) }
-        switch chip.payload?.source {
-        case let .pageLine(id, _, nil):
+        switch chip.payload.source {
+        case let .pageLine(id, _, _):
             guard let line = store.pageLine(id: id) else { return [] }
             return planActions.rowActions(lineID: id, taskID: line.taskID, isCompleted: store.isPageLineCompleted(line), isScheduled: false) { [weak self] in
                 if let self { presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day)) }
@@ -370,7 +370,6 @@ final class DayTimelineViewController: UIViewController,
         case let .dueTask(id, _):
             return [schedule, RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self] in self?.store.openTaskDetail(id, in: .today) }]
         case .inboxItem: return [schedule]
-        case .pageLine, nil: return []
         }
     }
 

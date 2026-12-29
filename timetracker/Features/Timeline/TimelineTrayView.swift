@@ -7,8 +7,7 @@ struct TimelineTrayChip: Equatable {
     let title: String
     let tint: UIColor
     var isCompleted = false
-    var payload: TimelineDragPayload?
-    var isTappable: Bool { payload != nil }
+    let payload: TimelineDragPayload
 }
 
 /// Single-row fixed tray: horizontal `UICollectionView` (unscheduled first, then
@@ -17,6 +16,7 @@ final class TimelineTrayView: UIView,
     UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDragDelegate, UIDropInteractionDelegate
 {
     enum StripItem: Equatable {
+        /// Plain text, for a heading and for a countdown, which cannot be planned.
         case label(String)
         case chip(TimelineTrayChip)
     }
@@ -166,15 +166,16 @@ final class TimelineTrayView: UIView,
 
     func collectionView(_: UICollectionView, numberOfItemsInSection _: Int) -> Int { activeItems.count }
     func collectionView(_ cv: UICollectionView, cellForItemAt ip: IndexPath) -> UICollectionViewCell { cv.dequeueConfiguredReusableCell(using: itemReg, for: ip, item: activeItems[ip.item]) }
-    func collectionView(_: UICollectionView, shouldHighlightItemAt ip: IndexPath) -> Bool { if case let .chip(c) = activeItems[ip.item] { c.isTappable } else { false } }
+    func collectionView(_: UICollectionView, shouldHighlightItemAt ip: IndexPath) -> Bool { if case .chip = activeItems[ip.item] { true } else { false } }
 
     func collectionView(_: UICollectionView, shouldSelectItemAt ip: IndexPath) -> Bool {
-        if case let .chip(chip) = activeItems[ip.item], chip.isTappable { onSelectChip?(chip) }
+        if case let .chip(chip) = activeItems[ip.item] { onSelectChip?(chip) }
         return false
     }
 
     func collectionView(_ cv: UICollectionView, itemsForBeginning session: any UIDragSession, at ip: IndexPath) -> [UIDragItem] {
-        guard case let .chip(chip) = activeItems[ip.item], var payload = chip.payload else { return [] }
+        guard case let .chip(chip) = activeItems[ip.item] else { return [] }
+        var payload = chip.payload
         let frame = cv.layoutAttributesForItem(at: ip)?.frame ?? .zero
         payload.grabOffsetX = min(max(0, session.location(in: cv).x - frame.minX), max(0, frame.width))
         if let lineID = payload.draggedLineID { payload.canReturnToInbox = canReturnToInbox?(lineID) ?? false }
@@ -235,7 +236,7 @@ final class TimelineTrayView: UIView,
                 content.directionalLayoutMargins = .init(top: 0, leading: 2, bottom: 0, trailing: 2)
                 content.attributedText = NSAttributedString(string: text, attributes: [.font: Theme.font(.caption1, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel])
                 accessibilityLabel = text
-                accessibilityTraits = .header
+                accessibilityTraits = .staticText
             case let .chip(chip):
                 content.directionalLayoutMargins = .init(top: 0, leading: 10, bottom: 0, trailing: 10)
                 content.image = UIImage(systemName: chip.symbolName, withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium))
@@ -248,8 +249,8 @@ final class TimelineTrayView: UIView,
                 bg.backgroundInsets = .init(top: 4, leading: 0, bottom: 4, trailing: 0)
                 accessibilityIdentifier = chip.id
                 accessibilityLabel = chip.title
-                accessibilityTraits = chip.isTappable ? .button : .staticText
-                if chip.isTappable { accessibilityCustomActionsBlock = { actionsProvider(chip).accessibilityCustomActions } }
+                accessibilityTraits = .button
+                accessibilityCustomActionsBlock = { actionsProvider(chip).accessibilityCustomActions }
             }
             contentConfiguration = content
             backgroundConfiguration = bg

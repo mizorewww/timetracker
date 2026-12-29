@@ -139,7 +139,6 @@ final class PageLineTextView: UITextView, UITextViewDelegate {
     func textViewDidBeginEditing(_: UITextView) {
         lastFittedHeight = bounds.height
         onBeginEditing?()
-        revealCaret()
     }
 
     func textViewDidEndEditing(_: UITextView) {

@@ -148,7 +148,7 @@ final class ProjectListRowView: UIView {
         trailingTextLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
-        elapsedLabel.textColor = .systemGreen
+        elapsedLabel.textColor = Theme.runningTime
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
         elapsedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
@@ -175,12 +175,12 @@ final class ProjectListRowView: UIView {
     }
 
     private func applyTitle(_ content: ProjectListRowContent) {
-        let color: UIColor = content.isCompleted ? .secondaryLabel : .label
         let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
-        let attributed = NSMutableAttributedString(
-            string: content.title,
-            attributes: [.font: font, .foregroundColor: color]
-        )
+        let attributed = NSMutableAttributedString(attributedString: .strikethrough(
+            content.title,
+            completed: content.isCompleted,
+            font: font
+        ))
         if content.isRepeating {
             attributed.append(NSAttributedString(string: " ", attributes: [.font: font]))
             let symbolConfig = UIImage.SymbolConfiguration(

@@ -157,11 +157,11 @@ final class PageTextView: UITextView, UITextViewDelegate {
             && appliedStyle?.showingLinks == showingLinks
         guard textChanged || !styleSame else { updatePlaceholderVisibility(); return }
 
-        let baseAttributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: color,
-            .strikethroughStyle: struckThrough ? NSUnderlineStyle.single.rawValue : 0,
-        ]
+        let baseAttributes = NSAttributedString.strikethroughAttributes(
+            completed: struckThrough,
+            font: font,
+            color: color
+        )
         let previous = selectedRange
         appliedStyle = (font, color, struckThrough, detectsLinks, showingLinks)
 

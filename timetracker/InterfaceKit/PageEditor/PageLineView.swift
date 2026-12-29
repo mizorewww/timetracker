@@ -223,7 +223,7 @@ final class PageLineView: UIView {
             label.adjustsFontForContentSizeCategory = true
         }
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
-        elapsedLabel.textColor = .systemRed
+        elapsedLabel.textColor = Theme.runningTime
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
 
         swapButton.configuration = Self.capsuleButtonConfiguration(

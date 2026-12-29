@@ -212,7 +212,7 @@ final class ProjectHeaderView: UIView {
         chipsView.scrollsToScreenEdges = true
 
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
-        elapsedLabel.textColor = .systemRed
+        elapsedLabel.textColor = Theme.runningTime
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
 
         timerRow.spacing = 12
@@ -357,11 +357,7 @@ final class ProjectCompletedRowView: UIView {
         completionButton.accessibilityLabel = content.title
 
         let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
-        titleLabel.attributedText = NSAttributedString(string: content.title, attributes: [
-            .font: font,
-            .foregroundColor: UIColor.secondaryLabel,
-            .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-        ])
+        titleLabel.attributedText = .strikethrough(content.title, completed: true, font: font)
         completedLabel.text = content.completedText
         completedLabel.hide(when: content.completedText.isEmpty)
         updateForContentSize()

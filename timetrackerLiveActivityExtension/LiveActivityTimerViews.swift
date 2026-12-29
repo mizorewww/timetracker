@@ -69,8 +69,12 @@ struct LiveActivityActionButtons: View {
         HStack(spacing: 8) {
             Group {
                 if let undo = activeUndo {
+                    let title = switch undo.kind {
+                    case .start: String(localized: "live.action.undoStart")
+                    case .stop: String(localized: "live.action.undoStop")
+                    }
                     actionButton(
-                        title: String(localized: "live.action.undo"),
+                        title: title,
                         systemImage: "arrow.uturn.backward",
                         intent: LiveActivityUndoTimerIntent(undo: undo)
                     )

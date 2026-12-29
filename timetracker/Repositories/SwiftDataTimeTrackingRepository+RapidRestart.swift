@@ -140,15 +140,21 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         return (.start(segmentID: start.segment.id), start.date)
     }
 
+    /// Follows the rapid-restart replacement chain to the segment ID that
+    /// currently stands for `segmentID`, or returns `segmentID` if never replaced.
+    func currentSegmentID(_ segmentID: UUID) throws -> UUID {
+        var id = segmentID
+        while true {
+            let next = TimerRapidRestartPolicy.replacementSegmentID(predecessorSegmentID: id)
+            guard try hasAnySegment(id: next) else { return id }
+            id = next
+        }
+    }
+
     /// The same change under the record that stands for it now: resuming a timer
     /// replaces its record, and that must not hide what was done to it before.
     func current(_ change: TimerChange) throws -> TimerChange {
-        var id = change.segmentID
-        while true {
-            let next = TimerRapidRestartPolicy.replacementSegmentID(predecessorSegmentID: id)
-            guard try hasAnySegment(id: next) else { break }
-            id = next
-        }
+        let id = try currentSegmentID(change.segmentID)
         return switch change {
         case .start: .start(segmentID: id)
         case .stop: .stop(segmentID: id)

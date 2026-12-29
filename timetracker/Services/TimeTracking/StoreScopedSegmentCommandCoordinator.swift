@@ -216,6 +216,7 @@ struct StoreScopedSegmentCommandCoordinator {
             return LedgerCommandResult(segmentID: nil, events: [])
         }
         return try session.withLedger(now: nowProvider()) { ledger in
+            let change = try Self.resolvingReplacements(change, in: ledger)
             let segmentsByID: [UUID: TimeSegment] = try RecordChange.latestRows(for: change.segments, in: ledger.context)
             let sessionsByID: [UUID: TimeSession] = try RecordChange.latestRows(for: change.sessions, in: ledger.context)
             let runsByID: [UUID: PomodoroRun] = try RecordChange.latestRows(for: change.pomodoroRuns, in: ledger.context)
@@ -274,6 +275,36 @@ struct StoreScopedSegmentCommandCoordinator {
             let change = before.diff(in: context)
             return LedgerCommandResult(segmentID: segmentID, events: ledger.events, recordChange: change)
         }
+    }
+
+    /// Rewrites segment and session IDs that were replaced by a rapid restart
+    /// (and later undone) to the live ID that currently represents them.
+    private static func resolvingReplacements(
+        _ change: RecordChange,
+        in ledger: LedgerTransaction
+    ) throws -> RecordChange {
+        var resolved = change
+        resolved.segments = try change.segments.map { item in
+            let currentID = try ledger.time.currentSegmentID(item.id)
+            return currentID == item.id ? item : .init(id: currentID, before: item.before, after: item.after)
+        }
+        resolved.sessions = try change.sessions.map { item in
+            let currentID = try currentSessionID(item.id, in: ledger)
+            return currentID == item.id ? item : .init(id: currentID, before: item.before, after: item.after)
+        }
+        return resolved
+    }
+
+    private static func currentSessionID(_ sessionID: UUID, in ledger: LedgerTransaction) throws -> UUID {
+        // Sessions have no replacement chain of their own; follow their segment
+        // (including soft-deleted rows) because `continueSegment` assigns the
+        // same replacement ID to both the new segment and its new session.
+        let segments = try ledger.context.fetch(
+            FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.sessionID == sessionID })
+        ).deduplicatedByID()
+        guard segments.count == 1, let segment = segments.first else { return sessionID }
+        let currentID = try ledger.time.currentSegmentID(segment.id)
+        return currentID == segment.id ? sessionID : currentID
     }
 
     /// The stored record, provided it is still what the editor was opened with.

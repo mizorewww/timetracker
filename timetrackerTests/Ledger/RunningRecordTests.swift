@@ -38,8 +38,7 @@ struct RunningRecordTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
         try store.startTask(taskID: first)
-        try store.startTask(taskID: second)
-        try setTestAllowParallelTimers(false, context: context)
+        try store.startTask(taskID: second, alongside: true)
 
         let segment = try #require(store.activeSegment(for: first))
         var draft = try #require(store.segmentEditorDraft(for: segment))

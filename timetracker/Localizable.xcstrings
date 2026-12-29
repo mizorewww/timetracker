@@ -47,6 +47,52 @@
         }
       }
     },
+    "Capture to Inbox": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture to Inbox"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记到收件箱"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記到收件匣"
+          }
+        }
+      }
+    },
+    "Continue Previous Timer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue Previous Timer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续上一个计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續上一個計時"
+          }
+        }
+      }
+    },
     "Get Running Timers": {
       "extractionState": "manual",
       "localizations": {
@@ -93,6 +139,52 @@
         }
       }
     },
+    "Resume the most recently stopped timer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume the most recently stopped timer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续最近停止的计时。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續最近停止的計時。"
+          }
+        }
+      }
+    },
+    "Run Alongside": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Alongside"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時計時"
+          }
+        }
+      }
+    },
     "Running Timer": {
       "extractionState": "manual",
       "localizations": {
@@ -112,6 +204,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在執行的計時"
+          }
+        }
+      }
+    },
+    "Segment ID": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segment ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录 ID"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記錄 ID"
           }
         }
       }
@@ -139,25 +254,25 @@
         }
       }
     },
-    "Start tracking time for a Time Tracker task.": {
+    "Start tracking time for a task, or start an unsorted timer when empty.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start tracking time for a Time Tracker task."
+            "value": "Start tracking time for a task, or start an unsorted timer when empty."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为时间追踪中的任务开始计时。"
+            "value": "开始为任务计时；留空时先记一段未归类计时。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "為時間追蹤中的任務開始計時。"
+            "value": "開始為任務計時；留空時先記一段未歸類計時。"
           }
         }
       }
@@ -277,6 +392,29 @@
         }
       }
     },
+    "Task ID": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务 ID"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任務 ID"
+          }
+        }
+      }
+    },
     "Timer": {
       "extractionState": "manual",
       "localizations": {
@@ -319,6 +457,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "標題"
+          }
+        }
+      }
+    },
+    "Undo Timer Start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo Timer Start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销开始计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤銷開始計時"
           }
         }
       }
@@ -7200,29 +7361,6 @@
         }
       }
     },
-    "home.startAnotherTimer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start Another Timer"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再开始一个计时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再開始一個計時"
-          }
-        }
-      }
-    },
     "home.switchTimer": {
       "extractionState": "manual",
       "localizations": {
@@ -7334,6 +7472,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "已完成（%d）"
+          }
+        }
+      }
+    },
+    "inbox.context.whileTrackingFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While working on: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当时在做：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "當時在做：%@"
           }
         }
       }
@@ -7633,6 +7794,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "收件匣項目標題"
+          }
+        }
+      }
+    },
+    "inbox.quickCapture.doingFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working on: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在做：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在做：%@"
+          }
+        }
+      }
+    },
+    "inbox.quickCapture.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture to Inbox"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记到收件箱"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記到收件匣"
           }
         }
       }
@@ -11248,6 +11455,29 @@
         }
       }
     },
+    "segment.classify.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort Into"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归类到"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歸類到"
+          }
+        }
+      }
+    },
     "segment.delete.action": {
       "extractionState": "manual",
       "localizations": {
@@ -11754,6 +11984,29 @@
         }
       }
     },
+    "segment.error.boundaryOutOfRange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That time cannot be used because it would leave a record empty, cross another record, or lie in the future."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法调整到该时间：记录时长不能为零，且不能越过其他记录或晚于当前时间。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法調整到該時間：記錄時長不能為零，且不能越過其他記錄或晚於目前時間。"
+          }
+        }
+      }
+    },
     "segment.error.cannotReopen": {
       "extractionState": "manual",
       "localizations": {
@@ -11773,6 +12026,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "已結束的記錄不能重新開始，請新增計時。"
+          }
+        }
+      }
+    },
+    "segment.error.cannotUndoFocus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus sessions cannot be undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专注记录不能撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專注記錄不能撤銷。"
           }
         }
       }
@@ -12210,29 +12486,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "版本 %@"
-          }
-        }
-      }
-    },
-    "settings.allowParallelTimers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow Parallel Timers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允许多个任务同时计时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允許多個任務同時計時"
           }
         }
       }
@@ -12680,19 +12933,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lets the tt command, and agents that use it, read and edit your tasks, timers, time history, Inbox and preferences on this Mac."
+            "value": "Lets the tt command, and agents that use it, read, edit and delete your tasks, timers, time history, Inbox and preferences on this Mac."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许这台 Mac 上的 tt 命令以及使用它的 AI 代理读写你的任务、计时、历史记录、收件箱与偏好设置。"
+            "value": "允许这台 Mac 上的 tt 命令以及使用它的 AI 代理读写你的任务、计时、历史记录、收件箱与偏好设置，也可以删除数据。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許這部 Mac 上的 tt 命令以及使用它的 AI 代理讀寫你的任務、計時、歷史紀錄、收件匣與偏好設定。"
+            "value": "允許這部 Mac 上的 tt 命令以及使用它的 AI 代理讀寫你的任務、計時、歷史紀錄、收件匣與偏好設定，也可以刪除資料。"
           }
         }
       }
@@ -12969,52 +13222,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "JSON 會匯出使用者原始記錄和同步偏好。檔案可能包含敏感資料，請妥善保存。可重建的分析快取和同步檢查點不包含在內。"
-          }
-        }
-      }
-    },
-    "settings.displayTiming": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Display and Timing"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示与计时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示與計時"
-          }
-        }
-      }
-    },
-    "settings.displayTiming.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When several tasks run at once, Wall Time counts the clock once, while Gross Time adds up every task."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "多个任务同时计时时，实际时间只计算一次，累计时间会把每个任务分别相加。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "多個任務同時計時時，實際時間只計算一次，累計時間會把每個任務分別相加。"
           }
         }
       }
@@ -17182,6 +17389,29 @@
         }
       }
     },
+    "task.unassigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsorted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未归类"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未歸類"
+          }
+        }
+      }
+    },
     "task.unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -17730,6 +17960,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "已選擇"
+          }
+        }
+      }
+    },
+    "taskPicker.suggestionsHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議"
           }
         }
       }
@@ -18723,6 +18976,29 @@
         }
       }
     },
+    "timer.action.startAlongside": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Alongside"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時計時"
+          }
+        }
+      }
+    },
     "timer.action.stop": {
       "extractionState": "manual",
       "localizations": {
@@ -18815,25 +19091,48 @@
         }
       }
     },
-    "timer.picker.parallelFooter": {
+    "timer.picker.goBackFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Starting another task keeps running timers active."
+            "value": "Back to %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为其他任务开始计时不会停止正在运行的计时。"
+            "value": "回到 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "為其他任務開始計時不會停止正在執行的計時。"
+            "value": "回到 %@"
+          }
+        }
+      }
+    },
+    "timer.picker.previousNotePlaceholderFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note where you left off on “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给「%@」写下次从哪继续"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "給「%@」寫下次從哪繼續"
           }
         }
       }
@@ -18953,25 +19252,48 @@
         }
       }
     },
+    "timer.picker.startUnassigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Track now, sort later"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先记一段，稍后归类"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先記一段，稍後歸類"
+          }
+        }
+      }
+    },
     "timer.picker.switchFooter": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switching stops other timers first. To end a timer without switching, choose Stop above."
+            "value": "Switching stops other timers first. Touch and hold a task to run timers alongside. To end a timer without switching, choose Stop above."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "切换会先停止其他计时。若只想结束计时，请点按上方的“停止”。"
+            "value": "切换会先停止其他计时。按住任务可以同时计时。若只想结束计时，请点按上方的“停止”。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "切換會先停止其他計時。若只想結束計時，請點按上方的「停止」。"
+            "value": "切換會先停止其他計時。按住任務可以同時計時。若只想結束計時，請點按上方的「停止」。"
           }
         }
       }
@@ -19064,6 +19386,190 @@
           "stringUnit": {
             "state": "translated",
             "value": "先停止其他正在執行的計時，再為此任務開始計時。"
+          }
+        }
+      }
+    },
+    "timerBar.moreRunningFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还有 %d 个"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還有 %d 個"
+          }
+        }
+      }
+    },
+    "timerBar.notePlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note where to pick up next time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写一句下次从哪继续"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寫一句下次從哪繼續"
+          }
+        }
+      }
+    },
+    "timerBar.resumeTitleFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續 %@"
+          }
+        }
+      }
+    },
+    "timerBar.skip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "略过"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "略過"
+          }
+        }
+      }
+    },
+    "timerBar.stoppedAgoFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@停下"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@停下"
+          }
+        }
+      }
+    },
+    "timerBar.stoppedJustNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped just now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刚刚停下"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剛剛停下"
+          }
+        }
+      }
+    },
+    "timerBar.stoppedTitleFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止 %@"
+          }
+        }
+      }
+    },
+    "timerBar.undo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤銷"
           }
         }
       }

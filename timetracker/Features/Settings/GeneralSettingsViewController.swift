@@ -7,31 +7,11 @@ final class GeneralSettingsViewController: SettingsPageViewController {
     private var titleDrafts: [UUID: String] = [:]
 
     override func makeSections() -> [ListSection] {
-        var sections = [timingSection]
+        var sections: [ListSection] = []
         #if !targetEnvironment(macCatalyst)
         sections.append(liveActivitySection)
         #endif
         return sections + [heatmapSection] + countdownSections
-    }
-
-    private var timingSection: ListSection {
-        let store = store
-        let title = SettingsCategory.general.title
-        return ListSection(
-            id: "timing",
-            header: AppStrings.localized("settings.displayTiming"),
-            footer: AppStrings.localized("settings.displayTiming.footer"),
-            rows: [
-                .toggle(
-                    id: "parallelTimers",
-                    title: AppStrings.localized("settings.allowParallelTimers"),
-                    isOn: store.preferences.allowParallelTimers
-                ) { [weak self] value in
-                    self?.perform(title) { try store.setAllowParallelTimers(value) }
-                }
-                .icon("timer.circle", .systemOrange),
-            ]
-        )
     }
 
     // MARK: - Live Activity

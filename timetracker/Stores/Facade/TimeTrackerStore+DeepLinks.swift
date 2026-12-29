@@ -18,7 +18,7 @@ extension TimeTrackerStore {
             switch action {
             case .startTimer, .stopTimer:
                 break
-            case .open, .openSettings, .startTimerPicker, .newTask, .openTask:
+            case .open, .openSettings, .startTimerPicker, .newTask, .newInboxItem, .openTask:
                 return .deferred
             }
         }
@@ -67,6 +67,8 @@ extension TimeTrackerStore {
             }
             showDestination(.tasks)
             return .handled
+        case .newInboxItem:
+            return presentationRouter.present(.inboxCapture) ? .handled : .deferred
         case let .openTask(taskID):
             guard isTaskDetailRouteValid(taskID) else {
                 return .rejected

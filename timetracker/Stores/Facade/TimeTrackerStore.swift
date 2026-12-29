@@ -68,6 +68,15 @@ final class TimeTrackerStore {
     /// Subtree-active-timer index cache; see TimeTrackerStore+TaskReadModels.swift.
     @ObservationIgnored var taskIDsWithActiveTimerInSubtreeCache:
         (taskRevision: UInt64, analyticsRevision: UInt, taskIDs: Set<UUID>)?
+    /// Previous-timer cache; see TimeTrackerStore+LedgerReadModels.swift.
+    @ObservationIgnored var previousTimerCache:
+        (taskRevision: UInt64, analyticsRevision: UInt, value: PreviousTimer?)?
+    /// In-memory post-stop prompt shown in `TimerBarView` right after a local stop.
+    var recentlyStoppedTimer: RecentlyStoppedTimer?
+    /// In-memory record of an unassigned running segment just classified from
+    /// `TimerBarView`, so tapping Undo within 60s reverts the classification.
+    var recentlyClassifiedSegment: RecentlyClassifiedSegment?
+    @ObservationIgnored var recentlyStoppedDraftNote = ""
     var selectedTaskID: UUID?
     /// The task chosen on the Focus page, which the menu command uses too. An
     /// earlier day of a daily task was meant as such; any other day moves on.
@@ -75,7 +84,14 @@ final class TimeTrackerStore {
     var chosenFocusPlanID: UUID?
     /// The task made last, which lists of tasks open and scroll to.
     var createdTaskID: UUID?
-    var desktopDestination: DesktopDestination = .today
+    var desktopDestination: DesktopDestination = .today {
+        didSet {
+            if desktopDestination != oldValue {
+                finishRecentlyStoppedTimer(saveDraft: true)
+            }
+        }
+    }
+
     /// Counts how often each page was asked to return to its start.
     var returnsToStart: [DesktopDestination: Int] = [:]
     /// The tasks open on each page, each one opened from the one before it.

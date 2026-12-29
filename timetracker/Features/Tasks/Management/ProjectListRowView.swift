@@ -33,6 +33,9 @@ struct ProjectListRowContent: Hashable {
 
 final class ProjectListRowView: UIView {
     var onTimer: (() -> Void)?
+    var onStartAlongside: (() -> Void)? {
+        didSet { timerButton.onStartAlongside = onStartAlongside }
+    }
 
     private let icon = IconView(.title3)
     private let titleLabel = UILabel()

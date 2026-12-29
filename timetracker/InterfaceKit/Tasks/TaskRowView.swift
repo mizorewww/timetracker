@@ -93,6 +93,7 @@ extension ListRow {
         actions: TaskActions? = nil,
         onToggleExpansion: (() -> Void)? = nil,
         onTimer: (() -> Void)? = nil,
+        onStartAlongside: (() -> Void)? = nil,
         onSelect: (() -> Void)? = nil
     ) -> ListRow {
         var content = content
@@ -115,6 +116,7 @@ extension ListRow {
                         view.configure(content)
                         view.onToggleExpansion = onToggleExpansion
                         view.onTimer = onTimer
+                        view.onStartAlongside = onStartAlongside
                     }
                 )
             },
@@ -143,6 +145,9 @@ final class TaskRowView: UIView {
 
     var onToggleExpansion: (() -> Void)?
     var onTimer: (() -> Void)?
+    var onStartAlongside: (() -> Void)? {
+        didSet { timerButton.onStartAlongside = onStartAlongside }
+    }
 
     private let style: Style
     private let disclosure = TreeDisclosureButton()

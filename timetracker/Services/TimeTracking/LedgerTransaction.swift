@@ -58,13 +58,18 @@ final class LedgerTransaction {
         events.insert(.pomodoroChanged(taskID: run.taskID))
     }
 
-    /// Today's task for one that a daily rule made earlier, creating it if the
-    /// app has not been opened today; any other task as it is.
+    /// Today's task for a daily template or one of its earlier generated days,
+    /// creating today's occurrence if needed; any other task as it is.
     func currentTaskID(for taskID: UUID) throws -> UUID {
-        let days = try context.fetchCount(
-            FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.generatedTaskID == taskID })
-        )
-        guard days > 0 else { return taskID }
+        let hasOccurrence = try context.fetchCount(
+            FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate {
+                $0.generatedTaskID == taskID || $0.templateTaskID == taskID
+            })
+        ) > 0
+        let hasRule = try context.fetchCount(
+            FetchDescriptor<TaskRecurrenceRule>(predicate: #Predicate { $0.templateTaskID == taskID })
+        ) > 0
+        guard hasOccurrence || hasRule else { return taskID }
         let recurrence = TaskRecurrenceService(context: context, deviceID: time.deviceID, now: now)
         try events.formUnion(recurrence.generateToday())
         return try recurrence.latestTaskID(for: taskID)
@@ -84,24 +89,21 @@ final class LedgerTransaction {
         try time.stopSegment(segmentID: segment.id)
     }
 
+    /// Commands within this window of wall clock count as live and also close
+    /// clock-skewed future active segments; older commands are late replays and
+    /// leave segments started at or after `now` untouched.
+    private static let liveCommandThreshold: TimeInterval = 5
+
     /// Makes room for a timer on `taskID`: a task runs at most once, and other
-    /// tasks only keep running when parallel timers are allowed.
-    func stopOthers(than kept: TimeSegment?, for taskID: UUID) throws {
-        let allowsParallelTimers = try allowsParallelTimers()
+    /// tasks stop unless `alongside` is true.
+    func stopOthers(than kept: TimeSegment?, for taskID: UUID, alongside: Bool = false) throws {
+        let isLive = Date().timeIntervalSince(now) <= Self.liveCommandThreshold
         for segment in try time.activeSegments()
-            where segment.id != kept?.id && (segment.taskID == taskID || allowsParallelTimers == false)
+            where segment.id != kept?.id
+            && (isLive || segment.startedAt < now)
+            && (segment.taskID == taskID || alongside == false)
         {
             try stop(segment)
         }
-    }
-
-    /// Read inside the transaction: a scene, the Watch or a Shortcut may still
-    /// hold an older preference.
-    private func allowsParallelTimers() throws -> Bool {
-        let key = AppPreferenceKey.allowParallelTimers.rawValue
-        let preferences = try context.fetch(
-            FetchDescriptor<SyncedPreference>(predicate: #Predicate { $0.key == key })
-        ).deduplicatedByID()
-        return AppPreferences(syncedPreferences: preferences).allowParallelTimers
     }
 }

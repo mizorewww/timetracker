@@ -29,6 +29,7 @@ final class ProjectHeaderView: UIView {
         let onAttributesChange: (TaskAttributeValues) -> Void
         let onSkipLatestOccurrence: (UUID) -> Void
         let onTimerTap: () -> Void
+        let onStartAlongside: () -> Void
         let onNotesBegin: () -> Void
         let onNotesChange: (String) -> Void
         let onNotesEnd: () -> Void
@@ -112,6 +113,7 @@ final class ProjectHeaderView: UIView {
         if let timerKind = content.timerKind {
             timerButton.configure(kind: timerKind, taskTitle: content.title, style: .prominent)
             timerButton.onTap = content.onTimerTap
+            timerButton.onStartAlongside = content.onStartAlongside
             if let startedAt = content.runningSince {
                 elapsedLabel.configure(startedAt: startedAt, endedAt: nil)
                 setArranged([timerButton, elapsedLabel], in: timerRow)

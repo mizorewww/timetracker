@@ -469,6 +469,9 @@ final class TasksViewController: SearchableListViewController {
                     view.onTimer = {
                         self?.context.toggleTimer(for: actionTask)
                     }
+                    view.onStartAlongside = {
+                        self?.context.start(actionTask, alongside: true)
+                    }
                 }
             },
             identifier: "tasks.row.\(displayTask.id.uuidString)",

@@ -6,15 +6,85 @@ nonisolated struct TaskIdentityText: Equatable, Sendable {
 }
 
 nonisolated struct TaskVisualPresentation: Hashable, Sendable {
-    /// Of a new task. The checkmark of the checklist would look done.
+    /// Of a task without its own. The checkmark of the checklist would look done.
     static let newTaskSymbolName = "target"
 
     let symbolName: String
     let colorHex: String
 
     init(iconName: String?, colorHex: String?) {
-        symbolName = ChecklistVisualSanitizer.sanitizedIcon(iconName)
+        symbolName = iconName.map(ChecklistVisualSanitizer.sanitizedIcon) ?? Self.newTaskSymbolName
         self.colorHex = ChecklistVisualSanitizer.sanitizedColor(colorHex)
+    }
+}
+
+/// Single display resolver for time records (title, path, icon, color),
+/// handling live tasks, unassigned records, and unavailable tasks uniformly.
+nonisolated struct TrackedTaskDisplay: Equatable, Sendable {
+    static var unassignedTitle: String {
+        AppStrings.localized("task.unassigned")
+    }
+
+    let title: String
+    let path: String
+    let iconName: String?
+    let colorHex: String?
+    let isUnassigned: Bool
+
+    var visual: TaskVisualPresentation {
+        TaskVisualPresentation(iconName: iconName, colorHex: colorHex)
+    }
+
+    static func resolve(
+        taskID: UUID,
+        taskTitle: String?,
+        parentPath: String?,
+        iconName: String?,
+        colorHex: String?,
+        titleSnapshot: String? = nil
+    ) -> TrackedTaskDisplay {
+        if taskID == TimeSession.unassignedTaskID {
+            return TrackedTaskDisplay(
+                title: unassignedTitle,
+                path: "",
+                iconName: UnassignedTask.iconName,
+                colorHex: UnassignedTask.colorHex,
+                isUnassigned: true
+            )
+        }
+        if let taskTitle {
+            return TrackedTaskDisplay(
+                title: taskTitle,
+                path: parentPath ?? "",
+                iconName: iconName,
+                colorHex: colorHex,
+                isUnassigned: false
+            )
+        }
+        let fallbackTitle = titleSnapshot?.isEmpty == false ? titleSnapshot! : AppStrings.localized("task.unavailable")
+        return TrackedTaskDisplay(
+            title: fallbackTitle,
+            path: AppStrings.localized("task.unavailable.path"),
+            iconName: nil,
+            colorHex: nil,
+            isUnassigned: false
+        )
+    }
+
+    static func resolve(
+        taskID: UUID,
+        task: TaskNode?,
+        parentPath: String?,
+        titleSnapshot: String? = nil
+    ) -> TrackedTaskDisplay {
+        resolve(
+            taskID: taskID,
+            taskTitle: task?.title,
+            parentPath: parentPath,
+            iconName: task?.iconName,
+            colorHex: task?.colorHex,
+            titleSnapshot: titleSnapshot
+        )
     }
 }
 

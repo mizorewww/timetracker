@@ -33,60 +33,43 @@ enum CommandLineTool {
             return try print(skill())
         }
         if name == "undo" {
+            if let opt = arguments.first(where: { $0.hasPrefix("-") }) {
+                throw CommandLineError(code: .usage, message: "undo: unknown option \(opt). Options: --dry-run")
+            }
             guard arguments.isEmpty else {
                 throw CommandLineError(code: .usage, message: "undo takes no arguments.")
             }
             if isReadOnly {
                 throw CommandLineError(code: .refused, message: "Read-only mode refuses changes.")
             }
-            let reply = try send(CommandLineRequest(undo: true, isDryRun: isDryRun))
-            let undone = reply.undone ?? []
-            return print(formatUndoLines(undone, isDryRun: isDryRun))
+            let lines = try send(CommandLineRequest(undo: true, isDryRun: isDryRun)).changes ?? []
+            return print(lines.isEmpty ? "Nothing to undo" : lines.joined(separator: "\n"))
         }
         guard name == "js" else {
+            if name.hasPrefix("-") {
+                throw CommandLineError(code: .usage, message: "Unknown option \(name). Options: --dry-run, --read-only, --help")
+            }
             guard help.hasCommand(name) else {
                 throw CommandLineError(code: .usage, message: "Unknown command \"\(name)\". See tt help")
             }
-            let output = try save(isDryRun: isDryRun, isReadOnly: isReadOnly, isScript: false) {
+            let (output, changes) = try save(isDryRun: isDryRun, isReadOnly: isReadOnly, isScript: false) {
                 try $0.run(command: name, arguments: arguments)
             }
-            return print(isDryRun ? output.changeLines : output.result)
+            return print(isDryRun ? (changes.isEmpty ? "Nothing would change" : changes.joined(separator: "\n")) : output.result)
         }
 
+        if let opt = arguments.first(where: { $0.hasPrefix("--") || (arguments.count > 1 && $0.hasPrefix("-")) }) {
+            throw CommandLineError(code: .usage, message: "js: unknown option \(opt). Options: --dry-run, --read-only")
+        }
         guard arguments.count <= 1 else {
             throw CommandLineError(code: .usage, message: "Quote the script, or pass it on standard input.")
         }
         let script = arguments.first ?? String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
-        let output = try save(isDryRun: isDryRun, isReadOnly: isReadOnly, isScript: true) {
+        let (output, changes) = try save(isDryRun: isDryRun, isReadOnly: isReadOnly, isScript: true) {
             try $0.run(script: script)
         }
-        print("{\"result\":\(output.result),\"changes\":\(output.changes),\"logs\":\(output.logs)}")
-    }
-
-    private static func formatUndoLines(_ changes: [CommandLineCommit.RowChange], isDryRun: Bool) -> String {
-        guard changes.isEmpty == false else { return "Nothing to undo" }
-        let header = isDryRun ? "Would undo \(changes.count) change(s):" : "Undid \(changes.count) change(s):"
-        let lines = changes.map { change -> String in
-            let shortID = String(change.id.uuidString.prefix(8))
-            switch (change.before, change.after) {
-            case (nil, .some):
-                return "+ \(change.table)  \(shortID)"
-            case (.some, nil):
-                return "- \(change.table)  \(shortID)"
-            case let (.some(before), .some(after)):
-                let fields = after.keys.sorted().map { key in
-                    let oldText = (try? CommandLineCoding.encode(before[key] ?? .null))
-                        .map { String(decoding: $0, as: UTF8.self) } ?? "null"
-                    let newText = (try? CommandLineCoding.encode(after[key] ?? .null))
-                        .map { String(decoding: $0, as: UTF8.self) } ?? "null"
-                    return "  \(key): \(oldText) -> \(newText)"
-                }
-                return (["~ \(change.table)  \(shortID)"] + fields).joined(separator: "\n")
-            case (nil, nil):
-                return "~ \(change.table)  \(shortID)"
-            }
-        }
-        return ([header] + lines).joined(separator: "\n")
+        let changesJSON = try String(decoding: CommandLineCoding.encode(changes), as: UTF8.self)
+        print("{\"result\":\(output.result),\"changes\":\(changesJSON),\"logs\":\(output.logs)}")
     }
 
     /// What an agent needs to know, ready to save as a SKILL.md.
@@ -104,35 +87,41 @@ enum CommandLineTool {
         isReadOnly: Bool,
         isScript: Bool,
         _ run: (CommandLineScript) throws -> CommandLineScript.Output
-    ) throws -> CommandLineScript.Output {
+    ) throws -> (CommandLineScript.Output, [String]) {
         for attempt in 1 ... 3 {
-            guard let state = try send(CommandLineRequest()).state else { break }
+            let raw = try sendRaw(CommandLineRequest())
+            if raw.starts(with: Data("{\"error\":".utf8)), let error = try CommandLineCoding.decode(CommandLineReply.self, from: raw).error { throw error }
+            guard raw.starts(with: Data("{\"state\":".utf8)) else { break }
             let limit = DispatchWorkItem {
                 fail(CommandLineError(code: .script, message: "The script did not end within 10 seconds."), asJSON: isScript)
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + scriptSeconds, execute: limit)
-            let output = try run(CommandLineScript(state: CommandLineCoding.encode(state)))
+            let output = try run(CommandLineScript(state: raw))
             limit.cancel()
-            guard output.commit.isEmpty == false else { return output }
+            guard output.commit.isEmpty == false else { return (output, []) }
             if isReadOnly {
                 throw CommandLineError(code: .refused, message: "Read-only mode refuses changes.")
             }
             var commit = output.commit
             commit.isDryRun = isDryRun
             do {
-                _ = try send(CommandLineRequest(commit: commit))
-                return output
+                let changes = try send(CommandLineRequest(commit: commit)).changes ?? []
+                return (output, changes)
             } catch let error as CommandLineError where error.code == .conflict && attempt < 3 {}
         }
         throw CommandLineError(code: .unavailable, message: "The app sent no data.")
     }
 
-    private static func send(_ request: CommandLineRequest) throws -> CommandLineReply {
+    private static func sendRaw(_ request: CommandLineRequest) throws -> Data {
         let data = try CommandLineCoding.encode(request)
         guard let answer = try CommandLineSocket.send(data) ?? launchingApp({ try CommandLineSocket.send(data) }) else {
             throw CommandLineError(code: .unavailable, message: "Time Tracker did not answer. Open it and try again.")
         }
-        let reply = try CommandLineCoding.decode(CommandLineReply.self, from: answer)
+        return answer
+    }
+
+    private static func send(_ request: CommandLineRequest) throws -> CommandLineReply {
+        let reply = try CommandLineCoding.decode(CommandLineReply.self, from: sendRaw(request))
         if let error = reply.error { throw error }
         return reply
     }

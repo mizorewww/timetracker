@@ -1,10 +1,5 @@
 import Foundation
 
-nonisolated struct TaskLedgerActivitySummary: Equatable, Sendable {
-    let segmentCount: Int
-    let lastStartedAt: Date
-}
-
 nonisolated struct TaskSubtaskProgress: Equatable, Hashable, Sendable {
     let completedCount: Int
     let totalCount: Int
@@ -46,6 +41,10 @@ extension TimeTrackerStore {
         trackableTaskIDs.contains(task.id)
     }
 
+    func canRecordTime(forTaskID taskID: UUID) -> Bool {
+        taskID == TimeSession.unassignedTaskID || trackableTaskIDs.contains(taskID)
+    }
+
     func isTaskVisible(_ task: TaskNode) -> Bool {
         visibleTaskIDs.contains(task.id)
     }
@@ -65,20 +64,6 @@ extension TimeTrackerStore {
     func taskHasActiveWork(taskID: UUID) -> Bool {
         activeSegment(for: taskID) != nil ||
             activePomodoroRun(for: taskID) != nil
-    }
-
-    func taskUsageActivityByTaskID(
-        for availableTasks: [TaskNode]
-    ) -> [UUID: TaskLedgerActivitySummary] {
-        availableTasks.reduce(into: [:]) { activityByTaskID, task in
-            let snapshots = ledgerDomainStore.readableSnapshots(forTaskID: task.id)
-            if let lastStartedAt = snapshots.lazy.map(\.startedAt).max() {
-                activityByTaskID[task.id] = TaskLedgerActivitySummary(
-                    segmentCount: snapshots.count,
-                    lastStartedAt: lastStartedAt
-                )
-            }
-        }
     }
 
     /// Tasks that can be timed, in the order of the tree.
@@ -133,21 +118,49 @@ extension TimeTrackerStore {
         AppPreferenceValueSanitizer.quickStartTaskIDs(preferences.quickStartTaskIDs.map(latestTaskID))
     }
 
-    func frequentRecentTasks(excluding excludedIDs: Set<UUID> = [], limit: Int = 3) -> [TaskNode] {
-        let availableTasks = suggestedTasks
-        let activityByTaskID = taskUsageActivityByTaskID(
-            for: availableTasks
+    func rankedSuggestedTasks(
+        excluding excludedIDs: Set<UUID> = [],
+        pinnedTaskIDs: [UUID] = [],
+        at now: Date = Date(),
+        calendar: Calendar = .current,
+        limit: Int
+    ) -> [TaskNode] {
+        _ = analyticsRevision
+        _ = taskReadModelRevision
+        _ = pageLinesRevision
+        // A pinned task stays even when it starts later.
+        let pinnedTasks = trackableTasks.filter { pinnedTaskIDs.contains($0.id) }
+        let candidates = (suggestedTasks + pinnedTasks).map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
+        let windowStart = now.addingTimeInterval(-Double(TaskUsageRankingService.historyWindowDays) * 86400)
+        let starts: [RankingStartEvent] = ledgerDomainStore.segmentSnapshotByID.values.compactMap { snapshot in
+            guard snapshot.startedAt <= now,
+                  snapshot.startedAt >= windowStart,
+                  ledgerDomainStore.isReadable(snapshot)
+            else {
+                return nil
+            }
+            return RankingStartEvent(
+                taskID: latestTaskID(for: snapshot.taskID),
+                startedAt: snapshot.startedAt
+            )
+        }
+        let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
+        let planned = RankingPlannedTask.from(
+            lines: visiblePageLines(forDayKey: todayKey),
+            taskByID: taskByID,
+            latestTaskID: latestTaskID(for:)
         )
-        return TaskUsageRankingService.frequentRecentTasks(
-            availableTasks: availableTasks,
-            rankedTasks: TaskUsageRankingService.rankedTasks(
-                availableTasks: availableTasks,
-                activityByTaskID: activityByTaskID
-            ),
-            activityByTaskID: activityByTaskID,
+        let ids = TaskUsageRankingService.rank(
+            candidates: candidates,
+            starts: starts,
+            planned: planned,
+            pinnedTaskIDs: pinnedTaskIDs,
             excluding: excludedIDs,
+            now: now,
+            calendar: calendar,
             limit: limit
         )
+        return ids.compactMap { taskByID[$0] }
     }
 
     var archivedTasks: [TaskNode] {

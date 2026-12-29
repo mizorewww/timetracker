@@ -52,18 +52,11 @@ nonisolated struct TrackableTaskCatalog {
         _ segments: [TimeSegment],
         sessions: [TimeSession]
     ) -> [TimeSegment] {
-        let existingTaskIDs = Set(canonicalTaskRows.map(\.id))
-        var taskIDBySessionID: [UUID: UUID] = [:]
-        for session in sessions
-            where existingTaskIDs.contains(session.taskID)
-        {
-            taskIDBySessionID[session.id] = session.taskID
-        }
-        return segments
-            .filter {
-                existingTaskIDs.contains($0.taskID) &&
-                    taskIDBySessionID[$0.sessionID] == $0.taskID
-            }
-            .sorted(byKey: \.startOrderKey, by: DatedIdentityOrder.oldestFirst)
+        SwiftDataTimeTrackingRepository.readableSegments(
+            segments,
+            sessions: sessions,
+            storedTaskIDs: canonicalTaskRows.map(\.id)
+        )
+        .sorted(byKey: \.startOrderKey, by: DatedIdentityOrder.oldestFirst)
     }
 }

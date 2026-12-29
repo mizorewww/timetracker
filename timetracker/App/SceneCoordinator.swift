@@ -31,12 +31,20 @@ final class SceneCoordinator {
         NotificationCenter.default.addObserver(
             self, selector: #selector(saveBeforeTermination), name: UIApplication.willTerminateNotification, object: nil
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(handleDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil
+        )
     }
 
     @objc private func saveBeforeTermination() {
         // Every field saves when it ends, in a sheet as well.
         rootViewController.viewIfLoaded?.window?.endEditing(true)
+        context.store.finishRecentlyStoppedTimer(saveDraft: true)
         context.presentationRouter.saveOpenTaskDetail()
+    }
+
+    @objc private func handleDidEnterBackground() {
+        context.store.finishRecentlyStoppedTimer(saveDraft: true)
     }
 
     func start() {

@@ -306,6 +306,10 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self, let latest = store.task(for: taskID) else { return }
                 context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask)
             },
+            onStartAlongside: { [weak self] in
+                guard let self, let latest = store.task(for: taskID) else { return }
+                context.start(store.rowActionTarget(for: latest).actionTask, alongside: true)
+            },
             onNotesBegin: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
                 notesUndoBaseline = latest.notes ?? ""

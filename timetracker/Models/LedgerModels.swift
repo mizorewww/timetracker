@@ -122,6 +122,20 @@ final class TimeSession {
     }
 }
 
+extension TimeSession {
+    /// Sentinel task ID for time tracked without choosing a task yet. Never
+    /// stored in `TaskNode`.
+    nonisolated static let unassignedTaskID = UnassignedTask.id
+
+    /// Every task ID that a readable record may belong to: stored task rows
+    /// (including tombstones) plus `unassignedTaskID`.
+    nonisolated static func readableTaskIDs(storedTaskIDs: some Sequence<UUID>) -> Set<UUID> {
+        var ids = Set(storedTaskIDs)
+        ids.insert(unassignedTaskID)
+        return ids
+    }
+}
+
 @Model
 final class TimeSegment {
     var id: UUID = UUID()

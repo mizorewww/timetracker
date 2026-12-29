@@ -48,7 +48,7 @@ nonisolated struct TaskEditorDraft: Equatable, Sendable {
         parentID = task.parentID
         self.categoryID = task.parentID == nil ? categoryID : nil
         colorHex = task.colorHex ?? "1677FF"
-        iconName = task.iconName ?? "checkmark.circle"
+        iconName = task.iconName ?? TaskVisualPresentation.newTaskSymbolName
         notes = task.notes ?? ""
         estimatedMinutes = TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map { $0 / 60 }
         startDayKey = task.startDayKey

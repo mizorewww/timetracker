@@ -97,9 +97,11 @@ final class InboxViewController: ListViewController {
 
     private func row(_ item: InboxItem) -> ListRow {
         let id = "item.\(item.id.uuidString)"
+        let subtitle = contextSubtitle(for: item)
         let content = ChecklistRowView.Content(
             id: item.id,
             title: item.title,
+            subtitle: subtitle,
             isCompleted: item.isCompleted,
             placeholder: AppStrings.localized("inbox.itemPlaceholder"),
             identifierPrefix: "inbox.item",
@@ -111,7 +113,7 @@ final class InboxViewController: ListViewController {
         let menu = menuActions(for: item)
         var row = ListRow(
             id: id,
-            content: [item.clientMutationID, item.title, item.isCompleted, menu.map(\.title)] as [AnyHashable?],
+            content: [item.clientMutationID, item.title, item.isCompleted, subtitle, menu.map(\.title)] as [AnyHashable?],
             configuration: { _ in
                 ViewConfiguration<ChecklistRowView>(insets: .zero) { row in
                     row.configure(content)
@@ -135,6 +137,16 @@ final class InboxViewController: ListViewController {
         ) { [weak self] in self?.delete(item) }]
         row.menu = menu
         return row
+    }
+
+    private func contextSubtitle(for item: InboxItem) -> String {
+        let time = Calendar.current.isDateInToday(item.createdAt)
+            ? TimeDisplayFormatter.hourMinute(item.createdAt)
+            : TimeDisplayFormatter.monthDayHourMinute(item.createdAt)
+        guard let trackedTaskID = item.trackedTaskID else { return time }
+        let taskTitle = store.taskDisplay(for: trackedTaskID).title
+        let context = String(format: AppStrings.localized("inbox.context.whileTrackingFormat"), taskTitle)
+        return "\(time) · \(context)"
     }
 
     private func menuActions(for item: InboxItem) -> [RowAction] {

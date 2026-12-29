@@ -3,6 +3,7 @@ import Foundation
 enum TaskHierarchyPickerSelectionContext: Equatable {
     case pomodoro
     case timeRecord
+    case classifyRunningSegment
     case todayHeatmap
     case taskParent(candidateIDs: Set<UUID>)
     case pageLineTask
@@ -39,7 +40,7 @@ extension TaskHierarchyPickerMode {
 private extension TaskHierarchyPickerSelectionContext {
     func selectionEligibleTaskIDs(in store: TimeTrackerStore) -> Set<UUID> {
         switch self {
-        case .pomodoro, .timeRecord, .pageLineTask:
+        case .pomodoro, .timeRecord, .classifyRunningSegment, .pageLineTask:
             store.trackableTaskIDs
         case .todayHeatmap:
             store.todayHeatmapSelectableTaskIDs
@@ -56,6 +57,8 @@ extension TaskHierarchyPickerSelectionContext {
             AppStrings.localized("pomodoro.chooseTask")
         case .timeRecord:
             AppStrings.localized("segment.task")
+        case .classifyRunningSegment:
+            AppStrings.localized("segment.classify.title")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.title")
         case .taskParent:
@@ -69,7 +72,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.taskPicker.selectionHint")
-        case .timeRecord:
+        case .timeRecord, .classifyRunningSegment:
             AppStrings.localized("segment.task.selectionHint")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.selectionHint")
@@ -84,7 +87,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.noTasks.title")
-        case .timeRecord, .todayHeatmap, .taskParent, .pageLineTask:
+        case .timeRecord, .classifyRunningSegment, .todayHeatmap, .taskParent, .pageLineTask:
             AppStrings.localized("tasks.empty.title")
         }
     }
@@ -93,7 +96,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.noTasks.description")
-        case .timeRecord, .taskParent, .pageLineTask:
+        case .timeRecord, .classifyRunningSegment, .taskParent, .pageLineTask:
             AppStrings.localized("tasks.empty.description")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.emptyDescription")

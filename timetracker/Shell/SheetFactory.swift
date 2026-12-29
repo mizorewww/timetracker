@@ -22,13 +22,27 @@ enum SheetFactory {
                 rootViewController: TaskCategoryEditorViewController(context: context, draft: draft)
             )
         case .startTaskPicker:
-            picker(TaskPickerViewController(context: context, mode: .timer, onDismiss: close, onCreateTask: {
-                router.replace(presentationID: presentation.id, with: .taskEditor(
-                    draft: TaskEditorDraft(parentID: nil, categoryID: nil),
-                    returnDestination: store.desktopDestination,
-                    startsTimer: true
-                ))
-            }))
+            picker(TaskPickerViewController(
+                context: context,
+                mode: .timer,
+                onDismiss: close,
+                onCreateTask: {
+                    router.replace(presentationID: presentation.id, with: .taskEditor(
+                        draft: TaskEditorDraft(parentID: nil, categoryID: nil),
+                        returnDestination: store.desktopDestination,
+                        startsTimer: true
+                    ))
+                },
+                onEditRunningSegment: { segmentID in
+                    guard let draft = store.segmentEditorDraft(for: segmentID) else {
+                        context.feedbackRouter.present(SegmentMutationError.staleDraft)
+                        return
+                    }
+                    router.replace(presentationID: presentation.id, with: .segmentEditor(draft))
+                }
+            ))
+        case .inboxCapture:
+            inboxCaptureSheet(InboxCaptureSheetViewController(context: context, onDismiss: close))
         case let .singleTaskPicker(picked):
             picker(TaskPickerViewController(
                 context: context,
@@ -64,6 +78,16 @@ enum SheetFactory {
         let sheet = SheetNavigationController(rootViewController: page)
         let isLarge = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
         sheet.sheetPresentationController?.detents = isLarge ? [.large()] : [.medium(), .large()]
+        sheet.sheetPresentationController?.showsGrabberForTouch()
+        return sheet
+    }
+
+    private static func inboxCaptureSheet(_ page: UIViewController) -> SheetNavigationController {
+        let sheet = SheetNavigationController(rootViewController: page)
+        let isLarge = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
+        sheet.sheetPresentationController?.detents = isLarge
+            ? [.large()]
+            : [.custom { min(180, $0.maximumDetentValue) }]
         sheet.sheetPresentationController?.showsGrabberForTouch()
         return sheet
     }

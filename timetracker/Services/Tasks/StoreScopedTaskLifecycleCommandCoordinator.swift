@@ -27,13 +27,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             let unarchived = targets.filter { $0.archivedAt == nil }
             guard unarchived.isEmpty == false else { return false }
 
-            let branch = TaskTreeService.withDescendants(
-                Set(unarchived.map(\.id)),
-                childrenByParentID: indexes.childrenByParentID
-            )
-            guard try context.taskIDsWithActiveWork().isDisjoint(with: branch) else {
-                throw TaskLifecycleMutationError.activeWorkMustStop
-            }
+            try Self.validateArchive(taskIDs: Set(unarchived.map(\.id)), tasks: tasks, in: context)
 
             for task in unarchived {
                 task.archivedAt = now
@@ -52,13 +46,25 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
                 throw TaskLifecycleMutationError.taskNotFound
             }
             guard task.isArchivedForLifecycle else { return false }
-            let ancestorIDs = TaskTreeService.ancestorIDs(of: taskID, parentIDs: TaskTreeService.parentIDs(of: tasks))
-            guard tasks.contains(where: { ancestorIDs.contains($0.id) && $0.isArchivedForLifecycle }) == false else {
-                throw TaskLifecycleMutationError.archivedAncestorMustRestoreFirst
-            }
-
+            try Self.validateUnarchive(taskID: taskID, tasks: tasks)
             try taskRepository.unarchiveTask(taskID: taskID, now: now)
             return true
+        }
+    }
+
+    static func validateArchive(taskIDs: Set<UUID>, tasks: [TaskNode], in context: ModelContext) throws {
+        let branch = TaskTreeService.withDescendants(
+            taskIDs, childrenByParentID: TaskTreeService.indexes(tasks: tasks).childrenByParentID
+        )
+        guard try context.taskIDsWithActiveWork().isDisjoint(with: branch) else {
+            throw TaskLifecycleMutationError.activeWorkMustStop
+        }
+    }
+
+    static func validateUnarchive(taskID: UUID, tasks: [TaskNode]) throws {
+        let ancestorIDs = TaskTreeService.ancestorIDs(of: taskID, parentIDs: TaskTreeService.parentIDs(of: tasks))
+        guard tasks.contains(where: { ancestorIDs.contains($0.id) && $0.isArchivedForLifecycle }) == false else {
+            throw TaskLifecycleMutationError.archivedAncestorMustRestoreFirst
         }
     }
 

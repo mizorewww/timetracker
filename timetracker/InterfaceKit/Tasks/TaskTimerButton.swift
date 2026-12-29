@@ -82,14 +82,31 @@ extension SceneContext {
         }
     }
 
-    /// Starts a task's timer. Where only one may run, that ends a focus session,
-    /// so it is asked first.
-    func start(_ task: TaskNode, onStart: @escaping () -> Void = {}) {
+    /// Starts a task's timer. Switching ends a running focus session, so it is
+    /// asked first.
+    func start(_ task: TaskNode, alongside: Bool = false, onStart: @escaping () -> Void = {}) {
+        start(taskID: task.id, alongside: alongside, onStart: onStart)
+    }
+
+    /// Starts any recordable task (including `TimeSession.unassignedTaskID`).
+    func start(
+        taskID: UUID,
+        movesToToday: Bool = false,
+        alongside: Bool = false,
+        onStart: @escaping () -> Void = {}
+    ) {
         let start = { [feedbackRouter, store] in
-            if feedbackRouter.perform({ try store.startTask(task) }) == true { onStart() }
+            let didStart = feedbackRouter.perform {
+                if let task = store.task(for: taskID) {
+                    try store.startTask(task, movesToToday: movesToToday, alongside: alongside)
+                } else {
+                    try store.startTask(taskID: taskID, movesToToday: movesToToday, alongside: alongside)
+                }
+            }
+            if didStart == true { onStart() }
         }
-        guard store.preferences.allowParallelTimers == false,
-              store.activeSegments.contains(where: { store.focusRun(of: $0) != nil })
+        guard alongside == false,
+              store.activeSegments.contains(where: { $0.taskID != taskID && store.focusRun(of: $0) != nil })
         else { return start() }
         confirmFocusEnd(message: nil, actionTitle: TaskTimerActionKind.switchTimer.title, action: start)
     }
@@ -132,9 +149,15 @@ final class TaskTimerButton: PressableButton {
     }
 
     var onTap: (() -> Void)?
+    var onStartAlongside: (() -> Void)? {
+        didSet { updateMenu() }
+    }
+
+    private var currentKind: TaskTimerActionKind = .start
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        showsMenuAsPrimaryAction = false
         setContentHuggingPriority(.required, for: .horizontal)
         setContentCompressionResistancePriority(.required, for: .horizontal)
         NSLayoutConstraint.activate([
@@ -205,8 +228,45 @@ final class TaskTimerButton: PressableButton {
         }
         configuration.symbolContentTransition = Motion.symbolReplacement
         self.configuration = configuration
+        currentKind = kind
+        updateMenu()
         accessibilityLabel = kind.accessibilityLabel(for: taskTitle)
         toolTip = configuration.title == nil ? kind.title : nil
         accessibilityHint = kind.accessibilityHint
+    }
+
+    /// Shared context menu for switching to or running a task alongside the
+    /// current timer.
+    static func switchOrAlongsideActions(
+        onSwitch: @escaping () -> Void,
+        onAlongside: @escaping () -> Void
+    ) -> [RowAction] {
+        [
+            RowAction(
+                title: TaskTimerActionKind.switchTimer.title,
+                symbol: TaskTimerActionKind.switchTimer.labeledSystemImage
+            ) {
+                playFeedback()
+                onSwitch()
+            },
+            RowAction(
+                title: AppStrings.localized("timer.action.startAlongside"),
+                symbol: "plus.circle"
+            ) {
+                playFeedback()
+                onAlongside()
+            },
+        ]
+    }
+
+    private func updateMenu() {
+        guard currentKind == .switchTimer, onStartAlongside != nil else {
+            menu = nil
+            return
+        }
+        menu = RowAction.menu(Self.switchOrAlongsideActions(
+            onSwitch: { [weak self] in self?.onTap?() },
+            onAlongside: { [weak self] in self?.onStartAlongside?() }
+        ))
     }
 }

@@ -4,6 +4,7 @@ import UIKit
 /// They act on the scene whose responder chain receives them.
 enum AppCommand: String, CaseIterable {
     case newTask
+    case captureInbox
     case addTime
     case settings
     case chooseTaskToStart
@@ -28,6 +29,7 @@ enum AppCommand: String, CaseIterable {
     var title: String {
         switch self {
         case .newTask: AppStrings.newTask
+        case .captureInbox: AppStrings.localized("inbox.quickCapture.title")
         case .addTime: AppStrings.addTime
         case .settings: AppStrings.localized("menu.settings")
         case .chooseTaskToStart: AppStrings.localized("menu.chooseTaskToStart")
@@ -58,6 +60,7 @@ enum AppCommand: String, CaseIterable {
     private var shortcut: (input: String, modifiers: UIKeyModifierFlags)? {
         switch self {
         case .newTask: ("n", .command)
+        case .captureInbox: ("i", [.command, .shift])
         case .addTime: ("m", [.command, .shift])
         case .settings: (",", .command)
         case .startSelectedTask: ("s", [.command, .shift])
@@ -93,7 +96,7 @@ extension AppCommand {
         let canPresent = context.presentationRouter.canPresent
         let task = store.openTask
         return switch self {
-        case .newTask, .addTime, .settings, .newTaskCategory:
+        case .newTask, .captureInbox, .addTime, .settings, .newTaskCategory:
             canPresent
         case .chooseTaskToStart:
             canPresent && store.tasks.contains(where: store.isTaskAvailableForTracking)
@@ -129,6 +132,8 @@ extension AppCommand {
         switch self {
         case .newTask:
             router.presentNewTask(using: store)
+        case .captureInbox:
+            router.present(.inboxCapture)
         case .addTime:
             router.presentManualTime(using: store)
         case .settings:
@@ -176,7 +181,7 @@ extension AppCommand {
         }
         // There is no help book, only the menu's search field.
         builder.replaceChildren(ofMenu: .help) { _ in [] }
-        builder.insertChild(group([.newTask, .addTime]), atStartOfMenu: .file)
+        builder.insertChild(group([.newTask, .captureInbox, .addTime]), atStartOfMenu: .file)
 
         let settings = group([.settings], identifier: .preferences)
         if builder.menu(for: .preferences) == nil {

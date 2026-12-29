@@ -55,12 +55,7 @@ extension TimeTrackerStore {
     func isPageLineCompleted(_ line: PageLine) -> Bool {
         _ = pageLinesRevision
         _ = taskReadModelRevision
-        guard line.kind == .task else { return false }
-        let taskCompleted = line.taskID.flatMap { taskByID[$0]?.isCompleted }
-        if line.hasCustomStep {
-            return line.completedAt != nil || taskCompleted == true
-        }
-        return taskCompleted ?? (line.completedAt != nil)
+        return line.isCompleted(taskByID: taskByID)
     }
 
     @discardableResult

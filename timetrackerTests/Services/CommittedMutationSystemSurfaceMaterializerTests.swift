@@ -114,7 +114,7 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         let recentTask = TaskNode(title: "Recent", parentID: nil, deviceID: "fixture")
         context.insert(staleTask)
         context.insert(recentTask)
-        let windowDays = CommittedMutationSystemSurfaceMaterializer.activityWindowDays
+        let windowDays = TaskUsageRankingService.historyWindowDays
         let staleStart = now.addingTimeInterval(-Double(windowDays + 30) * 86400)
         for offset in 0 ..< 3 {
             insertClosedSegment(
@@ -159,8 +159,7 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
             .materialize(now: now)
 
         #expect(surfaces.widgetSnapshot.recentTasks.map(\.taskID) == [pinned.id, used.id])
-        #expect(surfaces.watchSnapshot.recentTasks.sorted { ($0.quickStartRank ?? .max) < ($1.quickStartRank ?? .max) }
-            .map(\.taskID) == [pinned.id, used.id])
+        #expect(surfaces.watchSnapshot.suggestions.first?.taskIDs == [pinned.id, used.id])
     }
 
     private func insertClosedSegment(

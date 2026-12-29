@@ -196,8 +196,8 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
         #expect(try timeRepository(context.container).allSegments().map(\.endedAt) == [deadline])
     }
 
-    @Test(arguments: [false, true])
-    func resumingReplacesSameTaskTimerAndHonorsParallelPreference(allowParallelTimers: Bool) throws {
+    @Test
+    func resumingStopsOtherRunningTimers() throws {
         let context = try makeTestContext()
         let task = try makeTask("Pomodoro", context: context)
         let otherTask = try makeTask("Other", context: context)
@@ -206,18 +206,17 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
         let timers = SwiftDataTimeTrackingRepository(
             context: ModelContext(context.container),
             deviceID: "test",
-            nowProvider: { afterFocus }
+            nowProvider: { afterFocus - 30 }
         )
         _ = try timers.startTask(taskID: task.id, source: .timer)
-        let otherTimer = try timers.startTask(taskID: otherTask.id, source: .timer)
+        _ = try timers.startTask(taskID: otherTask.id, source: .timer)
         try timers.context.save()
-        try setTestAllowParallelTimers(allowParallelTimers, context: timers.context)
 
         let resumed = try makeCoordinator(context.container, now: afterFocus)
             .resume(phase: currentPhase(context.container))
 
         let activeIDs = try Set(timeRepository(context.container).activeSegments().map(\.id))
-        #expect(try activeIDs == Set([#require(resumed.segmentID)] + (allowParallelTimers ? [otherTimer.id] : [])))
+        #expect(try activeIDs == Set([#require(resumed.segmentID)]))
     }
 
     private let start = Date(timeIntervalSinceReferenceDate: 800_000)

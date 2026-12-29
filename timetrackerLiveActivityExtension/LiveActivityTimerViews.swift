@@ -1,17 +1,107 @@
 import ActivityKit
+import AppIntents
 import Foundation
 import SwiftUI
 import WidgetKit
 
 struct LockScreenTimerView: View {
+    @Environment(\.activityFamily) private var activityFamily
     let context: ActivityViewContext<TimeTrackingActivityAttributes>
 
     var body: some View {
-        LiveActivityTimerRow(
-            state: context.state,
-            style: .lockScreen
-        )
-        .padding(14)
+        if activityFamily == .small {
+            WatchSmartStackTimerView(state: context.state)
+        } else {
+            VStack(spacing: 10) {
+                LiveActivityTimerRow(
+                    state: context.state,
+                    style: .lockScreen
+                )
+                LiveActivityActionButtons(state: context.state, isStale: context.isStale)
+            }
+            .padding(14)
+        }
+    }
+}
+
+/// Compact Apple Watch Smart Stack presentation (`activityFamily == .small`).
+struct WatchSmartStackTimerView: View {
+    let state: TimeTrackingActivityAttributes.ContentState
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    ActivityIconView(state: state, size: 16)
+                    Text(state.taskTitle)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .privacySensitive()
+                }
+                liveActivityStopwatchText(state)
+                    .font(.title3.monospacedDigit().weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            CircularStopButton(
+                intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString),
+                accessibilityLabel: String(localized: "live.action.stop")
+            )
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+    }
+}
+
+struct LiveActivityActionButtons: View {
+    let state: TimeTrackingActivityAttributes.ContentState
+    let isStale: Bool
+
+    private var canUndo: Bool {
+        isStale == false
+            && TimerGoBackPolicy.canUndo(
+                startedAt: state.startedAt,
+                isFocus: state.endsAt != nil,
+                now: Date()
+            )
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if canUndo {
+                Button(intent: LiveActivityUndoStartIntent(segmentID: state.segmentID.uuidString)) {
+                    Label(String(localized: "live.action.undo"), systemImage: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.bordered)
+                .tint(.white)
+                .buttonBorderShape(.capsule)
+                .frame(minHeight: 44)
+            } else if let previousTaskID = state.previousTaskID {
+                Button(intent: WidgetStartTimerIntent(taskID: previousTaskID.uuidString)) {
+                    Label(String(localized: "live.action.previous"), systemImage: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.bordered)
+                .tint(.white)
+                .buttonBorderShape(.capsule)
+                .frame(minHeight: 44)
+            }
+
+            Button(intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString)) {
+                Label(String(localized: "live.action.stop"), systemImage: "stop.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 30)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+            .buttonBorderShape(.capsule)
+            .frame(minHeight: 44)
+        }
     }
 }
 

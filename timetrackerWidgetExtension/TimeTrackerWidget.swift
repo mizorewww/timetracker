@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import SwiftUI
 import WidgetKit
@@ -14,25 +15,41 @@ struct ActiveTimerProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (ActiveTimerEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : entry())
+        let now = Date()
+        completion(context.isPreview ? placeholder(in: context) : ActiveTimerEntry(date: now, snapshot: SharedWidgetSnapshotStore().load()))
     }
 
-    /// The app reloads the widget whenever it writes a snapshot.
+    /// Generates entries across the precomputed 24h suggestion schedule; the
+    /// app reloads timelines whenever a store mutation commits.
     func getTimeline(in _: Context, completion: @escaping (Timeline<ActiveTimerEntry>) -> Void) {
-        completion(Timeline(entries: [entry()], policy: .never))
-    }
-
-    private func entry() -> ActiveTimerEntry {
-        ActiveTimerEntry(date: Date(), snapshot: SharedWidgetSnapshotStore().load())
+        let now = Date()
+        guard let snapshot = SharedWidgetSnapshotStore().load() else {
+            completion(Timeline(entries: [ActiveTimerEntry(date: now, snapshot: nil)], policy: .never))
+            return
+        }
+        var dates = [now]
+        for slot in snapshot.suggestions where slot.from > now {
+            dates.append(slot.from)
+        }
+        let entries = dates.map { ActiveTimerEntry(date: $0, snapshot: snapshot) }
+        completion(Timeline(entries: entries, policy: .never))
     }
 
     private static func previewSnapshot(now: Date = Date()) -> WidgetSnapshot {
-        WidgetSnapshot(
+        let taskID = UUID(uuidString: "510DF5D1-2F55-41E6-A0D5-6E5B6BD13A5A")!
+        let sample = WidgetRecentTaskSnapshot(
+            taskID: taskID,
+            title: localized("widget.preview.task"),
+            path: localized("widget.preview.path"),
+            colorHex: "3478F6",
+            iconName: "hammer.fill"
+        )
+        return WidgetSnapshot(
             generatedAt: now,
             activeTimers: [
                 WidgetTimerSnapshot(
                     id: UUID(uuidString: "E13DC2F2-4F2B-46A0-8FF0-7BA77252B86B")!,
-                    taskID: UUID(uuidString: "510DF5D1-2F55-41E6-A0D5-6E5B6BD13A5A")!,
+                    taskID: taskID,
                     title: localized("widget.preview.task"),
                     path: localized("widget.preview.path"),
                     startedAt: now.addingTimeInterval(-15 * 60),
@@ -40,7 +57,9 @@ struct ActiveTimerProvider: TimelineProvider {
                     iconName: "hammer.fill"
                 ),
             ],
-            recentTasks: []
+            recentTasks: [sample],
+            suggestions: [SystemSurfaceSuggestionSlot(from: now, taskIDs: [taskID])],
+            previousTimer: sample
         )
     }
 }
@@ -58,9 +77,24 @@ struct TimeTrackerActiveTimerWidget: Widget {
     }
 }
 
+struct InboxCaptureControlWidget: ControlWidget {
+    static let kind = "me.mezorewww.timetracker.control.inboxCapture"
+
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenInboxCaptureIntent()) {
+                Label(localized("widget.control.inboxCapture"), systemImage: "tray.and.arrow.down")
+            }
+        }
+        .displayName(LocalizedStringResource("widget.control.inboxCapture"))
+        .description(LocalizedStringResource("widget.control.inboxCapture.description"))
+    }
+}
+
 @main
 struct TimeTrackerWidgetBundle: WidgetBundle {
     var body: some Widget {
         TimeTrackerActiveTimerWidget()
+        InboxCaptureControlWidget()
     }
 }

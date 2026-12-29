@@ -30,8 +30,10 @@ extension UIViewController {
 }
 
 extension UIView {
-    var containsFirstResponder: Bool {
-        isFirstResponder || subviews.contains(where: \.containsFirstResponder)
+    var containsFirstResponder: Bool { firstResponder != nil }
+
+    var firstResponder: UIView? {
+        isFirstResponder ? self : subviews.lazy.compactMap(\.firstResponder).first
     }
 
     /// The first view of this type below this one, such as the content of a cell.

@@ -190,6 +190,10 @@ enum CommandLineValidation {
         let touchedLines = touched("pageLines")
         for line in try touchedLines.isEmpty ? [] : live(DatabaseSchema.pageLinesTable) where touchedLines.contains(line.id) {
             if line.projectID == nil { try require(TaskRecurrenceDayKey.isCanonical(line.dayKey), "pageLines", line.id, "dayKey must be YYYY-MM-DD") }
+            if line.projectID == nil, let startsAt = line.startsAt, !fields("pageLines", line.id).isDisjoint(with: ["dayKey", "startsAt"]) {
+                let day = TaskRecurrenceDayKey.value(for: startsAt, timeZone: .autoupdatingCurrent)
+                try require(day == line.dayKey, "pageLines", line.id, "startsAt is on \(day), not on dayKey \(line.dayKey)")
+            }
             try require(PageLineKind(rawValue: line.kindRaw) != nil, "pageLines", line.id, "unknown kind \"\(line.kindRaw)\"")
             if let minutes = line.minutes { try require((1 ... TaskEstimatePolicy.minuteRange.upperBound).contains(minutes), "pageLines", line.id, "minutes must be in 1...\(TaskEstimatePolicy.minuteRange.upperBound)") }
         }

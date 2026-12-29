@@ -69,10 +69,28 @@ nonisolated extension PageLine {
         text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
 
-    func isCompleted(taskByID: [UUID: TaskNode]) -> Bool {
+    /// The task the timer and the tick of this line act on.
+    func workTaskID(in recurrence: TaskRecurrenceFacts) -> UUID? {
+        taskID.map { recurrence.workTaskID(for: $0, on: dayKey) }
+    }
+
+    /// Whether ticking marks only this line: it names a step, or a repeating
+    /// task that has no task on this day.
+    func keepsOwnCompletion(in recurrence: TaskRecurrenceFacts) -> Bool {
+        hasCustomStep || workTaskID(in: recurrence).map(recurrence.isRepeating) ?? true
+    }
+
+    func setCompletedAt(_ next: Date?, now: Date, deviceID: String, recordingIn change: inout CompletionChange) {
+        guard completedAt != next else { return }
+        change.lines.updateValue(completedAt, forKey: id)
+        completedAt = next
+        markMutated(at: now, deviceID: deviceID)
+    }
+
+    func isCompleted(taskByID: [UUID: TaskNode], recurrence: TaskRecurrenceFacts) -> Bool {
         guard kind == .task else { return false }
-        let taskCompleted = taskID.flatMap { taskByID[$0]?.isCompleted }
-        if hasCustomStep {
+        let taskCompleted = workTaskID(in: recurrence).flatMap { taskByID[$0]?.isCompleted }
+        if keepsOwnCompletion(in: recurrence) {
             return completedAt != nil || taskCompleted == true
         }
         return taskCompleted ?? (completedAt != nil)

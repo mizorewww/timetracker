@@ -13,39 +13,17 @@ nonisolated struct TaskRecurrenceService {
     let now: Date
 
     /// Generates the most recent scheduled task on or before today for every
-    /// active rule, provided it is not earlier than `startDayKey`.
-    func generateToday() throws -> Set<StoreDomainEvent> {
+    /// active rule, provided it is not earlier than `startDayKey`. The tasks of
+    /// `startedRuleIDs` just began to repeat.
+    func generateToday(startedRuleIDs: Set<UUID> = []) throws -> Set<StoreDomainEvent> {
         let rules = try context.fetch(FetchDescriptor<TaskRecurrenceRule>())
             .visibleDeduplicatedByID()
             .filter(\.isEnabled)
         guard rules.isEmpty == false else { return [] }
         let templates = try Templates(context: context)
         return try rules.reduce(into: []) { events, rule in
-            try events.formUnion(generateToday(rule, templates: templates))
+            try events.formUnion(generateToday(rule, templates: templates, isStart: startedRuleIDs.contains(rule.id)))
         }
-    }
-
-    /// The latest task, on or before `now`'s day, of the rule that owns or made
-    /// the given one, or the task itself, as also when it no longer repeats. A
-    /// late start from yesterday stays on yesterday's day.
-    func latestTaskID(for taskID: UUID) throws -> UUID {
-        let occurrences = try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
-            .visibleDeduplicatedByID()
-            .filter { occurrence in
-                let timeZone = TimeZone(identifier: occurrence.timeZoneIdentifier) ?? .current
-                return occurrence.occurrenceDayKey <= TaskRecurrenceDayKey.value(for: now, timeZone: timeZone)
-            }
-        let ruleID = TaskProgressIdentity.recurrenceRuleID(templateTaskID: taskID)
-        let repeats = try context.fetch(
-            FetchDescriptor<TaskRecurrenceRule>(predicate: #Predicate { $0.id == ruleID })
-        ).visibleDeduplicatedByID().contains(where: \.isEnabled)
-        if repeats, let latest = occurrences
-            .filter({ $0.templateTaskID == taskID })
-            .max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })
-        {
-            return latest.generatedTaskID
-        }
-        return TaskTrackingAvailabilityService.latestRecurrenceTaskIDByEarlierID(occurrences)[taskID] ?? taskID
     }
 
     /// Creates, updates, disables, or removes the recurrence rule of a task.
@@ -148,23 +126,7 @@ nonisolated struct TaskRecurrenceService {
                 context.insert(rule)
             }
         }
-        let events = try generateToday(rule, templates: templates)
-        if startsRepeating, events.isEmpty == false { try keepCompletion(of: templateTaskID, ruleID: rule.id) }
-        return events
-    }
-
-    /// A task that was done before it repeats has also done the day it starts on.
-    private func keepCompletion(of templateTaskID: UUID, ruleID: UUID) throws {
-        let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-        let tasks = try taskRepository.allNodes()
-        guard let completedAt = tasks.first(where: { $0.id == templateTaskID })?.completedAt,
-              let first = try context.fetch(
-                  FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.ruleID == ruleID })
-              ).max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey }),
-              let task = tasks.first(where: { $0.id == first.generatedTaskID })
-        else { return }
-        task.completedAt = completedAt
-        task.markMutated(at: now, deviceID: deviceID)
+        return try generateToday(rule, templates: templates, isStart: startsRepeating)
     }
 
     /// Marks or unmarks the latest occurrence of a rule as skipped without
@@ -207,7 +169,9 @@ nonisolated struct TaskRecurrenceService {
         }
     }
 
-    private func generateToday(_ rule: TaskRecurrenceRule, templates: Templates) throws -> Set<StoreDomainEvent> {
+    /// `isStart` when the task just began to repeat: one that was done before
+    /// has also done the day it starts on.
+    private func generateToday(_ rule: TaskRecurrenceRule, templates: Templates, isStart: Bool) throws -> Set<StoreDomainEvent> {
         guard let schedule = TaskRecurrenceSchedule(rule: rule),
               templates.eligibleTaskIDs.contains(rule.templateTaskID),
               let template = templates.tasks.first(where: { $0.id == rule.templateTaskID })
@@ -249,12 +213,16 @@ nonisolated struct TaskRecurrenceService {
         occurrence.updatedAt = startOfDay
         occurrence.clientMutationID = occurrence.id
         context.insert(occurrence)
-        _ = try SwiftDataTaskRepository(context: context, deviceID: deviceID).createGeneratedRecurrenceTask(
+        let task = try SwiftDataTaskRepository(context: context, deviceID: deviceID).createGeneratedRecurrenceTask(
             id: taskID,
             template: template,
             occurrenceDayKey: dayKey,
             createdAt: startOfDay
         )
+        if isStart, let completedAt = template.completedAt {
+            task.completedAt = completedAt
+            task.markMutated(at: now, deviceID: deviceID)
+        }
         try copyQuantityGoal(from: template.id, to: taskID, createdAt: startOfDay)
         return [.tasksChanged]
     }

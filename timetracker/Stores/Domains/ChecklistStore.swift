@@ -16,8 +16,4 @@ struct ChecklistStore {
     func items(for taskID: UUID) -> [ChecklistItem] {
         itemsByTaskID[taskID] ?? []
     }
-
-    func visual(for checklistItemID: UUID) -> ChecklistItemVisual? {
-        visualByChecklistItemID[checklistItemID]
-    }
 }

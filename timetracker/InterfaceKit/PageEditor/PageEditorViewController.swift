@@ -202,15 +202,19 @@ class PageEditorViewController: ListViewController {
     func openTask(_: PageEditorLine) {}
     func pickExistingTask(then _: @escaping (UUID, String) -> Void) {}
 
+    /// The task the timer and the tick of a line act on.
+    func workTask(of line: PageEditorLine) -> TaskNode? {
+        line.taskID.flatMap(store.task(for:)).map { store.rowActionTarget(for: $0).actionTask }
+    }
+
     func toggleTimer(_ line: PageEditorLine) {
-        guard let taskID = line.taskID, let task = store.task(for: taskID) else { return }
-        let actionTask = store.rowActionTarget(for: task).actionTask
-        context.toggleTimer(for: actionTask.id)
+        guard let task = workTask(of: line) else { return }
+        context.toggleTimer(for: task.id)
     }
 
     func startTimerAlongside(_ line: PageEditorLine) {
-        guard let taskID = line.taskID, let task = store.task(for: taskID) else { return }
-        context.start(store.rowActionTarget(for: task).actionTask, alongside: true)
+        guard let task = workTask(of: line) else { return }
+        context.start(task, alongside: true)
     }
 
     // MARK: - Shared Helpers
@@ -227,13 +231,6 @@ class PageEditorViewController: ListViewController {
             : (!isCompleted && store.isTaskAvailableForTracking(task) ? store.timerActionKind(for: task) : nil)
         let runningIdentifier = active != nil ? runningIdentifierPrefix.map { "\($0)\(task.id.uuidString)" } : nil
         return (timerKind, active?.startedAt, runningIdentifier)
-    }
-
-    func setCompletionWithUndo(
-        isCompleted: Bool,
-        apply: @escaping (TimeTrackerStore, Bool) throws -> Void
-    ) {
-        context.setCompletionWithUndo(isCompleted: isCompleted, apply: apply)
     }
 
     func presentFieldAlert(
@@ -741,7 +738,7 @@ class PageEditorViewController: ListViewController {
     }
 
     private func swapOptions(excluding lineID: UUID) -> [(id: UUID, title: String)] {
-        lines.compactMap { $0.id != lineID && $0.kind == .task && $0.taskID != nil && $0.task?.isCompleted == false ? ($0.id, $0.text) : nil }
+        lines.compactMap { $0.id != lineID && $0.task?.isCompleted == false && $0.task?.timerKind != nil ? ($0.id, $0.text) : nil }
     }
 
     nonisolated static func rowID(for lineID: UUID) -> String {

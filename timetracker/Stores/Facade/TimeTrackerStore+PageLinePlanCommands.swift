@@ -37,7 +37,7 @@ extension TimeTrackerStore {
         _ = taskReadModelRevision
         return pageLineDomainStore.lines.filter { line in
             guard line.kind == .task,
-                  line.taskID.map({ taskByID[$0] != nil }) ?? true,
+                  isShown(line),
                   let interval = plannedInterval(for: line)
             else { return false }
             return min(interval.end, dayInterval.end) > max(interval.start, dayInterval.start)
@@ -61,7 +61,7 @@ extension TimeTrackerStore {
         _ = taskReadModelRevision
         return tasks.filter { task in
             visibleTaskIDs.contains(task.id)
-                && task.isCompleted == false
+                && rowActionTarget(for: task).actionTask.isCompleted == false
                 && task.dueAt.map { $0 >= dayInterval.start && $0 < dayInterval.end } == true
         }
         .sorted { ($0.dueAt ?? .distantFuture, $0.sortOrder, $0.title, $0.id) < ($1.dueAt ?? .distantFuture, $1.sortOrder, $1.title, $1.id) }

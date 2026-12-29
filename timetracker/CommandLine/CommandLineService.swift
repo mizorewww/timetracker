@@ -173,18 +173,27 @@ nonisolated struct CommandLineService: Sendable {
         if upsertedByTable["taskRecurrenceRules"] != nil || unarchivedAny {
             let genTables: [any AnyDatabaseTable] = [DatabaseSchema.tasksTable, DatabaseSchema.taskRecurrenceOccurrencesTable, DatabaseSchema.taskQuantityGoalsTable]
             let beforeGen = try captureWritableState(tables: genTables, context: context)
-            try extraEvents.formUnion(TaskRecurrenceService(context: context, deviceID: deviceID, now: now).generateToday())
+            let startedRuleIDs = (upsertedByTable["taskRecurrenceRules"] ?? []).filter {
+                !isUndo && preState["taskRecurrenceRules"]?[$0]?["isEnabled"] != .bool(true)
+            }
+            try extraEvents.formUnion(TaskRecurrenceService(context: context, deviceID: deviceID, now: now)
+                .generateToday(startedRuleIDs: startedRuleIDs))
             let afterGen = try captureWritableState(tables: genTables, context: context)
+            let uuid = { (value: JSONValue?) in value?.stringValue.flatMap(UUID.init(uuidString:)) }
+            // Undo also takes away the first day of a task that this script created or made repeat.
             let createdTasks = Set((upsertsByTable["tasks"] ?? []).filter { $0.before == nil }.map(\.id))
+                .union((afterGen["taskRecurrenceOccurrences"] ?? [:]).values.compactMap { row in
+                    uuid(row["ruleID"]).map(startedRuleIDs.contains) == true ? uuid(row["templateTaskID"]) : nil
+                })
             let keepInUndoTasks = Set((afterGen["tasks"] ?? [:]).compactMap { id, row -> UUID? in
                 guard beforeGen["tasks"]?[id] == nil else { return nil }
-                return row["parentID"]?.stringValue.flatMap(UUID.init(uuidString:)).map(createdTasks.contains) == true ? id : nil
+                return uuid(row["parentID"]).map(createdTasks.contains) == true ? id : nil
             })
             for (tbl, rows) in afterGen {
                 for (id, row) in rows where beforeGen[tbl]?[id] == nil {
                     if tbl == "tasks", keepInUndoTasks.contains(id) { continue }
-                    if tbl == "taskRecurrenceOccurrences", row["templateTaskID"]?.stringValue.flatMap(UUID.init(uuidString:)).map(createdTasks.contains) == true { continue }
-                    if tbl == "taskQuantityGoals", row["taskID"]?.stringValue.flatMap(UUID.init(uuidString:)).map(keepInUndoTasks.contains) == true { continue }
+                    if tbl == "taskRecurrenceOccurrences", uuid(row["templateTaskID"]).map(createdTasks.contains) == true { continue }
+                    if tbl == "taskQuantityGoals", uuid(row["taskID"]).map(keepInUndoTasks.contains) == true { continue }
                     preState[tbl, default: [:]][id] = row
                 }
             }
@@ -415,17 +424,21 @@ nonisolated struct CommandLineService: Sendable {
         for table in tables {
             let preRows = before[table.name] ?? [:], postRows = after[table.name] ?? [:]
             let fields = table.writableFieldNames.sorted(), dateFields = table.dateFieldNames
-            for id in Set(preRows.keys).union(postRows.keys).sorted() {
+            var rows: [CommandLineCommit.RowChange] = []
+            for id in Set(preRows.keys).union(postRows.keys) {
                 switch (preRows[id], postRows[id]) {
-                case let (nil, .some(post)): changes.append(.init(table: table.name, id: id, before: nil, after: post))
-                case let (.some(pre), nil): changes.append(.init(table: table.name, id: id, before: pre, after: nil))
+                case let (nil, .some(post)): rows.append(.init(table: table.name, id: id, before: nil, after: post))
+                case let (.some(pre), nil): rows.append(.init(table: table.name, id: id, before: pre, after: nil))
                 case let (.some(pre), .some(post)):
                     var b: [String: JSONValue] = [:], a: [String: JSONValue] = [:]
                     for f in fields where !equalFieldValue(pre[f], post[f], isDate: dateFields.contains(f)) { b[f] = pre[f]; a[f] = post[f] }
-                    if !b.isEmpty { changes.append(.init(table: table.name, id: id, before: b, after: a)) }
+                    if !b.isEmpty { rows.append(.init(table: table.name, id: id, before: b, after: a)) }
                 case (nil, nil): break
                 }
             }
+            // In the order of the page or list, so a dry run reads like the result.
+            let order = { (id: UUID) in ((postRows[id] ?? preRows[id])?["sortOrder"]?.doubleValue ?? 0, id) }
+            changes += rows.sorted { order($0.id) < order($1.id) }
         }
         return changes
     }

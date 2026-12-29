@@ -6,9 +6,9 @@ import SwiftData
 /// never acts on a stale snapshot. Only the app process opens the store; the
 /// widget, Live Activity and Watch app never do.
 nonisolated struct StoreMutationSession: Sendable {
-    /// AI workspace changes are applied off the main actor, so main-actor
-    /// isolation alone does not serialize writers. Recursive because a command
-    /// may run another one.
+    /// Exports and tt read off the main actor, so main-actor isolation alone does
+    /// not keep them apart from a write. Recursive because a command may run
+    /// another one.
     private static let lock = NSRecursiveLock()
 
     let container: ModelContainer

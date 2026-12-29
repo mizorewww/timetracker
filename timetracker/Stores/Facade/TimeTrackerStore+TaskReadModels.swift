@@ -30,8 +30,6 @@ struct TaskRowActionTarget {
     let actionTask: TaskNode
     /// True only when repeating is actively enabled.
     let isRepeating: Bool
-
-    var favoriteTaskID: UUID { actionTask.id }
 }
 
 extension TimeTrackerStore {
@@ -79,16 +77,19 @@ extension TimeTrackerStore {
     /// start day is still in the future.
     var suggestedTasks: [TaskNode] {
         let todayKey = TaskRecurrenceDayKey.value(for: Date(), timeZone: .autoupdatingCurrent)
-        return trackableTasks.filter {
-            latestRecurrenceTaskIDByEarlierID[$0.id] == nil
-                && $0.isStartDayInFuture(on: todayKey) == false
-        }
+        return TaskRankingInput.suggested(trackableTasks, recurrence: taskDomainStore.recurrence, todayKey: todayKey)
     }
 
     /// The task to offer for one remembered from before: a repeating task moves
     /// on to its latest occurrence.
     func latestTaskID(for taskID: UUID) -> UUID {
-        latestRecurrenceTaskIDByEarlierID[taskID] ?? taskID
+        taskDomainStore.recurrence.workTaskID(for: taskID)
+    }
+
+    /// The task the timer and the tick of a page line act on.
+    func workTask(of line: PageLine) -> TaskNode? {
+        _ = taskReadModelRevision
+        return line.workTaskID(in: taskDomainStore.recurrence).flatMap { taskByID[$0] }
     }
 
     /// Read-only recurrence summary of a template task for pages: localized
@@ -100,9 +101,7 @@ extension TimeTrackerStore {
         else {
             return nil
         }
-        let latest = taskRecurrenceOccurrences
-            .filter { $0.ruleID == rule.id }
-            .max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })
+        let latest = taskDomainStore.recurrence.latestOccurrence(of: templateTaskID)
         return TaskRecurrenceSummary(
             summaryText: schedule.summaryText(),
             isEnabled: rule.isEnabled,
@@ -114,7 +113,7 @@ extension TimeTrackerStore {
 
     /// For a repeating task or its latest day. A day that is done is not skipped.
     func occurrenceSkip(for task: TaskNode) -> TaskOccurrenceSkip? {
-        let templateID = taskRecurrenceOccurrences.first { $0.generatedTaskID == task.id }?.templateTaskID ?? task.id
+        let templateID = taskDomainStore.recurrence.occurrence(ofTask: task.id)?.templateTaskID ?? task.id
         guard let summary = recurrenceSummary(forTemplateTaskID: templateID), summary.isEnabled,
               let latest = summary.latestOccurrenceTaskID.flatMap(self.task),
               task.id == templateID || task.id == latest.id,
@@ -138,32 +137,23 @@ extension TimeTrackerStore {
         _ = analyticsRevision
         _ = taskReadModelRevision
         _ = pageLinesRevision
-        // A pinned task stays even when it starts later.
-        let pinnedTasks = trackableTasks.filter { pinnedTaskIDs.contains($0.id) }
-        let candidates = (suggestedTasks + pinnedTasks).map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
         let windowStart = now.addingTimeInterval(-Double(TaskUsageRankingService.historyWindowDays) * 86400)
-        let starts: [RankingStartEvent] = ledgerDomainStore.segmentSnapshotByID.values.compactMap { snapshot in
-            guard snapshot.startedAt <= now,
-                  snapshot.startedAt >= windowStart,
-                  ledgerDomainStore.isReadable(snapshot)
-            else {
-                return nil
-            }
-            return RankingStartEvent(
-                taskID: latestTaskID(for: snapshot.taskID),
-                startedAt: snapshot.startedAt
-            )
-        }
         let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
-        let planned = RankingPlannedTask.from(
+        let input = TaskRankingInput(
+            trackableTasks: trackableTasks,
+            pinnedTaskIDs: pinnedTaskIDs,
+            starts: ledgerDomainStore.segmentSnapshotByID.values
+                .filter { $0.startedAt <= now && $0.startedAt >= windowStart && ledgerDomainStore.isReadable($0) }
+                .map { ($0.taskID, $0.startedAt) },
             lines: visiblePageLines(forDayKey: todayKey),
             taskByID: taskByID,
-            latestTaskID: latestTaskID(for:)
+            recurrence: taskDomainStore.recurrence,
+            todayKey: todayKey
         )
         let ids = TaskUsageRankingService.rank(
-            candidates: candidates,
-            starts: starts,
-            planned: planned,
+            candidates: input.candidates,
+            starts: input.starts,
+            planned: input.planned,
             pinnedTaskIDs: pinnedTaskIDs,
             excluding: excludedIDs,
             now: now,
@@ -247,7 +237,7 @@ extension TimeTrackerStore {
                   let child = taskByID[currentID]
             else { continue }
             total += 1
-            if child.isCompleted { completed += 1 }
+            if rowActionTarget(for: child).actionTask.isCompleted { completed += 1 }
             let next = (taskTreeReadIndex.visibleChildIDsByParentID[currentID] ?? [])
                 .filter { isGeneratedRecurrenceTask(taskID: $0) == false }
             pending.append(contentsOf: next)
@@ -265,8 +255,8 @@ extension TimeTrackerStore {
         var completed: [(id: UUID, completedAt: Date, index: Int)] = []
         for (index, id) in section.rootTaskIDs.enumerated() {
             guard let task = taskByID[id] else { continue }
-            if task.isCompleted {
-                completed.append((id, task.completedAt ?? .distantPast, index))
+            if let completedAt = rowActionTarget(for: task).actionTask.completedAt {
+                completed.append((id, completedAt, index))
             } else {
                 open.append(id)
             }
@@ -313,36 +303,14 @@ extension TimeTrackerStore {
         }
     }
 
-    /// Resolves a task to its row display task and action target (latest
-    /// occurrence for an actively repeating task; the task itself once paused).
+    /// A row of a repeating task acts on its latest occurrence. One that shows
+    /// a certain day, like the page of that day, acts on that day.
     func rowActionTarget(for task: TaskNode) -> TaskRowActionTarget {
         _ = taskReadModelRevision
-        let template: TaskNode? = if isTaskRecurrenceTemplate(task) {
-            task
-        } else if isGeneratedRecurrenceTask(taskID: task.id),
-                  let occurrence = taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == task.id }),
-                  let owner = taskByID[occurrence.templateTaskID],
-                  isTaskVisible(owner)
-        {
-            owner
-        } else {
-            nil
-        }
-        guard let template else {
-            return TaskRowActionTarget(
-                displayTask: task,
-                actionTask: task,
-                isRepeating: false
-            )
-        }
-        let summary = recurrenceSummary(forTemplateTaskID: template.id)
-        let isRepeating = summary?.isEnabled == true
-        let actionTask = isRepeating
-            ? (summary?.latestOccurrenceTaskID.flatMap { taskByID[$0] } ?? template)
-            : template
+        let isRepeating = taskDomainStore.recurrence.isRepeating(task.id)
         return TaskRowActionTarget(
-            displayTask: template,
-            actionTask: actionTask,
+            displayTask: task,
+            actionTask: isRepeating ? taskByID[latestTaskID(for: task.id)] ?? task : task,
             isRepeating: isRepeating
         )
     }
@@ -354,7 +322,8 @@ extension TimeTrackerStore {
         var seenDisplayIDs = Set<UUID>()
         var result: [TaskRowActionTarget] = []
         for id in quickStartTaskIDs {
-            guard let task = taskByID[id], isTaskVisible(task) else { continue }
+            guard let task = taskByID[taskDomainStore.recurrence.occurrence(ofTask: id)?.templateTaskID ?? id],
+                  isTaskVisible(task) else { continue }
             let target = rowActionTarget(for: task)
             guard seenDisplayIDs.insert(target.displayTask.id).inserted else { continue }
             result.append(target)
@@ -363,13 +332,7 @@ extension TimeTrackerStore {
     }
 
     func isFavorited(_ target: TaskRowActionTarget) -> Bool {
-        let pinned = Set(quickStartTaskIDs)
-        return pinned.contains(target.favoriteTaskID) || pinned.contains(target.displayTask.id)
-    }
-
-    func validParentTasks(for taskID: UUID?) -> [TaskNode] {
-        let ownIDs = taskID.map { TaskTreeService.subtreeIDs(of: $0, tasks: tasks) } ?? []
-        return visibleTasks.filter { ownIDs.contains($0.id) == false }
+        quickStartTaskIDs.contains(latestTaskID(for: target.displayTask.id))
     }
 
     /// In the order of the tree.
@@ -501,8 +464,6 @@ extension TimeTrackerStore {
             recurrenceRules: taskRecurrenceRules,
             recurrenceOccurrences: taskRecurrenceOccurrences
         ).subtracting(taskIDsWithIncompleteRecurrence)
-        latestRecurrenceTaskIDByEarlierID = TaskTrackingAvailabilityService
-            .latestRecurrenceTaskIDByEarlierID(taskRecurrenceOccurrences)
         todayHeatmapRecurrenceProjection = TodayHeatmapRecurrenceProjection(
             taskIDs: Set(taskByID.keys),
             ownerByGeneratedID: Dictionary(
@@ -536,13 +497,13 @@ extension TimeTrackerStore {
     /// Whether a repeating template, or an earlier occurrence of it, leaves the
     /// forecast to the latest occurrence.
     func isForecastOnLatestOccurrence(_ task: TaskNode) -> Bool {
-        guard isTaskRecurrenceTemplate(task) || latestRecurrenceTaskIDByEarlierID[task.id] != nil else { return false }
+        guard isTaskRecurrenceTemplate(task) || latestTaskID(for: task.id) != task.id else { return false }
         let rootID = ancestorTaskIDs(for: task.id).last ?? task.id
         return taskCategory(for: taskCategoryIDByRootTaskID[rootID])?.includesInForecast ?? true
     }
 
     private func rebuildForecastEligibilityIndex() {
-        let eligibleTaskIDs = trackableTaskIDs.subtracting(latestRecurrenceTaskIDByEarlierID.keys)
+        let eligibleTaskIDs = trackableTaskIDs.filter { latestTaskID(for: $0) == $0 }
         forecastEligibleTaskIDCache = rootTasks().reduce(into: Set<UUID>()) { result, root in
             let includesInForecast = taskCategory(for: taskCategoryIDByRootTaskID[root.id])?.includesInForecast ?? true
             guard includesInForecast else { return }

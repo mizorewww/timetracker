@@ -8,6 +8,9 @@ nonisolated struct TaskRecurrenceFacts {
     private(set) var occurrences: [TaskRecurrenceOccurrence] = []
     private(set) var incompleteTemplateTaskIDs = Set<UUID>()
     private(set) var incompleteGeneratedTaskIDs = Set<UUID>()
+    private var occurrenceByTaskID: [UUID: TaskRecurrenceOccurrence] = [:]
+    private var occurrencesByTemplateID: [UUID: [String: TaskRecurrenceOccurrence]] = [:]
+    private var repeatingTaskIDs = Set<UUID>()
 
     init() {}
 
@@ -39,5 +42,38 @@ nonisolated struct TaskRecurrenceFacts {
                 incompleteGeneratedTaskIDs.insert(occurrence.generatedTaskID)
             }
         }
+        repeatingTaskIDs = Set(self.rules.filter(\.isEnabled).map(\.templateTaskID))
+        for occurrence in self.occurrences {
+            occurrenceByTaskID[occurrence.generatedTaskID] = occurrence
+            occurrencesByTemplateID[occurrence.templateTaskID, default: [:]][occurrence.occurrenceDayKey] = occurrence
+        }
+    }
+
+    /// The one rule for which task is meant where a repeating task, or the task
+    /// it has on some day, is named. Everything that times, completes, counts
+    /// or suggests a task asks here (`workTaskID` in `tt.js` is the same rule).
+    ///
+    /// - A line on the page of `dayKey` means the task of that day. On a day
+    ///   without one it means the task it names.
+    /// - Elsewhere it is the latest one, or, once it no longer repeats, the
+    ///   repeating task itself.
+    func workTaskID(for taskID: UUID, on dayKey: String? = nil) -> UUID {
+        let templateID = occurrenceByTaskID[taskID]?.templateTaskID ?? taskID
+        if let dayKey { return occurrencesByTemplateID[templateID]?[dayKey]?.generatedTaskID ?? taskID }
+        guard isRepeating(templateID) else { return templateID }
+        return latestOccurrence(of: templateID)?.generatedTaskID ?? taskID
+    }
+
+    /// While a task repeats, only the tasks of its days can be timed and completed.
+    func isRepeating(_ taskID: UUID) -> Bool {
+        repeatingTaskIDs.contains(taskID)
+    }
+
+    func occurrence(ofTask taskID: UUID) -> TaskRecurrenceOccurrence? {
+        occurrenceByTaskID[taskID]
+    }
+
+    func latestOccurrence(of templateTaskID: UUID) -> TaskRecurrenceOccurrence? {
+        occurrencesByTemplateID[templateTaskID]?.max { $0.key < $1.key }?.value
     }
 }

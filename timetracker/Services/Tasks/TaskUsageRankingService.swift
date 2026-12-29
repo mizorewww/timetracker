@@ -13,28 +13,52 @@ nonisolated struct RankingStartEvent: Equatable, Sendable {
 nonisolated struct RankingPlannedTask: Equatable, Sendable {
     let taskID: UUID
     let dayKey: String
-    let startsAt: Date?
-    let minutes: Int?
+    let interval: DateInterval?
+}
 
-    static func from(
+/// What Quick Start ranks, put together the same way for the app and for the
+/// widgets and the Watch.
+nonisolated struct TaskRankingInput {
+    let candidates: [RankingCandidateTask]
+    let starts: [RankingStartEvent]
+    let planned: [RankingPlannedTask]
+
+    init(
+        trackableTasks: [TaskNode],
+        pinnedTaskIDs: [UUID],
+        starts: [(taskID: UUID, startedAt: Date)],
         lines: [PageLine],
         taskByID: [UUID: TaskNode],
-        latestTaskID: (UUID) -> UUID
-    ) -> [Self] {
-        lines.compactMap { line in
-            guard line.kind == .task,
-                  let taskID = line.taskID,
-                  taskByID[taskID] != nil,
-                  line.isCompleted(taskByID: taskByID) == false
-            else {
-                return nil
-            }
-            return Self(
-                taskID: latestTaskID(taskID),
+        recurrence: TaskRecurrenceFacts,
+        todayKey: String
+    ) {
+        candidates = Self.suggested(trackableTasks, pinnedTaskIDs: pinnedTaskIDs, recurrence: recurrence, todayKey: todayKey)
+            .map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
+        self.starts = starts.map { RankingStartEvent(taskID: recurrence.workTaskID(for: $0.taskID), startedAt: $0.startedAt) }
+        planned = lines.compactMap { line in
+            guard line.kind == .task, let taskID = line.taskID, let task = taskByID[taskID],
+                  line.isCompleted(taskByID: taskByID, recurrence: recurrence) == false
+            else { return nil }
+            let minutes = TimelineDateMath.resolvedMinutes(existing: line.minutes, taskEstimatedSeconds: task.estimatedSeconds)
+            return RankingPlannedTask(
+                taskID: recurrence.workTaskID(for: taskID),
                 dayKey: line.dayKey,
-                startsAt: line.startsAt,
-                minutes: line.minutes
+                interval: line.startsAt.map { DateInterval(start: $0, duration: TimeInterval(minutes * 60)) }
             )
+        }
+    }
+
+    /// Of a repeating task only the latest day, and no task that starts later
+    /// unless it was pinned.
+    static func suggested(
+        _ trackableTasks: [TaskNode],
+        pinnedTaskIDs: [UUID] = [],
+        recurrence: TaskRecurrenceFacts,
+        todayKey: String
+    ) -> [TaskNode] {
+        trackableTasks.filter {
+            recurrence.workTaskID(for: $0.id) == $0.id
+                && (pinnedTaskIDs.contains($0.id) || $0.isStartDayInFuture(on: todayKey) == false)
         }
     }
 }
@@ -113,12 +137,7 @@ nonisolated enum TaskUsageRankingService {
         for item in planned where item.dayKey == todayKey {
             guard eligibleByID[item.taskID] != nil, pinnedSet.contains(item.taskID) == false else { continue }
             scoreByID[item.taskID, default: 0] += 1.0
-            if let startsAt = item.startsAt,
-               let minutes = item.minutes,
-               minutes > 0,
-               startsAt <= now,
-               now < startsAt.addingTimeInterval(TimeInterval(minutes * 60))
-            {
+            if let interval = item.interval, interval.start <= now, now < interval.end {
                 scoreByID[item.taskID, default: 0] += 10.0
             }
         }

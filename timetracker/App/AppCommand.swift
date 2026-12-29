@@ -50,7 +50,7 @@ enum AppCommand: String, CaseIterable {
         return switch self {
         case .chooseTaskToStart where store.timerPickerMode == .switchTimer:
             AppStrings.localized("menu.chooseTaskToSwitchTo")
-        case .startSelectedTask where store.openTask.map(store.timerActionKind) == .switchTimer:
+        case .startSelectedTask where store.openWorkTask.map(store.timerActionKind) == .switchTimer:
             AppStrings.localized("menu.switchToSelectedTask")
         default:
             title
@@ -101,9 +101,9 @@ extension AppCommand {
         case .chooseTaskToStart:
             canPresent && store.tasks.contains(where: store.isTaskAvailableForTracking)
         case .startSelectedTask:
-            task.map { store.isTaskAvailableForTracking($0) && store.activeSegment(for: $0.id) == nil } ?? false
+            store.openWorkTask.map { store.isTaskAvailableForTracking($0) && store.activeSegment(for: $0.id) == nil } ?? false
         case .stopSelectedTask:
-            task.flatMap { store.activeSegment(for: $0.id) } != nil
+            store.openWorkTask.flatMap { store.activeSegment(for: $0.id) } != nil
         case .startPomodoro:
             // Starting over would cancel the running one.
             store.activePomodoroRun == nil && focusTask(in: store) != nil
@@ -121,7 +121,7 @@ extension AppCommand {
 
     /// What Start Pomodoro starts with: the task on screen.
     private func focusTask(in store: TimeTrackerStore) -> TaskNode? {
-        let task = store.desktopDestination == .pomodoro ? store.focusTask : store.openTask
+        let task = store.desktopDestination == .pomodoro ? store.focusTask : store.openWorkTask
         return task.flatMap { store.isTaskAvailableForTracking($0) ? $0 : nil }
     }
 
@@ -141,10 +141,10 @@ extension AppCommand {
         case .chooseTaskToStart:
             router.present(.startTaskPicker)
         case .startSelectedTask:
-            guard let task = store.openTask else { return }
+            guard let task = store.openWorkTask else { return }
             context.start(task)
         case .stopSelectedTask:
-            guard let segment = store.openTask.flatMap({ store.activeSegment(for: $0.id) }) else { return }
+            guard let segment = store.openWorkTask.flatMap({ store.activeSegment(for: $0.id) }) else { return }
             context.stop(segment)
         case .startPomodoro:
             guard let task = focusTask(in: store) else { return }

@@ -415,17 +415,21 @@ nonisolated struct CommandLineService: Sendable {
         for table in tables {
             let preRows = before[table.name] ?? [:], postRows = after[table.name] ?? [:]
             let fields = table.writableFieldNames.sorted(), dateFields = table.dateFieldNames
-            for id in Set(preRows.keys).union(postRows.keys).sorted() {
+            var rows: [CommandLineCommit.RowChange] = []
+            for id in Set(preRows.keys).union(postRows.keys) {
                 switch (preRows[id], postRows[id]) {
-                case let (nil, .some(post)): changes.append(.init(table: table.name, id: id, before: nil, after: post))
-                case let (.some(pre), nil): changes.append(.init(table: table.name, id: id, before: pre, after: nil))
+                case let (nil, .some(post)): rows.append(.init(table: table.name, id: id, before: nil, after: post))
+                case let (.some(pre), nil): rows.append(.init(table: table.name, id: id, before: pre, after: nil))
                 case let (.some(pre), .some(post)):
                     var b: [String: JSONValue] = [:], a: [String: JSONValue] = [:]
                     for f in fields where !equalFieldValue(pre[f], post[f], isDate: dateFields.contains(f)) { b[f] = pre[f]; a[f] = post[f] }
-                    if !b.isEmpty { changes.append(.init(table: table.name, id: id, before: b, after: a)) }
+                    if !b.isEmpty { rows.append(.init(table: table.name, id: id, before: b, after: a)) }
                 case (nil, nil): break
                 }
             }
+            // In the order of the page or list, so a dry run reads like the result.
+            let order = { (id: UUID) in ((postRows[id] ?? preRows[id])?["sortOrder"]?.doubleValue ?? 0, id) }
+            changes += rows.sorted { order($0.id) < order($1.id) }
         }
         return changes
     }

@@ -123,11 +123,14 @@ final class DayCalendarPickerViewController: UIViewController, UICalendarViewDel
         calendarView.selectionBehavior = selection
         calendarView.visibleDateComponents = components
 
-        view.addSubview(calendarView)
+        // A phone on its side is lower than a month.
+        let scrollView = UIScrollView()
+        view.addSubview(scrollView)
+        scrollView.snp.makeConstraints { $0.edges.equalToSuperview() }
+        scrollView.addSubview(calendarView)
         calendarView.snp.makeConstraints { make in
-            make.top.equalTo(view.safeAreaLayoutGuide).offset(8)
+            make.verticalEdges.equalTo(scrollView.contentLayoutGuide).inset(8)
             make.horizontalEdges.equalTo(view.safeAreaLayoutGuide).inset(12)
-            make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(12)
         }
     }
 

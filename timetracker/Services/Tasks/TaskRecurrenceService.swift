@@ -182,13 +182,9 @@ nonisolated struct TaskRecurrenceService {
             return []
         }
         let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: schedule.timeZone)
-        let updatedDayKey = TaskRecurrenceDayKey.value(for: rule.updatedAt, timeZone: schedule.timeZone)
-        var earliestDayKey = max(rule.startDayKey, updatedDayKey)
-        if let taskStartDayKey = template.startDayKey,
-           TaskRecurrenceDayKey.isCanonical(taskStartDayKey)
-        {
-            earliestDayKey = max(earliestDayKey, taskStartDayKey)
-        }
+        // A rule changed today does not bring back days before the change.
+        let changedDayKey = min(TaskRecurrenceDayKey.value(for: rule.updatedAt, timeZone: schedule.timeZone), todayKey)
+        let earliestDayKey = max(rule.startDayKey, changedDayKey, template.startDayKey ?? "")
         guard let dayKey = schedule.latestOccurrence(onOrBefore: todayKey),
               dayKey >= earliestDayKey,
               let startOfDay = TaskRecurrenceDayKey.date(from: dayKey, timeZone: schedule.timeZone)

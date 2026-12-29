@@ -41,13 +41,28 @@ struct StoreScopedSegmentCommandCoordinator {
             try noteSession(of: segment, in: ledger)
 
             if let run {
-                ledger.note(run)
-                try ledger.pomodoro.followEditedSession(run, taskID: taskID)
-                if draft.wasActive, draft.isActive == false {
-                    try ledger.pomodoro.close(run, endedAt: draft.endedAt)
-                }
+                try Self.syncPomodoro(
+                    run, taskID: taskID, wasActive: draft.wasActive,
+                    endedAt: draft.isActive ? nil : draft.endedAt, in: ledger
+                )
             }
             return segment.id
+        }
+    }
+
+    /// Keeps an open Pomodoro run aligned with an edited session, closing it
+    /// when a running record is given an end time.
+    static func syncPomodoro(
+        _ run: PomodoroRun,
+        taskID: UUID,
+        wasActive: Bool,
+        endedAt: Date?,
+        in ledger: LedgerTransaction
+    ) throws {
+        ledger.note(run)
+        try ledger.pomodoro.followEditedSession(run, taskID: taskID)
+        if wasActive, let endedAt {
+            try ledger.pomodoro.close(run, endedAt: endedAt)
         }
     }
 

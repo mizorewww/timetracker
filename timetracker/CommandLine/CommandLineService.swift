@@ -1,11 +1,10 @@
 import Foundation
 import SwiftData
 
-/// Answers the command line in the app: projects every business table, applies
-/// diffed row changes together with timer stops/starts in one atomic save, and
-/// supports undoing the last `tt` write.
-@MainActor
-struct CommandLineService {
+/// Answers the command line in the app: projects every business table off the
+/// main thread, applies diffed row changes together with timer stops/starts in
+/// one atomic save, and supports undoing the last `tt` write.
+nonisolated struct CommandLineService: Sendable {
     let session: StoreMutationSession
     var undoFileURL: URL?
 
@@ -14,14 +13,16 @@ struct CommandLineService {
         self.undoFileURL = undoFileURL ?? Self.defaultUndoFileURL
     }
 
+    /// Runs off the main actor so large reads and JSON encoding never block UI.
+    @concurrent
     func reply(to data: Data) async -> Data {
         let reply: CommandLineReply
         do {
             let request = try CommandLineCoding.decode(CommandLineRequest.self, from: data)
             if request.undo == true {
-                reply = try CommandLineReply(changes: undo(isDryRun: request.isDryRun == true))
+                reply = try await CommandLineReply(changes: undo(isDryRun: request.isDryRun == true))
             } else if let commit = request.commit {
-                reply = try CommandLineReply(changes: save(commit))
+                reply = try await CommandLineReply(changes: save(commit))
             } else {
                 reply = try CommandLineReply(state: state())
             }
@@ -36,43 +37,49 @@ struct CommandLineService {
             let tables = DatabaseSchema.tables
             var db: [String: [[String: JSONValue]]] = [:], trash: [String: [[String: JSONValue]]] = [:]
             for table in tables {
-                let projected = try table.project(context: context)
-                db[table.name] = projected.active
-                trash[table.name] = projected.trashed
+                let p = try table.project(context: context)
+                db[table.name] = p.active
+                trash[table.name] = p.trashed
             }
             return CommandLineState(
-                schema: tables.map(\.schemaDescriptor),
-                db: db, trash: trash,
+                schema: tables.map(\.schemaDescriptor), db: db, trash: trash,
                 timeZoneIdentifier: TimeZone.autoupdatingCurrent.identifier
             )
         }
     }
 
+    @MainActor
     @discardableResult
     func save(_ commit: CommandLineCommit, recordsUndo: Bool = true) throws -> [String] {
-        guard commit.isEmpty == false else { return [] }
+        guard !commit.isEmpty else { return [] }
         if commit.isDryRun == true {
             return try session.withLockedFreshContext { context in
                 defer { context.rollback() }
-                return try applyTransaction(commit, in: context).changeLines
+                return try applyTransaction(commit, isUndo: !recordsUndo, in: context).changeLines
             }
         }
-        let outcome = try session.withFreshMutationContext { try applyTransaction(commit, in: $0) }
+        let outcome = try session.withFreshMutationContext { try applyTransaction(commit, isUndo: !recordsUndo, in: $0) }
+        SystemActionEffects.apply(events: outcome.events)
+        var lines = outcome.changeLines
         if recordsUndo {
             if !outcome.effectiveChanges.isEmpty, let url = undoFileURL {
-                try CommandLineCoding.encode(outcome.effectiveChanges).write(to: url, options: .atomic)
+                do { try CommandLineCoding.encode(outcome.effectiveChanges).write(to: url, options: .atomic) }
+                catch {
+                    try? FileManager.default.removeItem(at: url)
+                    lines.append("! undo not saved: \(error.localizedDescription)")
+                }
             }
         } else if let url = undoFileURL, FileManager.default.fileExists(atPath: url.path) {
-            try FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: url)
         }
-        SystemActionEffects.apply(events: outcome.events)
-        return outcome.changeLines
+        return lines
     }
 
+    @MainActor
     func undo(isDryRun: Bool = false) throws -> [String] {
         let data = try undoFileURL.flatMap { FileManager.default.fileExists(atPath: $0.path) ? try Data(contentsOf: $0) : nil }
         let saved = try data.flatMap { $0.isEmpty ? nil : try CommandLineCoding.decode([CommandLineCommit.RowChange].self, from: $0) } ?? []
-        guard saved.isEmpty == false else { throw CommandLineError(code: .refused, message: "Nothing to undo.") }
+        guard !saved.isEmpty else { throw CommandLineError(code: .refused, message: "Nothing to undo.") }
         let inverted = saved.map { CommandLineCommit.RowChange(table: $0.table, id: $0.id, before: $0.after, after: $0.before) }
         return try save(CommandLineCommit(changes: inverted, stops: [], starts: [], isDryRun: isDryRun), recordsUndo: false)
     }
@@ -81,40 +88,43 @@ struct CommandLineService {
 
     private typealias WritableState = [String: [UUID: [String: JSONValue]]]
 
+    @MainActor
     private func applyTransaction(
-        _ commit: CommandLineCommit,
-        in context: ModelContext
+        _ commit: CommandLineCommit, isUndo: Bool, in context: ModelContext
     ) throws -> (effectiveChanges: [CommandLineCommit.RowChange], changeLines: [String], events: Set<StoreDomainEvent>) {
         let tables = DatabaseSchema.tables
         let tableByName = Dictionary(uniqueKeysWithValues: tables.map { ($0.name, $0) })
         let now = Date(), deviceID = DeviceIdentity.current
+        var extraEvents: Set<StoreDomainEvent> = []
 
         var seenKeys: Set<String> = []
-        for change in commit.changes {
-            guard tableByName[change.table] != nil else { throw CommandLineError(code: .refused, message: "Unknown table \"\(change.table)\".") }
-            guard seenKeys.insert("\(change.table)|\(change.id.uuidString)").inserted else {
-                throw CommandLineError(code: .refused, message: "\(change.table) (\(change.id.uuidString)): duplicate row change.")
+        for ch in commit.changes {
+            guard tableByName[ch.table] != nil else { throw CommandLineError(code: .refused, message: "Unknown table \"\(ch.table)\".") }
+            guard seenKeys.insert("\(ch.table)|\(ch.id.uuidString)").inserted else {
+                throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)): duplicate row change.")
             }
+        }
+
+        // Generate today's daily instances before `preState` when starting timers,
+        // so generated rows never enter the undo log.
+        if !commit.starts.isEmpty {
+            try extraEvents.formUnion(TaskRecurrenceService(context: context, deviceID: deviceID, now: now).generateToday())
         }
 
         let deletesByTable = Dictionary(grouping: commit.changes.filter { $0.after == nil }, by: \.table)
         let upsertsByTable = Dictionary(grouping: commit.changes.filter { $0.after != nil }, by: \.table)
         let deletedByTable = deletesByTable.mapValues { Set($0.map(\.id)) }
         let upsertedByTable = upsertsByTable.mapValues { Set($0.map(\.id)) }
-        let touchedTables = tablesToTrack(for: commit, deletedTables: Set(deletedByTable.keys), hasSegmentUpsert: upsertedByTable["segments"] != nil, tables: tables)
-        let preState = try captureWritableState(tables: touchedTables, context: context)
+        let touchedTables = tablesToTrack(for: commit, deletedTables: Set(deletedByTable.keys), upsertedTables: Set(upsertedByTable.keys), tables: tables)
+        var preState = try captureWritableState(tables: touchedTables, context: context)
 
-        // 1. Conflict check directly against `preState` before mutating.
+        // 1. Conflict check against `preState` before mutating.
         for stop in commit.stops where preState["segments"]?[stop.segmentID]?["endedAt"] != .null {
             throw CommandLineError(code: .conflict, message: "segments (\(stop.segmentID.uuidString)).endedAt: timer is no longer running.")
         }
-        let writableByTable = tableByName.mapValues(\.writableFieldNames)
-        let dateFieldsByTable = tableByName.mapValues(\.dateFieldNames)
-        for change in commit.changes {
-            try checkConflict(
-                change, writableFields: writableByTable[change.table]!,
-                dateFields: dateFieldsByTable[change.table]!, in: preState[change.table] ?? [:]
-            )
+        for ch in commit.changes {
+            let table = tableByName[ch.table]!
+            try checkConflict(ch, writableFields: table.writableFieldNames, dateFields: table.dateFieldNames, in: preState[ch.table] ?? [:])
         }
 
         // 2. Stop timers first.
@@ -123,259 +133,275 @@ struct CommandLineService {
             _ = try StoreScopedTimerCommandCoordinator.stop(segmentID: stop.segmentID, note: stop.note, in: ledger)
         }
 
-        // 3. Apply row deletes, upserts, and cascading deletes in per-table batches.
+        // 3. Apply deletes, upserts, and schema-driven cascades in per-table batches.
         var upsertedFields: [String: [UUID: Set<String>]] = [:]
         let deletedSegSessions = Set((deletedByTable["segments"] ?? []).compactMap {
             preState["segments"]?[$0]?["sessionID"]?.stringValue.flatMap(UUID.init(uuidString:))
         })
-        let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
 
-        for tableName in deletedByTable.keys.sorted() {
-            let ids = deletedByTable[tableName]!
-            if tableName == "taskCategories" {
-                for id in ids { try taskRepo.softDeleteCategory(categoryID: id) }
-            } else {
-                try tableByName[tableName]!.applyDeletes(ids: ids, at: now, deviceID: deviceID, context: context)
+        for name in deletedByTable.keys.sorted() {
+            try tableByName[name]!.applyDeletes(ids: deletedByTable[name]!, at: now, deviceID: deviceID, context: context)
+        }
+        for name in upsertsByTable.keys.sorted() {
+            let table = tableByName[name]!
+            let batch = try upsertsByTable[name]!.map { ch -> (UUID, [String: JSONValue], Bool) in
+                let after = try normalizedText(in: ch.after!, table: table, id: ch.id)
+                upsertedFields[name, default: [:]][ch.id] = Set(after.keys)
+                return (ch.id, after, ch.before == nil)
             }
+            let protectedIDs = Set((preState[name] ?? [:]).keys).subtracting(deletedByTable[name] ?? []).union(upsertedByTable[name] ?? [])
+            try table.applyUpserts(batch, protectedIDs: protectedIDs, at: now, deviceID: deviceID, context: context)
         }
 
-        for tableName in upsertsByTable.keys.sorted() {
-            let batch = try upsertsByTable[tableName]!.map { change -> (UUID, [String: JSONValue], Bool) in
-                let after = try normalizedText(in: change.after!, table: tableName, id: change.id)
-                upsertedFields[tableName, default: [:]][change.id] = Set(after.keys)
-                return (change.id, after, change.before == nil)
-            }
-            let protectedIDs = Set((preState[tableName] ?? [:]).keys)
-                .subtracting(deletedByTable[tableName] ?? [])
-                .union(upsertedByTable[tableName] ?? [])
-            try tableByName[tableName]!.applyUpserts(
-                batch, protectedIDs: protectedIDs, at: now, deviceID: deviceID, context: context
-            )
-        }
-
-        let allDeletedIDs = try cascadeDeletes(
-            deletedByTable: deletedByTable, upsertedByTable: upsertedByTable, deletedSegSessions: deletedSegSessions,
-            ledger: ledger, now: now, deviceID: deviceID, context: context
+        try cascadeDeletes(
+            tables: tables, deletedByTable: deletedByTable, upsertedByTable: upsertedByTable,
+            deletedSegSessions: deletedSegSessions, isUndo: isUndo, ledger: ledger,
+            now: now, deviceID: deviceID, context: context
         )
 
-        // 4. Start timers last.
+        // 4. Sync TimeSession bounds from segments, and align open Pomodoro runs using App's shared helper.
+        try adjustSessionsAndPomodoro(
+            upsertedSessions: upsertedByTable["sessions"] ?? [], upsertedSegments: upsertedByTable["segments"] ?? [],
+            upsertedRuns: upsertedByTable["pomodoroRuns"] ?? [], deletedSegSessions: deletedSegSessions,
+            preSegments: preState["segments"] ?? [:], ledger: ledger, now: now, deviceID: deviceID, context: context
+        )
+
+        // 5. Generate today's daily instances when rules changed or archived tasks were restored.
+        let preArchivedTasks = Set((preState["tasks"] ?? [:]).compactMap { $0.value["archivedAt"] != .null ? $0.key : nil })
+        let unarchivedAny = (upsertsByTable["tasks"] ?? []).contains { preArchivedTasks.contains($0.id) && $0.after?["archivedAt"] == .null }
+        if upsertedByTable["taskRecurrenceRules"] != nil || unarchivedAny {
+            let genTables: [any AnyDatabaseTable] = [DatabaseSchema.tasksTable, DatabaseSchema.taskRecurrenceOccurrencesTable, DatabaseSchema.taskQuantityGoalsTable]
+            let beforeGen = try captureWritableState(tables: genTables, context: context)
+            try extraEvents.formUnion(TaskRecurrenceService(context: context, deviceID: deviceID, now: now).generateToday())
+            let afterGen = try captureWritableState(tables: genTables, context: context)
+            let createdTasks = Set((upsertsByTable["tasks"] ?? []).filter { $0.before == nil }.map(\.id))
+            let keepInUndoTasks = Set((afterGen["tasks"] ?? [:]).compactMap { id, row -> UUID? in
+                guard beforeGen["tasks"]?[id] == nil else { return nil }
+                return row["parentID"]?.stringValue.flatMap(UUID.init(uuidString:)).map(createdTasks.contains) == true ? id : nil
+            })
+            for (tbl, rows) in afterGen {
+                for (id, row) in rows where beforeGen[tbl]?[id] == nil {
+                    if tbl == "tasks", keepInUndoTasks.contains(id) { continue }
+                    if tbl == "taskRecurrenceOccurrences", row["templateTaskID"]?.stringValue.flatMap(UUID.init(uuidString:)).map(createdTasks.contains) == true { continue }
+                    if tbl == "taskQuantityGoals", row["taskID"]?.stringValue.flatMap(UUID.init(uuidString:)).map(keepInUndoTasks.contains) == true { continue }
+                    preState[tbl, default: [:]][id] = row
+                }
+            }
+        }
+
+        // 6. Start timers last.
         for taskID in commit.starts {
             _ = try StoreScopedTimerCommandCoordinator.start(taskID: taskID, source: .shortcut, movesToToday: true, in: ledger)
         }
 
-        // 5. Auto-adjust affected TimeSession bounds only when sessions/segments were touched.
-        let affectedSessions = try adjustSessionBounds(
-            upsertedSessions: upsertedByTable["sessions"] ?? [],
-            upsertedSegments: upsertedByTable["segments"] ?? [],
-            deletedSegSessions: deletedSegSessions, preSegments: preState["segments"] ?? [:],
-            now: now, deviceID: deviceID, context: context
-        )
-
-        // 6. Validate written rows and rows referencing IDs deleted in this commit.
-        let preArchivedTasks = Set((preState["tasks"] ?? [:]).compactMap { $0.value["archivedAt"] != .null ? $0.key : nil })
+        // 7. Validate modified fields & App invariants.
         try CommandLineValidation.validate(.init(
             upsertedIDs: upsertedByTable, upsertedFields: upsertedFields,
-            deletedIDs: allDeletedIDs, preArchivedTaskIDs: preArchivedTasks,
-            affectedSessionIDs: affectedSessions,
+            preArchivedTaskIDs: preArchivedTasks,
+            prePreferences: preState["syncedPreferences"] ?? [:],
+            preGoals: preState["taskQuantityGoals"] ?? [:],
             now: max(CommandLineDate.ceilToMillisecond(Date()), CommandLineDate.ceilToMillisecond(now))
         ), in: context)
 
-        // 7. Diff effective changes (for undo), format single-line summary, & derive StoreDomainEvents.
+        // 8. Diff effective changes (for undo), format single-line summary, & derive StoreDomainEvents.
         let postState = try captureWritableState(tables: touchedTables, context: context)
         let effectiveChanges = diffState(before: preState, after: postState, tables: touchedTables)
         let changeLines = try formatChanges(effectiveChanges, preState: preState, postState: postState, tableByName: tableByName, context: context)
-        let events = deriveEvents(ledgerEvents: ledger.events, effectiveChanges: effectiveChanges, preState: preState, postState: postState)
+        let events = deriveEvents(ledgerEvents: ledger.events.union(extraEvents), effectiveChanges: effectiveChanges, preState: preState, postState: postState)
         return (effectiveChanges, changeLines, events)
     }
 
     private func tablesToTrack(
-        for commit: CommandLineCommit, deletedTables: Set<String>, hasSegmentUpsert: Bool, tables: [any AnyDatabaseTable]
+        for commit: CommandLineCommit, deletedTables: Set<String>, upsertedTables: Set<String>, tables: [any AnyDatabaseTable]
     ) -> [any AnyDatabaseTable] {
         var names = Set(commit.changes.map(\.table))
         if !commit.stops.isEmpty || !commit.starts.isEmpty {
             names.formUnion(["sessions", "segments", "pomodoroRuns", "tasks", "taskRecurrenceOccurrences", "taskQuantityGoals"])
         }
-        if deletedTables.contains("tasks") {
-            names.formUnion([
-                "tasks", "taskCategoryAssignments", "checklistItems", "checklistItemVisuals",
-                "taskQuantityGoals", "taskQuantityEntries", "taskRecurrenceRules", "taskRecurrenceOccurrences",
-                "sessions", "segments", "pomodoroRuns",
-            ])
+        if !upsertedTables.intersection(["segments", "sessions"]).isEmpty || deletedTables.contains("segments") {
+            names.formUnion(["sessions", "segments", "pomodoroRuns"])
         }
-        if deletedTables.contains("taskCategories") { names.insert("taskCategoryAssignments") }
-        if deletedTables.contains("checklistItems") { names.insert("checklistItemVisuals") }
-        if deletedTables.contains("sessions") || deletedTables.contains("segments") { names.formUnion(["sessions", "segments", "pomodoroRuns"]) }
-        if hasSegmentUpsert { names.insert("sessions") }
+        if upsertedTables.contains("taskRecurrenceRules") {
+            names.formUnion(["tasks", "taskRecurrenceOccurrences", "taskQuantityGoals"])
+        }
+        var frontier = deletedTables
+        while !frontier.isEmpty {
+            var next: Set<String> = []
+            for t in tables where !names.contains(t.name) && t.references.contains(where: { $0.cascades && frontier.contains($0.table) }) {
+                names.insert(t.name)
+                next.insert(t.name)
+            }
+            frontier = next
+        }
         return tables.filter { names.contains($0.name) }
     }
 
     private func checkConflict(
-        _ change: CommandLineCommit.RowChange, writableFields: Set<String>, dateFields: Set<String>,
+        _ ch: CommandLineCommit.RowChange, writableFields: Set<String>, dateFields: Set<String>,
         in activeRows: [UUID: [String: JSONValue]]
     ) throws {
-        switch (change.before, change.after) {
+        switch (ch.before, ch.after) {
         case (nil, .some):
-            if activeRows[change.id] != nil {
-                throw CommandLineError(code: .conflict, message: "\(change.table) (\(change.id.uuidString)): row already exists.")
-            }
+            if activeRows[ch.id] != nil { throw CommandLineError(code: .conflict, message: "\(ch.table) (\(ch.id.uuidString)): row already exists.") }
         case let (.some(before), _):
-            guard let current = activeRows[change.id] else {
-                throw CommandLineError(code: .conflict, message: "\(change.table) (\(change.id.uuidString)): row was deleted or does not exist.")
+            guard let current = activeRows[ch.id] else {
+                throw CommandLineError(code: .conflict, message: "\(ch.table) (\(ch.id.uuidString)): row was deleted or does not exist.")
             }
             for (field, expected) in before.sorted(by: { $0.key < $1.key }) {
                 guard writableFields.contains(field) else {
-                    let allowed = writableFields.sorted().joined(separator: ", ")
-                    throw CommandLineError(code: .refused, message: "\(change.table) (\(change.id.uuidString)).\(field): unknown or read-only field. Writable fields: \(allowed)")
+                    throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)).\(field): unknown or read-only field. Writable fields: \(writableFields.sorted().joined(separator: ", "))")
                 }
                 if !equalFieldValue(current[field], expected, isDate: dateFields.contains(field)) {
-                    throw CommandLineError(code: .conflict, message: "\(change.table) (\(change.id.uuidString)).\(field): changed since read.")
+                    throw CommandLineError(code: .conflict, message: "\(ch.table) (\(ch.id.uuidString)).\(field): changed since read.")
                 }
             }
         case (nil, nil):
-            throw CommandLineError(code: .refused, message: "\(change.table) (\(change.id.uuidString)): empty change.")
+            throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)): empty change.")
         }
     }
 
     private func equalFieldValue(_ lhs: JSONValue?, _ rhs: JSONValue?, isDate: Bool) -> Bool {
         if lhs == rhs { return true }
         if isDate, let a = lhs?.stringValue, let b = rhs?.stringValue,
-           let da = CommandLineDate.parse(a), let db = CommandLineDate.parse(b)
-        {
-            return da == db
-        }
+           let da = CommandLineDate.parse(a), let db = CommandLineDate.parse(b) { return da == db }
         return false
     }
 
-    private func normalizedText(in after: [String: JSONValue], table: String, id: UUID) throws -> [String: JSONValue] {
+    private func normalizedText(in after: [String: JSONValue], table: any AnyDatabaseTable, id: UUID) throws -> [String: JSONValue] {
         var result = after
-        let nameField: String? = switch table {
-        case "tasks", "taskCategories", "checklistItems", "countdownEvents", "inboxItems": "title"
-        case "taskQuantityGoals": "unitLabel"
-        default: nil
-        }
-        if let field = nameField, let raw = result[field]?.stringValue {
+        if let field = table.name == "taskQuantityGoals" ? "unitLabel" : table.titleField,
+           let raw = result[field]?.stringValue
+        {
             let clean = UserText.singleLine(raw)
-            guard !clean.isEmpty else { throw CommandLineError(code: .refused, message: "\(table) (\(id.uuidString)): \(field) must not be empty.") }
+            guard !clean.isEmpty else { throw CommandLineError(code: .refused, message: "\(table.name) (\(id.uuidString)): \(field) must not be empty.") }
             result[field] = .string(clean)
         }
-        let noteField: String? = switch table {
-        case "tasks", "inboxItems": "notes"
-        case "sessions": "note"
-        default: nil
+        for field in ["notes", "note"] where result[field] != nil {
+            if let raw = result[field]?.stringValue { result[field] = UserText.note(raw).map(JSONValue.string) ?? .null }
         }
-        if let field = noteField, let raw = result[field]?.stringValue {
-            result[field] = UserText.note(raw).map(JSONValue.string) ?? .null
+        if let hex = result["colorHex"]?.stringValue, TaskColorPalette.normalizedHex(hex) == nil {
+            throw CommandLineError(code: .refused, message: "\(table.name) (\(id.uuidString)): colorHex \"\(hex)\" is not a valid 6-digit hex color.")
+        }
+        if let icon = result["iconName"]?.stringValue, !SymbolCatalog.symbolNameSet.contains(icon) {
+            throw CommandLineError(code: .refused, message: "\(table.name) (\(id.uuidString)): iconName \"\(icon)\" is not a known SF Symbol.")
         }
         return result
     }
 
-    // MARK: - Cascades & Session Bounds
+    // MARK: - Schema-Driven Cascades & Session / Pomodoro Sync
 
+    @MainActor
     private func cascadeDeletes(
-        deletedByTable: [String: Set<UUID>], upsertedByTable: [String: Set<UUID>], deletedSegSessions: Set<UUID>,
-        ledger: LedgerTransaction, now: Date, deviceID: String, context: ModelContext
-    ) throws -> [String: Set<UUID>] {
-        var allDeleted = deletedByTable
-        func cascade<M>(_ table: DatabaseTable<M>, where match: (M) -> Bool, action: ((M) throws -> Void)? = nil) throws {
-            let skip = upsertedByTable[table.name] ?? []
-            for row in try table.fetchWinners(context: context) where row.deletedAt == nil && !skip.contains(row.id) && match(row) {
-                allDeleted[table.name, default: []].insert(row.id)
-                if let action { try action(row) } else { row.markDeleted(at: now, deviceID: deviceID) }
-            }
-        }
-        let closeSegment: (TimeSegment) -> Void = { $0.endedAt = max($0.startedAt, $0.endedAt ?? now); $0.markDeleted(at: now, deviceID: deviceID) }
-        let dropRun: (PomodoroRun) throws -> Void = {
-            if $0.isOpen { try ledger.pomodoro.discard($0) } else { $0.markDeleted(at: now, deviceID: deviceID) }
-        }
+        tables: [any AnyDatabaseTable], deletedByTable: [String: Set<UUID>], upsertedByTable: [String: Set<UUID>],
+        deletedSegSessions: Set<UUID>, isUndo: Bool, ledger: LedgerTransaction,
+        now: Date, deviceID: String, context: ModelContext
+    ) throws {
+        var allDeleted = deletedByTable, frontier = deletedByTable, unexpected: [String] = []
+        let allowUndoCascadeTables: Set = ["taskRecurrenceOccurrences", "checklistItemVisuals"]
+        let onDelete: [String: (any PersistentModel) throws -> Void] = [
+            "segments": { row in
+                guard let seg = row as? TimeSegment else { return }
+                seg.endedAt = max(seg.startedAt, seg.endedAt ?? now)
+                seg.markDeleted(at: now, deviceID: deviceID)
+            },
+            "pomodoroRuns": { row in
+                guard let run = row as? PomodoroRun else { return }
+                if run.isOpen { try ledger.pomodoro.discard(run) } else { run.markDeleted(at: now, deviceID: deviceID) }
+            },
+        ]
 
-        var deletedTasks = allDeleted["tasks"] ?? []
-        if !deletedTasks.isEmpty {
-            let skipTasks = upsertedByTable["tasks"] ?? []
-            let liveTasks = try DatabaseSchema.tasksTable.fetchWinners(context: context).filter { $0.deletedAt == nil }
-            var grew = true
-            while grew {
-                grew = false
-                for t in liveTasks where !deletedTasks.contains(t.id) && !skipTasks.contains(t.id) && t.parentID.map(deletedTasks.contains) == true {
-                    deletedTasks.insert(t.id); allDeleted["tasks", default: []].insert(t.id)
-                    t.markDeleted(at: now, deviceID: deviceID); grew = true
+        while !frontier.isEmpty {
+            var next: [String: Set<UUID>] = [:]
+            for table in tables {
+                let res = try table.cascadeDelete(
+                    parentDeletes: frontier, skipIDs: upsertedByTable[table.name] ?? [],
+                    isUndo: isUndo, plannedDeletes: deletedByTable[table.name] ?? [],
+                    allowUndoCascade: allowUndoCascadeTables.contains(table.name),
+                    at: now, deviceID: deviceID, context: context, onDelete: onDelete[table.name]
+                )
+                unexpected.append(contentsOf: res.unexpected)
+                let added = res.deleted.subtracting(allDeleted[table.name] ?? [])
+                if !added.isEmpty {
+                    allDeleted[table.name, default: []].formUnion(added)
+                    next[table.name, default: []].formUnion(added)
                 }
             }
-            try cascade(DatabaseSchema.taskCategoryAssignmentsTable, where: { deletedTasks.contains($0.taskID) })
-            try cascade(DatabaseSchema.checklistItemsTable, where: { deletedTasks.contains($0.taskID) })
-            try cascade(DatabaseSchema.taskQuantityGoalsTable, where: { deletedTasks.contains($0.taskID) })
-            try cascade(DatabaseSchema.taskQuantityEntriesTable, where: { deletedTasks.contains($0.taskID) })
-            try cascade(DatabaseSchema.taskRecurrenceRulesTable, where: { deletedTasks.contains($0.templateTaskID) })
-            try cascade(DatabaseSchema.taskRecurrenceOccurrencesTable, where: { deletedTasks.contains($0.templateTaskID) || deletedTasks.contains($0.generatedTaskID) })
-            try cascade(DatabaseSchema.sessionsTable, where: { deletedTasks.contains($0.taskID) })
-            try cascade(DatabaseSchema.segmentsTable, where: { deletedTasks.contains($0.taskID) }, action: closeSegment)
-            try cascade(DatabaseSchema.pomodoroRunsTable, where: { deletedTasks.contains($0.taskID) }, action: dropRun)
-        }
-        let deletedChecklist = allDeleted["checklistItems"] ?? []
-        if !deletedChecklist.isEmpty {
-            try cascade(DatabaseSchema.checklistItemVisualsTable, where: { deletedChecklist.contains($0.checklistItemID) })
+            frontier = next
         }
 
-        let deletedSessions = allDeleted["sessions"] ?? []
-        if !deletedSessions.isEmpty {
-            try cascade(DatabaseSchema.pomodoroRunsTable, where: { $0.sessionID.map(deletedSessions.contains) == true }, action: dropRun)
-            try cascade(DatabaseSchema.segmentsTable, where: { deletedSessions.contains($0.sessionID) }, action: closeSegment)
-        }
-
-        let remaining = deletedSegSessions.subtracting(deletedSessions)
+        // Deleting the last live segment of a session also deletes the owning session (and open runs).
+        let remaining = deletedSegSessions.subtracting(allDeleted["sessions"] ?? []).subtracting(upsertedByTable["sessions"] ?? [])
         if !remaining.isEmpty {
-            let skipRuns = upsertedByTable["pomodoroRuns"] ?? [], skipSessions = upsertedByTable["sessions"] ?? []
+            let skipRuns = upsertedByTable["pomodoroRuns"] ?? []
             let liveSessions = try DatabaseSchema.sessionsTable.fetchWinners(context: context)
-                .filter { $0.deletedAt == nil }.reduce(into: [UUID: TimeSession]()) { $0[$1.id] = $1 }
-            let segsBySession = try Dictionary(
-                grouping: DatabaseSchema.segmentsTable.fetchWinners(context: context).filter { $0.deletedAt == nil },
-                by: \.sessionID
-            )
+                .filter { $0.deletedAt == nil && remaining.contains($0.id) }.reduce(into: [UUID: TimeSession]()) { $0[$1.id] = $1 }
+            let liveSegSessions = try Set(DatabaseSchema.segmentsTable.fetchWinners(context: context)
+                .filter { $0.deletedAt == nil && remaining.contains($0.sessionID) }.map(\.sessionID))
             let openRunsBySession = try Dictionary(
                 grouping: DatabaseSchema.pomodoroRunsTable.fetchWinners(context: context)
-                    .filter { $0.deletedAt == nil && $0.isOpen && $0.sessionID != nil && !skipRuns.contains($0.id) },
+                    .filter { $0.deletedAt == nil && $0.isOpen && $0.sessionID.map(remaining.contains) == true && !skipRuns.contains($0.id) },
                 by: { $0.sessionID! }
             )
-            for sid in remaining {
-                guard let session = liveSessions[sid], !skipSessions.contains(sid) else { continue }
+            for (sid, session) in liveSessions {
                 let openRuns = openRunsBySession[sid] ?? []
-                if !openRuns.isEmpty {
-                    allDeleted["sessions", default: []].insert(sid)
-                    for run in openRuns { allDeleted["pomodoroRuns", default: []].insert(run.id); try ledger.pomodoro.discard(run) }
-                } else if (segsBySession[sid] ?? []).isEmpty {
-                    allDeleted["sessions", default: []].insert(sid)
-                    session.markDeleted(at: now, deviceID: deviceID)
+                guard !openRuns.isEmpty || !liveSegSessions.contains(sid) else { continue }
+                if isUndo, !(deletedByTable["sessions"]?.contains(sid) ?? false) {
+                    unexpected.append("sessions \(String(sid.uuidString.prefix(8)))")
+                    continue
                 }
+                if !openRuns.isEmpty { for run in openRuns { try ledger.pomodoro.discard(run) } }
+                else { session.markDeleted(at: now, deviceID: deviceID) }
             }
         }
-        return allDeleted
+
+        if !unexpected.isEmpty {
+            throw CommandLineError(code: .conflict, message: "Cannot undo: would delete rows added later: \(unexpected.prefix(8).joined(separator: ", ")).")
+        }
     }
 
-    private func adjustSessionBounds(
-        upsertedSessions: Set<UUID>, upsertedSegments: Set<UUID>, deletedSegSessions: Set<UUID>,
-        preSegments: [UUID: [String: JSONValue]], now: Date, deviceID: String, context: ModelContext
-    ) throws -> Set<UUID> {
-        guard !upsertedSessions.isEmpty || !upsertedSegments.isEmpty || !deletedSegSessions.isEmpty else { return [] }
+    @MainActor
+    private func adjustSessionsAndPomodoro(
+        upsertedSessions: Set<UUID>, upsertedSegments: Set<UUID>, upsertedRuns: Set<UUID>,
+        deletedSegSessions: Set<UUID>, preSegments: [UUID: [String: JSONValue]],
+        ledger: LedgerTransaction, now: Date, deviceID: String, context: ModelContext
+    ) throws {
+        guard !upsertedSessions.isEmpty || !upsertedSegments.isEmpty || !deletedSegSessions.isEmpty else { return }
         let liveSegs = try DatabaseSchema.segmentsTable.fetchWinners(context: context).filter { $0.deletedAt == nil }
-        let liveSessions = try DatabaseSchema.sessionsTable.fetchWinners(context: context)
-            .filter { $0.deletedAt == nil }.reduce(into: [UUID: TimeSession]()) { $0[$1.id] = $1 }
         var affected = upsertedSessions.union(deletedSegSessions)
         for id in upsertedSegments {
             if let sid = preSegments[id]?["sessionID"]?.stringValue.flatMap(UUID.init(uuidString:)) { affected.insert(sid) }
         }
         for seg in liveSegs where upsertedSegments.contains(seg.id) { affected.insert(seg.sessionID) }
+        guard !affected.isEmpty else { return }
 
-        let bySession = Dictionary(grouping: liveSegs, by: \.sessionID)
-        for sid in affected {
-            guard let session = liveSessions[sid], let segs = bySession[sid], let minStart = segs.map(\.startedAt).min() else { continue }
+        let liveSessions = try DatabaseSchema.sessionsTable.fetchWinners(context: context)
+            .filter { $0.deletedAt == nil && affected.contains($0.id) }.reduce(into: [UUID: TimeSession]()) { $0[$1.id] = $1 }
+        let bySession = Dictionary(grouping: liveSegs.filter { affected.contains($0.sessionID) }, by: \.sessionID)
+        for (sid, session) in liveSessions {
+            guard let segs = bySession[sid], let minStart = segs.map(\.startedAt).min() else { continue }
             let end: Date? = segs.contains { $0.endedAt == nil } ? nil : max(minStart, segs.compactMap(\.endedAt).max() ?? minStart)
             if session.startedAt != minStart || session.endedAt != end {
-                session.startedAt = minStart; session.endedAt = end; session.markMutated(at: now, deviceID: deviceID)
+                session.startedAt = minStart
+                session.endedAt = end
+                session.markMutated(at: now, deviceID: deviceID)
             }
         }
-        return affected
+
+        let openRuns = try DatabaseSchema.pomodoroRunsTable.fetchWinners(context: context)
+            .filter { $0.deletedAt == nil && $0.isOpen && $0.sessionID.map(affected.contains) == true && !upsertedRuns.contains($0.id) }
+        guard !openRuns.isEmpty else { return }
+        let preOpenSessions = Set(preSegments.values.compactMap {
+            $0["endedAt"] == .null ? $0["sessionID"]?.stringValue.flatMap(UUID.init(uuidString:)) : nil
+        })
+        for run in openRuns {
+            guard let sid = run.sessionID, let session = liveSessions[sid] else { continue }
+            try StoreScopedSegmentCommandCoordinator.syncPomodoro(
+                run, taskID: session.taskID, wasActive: preOpenSessions.contains(sid), endedAt: session.endedAt, in: ledger
+            )
+        }
     }
 
-    // MARK: - Diffing, Events & Undo File
+    // MARK: - Diffing, Formatting & Events
 
     private func captureWritableState(tables: [any AnyDatabaseTable], context: ModelContext) throws -> WritableState {
         try tables.reduce(into: [:]) { $0[$1.name] = try $1.activeWritableRows(context: context) }
@@ -405,45 +431,25 @@ struct CommandLineService {
         _ changes: [CommandLineCommit.RowChange], preState: WritableState, postState: WritableState,
         tableByName: [String: any AnyDatabaseTable], context: ModelContext
     ) throws -> [String] {
-        guard changes.isEmpty == false else { return [] }
-        let touched = Set(changes.map(\.table))
-        var taskTitles: [UUID: String] = [:]
-        if !touched.isDisjoint(with: ["sessions", "segments", "pomodoroRuns", "taskCategoryAssignments", "taskQuantityGoals", "taskQuantityEntries", "taskRecurrenceRules", "taskRecurrenceOccurrences", "checklistItems"]) {
-            for t in try DatabaseSchema.tasksTable.fetchDeduplicated(context: context) { taskTitles[t.id] = t.title }
-            for (id, row) in preState["tasks"] ?? [:] { if taskTitles[id] == nil, let t = row["title"]?.stringValue { taskTitles[id] = t } }
-        }
-        var catTitles: [UUID: String] = [:]
-        if touched.contains("taskCategoryAssignments") {
-            for c in try DatabaseSchema.taskCategoriesTable.fetchDeduplicated(context: context) { catTitles[c.id] = c.title }
-        }
-        var itemTitles: [UUID: String] = [:]
-        if touched.contains("checklistItemVisuals") {
-            for i in try DatabaseSchema.checklistItemsTable.fetchDeduplicated(context: context) { itemTitles[i.id] = i.title }
-        }
+        guard !changes.isEmpty else { return [] }
         let schemas = tableByName.mapValues(\.schemaDescriptor)
-
-        func rowName(_ table: String, _ row: [String: JSONValue]) -> String? {
-            let uuid: (String) -> UUID? = { row[$0]?.stringValue.flatMap(UUID.init(uuidString:)) }
-            return switch table {
-            case "tasks", "taskCategories", "countdownEvents", "inboxItems", "checklistItems": row["title"]?.stringValue
-            case "syncedPreferences": row["key"]?.stringValue
-            case "sessions": uuid("taskID").flatMap { taskTitles[$0] } ?? row["titleSnapshot"]?.stringValue
-            case "taskCategoryAssignments":
-                [uuid("taskID").flatMap { taskTitles[$0] }, uuid("categoryID").flatMap { catTitles[$0] }]
-                    .compactMap(\.self).joined(separator: " → ")
-            case "segments", "pomodoroRuns", "taskQuantityGoals", "taskQuantityEntries": uuid("taskID").flatMap { taskTitles[$0] }
-            case "taskRecurrenceRules", "taskRecurrenceOccurrences": uuid("templateTaskID").flatMap { taskTitles[$0] }
-            case "checklistItemVisuals": uuid("checklistItemID").flatMap { itemTitles[$0] }
-            default: nil
+        var titlesCache: [String: [UUID: String]] = [:]
+        func titles(of name: String) throws -> [UUID: String] {
+            if let cached = titlesCache[name] { return cached }
+            var map = try tableByName[name]?.titleByID(context: context) ?? [:]
+            if let tf = tableByName[name]?.titleField {
+                for (id, row) in preState[name] ?? [:] where map[id] == nil { map[id] = row[tf]?.stringValue }
             }
+            titlesCache[name] = map
+            return map
         }
-        func fmtDate(_ iso: String, timeOnly: Bool = false) -> String {
-            guard iso.count >= 19 else { return iso }
-            let day = iso.prefix(10), hm = iso.dropFirst(11).prefix(5)
-            let sec = iso.dropFirst(17).prefix(2)
-            let ms = iso.count >= 23 && iso.dropFirst(19).prefix(1) == "." ? String(iso.dropFirst(20).prefix(3)) : "000"
-            let time = "\(hm)\(sec != "00" || ms != "000" ? ":\(sec)" : "")\(ms != "000" ? ".\(ms)" : "")"
-            return timeOnly ? time : "\(day) \(time)"
+        func rowName(_ table: any AnyDatabaseTable, _ row: [String: JSONValue]) throws -> String? {
+            if let tf = table.titleField { return row[tf]?.stringValue }
+            let refs = try table.references.compactMap { ref -> String? in
+                guard tableByName[ref.table]?.titleField != nil, let id = row[ref.field]?.stringValue.flatMap(UUID.init(uuidString:)) else { return nil }
+                return try titles(of: ref.table)[id]
+            }
+            return refs.isEmpty ? row["titleSnapshot"]?.stringValue : (table.name == "taskCategoryAssignments" ? refs.joined(separator: " → ") : refs.first)
         }
         func fmtVal(_ v: JSONValue, isDate: Bool, timeOnly: Bool = false) -> String {
             switch v {
@@ -451,33 +457,20 @@ struct CommandLineService {
             case let .bool(b): b ? "true" : "false"
             case let .int(n): "\(n)"
             case let .double(d): d.rounded() == d ? "\(Int(d))" : "\(d)"
-            case let .string(s): isDate ? fmtDate(s, timeOnly: timeOnly) : (UUID(uuidString: s) != nil ? String(s.prefix(8)) : s)
+            case let .string(s): isDate ? CommandLineDate.short(s, timeOnly: timeOnly) : (UUID(uuidString: s) != nil ? String(s.prefix(8)) : s)
             default: (try? String(decoding: CommandLineCoding.encode(v), as: UTF8.self)) ?? ""
             }
         }
 
-        return changes.map { ch in
+        return try changes.map { ch in
+            let table = tableByName[ch.table]!, dateFields = table.dateFieldNames, defaults = schemas[ch.table]?.defaults ?? [:]
             let row = postState[ch.table]?[ch.id] ?? preState[ch.table]?[ch.id] ?? ch.after ?? ch.before ?? [:]
-            let name = rowName(ch.table, row).flatMap { $0.isEmpty ? nil : $0 }
-            let shortID = String(ch.id.uuidString.prefix(8))
-            let dateFields = tableByName[ch.table]?.dateFieldNames ?? []
-            let defaults = schemas[ch.table]?.defaults ?? [:]
-            let sign = ch.before == nil ? "+" : (ch.after == nil ? "-" : "~")
-            let head = "\(sign) \(ch.table) \(shortID)" + (name.map { " \($0)" } ?? "")
+            let name = try rowName(table, row).flatMap { $0.isEmpty ? nil : $0 }
+            let head = "\(ch.before == nil ? "+" : (ch.after == nil ? "-" : "~")) \(ch.table) \(String(ch.id.uuidString.prefix(8)))\(name.map { " \($0)" } ?? "")"
             switch (ch.before, ch.after) {
             case let (nil, .some(after)):
-                let skip: Set<String> = switch ch.table {
-                case "tasks", "taskCategories", "countdownEvents", "inboxItems", "checklistItems": ["title", "sortOrder"]
-                case "syncedPreferences": ["key"]
-                case "sessions": ["taskID", "titleSnapshot"]
-                case "segments": ["sessionID", "taskID"]
-                case "taskCategoryAssignments": ["taskID", "categoryID"]
-                case "taskQuantityGoals", "pomodoroRuns": ["taskID"]
-                case "taskQuantityEntries": ["taskID", "quantityGoalID"]
-                case "taskRecurrenceRules", "taskRecurrenceOccurrences": ["templateTaskID"]
-                case "checklistItemVisuals": ["checklistItemID"]
-                default: []
-                }
+                var skip = Set(["sortOrder", "titleSnapshot"] + table.references.map(\.field) + [table.titleField].compactMap(\.self))
+                if ch.table == "tasks" { skip.remove("parentID") }
                 let parts = after.keys.sorted().compactMap { k -> String? in
                     guard !skip.contains(k), let v = after[k], v != .null, defaults[k] != v else { return nil }
                     return "\(k) \(fmtVal(v, isDate: dateFields.contains(k)))"
@@ -486,12 +479,11 @@ struct CommandLineService {
             case let (.some(before), .some(after)):
                 let parts = after.keys.sorted().map { k -> String in
                     let isDate = dateFields.contains(k), old = before[k] ?? .null, new = after[k] ?? .null
-                    let sameDay = isDate && old.stringValue?.prefix(10) == new.stringValue?.prefix(10) && old.stringValue != nil
+                    let sameDay = isDate && old.stringValue != nil && old.stringValue?.prefix(10) == new.stringValue?.prefix(10)
                     return "\(k) \(fmtVal(old, isDate: isDate, timeOnly: sameDay)) → \(fmtVal(new, isDate: isDate, timeOnly: sameDay))"
                 }
                 return parts.isEmpty ? head : "\(head)  \(parts.joined(separator: ", "))"
-            default:
-                return head
+            default: return head
             }
         }
     }
@@ -500,18 +492,7 @@ struct CommandLineService {
         ledgerEvents: Set<StoreDomainEvent>, effectiveChanges: [CommandLineCommit.RowChange],
         preState: WritableState, postState: WritableState
     ) -> Set<StoreDomainEvent> {
-        var events = ledgerEvents
-        var ledgerRows = 0, touchedOpenLedger = false
-        var minStart: Date?, maxEnd: Date?
-        func noteLedger(_ row: [String: JSONValue]?) {
-            guard let row, let rawStart = row["startedAt"]?.stringValue else { return }
-            ledgerRows += 1
-            if row["endedAt"] == .null { touchedOpenLedger = true; return }
-            guard ledgerRows <= 32, let start = CommandLineDate.parse(rawStart),
-                  let end = row["endedAt"]?.stringValue.flatMap(CommandLineDate.parse) else { return }
-            minStart = minStart.map { min($0, start) } ?? start
-            maxEnd = maxEnd.map { max($0, end) } ?? end
-        }
+        var events = ledgerEvents, touchedLedgerHistory = false
         for ch in effectiveChanges {
             switch ch.table {
             case "tasks", "taskCategories", "taskCategoryAssignments", "taskRecurrenceRules", "taskRecurrenceOccurrences", "taskQuantityGoals", "taskQuantityEntries":
@@ -521,8 +502,10 @@ struct CommandLineService {
             case "countdownEvents": events.insert(.countdownChanged)
             case "syncedPreferences": events.insert(.preferenceChanged)
             case "segments", "sessions":
-                noteLedger(preState[ch.table]?[ch.id])
-                noteLedger(postState[ch.table]?[ch.id])
+                touchedLedgerHistory = true
+                if ch.table == "segments", preState["segments"]?[ch.id]?["endedAt"] == .null || postState["segments"]?[ch.id]?["endedAt"] == .null {
+                    events.insert(.ledgerChanged(taskID: nil, dateInterval: nil, isVisible: true))
+                }
             case "pomodoroRuns":
                 for row in [preState["pomodoroRuns"]?[ch.id], postState["pomodoroRuns"]?[ch.id]].compactMap(\.self) {
                     if let tid = row["taskID"]?.stringValue.flatMap(UUID.init(uuidString:)) { events.insert(.pomodoroChanged(taskID: tid)) }
@@ -530,14 +513,11 @@ struct CommandLineService {
             default: break
             }
         }
-        if touchedOpenLedger { events.insert(.ledgerChanged(taskID: nil, dateInterval: nil, isVisible: true)) }
-        if ledgerRows > 32 {
+        if touchedLedgerHistory {
             events = Set(events.map {
                 if case let .ledgerChanged(tid, _, vis) = $0 { .ledgerChanged(taskID: tid, dateInterval: nil, isVisible: vis) } else { $0 }
             })
             events.insert(.ledgerChanged(taskID: nil, dateInterval: nil, isVisible: false))
-        } else if let s = minStart, let e = maxEnd {
-            events.insert(.ledgerChanged(taskID: nil, dateInterval: StoreInvalidationRange(start: s, end: e), isVisible: false))
         }
         return events
     }

@@ -24,15 +24,17 @@ struct StoreScopedTimerCommandCoordinator {
 
     /// Stops one timer: the given one, the task's only one, or the only one
     /// running. Stops nothing when that does not identify exactly one.
-    func stop(segmentID: UUID? = nil, taskID: UUID? = nil, note: String? = nil) throws -> LedgerCommandResult {
+    func stop(segmentID: UUID? = nil, taskID: UUID? = nil) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
-            try Self.stop(segmentID: segmentID, taskID: taskID, note: note, in: ledger)
+            try Self.stop(segmentID: segmentID, taskID: taskID, in: ledger)
         }
     }
 
     func stopAll() throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
-            try Self.stopAll(in: ledger)
+            for segment in try ledger.time.activeSegments() {
+                try ledger.stop(segment)
+            }
             return nil
         }
     }
@@ -89,11 +91,5 @@ struct StoreScopedTimerCommandCoordinator {
             session.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
         }
         return segment.id
-    }
-
-    static func stopAll(in ledger: LedgerTransaction) throws {
-        for segment in try ledger.time.activeSegments() {
-            try ledger.stop(segment)
-        }
     }
 }

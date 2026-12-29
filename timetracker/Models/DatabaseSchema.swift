@@ -2,14 +2,8 @@ import Foundation
 import SwiftData
 
 /// A JSON value exchanged between Swift and JavaScript for database rows.
-nonisolated enum JSONValue: Codable, Hashable, Sendable {
-    case null
-    case bool(Bool)
-    case int(Int)
-    case double(Double)
-    case string(String)
-    case array([JSONValue])
-    case object([String: JSONValue])
+nonisolated enum JSONValue: Codable, Equatable, Sendable {
+    case null, bool(Bool), int(Int), double(Double), string(String), array([JSONValue]), object([String: JSONValue])
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.singleValueContainer()
@@ -42,8 +36,7 @@ nonisolated enum JSONValue: Codable, Hashable, Sendable {
         case let (.bool(a), .bool(b)): a == b
         case let (.int(a), .int(b)): a == b
         case let (.double(a), .double(b)): a == b
-        case let (.int(a), .double(b)), let (.double(b), .int(a)):
-            b.isFinite && Double(a) == b && Int(exactly: b) == a
+        case let (.int(a), .double(b)), let (.double(b), .int(a)): b.isFinite && Double(a) == b && Int(exactly: b) == a
         case let (.string(a), .string(b)): a == b
         case let (.array(a), .array(b)): a == b
         case let (.object(a), .object(b)): a == b
@@ -51,41 +44,23 @@ nonisolated enum JSONValue: Codable, Hashable, Sendable {
         }
     }
 
-    func hash(into hasher: inout Hasher) {
-        switch self {
-        case .null: hasher.combine(0)
-        case let .bool(v): hasher.combine(1); hasher.combine(v)
-        case let .int(v):
-            if Int(exactly: Double(v)) == v { hasher.combine(2); hasher.combine(Double(v)) }
-            else { hasher.combine(3); hasher.combine(v) }
-        case let .double(v): hasher.combine(2); hasher.combine(v)
-        case let .string(v): hasher.combine(4); hasher.combine(v)
-        case let .array(v): hasher.combine(5); hasher.combine(v)
-        case let .object(v): hasher.combine(6); hasher.combine(v)
-        }
-    }
-
     var stringValue: String? { if case let .string(v) = self { v } else { nil } }
     var boolValue: Bool? { if case let .bool(v) = self { v } else { nil } }
     var arrayValue: [JSONValue]? { if case let .array(v) = self { v } else { nil } }
     var intValue: Int? {
-        switch self {
-        case let .int(v): v
-        case let .double(v) where v.isFinite: Int(exactly: v)
-        default: nil
-        }
+        if case let .int(v) = self { return v }
+        if case let .double(v) = self, v.isFinite { return Int(exactly: v) }
+        return nil
     }
 
     var doubleValue: Double? {
-        switch self {
-        case let .double(v) where v.isFinite: v
-        case let .int(v): Double(v)
-        default: nil
-        }
+        if case let .double(v) = self, v.isFinite { return v }
+        if case let .int(v) = self { return Double(v) }
+        return nil
     }
 }
 
-/// Millisecond-precision local ISO-8601 formatting (with offset) and unified parsing.
+/// Millisecond-precision local ISO-8601 formatting (with offset) and parsing.
 nonisolated enum CommandLineDate {
     private static let withFraction = Date.ISO8601FormatStyle(
         timeZoneSeparator: .colon, includingFractionalSeconds: true, timeZone: .autoupdatingCurrent
@@ -93,10 +68,6 @@ nonisolated enum CommandLineDate {
     private static let withoutFraction = Date.ISO8601FormatStyle(
         timeZoneSeparator: .colon, includingFractionalSeconds: false, timeZone: .autoupdatingCurrent
     )
-    private static let localWithFraction = Date.ISO8601FormatStyle(timeZone: .autoupdatingCurrent)
-        .year().month().day().dateTimeSeparator(.standard).time(includingFractionalSeconds: true)
-    private static let localWithoutFraction = Date.ISO8601FormatStyle(timeZone: .autoupdatingCurrent)
-        .year().month().day().dateTimeSeparator(.standard).time(includingFractionalSeconds: false)
 
     static func format(_ date: Date) -> String {
         let roundedMs = (date.timeIntervalSince1970 * 1000.0).rounded()
@@ -106,17 +77,16 @@ nonisolated enum CommandLineDate {
     }
 
     static func parse(_ string: String) -> Date? {
-        let s = string.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "T")
-        let normalized = switch s.count {
-        case 10 where s.allSatisfy { $0.isNumber || $0 == "-" }: "\(s)T00:00:00"
-        case 16 where s.contains("T"): "\(s):00"
-        default: s
-        }
-        let parsed = (try? withFraction.parse(normalized))
-            ?? (try? withoutFraction.parse(normalized))
-            ?? (try? localWithFraction.parse(normalized))
-            ?? (try? localWithoutFraction.parse(normalized))
+        let parsed = (try? withFraction.parse(string)) ?? (try? withoutFraction.parse(string))
         return parsed.map { Date(timeIntervalSince1970: ($0.timeIntervalSince1970 * 1000.0).rounded() / 1000.0) }
+    }
+
+    static func short(_ iso: String, timeOnly: Bool = false) -> String {
+        guard iso.count >= 19 else { return iso }
+        let day = iso.prefix(10), hm = iso.dropFirst(11).prefix(5), sec = iso.dropFirst(17).prefix(2)
+        let ms = iso.count >= 23 && iso.dropFirst(19).prefix(1) == "." ? String(iso.dropFirst(20).prefix(3)) : "000"
+        let time = "\(hm)\(sec != "00" || ms != "000" ? ":\(sec)" : "")\(ms != "000" ? ".\(ms)" : "")"
+        return timeOnly ? time : "\(day) \(time)"
     }
 
     static func ceilToMillisecond(_ date: Date) -> Date {
@@ -146,143 +116,145 @@ nonisolated struct DatabaseFieldError: Error {
     let reason: String
 }
 
+nonisolated struct DatabaseReference: Codable, Equatable, Sendable {
+    let field: String
+    let table: String
+    let cascades: Bool
+}
+
 nonisolated protocol DatabaseColumnValue {
     static var isDateColumn: Bool { get }
     static var optionalDefault: JSONValue? { get }
     var toJSON: JSONValue { get }
     var toExport: ExportValue? { get }
+    var asUUID: UUID? { get }
     static func fromJSON(_ value: JSONValue, field: String) throws -> Self
 }
 
 nonisolated extension DatabaseColumnValue {
     static var isDateColumn: Bool { false }
     static var optionalDefault: JSONValue? { nil }
+    var asUUID: UUID? { nil }
 }
 
-extension UUID: DatabaseColumnValue {
-    nonisolated var toJSON: JSONValue { .string(uuidString) }
-    nonisolated var toExport: ExportValue? { .uuid(self) }
-    nonisolated static func fromJSON(_ value: JSONValue, field: String) throws -> UUID {
-        guard let raw = value.stringValue, let id = UUID(uuidString: raw) else {
-            throw DatabaseFieldError(field: field, reason: "expected a UUID string")
-        }
+nonisolated extension UUID: DatabaseColumnValue {
+    var toJSON: JSONValue { .string(uuidString) }
+    var toExport: ExportValue? { .uuid(self) }
+    var asUUID: UUID? { self }
+    static func fromJSON(_ v: JSONValue, field: String) throws -> UUID {
+        guard let id = v.stringValue.flatMap(UUID.init(uuidString:)) else { throw DatabaseFieldError(field: field, reason: "expected a UUID string") }
         return id
     }
 }
 
-extension String: DatabaseColumnValue {
-    nonisolated var toJSON: JSONValue { .string(self) }
-    nonisolated var toExport: ExportValue? { .string(self) }
-    nonisolated static func fromJSON(_ value: JSONValue, field: String) throws -> String {
-        guard let text = value.stringValue else { throw DatabaseFieldError(field: field, reason: "expected a string") }
-        return text
+nonisolated extension String: DatabaseColumnValue {
+    var toJSON: JSONValue { .string(self) }
+    var toExport: ExportValue? { .string(self) }
+    static func fromJSON(_ v: JSONValue, field: String) throws -> String {
+        guard let s = v.stringValue else { throw DatabaseFieldError(field: field, reason: "expected a string") }
+        return s
     }
 }
 
-extension Bool: DatabaseColumnValue {
-    nonisolated var toJSON: JSONValue { .bool(self) }
-    nonisolated var toExport: ExportValue? { .bool(self) }
-    nonisolated static func fromJSON(_ value: JSONValue, field: String) throws -> Bool {
-        guard let flag = value.boolValue else { throw DatabaseFieldError(field: field, reason: "expected a boolean") }
-        return flag
+nonisolated extension Bool: DatabaseColumnValue {
+    var toJSON: JSONValue { .bool(self) }
+    var toExport: ExportValue? { .bool(self) }
+    static func fromJSON(_ v: JSONValue, field: String) throws -> Bool {
+        guard let b = v.boolValue else { throw DatabaseFieldError(field: field, reason: "expected a boolean") }
+        return b
     }
 }
 
-extension Int: DatabaseColumnValue {
-    nonisolated var toJSON: JSONValue { .int(self) }
-    nonisolated var toExport: ExportValue? { .int(self) }
-    nonisolated static func fromJSON(_ value: JSONValue, field: String) throws -> Int {
-        guard let n = value.intValue else { throw DatabaseFieldError(field: field, reason: "expected an integer") }
+nonisolated extension Int: DatabaseColumnValue {
+    var toJSON: JSONValue { .int(self) }
+    var toExport: ExportValue? { .int(self) }
+    static func fromJSON(_ v: JSONValue, field: String) throws -> Int {
+        guard let n = v.intValue else { throw DatabaseFieldError(field: field, reason: "expected an integer") }
         return n
     }
 }
 
-extension Double: DatabaseColumnValue {
-    nonisolated var toJSON: JSONValue { .double(self) }
-    nonisolated var toExport: ExportValue? { .double(self) }
-    nonisolated static func fromJSON(_ value: JSONValue, field: String) throws -> Double {
-        guard let n = value.doubleValue else { throw DatabaseFieldError(field: field, reason: "expected a finite number") }
+nonisolated extension Double: DatabaseColumnValue {
+    var toJSON: JSONValue { .double(self) }
+    var toExport: ExportValue? { .double(self) }
+    static func fromJSON(_ v: JSONValue, field: String) throws -> Double {
+        guard let n = v.doubleValue else { throw DatabaseFieldError(field: field, reason: "expected a finite number") }
         return n
     }
 }
 
-extension Date: DatabaseColumnValue {
-    nonisolated static var isDateColumn: Bool { true }
-    nonisolated var toJSON: JSONValue { .string(CommandLineDate.format(self)) }
-    nonisolated var toExport: ExportValue? { .date(self) }
-    nonisolated static func fromJSON(_ value: JSONValue, field: String) throws -> Date {
-        guard let raw = value.stringValue, let date = CommandLineDate.parse(raw) else {
-            throw DatabaseFieldError(field: field, reason: "expected an ISO-8601 date string")
-        }
-        return date
+nonisolated extension Date: DatabaseColumnValue {
+    static var isDateColumn: Bool { true }
+    var toJSON: JSONValue { .string(CommandLineDate.format(self)) }
+    var toExport: ExportValue? { .date(self) }
+    static func fromJSON(_ v: JSONValue, field: String) throws -> Date {
+        guard let d = v.stringValue.flatMap(CommandLineDate.parse) else { throw DatabaseFieldError(field: field, reason: "expected an ISO-8601 date string") }
+        return d
     }
 }
 
-extension Optional: DatabaseColumnValue where Wrapped: DatabaseColumnValue {
-    nonisolated static var isDateColumn: Bool { Wrapped.isDateColumn }
-    nonisolated static var optionalDefault: JSONValue? { .null }
-    nonisolated var toJSON: JSONValue { self?.toJSON ?? .null }
-    nonisolated var toExport: ExportValue? { self?.toExport }
-    nonisolated static func fromJSON(_ value: JSONValue, field: String) throws -> Wrapped? {
-        if value == .null { return nil }
-        return try Wrapped.fromJSON(value, field: field)
+nonisolated extension Optional: DatabaseColumnValue where Wrapped: DatabaseColumnValue {
+    static var isDateColumn: Bool { Wrapped.isDateColumn }
+    static var optionalDefault: JSONValue? { .null }
+    var toJSON: JSONValue { self?.toJSON ?? .null }
+    var toExport: ExportValue? { self?.toExport }
+    var asUUID: UUID? { self?.asUUID }
+    static func fromJSON(_ v: JSONValue, field: String) throws -> Wrapped? {
+        v == .null ? nil : try Wrapped.fromJSON(v, field: field)
     }
 }
 
-/// Describes one column on a SwiftData model for both `tt` read/write and `UserDataExport`.
+/// Describes one column on a SwiftData model for `tt` read/write, validation, cascades, and `UserDataExport`.
 nonisolated struct DatabaseField<Model> {
     let name: String
     let exportName: String
     let isReadOnly: Bool
     let isDate: Bool
     let defaultValue: JSONValue?
+    let reference: DatabaseReference?
     let read: (Model) -> JSONValue
     let exportRead: (Model) -> ExportValue?
+    let readUUID: ((Model) -> UUID?)?
     let write: ((Model, JSONValue) throws -> Void)?
 
     static func readOnly<Value: DatabaseColumnValue>(
-        _ name: String,
-        _ keyPath: KeyPath<Model, Value>
+        _ name: String, exportName: String? = nil, _ keyPath: KeyPath<Model, Value>
     ) -> Self {
         Self(
-            name: name, exportName: name, isReadOnly: true, isDate: Value.isDateColumn, defaultValue: nil,
-            read: { $0[keyPath: keyPath].toJSON },
-            exportRead: { $0[keyPath: keyPath].toExport },
-            write: nil
+            name: name, exportName: exportName ?? name, isReadOnly: true, isDate: Value.isDateColumn,
+            defaultValue: nil, reference: nil,
+            read: { $0[keyPath: keyPath].toJSON }, exportRead: { $0[keyPath: keyPath].toExport },
+            readUUID: nil, write: nil
         )
     }
 
     static func col<Value: DatabaseColumnValue>(
-        _ name: String,
-        exportName: String? = nil,
-        default defaultValue: Value? = nil,
+        _ name: String, exportName: String? = nil, default defaultValue: Value? = nil,
+        references refTable: String? = nil, cascades: Bool = true,
         _ keyPath: ReferenceWritableKeyPath<Model, Value>
     ) -> Self {
         Self(
-            name: name,
-            exportName: exportName ?? name,
-            isReadOnly: false,
-            isDate: Value.isDateColumn,
+            name: name, exportName: exportName ?? name, isReadOnly: false, isDate: Value.isDateColumn,
             defaultValue: defaultValue?.toJSON ?? Value.optionalDefault,
-            read: { $0[keyPath: keyPath].toJSON },
-            exportRead: { $0[keyPath: keyPath].toExport },
+            reference: refTable.map { DatabaseReference(field: name, table: $0, cascades: cascades) },
+            read: { $0[keyPath: keyPath].toJSON }, exportRead: { $0[keyPath: keyPath].toExport },
+            readUUID: refTable == nil ? nil : { $0[keyPath: keyPath].asUUID },
             write: { model, json in model[keyPath: keyPath] = try Value.fromJSON(json, field: name) }
         )
     }
 
     static func jsonString(
-        _ name: String,
-        exportName: String,
-        _ keyPath: ReferenceWritableKeyPath<Model, String>
+        _ name: String, exportName: String, _ keyPath: ReferenceWritableKeyPath<Model, String>
     ) -> Self {
         Self(
-            name: name, exportName: exportName, isReadOnly: false, isDate: false, defaultValue: nil,
+            name: name, exportName: exportName, isReadOnly: false, isDate: false,
+            defaultValue: nil, reference: nil,
             read: { (try? JSONDecoder().decode(JSONValue.self, from: Data($0[keyPath: keyPath].utf8))) ?? .null },
-            exportRead: { .string($0[keyPath: keyPath]) },
+            exportRead: { .string($0[keyPath: keyPath]) }, readUUID: nil,
             write: { model, json in
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-                model[keyPath: keyPath] = try String(decoding: encoder.encode(json), as: UTF8.self)
+                let enc = JSONEncoder()
+                enc.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+                model[keyPath: keyPath] = try String(decoding: enc.encode(json), as: UTF8.self)
             }
         )
     }
@@ -294,51 +266,69 @@ nonisolated struct CommandLineTableSchema: Codable, Equatable, Sendable {
     let readOnlyFields: [String]
     let defaults: [String: JSONValue]
     let dateFields: [String]
+    let references: [DatabaseReference]
+    let uniqueFields: [String]
+    let titleField: String?
 }
 
-nonisolated protocol AnyDatabaseTable {
+nonisolated protocol AnyDatabaseTable: Sendable {
     var name: String { get }
+    var titleField: String? { get }
+    var references: [DatabaseReference] { get }
+    var hasLogicalKey: Bool { get }
     var schemaDescriptor: CommandLineTableSchema { get }
     var writableFieldNames: Set<String> { get }
     var dateFieldNames: Set<String> { get }
 
+    func deterministicID(keyParts: [String]) -> UUID?
     func project(context: ModelContext) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]])
     func activeWritableRows(context: ModelContext) throws -> [UUID: [String: JSONValue]]
     func exportRows(context: ModelContext) throws -> [[String: ExportValue]]
+    func liveIDs(context: ModelContext) throws -> Set<UUID>
+    func titleByID(context: ModelContext) throws -> [UUID: String]
     func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, context: ModelContext) throws
     func applyUpserts(
         _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
         protectedIDs: Set<UUID>, at now: Date, deviceID: String, context: ModelContext
     ) throws
+    func cascadeDelete(
+        parentDeletes: [String: Set<UUID>], skipIDs: Set<UUID>,
+        isUndo: Bool, plannedDeletes: Set<UUID>, allowUndoCascade: Bool,
+        at now: Date, deviceID: String, context: ModelContext,
+        onDelete: ((any PersistentModel) throws -> Void)?
+    ) throws -> (deleted: Set<UUID>, unexpected: [String])
+    func checkReferences(
+        upsertedIDs: Set<UUID>, upsertedFields: [UUID: Set<String>],
+        liveIDsFor: (String) throws -> Set<UUID>, context: ModelContext
+    ) throws
+    func checkUnique(touchedIDs: Set<UUID>, context: ModelContext) throws
 }
 
-nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersistentUUIDModel>: AnyDatabaseTable {
+nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersistentUUIDModel>: AnyDatabaseTable, @unchecked Sendable {
     let name: String
+    var titleField: String?
     let fields: [DatabaseField<Model>]
-    let logicalKey: ((Model) -> String)?
-    let includeRow: (Model) -> Bool
+    var logicalKey: ((Model) -> String)?
+    var uniqueFields: [String] = []
+    var makeID: (([String]) -> UUID?)?
+    var includeRow: (Model) -> Bool = { _ in true }
     let sortRows: (Model, Model) -> Bool
-    let exportExtras: [(String, (Model) -> ExportValue?)]
-    let makeEmpty: (UUID, Date, String) -> Model
+    var exportExtras: [(String, (Model) -> ExportValue?)] = []
+    let makeEmpty: (Date, String) -> Model
 
-    var writableFieldNames: Set<String> {
-        Set(fields.filter { $0.isReadOnly == false }.map(\.name))
-    }
-
-    var dateFieldNames: Set<String> {
-        Set(fields.filter(\.isDate).map(\.name))
-    }
+    var references: [DatabaseReference] { fields.compactMap(\.reference) }
+    var hasLogicalKey: Bool { logicalKey != nil }
+    var writableFieldNames: Set<String> { Set(fields.filter { !$0.isReadOnly }.map(\.name)) }
+    var dateFieldNames: Set<String> { Set(fields.filter(\.isDate).map(\.name)) }
+    func deterministicID(keyParts: [String]) -> UUID? { makeID?(keyParts) }
 
     var schemaDescriptor: CommandLineTableSchema {
-        let defaults = fields.reduce(into: [String: JSONValue]()) { result, field in
-            if field.isReadOnly == false, let value = field.defaultValue { result[field.name] = value }
-        }
-        return CommandLineTableSchema(
-            name: name,
-            fields: fields.map(\.name),
+        CommandLineTableSchema(
+            name: name, fields: fields.map(\.name),
             readOnlyFields: fields.filter(\.isReadOnly).map(\.name),
-            defaults: defaults,
-            dateFields: fields.filter(\.isDate).map(\.name)
+            defaults: fields.reduce(into: [:]) { if !$1.isReadOnly, let v = $1.defaultValue { $0[$1.name] = v } },
+            dateFields: fields.filter(\.isDate).map(\.name),
+            references: references, uniqueFields: uniqueFields, titleField: titleField
         )
     }
 
@@ -351,11 +341,18 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         return logicalKey.map { Array(rows.logicalWinners(by: $0).values) } ?? rows
     }
 
+    func liveIDs(context: ModelContext) throws -> Set<UUID> {
+        try Set(fetchWinners(context: context).compactMap { $0.deletedAt == nil ? $0.id : nil })
+    }
+
+    func titleByID(context: ModelContext) throws -> [UUID: String] {
+        guard let titleField, let field = fields.first(where: { $0.name == titleField }) else { return [:] }
+        return try fetchDeduplicated(context: context).reduce(into: [:]) { if let s = field.read($1).stringValue { $0[$1.id] = s } }
+    }
+
     func project(context: ModelContext) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]]) {
         let winners = try fetchWinners(context: context)
-        let read: (Model) -> [String: JSONValue] = { row in
-            fields.reduce(into: [:]) { $0[$1.name] = $1.read(row) }
-        }
+        let read: (Model) -> [String: JSONValue] = { row in fields.reduce(into: [:]) { $0[$1.name] = $1.read(row) } }
         return (
             winners.filter { $0.deletedAt == nil }.sorted(by: sortRows).map(read),
             winners.filter { $0.deletedAt != nil }.sorted(by: sortRows).map { row in
@@ -367,36 +364,26 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     }
 
     func activeWritableRows(context: ModelContext) throws -> [UUID: [String: JSONValue]] {
-        let writable = fields.filter { $0.isReadOnly == false }
-        return try fetchWinners(context: context)
-            .filter { $0.deletedAt == nil }
-            .reduce(into: [:]) { map, row in
-                map[row.id] = writable.reduce(into: [:]) { $0[$1.name] = $1.read(row) }
-            }
+        let writable = fields.filter { !$0.isReadOnly }
+        return try fetchWinners(context: context).filter { $0.deletedAt == nil }.reduce(into: [:]) { map, row in
+            map[row.id] = writable.reduce(into: [:]) { $0[$1.name] = $1.read(row) }
+        }
     }
 
     func exportRows(context: ModelContext) throws -> [[String: ExportValue]] {
         try fetchDeduplicated(context: context).sorted { $0.id < $1.id }.map { model in
             var obj: [String: ExportValue] = [:]
-            for field in fields { if let value = field.exportRead(model) { obj[field.exportName] = value } }
-            if let deletedAt = model.deletedAt { obj["deletedAt"] = .date(deletedAt) }
-            for (key, reader) in exportExtras { if let value = reader(model) { obj[key] = value } }
+            for f in fields { if let v = f.exportRead(model) { obj[f.exportName] = v } }
+            if let d = model.deletedAt { obj["deletedAt"] = .date(d) }
+            for (k, r) in exportExtras { if let v = r(model) { obj[k] = v } }
             return obj
         }
     }
 
     func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, context: ModelContext) throws {
-        guard ids.isEmpty == false else { return }
-        let allRows = try fetchDeduplicated(context: context)
-        let winners = logicalKey.map { Array(allRows.logicalWinners(by: $0).values) } ?? allRows
-        let latestByKey = logicalKey.map { key in
-            allRows.reduce(into: [String: Date]()) { $0[key($1)] = max($0[key($1)] ?? .distantPast, $1.updatedAt) }
-        }
-        for target in winners where ids.contains(target.id) && target.deletedAt == nil {
-            let stamp = logicalKey.flatMap { latestByKey?[$0(target)] }.map {
-                PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: $0)
-            } ?? now
-            target.markDeleted(at: stamp, deviceID: deviceID)
+        guard !ids.isEmpty else { return }
+        for target in try fetchWinners(context: context) where ids.contains(target.id) && target.deletedAt == nil {
+            target.markDeleted(at: now, deviceID: deviceID)
         }
     }
 
@@ -404,30 +391,36 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
         protectedIDs: Set<UUID>, at now: Date, deviceID: String, context: ModelContext
     ) throws {
-        guard rows.isEmpty == false else { return }
+        guard !rows.isEmpty else { return }
         let byName = Dictionary(uniqueKeysWithValues: fields.map { ($0.name, $0) })
-        let writable = fields.filter { $0.isReadOnly == false }
-        let required = writable.filter { $0.defaultValue == nil }
+        let writable = fields.filter { !$0.isReadOnly }, required = writable.filter { $0.defaultValue == nil }
         let allRows = try fetchDeduplicated(context: context)
         var byID = Dictionary(uniqueKeysWithValues: allRows.map { ($0.id, $0) })
         var byKey = logicalKey.map { Dictionary(grouping: allRows, by: $0) } ?? [:]
 
         for (id, after, isCreateOrRestore) in rows {
             for fieldName in after.keys.sorted() {
-                guard let field = byName[fieldName], field.isReadOnly == false else {
-                    let allowed = writable.map(\.name).joined(separator: ", ")
-                    throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(fieldName): unknown or read-only field. Writable fields: \(allowed)")
+                guard let field = byName[fieldName], !field.isReadOnly else {
+                    throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(fieldName): unknown or read-only field. Writable fields: \(writable.map(\.name).joined(separator: ", "))")
                 }
             }
-            let existingByID = byID[id]
-            let prevKey = existingByID.flatMap { logicalKey?($0) }
+            let existingByID = byID[id], prevKey = existingByID.flatMap { logicalKey?($0) }
             let target: Model
 
             if isCreateOrRestore {
                 for field in required where after[field.name] == nil {
                     throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(field.name): required field is missing.")
                 }
-                target = existingByID ?? { let m = makeEmpty(id, now, deviceID); context.insert(m); byID[id] = m; return m }()
+                if let existingByID { target = existingByID }
+                else {
+                    let m = makeEmpty(now, deviceID)
+                    m.id = id
+                    m.createdAt = now
+                    m.updatedAt = now
+                    context.insert(m)
+                    byID[id] = m
+                    target = m
+                }
                 for field in writable { try write(field: field, value: after[field.name] ?? field.defaultValue!, to: target, id: id) }
                 target.deletedAt = nil
             } else {
@@ -435,7 +428,7 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
                     throw CommandLineError(code: .conflict, message: "\(name) (\(id.uuidString)): row was deleted or does not exist.")
                 }
                 target = existing
-                guard after.isEmpty == false else { continue }
+                guard !after.isEmpty else { continue }
                 for (fieldName, value) in after { try write(field: byName[fieldName]!, value: value, to: target, id: id) }
             }
 
@@ -444,17 +437,73 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
                 let key = logicalKey(target)
                 if let prevKey, prevKey != key { byKey[prevKey]?.removeAll { $0.id == target.id } }
                 let sameKey = (byKey[key] ?? []).filter { $0.id != target.id }
-                for loser in sameKey where loser.deletedAt == nil && protectedIDs.contains(loser.id) == false {
+                for loser in sameKey where loser.deletedAt == nil && !protectedIDs.contains(loser.id) {
                     loser.markDeleted(at: now, deviceID: deviceID)
                 }
                 observed.append(contentsOf: sameKey.map(\.updatedAt))
                 if existingByID == nil || prevKey != key { byKey[key, default: []].append(target) }
             }
             if observed.isEmpty {
-                target.updatedAt = now; target.deviceID = deviceID
+                target.updatedAt = now
+                target.deviceID = deviceID
                 (target as? ClientMutationTrackedModel)?.clientMutationID = UUID()
             } else {
                 target.markMutated(at: PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: observed), deviceID: deviceID)
+            }
+        }
+    }
+
+    func cascadeDelete(
+        parentDeletes: [String: Set<UUID>], skipIDs: Set<UUID>,
+        isUndo: Bool, plannedDeletes: Set<UUID>, allowUndoCascade: Bool,
+        at now: Date, deviceID: String, context: ModelContext,
+        onDelete: ((any PersistentModel) throws -> Void)?
+    ) throws -> (deleted: Set<UUID>, unexpected: [String]) {
+        let activeRefs = fields.compactMap { field -> (DatabaseField<Model>, Set<UUID>)? in
+            guard let ref = field.reference, ref.cascades, let ids = parentDeletes[ref.table], !ids.isEmpty else { return nil }
+            return (field, ids)
+        }
+        guard !activeRefs.isEmpty else { return ([], []) }
+        let titleReader = titleField.flatMap { name in fields.first { $0.name == name }?.read }
+        var deleted: Set<UUID> = [], unexpected: [String] = []
+        for row in try fetchWinners(context: context) where row.deletedAt == nil && !skipIDs.contains(row.id) {
+            guard activeRefs.contains(where: { field, ids in field.readUUID?(row).map(ids.contains) == true }) else { continue }
+            if isUndo, !allowUndoCascade, !plannedDeletes.contains(row.id) {
+                unexpected.append("\(name) \(String(row.id.uuidString.prefix(8)))\(titleReader?(row).stringValue.map { " \($0)" } ?? "")")
+                continue
+            }
+            deleted.insert(row.id)
+            if let onDelete { try onDelete(row) } else { row.markDeleted(at: now, deviceID: deviceID) }
+        }
+        return (deleted, unexpected)
+    }
+
+    func checkReferences(
+        upsertedIDs: Set<UUID>, upsertedFields: [UUID: Set<String>],
+        liveIDsFor: (String) throws -> Set<UUID>, context: ModelContext
+    ) throws {
+        let refFields = fields.filter { $0.reference != nil }
+        let changedNames = Set(upsertedFields.values.flatMap(\.self)).intersection(refFields.map(\.name))
+        guard !upsertedIDs.isEmpty, !changedNames.isEmpty else { return }
+        for row in try fetchWinners(context: context) where row.deletedAt == nil && upsertedIDs.contains(row.id) {
+            let changed = upsertedFields[row.id] ?? []
+            for field in refFields where changed.contains(field.name) {
+                guard let targetID = field.readUUID?(row), let ref = field.reference else { continue }
+                guard try liveIDsFor(ref.table).contains(targetID) else {
+                    throw CommandLineError(code: .refused, message: "\(name) (\(row.id.uuidString)): \(field.name) \(targetID.uuidString) does not exist or is deleted.")
+                }
+            }
+        }
+    }
+
+    func checkUnique(touchedIDs: Set<UUID>, context: ModelContext) throws {
+        guard let logicalKey, !touchedIDs.isEmpty else { return }
+        let live = try fetchDeduplicated(context: context).filter { $0.deletedAt == nil }
+        let touchedKeys = Set(live.filter { touchedIDs.contains($0.id) }.map(logicalKey))
+        let keyName = uniqueFields.joined(separator: "+")
+        for (key, group) in Dictionary(grouping: live.filter { touchedKeys.contains(logicalKey($0)) }, by: logicalKey) where group.count > 1 {
+            if let hit = group.first(where: { touchedIDs.contains($0.id) }) {
+                throw CommandLineError(code: .refused, message: "\(name) (\(hit.id.uuidString)): duplicate \(keyName) \"\(key)\".")
             }
         }
     }
@@ -467,7 +516,7 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     }
 }
 
-/// The single field manifest for all 15 business tables, shared by `tt` read/write and `UserDataExport`.
+/// The single manifest of all 15 business tables, columns, and foreign-key relations.
 nonisolated enum DatabaseSchema {
     private static func meta<M: SoftDeletablePersistentUUIDModel>() -> [DatabaseField<M>] {
         [.readOnly("id", \.id), .readOnly("createdAt", \.createdAt), .readOnly("updatedAt", \.updatedAt)]
@@ -484,55 +533,46 @@ nonisolated enum DatabaseSchema {
         ]
     }
 
+    static func deterministicID(table: String, keyParts: [String]) -> UUID? {
+        tables.first { $0.name == table }?.deterministicID(keyParts: keyParts)
+    }
+
     static var tasksTable: DatabaseTable<TaskNode> {
         DatabaseTable(
-            name: "tasks",
+            name: "tasks", titleField: "title",
             fields: meta() + [
-                .col("title", \.title), .col("parentID", \.parentID),
-                .col("sortOrder", default: 0.0, \.sortOrder),
-                .col("colorHex", \.colorHex), .col("iconName", \.iconName),
-                .col("estimatedSeconds", \.estimatedSeconds), .col("dueAt", \.dueAt),
-                .col("notes", \.notes), .col("archivedAt", \.archivedAt),
+                .col("title", \.title), .col("parentID", references: "tasks", \.parentID),
+                .col("sortOrder", default: 0.0, \.sortOrder), .col("colorHex", \.colorHex),
+                .col("iconName", \.iconName), .col("estimatedSeconds", \.estimatedSeconds),
+                .col("dueAt", \.dueAt), .col("notes", \.notes), .col("archivedAt", \.archivedAt),
             ],
-            logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.sortOrder, $0.title, $0.createdAt, $0.id) < ($1.sortOrder, $1.title, $1.createdAt, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = TaskNode(title: "", parentID: nil, deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { TaskNode(title: "", parentID: nil, deviceID: $1) }
         )
     }
 
     static var taskCategoriesTable: DatabaseTable<TaskCategory> {
         DatabaseTable(
-            name: "taskCategories",
+            name: "taskCategories", titleField: "title",
             fields: meta() + [
                 .col("title", \.title), .col("colorHex", \.colorHex), .col("iconName", \.iconName),
-                .col("includesInForecast", default: true, \.includesInForecast),
-                .col("sortOrder", default: 0.0, \.sortOrder),
+                .col("includesInForecast", default: true, \.includesInForecast), .col("sortOrder", default: 0.0, \.sortOrder),
             ],
-            logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.sortOrder, $0.title, $0.createdAt, $0.id) < ($1.sortOrder, $1.title, $1.createdAt, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = TaskCategory(title: "", deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { TaskCategory(title: "", deviceID: $1) }
         )
     }
 
     static var taskCategoryAssignmentsTable: DatabaseTable<TaskCategoryAssignment> {
         DatabaseTable(
             name: "taskCategoryAssignments",
-            fields: meta() + [.col("taskID", \.taskID), .col("categoryID", \.categoryID)],
-            logicalKey: { $0.taskID.uuidString }, includeRow: { _ in true },
+            fields: meta() + [
+                .col("taskID", references: "tasks", \.taskID),
+                .col("categoryID", references: "taskCategories", \.categoryID),
+            ],
+            logicalKey: { $0.taskID.uuidString }, uniqueFields: ["taskID"],
             sortRows: { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = TaskCategoryAssignment(taskID: UUID(), categoryID: UUID(), deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { TaskCategoryAssignment(taskID: UUID(), categoryID: UUID(), deviceID: $1) }
         )
     }
 
@@ -540,17 +580,12 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "sessions",
             fields: meta() + [
-                .col("taskID", \.taskID), .col("titleSnapshot", \.titleSnapshot),
+                .col("taskID", references: "tasks", \.taskID), .col("titleSnapshot", \.titleSnapshot),
                 .col("source", exportName: "sourceRaw", default: TimeSessionSource.manual.rawValue, \.sourceRaw),
-                .col("startedAt", \.startedAt), .col("endedAt", \.endedAt), .col("note", \.note),
+                .readOnly("startedAt", \.startedAt), .readOnly("endedAt", \.endedAt), .col("note", \.note),
             ],
-            logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.startedAt, $0.id) < ($1.startedAt, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = TimeSession(taskID: UUID(), source: .manual, deviceID: dev, startedAt: now)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { TimeSession(taskID: UUID(), source: .manual, deviceID: $1, startedAt: $0) }
         )
     }
 
@@ -558,17 +593,12 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "segments",
             fields: meta() + [
-                .col("sessionID", \.sessionID), .col("taskID", \.taskID),
+                .col("sessionID", references: "sessions", \.sessionID), .col("taskID", references: "tasks", \.taskID),
                 .col("startedAt", \.startedAt), .col("endedAt", \.endedAt),
                 .col("source", exportName: "sourceRaw", default: TimeSessionSource.manual.rawValue, \.sourceRaw),
             ],
-            logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.startedAt, $0.id) < ($1.startedAt, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = TimeSegment(sessionID: UUID(), taskID: UUID(), source: .manual, deviceID: dev, startedAt: now)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { TimeSegment(sessionID: UUID(), taskID: UUID(), source: .manual, deviceID: $1, startedAt: $0) }
         )
     }
 
@@ -576,69 +606,49 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "pomodoroRuns",
             fields: meta() + [
-                .col("taskID", \.taskID), .col("sessionID", \.sessionID),
+                .col("taskID", references: "tasks", \.taskID), .col("sessionID", references: "sessions", \.sessionID),
                 .col("focusSecondsPlanned", default: 25 * 60, \.focusSecondsPlanned),
                 .col("breakSecondsPlanned", default: 5 * 60, \.breakSecondsPlanned),
                 .col("longBreakSecondsPlanned", \.longBreakSecondsPlanned),
                 .col("state", exportName: "stateRaw", default: PomodoroState.planned.rawValue, \.stateRaw),
                 .col("startedAt", \.startedAt), .col("endedAt", \.endedAt),
-                .col("completedFocusRounds", default: 0, \.completedFocusRounds),
-                .col("targetRounds", default: 1, \.targetRounds),
+                .col("completedFocusRounds", default: 0, \.completedFocusRounds), .col("targetRounds", default: 1, \.targetRounds),
             ],
-            logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = PomodoroRun(taskID: UUID(), deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { PomodoroRun(taskID: UUID(), deviceID: $1) }
         )
     }
 
     static var countdownEventsTable: DatabaseTable<CountdownEvent> {
         DatabaseTable(
-            name: "countdownEvents",
+            name: "countdownEvents", titleField: "title",
             fields: meta() + [.col("title", \.title), .col("date", \.date)],
-            logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.date, $0.createdAt, $0.id) < ($1.date, $1.createdAt, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = CountdownEvent(title: "", date: now, deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { CountdownEvent(title: "", date: $0, deviceID: $1) }
         )
     }
 
     static var syncedPreferencesTable: DatabaseTable<SyncedPreference> {
         DatabaseTable(
-            name: "syncedPreferences",
+            name: "syncedPreferences", titleField: "key",
             fields: meta() + [.col("key", \.key), .jsonString("value", exportName: "valueJSON", \.valueJSON)],
-            logicalKey: { $0.key }, includeRow: { AppPreferenceKey(rawValue: $0.key) != nil },
+            logicalKey: { $0.key }, uniqueFields: ["key"],
+            includeRow: { AppPreferenceKey(rawValue: $0.key) != nil },
             sortRows: { ($0.key, $0.id) < ($1.key, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = SyncedPreference(key: "", valueJSON: "null", deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { SyncedPreference(key: "", valueJSON: "null", deviceID: $1) }
         )
     }
 
     static var checklistItemsTable: DatabaseTable<ChecklistItem> {
         DatabaseTable(
-            name: "checklistItems",
+            name: "checklistItems", titleField: "title",
             fields: meta() + [
-                .col("taskID", \.taskID), .col("title", \.title),
+                .col("taskID", references: "tasks", \.taskID), .col("title", \.title),
                 .col("isCompleted", default: false, \.isCompleted),
-                .col("sortOrder", default: 0.0, \.sortOrder),
-                .col("completedAt", \.completedAt),
+                .col("sortOrder", default: 0.0, \.sortOrder), .col("completedAt", \.completedAt),
             ],
-            logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.taskID, $0.sortOrder, $0.createdAt, $0.id) < ($1.taskID, $1.sortOrder, $1.createdAt, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = ChecklistItem(taskID: UUID(), title: "", deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { ChecklistItem(taskID: UUID(), title: "", deviceID: $1) }
         )
     }
 
@@ -646,44 +656,36 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "checklistItemVisuals",
             fields: meta() + [
-                .col("checklistItemID", \.checklistItemID),
+                .col("checklistItemID", references: "checklistItems", \.checklistItemID),
                 .col("iconName", default: ChecklistVisualSanitizer.defaultIcon, \.iconName),
                 .col("colorHex", default: ChecklistVisualSanitizer.defaultColor, \.colorHex),
                 .col("userEditedAt", \.userEditedAt),
             ],
-            logicalKey: { $0.checklistItemID.uuidString }, includeRow: { _ in true },
+            logicalKey: { $0.checklistItemID.uuidString }, uniqueFields: ["checklistItemID"],
             sortRows: { ($0.checklistItemID, $0.id) < ($1.checklistItemID, $1.id) },
             exportExtras: [
                 ("suggestionTitleSnapshot", { $0.suggestionTitleSnapshot.map(ExportValue.string) }),
                 ("suggestionModelID", { $0.suggestionModelID.map(ExportValue.string) }),
                 ("suggestionGeneratedAt", { $0.suggestionGeneratedAt.map(ExportValue.date) }),
             ],
-            makeEmpty: { id, now, dev in
-                let m = ChecklistItemVisual(checklistItemID: UUID(), deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { ChecklistItemVisual(checklistItemID: UUID(), deviceID: $1) }
         )
     }
 
     static var inboxItemsTable: DatabaseTable<InboxItem> {
         DatabaseTable(
-            name: "inboxItems",
+            name: "inboxItems", titleField: "title",
             fields: meta() + [
                 .col("title", \.title), .col("notes", \.notes),
                 .col("isCompleted", default: false, \.isCompleted),
-                .col("sortOrder", default: 0.0, \.sortOrder),
-                .col("completedAt", \.completedAt),
+                .col("sortOrder", default: 0.0, \.sortOrder), .col("completedAt", \.completedAt),
             ],
-            logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.sortOrder, $0.createdAt, $0.id) < ($1.sortOrder, $1.createdAt, $1.id) },
             exportExtras: [
                 ("suggestionRevisionID", { .uuid($0.suggestionRevisionID) }),
                 ("dismissedSuggestionRevisionID", { $0.dismissedSuggestionRevisionID.map(ExportValue.uuid) }),
             ],
-            makeEmpty: { id, now, dev in
-                let m = InboxItem(title: "", deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { InboxItem(title: "", deviceID: $1) }
         )
     }
 
@@ -691,18 +693,15 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "taskRecurrenceRules",
             fields: meta() + [
-                .col("templateTaskID", \.templateTaskID),
+                .col("templateTaskID", references: "tasks", \.templateTaskID),
                 .col("cadence", exportName: "cadenceRaw", default: TaskRecurrenceCadence.daily.rawValue, \.cadenceRaw),
                 .col("startDayKey", \.startDayKey), .col("timeZoneIdentifier", \.timeZoneIdentifier),
                 .col("isEnabled", default: true, \.isEnabled),
             ],
-            logicalKey: { $0.templateTaskID.uuidString }, includeRow: { _ in true },
+            logicalKey: { $0.templateTaskID.uuidString }, uniqueFields: ["templateTaskID"],
+            makeID: { $0.count == 1 ? UUID(uuidString: $0[0]).map(TaskProgressIdentity.recurrenceRuleID(templateTaskID:)) : nil },
             sortRows: { $0.id < $1.id },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = TaskRecurrenceRule(templateTaskID: UUID(), startDayKey: "", timeZoneIdentifier: "UTC", deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { TaskRecurrenceRule(templateTaskID: UUID(), startDayKey: "", timeZoneIdentifier: "UTC", deviceID: $1) }
         )
     }
 
@@ -710,31 +709,29 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "taskRecurrenceOccurrences",
             fields: meta() + [
-                .col("ruleID", \.ruleID), .col("templateTaskID", \.templateTaskID),
+                .col("ruleID", references: "taskRecurrenceRules", \.ruleID),
+                .col("templateTaskID", references: "tasks", \.templateTaskID),
                 .col("occurrenceDayKey", \.occurrenceDayKey), .col("timeZoneIdentifier", \.timeZoneIdentifier),
-                .col("generatedTaskID", \.generatedTaskID),
+                .col("generatedTaskID", references: "tasks", \.generatedTaskID),
             ],
-            logicalKey: { "\($0.ruleID.uuidString)|\($0.occurrenceDayKey)" }, includeRow: { _ in true },
+            logicalKey: { "\($0.ruleID.uuidString)|\($0.occurrenceDayKey)" }, uniqueFields: ["ruleID", "occurrenceDayKey"],
+            makeID: { parts in parts.count == 2 && !parts[1].isEmpty ? UUID(uuidString: parts[0]).map { TaskProgressIdentity.recurrenceOccurrenceID(ruleID: $0, dayKey: parts[1]) } : nil },
             sortRows: { ($0.occurrenceDayKey, $0.id) < ($1.occurrenceDayKey, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = TaskRecurrenceOccurrence(ruleID: UUID(), templateTaskID: UUID(), occurrenceDayKey: "", timeZoneIdentifier: "UTC", deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { TaskRecurrenceOccurrence(ruleID: UUID(), templateTaskID: UUID(), occurrenceDayKey: "", timeZoneIdentifier: "UTC", deviceID: $1) }
         )
     }
 
     static var taskQuantityGoalsTable: DatabaseTable<TaskQuantityGoal> {
         DatabaseTable(
             name: "taskQuantityGoals",
-            fields: meta() + [.col("taskID", \.taskID), .col("targetAmount", \.targetAmount), .col("unitLabel", \.unitLabel)],
-            logicalKey: { $0.taskID.uuidString }, includeRow: { _ in true },
+            fields: meta() + [
+                .col("taskID", references: "tasks", \.taskID),
+                .col("targetAmount", \.targetAmount), .col("unitLabel", \.unitLabel),
+            ],
+            logicalKey: { $0.taskID.uuidString }, uniqueFields: ["taskID"],
+            makeID: { $0.count == 1 ? UUID(uuidString: $0[0]).map(TaskProgressIdentity.quantityGoalID(taskID:)) : nil },
             sortRows: { $0.id < $1.id },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = TaskQuantityGoal(taskID: UUID(), targetAmount: 1, unitLabel: "", deviceID: dev)
-                m.id = id; m.createdAt = now; m.updatedAt = now; return m
-            }
+            makeEmpty: { TaskQuantityGoal(taskID: UUID(), targetAmount: 1, unitLabel: "", deviceID: $1) }
         )
     }
 
@@ -742,16 +739,12 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "taskQuantityEntries",
             fields: meta() + [
-                .col("taskID", \.taskID), .col("quantityGoalID", \.quantityGoalID),
+                .col("taskID", references: "tasks", \.taskID),
+                .col("quantityGoalID", references: "taskQuantityGoals", \.quantityGoalID),
                 .col("amount", \.amount), .col("recordedAt", \.recordedAt),
             ],
-            logicalKey: nil, includeRow: { _ in true },
             sortRows: { ($0.recordedAt, $0.id) < ($1.recordedAt, $1.id) },
-            exportExtras: [],
-            makeEmpty: { id, now, dev in
-                let m = TaskQuantityEntry(id: id, taskID: UUID(), amount: 1, recordedAt: now, createdAt: now, deviceID: dev)
-                m.updatedAt = now; return m
-            }
+            makeEmpty: { TaskQuantityEntry(id: UUID(), taskID: UUID(), amount: 1, recordedAt: $0, createdAt: $0, deviceID: $1) }
         )
     }
 }

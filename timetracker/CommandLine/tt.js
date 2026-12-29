@@ -8,7 +8,11 @@
   const state = parsed && Object.hasOwn(parsed, "state") ? parsed.state : parsed
   const fail = msg => { throw new Error(msg) }
   const copy = v => v == null ? null : (typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) ? v : JSON.parse(JSON.stringify(v))
-  const copyRow = r => { const out = {}; for (const k in r) out[k] = copy(r[k]); return out }
+  const copyRow = r => {
+    const out = { ...r }
+    for (const k in out) if (out[k] && typeof out[k] === "object") out[k] = JSON.parse(JSON.stringify(out[k]))
+    return out
+  }
   const same = (a, b) => a === b || (a != null && b != null && typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b))
   const readOnly = (obj, name, get, enumerable = true, configurable = false) =>
     Object.defineProperty(obj, name, { get, enumerable, configurable })
@@ -35,7 +39,7 @@
     for (const k of Object.keys(obj)) if (!allowed.includes(k)) fail(`${what}: unknown field "${k}". Fields: ${allowed.join(", ")}`)
   }
 
-  // MARK: Dates (unified input parsing & local ISO-8601 output with offset and ms)
+  // MARK: Dates (native Date parsing & local ISO-8601 output with offset and ms)
 
   const pad = n => String(n).padStart(2, "0")
   function localISO(date) {
@@ -44,45 +48,32 @@
     return `${local}${off < 0 ? "-" : "+"}${pad(Math.floor(size / 60))}:${pad(size % 60)}`
   }
   const todayDayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
-  function parseDate(v, f, dayMode = "start") {
+  function parseDate(v, f, dayMode = null) {
     if (v == null) return null
     if (v instanceof Date) { if (isNaN(v)) fail(`${f}: not a date: ${v}`); return v }
     if (typeof v !== "string") fail(`${f}: not a date: ${v}`)
     const s = v.trim()
-    let m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s)
-    if (m) {
-      const y = +m[1], mo = +m[2], day = +m[3]
-      const check = new Date(y, mo - 1, day, 0, 0, 0, 0)
-      if (check.getFullYear() !== y || check.getMonth() !== mo - 1 || check.getDate() !== day) fail(`${f}: not a date: ${v}`)
-      if (dayMode === "due") return new Date(y, mo - 1, day, 23, 59, 0, 0)
-      if (dayMode === "end") return new Date(y, mo - 1, day + 1, 0, 0, 0, 0)
-      return check
-    }
-    m = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,9}))?)?$/.exec(s)
-    if (m) {
-      const y = +m[1], mo = +m[2], day = +m[3], h = +m[4], mi = +m[5], sec = +(m[6] ?? 0)
-      const ms = m[7] ? +m[7].slice(0, 3).padEnd(3, "0") : 0
-      const d = new Date(y, mo - 1, day, h, mi, sec, ms)
-      if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== day || d.getHours() !== h || d.getMinutes() !== mi || d.getSeconds() !== sec) {
-        fail(`${f}: not a date: ${v}`)
-      }
+    if (/^\d{4}-\d\d-\d\d$/.test(s)) {
+      if (!dayMode) fail(`${f}: time is required (e.g. "${s}T09:00"), got date only "${s}"`)
+      const d = new Date(`${s}T${dayMode === "due" ? "23:59:00" : "00:00:00"}`)
+      if (isNaN(d) || localISO(d).slice(0, 10) !== s) fail(`${f}: not a date: ${v}`)
+      if (dayMode === "end") d.setDate(d.getDate() + 1)
       return d
     }
-    if (/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:[Zz]|[+-]\d\d:?\d\d)$/.test(s)) {
-      const norm = s.replace(" ", "T").replace(/([+-]\d\d)(\d\d)$/, "$1:$2")
-      const d = new Date(norm)
-      if (!isNaN(d)) return d
+    if (/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:[Zz]|[+-]\d\d:?\d\d)?$/.test(s)) {
+      const hasTZ = /(?:[Zz]|[+-]\d\d:?\d\d)$/.test(s)
+      const d = new Date(s.replace(" ", "T").replace(/([+-]\d\d)(\d\d)$/, "$1:$2"))
+      if (!isNaN(d) && (hasTZ || localISO(d).slice(0, 10) === s.slice(0, 10))) return d
     }
     fail(`${f}: not a date: ${v}`)
   }
-  const formatDate = (v, f, dayMode = "start") => { const d = parseDate(v, f, dayMode); return d ? localISO(d) : null }
+  const formatDate = (v, f, dayMode = null) => { const d = parseDate(v, f, dayMode); return d ? localISO(d) : null }
   const parseDueDate = v => formatDate(v, "dueAt", "due")
-  const parseTimestampISO = (v, f, dayMode = "start") => formatDate(v, f, dayMode)
   const sameDate = (a, b) => a === b || (typeof a === "string" && typeof b === "string" && Date.parse(a) === Date.parse(b))
 
   // MARK: Raw database tables (`db` and `trash`)
 
-  const schemaList = state?.schema ?? []
+  const schemaList = state?.schema ?? [], schemaByName = new Map(schemaList.map(s => [s.name, s]))
   const originalDB = new Map(), originalTrash = new Map(), originalIDByObject = new WeakMap()
   const db = {}, trash = {}
 
@@ -97,12 +88,17 @@
   Object.seal(db); Object.seal(trash)
 
   function assignID(table, row) {
-    if (table === "taskQuantityGoals" && typeof row.taskID === "string") return deterministicID(table, row.taskID, "")
-    if (table === "taskRecurrenceRules" && typeof row.templateTaskID === "string") return deterministicID(table, row.templateTaskID, "")
-    if (table === "taskRecurrenceOccurrences" && typeof row.ruleID === "string" && typeof row.occurrenceDayKey === "string") {
-      return deterministicID(table, row.ruleID, row.occurrenceDayKey)
-    }
+    const uf = schemaByName.get(table)?.uniqueFields ?? []
+    if (uf.length && uf.every(f => typeof row[f] === "string" && row[f])) return deterministicID(table, uf.map(f => row[f]))
     return uuid()
+  }
+
+  function upsertLogical(table, match, make, update) {
+    const row = db[table].find(match)
+    if (row) { update(row); return }
+    const trashed = (trash[table] ?? []).find(match)
+    if (trashed) { update(trashed); db[table].push(trashed); return }
+    db[table].push(make())
   }
 
   // MARK: Live views over `db`
@@ -111,6 +107,7 @@
   const idMap = rows => new Map((rows ?? []).map(r => [r.id, r]))
   const byID = (rows, id, map) => map ? map.get(id) : rows?.find(r => r.id === id)
   const nextSortOrder = rows => rows.reduce((m, r) => (typeof r.sortOrder === "number" && r.sortOrder > m ? r.sortOrder : m), 0) + SORT_STEP
+  const templateByGenerated = () => new Map((db.taskRecurrenceOccurrences ?? []).map(o => [o.generatedTaskID, o.templateTaskID]))
 
   function lineageRows(row, taskMap) {
     const line = [], seen = new Set()
@@ -120,12 +117,15 @@
     return line
   }
   const pathOfRow = (row, taskMap) => lineageRows(row, taskMap).map(r => r.title).reverse().join(" / ")
+  function historyPathOf(taskID, sessionID, taskMap, sessionMap, occMap) {
+    const t = byID(db.tasks, occMap?.get(taskID) ?? taskID, taskMap) ?? byID(db.tasks, taskID, taskMap)
+    return t ? pathOfRow(t, taskMap) : (byID(db.sessions, sessionID, sessionMap)?.titleSnapshot ?? "")
+  }
 
   function subtreeTaskIDs(rootID) {
     const children = new Map()
     for (const r of db.tasks ?? []) if (r.parentID) {
-      const list = children.get(r.parentID)
-      if (list) list.push(r.id); else children.set(r.parentID, [r.id])
+      const list = children.get(r.parentID); if (list) list.push(r.id); else children.set(r.parentID, [r.id])
     }
     const ids = new Set([rootID]), stack = [rootID]
     while (stack.length) for (const id of children.get(stack.pop()) ?? []) if (!ids.has(id)) { ids.add(id); stack.push(id) }
@@ -133,15 +133,13 @@
   }
 
   function makeLiveListProxy(readItems, writeItems) {
-    const target = []
+    const target = [], mutating = new Set(["push", "pop", "shift", "unshift", "splice", "reverse", "sort"])
     const refresh = () => { target.splice(0, target.length, ...readItems()); return target }
-    const mutating = new Set(["push", "pop", "shift", "unshift", "splice", "reverse", "sort"])
     const proxy = new Proxy(target, {
       get(_, prop) {
         if (typeof prop === "string" && mutating.has(prop)) {
           return (...args) => {
-            const list = [...readItems()]
-            const res = list[prop](...args)
+            const list = [...readItems()], res = list[prop](...args)
             writeItems(list); refresh()
             return prop === "reverse" || prop === "sort" ? proxy : res
           }
@@ -161,60 +159,48 @@
 
   function makeGoalView(row) {
     const v = {}
+    readOnly(v, "current", () => (db.taskQuantityEntries ?? []).filter(x => x.quantityGoalID === row.id).reduce((s, x) => s + (x.amount ?? 0), 0))
     rw(v, "targetAmount", () => row.targetAmount, n => { if (!Number.isInteger(n)) fail("goal.targetAmount: expected a whole number"); row.targetAmount = n })
     rw(v, "unitLabel", () => row.unitLabel, s => { row.unitLabel = text(s, "goal.unitLabel") })
     return sealView(v, "goal")
   }
 
-  const checklistRowByView = new WeakMap()
-  function makeChecklistItemView(row) {
+  const checkableRowByView = new WeakMap()
+  function makeCheckableView(row, label) {
     const v = {}
     readOnly(v, "id", () => row.id)
-    rw(v, "title", () => row.title, s => { row.title = text(s, "checklist item title") })
-    rw(v, "done", () => Boolean(row.isCompleted), b => {
-      const next = flag(b, "done")
-      if (Boolean(row.isCompleted) !== next) { row.isCompleted = next; row.completedAt = next ? localISO(new Date()) : null }
-    })
-    const proxy = sealView(v, "checklistItem")
-    checklistRowByView.set(proxy, row)
+    rw(v, "title", () => row.title, s => { row.title = text(s, `${label} title`) })
+    rw(v, "done", () => Boolean(row.isCompleted), b => { row.isCompleted = flag(b, "done") })
+    const proxy = sealView(v, label)
+    checkableRowByView.set(proxy, row)
     return proxy
   }
 
   const sortedChecklistRows = taskID => {
     const rows = (db.checklistItems ?? []).filter(r => r.taskID === taskID)
-    if (new Set(rows.map(r => r.id)).size !== rows.length) return rows
-    return rows.sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
+    return new Set(rows.map(r => r.id)).size !== rows.length ? rows : rows.sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
   }
 
   function replaceTaskChecklist(taskID, items) {
     if (!Array.isArray(items)) fail("checklist: expected an array")
-    const prev = sortedChecklistRows(taskID), prevIDs = prev.map(r => r.id), prevByID = idMap(prev)
-    const origChecklist = originalDB.get("checklistItems")
+    const prev = sortedChecklistRows(taskID), prevIDs = prev.map(r => r.id), prevByID = idMap(prev), origCL = originalDB.get("checklistItems")
     let order = nextSortOrder(prev)
     const resolved = items.map(item => {
-      if (typeof item === "string") { const r = { id: uuid(), taskID, title: item, isCompleted: false, sortOrder: order, completedAt: null }; order += SORT_STEP; return r }
+      if (typeof item === "string") { const r = { id: uuid(), taskID, title: item, isCompleted: false, sortOrder: order }; order += SORT_STEP; return r }
       if (!item || typeof item !== "object" || Array.isArray(item)) fail("checklist item: expected an object or string")
-      const backed = checklistRowByView.get(item)
+      const backed = checkableRowByView.get(item)
       if (backed && backed.taskID === taskID) return backed
-      if (typeof item.id === "string") { const existing = prevByID.get(item.id); if (existing) return existing }
+      if (typeof item.id === "string" && prevByID.has(item.id)) return prevByID.get(item.id)
       checkFields(item, ["id", "title", "done"], "checklist item")
-      const done = flag(item.done ?? false, "done")
-      const id = typeof item.id === "string" ? item.id : uuid()
-      const orig = origChecklist?.get(id)
-      const r = orig
-        ? { ...copyRow(orig), taskID, title: text(item.title, "checklist item title"), isCompleted: done, sortOrder: order, completedAt: done ? (orig.completedAt ?? localISO(new Date())) : null }
-        : { id, taskID, title: text(item.title, "checklist item title"), isCompleted: done, sortOrder: order, completedAt: done ? localISO(new Date()) : null }
-      order += SORT_STEP
-      return r
+      const id = typeof item.id === "string" ? item.id : uuid(), orig = origCL?.get(id)
+      const r = { ...(orig ? copyRow(orig) : { id }), taskID, title: text(item.title, "checklistItem title"), isCompleted: flag(item.done ?? false, "done"), sortOrder: order }
+      order += SORT_STEP; return r
     })
     const nextIDs = new Set(resolved.map(r => r.id))
-    const hadDup = prevByID.size !== prev.length, hasDup = nextIDs.size !== resolved.length
-    if (!hasDup) {
-      const keptPrev = prevIDs.filter(id => nextIDs.has(id))
-      const keptNext = resolved.filter(r => prevByID.has(r.id)).map(r => r.id)
-      const reordered = hadDup || keptPrev.length !== keptNext.length || keptPrev.some((id, i) => id !== keptNext[i])
-        || resolved.some((r, i) => i > 0 && r.sortOrder <= resolved[i - 1].sortOrder)
-      if (reordered) resolved.forEach((r, i) => { r.sortOrder = (i + 1) * SORT_STEP })
+    if (nextIDs.size === resolved.length) {
+      const keptPrev = prevIDs.filter(id => nextIDs.has(id)), keptNext = resolved.filter(r => prevByID.has(r.id)).map(r => r.id)
+      if (prevByID.size !== prev.length || keptPrev.length !== keptNext.length || keptPrev.some((id, i) => id !== keptNext[i])
+        || resolved.some((r, i) => i > 0 && r.sortOrder <= resolved[i - 1].sortOrder)) resolved.forEach((r, i) => { r.sortOrder = (i + 1) * SORT_STEP })
     }
     db.checklistItems = db.checklistItems.filter(r => r.taskID !== taskID).concat(resolved)
   }
@@ -224,8 +210,7 @@
     readOnly(v, "id", () => row.id)
     readOnly(v, "path", () => pathOfRow(row))
     readOnly(v, "category", () => {
-      const root = lineageRows(row).at(-1)
-      const a = (db.taskCategoryAssignments ?? []).find(x => x.taskID === root.id)
+      const a = (db.taskCategoryAssignments ?? []).find(x => x.taskID === lineageRows(row).at(-1).id)
       return a ? (byID(db.taskCategories, a.categoryID)?.title ?? null) : null
     })
     readOnly(v, "isDailyOccurrence", () => (db.taskRecurrenceOccurrences ?? []).some(o => o.generatedTaskID === row.id))
@@ -259,8 +244,7 @@
     )
     rw(v, "dueAt", () => row.dueAt, val => { row.dueAt = parseDueDate(val) })
     rw(v, "archived", () => row.archivedAt !== null, val => {
-      if (flag(val, "archived")) { if (row.archivedAt === null) row.archivedAt = localISO(new Date()) }
-      else row.archivedAt = null
+      row.archivedAt = flag(val, "archived") ? (row.archivedAt ?? localISO(new Date())) : null
     })
     rw(v, "goal",
       () => { const g = (db.taskQuantityGoals ?? []).find(x => x.taskID === row.id); return g ? makeGoalView(g) : null },
@@ -268,33 +252,27 @@
         if (val == null) { db.taskQuantityGoals = db.taskQuantityGoals.filter(g => g.taskID !== row.id); return }
         checkFields(val, ["targetAmount", "unitLabel"], "goal")
         if (!Number.isInteger(val.targetAmount)) fail("goal.targetAmount: expected a whole number")
-        const unitLabel = text(val.unitLabel, "goal.unitLabel")
-        const existing = db.taskQuantityGoals.find(g => g.taskID === row.id)
-        if (existing) { existing.targetAmount = val.targetAmount; existing.unitLabel = unitLabel; return }
-        const goalID = deterministicID("taskQuantityGoals", row.id, "")
-        const trashed = (trash.taskQuantityGoals ?? []).find(g => g.id === goalID)
-        if (trashed) { trashed.targetAmount = val.targetAmount; trashed.unitLabel = unitLabel; db.taskQuantityGoals.push(trashed) }
-        else db.taskQuantityGoals.push({ id: goalID, taskID: row.id, targetAmount: val.targetAmount, unitLabel })
+        const unitLabel = text(val.unitLabel, "goal.unitLabel"), base = { taskID: row.id, targetAmount: val.targetAmount, unitLabel }
+        upsertLogical("taskQuantityGoals", g => g.taskID === row.id,
+          () => ({ id: assignID("taskQuantityGoals", base), ...base }),
+          g => { g.targetAmount = val.targetAmount; g.unitLabel = unitLabel }
+        )
       }
     )
     rw(v, "daily",
       () => (db.taskRecurrenceRules ?? []).find(r => r.templateTaskID === row.id)?.isEnabled === true,
       val => {
         const next = flag(val, "daily")
-        const existing = db.taskRecurrenceRules.find(r => r.templateTaskID === row.id)
-        if (existing) { existing.isEnabled = next; return }
-        if (!next) return
-        const ruleID = deterministicID("taskRecurrenceRules", row.id, "")
-        const trashed = (trash.taskRecurrenceRules ?? []).find(r => r.id === ruleID)
-        if (trashed) { trashed.isEnabled = true; db.taskRecurrenceRules.push(trashed) }
-        else db.taskRecurrenceRules.push({
-          id: ruleID, templateTaskID: row.id, cadence: "daily",
-          startDayKey: todayDayKey(), timeZoneIdentifier: state?.timeZoneIdentifier ?? "UTC", isEnabled: true,
-        })
+        if (!next && !db.taskRecurrenceRules.some(r => r.templateTaskID === row.id)) return
+        const base = { templateTaskID: row.id, cadence: "daily", startDayKey: todayDayKey(), timeZoneIdentifier: state?.timeZoneIdentifier ?? "UTC", isEnabled: true }
+        upsertLogical("taskRecurrenceRules", r => r.templateTaskID === row.id,
+          () => ({ id: assignID("taskRecurrenceRules", base), ...base }),
+          r => { r.isEnabled = next }
+        )
       }
     )
     rw(v, "checklist",
-      () => makeLiveListProxy(() => sortedChecklistRows(row.id).map(makeChecklistItemView), items => replaceTaskChecklist(row.id, items)),
+      () => makeLiveListProxy(() => sortedChecklistRows(row.id).map(r => makeCheckableView(r, "checklistItem")), items => replaceTaskChecklist(row.id, items)),
       val => replaceTaskChecklist(row.id, val)
     )
     return sealView(v, "task")
@@ -307,30 +285,16 @@
     return sealView(v, "category")
   }
 
-  function makeInboxItemView(row) {
-    const v = {}
-    readOnly(v, "id", () => row.id)
-    rw(v, "title", () => row.title, s => { row.title = text(s, "inbox item") })
-    rw(v, "done", () => Boolean(row.isCompleted), b => {
-      const next = flag(b, "done")
-      if (Boolean(row.isCompleted) !== next) { row.isCompleted = next; row.completedAt = next ? localISO(new Date()) : null }
-    })
-    return sealView(v, "inboxItem")
-  }
-
-  function makeHistoryEntry(seg, sessionMap, taskMap, fromMs = null, toMs = null) {
+  function makeHistoryEntry(seg, sessionMap, taskMap, occMap, fromMs = null, toMs = null) {
     const v = {}
     readOnly(v, "id", () => seg.id)
     readOnly(v, "sessionID", () => seg.sessionID)
     rw(v, "taskID", () => seg.taskID, val => {
       const next = text(val, "taskID")
       if (next === seg.taskID) return
-      const session = byID(db.sessions, seg.sessionID, sessionMap)
-      const siblings = (db.segments ?? []).filter(s => s.sessionID === seg.sessionID && s.id !== seg.id)
-      const title = byID(db.tasks, next, taskMap)?.title ?? null
-      if (siblings.length) {
-        const sid = uuid()
-        const created = { id: sid, taskID: next, titleSnapshot: title, source: seg.source, startedAt: seg.startedAt, endedAt: seg.endedAt, note: null }
+      const session = byID(db.sessions, seg.sessionID, sessionMap), title = byID(db.tasks, next, taskMap)?.title ?? null
+      if ((db.segments ?? []).some(s => s.sessionID === seg.sessionID && s.id !== seg.id)) {
+        const sid = uuid(), created = { id: sid, taskID: next, titleSnapshot: title, source: seg.source, note: null }
         db.sessions.push(created); sessionMap?.set(sid, created)
         seg.sessionID = sid; seg.taskID = next
       } else {
@@ -338,14 +302,12 @@
         if (session) { session.taskID = next; if (title !== null) session.titleSnapshot = title }
       }
     })
-    readOnly(v, "path", () => { const t = byID(db.tasks, seg.taskID, taskMap); return t ? pathOfRow(t, taskMap) : (byID(db.sessions, seg.sessionID, sessionMap)?.titleSnapshot ?? "") })
-    rw(v, "startedAt", () => seg.startedAt, val => { seg.startedAt = parseTimestampISO(val, "startedAt") })
-    rw(v, "endedAt", () => seg.endedAt, val => { seg.endedAt = val == null ? null : parseTimestampISO(val, "endedAt") })
+    readOnly(v, "path", () => historyPathOf(seg.taskID, seg.sessionID, taskMap, sessionMap, occMap))
+    rw(v, "startedAt", () => seg.startedAt, val => { seg.startedAt = formatDate(val, "startedAt") })
+    rw(v, "endedAt", () => seg.endedAt, val => { seg.endedAt = val == null ? null : formatDate(val, "endedAt") })
     readOnly(v, "minutes", () => {
       const start = Date.parse(seg.startedAt), end = seg.endedAt ? Date.parse(seg.endedAt) : Date.now()
-      const lo = fromMs !== null ? Math.max(start, fromMs) : start
-      const hi = toMs !== null ? Math.min(end, toMs) : end
-      return Math.round(Math.max(0, hi - lo) / 6000) / 10
+      return Math.round(Math.max(0, (toMs !== null ? Math.min(end, toMs) : end) - (fromMs !== null ? Math.max(start, fromMs) : start)) / 6000) / 10
     })
     readOnly(v, "source", () => seg.source)
     rw(v, "note", () => byID(db.sessions, seg.sessionID, sessionMap)?.note ?? null, val => {
@@ -362,14 +324,15 @@
     const p = (db.syncedPreferences ?? []).find(x => x.key === "QuickStartTaskIDs")
     return Array.isArray(p?.value) ? [...p.value] : []
   }
-  function writeQuickStart(ids) {
-    if (!Array.isArray(ids)) fail("quickStart: expected an array of task IDs")
-    const cleaned = ids.map(id => text(id, "quickStart taskID"))
-    const existing = db.syncedPreferences.find(x => x.key === "QuickStartTaskIDs")
-    if (existing) { existing.value = cleaned; return }
-    const trashed = (trash.syncedPreferences ?? []).find(x => x.key === "QuickStartTaskIDs")
-    if (trashed) { trashed.value = cleaned; db.syncedPreferences.push(trashed) }
-    else db.syncedPreferences.push({ id: uuid(), key: "QuickStartTaskIDs", value: cleaned })
+  function writeQuickStart(refs) {
+    if (!Array.isArray(refs)) fail("quickStart: expected an array of tasks or IDs")
+    const origPref = [...(originalDB.get("syncedPreferences")?.values() ?? [])].find(x => x.key === "QuickStartTaskIDs")
+    const existing = new Set([...readQuickStart(), ...(Array.isArray(origPref?.value) ? origPref.value : [])])
+    const cleaned = refs.map(ref => (typeof ref === "string" && existing.has(ref)) ? ref : task(ref).id)
+    upsertLogical("syncedPreferences", x => x.key === "QuickStartTaskIDs",
+      () => ({ id: uuid(), key: "QuickStartTaskIDs", value: cleaned }),
+      x => { x.value = cleaned }
+    )
   }
   const quickStartProxy = makeLiveListProxy(readQuickStart, writeQuickStart)
 
@@ -377,11 +340,10 @@
   const currentTimers = () => {
     const open = (db.segments ?? []).filter(s => s.endedAt === null)
     if (!open.length) return []
-    const sessionMap = idMap(db.sessions), taskMap = idMap(db.tasks)
-    return open
-      .filter(s => sessionMap.has(s.sessionID) && taskMap.has(s.taskID))
+    const sessionMap = idMap(db.sessions), taskMap = idMap(db.tasks), occMap = templateByGenerated()
+    return open.filter(s => sessionMap.has(s.sessionID) && taskMap.has(s.taskID))
       .sort((a, b) => (Date.parse(a.startedAt) - Date.parse(b.startedAt)) || a.id.localeCompare(b.id))
-      .map(s => Object.freeze({ id: s.id, taskID: s.taskID, path: pathOfRow(taskMap.get(s.taskID), taskMap), startedAt: s.startedAt }))
+      .map(s => Object.freeze({ id: s.id, taskID: s.taskID, path: historyPathOf(s.taskID, s.sessionID, taskMap, sessionMap, occMap), startedAt: s.startedAt }))
   }
 
   const listed = (ms, name) => ms.slice(0, 8).map(e => `${e.id} ${name(e)}`).join("; ")
@@ -390,10 +352,8 @@
     const wanted = String(ref ?? "").trim().toLowerCase()
     if (!wanted) fail(`${what}: expected an ID, a path or a title`)
     for (const test of [
-      e => e.id.toLowerCase() === wanted,
-      e => name(e).toLowerCase() === wanted,
-      e => e.title.toLowerCase() === wanted,
-      e => wanted.length >= 4 && e.id.toLowerCase().startsWith(wanted),
+      e => e.id.toLowerCase() === wanted, e => name(e).toLowerCase() === wanted,
+      e => e.title.toLowerCase() === wanted, e => wanted.length >= 4 && e.id.toLowerCase().startsWith(wanted),
     ]) {
       let m = all.filter(test)
       const cur = m.filter(e => !e.archived)
@@ -411,8 +371,7 @@
   function addTask(values) {
     const order = ["title", "parentID", "categoryID", "notes", "estimatedMinutes", "dueAt", "goal", "daily", "checklist", "archived"]
     checkFields(values, order, "addTask")
-    const siblings = (db.tasks ?? []).filter(r => r.parentID === (values.parentID ?? null))
-    const row = { id: uuid(), title: "", parentID: null, sortOrder: nextSortOrder(siblings), colorHex: null, iconName: null, estimatedSeconds: null, dueAt: null, notes: null, archivedAt: null }
+    const row = { id: uuid(), title: "", parentID: null, sortOrder: nextSortOrder((db.tasks ?? []).filter(r => r.parentID === (values.parentID ?? null))), colorHex: null, iconName: null, estimatedSeconds: null, dueAt: null, notes: null, archivedAt: null }
     db.tasks.push(row)
     const view = makeTaskView(row)
     for (const k of order) if (Object.hasOwn(values, k) && values[k] !== undefined) view[k] = values[k]
@@ -421,100 +380,58 @@
   function addCategory(values) {
     checkFields(values, ["title"], "addCategory")
     const row = { id: uuid(), title: text(values.title, "category title"), colorHex: null, iconName: null, includesInForecast: true, sortOrder: nextSortOrder(db.taskCategories ?? []) }
-    db.taskCategories.push(row)
-    return makeCategoryView(row)
+    db.taskCategories.push(row); return makeCategoryView(row)
   }
   function addInboxItem(title) {
     const row = { id: uuid(), title: text(title, "inbox item"), notes: null, isCompleted: false, sortOrder: nextSortOrder((db.inboxItems ?? []).filter(i => !i.isCompleted)), completedAt: null }
-    db.inboxItems.push(row)
-    return makeInboxItemView(row)
+    db.inboxItems.push(row); return makeCheckableView(row, "inboxItem")
   }
   function addHistory(values) {
     checkFields(values, ["task", "from", "to", "note"], "addHistory")
-    if (values.task == null) fail("addHistory: task is required")
-    if (values.from == null) fail("addHistory: from is required")
-    if (values.to == null) fail("addHistory: to is required")
-    const t = task(values.task)
-    const startedAt = parseTimestampISO(values.from, "from", "start")
-    const endedAt = parseTimestampISO(values.to, "to", "end")
-    const note = (values.note == null || values.note === "") ? null : text(values.note, "note")
+    for (const k of ["task", "from", "to"]) if (values[k] == null) fail(`addHistory: ${k} is required`)
+    const t = task(values.task), startedAt = formatDate(values.from, "from"), endedAt = formatDate(values.to, "to")
     const sid = uuid(), seg = { id: uuid(), sessionID: sid, taskID: t.id, startedAt, endedAt, source: "manual" }
-    db.sessions.push({ id: sid, taskID: t.id, titleSnapshot: t.title, source: "manual", startedAt, endedAt, note })
+    db.sessions.push({ id: sid, taskID: t.id, titleSnapshot: t.title, source: "manual", note: (values.note == null || values.note === "") ? null : text(values.note, "note") })
     db.segments.push(seg)
-    return makeHistoryEntry(seg)
+    return makeHistoryEntry(seg, null, null, templateByGenerated())
   }
+
   function restore(ref) {
     if (ref && typeof ref === "object") ref = ref.id
     const wanted = String(ref ?? "").trim().toLowerCase()
     if (!wanted) fail("restore: expected an ID from trash")
-    const allTrashed = schemaList.flatMap(s => (trash[s.name] ?? []).map(row => ({ table: s.name, row })))
-    let hits = allTrashed.filter(x => x.row.id.toLowerCase() === wanted)
-    if (!hits.length && wanted.length >= 4) hits = allTrashed.filter(x => x.row.id.toLowerCase().startsWith(wanted))
+    const all = schemaList.flatMap(s => (trash[s.name] ?? []).map(row => ({ table: s.name, row })))
+    let hits = all.filter(x => x.row.id.toLowerCase() === wanted)
+    if (!hits.length && wanted.length >= 4) hits = all.filter(x => x.row.id.toLowerCase().startsWith(wanted))
     if (hits.length !== 1) fail(hits.length ? `"${ref}" matches several trashed rows: ${hits.slice(0, 8).map(h => `${h.table} ${h.row.id}`).join("; ")}` : `"${ref}" matches nothing in trash`)
-    const { table: rootTable, row: root } = hits[0]
-    const rootMs = root.deletedAt ? Date.parse(root.deletedAt) : NaN
-    const sameDelete = r => r.deletedAt && Number.isFinite(rootMs) && Math.abs(Date.parse(r.deletedAt) - rootMs) <= 100
-    const liveIDs = tbl => new Set((db[tbl] ?? []).map(r => r.id))
-    const bring = (tbl, match) => {
-      const moved = [], keep = [], live = liveIDs(tbl)
-      for (const r of trash[tbl] ?? []) {
-        if (match(r) && !live.has(r.id)) { db[tbl].push(r); live.add(r.id); moved.push(r) }
-        else keep.push(r)
-      }
-      trash[tbl] = keep
-      return moved
+    const { table: rootTable, row: root } = hits[0], rootMs = Date.parse(root.deletedAt)
+    const sameDel = r => r.deletedAt && Number.isFinite(rootMs) && Math.abs(Date.parse(r.deletedAt) - rootMs) <= 100
+    const restored = new Map(schemaList.map(s => [s.name, new Set()]))
+    const live = new Map(schemaList.map(s => [s.name, new Set((db[s.name] ?? []).map(r => r.id))]))
+    const uniq = new Map(schemaList.map(s => [s.name, new Set(s.uniqueFields.length ? (db[s.name] ?? []).map(r => s.uniqueFields.map(f => r[f]).join("|")) : [])]))
+    const bring = (tbl, row) => {
+      const s = schemaByName.get(tbl), key = s.uniqueFields.length ? s.uniqueFields.map(f => row[f]).join("|") : null
+      if (live.get(tbl).has(row.id) || (key && uniq.get(tbl).has(key))) return false
+      db[tbl].push(row); live.get(tbl).add(row.id); restored.get(tbl).add(row.id); if (key) uniq.get(tbl).add(key)
+      trash[tbl] = trash[tbl].filter(x => x.id !== row.id); return true
     }
-    bring(rootTable, r => r.id === root.id)
-    if (rootTable === "tasks") {
-      const restoredTasks = new Set([root.id])
-      for (let grew = true; grew;) {
-        grew = false
-        for (const r of bring("tasks", r => sameDelete(r) && r.parentID && restoredTasks.has(r.parentID))) { restoredTasks.add(r.id); grew = true }
+    bring(rootTable, root)
+    if (rootTable === "segments" && !live.get("sessions").has(root.sessionID)) {
+      const s = (trash.sessions ?? []).find(x => x.id === root.sessionID && sameDel(x)); if (s) bring("sessions", s)
+    }
+    for (let grew = true; grew;) {
+      grew = false
+      for (const s of schemaList) {
+        const casc = s.references.filter(r => r.cascades); if (!casc.length) continue
+        for (const row of [...(trash[s.name] ?? [])]) {
+          if (sameDel(row) && casc.some(r => row[r.field] && restored.get(r.table).has(row[r.field]))
+            && s.references.every(r => !row[r.field] || live.get(r.table).has(row[r.field])) && bring(s.name, row)) grew = true
+        }
       }
-      const liveCats = liveIDs("taskCategories"), assignedTasks = new Set((db.taskCategoryAssignments ?? []).map(a => a.taskID))
-      bring("taskCategoryAssignments", r => sameDelete(r) && restoredTasks.has(r.taskID) && liveCats.has(r.categoryID) && !assignedTasks.has(r.taskID))
-      const items = bring("checklistItems", r => sameDelete(r) && restoredTasks.has(r.taskID))
-      if (items.length) {
-        const itemIDs = new Set(items.map(i => i.id)), visItems = new Set((db.checklistItemVisuals ?? []).map(v => v.checklistItemID))
-        bring("checklistItemVisuals", r => sameDelete(r) && itemIDs.has(r.checklistItemID) && !visItems.has(r.checklistItemID))
-      }
-      const goalTasks = new Set((db.taskQuantityGoals ?? []).map(g => g.taskID))
-      bring("taskQuantityGoals", r => sameDelete(r) && restoredTasks.has(r.taskID) && !goalTasks.has(r.taskID))
-      const liveGoals = liveIDs("taskQuantityGoals")
-      bring("taskQuantityEntries", r => sameDelete(r) && restoredTasks.has(r.taskID) && liveGoals.has(r.quantityGoalID))
-      const ruleTasks = new Set((db.taskRecurrenceRules ?? []).map(r => r.templateTaskID))
-      bring("taskRecurrenceRules", r => sameDelete(r) && restoredTasks.has(r.templateTaskID) && !ruleTasks.has(r.templateTaskID))
-      const liveRules = liveIDs("taskRecurrenceRules"), liveTasks = liveIDs("tasks")
-      const occKeys = new Set((db.taskRecurrenceOccurrences ?? []).map(o => `${o.ruleID}|${o.occurrenceDayKey}`))
-      bring("taskRecurrenceOccurrences", r => sameDelete(r) && (restoredTasks.has(r.templateTaskID) || restoredTasks.has(r.generatedTaskID))
-        && liveRules.has(r.ruleID) && liveTasks.has(r.templateTaskID) && liveTasks.has(r.generatedTaskID) && !occKeys.has(`${r.ruleID}|${r.occurrenceDayKey}`))
-      bring("sessions", r => sameDelete(r) && restoredTasks.has(r.taskID))
-      const liveSessions = liveIDs("sessions")
-      bring("segments", r => sameDelete(r) && restoredTasks.has(r.taskID) && liveSessions.has(r.sessionID))
-      bring("pomodoroRuns", r => sameDelete(r) && restoredTasks.has(r.taskID) && (r.sessionID == null || liveSessions.has(r.sessionID)))
-    } else if (rootTable === "taskCategories") {
-      const liveTasks = liveIDs("tasks"), assignedTasks = new Set((db.taskCategoryAssignments ?? []).map(a => a.taskID))
-      bring("taskCategoryAssignments", r => sameDelete(r) && r.categoryID === root.id && liveTasks.has(r.taskID) && !assignedTasks.has(r.taskID))
-    } else if (rootTable === "checklistItems") {
-      const visItems = new Set((db.checklistItemVisuals ?? []).map(v => v.checklistItemID))
-      bring("checklistItemVisuals", r => sameDelete(r) && r.checklistItemID === root.id && !visItems.has(r.checklistItemID))
-    } else if (rootTable === "sessions") {
-      bring("segments", r => sameDelete(r) && r.sessionID === root.id)
-      bring("pomodoroRuns", r => sameDelete(r) && r.sessionID === root.id)
-    } else if (rootTable === "segments") {
-      if (!liveIDs("sessions").has(root.sessionID)) {
-        const s = bring("sessions", r => sameDelete(r) && r.id === root.sessionID)
-        if (s.length) bring("pomodoroRuns", r => sameDelete(r) && r.sessionID === root.sessionID)
-      }
-    } else if (rootTable === "taskRecurrenceRules") {
-      const liveTasks = liveIDs("tasks"), occKeys = new Set((db.taskRecurrenceOccurrences ?? []).map(o => `${o.ruleID}|${o.occurrenceDayKey}`))
-      bring("taskRecurrenceOccurrences", r => sameDelete(r) && r.ruleID === root.id && liveTasks.has(r.templateTaskID) && liveTasks.has(r.generatedTaskID) && !occKeys.has(`${r.ruleID}|${r.occurrenceDayKey}`))
-    } else if (rootTable === "taskQuantityGoals") {
-      const liveTasks = liveIDs("tasks")
-      bring("taskQuantityEntries", r => sameDelete(r) && r.quantityGoalID === root.id && liveTasks.has(r.taskID))
     }
     return root
   }
+
   const start = ref => { starts.push(task(ref).id) }
   function stop(ref, note) {
     const { id, path } = task(ref)
@@ -533,7 +450,7 @@
     checkFields(options, ["from", "to", "task"], "history")
     const fromMs = options.from != null ? parseDate(options.from, "from", "start").getTime() : null
     const toMs = options.to != null ? parseDate(options.to, "to", "end").getTime() : null
-    if (fromMs !== null && toMs !== null && toMs <= fromMs) return Object.freeze([])
+    if (fromMs !== null && toMs !== null && fromMs >= toMs) fail(`history: "from" (${options.from}) must be before "to" (${options.to})`)
     const allowed = options.task != null ? subtreeTaskIDs(task(options.task).id) : null
     const nowMs = Date.now(), matched = []
     for (const s of db.segments ?? []) {
@@ -542,8 +459,8 @@
       if ((toMs === null || startMs < toMs) && (fromMs === null || endMs > fromMs)) matched.push([s, startMs])
     }
     matched.sort((a, b) => (a[1] - b[1]) || String(a[0].id ?? "").localeCompare(String(b[0].id ?? "")))
-    const sessionMap = idMap(db.sessions), taskMap = idMap(db.tasks)
-    return Object.freeze(matched.map(([s]) => makeHistoryEntry(s, sessionMap, taskMap, fromMs, toMs)))
+    const sessionMap = idMap(db.sessions), taskMap = idMap(db.tasks), occMap = templateByGenerated()
+    return Object.freeze(matched.map(([s]) => makeHistoryEntry(s, sessionMap, taskMap, occMap, fromMs, toMs)))
   }
 
   readOnly(globalThis, "db", () => db, true, true)
@@ -552,7 +469,7 @@
   readOnly(globalThis, "categories", () => Object.freeze((db.taskCategories ?? []).map(makeCategoryView)), true, true)
   readOnly(globalThis, "timers", () => Object.freeze(currentTimers()), true, true)
   readOnly(globalThis, "inbox", () => Object.freeze(
-    (db.inboxItems ?? []).filter(i => !i.isCompleted).sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id)).map(makeInboxItemView)
+    (db.inboxItems ?? []).filter(i => !i.isCompleted).sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id)).map(r => makeCheckableView(r, "inboxItem"))
   ), true, true)
   rw(globalThis, "quickStart", () => quickStartProxy, writeQuickStart, true)
 
@@ -564,6 +481,18 @@
 
   function finish() {
     const changes = [], nowISO = localISO(new Date())
+    let segsBySession = null
+    const sessionSegs = id => {
+      if (!segsBySession) {
+        segsBySession = new Map()
+        for (const seg of db.segments ?? []) if (seg && typeof seg.sessionID === "string") {
+          const list = segsBySession.get(seg.sessionID); if (list) list.push(seg); else segsBySession.set(seg.sessionID, [seg])
+        }
+      }
+      return segsBySession.get(id) ?? []
+    }
+    const roHint = (table, field) => (table === "sessions" && (field === "startedAt" || field === "endedAt")) ? " (edit via history() or db.segments instead)" : ""
+
     for (const s of schemaList) {
       const table = s.name, rows = db[table]
       if (!Array.isArray(rows)) fail(`db.${table}: expected an array`)
@@ -571,11 +500,7 @@
       const writable = s.fields.filter(f => !roSet.has(f)), writableList = writable.join(", ")
       const origMap = originalDB.get(table), trashMap = originalTrash.get(table), seen = new Set()
       const hasCompletion = table === "inboxItems" || table === "checklistItems"
-
-      const norm = (id, f, raw) => {
-        if (dateSet.has(f)) return raw == null ? null : formatDate(raw, `${table} (${id}).${f}`, f === "dueAt" ? "due" : "start")
-        return copy(raw)
-      }
+      const norm = (id, f, raw) => dateSet.has(f) ? (raw == null ? null : formatDate(raw, `${table} (${id}).${f}`, f === "dueAt" ? "due" : null)) : copy(raw)
       const sameField = (f, a, b) => dateSet.has(f) ? sameDate(a, b) : same(a, b)
 
       for (let i = 0; i < rows.length; i++) {
@@ -591,22 +516,24 @@
         const id = row.id
         if (seen.has(id)) fail(`${table} (${id}): duplicate id`)
         seen.add(id)
-        const isOrig = origMap.has(id), trashed = isOrig ? null : trashMap.get(id)
-        for (const k of Object.keys(row)) {
+        const orig = origMap.get(id), trashed = orig ? null : trashMap.get(id)
+        for (const k in row) {
           if (k === "deletedAt" && trashed) continue
           if (!allowed.has(k)) fail(`${table} (${id}).${k}: unknown field. Writable fields: ${writableList}`)
         }
 
-        if (isOrig) {
-          const orig = origMap.get(id)
+        if (orig) {
           for (const ro of s.readOnlyFields) {
+            if (row[ro] === orig[ro]) continue
             const val = dateSet.has(ro) && row[ro] != null ? formatDate(row[ro], `${table} (${id}).${ro}`) : row[ro]
-            if (!sameField(ro, val, orig[ro])) fail(`${table} (${id}).${ro}: read-only field cannot be changed. Writable fields: ${writableList}`)
+            if (!sameField(ro, val, orig[ro])) fail(`${table} (${id}).${ro}: read-only field cannot be changed${roHint(table, ro)}. Writable fields: ${writableList}`)
           }
           const before = {}, after = {}
           let changed = false
           for (const f of writable) {
-            const curr = row[f] === undefined ? null : norm(id, f, row[f])
+            const raw = row[f] === undefined ? null : row[f]
+            if (raw === orig[f] && (raw === null || typeof raw !== "object")) continue
+            const curr = norm(id, f, raw)
             if (!sameField(f, orig[f], curr)) { before[f] = orig[f]; after[f] = curr; changed = true }
           }
           if (hasCompletion && Object.hasOwn(after, "isCompleted") && !Object.hasOwn(after, "completedAt")) {
@@ -615,19 +542,24 @@
           }
           if (changed) changes.push({ table, id, before, after })
         } else {
-          for (const ro of [...s.readOnlyFields, ...(trashed ? ["deletedAt"] : [])]) {
-            if (ro === "id") continue
-            const isDateRO = dateSet.has(ro) || ro === "deletedAt"
-            if (trashed) {
-              if (row[ro] !== undefined) {
-                const val = isDateRO && row[ro] != null ? formatDate(row[ro], `${table} (${id}).${ro}`) : row[ro]
-                if (!(isDateRO ? sameDate(val, trashed[ro]) : same(val, trashed[ro]))) {
-                  fail(`${table} (${id}).${ro}: read-only field cannot be changed. Writable fields: ${writableList}`)
-                }
+          for (const ro of trashed ? [...s.readOnlyFields, "deletedAt"] : s.readOnlyFields) {
+            if (ro === "id" || row[ro] === undefined) continue
+            if (!trashed && table === "sessions" && (ro === "startedAt" || ro === "endedAt")) {
+              const segs = sessionSegs(id)
+              if (segs.length) {
+                const rawVal = row[ro] == null ? null : formatDate(row[ro], `${table} (${id}).${ro}`)
+                const bound = ro === "startedAt"
+                  ? segs.reduce((m, g) => Math.min(m, parseDate(g.startedAt, "startedAt").getTime()), Infinity)
+                  : (segs.some(g => g.endedAt == null) ? null : segs.reduce((m, g) => Math.max(m, parseDate(g.endedAt, "endedAt").getTime()), -Infinity))
+                if ((bound === null && rawVal === null) || (bound !== null && rawVal !== null && Date.parse(rawVal) === bound)) continue
               }
-            } else if (row[ro] !== undefined) {
-              fail(`${table} (${id}).${ro}: read-only field cannot be changed. Writable fields: ${writableList}`)
             }
+            if (trashed) {
+              const isD = dateSet.has(ro) || ro === "deletedAt"
+              const val = isD && row[ro] != null ? formatDate(row[ro], `${table} (${id}).${ro}`) : row[ro]
+              if (isD ? sameDate(val, trashed[ro]) : same(val, trashed[ro])) continue
+            }
+            fail(`${table} (${id}).${ro}: read-only field cannot be changed${roHint(table, ro)}. Writable fields: ${writableList}`)
           }
           const after = {}
           for (const f of writable) {
@@ -649,8 +581,7 @@
 
     const stopMap = new Map()
     for (const s of stops) stopMap.set(s.segmentID, { segmentID: s.segmentID, note: s.note ?? stopMap.get(s.segmentID)?.note ?? null })
-    const stopped = [...stopMap.values()], started = [...new Set(starts)]
-    return [JSON.stringify({ changes, stops: stopped, starts: started }), JSON.stringify(logs)]
+    return [JSON.stringify({ changes, stops: [...stopMap.values()], starts: [...new Set(starts)] }), JSON.stringify(logs)]
   }
 
   // MARK: Commands for people
@@ -673,7 +604,7 @@ you better than the commands below.
   restore <task>              Bring an archived task back
   start <task>                Start its timer
   stop [task]                 Stop its timer, or the only one running (--all, --note <text>)
-  history [task]              Time records (today by default; --from, --to)
+  history [task]              Time records (today by default, all time with a task; --from, --to)
   inbox [title]               List the Inbox, or add to it
   undo                        Undo the last change written by tt
   js [script]                 Run JavaScript on the database, from the argument
@@ -686,13 +617,12 @@ you better than the commands below.
 
   const flags = ["all", "archived", "undo"]
   function parse(words, cmdName, allowed) {
-    const rest = [], options = {}
-    const available = [...allowed, "dry-run", "read-only"].map(x => `--${x}`).join(", ")
+    const rest = [], options = {}, available = [...allowed, "dry-run", "read-only"].map(x => `--${x}`).join(", ")
     for (let i = 0; i < words.length; i++) {
       const w = words[i]
       if (!w.startsWith("--") && !/^-[a-zA-Z]+$/.test(w)) { rest.push(w); continue }
       const name = w.startsWith("--") ? w.slice(2) : null
-      if (!name || !allowed.includes(name)) fail(`${cmdName}: unknown option ${w}. Options: ${available}`)
+      if (!name || !allowed.includes(name)) fail(`${cmdName}: 未知选项 ${w}。可用选项：${available}`)
       if (flags.includes(name)) options[name] = true
       else if (i + 1 < words.length) options[name] = words[++i]
       else fail(`--${name} needs a value`)
@@ -747,23 +677,19 @@ you better than the commands below.
     }],
     show: [[], words => {
       const e = task(words.join(" "))
-      const progress = e.goal ? (db.taskQuantityEntries ?? []).filter(x => x.taskID === e.id).reduce((s, x) => s + (x.amount ?? 0), 0) : 0
       return [
         line(e) + details(e), e.category && `Category: ${e.category}`, e.daily && "Repeats every day",
-        e.goal && `Goal: ${progress}/${e.goal.targetAmount} ${e.goal.unitLabel}`, e.notes && `\n${e.notes}\n`,
+        e.goal && `Goal: ${e.goal.current}/${e.goal.targetAmount} ${e.goal.unitLabel}`, e.notes && `\n${e.notes}\n`,
         ...e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`),
       ].filter(Boolean).join("\n")
     }],
     add: [Object.keys(editors), (words, opt) => {
-      const e = addTask({ title: words.join(" ") })
-      for (const k in opt) editors[k](e, opt[k])
-      return line(e) + details(e)
+      const e = addTask({ title: words.join(" ") }); for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
     }],
     set: [Object.keys(editors), (words, opt) => {
       const e = task(words.join(" "))
       if (!Object.keys(opt).length) fail("Nothing to change. See tt help")
-      for (const k in opt) editors[k](e, opt[k])
-      return line(e) + details(e)
+      for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
     }],
     check: [["add", "undo"], ([ref, ...words], opt) => {
       const e = task(ref), wanted = words.join(" ")
@@ -778,8 +704,7 @@ you better than the commands below.
     archive: [[], words => { const e = task(words.join(" ")); e.archived = true; return `Archived  ${line(e)}` }],
     restore: [[], words => { const e = task(words.join(" ")); e.archived = false; return `Restored  ${line(e)}` }],
     start: [[], words => {
-      const e = task(words.join(" "))
-      start(e)
+      const e = task(words.join(" ")); start(e)
       const allowParallel = (db.syncedPreferences ?? []).find(p => p.key === "AllowParallelTimers")?.value ?? true
       const dailyChildIDs = new Set((db.taskRecurrenceOccurrences ?? []).filter(o => o.templateTaskID === e.id).map(o => o.generatedTaskID))
       const others = allowParallel ? currentTimers().filter(t => t.taskID !== e.id && !dailyChildIDs.has(t.taskID)) : []
@@ -797,29 +722,26 @@ you better than the commands below.
       const q = {}
       if (opt.from) q.from = opt.from
       if (opt.to) q.to = opt.to
-      if (!opt.from && !opt.to) q.from = todayDayKey()
+      if (!opt.from && !opt.to && !words.length) { q.from = todayDayKey(); q.to = q.from }
       if (words.length) q.task = words.join(" ")
       const list = history(q)
-      if (!list.length) return "No time records"
+      if (!list.length) {
+        const range = q.from && q.to ? (q.from === q.to ? q.from : `${q.from}..${q.to}`) : (q.from ? `since ${q.from}` : (q.to ? `until ${q.to}` : "all time"))
+        return `No time records (${range}${q.task ? `, task "${q.task}"` : ""})`
+      }
       return list.map(e => {
         const s = localISO(new Date(e.startedAt)), end = e.endedAt ? localISO(new Date(e.endedAt)) : null, day = s.slice(0, 10)
         const endStr = end ? (end.slice(0, 10) === day ? end.slice(11, 16) : end.slice(0, 16).replace("T", " ")) : "now"
         return `${day} ${s.slice(11, 16)}-${endStr}  ${formatDuration(e.minutes)}  ${e.path}${e.note ? `  (${e.note})` : ""}`
       }).join("\n")
     }],
-    inbox: [[], words => {
-      if (!words.length) {
-        return (db.inboxItems ?? []).filter(i => !i.isCompleted).sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id)).map(i => i.title).join("\n") || "The Inbox is empty"
-      }
-      addInboxItem(words.join(" "))
-      return `Added  ${words.join(" ")}`
-    }],
+    inbox: [[], words => words.length ? (addInboxItem(words.join(" ")), `Added  ${words.join(" ")}`) : (inbox.map(i => i.title).join("\n") || "The Inbox is empty")],
   }
 
-  function command(name, words) {
-    const [allowed, run] = commands[name], { rest, options } = parse(words, name, allowed)
-    return run(rest, options)
+  return {
+    usage, finish,
+    hasCommand: name => Object.hasOwn(commands, name),
+    command(name, words) { const [allowed, run] = commands[name], { rest, options } = parse(words, name, allowed); return run(rest, options) },
+    output: v => JSON.stringify(copy(v)),
   }
-
-  return { usage, finish, hasCommand: name => Object.hasOwn(commands, name), command, output: v => JSON.stringify(copy(v)) }
 })

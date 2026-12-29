@@ -12,6 +12,8 @@ nonisolated protocol SoftDeletablePersistentUUIDModel:
     AnyObject,
     PersistentUUIDModel
 {
+    var id: UUID { get set }
+    var createdAt: Date { get set }
     var updatedAt: Date { get set }
     var deletedAt: Date? { get set }
     var deviceID: String { get set }

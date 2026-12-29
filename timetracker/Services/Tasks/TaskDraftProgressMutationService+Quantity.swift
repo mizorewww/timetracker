@@ -87,14 +87,24 @@ nonisolated extension TaskDraftProgressMutationService {
         context.insert(goal)
     }
 
+    static func unitChangeWouldReinterpretProgress(
+        oldUnitLabel: String,
+        newUnitLabel: String,
+        hasActiveEntries: Bool
+    ) -> Bool {
+        oldUnitLabel.trimmingCharacters(in: .whitespacesAndNewlines) != newUnitLabel && hasActiveEntries
+    }
+
     private func unitChangeWouldReinterpretProgress(
         existing: TaskQuantityGoal?,
         draft: TaskQuantityGoalDraft,
         activeEntries: [TaskQuantityEntry]
     ) -> Bool {
         guard let existing, existing.deletedAt == nil else { return false }
-        return existing.unitLabel.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        ) != draft.unitLabel && activeEntries.isEmpty == false
+        return Self.unitChangeWouldReinterpretProgress(
+            oldUnitLabel: existing.unitLabel,
+            newUnitLabel: draft.unitLabel,
+            hasActiveEntries: activeEntries.isEmpty == false
+        )
     }
 }

@@ -225,7 +225,10 @@ final class TimelineBlockEditorViewController: EditorViewController {
             ).enumerated().map { idx, action in
                 ListRow.button(id: "action.\(idx)", title: action.title, symbol: action.symbol, isDestructive: action.isDestructive || action.symbol == "stop.fill", action: action.handler)
             }
-            sections.append(ListSection(id: "actions", rows: rows))
+            // What takes it away stands apart, each on its own, as in the replan sheet.
+            let leaving = store.canReturnLineToInbox(lineID: line.id) ? 2 : 1
+            sections.append(ListSection(id: "actions", rows: Array(rows.dropLast(leaving))))
+            sections += rows.suffix(leaving).reversed().map { ListSection(id: "leaving.\($0.id)", rows: [$0]) }
         } else if case let .create(_, _, _, taskID?) = mode {
             sections.append(ListSection(id: "actions", rows: [.button(id: "openTask", title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [store] in dismissThen { store.openTaskDetail(taskID, in: .today) } }]))
         }

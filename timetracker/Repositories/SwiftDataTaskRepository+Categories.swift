@@ -133,7 +133,7 @@ nonisolated extension SwiftDataTaskRepository {
 
     /// Stamps every write past all rows observed for the task, tombstones
     /// included, so a device whose clock runs ahead cannot hide this change.
-    func setCategoryAssignment(categoryID: UUID?, forRootTaskID taskID: UUID) throws {
+    func setCategoryAssignment(categoryID: UUID?, forRootTaskID taskID: UUID, now: Date = Date()) throws {
         let rows = try categoryAssignmentRows(forRootTaskID: taskID)
         // Left alone while unchanged, because its category may not have synced yet.
         if let categoryID, let winner = rows.logicalWinners(by: \.taskID)[taskID],
@@ -142,7 +142,7 @@ nonisolated extension SwiftDataTaskRepository {
             return
         }
         let mutationDate = PersistentLWWMutationDate.strictlyDominating(
-            preferred: Date(),
+            preferred: now,
             observed: rows.map(\.updatedAt)
         )
         // Live rows newest first: the first is reused and the rest are
@@ -172,6 +172,7 @@ nonisolated extension SwiftDataTaskRepository {
             )
         } else {
             let assignment = TaskCategoryAssignment(taskID: taskID, categoryID: categoryID, deviceID: deviceID)
+            assignment.createdAt = now
             assignment.updatedAt = mutationDate
             context.insert(assignment)
         }

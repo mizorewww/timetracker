@@ -18,10 +18,18 @@ nonisolated enum InboxManualRouteDestination: Equatable, Sendable {
     case checklist(taskID: UUID)
 }
 
-struct InboxManualRouteOutcome: Equatable {
+nonisolated struct InboxManualRouteOutcome: Equatable, Sendable {
     /// The new task, or the task whose checklist took the item.
     let taskID: UUID
     let isNewTask: Bool
+    /// The checklist item created when `isNewTask == false`.
+    let checklistItemID: UUID?
+
+    init(taskID: UUID, isNewTask: Bool, checklistItemID: UUID? = nil) {
+        self.taskID = taskID
+        self.isNewTask = isNewTask
+        self.checklistItemID = checklistItemID
+    }
 
     var events: Set<StoreDomainEvent> {
         [.inboxChanged, isNewTask ? .tasksChanged : .checklistChanged]
@@ -90,12 +98,71 @@ extension StoreScopedInboxCommandCoordinator {
 
             case let .checklist(taskID):
                 try requireTrackableTask(taskID, context: context)
-                try insertChecklistItem(from: item, taskID: taskID, context: context)
-                outcome = InboxManualRouteOutcome(taskID: taskID, isNewTask: false)
+                let checklistItemID = try insertChecklistItem(from: item, taskID: taskID, context: context)
+                outcome = InboxManualRouteOutcome(taskID: taskID, isNewTask: false, checklistItemID: checklistItemID)
             }
 
             item.markDeleted(at: now, deviceID: DeviceIdentity.current)
             return outcome
+        }
+    }
+
+    /// Removes the created task or checklist item and restores the original
+    /// inbox item in one transaction. Refuses when a created task already has
+    /// time records, subtasks, notes, checklist items, quantities, or page lines.
+    func undoRoute(itemID: UUID, outcome: InboxManualRouteOutcome) throws {
+        try session.withFreshMutationContext { context in
+            guard let item = try latestItem(id: itemID, context: context),
+                  item.deletedAt != nil
+            else { throw StoreScopedInboxMutationError.inboxChanged }
+
+            let now = Date()
+            let deviceID = DeviceIdentity.current
+
+            if outcome.isNewTask {
+                let targetTaskID = outcome.taskID
+                let repository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+                guard let task = try repository.task(id: targetTaskID) else {
+                    throw StoreScopedInboxMutationError.undoRouteUnavailable
+                }
+                func hasAny<Model: PersistentModel & PersistentUUIDModel>(
+                    _: Model.Type,
+                    where predicate: Predicate<Model>
+                ) throws -> Bool {
+                    try context.fetch(FetchDescriptor<Model>(predicate: predicate))
+                        .visibleDeduplicatedByID()
+                        .isEmpty == false
+                }
+                let hasWork = try UserText.note(task.notes) != UserText.note(item.notes)
+                    || hasAny(TimeSegment.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(TimeSession.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(PomodoroRun.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(TaskNode.self, where: #Predicate { $0.parentID == targetTaskID })
+                    || hasAny(ChecklistItem.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(TaskQuantityGoal.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(TaskQuantityEntry.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(PageLine.self, where: #Predicate { $0.projectID == targetTaskID })
+                if hasWork {
+                    throw StoreScopedInboxMutationError.undoRouteUnavailable
+                }
+
+                try repository.setCategoryAssignment(categoryID: nil, forRootTaskID: targetTaskID)
+                task.markDeleted(at: now, deviceID: deviceID)
+            } else {
+                guard let checklistItemID = outcome.checklistItemID, let checklistItem = try context.fetch(
+                    FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.id == checklistItemID })
+                ).visibleDeduplicatedByID().first else {
+                    throw StoreScopedInboxMutationError.undoRouteUnavailable
+                }
+                let visual = try context.fetch(
+                    FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { $0.checklistItemID == checklistItemID })
+                ).visibleDeduplicatedByID().first
+                ChecklistItemWriter(context: context, deviceID: deviceID, now: now)
+                    .delete(checklistItem, visual: visual)
+            }
+
+            item.deletedAt = nil
+            item.markMutated(at: now, deviceID: deviceID)
         }
     }
 
@@ -110,7 +177,7 @@ extension StoreScopedInboxCommandCoordinator {
         from item: InboxItem,
         taskID: UUID,
         context: ModelContext
-    ) throws {
+    ) throws -> UUID {
         let existingItems = try context.fetch(
             FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID })
         ).visibleDeduplicatedByID()
@@ -128,5 +195,6 @@ extension StoreScopedInboxCommandCoordinator {
             colorHex: ChecklistVisualSanitizer.defaultColor,
             deviceID: DeviceIdentity.current
         ))
+        return checklistItem.id
     }
 }

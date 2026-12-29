@@ -15,8 +15,13 @@ struct MediumWidgetContent: View {
     }
 
     private var regularContent: some View {
-        let suggested = Array(snapshot.suggestedTasks(at: date).prefix(4))
-        return VStack(spacing: 8) {
+        let excludedTaskID: UUID? = snapshot.activeTimers.isEmpty ? snapshot.previousTimer?.taskID : nil
+        let suggested = Array(
+            snapshot.suggestedTasks(at: date)
+                .filter { $0.taskID != excludedTaskID }
+                .prefix(4)
+        )
+        return VStack(spacing: 12) {
             topRow
 
             if suggested.isEmpty {
@@ -33,7 +38,7 @@ struct MediumWidgetContent: View {
     }
 
     private var topRow: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 0) {
             if let timer = snapshot.activeTimers.first {
                 HStack(spacing: 8) {
                     TaskGlyph(iconName: timer.iconName, colorHex: timer.colorHex)
@@ -59,9 +64,21 @@ struct MediumWidgetContent: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.trailing, 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 
-                WidgetStopCircleButton(segmentID: timer.id)
+                Button(intent: WidgetTimerIntents.stop(segmentID: timer.id)) {
+                    Image(systemName: "stop.fill")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Color.red, in: Circle())
+                        .frame(minWidth: 52, minHeight: 48)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(localized("widget.action.stop")))
             } else if let previous = snapshot.previousTimer {
                 WidgetStartButton(taskID: previous.taskID) {
                     HStack(spacing: 8) {
@@ -77,7 +94,8 @@ struct MediumWidgetContent: View {
                         .privacySensitive()
                         Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.trailing, 4)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -93,20 +111,24 @@ struct MediumWidgetContent: View {
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.trailing, 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
 
             Button(intent: OpenInboxCaptureIntent()) {
                 Image(systemName: "tray.and.arrow.down")
                     .font(.subheadline.weight(.semibold))
-                    .frame(width: 20, height: 20)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 38, height: 38)
+                    .background(Color.accentColor.opacity(0.16), in: Circle())
+                    .frame(minWidth: 52, minHeight: 48)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(localized("widget.control.inboxCapture")))
         }
+        .frame(height: 48)
     }
 
     private func suggestionGrid(_ tasks: [WidgetRecentTaskSnapshot]) -> some View {
@@ -116,8 +138,12 @@ struct MediumWidgetContent: View {
             suggestionRow(topPair)
             if bottomPair.isEmpty == false {
                 suggestionRow(bottomPair)
+            } else {
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func suggestionRow(_ rowTasks: [WidgetRecentTaskSnapshot]) -> some View {
@@ -128,9 +154,9 @@ struct MediumWidgetContent: View {
                         Capsule()
                             .fill(Color(hex: task.colorHex) ?? .accentColor)
                             .frame(width: 3.5)
-                            .padding(.vertical, 7)
+                            .padding(.vertical, 6)
 
-                        Image(systemName: task.iconName?.isEmpty == false ? task.iconName ?? "timer" : "timer")
+                        Image(systemName: TaskSymbolDefaults.resolvedIconName(task.iconName))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
                             .accessibilityHidden(true)
@@ -144,7 +170,7 @@ struct MediumWidgetContent: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 8)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 28, maxHeight: .infinity, alignment: .leading)
                     .background(.quaternary.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .contentShape(Rectangle())
                 }
@@ -158,9 +184,10 @@ struct MediumWidgetContent: View {
             }
             if rowTasks.count == 1 {
                 Color.clear
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -192,7 +219,7 @@ struct TaskGlyph: View {
     let colorHex: String?
 
     var body: some View {
-        Image(systemName: iconName?.isEmpty == false ? iconName ?? "timer" : "timer")
+        Image(systemName: TaskSymbolDefaults.resolvedIconName(iconName))
             .font(.title3.weight(.medium))
             .foregroundStyle(color)
             .frame(minWidth: 24)

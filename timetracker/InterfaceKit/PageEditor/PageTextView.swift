@@ -1,11 +1,18 @@
 import SnapKit
 import UIKit
 
-/// Single-row `UITextView` that owns its own `isUserInteractionEnabled` lifecycle:
-/// enabled right before becoming first responder and disabled after resigning,
-/// so cell reconfiguration never disturbs editing or first responder state.
+/// Self-sizing text of a page: a line of the document, or the title or notes above it.
+/// A line owns its `isUserInteractionEnabled` lifecycle: enabled right before becoming
+/// first responder and disabled after resigning, so cell reconfiguration never disturbs
+/// editing or first responder state.
 final class PageTextView: UITextView, UITextViewDelegate {
+    private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
     weak var pageUndoManager: UndoManager?
+    /// False for a line, whose row takes the taps and drags until it has the caret.
+    private let isInteractiveWhenIdle: Bool
+    /// Keeps a pasted text in one paragraph.
+    var isSingleParagraph = false
 
     var onBeginEditing: (() -> Void)?
     var onChange: ((String) -> Void)?
@@ -13,24 +20,43 @@ final class PageTextView: UITextView, UITextViewDelegate {
     var onPasteLines: (([String], NSRange) -> Void)?
     var onBackspaceAtStart: (() -> Void)?
     var onEndEditing: (() -> Void)?
+    var onIndent: (() -> Void)?
+    var onOutdent: (() -> Void)?
 
     var placeholder: String? {
         didSet { placeholderLabel.text = placeholder; updatePlaceholderVisibility() }
     }
 
     private let placeholderLabel = UILabel()
-    private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool)?
+    private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool, showingLinks: Bool)?
 
     override var undoManager: UndoManager? { pageUndoManager ?? super.undoManager }
-    /// `isUserInteractionEnabled` stays false while idle so taps and drags pass
+    /// A line has `isUserInteractionEnabled` false while idle so taps and drags pass
     /// through; keep `canBecomeFirstResponder` true so UIKit can restore focus
     /// after an alert dismisses.
     override var canBecomeFirstResponder: Bool { isEditable && !isHidden && window != nil }
 
-    init() {
+    override var keyCommands: [UIKeyCommand]? {
+        guard markedTextRange == nil else { return super.keyCommands }
+        var commands = super.keyCommands ?? []
+        if onIndent != nil {
+            let tab = UIKeyCommand(input: "\t", modifierFlags: [], action: #selector(handleIndentKey))
+            tab.wantsPriorityOverSystemBehavior = true
+            commands.append(tab)
+        }
+        if onOutdent != nil {
+            let shiftTab = UIKeyCommand(input: "\t", modifierFlags: .shift, action: #selector(handleOutdentKey))
+            shiftTab.wantsPriorityOverSystemBehavior = true
+            commands.append(shiftTab)
+        }
+        return commands
+    }
+
+    init(isInteractiveWhenIdle: Bool = false) {
+        self.isInteractiveWhenIdle = isInteractiveWhenIdle
         super.init(frame: .zero, textContainer: nil)
         backgroundColor = .clear
-        isUserInteractionEnabled = false
+        isUserInteractionEnabled = isInteractiveWhenIdle
         isScrollEnabled = false
         scrollsToTop = false
         showsHorizontalScrollIndicator = false
@@ -57,14 +83,14 @@ final class PageTextView: UITextView, UITextViewDelegate {
     override func becomeFirstResponder() -> Bool {
         isUserInteractionEnabled = true
         let became = super.becomeFirstResponder()
-        if !became { isUserInteractionEnabled = false }
+        if !became { isUserInteractionEnabled = isInteractiveWhenIdle }
         return became
     }
 
     @discardableResult
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
-        if resigned { isUserInteractionEnabled = false }
+        if resigned { isUserInteractionEnabled = isInteractiveWhenIdle }
         return resigned
     }
 
@@ -80,24 +106,52 @@ final class PageTextView: UITextView, UITextViewDelegate {
         super.deleteBackward()
     }
 
-    func apply(text value: String, font: UIFont, color: UIColor, struckThrough: Bool) {
+    @objc private func handleIndentKey() {
+        guard markedTextRange == nil else { return }
+        onIndent?()
+    }
+
+    @objc private func handleOutdentKey() {
+        guard markedTextRange == nil else { return }
+        onOutdent?()
+    }
+
+    func apply(text value: String, font: UIFont, color: UIColor, struckThrough: Bool, detectsLinks: Bool = false) {
         placeholderLabel.font = font
         guard markedTextRange == nil else { return }
 
-        let attributes: [NSAttributedString.Key: Any] = [
+        let showingLinks = detectsLinks && !isFirstResponder
+        let textChanged = text != value
+        let styleSame = appliedStyle?.font == font
+            && appliedStyle?.color == color
+            && appliedStyle?.struck == struckThrough
+            && appliedStyle?.detectsLinks == detectsLinks
+            && appliedStyle?.showingLinks == showingLinks
+        guard textChanged || !styleSame else { updatePlaceholderVisibility(); return }
+
+        let baseAttributes: [NSAttributedString.Key: Any] = [
             .font: font,
             .foregroundColor: color,
             .strikethroughStyle: struckThrough ? NSUnderlineStyle.single.rawValue : 0,
         ]
-        let textChanged = text != value
-        let styleSame = appliedStyle?.font == font && appliedStyle?.color == color && appliedStyle?.struck == struckThrough
-        guard textChanged || !styleSame else { updatePlaceholderVisibility(); return }
-
         let previous = selectedRange
-        appliedStyle = (font, color, struckThrough)
-        attributedText = NSAttributedString(string: value, attributes: attributes)
+        appliedStyle = (font, color, struckThrough, detectsLinks, showingLinks)
+
+        let attributed = NSMutableAttributedString(string: value, attributes: baseAttributes)
+        if showingLinks, let detector = Self.linkDetector, !value.isEmpty {
+            let fullRange = NSRange(location: 0, length: attributed.length)
+            for match in detector.matches(in: value, options: [], range: fullRange) {
+                guard let url = match.url else { continue }
+                attributed.addAttributes([
+                    .link: url,
+                    .foregroundColor: UIColor.tintColor,
+                    .underlineStyle: NSUnderlineStyle.single.rawValue,
+                ], range: match.range)
+            }
+        }
+        attributedText = attributed
         // Setting an empty text leaves the attributes of the row shown before.
-        typingAttributes = attributes
+        typingAttributes = baseAttributes
         let maxOffset = (value as NSString).length
         if isFirstResponder {
             let loc = min(previous.location, maxOffset)
@@ -108,12 +162,45 @@ final class PageTextView: UITextView, UITextViewDelegate {
         updatePlaceholderVisibility()
     }
 
+    /// Returns the detected URL under `point` when idle (not editing).
+    func url(at point: CGPoint) -> URL? {
+        guard appliedStyle?.showingLinks == true,
+              !isFirstResponder,
+              bounds.contains(point),
+              attributedText.length > 0,
+              let charRange = characterRange(at: point)
+        else { return nil }
+        let rect = firstRect(for: charRange)
+        guard !rect.isNull, !rect.isInfinite, rect.insetBy(dx: -4, dy: -4).contains(point) else {
+            return nil
+        }
+        let offset = offset(from: beginningOfDocument, to: charRange.start)
+        guard offset >= 0, offset < attributedText.length else { return nil }
+        return attributedText.attribute(.link, at: offset, effectiveRange: nil) as? URL
+    }
+
+    /// Detected links for VoiceOver custom actions when idle.
+    func detectedLinks() -> [(title: String, url: URL)] {
+        guard appliedStyle?.showingLinks == true, attributedText.length > 0 else { return [] }
+        var links: [(String, URL)] = []
+        let ns = attributedText.string as NSString
+        attributedText.enumerateAttribute(.link, in: NSRange(location: 0, length: attributedText.length)) { value, range, _ in
+            if let url = value as? URL {
+                links.append((ns.substring(with: range), url))
+            }
+        }
+        return links
+    }
+
     func setCaret(utf16Offset: Int) {
         selectedRange = NSRange(location: min(max(0, utf16Offset), (text as NSString).length), length: 0)
     }
 
     func placeCaret(at point: CGPoint) {
-        if let pos = closestPosition(to: point) {
+        // Above or below the text the nearest place would be its start or end.
+        let first = caretRect(for: beginningOfDocument).midY, last = caretRect(for: endOfDocument).midY
+        let clamped = CGPoint(x: point.x, y: min(max(point.y, first), max(first, last)))
+        if let pos = closestPosition(to: clamped) {
             selectedTextRange = textRange(from: pos, to: pos)
         } else {
             setCaret(utf16Offset: (text as NSString).length)
@@ -124,18 +211,41 @@ final class PageTextView: UITextView, UITextViewDelegate {
         placeholderLabel.isHidden = !(text ?? "").isEmpty || markedTextRange != nil || placeholder == nil
     }
 
-    func textViewDidBeginEditing(_: UITextView) { onBeginEditing?() }
+    private func refreshLinkStyling() {
+        guard let style = appliedStyle, style.detectsLinks else { return }
+        apply(
+            text: text ?? "",
+            font: style.font,
+            color: style.color,
+            struckThrough: style.struck,
+            detectsLinks: style.detectsLinks
+        )
+    }
+
+    func textViewDidBeginEditing(_: UITextView) {
+        refreshLinkStyling()
+        onBeginEditing?()
+    }
 
     func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
         guard markedTextRange == nil else { return true }
-        if replacement == "\n" { onReturn?(range); return false }
-        if replacement.contains(where: \.isNewline) {
+        if replacement == "\t", let onIndent { onIndent(); return false }
+        if replacement == "\n", let onReturn { onReturn(range); return false }
+        if isSingleParagraph, replacement.contains(where: \.isNewline),
+           let start = position(from: beginningOfDocument, offset: range.location),
+           let end = position(from: start, offset: range.length),
+           let target = textRange(from: start, to: end)
+        {
+            replace(target, withText: UserText.singleLine(replacement))
+            return false
+        }
+        if let onPasteLines, replacement.contains(where: \.isNewline) {
             let parts = replacement
                 .replacingOccurrences(of: "\r\n", with: "\n")
                 .replacingOccurrences(of: "\r", with: "\n")
                 .split(separator: "\n", omittingEmptySubsequences: false)
                 .map(String.init)
-            if parts.count >= 2 { onPasteLines?(parts, range); return false }
+            if parts.count >= 2 { onPasteLines(parts, range); return false }
         }
         return true
     }
@@ -149,7 +259,8 @@ final class PageTextView: UITextView, UITextViewDelegate {
     }
 
     func textViewDidEndEditing(_: UITextView) {
-        isUserInteractionEnabled = false
+        isUserInteractionEnabled = isInteractiveWhenIdle
+        refreshLinkStyling()
         onEndEditing?()
     }
 }

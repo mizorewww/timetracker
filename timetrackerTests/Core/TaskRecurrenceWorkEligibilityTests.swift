@@ -103,7 +103,7 @@ struct TaskRecurrenceWorkEligibilityTests {
         try store.configureIfNeeded(context: context)
         #expect(store.tasks.contains { $0.parentID == template.id } == false)
 
-        try store.unarchiveTask(taskID: template.id)
+        try store.unarchiveTasks(taskIDs: [template.id])
 
         #expect(store.tasks.filter { $0.parentID == template.id }.count == 1)
     }
@@ -216,9 +216,25 @@ struct TaskRecurrenceWorkEligibilityTests {
         )
         #expect(goal.targetAmount == 30)
         #expect(goal.unitLabel == "pages")
-        #expect(throws: TaskRecurrenceMutationError.immutableRuleConfiguration) {
-            try saveRule(for: template.id, startDayKey: "2026-08-03", in: container, now: startDay)
-        }
+
+        // Changing cadence preserves the draft's startDayKey without backfilling past days.
+        let nextDay = try date(year: 2026, month: 8, day: 3, hour: 12)
+        _ = try saveRule(
+            for: template.id,
+            cadence: .weekly,
+            interval: 2,
+            weekdayMask: 1 << 1,
+            startDayKey: key,
+            in: container,
+            now: nextDay
+        )
+        let updatedRule = try #require(
+            try ModelContext(container).fetch(FetchDescriptor<TaskRecurrenceRule>()).first
+        )
+        #expect(updatedRule.cadenceRaw == TaskRecurrenceCadence.weekly.rawValue)
+        #expect(updatedRule.interval == 2)
+        #expect(updatedRule.weekdayMask == (1 << 1))
+        #expect(updatedRule.startDayKey == key)
     }
 }
 
@@ -270,14 +286,20 @@ private extension TaskRecurrenceWorkEligibilityTests {
     func saveRule(
         for templateTaskID: UUID,
         isEnabled: Bool = true,
+        cadence: TaskRecurrenceCadence = .daily,
+        interval: Int = 1,
+        weekdayMask: Int = 0,
         startDayKey: String,
         in container: ModelContainer,
         now: Date
     ) throws -> Set<StoreDomainEvent> {
         try StoreMutationSession(container: container).withFreshMutationContext {
             try TaskRecurrenceService(context: $0, deviceID: "recurrence", now: now).save(
-                TaskDailyRecurrenceDraft(
+                TaskRecurrenceDraft(
                     isEnabled: isEnabled,
+                    cadence: cadence,
+                    interval: interval,
+                    weekdayMask: weekdayMask,
                     startDayKey: startDayKey,
                     timeZoneIdentifier: "Asia/Singapore"
                 ),

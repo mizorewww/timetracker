@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Saves the quantity goal and daily recurrence of a task draft inside the
+/// Saves the quantity goal and recurrence of a task draft inside the
 /// transaction that saves the task.
 nonisolated struct TaskDraftProgressMutationService {
     let context: ModelContext
@@ -14,6 +14,6 @@ nonisolated struct TaskDraftProgressMutationService {
     ) throws {
         try saveQuantityGoal(draft.quantityGoal, taskID: taskID, now: now)
         _ = try TaskRecurrenceService(context: context, deviceID: deviceID, now: now)
-            .save(draft.dailyRecurrence, templateTaskID: taskID)
+            .save(draft.recurrence, templateTaskID: taskID)
     }
 }

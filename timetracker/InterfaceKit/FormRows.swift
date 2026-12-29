@@ -484,6 +484,8 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     }
 
     func textFieldShouldReturn(_: UITextField) -> Bool {
+        // Never intercept Return while an input method is composing candidates.
+        guard markedTextRange == nil else { return true }
         if let onReturn { onReturn() } else { resignFirstResponder() }
         return false
     }
@@ -522,6 +524,15 @@ final class FormTextView: UITextView, UITextViewDelegate {
 
     var onReturn: (() -> Void)?
     var onDeleteEmpty: (() -> Void)?
+    var onAccessibilityActivate: (() -> Void)?
+
+    override func accessibilityActivate() -> Bool {
+        if isUserInteractionEnabled == false, let onAccessibilityActivate {
+            onAccessibilityActivate()
+            return true
+        }
+        return super.accessibilityActivate()
+    }
 
     /// Shift+Tab does not arrive as text. An input method keeps it while it
     /// composes.
@@ -576,7 +587,8 @@ final class FormTextView: UITextView, UITextViewDelegate {
     }
 
     func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText: String) -> Bool {
-        guard isSingleParagraph, replacementText.contains(where: { $0.isNewline || $0 == "\t" }) else { return true }
+        // Let an active input method commit candidates instead of ending editing.
+        guard markedTextRange == nil, isSingleParagraph, replacementText.contains(where: { $0.isNewline || $0 == "\t" }) else { return true }
         if replacementText == "\t" {
             resignFirstResponder()
         } else if replacementText == "\n" {

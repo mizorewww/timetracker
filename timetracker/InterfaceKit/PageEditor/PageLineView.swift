@@ -1,12 +1,27 @@
 import SnapKit
 import UIKit
 
+/// Inline attribute chips payload for a focused task row in a project page.
+struct PageLineAttributeChips {
+    let taskID: UUID
+    let values: TaskAttributeValues
+    let context: TaskAttributeContext
+    weak var presenter: UIViewController?
+    let onChange: (TaskAttributeValues) -> Void
+    let onSkipLatestOccurrence: (UUID) -> Void
+}
+
 /// Content view for one `PageEditorLine` inside `ViewConfiguration<PageLineView>`.
 /// Arranged subviews are added/removed rather than toggled with `isHidden` so
 /// `UIStackView` never retains stale zero-width constraints across animations.
 final class PageLineView: UIView {
+    private static let indentStep: CGFloat = 24
+    private static let maximumIndentDepth = 5
+
     let textView = PageTextView()
 
+    private let outerStack = UIStackView()
+    private let topContainer = UIView()
     private let completionButton = CompletionButton()
     private let eyebrowLabel = UILabel()
     private let detailsLabel = UILabel()
@@ -22,7 +37,9 @@ final class PageLineView: UIView {
     private let textColumn = UIStackView()
     /// Text column and (for normal task rows) the timer controls.
     private let contentRow = UIStackView()
+    private let attributeChipsView = TaskAttributeChipsView()
 
+    private var completionLeading: Constraint?
     private var completionCenterY: Constraint?
     private var completionBottom: Constraint?
     private var contentLeading: Constraint?
@@ -31,6 +48,7 @@ final class PageLineView: UIView {
     private weak var editor: PageEditorViewController?
     private var lineID: UUID?
     private var kind: PageLineKind = .text
+    private var depth = 0
     private var isNext = false
 
     override init(frame: CGRect) {
@@ -48,28 +66,45 @@ final class PageLineView: UIView {
 
     func configure(
         line: PageEditorLine,
+        depth: Int = 0,
         showPlaceholder: Bool,
         swapOptions: [(id: UUID, title: String)],
+        attributeChips: PageLineAttributeChips? = nil,
         editor: PageEditorViewController
     ) {
         let isSame = lineID == line.id
         lineID = line.id
         kind = line.kind
+        self.depth = max(0, depth)
         self.editor = editor
         let task = line.kind == .task ? line.task : nil
         isNext = task?.isNext == true
 
         textView.pageUndoManager = editor.undoManager
-        if textView.inputAccessoryView !== editor.accessoryToolbar { textView.inputAccessoryView = editor.accessoryToolbar }
         textView.placeholder = showPlaceholder ? AppStrings.localized("page.placeholder.writeSomething") : nil
         let kindKey = switch line.kind { case .heading: "page.toolbar.heading"; case .text: "page.toolbar.text"; case .task: "page.toolbar.task" }
         textView.accessibilityLabel = AppStrings.localized(kindKey)
 
+        if editor.supportsIndentation {
+            textView.onIndent = { [weak self] in if let id = self?.lineID { self?.editor?.didIndent(id) } }
+            textView.onOutdent = { [weak self] in if let id = self?.lineID { self?.editor?.didOutdent(id) } }
+        } else {
+            textView.onIndent = nil
+            textView.onOutdent = nil
+        }
+
         let isDone = task?.isCompleted == true
         textView.apply(
             text: line.text, font: font(for: line.kind, isNext: isNext),
-            color: isDone ? .secondaryLabel : .label, struckThrough: isDone
+            color: isDone ? .secondaryLabel : .label, struckThrough: isDone,
+            detectsLinks: line.kind == .text
         )
+        textView.accessibilityCustomActions = textView.detectedLinks().map { link in
+            UIAccessibilityCustomAction(name: link.title) { [weak self] _ in
+                self?.openURL(link.url)
+                return true
+            }
+        }
 
         completionButton.isHidden = line.kind != .task
         if line.kind == .task {
@@ -136,6 +171,18 @@ final class PageLineView: UIView {
         setArranged(columnViews, in: textColumn)
 
         setArranged(showCompactTimer ? [textColumn, trailingTimerStack] : [textColumn], in: contentRow)
+
+        if let attributeChips {
+            attributeChipsView.presenter = attributeChips.presenter
+            attributeChipsView.onChange = attributeChips.onChange
+            attributeChipsView.onSkipLatestOccurrence = attributeChips.onSkipLatestOccurrence
+            attributeChipsView.configure(values: attributeChips.values, context: attributeChips.context)
+            setArranged([topContainer, attributeChipsView], in: outerStack)
+        } else {
+            // Keep callbacks intact if a picker sheet is still finishing after focus left.
+            setArranged([topContainer], in: outerStack)
+        }
+
         updateForContentSize()
     }
 
@@ -146,8 +193,20 @@ final class PageLineView: UIView {
             textView.placeCaret(at: point)
             return
         }
+        if let url = textView.url(at: point) {
+            openURL(url)
+            return
+        }
         textView.becomeFirstResponder()
         textView.placeCaret(at: point)
+    }
+
+    private func openURL(_ url: URL) {
+        if let scene = window?.windowScene {
+            scene.open(url, options: nil, completionHandler: nil)
+        } else {
+            UIApplication.shared.open(url)
+        }
     }
 
     private func setArranged(_ views: [UIView], in stack: UIStackView) {
@@ -203,7 +262,9 @@ final class PageLineView: UIView {
 
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleCompletion($1) } } }
         let onTimer: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleTimer($1) } } }
+        let onStartAlongside: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.startTimerAlongside($1) } } }
         prominentTimerButton.onTap = onTimer; compactTimerButton.onTap = onTimer
+        prominentTimerButton.onStartAlongside = onStartAlongside; compactTimerButton.onStartAlongside = onStartAlongside
         textView.onBeginEditing = { [weak self] in if let id = self?.lineID { self?.editor?.didBeginEditing(id) } }
         textView.onChange = { [weak self] t in if let id = self?.lineID { self?.editor?.didChangeText(t, for: id) } }
         textView.onReturn = { [weak self] r in if let id = self?.lineID { self?.editor?.didReturn(on: id, range: r) } }
@@ -228,8 +289,8 @@ final class PageLineView: UIView {
         contentRow.spacing = 4
         contentRow.addArrangedSubview(textColumn)
 
-        addSubview(completionButton)
-        addSubview(contentRow)
+        topContainer.addSubview(completionButton)
+        topContainer.addSubview(contentRow)
 
         contentRow.snp.makeConstraints { make in
             make.top.trailing.bottom.equalToSuperview()
@@ -241,10 +302,17 @@ final class PageLineView: UIView {
         textColumnFullWidth?.deactivate()
 
         completionButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview()
+            completionLeading = make.leading.equalToSuperview().constraint
             completionCenterY = make.centerY.equalTo(textView.snp.top).constraint
             completionBottom = make.bottom.lessThanOrEqualToSuperview().constraint
         }
+
+        attributeChipsView.contentInsets = .init(top: 2, leading: 4, bottom: 6, trailing: 4)
+
+        outerStack.axis = .vertical
+        outerStack.spacing = 2
+        outerStack.addArrangedSubview(topContainer)
+        outerStack.pin(to: self)
     }
 
     private func updateForContentSize() {
@@ -260,20 +328,23 @@ final class PageLineView: UIView {
         let lineH = font(for: kind, isNext: isNext).lineHeight
         completionCenterY?.update(offset: floor(lineH / 2))
 
+        let indent = CGFloat(min(depth, Self.maximumIndentDepth)) * Self.indentStep
+        completionLeading?.update(offset: indent)
+
         switch kind {
         case .task:
             completionButton.updateTraitsIfNeeded()
             let circle = completionButton.intrinsicContentSize
-            contentLeading?.update(offset: circle.width + 4)
+            contentLeading?.update(offset: indent + circle.width + 4)
             completionBottom?.activate()
             let margin = isNext ? 0 : max(0, floor((circle.height - lineH) / 2))
             textColumn.directionalLayoutMargins = .init(top: margin, leading: 0, bottom: margin, trailing: 0)
         case .heading:
-            contentLeading?.update(offset: 0)
+            contentLeading?.update(offset: indent)
             completionBottom?.deactivate()
             textColumn.directionalLayoutMargins = .init(top: 14, leading: 0, bottom: 4, trailing: 0)
         case .text:
-            contentLeading?.update(offset: 0)
+            contentLeading?.update(offset: indent)
             completionBottom?.deactivate()
             textColumn.directionalLayoutMargins = .init(top: 5, leading: 0, bottom: 5, trailing: 0)
         }
@@ -315,12 +386,18 @@ extension PageLineView: UIGestureRecognizerDelegate {
         var view = touch.view
         while let current = view, current !== self {
             if current is UIControl { return false }
+            if current === attributeChipsView { return false }
             view = current.superview
         }
+        if attributeChipsView.superview != nil,
+           attributeChipsView.bounds.contains(touch.location(in: attributeChipsView))
+        {
+            return false
+        }
         // A tap that just misses a button does not start editing.
-        let point = touch.location(in: self)
-        let actions = nextActionsRow.convert(nextActionsRow.bounds, to: self)
-        let timer = trailingTimerStack.convert(trailingTimerStack.bounds, to: self)
+        let point = touch.location(in: topContainer)
+        let actions = nextActionsRow.convert(nextActionsRow.bounds, to: topContainer)
+        let timer = trailingTimerStack.convert(trailingTimerStack.bounds, to: topContainer)
         if kind == .task, point.x < contentRow.frame.minX
             || (nextActionsContainer.superview != nil && point.y >= actions.minY)
             || (trailingTimerStack.superview != nil && point.x >= timer.minX)

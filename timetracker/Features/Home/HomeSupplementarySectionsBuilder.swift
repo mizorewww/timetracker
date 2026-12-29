@@ -37,7 +37,7 @@ final class HomeSupplementarySectionsBuilder {
         let targetDay = calendar.startOfDay(for: day)
         var result: [ListSection] = []
         if calendar.isDate(targetDay, inSameDayAs: today), hasTaskLines == false {
-            result.append(quickStartSection(limit: quickStartLimit, backgroundColor: backgroundColor))
+            result.append(quickStartSection(limit: quickStartLimit, presenter: presenter, backgroundColor: backgroundColor))
         }
         if targetDay <= today {
             result.append(recordsSection(
@@ -54,7 +54,7 @@ final class HomeSupplementarySectionsBuilder {
         return result
     }
 
-    func quickStartSection(limit: Int, backgroundColor: UIColor? = nil) -> ListSection {
+    func quickStartSection(limit: Int, presenter: UIViewController, backgroundColor: UIColor? = nil) -> ListSection {
         let tasks = quickStartTasks(limit: limit)
         let rows = tasks.map { task -> ListRow in
             let timerKind = store.timerActionKind(for: task)
@@ -66,7 +66,7 @@ final class HomeSupplementarySectionsBuilder {
                     accessibilityHint: timerKind.accessibilityHint
                 ),
                 id: "quickStart.\(task.id)",
-                actions: TaskActions(task: task, context: context),
+                actions: TaskActions(task: task, context: context, presenter: presenter),
                 onTimer: { [context] in context.toggleTimer(for: task) },
                 onStartAlongside: { [context] in context.start(task, alongside: true) },
                 onSelect: { [context] in

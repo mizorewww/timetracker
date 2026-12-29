@@ -10,14 +10,13 @@ struct AppPresentation: Identifiable {
         )
         case quantityEntryEditor(progress: TaskQuantityProgressSnapshot, entry: TaskQuantityEntrySnapshot?)
         case taskCategoryEditor(TaskCategoryEditorDraft)
-        case taskCategoryOrdering
         case manualTime(ManualTimeDraft)
         case segmentEditor(SegmentEditorDraft)
         case startTaskPicker
         case inboxCapture
         case singleTaskPicker(SingleTaskPickerPresentation)
-        /// Closes once the closure accepts the category.
-        case taskCategoryPicker(select: (UUID?) -> Bool)
+        /// Closes once the closure accepts the location or checklist target.
+        case taskLocationPicker(TaskLocationPickerPresentation)
         case quickStartEditor(selectedIDs: [UUID])
         /// Opens at a category, or at the list of them.
         case settings(SettingsCategory?)
@@ -36,6 +35,28 @@ struct SingleTaskPickerPresentation {
     let selectedTaskID: UUID?
     let context: TaskHierarchyPickerSelectionContext
     let selectTask: (UUID) -> Bool
+}
+
+struct TaskLocationPickerPresentation {
+    let title: String
+    let currentDestination: TaskMoveDestination?
+    let excludedTaskIDs: Set<UUID>
+    let onChecklist: ((UUID) -> Bool)?
+    let onSelect: (TaskMoveDestination) -> Bool
+
+    init(
+        title: String,
+        currentDestination: TaskMoveDestination? = nil,
+        excludedTaskIDs: Set<UUID> = [],
+        onChecklist: ((UUID) -> Bool)? = nil,
+        onSelect: @escaping (TaskMoveDestination) -> Bool
+    ) {
+        self.title = title
+        self.currentDestination = currentDestination
+        self.excludedTaskIDs = excludedTaskIDs
+        self.onChecklist = onChecklist
+        self.onSelect = onSelect
+    }
 }
 
 @MainActor
@@ -106,24 +127,25 @@ extension AppPresentationRouter {
         _ = openTaskDetailSave?.save()
     }
 
-    /// Archives a task after saving the open task detail's pending edit, so a
+    /// Archives tasks after saving the open task detail's pending edit, so a
     /// debounced edit is not left behind on a task that stops accepting edits.
-    /// When that edit cannot be saved and belongs to the archived task or one
-    /// of its descendants, it stays in the detail and the archive is not
+    /// When that edit cannot be saved and belongs to an archived task or one of
+    /// its descendants, it stays in the detail and the archive is not
     /// performed; an unsaved edit on an unrelated task does not block it.
-    func archiveTask(_ taskID: UUID, using store: TimeTrackerStore) {
-        if let openTaskDetailSave,
-           openTaskDetailSave.save() == false,
-           openTaskDetailSave.taskID == taskID ||
-           store.ancestorTaskIDs(for: openTaskDetailSave.taskID).contains(taskID)
-        {
-            feedbackRouter.present(
-                title: AppStrings.localized("task.autosave.failed"),
-                message: AppStrings.localized("task.autosave.archiveBlocked")
-            )
-            return
+    @discardableResult
+    func archiveTasks(_ taskIDs: [UUID], using store: TimeTrackerStore) -> Bool {
+        if let openTaskDetailSave, openTaskDetailSave.save() == false {
+            let openTaskID = openTaskDetailSave.taskID
+            let branch = [openTaskID] + store.ancestorTaskIDs(for: openTaskID)
+            guard Set(taskIDs).isDisjoint(with: branch) else {
+                feedbackRouter.present(
+                    title: AppStrings.localized("task.autosave.failed"),
+                    message: AppStrings.localized("task.autosave.archiveBlocked")
+                )
+                return false
+            }
         }
-        feedbackRouter.perform { try store.archiveSelectedTask(taskID: taskID) }
+        return feedbackRouter.perform { try store.archiveTasks(taskIDs: taskIDs) } != nil
     }
 
     @discardableResult

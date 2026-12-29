@@ -113,4 +113,11 @@ extension TaskNode {
     var isCompleted: Bool {
         completedAt != nil
     }
+
+    func isStartDayInFuture(on todayKey: String) -> Bool {
+        guard let startDayKey, TaskRecurrenceDayKey.isCanonical(startDayKey) else {
+            return false
+        }
+        return startDayKey > todayKey
+    }
 }

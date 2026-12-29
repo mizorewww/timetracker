@@ -8,6 +8,19 @@ nonisolated enum SystemSurfaceDeepLinks {
     static let newInboxItem = URL(string: "timetracker://inbox/new")!
 }
 
+/// Default SF Symbol for a task without its own icon, shared across the app,
+/// widgets, Live Activities, and Watch app.
+nonisolated enum TaskSymbolDefaults {
+    static let defaultIconName = "target"
+
+    static func resolvedIconName(_ iconName: String?) -> String {
+        guard let iconName, iconName.isEmpty == false else {
+            return defaultIconName
+        }
+        return iconName
+    }
+}
+
 extension Text {
     /// Counts up from `start` and stands still from `end` on.
     init(elapsedSince start: Date, until end: Date?) {

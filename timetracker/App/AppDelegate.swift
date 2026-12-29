@@ -84,8 +84,10 @@ extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
         [.banner, .list, .sound]
     }
 
-    func userNotificationCenter(_: UNUserNotificationCenter, didReceive _: UNNotificationResponse) async {
-        guard let url = URL(string: "timetracker://open/pomodoro") else { return }
+    func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let rawURL = response.notification.request.content.userInfo[TaskReminderNotification.deepLinkURLUserInfoKey]
+            as? String
+        guard let url = URL(string: rawURL ?? "timetracker://open/pomodoro") else { return }
         await UIApplication.shared.open(url)
     }
 }

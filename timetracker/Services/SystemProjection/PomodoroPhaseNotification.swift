@@ -25,14 +25,19 @@ enum PomodoroPhaseNotification {
         center.removePendingNotificationRequests(withIdentifiers: stale.map(\.identifier))
         guard let end, let identifier else { return }
         switch await center.notificationSettings().authorizationStatus {
-        case .notDetermined: return askForPermission()
-        case .denied: return
-        default: break
+        case .notDetermined:
+            NotificationAuthorization.requestIfNeeded()
+            return
+        case .denied:
+            return
+        default:
+            break
         }
         let content = UNMutableNotificationContent()
         content.title = end.title
         content.body = end.taskTitle
         content.sound = .default
+        content.userInfo = [TaskReminderNotification.deepLinkURLUserInfoKey: "timetracker://open/pomodoro"]
         // Rounded up: the phase must be over when the notification is opened.
         let date = Date(timeIntervalSince1970: end.date.timeIntervalSince1970.rounded(.up))
         try await center.add(UNNotificationRequest(
@@ -46,15 +51,5 @@ enum PomodoroPhaseNotification {
                 repeats: false
             )
         ))
-    }
-
-    /// Does not wait: the other surfaces are updated after this one, and the
-    /// question can stay open for hours. By then another phase may be running.
-    private static func askForPermission() {
-        Task {
-            guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-            else { return }
-            CommittedMutationSystemProjectionScheduler.shared.enqueue(events: [], forcedSinks: [.notification])
-        }
     }
 }

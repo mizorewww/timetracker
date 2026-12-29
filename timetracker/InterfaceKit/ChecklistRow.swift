@@ -3,17 +3,26 @@ import UIKit
 
 /// The circle that marks a checklist or Inbox item done.
 final class CompletionButton: PressableButton {
+    /// Leading card margin so the hit target starts right at the card's edge.
+    private static let leadingInset: CGFloat = 16
+    /// Between an icon and its title in other rows.
+    private static let trailingInset: CGFloat = 12
+    /// Matches `ChecklistRowView`'s vertical text inset so the circle aligns with line 1.
+    private static let titleTopInset: CGFloat = 13
+
     init() {
         super.init(frame: .zero)
         configuration = .bare
-        configuration?.contentInsets = .init(top: 0, leading: 0, bottom: 0, trailing: Self.spacing)
+        contentHorizontalAlignment = .center
+        contentVerticalAlignment = .top
         maximumContentSizeCategory = IconView.maximumContentSizeCategory
         setContentHuggingPriority(.required, for: .horizontal)
         setContentCompressionResistancePriority(.required, for: .horizontal)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
-            view.invalidateIntrinsicContentSize()
+            view.updateMetrics()
         }
         accessibilityLabel = AppStrings.localized("editor.checklist.completionControl")
+        updateMetrics()
     }
 
     @available(*, unavailable)
@@ -21,13 +30,33 @@ final class CompletionButton: PressableButton {
         fatalError("init(coder:) is not supported")
     }
 
-    /// Between an icon and its title in other rows.
-    private static let spacing: CGFloat = 12
-
-    /// The circle and the title are where other rows have their icon and title.
+    /// The circle and the title line up with `IconView` rows, while the hit area
+    /// spans from the leading edge of the card to the start of the title (>= 44pt).
     override var intrinsicContentSize: CGSize {
-        let side = max(IconView.side(compatibleWith: traitCollection) + Self.spacing, Theme.minimumTarget)
-        return CGSize(width: side, height: side)
+        let iconSide = IconView.side(compatibleWith: traitCollection)
+        let width = max(Self.leadingInset + iconSide + Self.trailingInset, Theme.minimumTarget)
+        let height = max(iconSide + 16, Theme.minimumTarget)
+        return CGSize(width: width, height: height)
+    }
+
+    private func updateMetrics() {
+        let bodyLineHeight = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection).lineHeight
+        let symbolTraits = traitCollection.preferredContentSizeCategory > IconView.maximumContentSizeCategory
+            ? UITraitCollection(preferredContentSizeCategory: IconView.maximumContentSizeCategory)
+            : traitCollection
+        let symbolFont = UIFont.preferredFont(forTextStyle: .title3, compatibleWith: symbolTraits)
+        let symbolHeight = UIImage(
+            systemName: "circle",
+            withConfiguration: UIImage.SymbolConfiguration(font: symbolFont)
+        )?.size.height ?? 24
+        let topInset = max(4, (Self.titleTopInset + bodyLineHeight / 2 - symbolHeight / 2).rounded())
+        configuration?.contentInsets = .init(
+            top: topInset,
+            leading: Self.leadingInset,
+            bottom: 4,
+            trailing: Self.trailingInset
+        )
+        invalidateIntrinsicContentSize()
     }
 
     /// `animated` is for the user's own change; a reused row just shows its state.
@@ -48,9 +77,11 @@ final class CompletionButton: PressableButton {
     }
 }
 
-/// A checkable item whose title is edited in place: tapping the row starts
-/// editing, Return or leaving the field commits.
-final class ChecklistRowView: UIStackView {
+/// A checkable item whose title is edited in place: tapping anywhere in the
+/// title area starts editing, Return or leaving the field commits. The
+/// completion button and title area are strictly non-overlapping, and horizontal
+/// swipes cancel the tap recognizer instead of opening the keyboard.
+final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
     struct Content {
         let id: UUID
         let title: String
@@ -73,7 +104,10 @@ final class ChecklistRowView: UIStackView {
     }
 
     private let completionButton = CompletionButton()
+    private let titleContainer = UIView()
     private let titleView = FormTextView()
+    private lazy var titleTap = UITapGestureRecognizer(target: self, action: #selector(handleTitleTap))
+    private var titleTrailingConstraint: Constraint?
     private let subtitleLabel = UILabel()
     private let texts = UIStackView()
     /// Extra controls after the title.
@@ -84,24 +118,33 @@ final class ChecklistRowView: UIStackView {
 
     init() {
         super.init(frame: .zero)
-        alignment = .top
+        alignment = .fill
         titleView.isSingleParagraph = true
-        // A tap reaches the row, so a long press can still drag it.
+        // Kept non-interactive until tapped so swipes, context menus and drags
+        // pass straight to the collection view.
         titleView.isUserInteractionEnabled = false
-        titleView.textContainerInset = .init(top: 11, left: 0, bottom: 11, right: 0)
+        titleView.textContainerInset = .init(top: 13, left: 0, bottom: 13, right: 0)
         subtitleLabel.font = Theme.font(.caption1, monospacedDigits: true)
         subtitleLabel.textColor = .secondaryLabel
         subtitleLabel.adjustsFontForContentSizeCategory = true
         subtitleLabel.numberOfLines = 0
-        subtitleLabel.isHidden = true
         texts.axis = .vertical
         texts.spacing = 2
         texts.isLayoutMarginsRelativeArrangement = true
-        texts.directionalLayoutMargins = .zero
         for view in [titleView, subtitleLabel] { texts.addArrangedSubview(view) }
-        for view in [completionButton, texts, trailing] { addArrangedSubview(view) }
+        titleContainer.addSubview(texts)
+        texts.snp.makeConstraints { make in
+            make.top.leading.bottom.equalToSuperview()
+            titleTrailingConstraint = make.trailing.equalToSuperview().inset(16).constraint
+            make.height.greaterThanOrEqualTo(Theme.minimumTarget)
+        }
+        titleTap.delegate = self
+        titleContainer.addGestureRecognizer(titleTap)
+        trailing.alignment = .top
+        for view in [completionButton, titleContainer, trailing] { addArrangedSubview(view) }
         titleView.onChange = { [weak self] in self?.content?.onType?($0) }
         titleView.onEndEditing = { [weak self] in self?.commit() }
+        titleView.onAccessibilityActivate = { [weak self] in self?.beginEditing() }
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in
             // Saves a title still being typed first.
             self?.titleView.resignFirstResponder()
@@ -118,19 +161,23 @@ final class ChecklistRowView: UIStackView {
         let isSameItem = self.content?.id == content.id
         let changesState = isSameItem && self.content?.isCompleted != content.isCompleted
         self.content = content
+        let hasTrailing = trailing.arrangedSubviews.isEmpty == false
+        trailing.hide(when: hasTrailing == false)
+        titleTrailingConstraint?.update(inset: hasTrailing ? 4 : 16)
         completionButton.configure(
             isCompleted: content.isCompleted, colorHex: content.colorHex, animated: isSameItem && window != nil
         )
         completionButton.accessibilityIdentifier = content.identifierPrefix.map { "\($0).completion.\(content.id)" }
         titleView.accessibilityIdentifier = content.identifierPrefix.map { "\($0).\(content.id)" }
         titleView.accessibilityLabel = content.placeholder
+        titleView.accessibilityHint = AppStrings.localized("inbox.editTitleHint")
         titleView.onReturn = content.onReturn
         titleView.onDeleteEmpty = content.onDeleteEmpty
         titleView.returnKeyType = content.onReturn == nil ? .done : .next
         let hasSubtitle = content.subtitle?.isEmpty == false
         subtitleLabel.text = content.subtitle
         subtitleLabel.hide(when: hasSubtitle == false)
-        titleView.textContainerInset = .init(top: 11, left: 0, bottom: hasSubtitle ? 2 : 11, right: 0)
+        titleView.textContainerInset = .init(top: 13, left: 0, bottom: hasSubtitle ? 2 : 13, right: 0)
         texts.directionalLayoutMargins = .init(top: 0, leading: 0, bottom: hasSubtitle ? 9 : 0, trailing: 0)
         guard titleView.isFirstResponder == false else {
             // A row that hears of every keystroke is given back what was typed.
@@ -142,8 +189,15 @@ final class ChecklistRowView: UIStackView {
     }
 
     func beginEditing() {
+        beginEditing(at: nil)
+    }
+
+    func beginEditing(at point: CGPoint?) {
         titleView.isUserInteractionEnabled = true
         titleView.becomeFirstResponder()
+        if let point, let position = titleView.closestPosition(to: point) {
+            titleView.selectedTextRange = titleView.textRange(from: position, to: position)
+        }
     }
 
     /// Saves a title still being typed without ending the editing.
@@ -151,6 +205,18 @@ final class ChecklistRowView: UIStackView {
         guard titleView.isFirstResponder, let content, let title = typedTitle else { return }
         shownTitle = title
         content.onRename(title)
+    }
+
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === titleTap {
+            return titleView.isFirstResponder == false
+        }
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
+    }
+
+    @objc private func handleTitleTap(_ gesture: UITapGestureRecognizer) {
+        guard gesture.state == .ended else { return }
+        beginEditing(at: gesture.location(in: titleView))
     }
 
     /// The trimmed title, unless it is empty, unchanged or was never edited.

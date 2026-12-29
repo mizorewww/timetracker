@@ -65,7 +65,7 @@ enum CommandLineValidation {
                     }
                 }
                 if !v.preArchivedTaskIDs.contains(task.id), task.isArchivedForLifecycle {
-                    try wrapRefusal("tasks", task.id) { try StoreScopedTaskLifecycleCommandCoordinator.validateArchive(taskID: task.id, tasks: tasks, in: context) }
+                    try wrapRefusal("tasks", task.id) { try StoreScopedTaskLifecycleCommandCoordinator.validateArchive(taskIDs: [task.id], tasks: tasks, in: context) }
                 } else if v.preArchivedTaskIDs.contains(task.id), !task.isArchivedForLifecycle {
                     try wrapRefusal("tasks", task.id) { try StoreScopedTaskLifecycleCommandCoordinator.validateUnarchive(taskID: task.id, tasks: tasks) }
                 }

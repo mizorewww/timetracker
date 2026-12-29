@@ -12,17 +12,15 @@ enum SheetFactory {
         let isOpen = { router.sheet?.id == presentation.id }
         return switch presentation.content {
         case let .taskEditor(draft, returnDestination, startsTimer):
-            sheet(TaskEditorViewController(
+            NewTaskSheetViewController(
                 context: context, draft: draft, returnDestination: returnDestination, startsTimer: startsTimer
-            ))
+            )
         case let .quantityEntryEditor(progress, entry):
             sheet(TaskQuantityEntryViewController(context: context, progress: progress, entry: entry))
         case let .taskCategoryEditor(draft):
             SheetNavigationController(
                 rootViewController: TaskCategoryEditorViewController(context: context, draft: draft)
             )
-        case .taskCategoryOrdering:
-            SheetNavigationController(rootViewController: TaskCategoryOrderingViewController(context: context))
         case .startTaskPicker:
             picker(TaskPickerViewController(
                 context: context,
@@ -52,11 +50,17 @@ enum SheetFactory {
                 onDismiss: close,
                 onSelect: { if isOpen(), picked.selectTask($0) { close() } }
             ))
-        case let .taskCategoryPicker(select):
-            picker(TaskCategoryPickerViewController(
-                store: store,
-                onCancel: close,
-                onSelect: { if isOpen(), select($0) { close() } }
+        case let .taskLocationPicker(picked):
+            picker(TaskPickerViewController(
+                context: context,
+                title: picked.title,
+                mode: .location(current: picked.currentDestination, excludedTaskIDs: picked.excludedTaskIDs),
+                onDismiss: close,
+                onSelectCategory: { if isOpen(), picked.onSelect(.root(categoryID: $0)) { close() } },
+                onChecklist: picked.onChecklist.map { checklist in
+                    { if isOpen(), checklist($0) { close() } }
+                },
+                onSelect: { if isOpen(), picked.onSelect(.parent($0)) { close() } }
             ))
         case let .settings(category):
             settingsSheet(category, context: context)

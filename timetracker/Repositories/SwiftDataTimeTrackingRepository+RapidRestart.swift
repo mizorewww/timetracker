@@ -21,11 +21,27 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             // Nothing else was tracked in between.
             recent.allSatisfy({ ($0.endedAt ?? .distantFuture) <= previousEnd }),
             now.timeIntervalSince(previousEnd) < TimerRapidRestartPolicy.maximumGap,
-            TimerRapidRestartPolicy.supportsCoalescing(source)
-        else {
-            return nil
-        }
-        return try continueSegment(previous, replacementID: segmentID, endedAt: endedAt)
+            TimerRapidRestartPolicy.supportsCoalescing(source),
+            let restart = try continueSegment(previous, replacementID: segmentID, endedAt: endedAt) else { return nil }
+        restart.segment.createdAt = now
+        return restart
+    }
+
+    /// The stopped timer that `segment` continues after a restart moments later,
+    /// as it was before: the replaced record with the same start that had ended
+    /// by the time `segment` was made.
+    func stoppedTimer(continuedBy segment: TimeSegment) throws -> TimeSegment? {
+        // Dates may lose a fraction of a millisecond on their way through iCloud.
+        let earliest = segment.startedAt.addingTimeInterval(-0.01)
+        let latest = segment.startedAt.addingTimeInterval(0.01)
+        let ids = try context.fetch(FetchDescriptor<TimeSegment>(predicate: #Predicate {
+            $0.startedAt >= earliest && $0.startedAt <= latest && $0.deletedAt != nil
+        })).map(\.id)
+        func end(_ other: TimeSegment) -> Date { other.endedAt ?? .distantFuture }
+        return try context.fetch(FetchDescriptor<TimeSegment>(predicate: #Predicate { ids.contains($0.id) }))
+            .deduplicatedByID()
+            .filter { $0.deletedAt != nil && end($0) > segment.startedAt && end($0) <= segment.createdAt }
+            .max { end($0) < end($1) }
     }
 
     /// Replaces a closed single-segment ordinary timer with a new segment and
@@ -67,6 +83,8 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             endedAt: endedAt
         )
         segment.id = newID
+        // Going on after another timer is no new start.
+        segment.createdAt = previous.createdAt
         context.insert(session)
         context.insert(segment)
         previous.markDeleted(at: now, deviceID: deviceID)

@@ -19,7 +19,23 @@ struct StoreScopedPageLineCommandCoordinator {
         editing: UUID?,
         discarding: Set<UUID> = []
     ) throws -> (events: Set<StoreDomainEvent>, createdTaskIDs: Set<UUID>) {
-        try session.withFreshMutationContext { context in
+        switch page {
+        case let .day(key):
+            try saveDay(dayKey: key, from: old, to: new, editing: editing, discarding: discarding)
+        case let .project(projectID):
+            try saveProject(projectID: projectID, from: old, to: new, discarding: discarding)
+        }
+    }
+
+    private func saveDay(
+        dayKey: String,
+        from old: [PageEditorLine],
+        to new: [PageEditorLine],
+        editing: UUID?,
+        discarding: Set<UUID>
+    ) throws -> (events: Set<StoreDomainEvent>, createdTaskIDs: Set<UUID>) {
+        let page = PageTarget.day(dayKey)
+        return try session.withFreshMutationContext { context in
             let now = Date(), deviceID = DeviceIdentity.current
             let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             var events: Set<StoreDomainEvent> = []

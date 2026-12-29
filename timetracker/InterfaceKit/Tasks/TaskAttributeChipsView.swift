@@ -1,0 +1,694 @@
+import SnapKit
+import UIKit
+
+/// Shared horizontal row of ≥44pt tall attribute chips (Start Day, Due Date,
+/// Reminder, Repeat, Estimate, Quantity) used by the new task card, project
+/// page header, and task rows.
+final class TaskAttributeChipsView: UIView {
+    private static let estimatePresetMinutes = [15, 30, 45, 60, 120]
+
+    weak var presenter: UIViewController?
+    var onChange: ((TaskAttributeValues) -> Void)?
+    var onSkipLatestOccurrence: ((UUID) -> Void)?
+
+    private let scrollView = UIScrollView()
+    private let stack = UIStackView()
+
+    private let startButton = UIButton(configuration: .tinted())
+    private let dueButton = UIButton(configuration: .tinted())
+    private let remindButton = UIButton(configuration: .tinted())
+    private let repeatButton = UIButton(configuration: .tinted())
+    private let estimateButton = UIButton(configuration: .tinted())
+    private let quantityButton = UIButton(configuration: .tinted())
+
+    private var values = TaskAttributeValues()
+    private var context = TaskAttributeContext()
+    private var hasConfigured = false
+
+    var contentInsets: NSDirectionalEdgeInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16) {
+        didSet {
+            guard contentInsets != oldValue else { return }
+            stack.snp.updateConstraints { make in
+                make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets)
+            }
+            invalidateIntrinsicContentSize()
+        }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.alwaysBounceHorizontal = true
+        scrollView.delaysContentTouches = false
+        scrollView.pin(to: self)
+
+        stack.axis = .horizontal
+        stack.spacing = 8
+        stack.alignment = .center
+        scrollView.addSubview(stack)
+        scrollView.contentLayoutGuide.snp.makeConstraints { make in
+            make.height.equalTo(scrollView.frameLayoutGuide)
+        }
+        stack.snp.makeConstraints { make in
+            make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets)
+        }
+
+        let menuButtons = [startButton, dueButton, remindButton, repeatButton, estimateButton]
+        for button in menuButtons {
+            configureBaseChip(button)
+            button.showsMenuAsPrimaryAction = true
+            stack.addArrangedSubview(button)
+        }
+        configureBaseChip(quantityButton)
+        quantityButton.addAction(UIAction { [weak self] _ in
+            self?.presentQuantityEditor()
+        }, for: .primaryActionTriggered)
+        stack.addArrangedSubview(quantityButton)
+
+        startButton.accessibilityIdentifier = "task.attr.start"
+        dueButton.accessibilityIdentifier = "task.attr.due"
+        remindButton.accessibilityIdentifier = "task.attr.remind"
+        repeatButton.accessibilityIdentifier = "task.attr.repeat"
+        estimateButton.accessibilityIdentifier = "task.attr.estimate"
+        quantityButton.accessibilityIdentifier = "task.attr.quantity"
+
+        startButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.startMenuElements() ?? [])
+        }])
+        dueButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.dueMenuElements() ?? [])
+        }])
+        remindButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.remindMenuElements() ?? [])
+        }])
+        repeatButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.repeatMenuElements() ?? [])
+        }])
+        estimateButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.estimateMenuElements() ?? [])
+        }])
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.refreshAppearance()
+        }
+        refreshAppearance()
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func configure(values: TaskAttributeValues, context: TaskAttributeContext = .init()) {
+        guard hasConfigured == false || self.values != values || self.context != context else { return }
+        hasConfigured = true
+        self.values = values
+        self.context = context
+        refreshAppearance()
+    }
+
+    func configure(draft: TaskEditorDraft, store: TimeTrackerStore? = nil) {
+        let context = store.map { TaskAttributeContext(draft: draft, store: $0) } ?? TaskAttributeContext()
+        configure(values: TaskAttributeValues(draft: draft), context: context)
+    }
+
+    /// Saves `values` to an existing task through the store's single
+    /// `saveTaskDraft` command.
+    @discardableResult
+    static func save(
+        values: TaskAttributeValues,
+        forTaskID taskID: UUID,
+        in sceneContext: SceneContext
+    ) -> Bool {
+        guard let task = sceneContext.store.task(for: taskID) else { return false }
+        let stored = sceneContext.store.editorDraft(for: task)
+        var draft = stored
+        values.applying(to: &draft)
+        return sceneContext.feedbackRouter.perform {
+            try sceneContext.store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
+        } != nil
+    }
+
+    // MARK: - Appearance
+
+    private func configureBaseChip(_ button: UIButton) {
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        button.setContentCompressionResistancePriority(.required, for: .horizontal)
+        button.snp.makeConstraints { make in
+            make.height.greaterThanOrEqualTo(Theme.minimumTarget)
+        }
+    }
+
+    private func styleChip(
+        _ button: UIButton,
+        symbol: String,
+        shortName: String,
+        valueText: String?,
+        isOverdue: Bool = false,
+        isEnabled: Bool = true
+    ) {
+        var config = UIButton.Configuration.tinted()
+        config.cornerStyle = .capsule
+        config.image = UIImage(systemName: symbol)
+        config.imagePadding = 6
+        config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .subheadline, scale: .small)
+        config.title = valueText ?? shortName
+        config.titleLineBreakMode = .byClipping
+        config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var attributes = incoming
+            attributes.font = Theme.font(.subheadline, weight: valueText != nil ? .medium : .regular)
+            return attributes
+        }
+        if isOverdue {
+            config.baseForegroundColor = .systemRed
+            config.baseBackgroundColor = .systemRed
+        } else if valueText != nil {
+            config.baseForegroundColor = UIColor(resource: .accent)
+            config.baseBackgroundColor = UIColor(resource: .accent)
+        } else {
+            config.baseForegroundColor = .secondaryLabel
+            config.baseBackgroundColor = .secondarySystemFill
+        }
+        button.configuration = config
+        button.isEnabled = isEnabled
+        button.accessibilityLabel = shortName
+        button.accessibilityValue = valueText ?? AppStrings.localized("editor.task.notSet")
+    }
+
+    private func refreshAppearance() {
+        let now = Date()
+        let startText = TaskAttributeFormatter.startDayText(dayKey: values.startDayKey, now: now)
+        styleChip(
+            startButton,
+            symbol: "calendar",
+            shortName: AppStrings.localized("task.attr.start"),
+            valueText: startText
+        )
+
+        let dueText = values.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) }
+        let isOverdue = values.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } ?? false
+        styleChip(
+            dueButton,
+            symbol: "flag",
+            shortName: AppStrings.localized("task.attr.due"),
+            valueText: dueText,
+            isOverdue: isOverdue
+        )
+
+        let remindText = values.remindAt.map { TaskAttributeFormatter.remindText(date: $0, now: now) }
+        styleChip(
+            remindButton,
+            symbol: "bell",
+            shortName: AppStrings.localized("task.attr.remind"),
+            valueText: remindText
+        )
+
+        repeatButton.hide(when: context.isGeneratedRecurrence)
+        let repeatText = TaskAttributeFormatter.recurrenceText(draft: values.recurrence)
+        let repeatEnabled = !(context.isRecurrenceBlockedByActiveWork && values.activeRecurrence == nil)
+        styleChip(
+            repeatButton,
+            symbol: "repeat",
+            shortName: AppStrings.localized("task.attr.repeat"),
+            valueText: repeatText,
+            isEnabled: repeatEnabled
+        )
+
+        let estimateText = TaskAttributeFormatter.estimateText(minutes: values.estimatedMinutes)
+        styleChip(
+            estimateButton,
+            symbol: "hourglass",
+            shortName: AppStrings.localized("task.attr.estimate"),
+            valueText: estimateText
+        )
+
+        let quantityText = values.quantityGoal.map {
+            TaskAttributeFormatter.quantityText(goal: $0, totalAmount: context.quantityTotalAmount)
+        }
+        styleChip(
+            quantityButton,
+            symbol: "number",
+            shortName: AppStrings.localized("task.attr.quantity"),
+            valueText: quantityText,
+            isEnabled: context.isQuantityIncomplete == false
+        )
+    }
+
+    private func updateValues(_ mutate: (inout TaskAttributeValues) -> Void) {
+        var next = values
+        mutate(&next)
+        guard next != values else { return }
+        values = next
+        refreshAppearance()
+        onChange?(next)
+    }
+
+    // MARK: - Start Day Menu
+
+    private func setStartDayKey(_ startDayKey: String?) {
+        updateValues { next in
+            next.startDayKey = startDayKey
+            guard var recurrence = next.recurrence, recurrence.isEnabled else { return }
+            let newAnchorKey = startDayKey ?? TaskAttributeFormatter.todayDayKey()
+            if recurrence.cadence == .weekly,
+               let oldDate = TaskRecurrenceDayKey.date(from: recurrence.startDayKey, timeZone: .autoupdatingCurrent),
+               let newDate = TaskRecurrenceDayKey.date(from: newAnchorKey, timeZone: .autoupdatingCurrent)
+            {
+                let calendar = Calendar.current
+                let oldBit = 1 << max(0, min(6, calendar.component(.weekday, from: oldDate) - 1))
+                if recurrence.weekdayMask == oldBit {
+                    let newBit = 1 << max(0, min(6, calendar.component(.weekday, from: newDate) - 1))
+                    recurrence.weekdayMask = newBit
+                }
+            }
+            recurrence.startDayKey = newAnchorKey
+            next.recurrence = recurrence
+        }
+    }
+
+    private func startMenuElements() -> [UIMenuElement] {
+        let now = Date()
+        let todayKey = TaskAttributeFormatter.todayDayKey(now: now)
+        let tomorrowKey = TaskAttributeFormatter.tomorrowDayKey(now: now)
+        let nextMondayKey = TaskAttributeFormatter.nextMondayDayKey(now: now)
+
+        var items: [UIMenuElement] = [
+            UIAction(
+                title: AppStrings.localized("task.attr.today"),
+                image: UIImage(systemName: "sun.max"),
+                state: values.startDayKey == todayKey ? .on : .off
+            ) { [weak self] _ in
+                self?.setStartDayKey(todayKey)
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.tomorrow"),
+                image: UIImage(systemName: "sunrise"),
+                state: values.startDayKey == tomorrowKey ? .on : .off
+            ) { [weak self] _ in
+                self?.setStartDayKey(tomorrowKey)
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.nextMonday"),
+                image: UIImage(systemName: "calendar"),
+                state: values.startDayKey == nextMondayKey ? .on : .off
+            ) { [weak self] _ in
+                self?.setStartDayKey(nextMondayKey)
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.chooseDate"),
+                image: UIImage(systemName: "calendar.badge.plus")
+            ) { [weak self] _ in
+                self?.presentStartDayPicker()
+            },
+        ]
+
+        if values.startDayKey != nil {
+            items.append(UIMenu(options: .displayInline, children: [
+                UIAction(
+                    title: AppStrings.localized("task.attr.clear"),
+                    image: UIImage(systemName: "xmark"),
+                    attributes: .destructive
+                ) { [weak self] _ in
+                    self?.setStartDayKey(nil)
+                },
+            ]))
+        }
+        return items
+    }
+
+    private func presentStartDayPicker() {
+        guard let presenter else { return }
+        let initial = values.startDayKey.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: .autoupdatingCurrent) }
+        let picker = TaskDateAttributePickerViewController(
+            title: AppStrings.localized("task.attr.start"),
+            initialDate: initial,
+            includesTime: false
+        ) { [weak self] date in
+            let key = TaskRecurrenceDayKey.value(for: date, timeZone: .autoupdatingCurrent)
+            self?.setStartDayKey(key)
+        }
+        TaskAttributeSheetPresenter.present(picker, from: presenter)
+    }
+
+    // MARK: - Due Date Menu
+
+    private func dueMenuElements() -> [UIMenuElement] {
+        let now = Date()
+        let calendar = Calendar.current
+        let todayDue = TaskAttributeFormatter.dateOnlyDueDate(for: now, calendar: calendar)
+        let tomorrowDate = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        let tomorrowDue = TaskAttributeFormatter.dateOnlyDueDate(for: tomorrowDate, calendar: calendar)
+        let nextMondayDue = TaskAttributeFormatter.dateOnlyDueDate(
+            for: TaskAttributeFormatter.nextMondayDate(now: now, calendar: calendar),
+            calendar: calendar
+        )
+
+        func isSameDateOnly(_ target: Date) -> Bool {
+            guard let dueAt = values.dueAt,
+                  TaskAttributeFormatter.hasExplicitDueTime(dueAt, calendar: calendar) == false
+            else { return false }
+            return calendar.isDate(dueAt, inSameDayAs: target)
+        }
+
+        var items: [UIMenuElement] = [
+            UIAction(
+                title: AppStrings.localized("task.attr.today"),
+                image: UIImage(systemName: "sun.max"),
+                state: isSameDateOnly(todayDue) ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.dueAt = todayDue }
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.tomorrow"),
+                image: UIImage(systemName: "sunrise"),
+                state: isSameDateOnly(tomorrowDue) ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.dueAt = tomorrowDue }
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.nextMonday"),
+                image: UIImage(systemName: "calendar"),
+                state: isSameDateOnly(nextMondayDue) ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.dueAt = nextMondayDue }
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.chooseDate"),
+                image: UIImage(systemName: "calendar.badge.plus")
+            ) { [weak self] _ in
+                self?.presentDueDatePicker(initialTimeEnabled: false)
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.due.chooseTime"),
+                image: UIImage(systemName: "clock")
+            ) { [weak self] _ in
+                self?.presentDueDatePicker(initialTimeEnabled: true)
+            },
+        ]
+
+        if values.dueAt != nil {
+            items.append(UIMenu(options: .displayInline, children: [
+                UIAction(
+                    title: AppStrings.localized("task.attr.clear"),
+                    image: UIImage(systemName: "xmark"),
+                    attributes: .destructive
+                ) { [weak self] _ in
+                    self?.updateValues { $0.dueAt = nil }
+                },
+            ]))
+        }
+        return items
+    }
+
+    private func presentDueDatePicker(initialTimeEnabled: Bool) {
+        guard let presenter else { return }
+        let picker = TaskDateAttributePickerViewController(
+            title: AppStrings.localized("task.attr.due"),
+            initialDate: values.dueAt,
+            includesTime: true,
+            initialTimeEnabled: initialTimeEnabled
+        ) { [weak self] date in
+            self?.updateValues { $0.dueAt = date }
+        }
+        TaskAttributeSheetPresenter.present(picker, from: presenter)
+    }
+
+    // MARK: - Reminder Menu
+
+    private func remindMenuElements() -> [UIMenuElement] {
+        let now = Date()
+        let calendar = Calendar.current
+        let resolvedLocale = AppStrings.resolvedLocale
+        let laterToday = TaskAttributeFormatter.laterTodayReminderDate(now: now, calendar: calendar)
+        let tomorrowMorning = TaskAttributeFormatter.tomorrowMorningReminderDate(now: now, calendar: calendar)
+
+        var items: [UIMenuElement] = [
+            UIAction(
+                title: AppStrings.localized("task.attr.remind.laterToday"),
+                subtitle: TimeDisplayFormatter.hourMinute(laterToday, calendar: calendar, locale: resolvedLocale),
+                image: UIImage(systemName: "clock")
+            ) { [weak self] _ in
+                self?.updateValues { $0.remindAt = laterToday }
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.remind.tomorrowMorning"),
+                subtitle: TimeDisplayFormatter.hourMinute(tomorrowMorning, calendar: calendar, locale: resolvedLocale),
+                image: UIImage(systemName: "sunrise")
+            ) { [weak self] _ in
+                self?.updateValues { $0.remindAt = tomorrowMorning }
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.remind.chooseTime"),
+                image: UIImage(systemName: "calendar.badge.clock")
+            ) { [weak self] _ in
+                self?.presentReminderPicker()
+            },
+        ]
+
+        if values.remindAt != nil {
+            items.append(UIMenu(options: .displayInline, children: [
+                UIAction(
+                    title: AppStrings.localized("task.attr.clear"),
+                    image: UIImage(systemName: "xmark"),
+                    attributes: .destructive
+                ) { [weak self] _ in
+                    self?.updateValues { $0.remindAt = nil }
+                },
+            ]))
+        }
+        return items
+    }
+
+    private func presentReminderPicker() {
+        guard let presenter else { return }
+        let picker = TaskReminderPickerViewController(initialDate: values.remindAt) { [weak self] date in
+            self?.updateValues { $0.remindAt = date }
+        }
+        TaskAttributeSheetPresenter.present(picker, from: presenter)
+    }
+
+    // MARK: - Recurrence Menu
+
+    private func recurrenceAnchorDate(now: Date = Date()) -> Date {
+        values.startDayKey.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: .autoupdatingCurrent) } ?? now
+    }
+
+    private func repeatMenuElements() -> [UIMenuElement] {
+        let anchor = recurrenceAnchorDate()
+        let calendar = Calendar.current
+        let weekdayIndex = max(0, min(6, calendar.component(.weekday, from: anchor) - 1))
+        let weekdayMask = 1 << weekdayIndex
+
+        let dailyDraft = TaskRecurrenceDraft(cadence: .daily, interval: 1, weekdayMask: 0, startingAt: anchor)
+        let weekdaysDraft = TaskRecurrenceDraft(
+            cadence: .weekly, interval: 1, weekdayMask: TaskRecurrenceDraft.weekdaysMask, startingAt: anchor
+        )
+        let weeklyDraft = TaskRecurrenceDraft(
+            cadence: .weekly, interval: 1, weekdayMask: weekdayMask, startingAt: anchor
+        )
+        let monthlyDraft = TaskRecurrenceDraft(cadence: .monthly, interval: 1, weekdayMask: 0, startingAt: anchor)
+
+        let active = values.activeRecurrence?.normalized()
+        let isDaily = active?.cadence == .daily && active?.interval == 1
+        let isWeekdays = active?.cadence == .weekly && active?.interval == 1
+            && active?.weekdayMask == TaskRecurrenceDraft.weekdaysMask
+        let isThisWeekly = active?.cadence == .weekly && active?.interval == 1
+            && (active?.weekdayMask == weekdayMask || active?.weekdayMask == 0)
+        let isMonthly = active?.cadence == .monthly && active?.interval == 1
+
+        var items: [UIMenuElement] = [
+            UIAction(
+                title: AppStrings.localized("task.attr.repeat.none"),
+                state: active == nil ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.recurrence = nil }
+            },
+            UIAction(
+                title: dailyDraft.summaryText() ?? AppStrings.localized("task.recurrence.summary.daily"),
+                state: isDaily ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.recurrence = dailyDraft }
+            },
+            UIAction(
+                title: weekdaysDraft.summaryText() ?? AppStrings.localized("task.recurrence.summary.weekdays"),
+                state: isWeekdays ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.recurrence = weekdaysDraft }
+            },
+            UIAction(
+                title: weeklyDraft.summaryText() ?? AppStrings.localized("task.attr.repeat"),
+                state: isThisWeekly ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.recurrence = weeklyDraft }
+            },
+            UIAction(
+                title: monthlyDraft.summaryText() ?? AppStrings.localized("task.attr.repeat"),
+                state: isMonthly ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.recurrence = monthlyDraft }
+            },
+            UIAction(
+                title: AppStrings.localized("task.attr.repeat.custom"),
+                image: UIImage(systemName: "slider.horizontal.3"),
+                state: active != nil && !isDaily && !isWeekdays && !isThisWeekly && !isMonthly ? .on : .off
+            ) { [weak self] _ in
+                self?.presentCustomRecurrence()
+            },
+        ]
+
+        if let skippableID = context.skippableOccurrenceTaskID {
+            items.append(UIMenu(options: .displayInline, children: [
+                UIAction(
+                    title: AppStrings.localized("task.attr.repeat.skipThis"),
+                    image: UIImage(systemName: "forward.end")
+                ) { [weak self] _ in
+                    self?.onSkipLatestOccurrence?(skippableID)
+                },
+            ]))
+        }
+        return items
+    }
+
+    private func presentCustomRecurrence() {
+        guard let presenter else { return }
+        let picker = CustomRecurrenceViewController(
+            initial: values.activeRecurrence,
+            anchorDate: recurrenceAnchorDate()
+        ) { [weak self] next in
+            self?.updateValues { $0.recurrence = next }
+        }
+        TaskAttributeSheetPresenter.present(picker, from: presenter)
+    }
+
+    // MARK: - Estimate Menu
+
+    private func estimateMenuElements() -> [UIMenuElement] {
+        var items: [UIMenuElement] = Self.estimatePresetMinutes.map { minutes in
+            UIAction(
+                title: TaskAttributeFormatter.estimateText(minutes: minutes) ?? "\(minutes)",
+                state: values.estimatedMinutes == minutes ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.estimatedMinutes = minutes }
+            }
+        }
+        let isCustom = values.estimatedMinutes.map { Self.estimatePresetMinutes.contains($0) == false } ?? false
+        items.append(UIAction(
+            title: AppStrings.localized("task.attr.estimate.other"),
+            image: UIImage(systemName: "clock"),
+            state: isCustom ? .on : .off
+        ) { [weak self] _ in
+            self?.presentDurationPicker()
+        })
+
+        if values.estimatedMinutes != nil {
+            items.append(UIMenu(options: .displayInline, children: [
+                UIAction(
+                    title: AppStrings.localized("task.attr.clear"),
+                    image: UIImage(systemName: "xmark"),
+                    attributes: .destructive
+                ) { [weak self] _ in
+                    self?.updateValues { $0.estimatedMinutes = nil }
+                },
+            ]))
+        }
+        return items
+    }
+
+    private func presentDurationPicker() {
+        guard let presenter else { return }
+        let picker = TaskDurationPickerViewController(initialMinutes: values.estimatedMinutes) { [weak self] minutes in
+            self?.updateValues { $0.estimatedMinutes = minutes }
+        }
+        TaskAttributeSheetPresenter.present(picker, from: presenter)
+    }
+
+    // MARK: - Quantity Goal Alert
+
+    private func presentQuantityEditor() {
+        guard let presenter, context.isQuantityIncomplete == false else { return }
+        let existing = values.quantityGoal
+        let hasProgress = context.hasQuantityProgress
+
+        let alert = UIAlertController(
+            title: AppStrings.localized("task.quantity.editor.section"),
+            message: hasProgress
+                ? AppStrings.localized("task.quantity.editor.unitLockedFooter")
+                : AppStrings.localized("task.quantity.editor.footer"),
+            preferredStyle: .alert
+        )
+
+        var targetFieldRef: UITextField?
+        var unitFieldRef: UITextField?
+
+        let saveAction = UIAlertAction(title: AppStrings.done, style: .default) { [weak self] _ in
+            guard let self else { return }
+            let rawTarget = targetFieldRef?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let targetAmount = Int(rawTarget) ?? 0
+            let unit = hasProgress
+                ? (existing?.unitLabel ?? "")
+                : UserText.singleLine(unitFieldRef?.text ?? "")
+            let candidate = TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unit)
+            guard TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate) == nil else { return }
+            updateValues { $0.quantityGoal = candidate }
+        }
+
+        let validate: () -> Void = {
+            let rawTarget = targetFieldRef?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let targetAmount = Int(rawTarget) ?? 0
+            let unit = hasProgress
+                ? (existing?.unitLabel ?? "")
+                : UserText.singleLine(unitFieldRef?.text ?? "")
+            let candidate = TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unit)
+            saveAction.isEnabled = TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate) == nil
+        }
+
+        alert.addTextField { field in
+            targetFieldRef = field
+            field.keyboardType = .numberPad
+            field.placeholder = AppStrings.localized("task.quantity.editor.target")
+            field.text = existing.map { "\($0.targetAmount)" } ?? ""
+            field.clearButtonMode = .whileEditing
+            field.addAction(UIAction { _ in validate() }, for: .editingChanged)
+        }
+        alert.addTextField { field in
+            unitFieldRef = field
+            field.placeholder = AppStrings.localized("task.quantity.editor.unit")
+            field.text = existing?.unitLabel ?? ""
+            field.isEnabled = hasProgress == false
+            if hasProgress {
+                field.textColor = .secondaryLabel
+            } else {
+                field.clearButtonMode = .whileEditing
+                field.addAction(UIAction { _ in validate() }, for: .editingChanged)
+            }
+        }
+
+        validate()
+        alert.addAction(saveAction)
+
+        if existing != nil {
+            alert.addAction(UIAlertAction(
+                title: AppStrings.localized("task.attr.clear"),
+                style: .destructive
+            ) { [weak self, weak presenter] _ in
+                guard let self else { return }
+                if hasProgress == false {
+                    updateValues { $0.quantityGoal = nil }
+                } else {
+                    presenter?.confirm(
+                        title: AppStrings.localized("task.quantity.editor.remove.title"),
+                        message: AppStrings.localized("task.quantity.editor.remove.message"),
+                        actionTitle: AppStrings.localized("task.quantity.editor.remove.confirm")
+                    ) { [weak self] in
+                        self?.updateValues { $0.quantityGoal = nil }
+                    }
+                }
+            })
+        }
+
+        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
+        presenter.topmostPresented.present(alert, animated: true)
+    }
+}

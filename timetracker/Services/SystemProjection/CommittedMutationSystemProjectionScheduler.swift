@@ -134,6 +134,7 @@ final class CommittedMutationSystemProjectionScheduler {
             // A test must not ask for permission.
             guard AppRuntimeEnvironment.isTestHost == false else { return }
             try await PomodoroPhaseNotification.schedule(materialization.phaseEnd)
+            try await TaskReminderNotification.schedule(materialization.taskReminders)
         }
     }
 

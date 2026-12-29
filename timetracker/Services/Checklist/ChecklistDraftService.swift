@@ -8,7 +8,8 @@ nonisolated struct ChecklistDraftService {
         drafts: [ChecklistEditorDraft],
         taskID: UUID,
         context: ModelContext,
-        deviceID: String
+        deviceID: String,
+        now: Date = Date()
     ) throws {
         let items = try context.fetch(
             FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID })
@@ -17,7 +18,7 @@ nonisolated struct ChecklistDraftService {
         let visuals = try context.fetch(
             FetchDescriptor<ChecklistItemVisual>(predicate: #Predicate { itemIDs.contains($0.checklistItemID) })
         ).deduplicatedByID().logicalWinners(by: \.checklistItemID)
-        let writer = ChecklistItemWriter(context: context, deviceID: deviceID, now: Date())
+        let writer = ChecklistItemWriter(context: context, deviceID: deviceID, now: now)
 
         var last: Double?
         for draft in drafts {

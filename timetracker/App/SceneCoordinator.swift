@@ -61,7 +61,7 @@ final class SceneCoordinator {
                 self?.drainPendingDeepLink()
             }
         }
-        context.store.materializeCurrentDailyTaskRecurrences()
+        context.store.materializeCurrentTaskRecurrences()
     }
 
     func stop() {
@@ -77,7 +77,7 @@ final class SceneCoordinator {
         guard isActive else { return }
         let store = context.store
         newDayTask = Task {
-            for await _ in SystemClockChanges.stream() { store.materializeCurrentDailyTaskRecurrences() }
+            for await _ in SystemClockChanges.stream() { store.materializeCurrentTaskRecurrences() }
         }
         Task { await store.refreshForForeground() }
     }

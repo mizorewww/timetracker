@@ -33,23 +33,33 @@ extension TimeTrackerStore {
         activeSegments.first { $0.taskID == taskID }
     }
 
+    /// Latest readable ended segment at or before now whose task is trackable
+    /// and not currently running. Must stay aligned with
+    /// `SwiftDataTimeTrackingRepository.previousTrackableEndedSegment(before:excludingTaskIDs:trackableTaskIDs:)`.
     var previousTimer: PreviousTimer? {
+        let now = Date()
         let taskRevision = taskReadModelRevision
         let ledgerRevision = analyticsRevision
         if let cached = previousTimerCache,
            cached.taskRevision == taskRevision,
-           cached.analyticsRevision == ledgerRevision
+           cached.analyticsRevision == ledgerRevision,
+           cached.validUntil.map({ now < $0 }) ?? true
         {
             return cached.value
         }
         let activeTaskIDs = Set(activeSegments.map(\.taskID))
         var best: LedgerSegmentSnapshot?
+        var nextBoundary: Date?
         for snapshot in ledgerDomainStore.segmentSnapshotByID.values {
             guard let endedAt = snapshot.endedAt,
                   ledgerDomainStore.isReadable(snapshot),
                   activeTaskIDs.contains(snapshot.taskID) == false,
                   canRecordTime(forTaskID: snapshot.taskID)
             else {
+                continue
+            }
+            guard endedAt <= now else {
+                nextBoundary = nextBoundary.map { min($0, endedAt) } ?? endedAt
                 continue
             }
             if let current = best, let currentEnd = current.endedAt {
@@ -79,7 +89,7 @@ extension TimeTrackerStore {
                 note: UserText.note(session?.note)
             )
         }
-        previousTimerCache = (taskRevision, ledgerRevision, value)
+        previousTimerCache = (taskRevision, ledgerRevision, nextBoundary, value)
         return value
     }
 

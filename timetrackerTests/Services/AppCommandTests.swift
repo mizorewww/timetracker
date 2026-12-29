@@ -77,7 +77,7 @@ struct AppCommandTests {
         let other = try SwiftDataTaskRepository(context: #require(scene.store.modelContext), deviceID: "seed")
             .createTask(title: "Writing", parentID: nil).id
         try scene.store.refresh()
-        try scene.store.archiveSelectedTask(taskID: task)
+        try scene.store.archiveTasks(taskIDs: [task])
 
         func offeredTask(for taskID: UUID?) -> UUID? {
             scene.presentationRouter.presentManualTime(taskID: taskID, using: scene.store)

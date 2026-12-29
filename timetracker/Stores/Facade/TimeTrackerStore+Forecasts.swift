@@ -10,10 +10,10 @@ extension TimeTrackerStore {
         rollupDomainStore.rollup(for: taskID)
     }
 
-    /// The forecast of a task, or of the one subtask it comes from. A daily
-    /// task leaves it to today's.
+    /// The forecast of a task, or of the one subtask it comes from. A repeating
+    /// task leaves it to its latest occurrence.
     func forecastDisplayItem(for taskID: UUID) -> ForecastDisplayItem? {
-        guard let task = task(for: taskID), isForecastOnTodaysTask(task) == false,
+        guard let task = task(for: taskID), isForecastOnLatestOccurrence(task) == false,
               let rollup = rollup(for: taskID), rollup.isDisplayableForecast
         else { return nil }
         if rollup.checklistProgress.totalCount == 0,

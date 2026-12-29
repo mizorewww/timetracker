@@ -22,3 +22,23 @@ enum TaskLifecycleMutationError: LocalizedError, Equatable {
         }
     }
 }
+
+nonisolated enum TaskMoveDestination: Equatable, Hashable, Sendable {
+    case parent(UUID)
+    case root(categoryID: UUID?)
+}
+
+nonisolated struct TaskMoveUndoEntry: Equatable, Hashable, Sendable {
+    let taskID: UUID
+    let parentID: UUID?
+    let sortOrder: Double
+    let categoryID: UUID?
+}
+
+nonisolated struct TaskMoveUndoSnapshot: Equatable, Sendable {
+    let entries: [TaskMoveUndoEntry]
+
+    var isEmpty: Bool {
+        entries.isEmpty
+    }
+}

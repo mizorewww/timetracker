@@ -13,7 +13,6 @@ enum AppCommand: String, CaseIterable {
     case startPomodoro
     case addSubtask
     case newTaskCategory
-    case sortTaskCategories
     case archiveSelectedTask
     case showToday
     case showInbox
@@ -39,7 +38,6 @@ enum AppCommand: String, CaseIterable {
         case .startPomodoro: AppStrings.localized("menu.startPomodoro")
         case .addSubtask: AppStrings.localized("menu.addSubtask")
         case .newTaskCategory: AppStrings.localized("taskCategory.new")
-        case .sortTaskCategories: AppStrings.localized("menu.sortCategories")
         case .archiveSelectedTask: AppStrings.localized("menu.archiveSelectedTask")
         case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics: destination?.title ?? ""
         case .refreshData: AppStrings.localized("menu.refreshData")
@@ -74,7 +72,7 @@ enum AppCommand: String, CaseIterable {
         case .showAnalytics: ("5", .command)
         case .refreshData: ("r", .command)
         case .chooseTaskToStart, .stopSelectedTask, .addSubtask, .newTaskCategory,
-             .sortTaskCategories, .archiveSelectedTask: nil
+             .archiveSelectedTask: nil
         }
     }
 
@@ -111,8 +109,6 @@ extension AppCommand {
             store.activePomodoroRun == nil && focusTask(in: store) != nil
         case .addSubtask:
             canPresent && task.map(store.isTaskVisible) ?? false
-        case .sortTaskCategories:
-            canPresent && store.taskCategories.count >= 2
         case .archiveSelectedTask:
             task.map { store.isTaskVisible($0) && !store.hasActiveTimer(inTaskSubtree: $0.id) } ?? false
         case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics:
@@ -162,11 +158,9 @@ extension AppCommand {
             )
         case .newTaskCategory:
             router.present(.taskCategoryEditor(TaskCategoryEditorDraft()))
-        case .sortTaskCategories:
-            router.present(.taskCategoryOrdering)
         case .archiveSelectedTask:
             guard let task = store.openTask else { return }
-            router.archiveTask(task.id, using: store)
+            router.archiveTasks([task.id], using: store)
         case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics:
             guard let destination else { return }
             store.chooseDestination(destination)
@@ -198,7 +192,7 @@ extension AppCommand {
 
         builder.insertSibling(UIMenu(title: AppStrings.localized("menu.task"), children: [
             group([.chooseTaskToStart, .startSelectedTask, .stopSelectedTask, .startPomodoro]),
-            group([.addSubtask, .newTaskCategory, .sortTaskCategories]),
+            group([.addSubtask, .newTaskCategory]),
             group([.archiveSelectedTask]),
         ]), beforeMenu: .view)
 

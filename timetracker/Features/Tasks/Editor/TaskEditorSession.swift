@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The edits of one task, new or stored.
+/// The edits of one task's checklist (and draft saving used by checklist & tests).
 @MainActor
 @Observable
 final class TaskEditorSession {
@@ -17,16 +17,13 @@ final class TaskEditorSession {
         stored = initialDraft
     }
 
-    var titleError: MissingNameError? {
-        UserText.singleLine(draft.title).isEmpty ? .task : nil
-    }
-
     var hasUnsavedChanges: Bool {
         draft.hasChanges(from: stored)
     }
 
     var isValid: Bool {
-        titleError == nil && TaskProgressDraftPersistencePolicy.quantityValidationError(for: draft.quantityGoal) == nil
+        UserText.singleLine(draft.title).isEmpty == false
+            && TaskProgressDraftPersistencePolicy.quantityValidationError(for: draft.quantityGoal) == nil
     }
 
     /// Takes over what changed elsewhere.
@@ -49,14 +46,5 @@ final class TaskEditorSession {
         stored = saved
         synchronize()
         return taskID
-    }
-
-    func setDailyRecurrenceEnabled(_ isEnabled: Bool) {
-        if var rule = stored.dailyRecurrence {
-            rule.isEnabled = isEnabled
-            draft.dailyRecurrence = rule
-        } else {
-            draft.dailyRecurrence = isEnabled ? TaskDailyRecurrenceDraft() : nil
-        }
     }
 }

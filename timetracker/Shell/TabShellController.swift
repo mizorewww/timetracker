@@ -122,12 +122,14 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
 
         view.addSubview(host)
         host.snp.makeConstraints { make in
-            make.centerX.equalToSuperview()
+            make.centerX.equalTo(view.safeAreaLayoutGuide)
             make.leading.greaterThanOrEqualTo(view.safeAreaLayoutGuide).inset(16)
             make.trailing.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(16)
             make.width.equalTo(520).priority(.high)
             make.bottom.lessThanOrEqualTo(view.keyboardLayoutGuide.snp.top).offset(-8)
-            make.bottom.lessThanOrEqualTo(tabBar.snp.top).offset(-8)
+            if tabBar.isHidden == false, tabBar.frame.midY > view.bounds.midY {
+                make.bottom.lessThanOrEqualTo(tabBar.snp.top).offset(-8)
+            }
             make.bottom.equalTo(view.keyboardLayoutGuide.snp.top).offset(-8).priority(.high)
         }
         keyboardHost = host

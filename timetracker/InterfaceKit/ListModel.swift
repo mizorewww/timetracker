@@ -49,6 +49,7 @@ struct ListRow {
     /// For UI tests.
     var identifier: String?
     var accessibilityHint: String?
+    var accessibilityCustomActions: [UIAccessibilityCustomAction] = []
     /// For a row that shows or hides the rows below it; draws a chevron.
     var isExpanded: Bool?
     var indentationLevel = 0
@@ -58,6 +59,10 @@ struct ListRow {
     var actsOnFocus = true
     /// Whether the row can be dragged in a section with `onReorder`.
     var isReorderable = true
+    /// Whether the row can be chosen in system editing / multi-select mode.
+    var isSelectableInEditingMode = false
+    /// VoiceOver label spoken for the whole row while multi-selecting.
+    var editingAccessibilityLabel: String?
     /// Dims the row and takes it out of reach while its content belongs to
     /// something no longer selected. The next content replaces it in place.
     var isStale = false
@@ -101,6 +106,8 @@ struct ListSection {
     var rows: [ListRow]
     /// Overrides the list's own appearance for this section.
     var appearance: UICollectionLayoutListConfiguration.Appearance?
+    /// Overrides top/bottom content insets for `.plain` sections inside an insetGrouped list.
+    var verticalInsets: (top: CGFloat, bottom: CGFloat)?
     /// Overrides the default cell background color for rows without a custom `background`.
     var backgroundColor: UIColor?
     /// Makes the section's rows draggable; receives every row ID in its new

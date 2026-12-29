@@ -17,6 +17,7 @@ nonisolated extension TaskEditorDraft {
         draft.notes = UserText.note(notes) ?? ""
         if parentID != nil { draft.categoryID = nil }
         draft.quantityGoal?.unitLabel = UserText.singleLine(quantityGoal?.unitLabel ?? "")
+        draft.recurrence = recurrence?.normalized()
         let storedItems = stored.checklistItems.latestDraftByID
         draft.checklistItems = checklistItems.compactMap { item in
             var item = item
@@ -46,13 +47,14 @@ nonisolated extension TaskEditorDraft {
         merge(\.iconName)
         merge(\.notes)
         merge(\.estimatedMinutes)
+        merge(\.startDayKey)
         merge(\.dueAt)
+        merge(\.remindAt)
         merge(\.quantityGoal)
-        merge(\.dailyRecurrence)
-        if var rule = latest.dailyRecurrence {
-            // Only the switch of a stored rule can change.
-            rule.isEnabled = draft.dailyRecurrence?.isEnabled ?? false
-            draft.dailyRecurrence = rule
+        merge(\.recurrence)
+        if var rule = latest.recurrence, draft.recurrence == nil {
+            rule.isEnabled = false
+            draft.recurrence = rule
         }
         draft.checklistItems = checklistItems.rebased(from: stored.checklistItems, onto: latest.checklistItems)
         return draft

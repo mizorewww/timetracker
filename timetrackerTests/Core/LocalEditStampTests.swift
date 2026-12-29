@@ -56,7 +56,7 @@ struct LocalEditStampTests {
             $0.checklistItems[0].title = "Edited"
         }
         try store.updateCountdownEvent(event, title: "Edited")
-        try store.toggleInboxItem(inboxItem)
+        try store.setInboxItemCompleted(itemID: inboxItem.id, isCompleted: true)
         try SwiftDataTaskRepository(context: context, deviceID: "here").updateCategory(
             categoryID: category.id, title: "Edited", colorHex: nil, iconName: nil, includesInForecast: true
         )

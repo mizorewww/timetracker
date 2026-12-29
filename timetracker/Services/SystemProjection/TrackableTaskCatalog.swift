@@ -7,19 +7,24 @@ import SwiftData
 nonisolated struct TrackableTaskCatalog {
     /// Deduplicated task rows, including tombstones, for ownership checks.
     let canonicalTaskRows: [TaskNode]
+    let visibleTaskIDs: Set<UUID>
+    let recurrence: TaskRecurrenceFacts
     let tree: TaskTreeIndexes
     /// Visible, directly trackable tasks in the order of the tree.
     let trackableTasks: [TaskNode]
-    /// The earlier days of daily tasks, which are trackable but not offered.
-    let latestDailyTaskIDByEarlierID: [UUID: UUID]
+    /// Earlier occurrences of repeating tasks, which are trackable but not offered.
+    let latestRecurrenceTaskIDByEarlierID: [UUID: UUID]
 
     init(context: ModelContext) throws {
         canonicalTaskRows = try context
             .fetch(FetchDescriptor<TaskNode>())
             .deduplicatedByID()
         let tasks = canonicalTaskRows.filter { $0.deletedAt == nil }
-        let recurrence = try TaskRecurrenceFacts(
+        let deletedTaskIDs = Set(canonicalTaskRows.filter { $0.deletedAt != nil }.map(\.id))
+        visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
+        recurrence = try TaskRecurrenceFacts(
             taskIDs: Set(tasks.map(\.id)),
+            deletedTaskIDs: deletedTaskIDs,
             rules: context
                 .fetch(FetchDescriptor<TaskRecurrenceRule>())
                 .visibleDeduplicatedByID(),
@@ -30,14 +35,15 @@ nonisolated struct TrackableTaskCatalog {
         let trackableTaskIDs = TaskTrackingAvailabilityService
             .directWorkTaskIDs(
                 tasks: tasks,
-                recurrenceRules: recurrence.rules
+                recurrenceRules: recurrence.rules,
+                recurrenceOccurrences: recurrence.occurrences
             )
             .subtracting(recurrence.incompleteTemplateTaskIDs)
             .subtracting(recurrence.incompleteGeneratedTaskIDs)
         tree = TaskTreeService.indexes(tasks: tasks)
         trackableTasks = tree.tasksInTreeOrder.filter { trackableTaskIDs.contains($0.id) }
-        latestDailyTaskIDByEarlierID = TaskTrackingAvailabilityService
-            .latestDailyTaskIDByEarlierID(recurrence.occurrences)
+        latestRecurrenceTaskIDByEarlierID = TaskTrackingAvailabilityService
+            .latestRecurrenceTaskIDByEarlierID(recurrence.occurrences)
     }
 
     /// Segments whose task row and owning session have arrived, in

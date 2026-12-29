@@ -39,7 +39,7 @@ final class ArchivedTasksViewController: SettingsPageViewController {
                 button.onlyAction(for: .primaryActionTriggered) {
                     guard let self else { return }
                     self.perform(AppStrings.localized("task.action.unarchive")) {
-                        try self.store.unarchiveTask(taskID: taskID)
+                        try self.store.unarchiveTasks(taskIDs: [taskID])
                     }
                 }
             }

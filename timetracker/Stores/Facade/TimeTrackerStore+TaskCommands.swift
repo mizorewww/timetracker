@@ -39,47 +39,104 @@ extension TimeTrackerStore {
         return taskID
     }
 
-    func archiveSelectedTask(taskID: UUID? = nil) throws {
-        let targetID = taskID ?? selectedTaskID
-        guard let targetID else { return }
-        let wasSelected = selectedTaskID == targetID
-        try performStoreScopedTaskArchive(taskID: targetID)
-        if wasSelected {
-            selectedTaskID = suggestedTasks.first { $0.id != targetID }?.id
-        }
-    }
-
-    func unarchiveTask(taskID: UUID) throws {
+    func archiveTasks(taskIDs: [UUID]) throws {
+        let selected = selectedTaskID
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
-            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).unarchive(taskID: taskID) }
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).archive(taskIDs: taskIDs) }
         )
-        // A daily task missed today's while it was archived.
-        materializeCurrentDailyTaskRecurrences()
+        if let selected, visibleTaskIDs.contains(selected) == false {
+            selectedTaskID = suggestedTasks.first?.id
+        }
     }
 
-    func setTaskCompleted(taskID: UUID, isCompleted: Bool) throws {
+    func unarchiveTasks(taskIDs: [UUID]) throws {
+        try performStoreCommand(
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).unarchive(taskIDs: taskIDs) }
+        )
+        // A repeating task may have missed its current occurrence while archived.
+        materializeCurrentTaskRecurrences()
+    }
+
+    func setTaskCompleted(taskID: UUID, isCompleted: Bool, completedAt: Date? = nil) throws {
+        try setTasksCompleted(taskIDs: [taskID], isCompleted: isCompleted, completedAt: completedAt)
+    }
+
+    func setTasksCompleted(taskIDs: [UUID], isCompleted: Bool, completedAt: Date? = nil) throws {
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
             command: {
                 try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
-                    .setCompleted(taskID: taskID, isCompleted: isCompleted)
+                    .setCompleted(taskIDs: taskIDs, isCompleted: isCompleted, completedAt: completedAt)
             }
         )
     }
 
-    private func performStoreScopedTaskArchive(taskID: UUID) throws {
+    @discardableResult
+    func deleteTasks(taskIDs: [UUID]) throws -> Date? {
+        try performStoreCommand(
+            eventsForOutcome: { $0 != nil ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).delete(taskIDs: taskIDs) }
+        )
+    }
+
+    func restoreDeletedTasks(deletedAt: Date) throws {
+        let restored = try performStoreCommand(
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: {
+                try StoreScopedTaskLifecycleCommandCoordinator(session: $0).restoreDeleted(deletedAt: deletedAt)
+            }
+        )
+        if restored {
+            materializeCurrentTaskRecurrences()
+        }
+    }
+
+    @discardableResult
+    func moveTasks(
+        taskIDs: [UUID],
+        to destination: TaskMoveDestination,
+        orderedDestinationIDs: [UUID]? = nil
+    ) throws -> TaskMoveUndoSnapshot {
+        try performStoreCommand(
+            eventsForOutcome: { $0.isEmpty ? [] : [.tasksChanged] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: {
+                try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
+                    .move(taskIDs: taskIDs, to: destination, orderedDestinationIDs: orderedDestinationIDs)
+            }
+        )
+    }
+
+    func restoreTaskMove(_ snapshot: TaskMoveUndoSnapshot) throws {
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
-            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).archive(taskID: taskID) }
+            command: {
+                try StoreScopedTaskLifecycleCommandCoordinator(session: $0).restoreMove(snapshot)
+            }
+        )
+    }
+
+    func reorderRootTasks(categoryID: UUID?, orderedIDs: [UUID]) throws {
+        try performStoreCommand(
+            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
+            onError: handleStoreScopedTaskLifecycleError,
+            command: {
+                try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
+                    .reorderRootTasks(categoryID: categoryID, orderedIDs: orderedIDs)
+            }
         )
     }
 
     private func handleStoreScopedTaskLifecycleError(_ error: Error) {
-        if error is TaskLifecycleMutationError {
+        if error is TaskLifecycleMutationError || error is TaskRepositoryError {
             refreshStoreScopedTaskLifecycleReadModels()
         }
     }

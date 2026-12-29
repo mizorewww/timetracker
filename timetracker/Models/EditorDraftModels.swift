@@ -10,10 +10,12 @@ nonisolated struct TaskEditorDraft: Equatable, Sendable {
     var iconName: String
     var notes: String
     var estimatedMinutes: Int?
+    var startDayKey: String?
     var dueAt: Date?
+    var remindAt: Date?
     var checklistItems: [ChecklistEditorDraft]
     var quantityGoal: TaskQuantityGoalDraft?
-    var dailyRecurrence: TaskDailyRecurrenceDraft?
+    var recurrence: TaskRecurrenceDraft?
 
     init(parentID: UUID?, categoryID: UUID? = nil) {
         taskID = nil
@@ -24,10 +26,12 @@ nonisolated struct TaskEditorDraft: Equatable, Sendable {
         iconName = TaskVisualPresentation.newTaskSymbolName
         notes = ""
         estimatedMinutes = nil
+        startDayKey = nil
         dueAt = nil
+        remindAt = nil
         checklistItems = []
         quantityGoal = nil
-        dailyRecurrence = nil
+        recurrence = nil
     }
 
     @MainActor
@@ -47,12 +51,14 @@ nonisolated struct TaskEditorDraft: Equatable, Sendable {
         iconName = task.iconName ?? TaskVisualPresentation.newTaskSymbolName
         notes = task.notes ?? ""
         estimatedMinutes = TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map { $0 / 60 }
+        startDayKey = task.startDayKey
         dueAt = task.dueAt
+        remindAt = task.remindAt
         self.checklistItems = checklistItems.map { item in
             ChecklistEditorDraft(item: item, visual: visualByChecklistID[item.id])
         }
         self.quantityGoal = quantityGoal.map(TaskQuantityGoalDraft.init)
-        dailyRecurrence = recurrenceRule.map(TaskDailyRecurrenceDraft.init)
+        recurrence = recurrenceRule.map(TaskRecurrenceDraft.init)
     }
 }
 

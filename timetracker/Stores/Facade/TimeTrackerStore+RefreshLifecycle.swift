@@ -18,7 +18,7 @@ extension TimeTrackerStore {
         } else {
             refreshChangesSinceLastCatchUp()
         }
-        materializeCurrentDailyTaskRecurrences()
+        materializeCurrentTaskRecurrences()
         reconcileActivePomodoro()
         enqueueCommittedMutationSystemProjections(
             events: [.fullSync]
@@ -53,8 +53,9 @@ extension TimeTrackerStore {
             self.selectedTaskID = preferredTaskIDForSelection()
         }
 
-        for (destination, taskID) in openTaskIDs where isTaskDetailRouteValid(taskID) == false {
-            openTaskIDs[destination] = nil
+        for (destination, path) in openTaskPaths {
+            let valid = Array(path.prefix(while: isTaskDetailRouteValid))
+            if valid != path { openTaskPaths[destination] = valid }
         }
     }
 }

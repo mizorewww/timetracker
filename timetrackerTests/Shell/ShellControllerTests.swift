@@ -54,8 +54,8 @@ private extension UIViewController {
         type(of: self) == page ? viewIfLoaded?.window != nil : children.contains { $0.shows(page) }
     }
 
-    var shownTaskPage: TaskDetailViewController? {
-        if let page = self as? TaskDetailViewController { return page.viewIfLoaded?.window == nil ? nil : page }
+    var shownTaskPage: ProjectPageViewController? {
+        if let page = self as? ProjectPageViewController { return page.viewIfLoaded?.window == nil ? nil : page }
         return children.lazy.compactMap(\.shownTaskPage).first
     }
 }

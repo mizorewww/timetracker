@@ -1,18 +1,19 @@
 import Foundation
 import SwiftData
 
-/// Daily recurrence inside one store transaction: a rule turns its task into a
-/// template, and each local day generates one subtask from it.
+/// Recurrence inside one store transaction: a rule turns its task into a
+/// template, and each scheduled day generates one subtask from it.
 ///
 /// Identities and timestamps derive from the rule and the day, so devices that
-/// generate the same day independently write the same rows, and a device that
-/// generates late never outranks an edit made elsewhere in the meantime.
+/// generate the same occurrence independently write the same rows, and a device
+/// that generates late never outranks an edit made elsewhere in the meantime.
 nonisolated struct TaskRecurrenceService {
     let context: ModelContext
     let deviceID: String
     let now: Date
 
-    /// Generates today's task for every active rule.
+    /// Generates the most recent scheduled task on or before today for every
+    /// active rule, provided it is not earlier than `startDayKey`.
     func generateToday() throws -> Set<StoreDomainEvent> {
         let rules = try context.fetch(FetchDescriptor<TaskRecurrenceRule>())
             .visibleDeduplicatedByID()
@@ -40,33 +41,75 @@ nonisolated struct TaskRecurrenceService {
         {
             return latest.generatedTaskID
         }
-        return TaskTrackingAvailabilityService.latestDailyTaskIDByEarlierID(occurrences)[taskID] ?? taskID
+        return TaskTrackingAvailabilityService.latestRecurrenceTaskIDByEarlierID(occurrences)[taskID] ?? taskID
     }
 
-    /// Creates or updates the daily rule of a task. A rule can be paused but
-    /// not removed or moved to other days, because its generated tasks remain.
-    func save(_ draft: TaskDailyRecurrenceDraft?, templateTaskID: UUID) throws -> Set<StoreDomainEvent> {
+    /// Creates, updates, disables, or removes the recurrence rule of a task.
+    ///
+    /// Passing `nil` or `isEnabled == false` means "does not repeat": a rule
+    /// that has already generated occurrences is disabled (row preserved); one
+    /// that has never generated any is soft-deleted so the task returns to an
+    /// ordinary task. Re-enabling later revives the tombstoned row with a
+    /// strictly dominating timestamp.
+    func save(_ draft: TaskRecurrenceDraft?, templateTaskID: UUID) throws -> Set<StoreDomainEvent> {
         let ruleID = TaskProgressIdentity.recurrenceRuleID(templateTaskID: templateTaskID)
-        let stored = try context.fetch(
+        let storedRows = try context.fetch(
             FetchDescriptor<TaskRecurrenceRule>(predicate: #Predicate { $0.id == ruleID })
-        ).latestByID()[ruleID]
+        )
+        let stored = storedRows.latestByID()[ruleID]
         let current = stored?.deletedAt == nil ? stored : nil
-        guard let draft else {
-            guard current == nil else {
-                throw TaskProgressDraftMutationError.existingRecurrenceMustBePreserved
+        let dominatingDate = PersistentLWWMutationDate.strictlyDominating(
+            preferred: now,
+            observed: storedRows.map(\.updatedAt)
+        )
+
+        guard let draft, draft.isEnabled else {
+            guard let current else { return [] }
+            let hasGeneratedOccurrences = try context.fetchCount(
+                FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.ruleID == ruleID })
+            ) > 0
+            if hasGeneratedOccurrences {
+                if current.isEnabled {
+                    current.isEnabled = false
+                    current.markMutated(at: dominatingDate, deviceID: deviceID)
+                }
+            } else {
+                current.isEnabled = false
+                current.markDeleted(at: dominatingDate, deviceID: deviceID)
             }
             return []
+        }
+
+        let normalized = draft.normalized()
+        guard TaskRecurrenceDayKey.isCanonical(normalized.startDayKey) else {
+            throw TaskRecurrenceMutationError.invalidStartDay
+        }
+        guard TimeZone(identifier: normalized.timeZoneIdentifier) != nil else {
+            throw TaskRecurrenceMutationError.invalidTimeZone
         }
 
         let templates = try Templates(context: context)
         let rule: TaskRecurrenceRule
         if let current {
-            guard current.startDayKey == draft.startDayKey,
-                  current.timeZoneIdentifier == draft.timeZoneIdentifier
-            else {
-                throw TaskRecurrenceMutationError.immutableRuleConfiguration
-            }
+            let scheduleChanged = current.cadenceRaw != normalized.cadence.rawValue
+                || current.interval != normalized.interval
+                || current.weekdayMask != normalized.weekdayMask
+                || current.startDayKey != normalized.startDayKey
+                || current.timeZoneIdentifier != normalized.timeZoneIdentifier
+
             rule = current
+            if scheduleChanged {
+                rule.cadenceRaw = normalized.cadence.rawValue
+                rule.interval = normalized.interval
+                rule.weekdayMask = normalized.weekdayMask
+                rule.startDayKey = normalized.startDayKey
+                rule.timeZoneIdentifier = normalized.timeZoneIdentifier
+                rule.isEnabled = true
+                rule.markMutated(at: dominatingDate, deviceID: deviceID)
+            } else if rule.isEnabled == false {
+                rule.isEnabled = true
+                rule.markMutated(at: dominatingDate, deviceID: deviceID)
+            }
         } else {
             guard templates.eligibleTaskIDs.contains(templateTaskID) else {
                 throw TaskRecurrenceMutationError.templateUnavailable
@@ -74,25 +117,61 @@ nonisolated struct TaskRecurrenceService {
             guard try context.taskIDsWithActiveWork().contains(templateTaskID) == false else {
                 throw TaskRecurrenceMutationError.templateHasActiveWork
             }
-            rule = TaskRecurrenceRule(
-                templateTaskID: templateTaskID,
-                startDayKey: draft.startDayKey,
-                timeZoneIdentifier: draft.timeZoneIdentifier,
-                deviceID: deviceID
-            )
-            context.insert(rule)
+            if let stored {
+                // Revive the tombstoned rule row in place with a strictly dominating timestamp.
+                rule = stored
+                rule.deletedAt = nil
+                rule.cadenceRaw = normalized.cadence.rawValue
+                rule.interval = normalized.interval
+                rule.weekdayMask = normalized.weekdayMask
+                rule.startDayKey = normalized.startDayKey
+                rule.timeZoneIdentifier = normalized.timeZoneIdentifier
+                rule.isEnabled = true
+                rule.markMutated(at: dominatingDate, deviceID: deviceID)
+            } else {
+                rule = TaskRecurrenceRule(
+                    templateTaskID: templateTaskID,
+                    startDayKey: normalized.startDayKey,
+                    timeZoneIdentifier: normalized.timeZoneIdentifier,
+                    cadence: normalized.cadence,
+                    interval: normalized.interval,
+                    weekdayMask: normalized.weekdayMask,
+                    deviceID: deviceID
+                )
+                rule.isEnabled = true
+                rule.markMutated(at: dominatingDate, deviceID: deviceID)
+                context.insert(rule)
+            }
         }
-        if current == nil || rule.isEnabled != draft.isEnabled {
-            rule.isEnabled = draft.isEnabled
-            rule.markMutated(
-                at: PersistentLWWMutationDate.strictlyDominating(
-                    preferred: now,
-                    observed: [stored?.updatedAt].compactMap(\.self)
-                ),
-                deviceID: deviceID
-            )
+        return try generateToday(rule, templates: templates)
+    }
+
+    /// Marks or unmarks the latest occurrence of a rule as skipped without
+    /// touching `completedAt`.
+    func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool) throws -> Bool {
+        let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+        let liveTaskIDs = try Set(taskRepository.allNodes().map(\.id))
+        guard liveTaskIDs.contains(taskID) else {
+            throw TaskRecurrenceMutationError.occurrenceCannotSkip
         }
-        return rule.isEnabled ? try generateToday(rule, templates: templates) : []
+        let occurrences = try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
+            .visibleDeduplicatedByID()
+            .filter { liveTaskIDs.contains($0.generatedTaskID) }
+        guard let target = occurrences.first(where: { $0.generatedTaskID == taskID }) else {
+            throw TaskRecurrenceMutationError.occurrenceCannotSkip
+        }
+        let latest = occurrences
+            .filter { $0.ruleID == target.ruleID }
+            .max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })
+        guard latest?.id == target.id else {
+            throw TaskRecurrenceMutationError.occurrenceCannotSkip
+        }
+        guard (target.skippedAt != nil) != isSkipped else {
+            return false
+        }
+        target.skippedAt = isSkipped ? now : nil
+        target.markMutated(at: now, deviceID: deviceID)
+        return true
     }
 
     private struct Templates {
@@ -108,16 +187,19 @@ nonisolated struct TaskRecurrenceService {
     }
 
     private func generateToday(_ rule: TaskRecurrenceRule, templates: Templates) throws -> Set<StoreDomainEvent> {
-        guard rule.cadenceRaw == TaskRecurrenceCadence.daily.rawValue,
-              let timeZone = TimeZone(identifier: rule.timeZoneIdentifier),
+        guard let schedule = TaskRecurrenceSchedule(rule: rule),
               templates.eligibleTaskIDs.contains(rule.templateTaskID),
               let template = templates.tasks.first(where: { $0.id == rule.templateTaskID })
         else {
             return []
         }
-        let dayKey = TaskRecurrenceDayKey.value(for: now, timeZone: timeZone)
-        guard dayKey >= rule.startDayKey,
-              let startOfDay = TaskRecurrenceDayKey.date(from: dayKey, timeZone: timeZone)
+        let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: schedule.timeZone)
+        // A rule changed today does not bring back days before the change.
+        let changedDayKey = min(TaskRecurrenceDayKey.value(for: rule.updatedAt, timeZone: schedule.timeZone), todayKey)
+        let earliestDayKey = max(rule.startDayKey, changedDayKey, template.startDayKey ?? "")
+        guard let dayKey = schedule.latestOccurrence(onOrBefore: todayKey),
+              dayKey >= earliestDayKey,
+              let startOfDay = TaskRecurrenceDayKey.date(from: dayKey, timeZone: schedule.timeZone)
         else {
             return []
         }
@@ -128,10 +210,13 @@ nonisolated struct TaskRecurrenceService {
             timeZoneIdentifier: rule.timeZoneIdentifier,
             deviceID: deviceID
         )
-        // A deleted task of today leaves its tombstone, so it stays deleted.
+        // A deleted task of that day leaves its tombstone, so it stays deleted.
         let taskID = occurrence.generatedTaskID
         let occurrenceID = occurrence.id
         guard templates.tasks.contains(where: { $0.id == taskID }) == false,
+              try context.fetchCount(
+                  FetchDescriptor<TaskNode>(predicate: #Predicate { $0.id == taskID })
+              ) == 0,
               try context.fetchCount(
                   FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.id == occurrenceID })
               ) == 0

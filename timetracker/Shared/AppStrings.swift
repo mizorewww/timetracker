@@ -27,4 +27,10 @@ nonisolated enum AppStrings {
     nonisolated static func localized(_ key: String) -> String {
         NSLocalizedString(key, comment: "")
     }
+
+    /// Locale matching the app's active `.lproj` language, so interpolated
+    /// dates and weekday symbols never mix languages with surrounding strings.
+    nonisolated static var resolvedLocale: Locale {
+        Bundle.main.preferredLocalizations.first.map(Locale.init(identifier:)) ?? .autoupdatingCurrent
+    }
 }

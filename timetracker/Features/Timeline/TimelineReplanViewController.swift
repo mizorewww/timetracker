@@ -1,7 +1,7 @@
 import UIKit
 
-/// Structured-style one-at-a-time Replan sheet using system `.medium` / `.large`
-/// detents. Every step goes into the window's undo history, so it can also be
+/// Structured-style one-at-a-time Replan sheet. The bar names the task whose
+/// buttons are below, also when its card has scrolled away. Every step goes into the window's undo history, so it can also be
 /// taken back after the sheet is closed.
 final class TimelineReplanViewController: ListViewController {
     private let actions: TimelinePlanActions
@@ -49,7 +49,7 @@ final class TimelineReplanViewController: ListViewController {
     override func makeSections() -> [ListSection] {
         undoBarItem.isEnabled = currentIndex > 0
         guard items.indices.contains(currentIndex) else {
-            title = ""
+            (navigationItem.title, navigationItem.subtitle) = (nil, nil)
             navigationItem.rightBarButtonItems = [undoBarItem]
             var empty = UIContentUnavailableConfiguration.empty()
             empty.background.backgroundColor = .systemGroupedBackground
@@ -62,9 +62,10 @@ final class TimelineReplanViewController: ListViewController {
         contentUnavailableConfiguration = nil
         navigationItem.rightBarButtonItems = [skipBarItem, undoBarItem]
         let item = items[currentIndex]
-        title = String(format: AppStrings.localized("timeline.replan.titleFormat"), currentIndex + 1, items.count)
+        navigationItem.title = item.presentation.title
+        navigationItem.subtitle = String(format: AppStrings.localized("timeline.replan.titleFormat"), currentIndex + 1, items.count)
 
-        let slot = actions.firstFreeSlot(on: Date(), durationMinutes: item.presentation.minutes, ignoringLineID: item.lineID, fallbackToNextDay: true)
+        let slot = actions.firstFreeSlot(on: Date(), durationMinutes: item.presentation.minutes, ignoringLineID: item.lineID)
         let moveTitle = String(format: AppStrings.localized(slot.isToday ? "timeline.replan.moveTodayFormat" : "timeline.replan.moveTomorrowFormat"), TimeDisplayFormatter.hourMinute(slot.startsAt))
         let duration = DurationFormatter.compact(item.presentation.minutes * 60)
         let timeText = if let start = item.originalStartsAt {
@@ -105,22 +106,23 @@ final class TimelineReplanViewController: ListViewController {
                 self?.complete(item.lineID)
             },
         ]
-        var removeRows = [
+        let removeRows = [
             row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
                 if let self, let undo = actions.perform({ try self.store.removePlannedPageLine(lineID: item.lineID) }) { advance(name: AppStrings.localized("timeline.undo.removed")) { [actions] in actions.apply(undo) } }
             },
         ]
-        if store.canReturnLineToInbox(lineID: item.lineID) {
-            removeRows.append(row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
+        // Last and apart, so that its coming and going moves nothing.
+        let inboxRows = store.canReturnLineToInbox(lineID: item.lineID) ? [
+            row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
                 if let self, let undo = actions.perform({ try self.store.returnPageLineToInbox(lineID: item.lineID) }) { advance(name: AppStrings.localized("timeline.undo.returnedToInbox")) { [actions] in actions.apply(undo) } }
-            })
-        }
+            },
+        ] : []
         return [
             ListSection(id: "summary", rows: [summary]),
             ListSection(id: "primary", rows: [moveRow]),
             ListSection(id: "resolve", rows: resolveRows),
             ListSection(id: "remove", rows: removeRows),
-        ]
+        ] + (inboxRows.isEmpty ? [] : [ListSection(id: "inbox", rows: inboxRows)])
     }
 
     private func complete(_ lineID: UUID) {
@@ -143,5 +145,6 @@ final class TimelineReplanViewController: ListViewController {
         }
         currentIndex += 1
         reload()
+        scrollToTop()
     }
 }

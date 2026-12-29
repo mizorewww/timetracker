@@ -84,7 +84,7 @@ final class DayTimelineViewController: UIViewController,
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
         trayView.canReturnToInbox = { [weak self] in self?.store.canReturnLineToInbox(lineID: $0) ?? false }
-        trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) } }
+        trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day), detents: [.large()]) } }
         trayView.onForbiddenInboxDrop = { [weak self] in self?.context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: AppStrings.localized("timeline.inbox.cannotReturn")) }
         trayView.onDrop = { [weak self] payload, toInbox in
             guard let self else { return }
@@ -590,11 +590,11 @@ final class DayTimelineViewController: UIViewController,
         TimelineDateMath.snapped(g.axis.date(at: layout.axisY(fromCollectionY: location.y - payload.grabOffsetY)), within: g.dayInterval)
     }
 
-    private func presentSheet(_ controller: UIViewController) {
+    private func presentSheet(_ controller: UIViewController, detents: [UISheetPresentationController.Detent] = [.medium(), .large()]) {
         setSelectedLine(nil)
         let nav = SheetNavigationController(rootViewController: controller)
         nav.modalPresentationStyle = .formSheet
-        nav.sheetPresentationController?.detents = [.medium(), .large()]
+        nav.sheetPresentationController?.detents = detents
         nav.sheetPresentationController?.showsGrabberForTouch()
         present(nav, animated: true)
     }

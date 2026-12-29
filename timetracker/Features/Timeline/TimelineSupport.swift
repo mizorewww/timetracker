@@ -113,7 +113,8 @@ final class TimelinePlanActions {
         perform({ try self.store.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: nil, minutes: line.minutes) }, message: AppStrings.localized("timeline.undo.unscheduled"))
     }
 
-    func firstFreeSlot(on day: Date, durationMinutes: Int, ignoringLineID: UUID? = nil, fallbackToNextDay: Bool = false) -> (day: Date, startsAt: Date, isToday: Bool) {
+    /// From now on today, from 8:00 on another day, or else from 8:00 on the day after.
+    func firstFreeSlot(on day: Date, durationMinutes: Int, ignoringLineID: UUID? = nil) -> (day: Date, startsAt: Date, isToday: Bool) {
         let cal = Calendar.current
         let now = Date()
         let (today, target) = (cal.startOfDay(for: now), cal.startOfDay(for: day))
@@ -125,10 +126,9 @@ final class TimelinePlanActions {
         let isToday = cal.isDate(target, inSameDayAs: today)
         let earliest = isToday ? now : cal.date(bySettingHour: 8, minute: 0, second: 0, of: target)!
         if let start = slot(on: target, earliest: earliest) { return (target, start, isToday) }
-        if !isToday, !fallbackToNextDay, let early = slot(on: target, earliest: target) { return (target, early, false) }
         let next = cal.date(byAdding: .day, value: 1, to: isToday ? today : target)!
         let eight = cal.date(bySettingHour: 8, minute: 0, second: 0, of: next)!
-        return (next, slot(on: next, earliest: eight) ?? slot(on: next, earliest: next) ?? eight, false)
+        return (next, slot(on: next, earliest: eight) ?? eight, false)
     }
 
     func targetMessage(key: String, dayKey: String, startsAt: Date?, currentDay: Date) -> String {

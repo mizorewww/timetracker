@@ -16,6 +16,8 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     var previousTaskTitle: String? = nil
     /// How many more timers run at the same time.
     var otherRunningCount: Int? = nil
+    /// Until when starting this segment can still be undone; nil otherwise.
+    var undoUntil: Date? = nil
 }
 
 #if !targetEnvironment(macCatalyst)

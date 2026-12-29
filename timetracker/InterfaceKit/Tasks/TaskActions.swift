@@ -129,7 +129,7 @@ struct TaskActions {
                 try context.store.setTasksCompleted(
                     taskIDs: ids, isCompleted: completes == false, completedAt: previousCompletedAt
                 )
-            }
+            } != nil
         }
     }
 
@@ -138,7 +138,6 @@ struct TaskActions {
         _ tasks: [TaskNode],
         in context: SceneContext,
         presenter: UIViewController?,
-        undoHost: UIViewController? = nil,
         onPerformed: (() -> Void)? = nil
     ) {
         let unique = uniqueTasks(tasks)
@@ -155,11 +154,10 @@ struct TaskActions {
         }
         UndoToast.show(
             in: presenter,
-            undoHost: undoHost,
             message: message,
             actionName: AppStrings.localized("task.action.archive")
         ) {
-            context.feedbackRouter.perform { try context.store.unarchiveTasks(taskIDs: archiveIDs) }
+            context.feedbackRouter.perform { try context.store.unarchiveTasks(taskIDs: archiveIDs) } != nil
         }
     }
 
@@ -169,7 +167,6 @@ struct TaskActions {
         in context: SceneContext,
         presenter: UIViewController,
         toastHost: UIViewController? = nil,
-        undoHost: UIViewController? = nil,
         onPerformed: (() -> Void)? = nil
     ) {
         let unique = uniqueTasks(tasks)
@@ -213,7 +210,7 @@ struct TaskActions {
             title: title,
             message: message,
             actionTitle: AppStrings.delete
-        ) { [weak presenter, weak toastHost, weak undoHost] in
+        ) { [weak presenter, weak toastHost] in
             context.presentationRouter.saveOpenTaskDetail()
             let deletedAt: Date? = context.feedbackRouter.perform {
                 try context.store.deleteTasks(taskIDs: topLevelIDs)
@@ -223,11 +220,10 @@ struct TaskActions {
             guard let host = toastHost ?? presenter else { return }
             UndoToast.show(
                 in: host,
-                undoHost: undoHost,
                 message: undoMessage,
                 actionName: AppStrings.delete
             ) {
-                context.feedbackRouter.perform { try context.store.restoreDeletedTasks(deletedAt: deletedAt) }
+                context.feedbackRouter.perform { try context.store.restoreDeletedTasks(deletedAt: deletedAt) } != nil
             }
         }
     }
@@ -286,7 +282,7 @@ struct TaskActions {
             ),
             actionName: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite")
         ) {
-            context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) }
+            context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) } != nil
         }
     }
 
@@ -333,7 +329,7 @@ struct TaskActions {
             message: message,
             actionName: AppStrings.localized("tasks.action.move.title")
         ) {
-            context.feedbackRouter.perform { try context.store.restoreTaskMove(snapshot) }
+            context.feedbackRouter.perform { try context.store.restoreTaskMove(snapshot) } != nil
         }
         return true
     }

@@ -18,9 +18,6 @@ extension TimeTrackerStore {
         try performRecordCommand {
             try StoreScopedSegmentCommandCoordinator(session: $0).update(draft: draft, taskID: taskID)
         }
-        if recentlyClassifiedSegment?.segmentID == draft.segmentID {
-            recentlyClassifiedSegment = nil
-        }
     }
 
     func deleteSegment(_ segmentID: UUID, expectedBaseline: SegmentEditorDraftBaseline? = nil) throws {

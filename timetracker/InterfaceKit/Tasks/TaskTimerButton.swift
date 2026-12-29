@@ -110,7 +110,8 @@ extension SceneContext {
         alongside: Bool = false,
         onStart: @escaping () -> Void = {}
     ) {
-        let start = { [feedbackRouter, store] in
+        let start = { [self] in
+            let wasRunning = store.activeSegments.isEmpty == false
             let didStart = feedbackRouter.perform {
                 if let task = store.task(for: taskID) {
                     try store.startTask(task, movesToToday: movesToToday, alongside: alongside)
@@ -118,7 +119,17 @@ extension SceneContext {
                     try store.startTask(taskID: taskID, movesToToday: movesToToday, alongside: alongside)
                 }
             }
-            if didStart == true { onStart() }
+            if didStart == true {
+                let actionName: String = if alongside {
+                    AppStrings.localized("timer.action.startAlongside")
+                } else if wasRunning {
+                    AppStrings.localized("home.switchTimer")
+                } else {
+                    AppStrings.localized("task.action.startTimer")
+                }
+                recordLatestTimerChange(actionName: actionName)
+                onStart()
+            }
         }
         guard alongside == false,
               store.activeSegments.contains(where: { $0.taskID != taskID && store.focusRun(of: $0) != nil })
@@ -130,7 +141,10 @@ extension SceneContext {
     /// first.
     func stop(_ segment: TimeSegment) {
         guard let run = store.focusRun(of: segment) else {
-            feedbackRouter.perform { try store.stop(segment: segment) }
+            let didStop = feedbackRouter.perform { try store.stop(segment: segment) }
+            if didStop == true {
+                recordLatestTimerChange(actionName: AppStrings.localized("timer.action.stop"))
+            }
             return
         }
         let phase = PomodoroPhaseToken(run: run)
@@ -139,6 +153,54 @@ extension SceneContext {
             actionTitle: AppStrings.localized("pomodoro.stop")
         ) { [feedbackRouter, store] in
             feedbackRouter.perform { try store.cancelActivePomodoro(phase: phase) }
+        }
+    }
+
+    /// Classifies an unassigned running segment to `taskID` and records it in the
+    /// window's undo history.
+    @discardableResult
+    func classifyRunningSegment(_ segmentID: UUID, to taskID: UUID) -> Bool {
+        guard var draft = store.segmentEditorDraft(for: segmentID) else {
+            feedbackRouter.present(SegmentMutationError.staleDraft)
+            return false
+        }
+        draft.taskID = taskID
+        guard feedbackRouter.perform({ try store.commitSegmentDraft(draft) }) != nil else {
+            return false
+        }
+        undoManager?.record(
+            name: AppStrings.localized("timer.picker.classifyUnassigned"),
+            owner: store,
+            classifiedSegmentID: segmentID
+        ) { [feedbackRouter, store] in
+            guard var revert = store.segmentEditorDraft(for: segmentID),
+                  revert.taskID != TimeSession.unassignedTaskID
+            else {
+                return false
+            }
+            revert.taskID = TimeSession.unassignedTaskID
+            return feedbackRouter.perform {
+                try store.commitSegmentDraft(revert)
+            } != nil
+        }
+        return true
+    }
+
+    private func recordLatestTimerChange(actionName: String) {
+        guard let latest = store.latestTimerChange(at: Date()),
+              undoManager?.topTimerChange != latest.change
+        else { return }
+        let change = latest.change
+        // Timer undo intentionally does not register redo.
+        undoManager?.record(
+            name: actionName,
+            owner: store,
+            timerChange: change,
+            at: latest.date
+        ) { [feedbackRouter, store] in
+            feedbackRouter.perform {
+                try store.undoTimerChange(change)
+            }?.events.isEmpty == false
         }
     }
 

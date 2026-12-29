@@ -32,8 +32,13 @@ final class HomeViewController: UIViewController {
     private var scrolledForWeek: CGFloat = 0
 
     private var store: TimeTrackerStore { context.store }
-    override var undoManager: UndoManager? {
-        (!isWide && modeControl.selectedSegmentIndex == 1) ? timeline.undoManager : dayPage.undoManager
+
+    /// The visible child page that should host bottom undo notices, or nil when
+    /// wide layout centers notices on `HomeViewController` itself.
+    var activeToastHost: UIViewController? {
+        if dayPage.bottomBar != nil { return dayPage }
+        guard !isWide else { return nil }
+        return modeControl.selectedSegmentIndex == 1 ? timeline : dayPage
     }
 
     init(context: SceneContext) {
@@ -132,18 +137,6 @@ final class HomeViewController: UIViewController {
         dayPage.view.isHidden = showsTimeline
         timeline.view.isHidden = !isWide && !showsTimeline
         setContentScrollView(showsTimeline ? timeline.collectionView : dayPage.collectionView, for: .bottom)
-        claimUndo()
-    }
-
-    /// The hidden page would take a shake or ⌘Z meant for the one on screen.
-    private func claimUndo() {
-        guard viewIfLoaded?.window != nil, !isWide else { return }
-        if modeControl.selectedSegmentIndex == 1 { timeline.becomeFirstResponder() } else { dayPage.becomeFirstResponder() }
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        claimUndo()
     }
 
     override func viewWillAppear(_ animated: Bool) {

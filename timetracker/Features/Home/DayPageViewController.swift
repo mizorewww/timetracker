@@ -267,7 +267,25 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     private func setMinutesWithUndo(lineID: UUID, previous: Int?, next: Int?) {
-        guard context.feedbackRouter.perform({ try store.setPageLineMinutes(lineID: lineID, minutes: next) }) != nil else { return }
-        recordUndo { ($0 as? DayPageViewController)?.setMinutesWithUndo(lineID: lineID, previous: next, next: previous) }
+        Self.performMinutesWithUndo(lineID: lineID, previous: previous, next: next, in: context)
+    }
+
+    @discardableResult
+    private static func performMinutesWithUndo(
+        lineID: UUID,
+        previous: Int?,
+        next: Int?,
+        in context: SceneContext
+    ) -> Bool {
+        guard context.feedbackRouter.perform({ try context.store.setPageLineMinutes(lineID: lineID, minutes: next) }) != nil else {
+            return false
+        }
+        context.undoManager?.record(
+            name: AppStrings.localized("page.menu.editEstimate"),
+            owner: context.store
+        ) {
+            Self.performMinutesWithUndo(lineID: lineID, previous: next, next: previous, in: context)
+        }
+        return true
     }
 }

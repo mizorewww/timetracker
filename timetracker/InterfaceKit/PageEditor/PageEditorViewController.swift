@@ -39,15 +39,6 @@ class PageEditorViewController: ListViewController {
     /// What lines turned into text were, so that turning one back does not create a second task.
     private var formerTasks: [UUID: PageEditorLine] = [:]
 
-    /// Undo registration stays disabled except inside `recordUndo(_:)` (and `UndoToast`) so UIKit's
-    /// built-in UITextView typing undo cannot register into this manager.
-    private let pageUndoManager: UndoManager = {
-        let manager = UndoManager()
-        manager.groupsByEvent = false
-        manager.disableUndoRegistration()
-        return manager
-    }()
-
     private lazy var kindControl: UISegmentedControl = {
         let control = UISegmentedControl(items: [
             AppStrings.localized("page.toolbar.text"),
@@ -110,7 +101,6 @@ class PageEditorViewController: ListViewController {
         return bar
     }()
 
-    override var undoManager: UndoManager? { pageUndoManager }
     /// A closing sheet asks for this; the caret stays in the line that has it.
     @discardableResult
     override func becomeFirstResponder() -> Bool {
@@ -136,12 +126,17 @@ class PageEditorViewController: ListViewController {
     /// The app may have been stopped with the caret still in a new task.
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        becomeFirstResponder()
         settle()
     }
 
     override func viewWillDisappear(_ animated: Bool) { super.viewWillDisappear(animated); settle() }
     @objc private func handleWillResignActive() { settle() }
+
+    /// ⌘Z on another page must not change text that is out of sight.
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        context.undoManager?.removeAllActions(withTarget: self)
+    }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
@@ -213,9 +208,32 @@ class PageEditorViewController: ListViewController {
         isCompleted: Bool,
         apply: @escaping (TimeTrackerStore, Bool) throws -> Void
     ) {
-        let store = store
-        guard context.feedbackRouter.perform({ try apply(store, isCompleted) }) != nil else { return }
-        recordUndo { $0.setCompletionWithUndo(isCompleted: !isCompleted, apply: apply) }
+        let actionName = AppStrings.localized(isCompleted ? "task.action.complete" : "task.action.reopen")
+        Self.performCompletionWithUndo(
+            isCompleted: isCompleted,
+            actionName: actionName,
+            in: context,
+            apply: apply
+        )
+    }
+
+    @discardableResult
+    private static func performCompletionWithUndo(
+        isCompleted: Bool,
+        actionName: String,
+        in context: SceneContext,
+        apply: @escaping (TimeTrackerStore, Bool) throws -> Void
+    ) -> Bool {
+        guard context.feedbackRouter.perform({ try apply(context.store, isCompleted) }) != nil else { return false }
+        context.undoManager?.record(name: actionName, owner: context.store) {
+            Self.performCompletionWithUndo(
+                isCompleted: !isCompleted,
+                actionName: actionName,
+                in: context,
+                apply: apply
+            )
+        }
+        return true
     }
 
     func presentFieldAlert(
@@ -413,19 +431,21 @@ class PageEditorViewController: ListViewController {
         return (id, min(textView(for: id)?.selectedRange.location ?? end, end))
     }
 
-    func recordUndo(_ action: @escaping (PageEditorViewController) -> Void) {
-        pageUndoManager.enableUndoRegistration()
-        pageUndoManager.beginUndoGrouping()
-        pageUndoManager.registerUndo(withTarget: self, handler: action)
-        pageUndoManager.endUndoGrouping()
-        pageUndoManager.disableUndoRegistration()
-        // A shake asks the first responder, and a row that went away or a menu leaves none.
-        if editingLine == nil { DispatchQueue.main.async { [weak self] in self?.claimUndo() } }
+    /// Taking back a new line leaves the caret at the end of the line above it.
+    private func caretBeforeRemovedLine(in target: [PageEditorLine]) -> (id: UUID, offset: Int)? {
+        guard let index = lines.firstIndex(where: { $0.id == editingLine }) else { return nil }
+        let kept = Set(target.map(\.id))
+        guard let id = lines[..<index].last(where: { kept.contains($0.id) })?.id ?? target.first?.id,
+              let line = target.first(where: { $0.id == id }) else { return nil }
+        return (id, (line.text as NSString).length)
     }
 
-    private func claimUndo() {
-        guard editingLine == nil, view.window?.rootViewController?.presentedViewController == nil else { return }
-        becomeFirstResponder()
+    func recordUndo(name: String? = nil, _ action: @escaping (PageEditorViewController) -> Void) {
+        context.undoManager?.record(name: name, owner: self) { [weak self] in
+            guard let self else { return false }
+            action(self)
+            return true
+        }
     }
 
     func prepareForPageSwitch() {
@@ -433,9 +453,8 @@ class PageEditorViewController: ListViewController {
         settle()
         pendingSave?.cancel(); pendingSave = nil
         lines = []; saved = []; isDirty = false; createdTasks = [:]; formerTasks = [:]
-        pageUndoManager.removeAllActions()
-        // Removing all actions turned registration on again.
-        pageUndoManager.disableUndoRegistration()
+        // Clear only this page's body edits; other actions remain in window history.
+        context.undoManager?.removeAllActions(withTarget: self)
     }
 
     func focusFirstBodyLine() {
@@ -457,7 +476,7 @@ class PageEditorViewController: ListViewController {
         }
         let kept = Set(target.compactMap(\.taskID))
         // Only undo takes back making the task; redo may just take its line off the page again.
-        let discarding = pageUndoManager.isUndoing
+        let discarding = context.undoManager?.isUndoing == true
             ? Set(lines.compactMap { line in line.taskID.flatMap { createdTasks[line.id] == $0 ? $0 : nil } }).subtracting(kept) : []
         edit(target, focus: caret(in: target), discarding: discarding)
     }

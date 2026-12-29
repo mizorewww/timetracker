@@ -24,9 +24,6 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    private let planUndoManager = UndoManager()
-    override var undoManager: UndoManager? { planUndoManager }
-    override var canBecomeFirstResponder: Bool { true }
     private var store: TimeTrackerStore { context.store }
     private var currentDayKey: String { TaskRecurrenceDayKey.value(for: day, timeZone: Calendar.current.timeZone) }
 
@@ -78,7 +75,6 @@ final class DayTimelineViewController: UIViewController,
         planActions.onSelectDay = onSelectDay
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
-        trayView.onDragEnd = { [weak self] in self?.claimUndo() }
         trayView.onTapReplan = { [weak self] in
             if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) }
         }
@@ -386,11 +382,6 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    /// The first responder is who a shake or ⌘Z reaches, and a drag gives it back to whoever had it before.
-    func claimUndo() {
-        if planUndoManager.canUndo { becomeFirstResponder() }
-    }
-
     // MARK: - Selection & Resize Overlay
 
     private func setSelectedLine(_ lineID: UUID?) {
@@ -548,7 +539,6 @@ final class DayTimelineViewController: UIViewController,
         let moved = activeDrag?.moved ?? true
         activeDrag = nil
         if !moved, selectedResizeLineID != nil { updateResizeOverlay() } else { setSelectedLine(nil) }
-        claimUndo()
     }
 
     func collectionView(_ cv: UICollectionView, dropSessionDidUpdate session: any UIDropSession, withDestinationIndexPath _: IndexPath?) -> UICollectionViewDropProposal {

@@ -701,7 +701,7 @@ final class TasksViewController: SearchableListViewController {
         guard next != previous, context.feedbackRouter.perform({ try save(store, next) }) != nil else { return }
         let message = AppStrings.localized(message)
         UndoToast.show(in: self, message: message, actionName: message) { [context] in
-            context.feedbackRouter.perform { try save(context.store, previous) }
+            context.feedbackRouter.perform { try save(context.store, previous) } != nil
         }
     }
 }

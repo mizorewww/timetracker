@@ -19,7 +19,6 @@ extension TimeTrackerStore {
         alongside: Bool = false
     ) throws -> Bool {
         finishRecentlyStoppedTimer(saveDraft: true)
-        recentlyClassifiedSegment = nil
         return try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0)
                 .start(taskID: taskID, source: source, movesToToday: movesToToday, alongside: alongside)
@@ -30,27 +29,23 @@ extension TimeTrackerStore {
         activeSegments.isEmpty ? .start : .switchTimer
     }
 
-    /// Until when the start of `segment` can be taken back, or nil when it cannot.
-    func undoStartDeadline(for segment: TimeSegment, now: Date) -> Date? {
-        guard segment.source != .pomodoro, focusRun(of: segment) == nil else { return nil }
-        var start = segment.startedAt
-        if TimerGoBackPolicy.canUndo(startedAt: segment.createdAt, now: now),
-           (try? timeRepository?.stoppedTimer(continuedBy: segment)) != nil
-        {
-            start = segment.createdAt
-        }
-        return TimerGoBackPolicy.canUndo(startedAt: start, now: now)
-            ? start.addingTimeInterval(TimerGoBackPolicy.undoWindow)
-            : nil
+    /// The latest undoable timer start or stop as of `now`, and when it occurred.
+    func latestTimerChange(at now: Date) -> (change: TimerChange, date: Date)? {
+        try? timeRepository?.latestTimerChange(at: now)
+    }
+
+    /// Whether `change` is still the latest one and can be undone.
+    func isLatestTimerChange(_ change: TimerChange, at now: Date) -> Bool {
+        guard let latest = latestTimerChange(at: now) else { return false }
+        return (try? timeRepository?.current(change)) == latest.change
     }
 
     @discardableResult
-    func undoStart(segmentID: UUID, source: TimeSessionSource = .timer) throws -> UUID? {
+    func undoTimerChange(_ change: TimerChange, source: TimeSessionSource = .timer) throws -> LedgerCommandResult {
         finishRecentlyStoppedTimer(saveDraft: true)
-        recentlyClassifiedSegment = nil
         return try performLedgerCommand {
-            try StoreScopedTimerCommandCoordinator(session: $0).undoStart(segmentID: segmentID, source: source)
-        }.segmentID
+            try StoreScopedTimerCommandCoordinator(session: $0).undo(change, source: source)
+        }
     }
 
     @discardableResult
@@ -67,9 +62,6 @@ extension TimeTrackerStore {
             try StoreScopedTimerCommandCoordinator(session: $0).stop(segmentID: segmentID, taskID: taskID)
         }
         if let stoppedID = result.segmentID {
-            if recentlyClassifiedSegment?.segmentID == stoppedID {
-                recentlyClassifiedSegment = nil
-            }
             recordRecentlyStopped(segmentID: stoppedID)
             return true
         }

@@ -76,9 +76,10 @@ final class TimelinePlanActions {
 
     func showUndo(_ receipt: TimelineUndoReceipt) {
         guard let host = toastHost else { return }
-        UndoToast.show(in: host, undoHost: host, message: receipt.message, actionName: receipt.message) { [weak self] in
+        UndoToast.show(in: host, message: receipt.message, actionName: receipt.message) { [weak self] in
             if let day = receipt.undoDay { self?.onSelectDay?(day) }
             receipt.undo()
+            return true
         }
     }
 

@@ -60,12 +60,8 @@ struct LiveActivityActionButtons: View {
     let isStale: Bool
 
     private var canUndo: Bool {
-        isStale == false
-            && TimerGoBackPolicy.canUndo(
-                startedAt: state.startedAt,
-                isFocus: state.endsAt != nil,
-                now: Date()
-            )
+        guard isStale == false, let undoUntil = state.undoUntil else { return false }
+        return Date() < undoUntil
     }
 
     var body: some View {

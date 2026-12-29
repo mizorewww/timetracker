@@ -6,6 +6,7 @@ struct SceneContext {
     let store: TimeTrackerStore
     let presentationRouter: AppPresentationRouter
     let feedbackRouter: AppSceneFeedbackRouter
+    weak var undoManager: UndoManager?
 }
 
 /// Owns one scene: its store, its root controller and everything that runs
@@ -18,12 +19,13 @@ final class SceneCoordinator {
     private var sheetTask: Task<Void, Never>?
     private var newDayTask: Task<Void, Never>?
 
-    init() {
+    init(undoManager: UndoManager? = nil) {
         let feedbackRouter = AppSceneFeedbackRouter()
         context = SceneContext(
             store: TimeTrackerStore(),
             presentationRouter: AppPresentationRouter(feedbackRouter: feedbackRouter),
-            feedbackRouter: feedbackRouter
+            feedbackRouter: feedbackRouter,
+            undoManager: undoManager
         )
         rootViewController = RootViewController(context: context)
         presenter = ScenePresenter(context: context, host: rootViewController, showsFeedback: true)

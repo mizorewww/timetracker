@@ -71,6 +71,27 @@ final class ProjectListRowView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
+    // The end of the row belongs to its timer button. A tap beside it would open the project.
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        super.point(inside: point, with: event) || isBesideTimer(point)
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event) else { return nil }
+        return isBesideTimer(point) ? timerButton : hit
+    }
+
+    private func isBesideTimer(_ point: CGPoint) -> Bool {
+        guard timerButton.isHidden == false, accessoryStack.isHidden == false,
+              let superview, superview.bounds.contains(convert(point, to: superview))
+        else { return false }
+        let timer = timerButton.convert(timerButton.bounds, to: self).insetBy(dx: -16, dy: 0)
+        return mainStack.axis == .vertical
+            ? point.y >= timer.minY && point.x <= timer.maxX
+            : point.x >= timer.minX
+    }
+
     /// While rows are selected a tap anywhere selects, so the timer button is away.
     func configure(_ content: ProjectListRowContent, isSelecting: Bool) {
         guard content != shown || isSelecting != self.isSelecting else { return }

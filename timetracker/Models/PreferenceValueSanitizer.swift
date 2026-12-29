@@ -3,7 +3,7 @@ import Foundation
 /// Shapes preference values on their way in and out of the store.
 enum AppPreferenceValueSanitizer {
     static let maximumPomodoroPlanCount = 24
-    static let maximumQuickStartTaskCount = 24
+    nonisolated static let maximumQuickStartTaskCount = 24
     static let maximumTodayHeatmapTaskCount = 64
 
     static func pomodoroPlans(_ plans: [PomodoroPlan]) -> [PomodoroPlan] {

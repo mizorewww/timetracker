@@ -108,14 +108,14 @@ final class TimelinePlanActions {
 
     init(context: SceneContext) { self.context = context }
 
-    func showUndo(_ receipt: TimelineUndoReceipt) {
+    func showUndo(_ receipt: TimelineUndoReceipt, reveals: Bool = true) {
         guard let timeline else { return }
         UndoToast.show(in: timeline, message: receipt.text.banner, actionName: receipt.text.name) { [weak timeline] in
             let outcome = receipt.undo()
             if outcome == .undone { timeline?.goTo(receipt.lineID, plannedOn: receipt.undoDay) }
             return outcome
         }
-        timeline.reveal(receipt.lineID)
+        if reveals { timeline.reveal(receipt.lineID) }
     }
 
     @discardableResult

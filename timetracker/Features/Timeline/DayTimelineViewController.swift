@@ -450,12 +450,23 @@ final class DayTimelineViewController: UIViewController,
             let finished = activeResize
             activeResize = nil
             endDropPreview()
+            // The end that was not dragged stays where it is on the screen.
+            let fixed = finished.map { $0.edge == .top ? $0.initial.end : $0.initial.start }
+            let oldY = fixed.map(g.axis.position)
             if state == .ended, let finished, finished.current != finished.initial {
                 let mins = max(TimelineDateMath.minimumBlockMinutes, Int((finished.current.duration / 60).rounded()))
                 let msg = String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(mins * 60))
-                planActions.perform({ try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }, undo: (msg, planActions.undoName("undo.timeline.resizedFormat", finished.lineID)))
+                let text = planActions.undoText(finished.lineID, msg, "undo.timeline.resizedFormat")
+                if let undo = planActions.perform({ try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }) {
+                    planActions.showUndo(planActions.receipt(for: undo, text), reveals: false)
+                }
             }
             rebuildSnapshot()
+            if let fixed, let oldY, let newY = geometry?.axis.position(of: fixed) {
+                let inset = collectionView.adjustedContentInset
+                let maxY = max(-inset.top, collectionView.contentSize.height + inset.bottom - collectionView.bounds.height)
+                collectionView.contentOffset.y = min(max(-inset.top, collectionView.contentOffset.y + newY - oldY), maxY)
+            }
         default: break
         }
     }

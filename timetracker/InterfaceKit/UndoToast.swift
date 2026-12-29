@@ -211,7 +211,7 @@ private final class UndoToastView: UIView {
             make.trailing.lessThanOrEqualTo(hostView.safeAreaLayoutGuide).inset(16)
             make.width.lessThanOrEqualTo(520)
             make.bottom.lessThanOrEqualTo(hostView.safeAreaLayoutGuide).inset(12)
-            make.bottom.lessThanOrEqualTo(hostView.keyboardLayoutGuide.snp.top).inset(12)
+            make.bottom.lessThanOrEqualTo(hostView.keyboardLayoutGuide.snp.top).offset(-12)
             make.bottom.lessThanOrEqualTo(area).inset(12)
             make.bottom.equalTo(hostView.safeAreaLayoutGuide).inset(12).priority(.high)
         }

@@ -28,7 +28,6 @@ struct ProjectListRowContent: Hashable {
     var isRepeating = false
     var isCompleted = false
     var trailing: Trailing = .none
-    var accessibilityLabel: String
     var accessibilityValue: String?
     var accessibilityHint: String?
 }
@@ -94,7 +93,7 @@ final class ProjectListRowView: UIView {
 
             configureTrailing(content)
 
-            summaryStack.accessibilityLabel = content.accessibilityLabel
+            summaryStack.accessibilityLabel = content.title
             summaryStack.accessibilityValueBlock = { [weak self] in
                 guard let self, elapsedLabel.isHidden == false else { return content.accessibilityValue }
                 return [content.accessibilityValue, elapsedLabel.text].compactMap(\.self).joined(separator: ", ")
@@ -254,7 +253,7 @@ final class ProjectListRowView: UIView {
     }
 }
 
-// MARK: - Category Header Cell View (draggable in Projects list)
+// MARK: - Category Header Cell View
 
 struct ProjectCategoryHeaderContent: Hashable {
     let sectionID: String

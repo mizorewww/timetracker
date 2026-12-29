@@ -412,7 +412,6 @@ final class TasksViewController: SearchableListViewController {
             isRepeating: target.isRepeating,
             isCompleted: displayTask.isCompleted,
             trailing: trailing,
-            accessibilityLabel: identity.title,
             accessibilityValue: spokenValue.isEmpty ? nil : spokenValue,
             accessibilityHint: AppStrings.localized("tasks.openDetail")
         )

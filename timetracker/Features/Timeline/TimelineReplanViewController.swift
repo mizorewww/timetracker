@@ -136,7 +136,7 @@ final class TimelineReplanViewController: ListViewController {
         let index = currentIndex
         actions.context.undoManager?.record(name: name, owner: name == nil ? self : store) { [weak self, actions, displayedDay] in
             guard undo() else { return false }
-            actions.onSelectDay?(displayedDay)
+            actions.timeline?.onSelectDay?(displayedDay)
             self?.currentIndex = index
             self?.reload()
             return true

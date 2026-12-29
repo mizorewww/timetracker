@@ -9,7 +9,7 @@ final class DayTimelineViewController: UIViewController,
     UICollectionViewDragDelegate, UICollectionViewDropDelegate, UIGestureRecognizerDelegate
 {
     let context: SceneContext
-    var onSelectDay: ((Date) -> Void)? { didSet { planActions.onSelectDay = onSelectDay } }
+    var onSelectDay: ((Date) -> Void)?
 
     var day: Date = Calendar.current.startOfDay(for: Date()) {
         didSet {
@@ -80,9 +80,7 @@ final class DayTimelineViewController: UIViewController,
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        planActions.toastHost = self
-        planActions.onSelectDay = onSelectDay
-        planActions.onShowUndo = { [weak self] in self?.reveal($0) }
+        planActions.timeline = self
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
         trayView.canReturnToInbox = { [weak self] in self?.store.canReturnLineToInbox(lineID: $0) ?? false }
@@ -373,8 +371,14 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
+    /// Shows the day a line went back to, unless it can be seen here.
+    func goTo(_ lineID: UUID, plannedOn target: Date?) {
+        let isHere = store.scheduledPageLines(overlapping: TimelineDateMath.dayInterval(for: day)).contains { $0.id == lineID }
+        if let target, !isHere { onSelectDay?(target) }
+    }
+
     /// Brings a block that changed above the message about it.
-    private func reveal(_ lineID: UUID) {
+    func reveal(_ lineID: UUID) {
         updatePropertiesIfNeeded()
         guard var frame = layout.frameForPlanBlock(lineID: lineID) else { return }
         frame.size.height += Self.messageHeight

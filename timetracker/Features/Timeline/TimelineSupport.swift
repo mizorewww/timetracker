@@ -66,20 +66,19 @@ typealias TimelineUndoReceipt = (lineID: UUID, message: String, undoDay: Date?, 
 @MainActor
 final class TimelinePlanActions {
     let context: SceneContext
-    weak var toastHost: UIViewController?
-    var onSelectDay: ((Date) -> Void)?
-    var onShowUndo: ((UUID) -> Void)?
+    weak var timeline: DayTimelineViewController?
     var store: TimeTrackerStore { context.store }
 
     init(context: SceneContext) { self.context = context }
 
     func showUndo(_ receipt: TimelineUndoReceipt) {
-        guard let host = toastHost else { return }
-        UndoToast.show(in: host, message: receipt.message, actionName: receipt.message) { [weak self] in
-            if let day = receipt.undoDay { self?.onSelectDay?(day) }
-            return receipt.undo()
+        guard let timeline else { return }
+        UndoToast.show(in: timeline, message: receipt.message, actionName: receipt.message) { [weak timeline] in
+            guard receipt.undo() else { return false }
+            timeline?.goTo(receipt.lineID, plannedOn: receipt.undoDay)
+            return true
         }
-        onShowUndo?(receipt.lineID)
+        timeline.reveal(receipt.lineID)
     }
 
     @discardableResult

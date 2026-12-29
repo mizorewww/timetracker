@@ -113,14 +113,22 @@ struct StoreScopedPageLineCommandCoordinator {
         try session.withFreshMutationContext { context in
             guard let line = try visibleLine(id: lineID, context: context), line.kind == .task else { return [] }
             let now = Date(), deviceID = DeviceIdentity.current
+            let repo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             if let taskID = line.taskID, !line.hasCustomStep {
-                let repo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
                 return try repo.setTaskCompleted(taskID: taskID, isCompleted: isCompleted) ? [.tasksChanged] : []
             }
-            guard (line.completedAt != nil) != isCompleted else { return [] }
-            line.completedAt = isCompleted ? now : nil
-            line.markMutated(at: now, deviceID: deviceID)
-            return [.pageLinesChanged]
+            var events: Set<StoreDomainEvent> = []
+            if (line.completedAt != nil) != isCompleted {
+                line.completedAt = isCompleted ? now : nil
+                line.markMutated(at: now, deviceID: deviceID)
+                events.insert(.pageLinesChanged)
+            }
+            if !isCompleted, let taskID = line.taskID,
+               try repo.setTaskCompleted(taskID: taskID, isCompleted: false)
+            {
+                events.insert(.tasksChanged)
+            }
+            return events
         }
     }
 

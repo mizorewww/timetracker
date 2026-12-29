@@ -29,13 +29,11 @@ extension TimeTrackerStore {
         _ = pageLinesRevision
         _ = taskReadModelRevision
         guard line.kind == .task else { return false }
+        let taskCompleted = line.taskID.flatMap { taskByID[$0]?.isCompleted }
         if line.hasCustomStep {
-            return line.completedAt != nil
+            return line.completedAt != nil || taskCompleted == true
         }
-        if let taskID = line.taskID, let task = taskByID[taskID] {
-            return task.isCompleted
-        }
-        return line.completedAt != nil
+        return taskCompleted ?? (line.completedAt != nil)
     }
 
     @discardableResult

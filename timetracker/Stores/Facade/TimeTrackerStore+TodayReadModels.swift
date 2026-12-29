@@ -18,10 +18,6 @@ extension TimeTrackerStore {
         rankedSuggestedTasks(pinnedTaskIDs: quickStartTaskIDs, limit: limit)
     }
 
-    func todaySnapshot(now: Date, calendar: Calendar = .current) -> TodaySnapshot {
-        daySnapshot(for: now, now: now, calendar: calendar)
-    }
-
     func daySnapshot(
         for day: Date,
         now: Date,

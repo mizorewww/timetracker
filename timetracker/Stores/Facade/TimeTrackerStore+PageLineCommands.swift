@@ -31,6 +31,7 @@ extension TimeTrackerStore {
     func taskHasEditorProtectedContent(_ task: TaskNode) -> Bool {
         _ = taskReadModelRevision
         _ = analyticsRevision
+        _ = pageLinesRevision
         guard let modelContext else { return true }
         return (try? StoreScopedPageLineCommandCoordinator.hasProtectedContent(task, context: modelContext)) ?? true
     }

@@ -11,6 +11,18 @@ final class DayPageViewController: PageEditorViewController {
 
     private var dayKey: String { TaskRecurrenceDayKey.value(for: selectedDay, timeZone: Calendar.current.timeZone) }
 
+    override var pageUndoNoticeName: String? {
+        String(format: AppStrings.localized("undo.page.diaryFormat"), Self.undoDayText(for: selectedDay))
+    }
+
+    static func undoDayText(for date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let style = Date.FormatStyle(locale: AppStrings.resolvedLocale, calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated)
+            .day()
+        let isThisYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
+        return date.formatted(isThisYear ? style : style.year())
+    }
+
     init(context: SceneContext) {
         supplementaryBuilder = HomeSupplementarySectionsBuilder(context: context)
         super.init(context: context, appearance: .insetGrouped)
@@ -161,11 +173,16 @@ final class DayPageViewController: PageEditorViewController {
         ]
         if line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) {
             let completeWhole = task.isCompleted == false
+            let taskTitle = task.title
             items.append(RowAction(
                 title: AppStrings.localized(completeWhole ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
                 symbol: completeWhole ? "checkmark.circle" : "arrow.uturn.backward.circle"
             ) { [context] in
-                context.setCompletionWithUndo(isCompleted: completeWhole) {
+                let name = String(
+                    format: AppStrings.localized(completeWhole ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"),
+                    taskTitle
+                )
+                context.setCompletionWithUndo(isCompleted: completeWhole, name: name) {
                     try $0.setTasksCompleted(taskIDs: [task.id], isCompleted: completeWhole)
                 }
             })
@@ -211,7 +228,14 @@ final class DayPageViewController: PageEditorViewController {
 
     override func toggleCompletion(_ line: PageEditorLine) {
         let isCompleted = !(line.task?.isCompleted ?? false)
-        context.setCompletionWithUndo(isCompleted: isCompleted) {
+        let dateText = Self.undoDayText(for: selectedDay)
+        let taskTitle = line.task?.title ?? line.text
+        let name = String(
+            format: AppStrings.localized(isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"),
+            dateText,
+            taskTitle
+        )
+        context.setCompletionWithUndo(isCompleted: isCompleted, name: name) {
             try $0.setPageLineCompleted(lineID: line.id, isCompleted: isCompleted)
         }
     }
@@ -264,30 +288,22 @@ final class DayPageViewController: PageEditorViewController {
             keyboard: .numberPad
         ) { [weak self] raw in
             let parsed = raw?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty.flatMap(Int.init)
-            self?.setMinutesWithUndo(lineID: lineID, previous: current, next: parsed)
+            self?.setMinutesWithUndo(lineID: lineID, previous: current, next: parsed, taskTitle: taskTitle ?? "")
         }
     }
 
-    private func setMinutesWithUndo(lineID: UUID, previous: Int?, next: Int?) {
-        Self.performMinutesWithUndo(lineID: lineID, previous: previous, next: next, in: context)
-    }
-
-    @discardableResult
-    private static func performMinutesWithUndo(
-        lineID: UUID,
-        previous: Int?,
-        next: Int?,
-        in context: SceneContext
-    ) -> Bool {
-        guard context.feedbackRouter.perform({ try context.store.setPageLineMinutes(lineID: lineID, minutes: next) }) != nil else {
-            return false
+    private func setMinutesWithUndo(lineID: UUID, previous: Int?, next: Int?, taskTitle: String) {
+        guard previous != next, context.feedbackRouter.perform({ try store.setPageLineMinutes(lineID: lineID, minutes: next) }) != nil else {
+            return
         }
-        context.undoManager?.record(
-            name: AppStrings.localized("page.menu.editEstimate"),
-            owner: context.store
-        ) {
-            Self.performMinutesWithUndo(lineID: lineID, previous: next, next: previous, in: context)
+        let name = String(
+            format: AppStrings.localized("undo.page.dayEstimateFormat"),
+            Self.undoDayText(for: selectedDay),
+            taskTitle
+        )
+        context.registerUndo(name: name) {
+            try $0.setPageLineMinutes(lineID: lineID, minutes: previous)
+            return true
         }
-        return true
     }
 }

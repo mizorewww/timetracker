@@ -120,12 +120,13 @@ extension SceneContext {
                 }
             }
             if didStart == true {
-                let actionName: String = if alongside {
-                    AppStrings.localized("timer.action.startAlongside")
+                let taskTitle = store.taskDisplay(for: taskID).title
+                let actionName = if alongside {
+                    String(format: AppStrings.localized("timer.action.startAlongsideTaskFormat"), taskTitle)
                 } else if wasRunning {
-                    AppStrings.localized("home.switchTimer")
+                    String(format: AppStrings.localized("timer.picker.switchTaskFormat"), taskTitle)
                 } else {
-                    AppStrings.localized("task.action.startTimer")
+                    String(format: AppStrings.localized("timer.picker.startTaskFormat"), taskTitle)
                 }
                 recordLatestTimerChange(actionName: actionName)
                 onStart()
@@ -141,9 +142,11 @@ extension SceneContext {
     /// first.
     func stop(_ segment: TimeSegment) {
         guard let run = store.focusRun(of: segment) else {
+            let taskTitle = store.displayTitle(for: segment)
             let didStop = feedbackRouter.perform { try store.stop(segment: segment) }
             if didStop == true {
-                recordLatestTimerChange(actionName: AppStrings.localized("timer.action.stop"))
+                let actionName = String(format: AppStrings.localized("timer.action.stopTaskFormat"), taskTitle)
+                recordLatestTimerChange(actionName: actionName)
             }
             return
         }
@@ -156,34 +159,21 @@ extension SceneContext {
         }
     }
 
-    /// Classifies an unassigned running segment to `taskID` and records it in the
-    /// window's undo history.
+    /// Classifies an unassigned running segment to `taskID` and records it as a
+    /// standard time-record undo step with an Undo toast.
     @discardableResult
-    func classifyRunningSegment(_ segmentID: UUID, to taskID: UUID) -> Bool {
+    func classifyRunningSegment(_ segmentID: UUID, to taskID: UUID, toastIn host: UIViewController) -> Bool {
         guard var draft = store.segmentEditorDraft(for: segmentID) else {
             feedbackRouter.present(SegmentMutationError.staleDraft)
             return false
         }
         draft.taskID = taskID
-        guard feedbackRouter.perform({ try store.commitSegmentDraft(draft) }) != nil else {
-            return false
+        let taskTitle = store.taskDisplay(for: taskID).title
+        let name = String(format: AppStrings.localized("undo.record.classifiedFormat"), taskTitle)
+        let toastMessage = String(format: AppStrings.localized("undo.record.classifiedToastFormat"), taskTitle)
+        return performRecordChange(name: name, toastIn: host, toastMessage: toastMessage) {
+            try $0.commitSegmentDraft(draft)
         }
-        undoManager?.record(
-            name: AppStrings.localized("timer.picker.classifyUnassigned"),
-            owner: store,
-            classifiedSegmentID: segmentID
-        ) { [feedbackRouter, store] in
-            guard var revert = store.segmentEditorDraft(for: segmentID),
-                  revert.taskID != TimeSession.unassignedTaskID
-            else {
-                return false
-            }
-            revert.taskID = TimeSession.unassignedTaskID
-            return feedbackRouter.perform {
-                try store.commitSegmentDraft(revert)
-            } != nil
-        }
-        return true
     }
 
     private func recordLatestTimerChange(actionName: String) {
@@ -191,16 +181,22 @@ extension SceneContext {
               undoManager?.topTimerChange != latest.change
         else { return }
         let change = latest.change
-        // Timer undo intentionally does not register redo.
+        let recordedAt = latest.date
         undoManager?.record(
             name: actionName,
             owner: store,
             timerChange: change,
-            at: latest.date
+            at: recordedAt
         ) { [feedbackRouter, store] in
-            feedbackRouter.perform {
-                try store.undoTimerChange(change)
-            }?.events.isEmpty == false
+            guard TimerGoBackPolicy.canUndo(startedAt: recordedAt, now: Date()) else {
+                return .refused(String(format: AppStrings.localized("undo.refused.timerExpiredFormat"), actionName))
+            }
+            guard let result = feedbackRouter.perform({ try store.undoTimerChange(change) }) else {
+                return .failed
+            }
+            return result.events.isEmpty
+                ? .refused(AppStrings.localized("undo.refused.timerChanged"))
+                : .undone
         }
     }
 

@@ -22,6 +22,7 @@ enum Theme {
     static let subtaskTime = UIColor.systemTeal
     static let focus = UIColor.systemPink
     static let breakTime = UIColor.systemMint
+    static let runningTime = UIColor.systemRed
 
     nonisolated static let minimumTarget: CGFloat = 44
 
@@ -82,5 +83,33 @@ extension UIView {
     func pin(to container: UIView, insets: NSDirectionalEdgeInsets = .zero) {
         container.addSubview(self)
         snp.makeConstraints { $0.directionalEdges.equalToSuperview().inset(insets) }
+    }
+}
+
+extension NSAttributedString {
+    /// Attributes for text struck through when completed. Explicitly writes `0`
+    /// when incomplete so reused labels and text views never carry over a strike.
+    static func strikethroughAttributes(
+        completed: Bool,
+        font: UIFont,
+        color: UIColor? = nil
+    ) -> [Key: Any] {
+        [
+            .font: font,
+            .foregroundColor: color ?? (completed ? UIColor.secondaryLabel : .label),
+            .strikethroughStyle: completed ? NSUnderlineStyle.single.rawValue : 0,
+        ]
+    }
+
+    static func strikethrough(
+        _ text: String,
+        completed: Bool,
+        font: UIFont,
+        color: UIColor? = nil
+    ) -> NSAttributedString {
+        NSAttributedString(
+            string: text,
+            attributes: strikethroughAttributes(completed: completed, font: font, color: color)
+        )
     }
 }

@@ -108,8 +108,8 @@ extension StoreScopedInboxCommandCoordinator {
     }
 
     /// Removes the created task or checklist item and restores the original
-    /// inbox item in one transaction. Refuses when a created task already has
-    /// time records, subtasks, notes, checklist items, quantities, or page lines.
+    /// inbox item in one transaction. Refuses when the created task got
+    /// content of its own since.
     func undoRoute(itemID: UUID, outcome: InboxManualRouteOutcome) throws {
         try session.withFreshMutationContext { context in
             guard let item = try latestItem(id: itemID, context: context),
@@ -125,9 +125,7 @@ extension StoreScopedInboxCommandCoordinator {
                 guard let task = try repository.task(id: targetTaskID) else {
                     throw StoreScopedInboxMutationError.undoRouteUnavailable
                 }
-                let hasWork = try UserText.note(task.notes) != UserText.note(item.notes)
-                    || Self.hasWork(taskID: targetTaskID, context: context)
-                if hasWork {
+                if try StoreScopedPageLineCommandCoordinator.hasProtectedContent(task, notes: item.notes, context: context) {
                     throw StoreScopedInboxMutationError.undoRouteUnavailable
                 }
 
@@ -149,29 +147,6 @@ extension StoreScopedInboxCommandCoordinator {
             item.deletedAt = nil
             item.markMutated(at: now, deviceID: deviceID)
         }
-    }
-
-    /// Whether anything besides its own fields and day lines belongs to the task,
-    /// so removing it would take that away as well.
-    static func hasWork(taskID: UUID, context: ModelContext) throws -> Bool {
-        func hasAny<Model: PersistentModel & PersistentUUIDModel>(
-            _: Model.Type,
-            where predicate: Predicate<Model>
-        ) throws -> Bool {
-            try context.fetch(FetchDescriptor<Model>(predicate: predicate))
-                .visibleDeduplicatedByID()
-                .isEmpty == false
-        }
-        return try hasAny(TimeSegment.self, where: #Predicate { $0.taskID == taskID })
-            || hasAny(TimeSession.self, where: #Predicate { $0.taskID == taskID })
-            || hasAny(PomodoroRun.self, where: #Predicate { $0.taskID == taskID })
-            || hasAny(TaskNode.self, where: #Predicate { $0.parentID == taskID })
-            || hasAny(ChecklistItem.self, where: #Predicate { $0.taskID == taskID })
-            || hasAny(TaskQuantityGoal.self, where: #Predicate { $0.taskID == taskID })
-            || hasAny(TaskQuantityEntry.self, where: #Predicate { $0.taskID == taskID })
-            || hasAny(TaskRecurrenceRule.self, where: #Predicate { $0.templateTaskID == taskID })
-            || hasAny(TaskRecurrenceOccurrence.self, where: #Predicate { $0.generatedTaskID == taskID })
-            || hasAny(PageLine.self, where: #Predicate { $0.projectID == taskID })
     }
 
     private func requireTrackableTask(_ taskID: UUID, context: ModelContext) throws {

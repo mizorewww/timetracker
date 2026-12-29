@@ -12,20 +12,6 @@ extension TimeTrackerStore {
         ))
     }
 
-    func visibleTaskQuantityProgressByTaskID() -> [UUID: TaskQuantityProgressSnapshot] {
-        _ = taskReadModelRevision
-        let entriesByTaskID = Dictionary(grouping: taskQuantityEntries, by: \.taskID)
-        return taskQuantityGoals.reduce(into: [:]) { result, goal in
-            guard visibleTaskIDs.contains(goal.taskID),
-                  taskIDsWithIncompleteQuantityProgress.contains(goal.taskID) == false else { return }
-            result[goal.taskID] = TaskQuantityProgressService.snapshot(
-                goal: goal,
-                entries: entriesByTaskID[goal.taskID] ?? [],
-                isRecordingAllowed: trackableTaskIDs.contains(goal.taskID)
-            )
-        }
-    }
-
     func taskQuantityDetail(for taskID: UUID) -> TaskQuantityDetailReadModel {
         switch taskQuantityProgressReadState(for: taskID) {
         case .none: return .none

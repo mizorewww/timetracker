@@ -29,6 +29,12 @@ final class PageTextView: UITextView, UITextViewDelegate {
     }
 
     private let placeholderLabel = UILabel()
+    private var placeholderTop: Constraint?
+
+    override var textContainerInset: UIEdgeInsets {
+        didSet { placeholderTop?.update(offset: textContainerInset.top) }
+    }
+
     /// What the list wants in the line that has the caret, until `writePending()`.
     private var pending: (text: String, font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool)?
     private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool, showingLinks: Bool)?
@@ -77,7 +83,10 @@ final class PageTextView: UITextView, UITextViewDelegate {
         placeholderLabel.isUserInteractionEnabled = false
         placeholderLabel.adjustsFontForContentSizeCategory = true
         addSubview(placeholderLabel)
-        placeholderLabel.snp.makeConstraints { $0.top.horizontalEdges.equalToSuperview() }
+        placeholderLabel.snp.makeConstraints { make in
+            placeholderTop = make.top.equalToSuperview().constraint
+            make.horizontalEdges.equalToSuperview()
+        }
     }
 
     @available(*, unavailable)
@@ -157,11 +166,11 @@ final class PageTextView: UITextView, UITextViewDelegate {
             && appliedStyle?.showingLinks == showingLinks
         guard textChanged || !styleSame else { updatePlaceholderVisibility(); return }
 
-        let baseAttributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: color,
-            .strikethroughStyle: struckThrough ? NSUnderlineStyle.single.rawValue : 0,
-        ]
+        let baseAttributes = NSAttributedString.strikethroughAttributes(
+            completed: struckThrough,
+            font: font,
+            color: color
+        )
         let previous = selectedRange
         appliedStyle = (font, color, struckThrough, detectsLinks, showingLinks)
 

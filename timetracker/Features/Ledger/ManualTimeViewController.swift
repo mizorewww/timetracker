@@ -21,7 +21,9 @@ final class ManualTimeViewController: LedgerEditorViewController {
     }
 
     override func save() {
-        if context.feedbackRouter.perform({ try context.store.saveManualTimeDraft(draft) }) != nil {
+        let taskTitle = draft.taskID.map { context.store.taskDisplay(for: $0).title } ?? ""
+        let name = String(format: AppStrings.localized("undo.record.addedFormat"), taskTitle)
+        if context.performRecordChange(name: name, operation: { try $0.saveManualTimeDraft(draft) }) {
             dismiss(animated: true)
         }
     }

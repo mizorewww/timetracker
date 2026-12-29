@@ -26,10 +26,25 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             parentPath: indexes.taskParentPathByID[segment.taskID],
             titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
         )
-        let undoUntil: Date? = if case let (.start(segmentID), date)? = latestTimerChange,
-                                  segmentID == segment.id
-        {
-            date.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+        let endsAt = focusEndBySessionID[segment.sessionID]
+        // Focus timers are never undone from the Live Activity.
+        let undo: LiveActivityTimer.Undo? = if endsAt == nil, let latestTimerChange {
+            switch latestTimerChange.change {
+            case let .start(segmentID) where segmentID == segment.id:
+                .init(
+                    kind: .start,
+                    segmentID: segmentID,
+                    until: latestTimerChange.date.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+                )
+            case let .stop(segmentID):
+                .init(
+                    kind: .stop,
+                    segmentID: segmentID,
+                    until: latestTimerChange.date.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+                )
+            default:
+                nil
+            }
         } else {
             nil
         }
@@ -40,11 +55,11 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             iconName: display.visual.symbolName,
             colorHex: display.visual.colorHex,
             startedAt: segment.startedAt,
-            endsAt: focusEndBySessionID[segment.sessionID],
+            endsAt: endsAt,
             previousTaskID: previousTaskID,
             previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title),
             otherRunningCount: running.count > 1 ? running.count - 1 : nil,
-            undoUntil: undoUntil
+            undo: undo
         ))
     }
 }
@@ -89,44 +104,35 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let tree = catalog.tree
         let activeSegments = readableSegments.filter { $0.endedAt == nil }
         let activeTaskIDs = Set(activeSegments.map(\.taskID))
-        let quickStartTaskIDs = quickStartTaskIDs(
-            preferences: preferences
-        ).map { catalog.recurrence.workTaskID(for: $0) }
+        let quickStartTaskIDs = AppPreferenceValueSanitizer.quickStartTaskIDs(
+            pinnedTaskIDs(preferences: preferences).map { catalog.recurrence.workTaskID(for: $0) }
+        )
         let availableTasks = catalog.trackableTasks.filter {
             catalog.recurrence.workTaskID(for: $0.id) == $0.id || activeTaskIDs.contains($0.id)
         }
         let availableTaskByID = availableTasks.latestByID()
-        let candidates = availableTasks.map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
-        let starts = readableSegments.map { segment in
-            RankingStartEvent(
-                taskID: catalog.recurrence.workTaskID(for: segment.taskID),
-                startedAt: segment.startedAt
-            )
-        }
-        let planned = try plannedTasks(
-            now: now,
-            calendar: calendar,
+        let input = try TaskRankingInput(
+            trackableTasks: catalog.trackableTasks,
+            pinnedTaskIDs: quickStartTaskIDs,
+            starts: readableSegments.map { ($0.taskID, $0.startedAt) },
+            lines: plannedLines(now: now, calendar: calendar),
             taskByID: tree.taskByID,
-            recurrence: catalog.recurrence
+            recurrence: catalog.recurrence,
+            todayKey: TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
         )
-
-        // A task that starts later is not suggested, unless it was pinned.
-        let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
         let suggestions = TaskUsageRankingService.hourlySuggestions(
-            candidates: candidates.filter {
-                quickStartTaskIDs.contains($0.id) || availableTaskByID[$0.id]?.isStartDayInFuture(on: todayKey) == false
-            },
-            starts: starts,
-            planned: planned,
+            candidates: input.candidates,
+            starts: input.starts,
+            planned: input.planned,
             pinnedTaskIDs: quickStartTaskIDs,
             excluding: activeTaskIDs,
             now: now,
             calendar: calendar
         )
         let rankedTaskIDs = TaskUsageRankingService.rank(
-            candidates: candidates,
-            starts: starts,
-            planned: planned,
+            candidates: availableTasks.map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) },
+            starts: input.starts,
+            planned: input.planned,
             pinnedTaskIDs: [],
             excluding: [],
             now: now,
@@ -382,27 +388,15 @@ actor CommittedMutationSystemSurfaceMaterializer {
             + ledger.segments(from: windowStart, to: now, now: now).filter { $0.endedAt != nil }
     }
 
-    /// Incomplete task lines on today's and tomorrow's diary pages (for the 24h
-    /// hourly suggestion schedule).
-    private func plannedTasks(
-        now: Date,
-        calendar: Calendar,
-        taskByID: [UUID: TaskNode],
-        recurrence: TaskRecurrenceFacts
-    ) throws -> [RankingPlannedTask] {
-        let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
+    /// Lines on today's and tomorrow's diary pages (for the 24h hourly
+    /// suggestion schedule).
+    private func plannedLines(now: Date, calendar: Calendar) throws -> [PageLine] {
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86400)
-        let tomorrowKey = TaskRecurrenceDayKey.value(for: tomorrow, timeZone: calendar.timeZone)
-        let dayKeys = [todayKey, tomorrowKey]
-        let lines = try modelContext.fetch(FetchDescriptor<PageLine>(
+        let dayKeys = [now, tomorrow].map { TaskRecurrenceDayKey.value(for: $0, timeZone: calendar.timeZone) }
+        return try modelContext.fetch(FetchDescriptor<PageLine>(
             predicate: #Predicate { dayKeys.contains($0.dayKey) }
         ))
         .visibleDeduplicatedByID()
-        return RankingPlannedTask.from(
-            lines: lines,
-            taskByID: taskByID,
-            recurrence: recurrence
-        )
     }
 
     private func previousTimerSnapshot(
@@ -440,9 +434,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         )
     }
 
-    private func quickStartTaskIDs(
-        preferences: [SyncedPreference]
-    ) -> [UUID] {
+    private func pinnedTaskIDs(preferences: [SyncedPreference]) -> [UUID] {
         let key = AppPreferenceKey.quickStartTaskIDs.rawValue
         guard let preference = preferences.logicalWinners(by: \.key)[key],
               preference.deletedAt == nil,
@@ -450,6 +442,6 @@ actor CommittedMutationSystemSurfaceMaterializer {
         else {
             return []
         }
-        return Array(values.compactMap(UUID.init(uuidString:)).prefix(SystemSurfaceLimits.maximumQuickStartTasks))
+        return values.compactMap(UUID.init(uuidString:))
     }
 }

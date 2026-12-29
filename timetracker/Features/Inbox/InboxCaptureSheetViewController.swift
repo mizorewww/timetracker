@@ -52,9 +52,7 @@ final class InboxCaptureSheetViewController: ListViewController {
                 view.draft = self?.captureDraft ?? ""
                 view.onType = { self?.captureDraft = $0 }
                 view.onSubmit = { title in
-                    let added = context.feedbackRouter.perform {
-                        try context.store.addInboxItem(title: title)
-                    } ?? false
+                    let added = context.addInboxItem(title: title)
                     if added { onDismiss() }
                     return added
                 }

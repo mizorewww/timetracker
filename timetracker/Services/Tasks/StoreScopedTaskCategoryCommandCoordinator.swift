@@ -10,7 +10,7 @@ enum StoreScopedTaskCategoryMutationError: LocalizedError {
 }
 
 /// The category commands. Each reads the category again once it holds the
-/// store lock, and returns whether anything changed.
+/// store lock.
 @MainActor
 struct StoreScopedTaskCategoryCommandCoordinator {
     let session: StoreMutationSession
@@ -34,16 +34,17 @@ struct StoreScopedTaskCategoryCommandCoordinator {
         }
     }
 
-    func save(draft: TaskCategoryEditorDraft) throws -> Bool {
+    /// Saves a new or edited category, returning its ID when anything changed.
+    @discardableResult
+    func save(draft: TaskCategoryEditorDraft) throws -> UUID? {
         try withRepository { repository in
             guard let baseline = draft.baseline else {
-                try repository.createCategory(
+                return try repository.createCategory(
                     title: draft.title,
                     colorHex: draft.colorHex,
                     iconName: draft.iconName,
                     includesInForecast: draft.includesInForecast
-                )
-                return true
+                ).id
             }
             let category = try unchangedCategory(baseline, in: repository)
             guard try category.title != UserText.name(draft.title, of: .category) ||
@@ -51,7 +52,7 @@ struct StoreScopedTaskCategoryCommandCoordinator {
                 category.iconName != draft.iconName ||
                 category.includesInForecast != draft.includesInForecast
             else {
-                return false
+                return nil
             }
             try repository.updateCategory(
                 categoryID: category.id,
@@ -60,18 +61,27 @@ struct StoreScopedTaskCategoryCommandCoordinator {
                 iconName: draft.iconName,
                 includesInForecast: draft.includesInForecast
             )
-            return true
+            return category.id
         }
     }
 
-    func delete(baseline: TaskCategoryMutationBaseline) throws -> Bool {
+    @discardableResult
+    func delete(baseline: TaskCategoryMutationBaseline) throws -> TaskCategoryDeletionChange {
         try withRepository { repository in
             try repository.softDeleteCategory(categoryID: unchangedCategory(baseline, in: repository).id)
-            return true
         }
     }
 
-    private func withRepository(_ operation: (SwiftDataTaskRepository) throws -> Bool) throws -> Bool {
+    @discardableResult
+    func restoreDeleted(_ change: TaskCategoryDeletionChange) throws -> Bool {
+        try withRepository { repository in
+            try repository.restoreDeletedCategory(change)
+        }
+    }
+
+    private func withRepository<Outcome>(
+        _ operation: (SwiftDataTaskRepository) throws -> Outcome
+    ) throws -> Outcome {
         try session.withFreshMutationContext {
             try operation(SwiftDataTaskRepository(context: $0, deviceID: DeviceIdentity.current))
         }

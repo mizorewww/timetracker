@@ -40,6 +40,12 @@ extension TimeTrackerStore {
         return (try? timeRepository?.current(change)) == latest.change
     }
 
+    /// Whether `recorded` resolves to the same change as `target` after any coalesced restart.
+    func matchesTimerChange(_ recorded: TimerChange, target: TimerChange) -> Bool {
+        recorded == target
+            || (try? timeRepository?.current(recorded)) == (try? timeRepository?.current(target))
+    }
+
     @discardableResult
     func undoTimerChange(_ change: TimerChange, source: TimeSessionSource = .timer) throws -> LedgerCommandResult {
         finishRecentlyStoppedTimer(saveDraft: true)

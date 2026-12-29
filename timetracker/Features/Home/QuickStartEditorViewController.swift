@@ -29,10 +29,20 @@ final class QuickStartEditorViewController: EditorViewController {
 
     override func save() {
         let store = context.store
+        let previousIDs = initialIDs
         // A task this device has not received yet stays pinned.
         let taskIDs = selectedIDs.filter { store.task(for: $0).map(store.isTaskAvailableForTracking) ?? true }
+        guard taskIDs != previousIDs else {
+            dismiss(animated: true)
+            return
+        }
         let saved: Void? = context.feedbackRouter.perform { try store.setQuickStartTaskIDs(taskIDs) }
-        if saved != nil { dismiss(animated: true) }
+        guard saved != nil else { return }
+        context.registerUndo(name: AppStrings.localized("quickStart.edit")) {
+            try $0.setQuickStartTaskIDs(previousIDs)
+            return true
+        }
+        dismiss(animated: true)
     }
 
     override func makeSections() -> [ListSection] {

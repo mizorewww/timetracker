@@ -86,25 +86,37 @@ final class TaskPickerViewController: SearchableListViewController {
 
         let availableTaskIDs = mode.selectionEligibleTaskIDs(in: store)
         // A tree also needs the parents of the tasks that can be chosen.
-        let neededParentIDs = availableTaskIDs.reduce(into: Set<UUID>()) { $0.formUnion(store.ancestorTaskIDs(for: $1)) }
+        let neededParentIDs = Set(availableTaskIDs.map(store.repeatingTaskID)).reduce(into: Set<UUID>()) {
+            $0.formUnion(store.ancestorTaskIDs(for: $1))
+        }
+        // A repeating task has one row, which stands for its latest day where time is recorded.
+        func chosenID(_ taskID: UUID) -> UUID {
+            mode.choosesRepeatingTaskItself ? taskID : store.latestTaskID(for: taskID)
+        }
         func isShown(_ taskID: UUID, isInTree: Bool) -> Bool {
             if isInTree, neededParentIDs.contains(taskID) { return true }
+            if store.isGeneratedRecurrenceTask(taskID: taskID) {
+                return selected.contains(taskID) && chosenID(taskID) != taskID
+            }
+            let chosenID = chosenID(taskID)
             // A running task is already shown in the running section.
-            if mode == .timer, store.activeSegment(for: taskID) != nil { return false }
-            return availableTaskIDs.contains(taskID) || selected.contains(taskID)
+            if mode == .timer, store.activeSegment(for: chosenID) != nil { return false }
+            return availableTaskIDs.contains(chosenID) || selected.contains(taskID)
         }
         func row(
             for taskID: UUID,
+            choosing chosenID: UUID,
             in tree: TaskTreeRowModel? = nil,
             isCompactSuggestion: Bool = false
         ) -> ListRow? {
             store.task(for: taskID).map { task in
                 self.row(
                     for: task,
+                    choosing: chosenID,
                     in: tree,
                     hasChildren: store.children(of: task).contains { isShown($0.id, isInTree: true) },
                     mode: mode,
-                    isAvailable: availableTaskIDs.contains(taskID),
+                    isAvailable: availableTaskIDs.contains(chosenID),
                     isCompactSuggestion: isCompactSuggestion
                 )
             }
@@ -122,7 +134,7 @@ final class TaskPickerViewController: SearchableListViewController {
                     return true
                 }
             let rows = running.compactMap { segment -> ListRow? in
-                if var item = row(for: segment.taskID) {
+                if var item = row(for: segment.taskID, choosing: segment.taskID) {
                     item.id = "running.\(segment.taskID)"
                     return item
                 }
@@ -150,7 +162,7 @@ final class TaskPickerViewController: SearchableListViewController {
             sections.append(ListSection(
                 id: "search",
                 header: AppStrings.localized("tasks.searchResults"),
-                rows: matches.filter { isShown($0, isInTree: false) }.compactMap { row(for: $0) }
+                rows: matches.filter { isShown($0, isInTree: false) }.compactMap { row(for: $0, choosing: chosenID($0)) }
             ))
         } else {
             let running = runningSection(matches: nil)
@@ -176,9 +188,10 @@ final class TaskPickerViewController: SearchableListViewController {
             }
             if mode.showsSuggestions {
                 let suggestedRows = suggestedTaskIDs(for: mode)
+                    .map(store.repeatingTaskID)
                     .filter { isShown($0, isInTree: false) }
                     .compactMap { taskID -> ListRow? in
-                        guard var item = row(for: taskID, isCompactSuggestion: true) else { return nil }
+                        guard var item = row(for: taskID, choosing: chosenID(taskID), isCompactSuggestion: true) else { return nil }
                         item.id = "suggested.\(taskID)"
                         return item
                     }
@@ -198,7 +211,7 @@ final class TaskPickerViewController: SearchableListViewController {
                     id: section.id,
                     headerConfiguration: TaskCategoryHeaderView.configuration(for: section),
                     rows: section.rows.filter { isShown($0.taskID, isInTree: true) }
-                        .compactMap { row(for: $0.taskID, in: $0) }
+                        .compactMap { row(for: $0.taskID, choosing: chosenID($0.taskID), in: $0) }
                 )
             }
         }
@@ -256,40 +269,44 @@ final class TaskPickerViewController: SearchableListViewController {
 
         if let unassignedSegment = store.activeSegment(for: TimeSession.unassignedTaskID) {
             let segmentID = unassignedSegment.id
-            var classifyRow = ListRow.text(
+            rows.append(.detail(
                 id: "quick.classifyUnassigned",
-                title: AppStrings.localized("timer.picker.classifyUnassigned"),
+                DetailRow(
+                    icon: .init(symbol: "tag", tint: .tintColor),
+                    title: AppStrings.localized("timer.picker.classifyUnassigned")
+                ),
                 showsDisclosure: true
             ) { [weak self] in
                 self?.presentClassifyPicker(for: segmentID)
-            }
-            classifyRow = classifyRow.icon("tag", .tintColor)
-            rows.append(classifyRow)
+            })
         }
 
         if let previous = store.previousTimer {
             let title = previous.taskID == TimeSession.unassignedTaskID
                 ? AppStrings.localized("timer.picker.goBackUnassigned")
                 : String(format: AppStrings.localized("timer.picker.goBackFormat"), previous.title)
-            var goBackRow = ListRow.text(
+            rows.append(.detail(
                 id: "quick.goBack",
-                title: title
+                DetailRow(
+                    icon: .init(symbol: "arrow.uturn.backward.circle.fill", tint: .tintColor),
+                    title: title
+                )
             ) { [weak self] in
                 self?.runGoBack(to: previous)
-            }
-            goBackRow = goBackRow.icon("arrow.uturn.backward.circle.fill", .tintColor)
-            rows.append(goBackRow)
+            })
         }
 
         if store.activeSegment(for: TimeSession.unassignedTaskID) == nil {
-            var unassignedRow = ListRow.text(
+            var unassignedRow = ListRow.detail(
                 id: "quick.unassigned",
-                title: AppStrings.localized("timer.picker.startUnassigned")
+                DetailRow(
+                    icon: .init(symbol: "questionmark.circle", tint: .secondaryLabel),
+                    title: AppStrings.localized("timer.picker.startUnassigned")
+                )
             ) { [weak self] in
                 TaskTimerButton.playFeedback()
                 self?.startUnassigned(alongside: false)
             }
-            unassignedRow = unassignedRow.icon("questionmark.circle", .secondaryLabel)
             if store.timerPickerMode == .switchTimer {
                 unassignedRow.menu = TaskTimerButton.switchOrAlongsideActions(
                     onSwitch: { [weak self] in self?.startUnassigned(alongside: false) },
@@ -308,16 +325,9 @@ final class TaskPickerViewController: SearchableListViewController {
            store.latestTimerChange(at: Date())?.change == .start(segmentID: current.id)
         {
             TaskTimerButton.playFeedback()
-            switch context.feedbackRouter.perform({ try store.undoTimerChange(.start(segmentID: current.id)).segmentID }) {
-            case .some(.some):
-                context.undoManager?.pruneStaleTimerActions(using: store)
-                onDismiss()
-                return
-            case .none:
-                return
-            case .some(.none):
-                break
-            }
+            onDismiss()
+            context.undoTimerChange(.start(segmentID: current.id))
+            return
         }
         TaskTimerButton.playFeedback()
         context.start(taskID: previous.taskID, movesToToday: true, alongside: false, onStart: onDismiss)
@@ -337,7 +347,8 @@ final class TaskPickerViewController: SearchableListViewController {
             onDismiss: onDismiss,
             onSelect: { [weak self, context, onDismiss] chosenTaskID in
                 guard let self, didClassify == false, navigationController?.isBeingDismissed != true else { return }
-                if context.classifyRunningSegment(segmentID, to: chosenTaskID) {
+                let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+                if context.classifyRunningSegment(segmentID, to: chosenTaskID, toastIn: host) {
                     didClassify = true
                     onDismiss()
                 }
@@ -350,9 +361,13 @@ final class TaskPickerViewController: SearchableListViewController {
         let initial = TaskEditorDraft(parentID: nil, categoryID: nil)
         var draft = initial
         draft.title = title
-        return context.feedbackRouter.perform {
+        guard let taskID = context.feedbackRouter.perform({
             try store.saveTaskDraft(draft, from: initial, returnDestination: nil, selectsSavedTask: false)
+        }) else {
+            return nil
         }
+        context.recordTaskCreation(taskID: taskID, title: title)
+        return taskID
     }
 
     private func createAndStart(title: String) {
@@ -382,6 +397,7 @@ final class TaskPickerViewController: SearchableListViewController {
 
     private func row(
         for task: TaskNode,
+        choosing chosenID: UUID,
         in tree: TaskTreeRowModel?,
         hasChildren: Bool,
         mode: TaskHierarchyPickerMode,
@@ -389,9 +405,9 @@ final class TaskPickerViewController: SearchableListViewController {
         isCompactSuggestion: Bool = false
     ) -> ListRow {
         let taskID = task.id
-        let runningSegment = store.activeSegment(for: taskID)
+        let runningSegment = store.activeSegment(for: chosenID)
         let isRunning = runningSegment != nil
-        let isSelected = mode.selectedTaskIDs.contains(taskID)
+        let isSelected = mode.selectedTaskIDs.contains(taskID) || mode.selectedTaskIDs.contains(chosenID)
         let isLimitReached = mode.isLimitReached && isSelected == false
         // An unavailable task can still be stopped or taken out of a selection.
         let canLeave = mode == .timer ? isRunning : mode.allowsMultipleSelection && isSelected
@@ -418,7 +434,7 @@ final class TaskPickerViewController: SearchableListViewController {
                 : (isEnabled ? mode.selectionContext?.selectionHint : unavailableReason)
             let select = { [onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
-                onSelect(taskID)
+                onSelect(chosenID)
             }
             onTimer = select
             onRowSelect = select
@@ -434,7 +450,7 @@ final class TaskPickerViewController: SearchableListViewController {
                 : store.timerPickerMode == .switchTimer ? .switchTimer : .start
             timer = .init(kind: kind, isEnabled: isEnabled)
             accessibilityHint = isRunning ? nil : (isEnabled ? kind.accessibilityHint : unavailableReason)
-            onTimer = { [weak self] in self?.runTimerAction(taskID) }
+            onTimer = { [weak self] in self?.runTimerAction(chosenID) }
             if let runningSegment {
                 // Only the button stops a timer; a tap on the row corrects it.
                 onRowSelect = onEditRunningSegment.map { edit in
@@ -443,14 +459,14 @@ final class TaskPickerViewController: SearchableListViewController {
             } else {
                 onRowSelect = { [weak self] in
                     TaskTimerButton.playFeedback()
-                    self?.runTimerAction(taskID)
+                    self?.runTimerAction(chosenID)
                 }
                 if isEnabled {
-                    onStartAlongside = { [weak self] in self?.runTimerAction(taskID, alongside: true) }
+                    onStartAlongside = { [weak self] in self?.runTimerAction(chosenID, alongside: true) }
                     if store.timerPickerMode == .switchTimer {
                         menu = TaskTimerButton.switchOrAlongsideActions(
-                            onSwitch: { [weak self] in self?.runTimerAction(taskID) },
-                            onAlongside: { [weak self] in self?.runTimerAction(taskID, alongside: true) }
+                            onSwitch: { [weak self] in self?.runTimerAction(chosenID) },
+                            onAlongside: { [weak self] in self?.runTimerAction(chosenID, alongside: true) }
                         )
                     }
                 }
@@ -468,11 +484,16 @@ final class TaskPickerViewController: SearchableListViewController {
         if isCompactSuggestion == false {
             content.trailingCaption = subtaskProgress?.label
             content.checklist = store.checklistProgress(for: task)
-            content.note = store.taskManagementRowSupplementProjection().recurrenceRoleByTaskID[taskID]?.note
+            if store.isTaskRecurrenceTemplate(task) || store.isGeneratedRecurrenceTask(taskID: taskID) {
+                content.note = .init(symbol: "repeat", text: AppStrings.localized("task.recurrence.row.generated"))
+            }
         }
         if mode == .timer, let runningSegment {
             content.runningSince = runningSegment.startedAt
-            content.note = store.focusNote(for: runningSegment) ?? content.note
+            // Which round of a focus the timer belongs to.
+            if let run = store.focusRun(of: runningSegment) {
+                content.note = .init(symbol: "flame.fill", text: store.pomodoroProgressText(for: run))
+            }
         } else if isCompactSuggestion == false {
             content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
         }
@@ -596,6 +617,14 @@ private extension TaskHierarchyPickerMode {
         case let .multipleSelection(taskIDs, _, _): taskIDs
         case let .location(.parent(taskID), _): [taskID]
         case .location: []
+        }
+    }
+
+    /// Not one of its days.
+    var choosesRepeatingTaskItself: Bool {
+        switch self {
+        case .location, .multipleSelection: true
+        case .timer, .singleSelection: false
         }
     }
 

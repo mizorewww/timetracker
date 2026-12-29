@@ -107,7 +107,7 @@ extension StoreScopedPageLineCommandCoordinator {
               line.kind == .task,
               line.hasCustomStep == false || line.completedAt == nil,
               let task = try line.taskID.flatMap({ try taskRepo.task(id: $0) }),
-              try isLonelyTask(task, excludingLineID: line.id, taskRepo: taskRepo, context: context)
+              try isLonelyTask(task, excludingLineID: line.id, notes: task.notes, taskRepo: taskRepo, context: context)
         else { return nil }
         return (line, task)
     }
@@ -312,11 +312,14 @@ extension StoreScopedPageLineCommandCoordinator {
             switch change.task {
             case let .created(taskID, itemID):
                 // A task that got something of its own stays, and only leaves the day.
+                let item = try itemID.flatMap { try Self.inboxItem(id: $0, context: context) }
                 if let task = try taskRepo.task(id: taskID),
-                   try Self.isLonelyTask(task, excludingLineID: lineID, taskRepo: taskRepo, context: context)
+                   try Self.isLonelyTask(
+                       task, excludingLineID: lineID, notes: item?.notes, taskRepo: taskRepo, context: context
+                   )
                 {
-                    if let itemID {
-                        guard let item = try Self.inboxItem(id: itemID, context: context), item.deletedAt != nil else {
+                    if itemID != nil {
+                        guard let item, item.deletedAt != nil else {
                             throw StoreScopedInboxMutationError.inboxChanged
                         }
                         restore(item, now: now, deviceID: deviceID)
@@ -433,24 +436,17 @@ extension StoreScopedPageLineCommandCoordinator {
         return TimelineDateMath.resolvedMinutes(requested: requested, existing: existing, taskEstimatedSeconds: estimate)
     }
 
-    /// Open, and nothing would be lost with it but this line.
+    /// Open, and nothing would be lost with it but this line and `notes`.
     private static func isLonelyTask(
         _ task: TaskNode,
         excludingLineID: UUID,
+        notes: String?,
         taskRepo: SwiftDataTaskRepository,
         context: ModelContext
     ) throws -> Bool {
-        guard task.isCompleted == false,
-              task.parentID == nil,
-              task.dueAt == nil,
-              task.startDayKey?.isEmpty ?? true,
-              task.remindAt == nil
+        guard task.isCompleted == false, task.parentID == nil,
+              try taskRepo.categoryID(forRootTaskID: task.id) == nil
         else { return false }
-
-        let taskID = task.id
-        if try taskRepo.categoryID(forRootTaskID: taskID) != nil { return false }
-        if try StoreScopedInboxCommandCoordinator.hasWork(taskID: taskID, context: context) { return false }
-        return try !context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID }))
-            .visibleDeduplicatedByID().contains { $0.id != excludingLineID }
+        return try !hasProtectedContent(task, besides: excludingLineID, notes: notes, context: context)
     }
 }

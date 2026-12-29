@@ -7,8 +7,8 @@ import UIKit
 /// One view serves both `UITabBarController.bottomAccessory` (compact shell)
 /// and the floating glass pill in `SplitShellController` (wide shell).
 final class TimerBarView: UIView, UITextFieldDelegate {
-    private static let minimumUndoButtonWidth: CGFloat = 72
     private static let minimumPrimaryButtonWidth: CGFloat = 56
+    private static let undoStopGap: CGFloat = 12
     private static let bodyVerticalInset: CGFloat = 6
 
     /// Invoked right before the inline note field becomes first responder so
@@ -36,7 +36,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
     private var currentMode: TimerBarMode = .hidden
     private var isEditingNote = false
+    private var isInlineLayout = false
     private var isSingleLineLayout = false
+    private var isHistoryRefreshScheduled = false
     private var scheduledRefresh: Task<Void, Never>?
 
     private var isInline: Bool {
@@ -107,7 +109,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         if window != nil {
             updateLineLayout(force: false)
             if currentMode.undoAction != nil {
-                UndoToast.dismissActionToasts(in: window)
+                UndoToast.dismiss(in: window, onlyWithUndoButton: true)
             }
         }
     }
@@ -123,7 +125,15 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     @objc private func handleUndoManagerChange() {
-        refresh()
+        // Coalesce undo-stack notifications onto the next turn so transient
+        // redo-stack clearing has already finished before the bar resolves.
+        guard isHistoryRefreshScheduled == false else { return }
+        isHistoryRefreshScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            isHistoryRefreshScheduled = false
+            refresh()
+        }
     }
 
     /// Reads observable store properties and updates the bar. Returns whether
@@ -147,7 +157,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         currentMode = mode
         if mode.undoAction != nil {
             // Ensure at most one Undo button is on screen at a time.
-            UndoToast.dismissActionToasts(in: window)
+            UndoToast.dismiss(in: window, onlyWithUndoButton: true)
         }
         applyCurrentMode(now: now)
         scheduleNextRefresh(for: mode, now: now)
@@ -274,14 +284,15 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         bodyContainer.setContentHuggingPriority(.fittingSizeLevel, for: .horizontal)
         bodyContainer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        // Zero spacing keeps body, undo, and primary controls flush so taps
-        // between them never fall into a dead gap.
+        // Keep a 12pt dead gap between Undo and Stop so a mis-tap near one
+        // never triggers the other or opens the picker.
         contentStack.axis = .horizontal
         contentStack.alignment = .center
         contentStack.spacing = 0
         contentStack.addArrangedSubview(bodyContainer)
         contentStack.addArrangedSubview(undoButton)
         contentStack.addArrangedSubview(primaryButton)
+        contentStack.setCustomSpacing(Self.undoStopGap, after: undoButton)
         addSubview(contentStack)
 
         contentStack.snp.makeConstraints { make in
@@ -292,7 +303,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             make.height.equalTo(contentStack)
         }
         undoButton.snp.makeConstraints { make in
-            make.width.greaterThanOrEqualTo(Self.minimumUndoButtonWidth).priority(999)
+            make.width.greaterThanOrEqualTo(Theme.minimumTarget).priority(999)
             make.height.equalTo(contentStack).priority(999)
         }
         primaryButton.snp.makeConstraints { make in
@@ -304,8 +315,10 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     private func updateLineLayout(force: Bool) {
+        let inline = isInline
         let singleLine = usesSingleLineLayout
-        guard force || singleLine != isSingleLineLayout else { return }
+        guard force || singleLine != isSingleLineLayout || inline != isInlineLayout else { return }
+        isInlineLayout = inline
         isSingleLineLayout = singleLine
         iconView.hide(when: singleLine)
         detailSpacer.hide(when: singleLine)
@@ -332,8 +345,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 outgoing.font = Theme.font(.caption1, weight: .semibold)
                 return outgoing
             }
-            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20)
-            config.background.backgroundInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
+            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+            config.background.backgroundInsets = NSDirectionalEdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0)
             undoButton.largeContentImage = nil
         }
         undoButton.configuration = config
@@ -351,8 +364,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             bodyControl.accessibilityValue = nil
 
         case let .running(running):
-            let hasUndo = running.undoAction != nil
-            let showsElapsed = (singleLine && hasUndo) == false
+            let showsUndo = isInline == false && running.undoAction != nil
+            let showsElapsed = (singleLine && showsUndo) == false
             let showsMore = running.otherRunningCount > 0
 
             bodyControl.hide(when: false)
@@ -380,7 +393,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 detailLabel.hide(when: true)
             }
             detailRow.hide(when: showsElapsed == false && showsMore == false)
-            undoButton.hide(when: hasUndo == false)
+            undoButton.hide(when: showsUndo == false)
 
             configurePrimaryButton(
                 symbol: "stop.fill",
@@ -493,25 +506,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     private func handleUndoTap() {
         guard case let .running(running) = currentMode, let undoAction = running.undoAction else { return }
         TaskTimerButton.playFeedback()
-        let undoManager = context.undoManager ?? window?.undoManager
-        switch undoAction {
-        case let .timer(change, matchesUndoTop, _):
-            if matchesUndoTop, let undoManager {
-                undoManager.performWithoutFeedback {
-                    undoManager.undo()
-                }
-            } else {
-                context.feedbackRouter.perform {
-                    _ = try context.store.undoTimerChange(change)
-                }
-            }
-        case .classification:
-            if let undoManager, undoManager.topClassifiedSegmentID != nil {
-                undoManager.performWithoutFeedback {
-                    undoManager.undo()
-                }
-            }
-        }
+        context.undoTimerChange(undoAction.change)
     }
 
     private func handlePrimaryTap() {
@@ -546,6 +541,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
     private func finishInlineEditing(save: Bool) {
         let wasEditing = isEditingNote
+        let stopped = store.recentlyStoppedTimer
         isEditingNote = false
         if wasEditing {
             noteField.resignFirstResponder()
@@ -554,7 +550,14 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             }
             onDidEndInlineEditing?()
         }
-        store.finishRecentlyStoppedTimer(saveDraft: save)
+        let draft = store.recentlyStoppedDraftNote
+        store.finishRecentlyStoppedTimer(saveDraft: false)
+        if save, let stopped, UserText.note(draft) != UserText.note(stopped.initialNote) {
+            let name = String(format: AppStrings.localized("undo.record.noteFormat"), stopped.title)
+            context.performRecordChange(name: name) {
+                try $0.setSegmentNote(stopped.segmentID, note: draft)
+            }
+        }
         refresh()
     }
 

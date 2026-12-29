@@ -617,11 +617,11 @@ final class FormTextView: UITextView, UITextViewDelegate {
     /// Shows `value` whatever was typed before.
     func replaceText(_ value: String, isStruckThrough: Bool) {
         echo = TypingEcho()
-        attributedText = NSAttributedString(string: value, attributes: [
-            .font: UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection),
-            .foregroundColor: isStruckThrough ? UIColor.secondaryLabel : .label,
-            .strikethroughStyle: isStruckThrough ? NSUnderlineStyle.single.rawValue : 0,
-        ])
+        attributedText = .strikethrough(
+            value,
+            completed: isStruckThrough,
+            font: .preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
+        )
     }
 
     func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText: String) -> Bool {

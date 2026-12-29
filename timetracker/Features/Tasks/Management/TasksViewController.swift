@@ -15,9 +15,18 @@ final class TasksViewController: SearchableListViewController {
     private let context: SceneContext
     private var store: TimeTrackerStore { context.store }
 
-    private var collapsedSectionIDs: Set<String> = []
+    private static let collapsedSectionsDefaultsKey = "tasks.collapsedSectionIDs"
+    private var collapsedSectionIDs = Set(
+        UserDefaults.standard.stringArray(forKey: collapsedSectionsDefaultsKey) ?? []
+    ) {
+        didSet { UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: Self.collapsedSectionsDefaultsKey) }
+    }
+
     private var expandedCompletedSectionIDs: Set<String> = []
     private var inlineAddSectionID: String?
+    /// Every new project is typed in a row of its own. Clearing one while keys are still
+    /// on their way would lose them.
+    private var inlineAddCount = 0
     private var revealedTaskID: UUID?
 
     private lazy var addButton: UIBarButtonItem = {
@@ -319,11 +328,14 @@ final class TasksViewController: SearchableListViewController {
         return row
     }
 
+    private func inlineAddRowID(sectionID: String, isEditing: Bool) -> String {
+        isEditing ? "add.\(sectionID).\(inlineAddCount)" : "add.\(sectionID)"
+    }
+
     private func inlineAddRow(sectionID: String, categoryID: UUID?) -> ListRow {
         let isEditing = inlineAddSectionID == sectionID
-        let rowID = "add.\(sectionID)"
         var row = ListRow(
-            id: rowID,
+            id: inlineAddRowID(sectionID: sectionID, isEditing: isEditing),
             content: isEditing,
             configuration: { [weak self] _ in
                 ViewConfiguration<InlineProjectCreateRowView>(
@@ -331,8 +343,8 @@ final class TasksViewController: SearchableListViewController {
                     minimumHeight: Theme.minimumTarget
                 ) { view in
                     view.configure(isEditing: isEditing)
-                    view.onSubmitTitle = { title in
-                        self?.handleInlineSubmit(title: title, sectionID: sectionID, categoryID: categoryID) ?? false
+                    view.onReturn = { title in
+                        self?.handleInlineReturn(title: title, sectionID: sectionID, categoryID: categoryID) ?? false
                     }
                     view.onEndEditing = { title in
                         self?.handleInlineEndEditing(title: title, sectionID: sectionID, categoryID: categoryID)
@@ -462,29 +474,21 @@ final class TasksViewController: SearchableListViewController {
             view.endEditing(true)
         }
         inlineAddSectionID = sectionID
-        reload()
-        updatePropertiesIfNeeded()
-        let rowID = "add.\(sectionID)"
-        if cell(forRow: rowID) == nil {
-            scrollToRow(rowID, animated: false)
-            collectionView.layoutIfNeeded()
-        }
-        cell(forRow: rowID)?.firstDescendant(InlineProjectCreateRowView.self)?.focusField()
+        inlineAddCount += 1
+        beginEditing(row: inlineAddRowID(sectionID: sectionID, isEditing: true))
     }
 
-    private func handleInlineSubmit(title: String, sectionID: String, categoryID: UUID?) -> Bool {
+    private func handleInlineReturn(title: String, sectionID: String, categoryID: UUID?) -> Bool {
         guard title.isEmpty == false else {
-            if inlineAddSectionID == sectionID {
-                inlineAddSectionID = nil
-                reload()
-            }
-            return false
+            inlineAddSectionID = nil
+            view.endEditing(true)
+            reload()
+            return true
         }
         guard createInlineProject(title: title, categoryID: categoryID) else { return false }
+        beginInlineProjectCreation(in: sectionID)
         // The new project pushed the row down, maybe below the keyboard.
-        reload()
-        updatePropertiesIfNeeded()
-        scrollToRow("add.\(sectionID)")
+        scrollToRow(inlineAddRowID(sectionID: sectionID, isEditing: true))
         return true
     }
 
@@ -502,10 +506,13 @@ final class TasksViewController: SearchableListViewController {
         let initial = TaskEditorDraft(parentID: nil, categoryID: categoryID)
         var draft = initial
         draft.title = title
-        let createdID: UUID? = context.feedbackRouter.perform {
+        guard let createdID = context.feedbackRouter.perform({
             try store.saveTaskDraft(draft, from: initial, selectsSavedTask: false)
+        }) else {
+            return false
         }
-        return createdID != nil
+        context.recordTaskCreation(taskID: createdID, title: title)
+        return true
     }
 
     // MARK: - Actions & Undo
@@ -655,13 +662,23 @@ final class TasksViewController: SearchableListViewController {
 
     private func confirmDeletion(of category: TaskCategory) {
         let categoryID = category.id
+        let categoryTitle = category.title
         confirm(
-            title: String(format: AppStrings.localized("common.deleteNamedFormat"), category.title),
+            title: String(format: AppStrings.localized("common.deleteNamedFormat"), categoryTitle),
             message: AppStrings.localized("taskCategory.delete.confirm.message"),
             actionTitle: AppStrings.localized("taskCategory.delete")
-        ) { [context] in
-            guard let category = context.store.taskCategory(for: categoryID) else { return }
-            context.feedbackRouter.perform { try context.store.deleteTaskCategory(baseline: .init(category: category)) }
+        ) { [weak self, context] in
+            guard let self,
+                  let category = context.store.taskCategory(for: categoryID),
+                  let change = context.feedbackRouter.perform({
+                      try context.store.deleteTaskCategory(baseline: .init(category: category))
+                  })
+            else { return }
+            let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), categoryTitle)
+            let actionName = String(format: AppStrings.localized("undo.category.deletedFormat"), categoryTitle)
+            context.registerUndo(name: actionName, toastIn: self, message: message) {
+                try $0.restoreDeletedTaskCategory(change)
+            }
         }
     }
 
@@ -705,8 +722,9 @@ final class TasksViewController: SearchableListViewController {
     ) {
         guard next != previous, context.feedbackRouter.perform({ try save(store, next) }) != nil else { return }
         let message = AppStrings.localized(message)
-        UndoToast.show(in: self, message: message, actionName: message) { [context] in
-            context.feedbackRouter.perform { try save(context.store, previous) } != nil
+        context.registerUndo(name: message, toastIn: self) {
+            try save($0, previous)
+            return true
         }
     }
 }

@@ -77,16 +77,18 @@ extension TimeTrackerStore {
     /// start day is still in the future.
     var suggestedTasks: [TaskNode] {
         let todayKey = TaskRecurrenceDayKey.value(for: Date(), timeZone: .autoupdatingCurrent)
-        return trackableTasks.filter {
-            latestTaskID(for: $0.id) == $0.id
-                && $0.isStartDayInFuture(on: todayKey) == false
-        }
+        return TaskRankingInput.suggested(trackableTasks, recurrence: taskDomainStore.recurrence, todayKey: todayKey)
     }
 
     /// The task to offer for one remembered from before: a repeating task moves
     /// on to its latest occurrence.
     func latestTaskID(for taskID: UUID) -> UUID {
         taskDomainStore.recurrence.workTaskID(for: taskID)
+    }
+
+    /// The task that repeats, of which the given one is a day, or the task itself.
+    func repeatingTaskID(for taskID: UUID) -> UUID {
+        taskDomainStore.recurrence.occurrence(ofTask: taskID)?.templateTaskID ?? taskID
     }
 
     /// The task the timer and the tick of a page line act on.
@@ -140,32 +142,23 @@ extension TimeTrackerStore {
         _ = analyticsRevision
         _ = taskReadModelRevision
         _ = pageLinesRevision
-        // A pinned task stays even when it starts later.
-        let pinnedTasks = trackableTasks.filter { pinnedTaskIDs.contains($0.id) }
-        let candidates = (suggestedTasks + pinnedTasks).map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
         let windowStart = now.addingTimeInterval(-Double(TaskUsageRankingService.historyWindowDays) * 86400)
-        let starts: [RankingStartEvent] = ledgerDomainStore.segmentSnapshotByID.values.compactMap { snapshot in
-            guard snapshot.startedAt <= now,
-                  snapshot.startedAt >= windowStart,
-                  ledgerDomainStore.isReadable(snapshot)
-            else {
-                return nil
-            }
-            return RankingStartEvent(
-                taskID: latestTaskID(for: snapshot.taskID),
-                startedAt: snapshot.startedAt
-            )
-        }
         let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
-        let planned = RankingPlannedTask.from(
+        let input = TaskRankingInput(
+            trackableTasks: trackableTasks,
+            pinnedTaskIDs: pinnedTaskIDs,
+            starts: ledgerDomainStore.segmentSnapshotByID.values
+                .filter { $0.startedAt <= now && $0.startedAt >= windowStart && ledgerDomainStore.isReadable($0) }
+                .map { ($0.taskID, $0.startedAt) },
             lines: visiblePageLines(forDayKey: todayKey),
             taskByID: taskByID,
-            recurrence: taskDomainStore.recurrence
+            recurrence: taskDomainStore.recurrence,
+            todayKey: todayKey
         )
         let ids = TaskUsageRankingService.rank(
-            candidates: candidates,
-            starts: starts,
-            planned: planned,
+            candidates: input.candidates,
+            starts: input.starts,
+            planned: input.planned,
             pinnedTaskIDs: pinnedTaskIDs,
             excluding: excludedIDs,
             now: now,
@@ -334,7 +327,7 @@ extension TimeTrackerStore {
         var seenDisplayIDs = Set<UUID>()
         var result: [TaskRowActionTarget] = []
         for id in quickStartTaskIDs {
-            guard let task = taskByID[taskDomainStore.recurrence.occurrence(ofTask: id)?.templateTaskID ?? id],
+            guard let task = taskByID[repeatingTaskID(for: id)],
                   isTaskVisible(task) else { continue }
             let target = rowActionTarget(for: task)
             guard seenDisplayIDs.insert(target.displayTask.id).inserted else { continue }
@@ -345,11 +338,6 @@ extension TimeTrackerStore {
 
     func isFavorited(_ target: TaskRowActionTarget) -> Bool {
         quickStartTaskIDs.contains(latestTaskID(for: target.displayTask.id))
-    }
-
-    func validParentTasks(for taskID: UUID?) -> [TaskNode] {
-        let ownIDs = taskID.map { TaskTreeService.subtreeIDs(of: $0, tasks: tasks) } ?? []
-        return visibleTasks.filter { ownIDs.contains($0.id) == false }
     }
 
     /// In the order of the tree.
@@ -405,28 +393,6 @@ extension TimeTrackerStore {
 
     func taskSearchResults(matching query: String) -> [TaskNode] {
         taskTreeReadIndex.taskIDs(matching: query).compactMap { taskByID[$0] }
-    }
-
-    /// Tasks-page row supplements (recurrence role + quantity progress).
-    /// Built once per task-read-model revision: every input (recurrence
-    /// rules/occurrences, quantity goals/entries, visibility) changes only
-    /// through the task domain refresh, which bumps `taskReadModelRevision`.
-    /// Rebuilds cost a full pass over all visible tasks, so repeated body
-    /// evaluations of the Tasks page reuse the cached projection.
-    func taskManagementRowSupplementProjection()
-        -> TaskManagementRowSupplementProjection
-    {
-        if let cached = taskManagementRowSupplementProjectionCache,
-           cached.revision == taskReadModelRevision
-        {
-            return cached.projection
-        }
-        let projection = TaskManagementRowSupplementProjection(store: self)
-        taskManagementRowSupplementProjectionCache = (
-            revision: taskReadModelRevision,
-            projection: projection
-        )
-        return projection
     }
 
     func path(for task: TaskNode) -> String {

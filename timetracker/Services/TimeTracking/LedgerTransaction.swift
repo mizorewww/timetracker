@@ -7,6 +7,7 @@ struct LedgerCommandResult {
     /// when its target no longer exists.
     let segmentID: UUID?
     let events: Set<StoreDomainEvent>
+    var recordChange: RecordChange?
 }
 
 @MainActor
@@ -34,7 +35,7 @@ final class LedgerTransaction {
     let time: SwiftDataTimeTrackingRepository
     let pomodoro: SwiftDataPomodoroRepository
     private(set) var events: Set<StoreDomainEvent> = []
-    private let context: ModelContext
+    let context: ModelContext
 
     init(context: ModelContext, now: Date) {
         self.context = context

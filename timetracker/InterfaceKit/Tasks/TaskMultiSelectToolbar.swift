@@ -52,7 +52,7 @@ final class TaskMultiSelectToolbar {
     }()
 
     private(set) lazy var bar: UIToolbar = {
-        let toolbar = UIToolbar()
+        let toolbar = BottomToolbar()
         toolbar.items = [
             completeItem,
             .flexibleSpace(),

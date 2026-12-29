@@ -1,31 +1,52 @@
-import Foundation
+import UIKit
+
+/// Result returned by every registered undo/redo step.
+enum UndoStepOutcome: Equatable {
+    case undone
+    /// The step could not be undone; show this sentence and consume the step.
+    case refused(String)
+    /// The command failed and `feedbackRouter` already presented an alert.
+    case failed
+}
 
 extension UndoManager.UserInfoKey {
     static let recordedAt = Self(rawValue: "timetracker.undo.recordedAt")
     static let timerChange = Self(rawValue: "timetracker.undo.timerChange")
-    static let classifiedSegmentID = Self(rawValue: "timetracker.undo.classifiedSegmentID")
     static let retainedOwner = Self(rawValue: "timetracker.undo.retainedOwner")
 }
 
-/// Target token for expiring actions so `removeAllActions(withTarget:)` drops
-/// a single timer or classification step without disturbing the rest of the stack.
-private final class ExpiringUndoToken {}
-
 extension Notification.Name {
-    /// A named step was undone or redone by ⌘Z or a shake. `userInfo` has its `name` and `isRedo`.
+    /// Carries `"message"` to show in a buttonless `UndoToast` after a step runs.
     static let undoManagerDidApplyNamedStep = Self("timetracker.undo.didApplyNamedStep")
 }
+
+/// Throwaway target used solely to clear the redo stack without touching undo items.
+private final class RedoClearToken {}
 
 @MainActor
 extension UndoManager {
     private static var isSilenced = false
 
     /// Runs `body` without presenting an "Undid / Redid" notice banner.
+    /// Refusal reasons still show.
     func performWithoutFeedback(_ body: () -> Void) {
         let previous = Self.isSilenced
         Self.isSilenced = true
         defer { Self.isSilenced = previous }
         body()
+    }
+
+    func postNotice(_ message: String) {
+        NotificationCenter.default.post(
+            name: .undoManagerDidApplyNamedStep,
+            object: self,
+            userInfo: ["message": message]
+        )
+    }
+
+    func postNotice(actionName: String, isRedo: Bool) {
+        let key = isRedo ? "undo.notice.redoneFormat" : "undo.notice.undoneFormat"
+        postNotice(String(format: AppStrings.localized(key), actionName))
     }
 
     var topRecordedAt: Date? {
@@ -34,10 +55,6 @@ extension UndoManager {
 
     var topTimerChange: TimerChange? {
         canUndo ? undoActionUserInfoValue(forKey: .timerChange) as? TimerChange : nil
-    }
-
-    var topClassifiedSegmentID: UUID? {
-        canUndo ? undoActionUserInfoValue(forKey: .classifiedSegmentID) as? UUID : nil
     }
 
     var topRetainedOwner: AnyObject? {
@@ -51,28 +68,37 @@ extension UndoManager {
     func record(
         name: String? = nil,
         owner: AnyObject,
+        allowsRedo: Bool = false,
         timerChange: TimerChange? = nil,
-        classifiedSegmentID: UUID? = nil,
         retainOwner: Bool = false,
         at now: Date = Date(),
-        handler: @escaping () -> Bool
+        handler: @escaping () -> UndoStepOutcome
     ) -> AnyObject {
-        let isExpiring = timerChange != nil || classifiedSegmentID != nil
-        let target: AnyObject = isExpiring ? ExpiringUndoToken() : owner
-
         let wasDisabled = isUndoRegistrationEnabled == false
         let manualGroup = groupsByEvent == false
         if wasDisabled { enableUndoRegistration() }
         if manualGroup { beginUndoGrouping() }
 
-        registerUndo(withTarget: target) { [weak self] _ in
+        registerUndo(withTarget: owner) { [weak self] _ in
             guard let self else { return }
             let wasRedo = isRedoing
-            let succeeded = handler()
-            if succeeded, Self.isSilenced == false, let name {
-                NotificationCenter.default.post(
-                    name: .undoManagerDidApplyNamedStep, object: self, userInfo: ["name": name, "isRedo": wasRedo]
-                )
+            let outcome = handler()
+            if allowsRedo == false {
+                // `isUndoing` is still true during the handler and DidUndoChange,
+                // so clearing the redo stack must happen once `undo()` returns.
+                DispatchQueue.main.async { [weak self] in
+                    self?.clearRedoStack()
+                }
+            }
+            switch outcome {
+            case .undone:
+                if Self.isSilenced == false, let name {
+                    postNotice(actionName: name, isRedo: wasRedo)
+                }
+            case let .refused(reason):
+                postNotice(reason)
+            case .failed:
+                break
             }
         }
         if let name { setActionName(name) }
@@ -80,71 +106,266 @@ extension UndoManager {
         if let timerChange {
             setActionUserInfoValue(timerChange, forKey: .timerChange)
         }
-        if let classifiedSegmentID {
-            setActionUserInfoValue(classifiedSegmentID, forKey: .classifiedSegmentID)
-        }
-        if isExpiring || retainOwner {
+        if retainOwner {
             // UndoManager does not retain its target; userInfo keeps transient targets
             // alive for the exact lifetime of this undo group.
-            setActionUserInfoValue(target, forKey: .retainedOwner)
+            setActionUserInfoValue(owner, forKey: .retainedOwner)
         }
 
         if manualGroup { endUndoGrouping() }
         if wasDisabled { disableUndoRegistration() }
-
-        if isExpiring {
-            scheduleExpiration(for: target, recordedAt: now)
-        }
-        return target
+        return owner
     }
 
-    /// Drops expired or superseded timer/classification entries from the top of the
-    /// undo stack so Cmd+Z and shake never land on a no-op step.
-    func pruneStaleTimerActions(using store: TimeTrackerStore, now: Date = Date()) {
-        while canUndo {
-            if let change = topTimerChange {
-                let isValid = store.isLatestTimerChange(change, at: now)
-                guard isValid == false, let token = topRetainedOwner else { break }
-                removeAllActions(withTarget: token)
-            } else if let segmentID = topClassifiedSegmentID {
-                let isValid = topRecordedAt.map { TimerGoBackPolicy.canUndo(startedAt: $0, now: now) } == true
-                    && store.activeSegments.contains(where: { $0.id == segmentID && $0.taskID != TimeSession.unassignedTaskID })
-                guard isValid == false, let token = topRetainedOwner else { break }
-                removeAllActions(withTarget: token)
+    /// Drops the redo stack without disturbing the remaining undo stack.
+    private func clearRedoStack() {
+        guard isUndoing == false, isRedoing == false, canRedo else { return }
+        let token = RedoClearToken()
+        let wasDisabled = isUndoRegistrationEnabled == false
+        let manualGroup = groupsByEvent == false
+        if wasDisabled { enableUndoRegistration() }
+        if manualGroup { beginUndoGrouping() }
+        registerUndo(withTarget: token) { _ in }
+        if manualGroup { endUndoGrouping() }
+        if wasDisabled { disableUndoRegistration() }
+        removeAllActions(withTarget: token)
+    }
+}
+
+extension UIViewController {
+    /// Drills down through container controllers to the active visible page
+    /// so toasts and notices respect its safe area and bottom bar.
+    var visibleToastHost: UIViewController {
+        var current = self
+        while true {
+            if let split = current as? UISplitViewController,
+               let secondary = split.viewController(for: .secondary)
+            {
+                current = secondary
+            } else if let tab = current as? UITabBarController,
+                      let selected = tab.selectedViewController
+            {
+                current = selected
+            } else if let nav = current as? UINavigationController,
+                      let top = nav.topViewController
+            {
+                current = top
+            } else if let shell = current as? ShellController,
+                      let child = shell.children.first
+            {
+                current = child
+            } else if let root = current as? RootViewController,
+                      let child = root.children.first
+            {
+                current = child
+            } else if let home = current as? HomeViewController,
+                      let active = home.activeToastHost
+            {
+                current = active
             } else {
                 break
             }
         }
-    }
-
-    private func scheduleExpiration(for token: AnyObject, recordedAt: Date) {
-        let delay = recordedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow).timeIntervalSinceNow
-        guard delay > 0 else {
-            removeAllActions(withTarget: token)
-            return
-        }
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            self?.removeAllActions(withTarget: token)
-        }
+        return current
     }
 }
 
 @MainActor
 extension SceneContext {
-    /// Checks something off, or on again. Undo and redo write back the times
-    /// from before.
+    /// Registers one non-redoable undo step (showing an `UndoToast` when `host`
+    /// is provided) whose closure returns whether the undo applied or should be
+    /// refused with `refusal`; thrown errors go through `feedbackRouter`.
+    func registerUndo(
+        name: String,
+        toastIn host: UIViewController? = nil,
+        message: String? = nil,
+        onOpen: (() -> Void)? = nil,
+        refusal: String = AppStrings.localized("undo.refused.itemChanged"),
+        _ undo: @escaping (TimeTrackerStore) throws -> Bool
+    ) {
+        let step: () -> UndoStepOutcome = { [feedbackRouter, store] in
+            guard let didUndo = feedbackRouter.perform({ try undo(store) }) else {
+                return .failed
+            }
+            return didUndo ? .undone : .refused(refusal)
+        }
+        if let host {
+            UndoToast.show(
+                in: host,
+                message: message ?? name,
+                actionName: name,
+                onOpen: onOpen,
+                undo: step
+            )
+        } else {
+            undoManager?.record(name: name, owner: store, handler: step)
+        }
+    }
+
+    /// Undoes a timer change through the window's undo stack when it sits on top,
+    /// or directly against the store for changes made from widgets, Lock Screen, or Watch.
+    func undoTimerChange(_ change: TimerChange) {
+        if let undoManager,
+           undoManager.canUndo,
+           let top = undoManager.topTimerChange,
+           store.matchesTimerChange(top, target: change)
+        {
+            undoManager.undo()
+            return
+        }
+        let fallbackName = fallbackTimerActionName(for: change)
+        guard let result = feedbackRouter.perform({ try store.undoTimerChange(change) }) else {
+            return
+        }
+        if result.events.isEmpty {
+            undoManager?.postNotice(AppStrings.localized("undo.refused.timerChanged"))
+            return
+        }
+        if let fallbackName {
+            undoManager?.postNotice(actionName: fallbackName, isRedo: false)
+        }
+    }
+
+    private func fallbackTimerActionName(for change: TimerChange) -> String? {
+        guard let segment = store.ledgerDomainStore.segment(for: change.segmentID) else { return nil }
+        let title = store.displayTitle(for: segment)
+        return switch change {
+        case .start: String(format: AppStrings.localized("timer.picker.startTaskFormat"), title)
+        case .stop: String(format: AppStrings.localized("timer.action.stopTaskFormat"), title)
+        }
+    }
+
+    /// Runs a time-record command, captures its `RecordChange`, and registers
+    /// undo (optionally showing an `UndoToast` in `host`).
+    @discardableResult
+    func performRecordChange(
+        name: String,
+        toastIn host: UIViewController? = nil,
+        toastMessage: String? = nil,
+        onError: ((Error) -> Void)? = nil,
+        operation: (TimeTrackerStore) throws -> RecordChange
+    ) -> Bool {
+        let change: RecordChange
+        do {
+            change = try operation(store)
+        } catch {
+            if let onError {
+                onError(error)
+            } else {
+                feedbackRouter.present(error)
+            }
+            return false
+        }
+        guard change.isEmpty == false else { return true }
+        registerUndo(
+            name: name,
+            toastIn: host,
+            message: toastMessage,
+            refusal: AppStrings.localized("undo.refused.recordChanged")
+        ) { try $0.restoreRecordChange(change) }
+        return true
+    }
+
+    /// Checks something off, or on again. Undo writes back the exact prior times
+    /// without registering redo.
     @discardableResult
     func setCompletionWithUndo(
         isCompleted: Bool,
+        name: String? = nil,
         apply: (TimeTrackerStore) throws -> CompletionChange
     ) -> Bool {
         guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
-        undoManager?.record(
-            name: AppStrings.localized(isCompleted ? "task.action.complete" : "task.action.reopen"),
-            owner: store
-        ) {
-            setCompletionWithUndo(isCompleted: isCompleted) { try $0.restoreCompletion(change) }
+        guard change.lines.isEmpty == false || change.tasks.isEmpty == false else { return true }
+        let actionName = name ?? AppStrings.localized(isCompleted ? "task.action.complete" : "task.action.reopen")
+        registerUndo(name: actionName) {
+            try $0.restoreCompletion(change)
+            return true
+        }
+        return true
+    }
+
+    /// Saves edits from `stored` to `draft` and registers a single undo step that
+    /// writes back only the changed fields via `saveTaskDraft(stored, from: savedDraft)`.
+    @discardableResult
+    func saveTask(
+        _ draft: TaskEditorDraft,
+        from stored: TaskEditorDraft,
+        name: String,
+        toastIn host: UIViewController? = nil,
+        toastMessage: String? = nil
+    ) -> Bool {
+        let savedDraft = draft.normalized(over: stored)
+        guard savedDraft.hasChanges(from: stored) else { return true }
+        guard feedbackRouter.perform({
+            try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
+        }) != nil else { return false }
+        recordTaskSaveUndo(from: stored, to: savedDraft, name: name, toastIn: host, toastMessage: toastMessage)
+        return true
+    }
+
+    /// Registers undo for a task edit whose final draft has already been persisted
+    /// (for example after debounced checklist auto-saves finish).
+    func recordTaskSaveUndo(
+        from stored: TaskEditorDraft,
+        to savedDraft: TaskEditorDraft,
+        name: String,
+        toastIn host: UIViewController? = nil,
+        toastMessage: String? = nil
+    ) {
+        guard savedDraft.hasChanges(from: stored) else { return }
+        registerUndo(name: name, toastIn: host, message: toastMessage) {
+            try $0.saveTaskDraft(stored, from: savedDraft, selectsSavedTask: false)
+            return true
+        }
+    }
+
+    /// Registers undo for a newly created task; refuses if time records or
+    /// subtasks were added afterwards so undoing creation never hides user data.
+    func recordTaskCreation(taskID: UUID, title: String) {
+        let cleanTitle = UserText.singleLine(title)
+        let name = String(format: AppStrings.localized("undo.task.createdFormat"), cleanTitle)
+        undoManager?.record(name: name, owner: store) { [feedbackRouter, store] in
+            guard store.task(for: taskID) != nil else {
+                return .refused(AppStrings.localized("undo.refused.itemChanged"))
+            }
+            let impact = store.taskDeletionImpact(for: [taskID])
+            if impact.subtaskCount > 0 || impact.timeRecordCount > 0 {
+                return .refused(AppStrings.localized("undo.refused.createdTaskHasData"))
+            }
+            guard let deletedAt = feedbackRouter.perform({ try store.deleteTasks(taskIDs: [taskID]) }) else {
+                return .failed
+            }
+            return deletedAt != nil ? .undone : .refused(AppStrings.localized("undo.refused.itemChanged"))
+        }
+    }
+
+    /// Registers undo for a newly created category, verifying it has not changed since.
+    func recordCategoryCreation(categoryID: UUID) {
+        guard let created = store.taskCategory(for: categoryID) else { return }
+        let baseline = TaskCategoryMutationBaseline(category: created)
+        let name = String(format: AppStrings.localized("undo.category.createdFormat"), created.title)
+        registerUndo(name: name) { store in
+            guard store.taskCategory(for: categoryID)?.clientMutationID == baseline.clientMutationID else {
+                return false
+            }
+            _ = try store.deleteTaskCategory(baseline: baseline)
+            return true
+        }
+    }
+
+    /// Adds an Inbox item and registers its undo (`deleteInboxItem`).
+    @discardableResult
+    func addInboxItem(title: String) -> Bool {
+        let cleaned = UserText.singleLine(title)
+        guard cleaned.isEmpty == false else { return false }
+        let itemID = UUID()
+        guard feedbackRouter.perform({ try store.addInboxItem(title: cleaned, id: itemID) }) == true else {
+            return false
+        }
+        let name = String(format: AppStrings.localized("undo.inbox.addedFormat"), cleaned)
+        registerUndo(name: name) { store in
+            guard store.inboxItems.contains(where: { $0.id == itemID }) else { return false }
+            return try store.deleteInboxItem(itemID: itemID)
         }
         return true
     }

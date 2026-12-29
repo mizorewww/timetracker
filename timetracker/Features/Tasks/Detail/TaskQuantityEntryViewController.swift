@@ -94,28 +94,50 @@ final class TaskQuantityEntryViewController: EditorViewController {
 
     override func save() {
         let store = context.store
-        run { [entry, draft, progress] in
-            if let entry {
+        let taskTitle = store.task(for: progress.taskID)?.title ?? ""
+        if let entry {
+            guard let change = context.feedbackRouter.perform({
                 try store.updateTaskQuantityEntry(entry, amount: draft.amount, recordedAt: draft.recordedAt)
-            } else {
-                try store.recordTaskQuantity(progress, amount: draft.amount, recordedAt: draft.recordedAt)
+            }) else { return }
+            if change.before != change.after {
+                let name = String(format: AppStrings.localized("undo.quantity.editedFormat"), taskTitle)
+                context.registerUndo(name: name, refusal: AppStrings.localized("undo.refused.recordChanged")) {
+                    try $0.restoreTaskQuantityEntry(change)
+                }
             }
+            dismiss(animated: true)
+        } else {
+            guard let change = context.feedbackRouter.perform({
+                try store.recordTaskQuantity(progress, amount: draft.amount, recordedAt: draft.recordedAt)
+            }) else { return }
+            let name = String(format: AppStrings.localized("undo.quantity.recordedFormat"), taskTitle)
+            context.registerUndo(name: name, refusal: AppStrings.localized("undo.refused.recordChanged")) {
+                try $0.restoreTaskQuantityEntry(change)
+            }
+            dismiss(animated: true)
         }
     }
 
     private func confirmDelete(_ entry: TaskQuantityEntrySnapshot) {
+        let taskTitle = context.store.task(for: progress.taskID)?.title ?? ""
         confirm(
             title: AppStrings.localized("task.quantity.entry.editor.deleteTitle"),
             message: AppStrings.localized("task.quantity.entry.editor.deleteMessage"),
             actionTitle: AppStrings.localized("task.quantity.entry.editor.deleteConfirm")
         ) { [weak self, context] in
-            self?.run { try context.store.deleteTaskQuantityEntry(entry) }
+            guard let self,
+                  let change = context.feedbackRouter.perform({ try context.store.deleteTaskQuantityEntry(entry) })
+            else { return }
+            let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+            let name = String(format: AppStrings.localized("undo.quantity.deletedFormat"), taskTitle)
+            let toastMessage = String(format: AppStrings.localized("undo.quantity.deletedToastFormat"), taskTitle)
+            context.registerUndo(
+                name: name,
+                toastIn: host,
+                message: toastMessage,
+                refusal: AppStrings.localized("undo.refused.recordChanged")
+            ) { try $0.restoreTaskQuantityEntry(change) }
+            dismiss(animated: true)
         }
-    }
-
-    /// Closes the sheet unless the command failed.
-    private func run(_ command: () throws -> Void) {
-        guard context.feedbackRouter.perform(command) != nil else { return }
-        dismiss(animated: true)
     }
 }

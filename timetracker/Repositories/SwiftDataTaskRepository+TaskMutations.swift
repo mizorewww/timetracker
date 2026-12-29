@@ -94,12 +94,6 @@ nonisolated extension SwiftDataTaskRepository {
         try setCategoryAssignment(categoryID: parentID == nil ? categoryID : nil, forRootTaskID: node.id, now: now)
     }
 
-    func archiveTask(taskID: UUID, now: Date = Date()) throws {
-        guard let node = try task(id: taskID) else { return }
-        node.archivedAt = node.archivedAt ?? now
-        node.markMutated(at: now, deviceID: deviceID)
-    }
-
     @discardableResult
     func updateTaskTitle(taskID: UUID, title: String, now: Date = Date()) throws -> Bool {
         let title = try UserText.name(title, of: .task)

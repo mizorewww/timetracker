@@ -111,7 +111,7 @@ final class LiveActivityCoordinator {
             return
         }
 
-        let staleDate = timer.undoUntil.flatMap { $0 > Date() ? $0 : nil }
+        let staleDate = timer.undo.flatMap { $0.until > Date() ? $0.until : nil }
         let content = ActivityContent(state: timer, staleDate: staleDate)
         let running = activities.filter { [.pending, .active, .stale].contains($0.activityState) }
         // One that the system ended stays on the Lock Screen for hours.

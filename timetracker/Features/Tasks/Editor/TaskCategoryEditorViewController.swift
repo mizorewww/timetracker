@@ -85,23 +85,52 @@ final class TaskCategoryEditorViewController: EditorViewController {
 
     override func save() {
         view.endEditing(true)
-        if context.feedbackRouter.perform({ try context.store.saveTaskCategoryDraft(draft) }) != nil {
-            dismiss(animated: true)
+        let store = context.store
+        guard let outcome = context.feedbackRouter.perform({ try store.saveTaskCategoryDraft(draft) }) else {
+            return
         }
+        if let categoryID = outcome, let saved = store.taskCategory(for: categoryID) {
+            if draft.baseline == nil {
+                context.recordCategoryCreation(categoryID: categoryID)
+            } else {
+                let expectedMutationID = saved.clientMutationID
+                var revert = TaskCategoryEditorDraft(category: saved)
+                revert.title = initialDraft.title
+                revert.colorHex = initialDraft.colorHex
+                revert.iconName = initialDraft.iconName
+                revert.includesInForecast = initialDraft.includesInForecast
+                let name = String(format: AppStrings.localized("undo.category.editedFormat"), saved.title)
+                context.registerUndo(name: name) { store in
+                    guard store.taskCategory(for: categoryID)?.clientMutationID == expectedMutationID else {
+                        return false
+                    }
+                    _ = try store.saveTaskCategoryDraft(revert)
+                    return true
+                }
+            }
+        }
+        dismiss(animated: true)
     }
 
     private func confirmDeletion() {
         guard let baseline = draft.baseline,
               let category = context.store.taskCategory(for: baseline.categoryID) else { return }
+        let categoryTitle = category.title
         confirm(
-            title: String(format: AppStrings.localized("common.deleteNamedFormat"), category.title),
+            title: String(format: AppStrings.localized("common.deleteNamedFormat"), categoryTitle),
             message: AppStrings.localized("taskCategory.delete.confirm.message"),
             actionTitle: AppStrings.localized("taskCategory.delete")
         ) { [weak self] in
-            guard let self else { return }
-            if context.feedbackRouter.perform({ try self.context.store.deleteTaskCategory(baseline: baseline) }) != nil {
-                dismiss(animated: true)
+            guard let self,
+                  let change = context.feedbackRouter.perform({ try self.context.store.deleteTaskCategory(baseline: baseline) })
+            else { return }
+            let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+            let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), categoryTitle)
+            let actionName = String(format: AppStrings.localized("undo.category.deletedFormat"), categoryTitle)
+            context.registerUndo(name: actionName, toastIn: host, message: message) {
+                try $0.restoreDeletedTaskCategory(change)
             }
+            dismiss(animated: true)
         }
     }
 }

@@ -43,6 +43,7 @@ class PageEditorViewController: ListViewController {
     private var lastViewportMetrics: ViewportMetrics?
     private var needsRevealEditingLine = false
     private var contentSizeObservation: NSKeyValueObservation?
+    private lazy var pageUndoTarget = PageUndoTarget(undoManager: context.undoManager)
 
     private var pendingSave: Task<Void, Never>?
     private var typingLine: UUID?
@@ -103,7 +104,7 @@ class PageEditorViewController: ListViewController {
     }()
 
     private lazy var editingToolbar: UIToolbar = {
-        let bar = PageEditorToolbar()
+        let bar = BottomToolbar()
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
@@ -149,12 +150,6 @@ class PageEditorViewController: ListViewController {
     override func viewWillDisappear(_ animated: Bool) { super.viewWillDisappear(animated); settle() }
     @objc private func handleWillResignActive() { settle() }
 
-    /// ⌘Z on another page must not change text that is out of sight.
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        context.undoManager?.removeAllActions(withTarget: self)
-    }
-
     /// A date or a timer the task gets meanwhile changes what the toolbar offers.
     override func updateProperties() {
         super.updateProperties()
@@ -190,6 +185,8 @@ class PageEditorViewController: ListViewController {
     var supportsIndentation: Bool { false }
     var showsAttributeChipsForEditingTask: Bool { false }
     var documentVerticalInsets: (top: CGFloat, bottom: CGFloat)? { nil }
+    /// Shown in an "Undid / Redid" notice only when a body edit is undone while this page is off screen.
+    var pageUndoNoticeName: String? { nil }
 
     func storedLines() -> [PageEditorLine] { [] }
     @discardableResult func save(from _: [PageEditorLine], to _: [PageEditorLine], editing _: UUID?, discarding _: Set<UUID>) -> Set<UUID>? { [] }
@@ -285,7 +282,7 @@ class PageEditorViewController: ListViewController {
                     swapTitles: swaps.map(\.title)
                 ),
                 configuration: { [weak self] state in
-                    ViewConfiguration<PageLineView>(insets: Self.insets(for: line)) { view in
+                    ViewConfiguration<PageLineView>(insets: Self.insets(for: line), fillsWidth: true) { view in
                         guard let self else { return }
                         // The cell also asks again between two reloads, when more has been typed.
                         let current = self.lines.first { $0.id == line.id } ?? line
@@ -389,8 +386,10 @@ class PageEditorViewController: ListViewController {
     }
 
     func edit(_ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = []) {
+        let visible = isVisibleOnScreen
+        let focus = visible ? focus : nil
         // The list may not drop the row that has the keyboard: it would show other rows twice.
-        if focus == nil { view.endEditing(true) }
+        if focus == nil, visible { view.endEditing(true) }
         pendingSave?.cancel(); pendingSave = nil
         let before = lines
         recordUndo { $0.restore(before, from: new) }
@@ -436,10 +435,20 @@ class PageEditorViewController: ListViewController {
     }
 
     func recordUndo(name: String? = nil, _ action: @escaping (PageEditorViewController) -> Void) {
-        context.undoManager?.record(name: name, owner: self) { [weak self] in
-            guard let self else { return false }
+        context.undoManager?.record(
+            name: name,
+            owner: pageUndoTarget,
+            allowsRedo: true
+        ) { [weak self] in
+            guard let self else { return .failed }
+            let wasVisible = isVisibleOnScreen
+            let wasRedo = context.undoManager?.isRedoing == true
+            let offScreenName = wasVisible ? nil : (name ?? pageUndoNoticeName)
             action(self)
-            return true
+            if let offScreenName, name == nil {
+                context.undoManager?.postNotice(actionName: offScreenName, isRedo: wasRedo)
+            }
+            return .undone
         }
     }
 
@@ -451,7 +460,27 @@ class PageEditorViewController: ListViewController {
         pendingSave?.cancel(); pendingSave = nil
         lines = []; saved = []; isDirty = false; createdTasks = [:]; formerTasks = [:]
         // Clear only this page's body edits; other actions remain in window history.
-        context.undoManager?.removeAllActions(withTarget: self)
+        context.undoManager?.removeAllActions(withTarget: pageUndoTarget)
+    }
+
+    private var isVisibleOnScreen: Bool {
+        guard isViewLoaded, let window = view.window else { return false }
+        var ancestor: UIView? = view
+        while let current = ancestor {
+            if current.isHidden || current.alpha <= 0.01 { return false }
+            ancestor = current.superview
+        }
+        guard let topmost = window.rootViewController?.topmostPresented else { return true }
+        return self === topmost || isDescendant(of: topmost)
+    }
+
+    private func isDescendant(of ancestor: UIViewController) -> Bool {
+        var current = parent
+        while let candidate = current {
+            if candidate === ancestor { return true }
+            current = candidate.parent
+        }
+        return false
     }
 
     func focusFirstBodyLine() {
@@ -464,6 +493,7 @@ class PageEditorViewController: ListViewController {
 
     private func restore(_ before: [PageEditorLine], from after: [PageEditorLine]) {
         pendingSave?.cancel(); pendingSave = nil
+        if !isDirty { adopt() }
         if let line = lines.first(where: { $0.id == editingLine }) {
             textView(for: line.id)?.discardComposition(keeping: line.text)
         }
@@ -757,14 +787,17 @@ class PageEditorViewController: ListViewController {
     }
 }
 
-/// Takes every tap on it and in the gap around it. A toolbar passes on those between
-/// its buttons, and the row below would open.
-private final class PageEditorToolbar: UIToolbar {
-    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
-        bounds.insetBy(dx: 0, dy: -8).contains(point)
+/// Owns the target identity for one page's body-edit undo steps so deallocating
+/// the page drops only its own steps without retaining the view controller.
+@MainActor
+private final class PageUndoTarget {
+    weak var undoManager: UndoManager?
+
+    init(undoManager: UndoManager?) {
+        self.undoManager = undoManager
     }
 
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        super.hitTest(point, with: event) ?? (self.point(inside: point, with: event) ? self : nil)
+    isolated deinit {
+        undoManager?.removeAllActions(withTarget: self)
     }
 }

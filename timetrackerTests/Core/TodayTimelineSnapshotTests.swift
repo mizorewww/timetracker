@@ -63,7 +63,7 @@ struct TodayTimelineSnapshotTests {
             secondsFromGMT: TimeZone.current.secondsFromGMT(for: midnight) + 2 * 3600
         ))
 
-        let today = store.todaySnapshot(now: midnight + 12 * 3600, calendar: elsewhere)
+        let today = store.daySnapshot(for: midnight + 12 * 3600, now: midnight + 12 * 3600, calendar: elsewhere)
 
         #expect(today.metrics.grossSeconds == 1800)
         #expect(today.timeline.entries.map(\.taskID) == [task.id])
@@ -99,7 +99,7 @@ struct TodayTimelineSnapshotTests {
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 
-        let today = store.todaySnapshot(now: noon)
+        let today = store.daySnapshot(for: noon, now: noon)
 
         #expect(today.metrics.grossSeconds == 1800 + 1800 + 2700)
         #expect(today.metrics.wallSeconds == 1800 + 3600)
@@ -111,12 +111,12 @@ struct TodayTimelineSnapshotTests {
     func startedTimerIsInTheNextReadAndMarksTodayLive() throws {
         let now = Date()
         let (store, task, _) = try makeStoreWithSegments(now: now)
-        let before = store.todaySnapshot(now: now)
+        let before = store.daySnapshot(for: now, now: now)
         #expect(before.isLive == false)
 
         #expect(try store.startTask(task))
         let later = Date()
-        let after = store.todaySnapshot(now: later)
+        let after = store.daySnapshot(for: later, now: later)
 
         #expect(after.timeline.entries.count == 2)
         #expect(after.isLive)

@@ -88,8 +88,6 @@ struct TaskLifecycleAndCategoryCommandTests {
 
         let order = [first.id, below.id, second.id]
         #expect(store.suggestedTasks.map(\.id) == order)
-        #expect(store.validParentTasks(for: nil).map(\.id) == order)
-        #expect(store.validParentTasks(for: first.id).map(\.id) == [second.id])
     }
 
     /// Two devices each moved one task under the other.
@@ -230,7 +228,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         let moved = try repository.createTask(title: "Moved", parentID: nil)
         let below = try repository.createTask(title: "Below", parentID: moved.id)
         let archived = try repository.createTask(title: "Archived", parentID: nil)
-        try repository.archiveTask(taskID: archived.id)
+        archived.archivedAt = Date()
         let store = TimeTrackerStore()
         try store.configureIfNeeded(context: context)
 

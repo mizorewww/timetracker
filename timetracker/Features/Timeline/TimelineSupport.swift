@@ -74,9 +74,9 @@ final class TimelinePlanActions {
     func showUndo(_ receipt: TimelineUndoReceipt) {
         guard let timeline else { return }
         UndoToast.show(in: timeline, message: receipt.message, actionName: receipt.message) { [weak timeline] in
-            guard receipt.undo() else { return false }
+            guard receipt.undo() else { return .failed }
             timeline?.goTo(receipt.lineID, plannedOn: receipt.undoDay)
-            return true
+            return .undone
         }
         timeline.reveal(receipt.lineID)
     }

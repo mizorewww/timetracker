@@ -411,6 +411,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
                 from: initialDraft,
                 returnDestination: returnDestination
             )
+            context.recordTaskCreation(taskID: taskID, title: draft.title)
             dismiss(animated: true)
             if startsTimer,
                let task = store.task(for: taskID),

@@ -308,6 +308,18 @@ final class TaskAttributeChipsView: UIView {
             valueText: quantityText,
             isEnabled: context.isQuantityIncomplete == false
         )
+        placeSetChipsFirst([
+            (startButton, startText != nil), (dueButton, dueText != nil), (remindButton, remindText != nil),
+            (repeatButton, repeatText != nil), (estimateButton, estimateText != nil), (quantityButton, quantityText != nil),
+        ])
+    }
+
+    /// What a task has is in view without scrolling.
+    private func placeSetChipsFirst(_ chips: [(button: UIButton, isSet: Bool)]) {
+        let order = [addButton] + chips.filter(\.isSet).map(\.button) + chips.filter { $0.isSet == false }.map(\.button)
+        guard stack.arrangedSubviews != order else { return }
+        stack.setArranged(order)
+        scrollView.setContentOffset(.zero, animated: window != nil)
     }
 
     @objc private func checkNotifications() {

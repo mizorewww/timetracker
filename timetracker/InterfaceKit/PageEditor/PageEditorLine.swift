@@ -3,6 +3,7 @@ import Foundation
 /// One line of a page as the editor holds it. Knows no day and no project.
 struct PageEditorLine: Identifiable, Hashable {
     struct Task: Hashable {
+        var title: String
         var isCompleted: Bool
         var colorHex: String?
         var details: [String]
@@ -66,6 +67,11 @@ extension [PageEditorLine] {
     func mergingUp(lineID: UUID) -> EditResult? {
         guard let index = firstIndex(where: { $0.id == lineID }) else { return nil }
         var next = self
+        if next[index].isStep, next[index].isBlank, let title = next[index].task?.title {
+            next[index].isStep = false
+            next[index].text = title
+            return EditResult(lines: next, focus: (lineID, (title as NSString).length))
+        }
         if next[index].kind != .text {
             next[index].kind = .text
             next[index].taskID = nil

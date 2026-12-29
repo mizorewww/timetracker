@@ -90,6 +90,7 @@ final class DayPageViewController: PageEditorViewController {
                     details.append(parent)
                 }
             }
+            if isStep, task?.isCompleted == true { details.append(AppStrings.localized("page.meta.wholeTaskDone")) }
             if let mins = line.minutes, mins > 0 {
                 details.append(String(
                     format: AppStrings.localized("page.meta.dayEstimateFormat"),
@@ -122,6 +123,7 @@ final class DayPageViewController: PageEditorViewController {
                 text: isStep ? line.text : (task?.title ?? line.text),
                 sortOrder: line.sortOrder, taskID: task?.id, isStep: isStep,
                 task: .init(
+                    title: task?.title ?? line.text,
                     isCompleted: isCompleted, colorHex: task?.colorHex, details: details,
                     reason: UserText.note(line.reason), timerKind: timerKind, runningSince: active?.startedAt,
                     isNext: isNext,
@@ -200,8 +202,11 @@ final class DayPageViewController: PageEditorViewController {
 
     override func toggleCompletion(_ line: PageEditorLine) {
         let lineID = line.id
+        // Taking the tick off a step reopens its finished task too, so undo finishes both.
+        let finishedTaskID = line.isStep ? line.taskID.flatMap(store.task(for:)).flatMap { $0.isCompleted ? $0.id : nil } : nil
         setCompletionWithUndo(isCompleted: !(line.task?.isCompleted ?? false)) {
             try $0.setPageLineCompleted(lineID: lineID, isCompleted: $1)
+            if $1, let finishedTaskID { try $0.setTaskCompleted(taskID: finishedTaskID, isCompleted: true) }
         }
     }
 

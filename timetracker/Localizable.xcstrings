@@ -8488,6 +8488,29 @@
         }
       }
     },
+    "page.meta.wholeTaskDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole task done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整个任务已完成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整個任務已完成"
+          }
+        }
+      }
+    },
     "page.nextUp.badge": {
       "extractionState": "manual",
       "localizations": {

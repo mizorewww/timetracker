@@ -178,7 +178,6 @@ class PageEditorViewController: ListViewController {
     func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func canConvertOrRemoveLine(_: PageEditorLine) -> Bool { true }
     func attributeChips(for _: PageEditorLine) -> PageLineAttributeChips? { nil }
-    func reorderLines(_ ids: [UUID], movedID _: UUID?) -> [PageEditorLine] { lines.reordered(ids) }
     func toggleCompletion(_: PageEditorLine) {}
     func openTask(_: PageEditorLine) {}
     func pickExistingTask(then _: @escaping (UUID, String) -> Void) {}
@@ -313,7 +312,7 @@ class PageEditorViewController: ListViewController {
             guard let self else { return }
             let moved = draggingLineID
             draggingLineID = nil
-            commit { _ in self.reorderLines(rowIDs.compactMap(Self.lineID(from:)), movedID: moved) }
+            commit { $0.reordered(rowIDs.compactMap(Self.lineID(from:)), movedID: moved) }
         })
         section.verticalInsets = documentVerticalInsets
         return section

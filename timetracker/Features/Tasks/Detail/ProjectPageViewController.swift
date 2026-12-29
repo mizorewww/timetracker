@@ -612,10 +612,6 @@ final class ProjectPageViewController: PageEditorViewController {
         }
     }
 
-    override func reorderLines(_ ids: [UUID], movedID: UUID?) -> [PageEditorLine] {
-        lines.reorderedHierarchical(ids, movedID: movedID)
-    }
-
     override func canConvertOrRemoveLine(_ line: PageEditorLine) -> Bool {
         guard let id = line.taskID, let task = store.task(for: id) else { return true }
         return store.taskHasEditorProtectedContent(task) == false
@@ -735,15 +731,10 @@ final class ProjectPageViewController: PageEditorViewController {
     /// latest `TaskNode` for `targetID` if it still exists.
     private func performAfterSettling(
         on targetID: UUID,
-        savesAll: Bool = false,
         _ action: (ProjectPageViewController, TaskNode) -> Void
     ) {
         view.endEditing(true)
-        if savesAll {
-            _ = saveNow()
-        } else {
-            settle()
-        }
+        saveNow()
         guard let latest = store.task(for: targetID) else { return }
         action(self, latest)
     }
@@ -839,7 +830,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     func openSubtask(_ subtaskID: UUID) {
-        performAfterSettling(on: subtaskID, savesAll: true) { page, latest in
+        performAfterSettling(on: subtaskID) { page, latest in
             page.store.openTaskDetail(latest.id, in: page.returnDestination, fromTask: page.taskID)
         }
     }
@@ -913,7 +904,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 title: AppStrings.addTime,
                 symbol: "calendar.badge.plus"
             ) { [weak self] in
-                self?.performAfterSettling(on: targetID, savesAll: true) { page, latest in
+                self?.performAfterSettling(on: targetID) { page, latest in
                     page.context.presentationRouter.presentManualTime(taskID: latest.id, using: page.store)
                 }
             })
@@ -923,7 +914,7 @@ final class ProjectPageViewController: PageEditorViewController {
             title: AppStrings.localized("tasks.action.move"),
             symbol: "folder"
         ) { [weak self] in
-            self?.performAfterSettling(on: task.id, savesAll: true) { page, latest in
+            self?.performAfterSettling(on: task.id) { page, latest in
                 TaskActions.presentMove(
                     for: [latest],
                     currentCategoryID: page.store.effectiveCategory(for: latest)?.id,

@@ -1,24 +1,22 @@
 import UIKit
 
 /// Structured-style one-at-a-time Replan sheet using system `.medium` / `.large`
-/// detents and an internal array of inverse closures for step-by-step Undo.
+/// detents. Every step goes into the window's undo history, so it can also be
+/// taken back after the sheet is closed.
 final class TimelineReplanViewController: ListViewController {
     private let actions: TimelinePlanActions
     private let items: [(lineID: UUID, presentation: TimelineLinePresentation, originalStartsAt: Date?)]
     private let displayedDay: Date
     private var currentIndex = 0
-    private var undoStack: [() -> Void] = []
     private var store: TimeTrackerStore { actions.store }
 
     private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in
-        self?.advance(undo: {})
+        self?.advance(name: nil) { true }
     })
 
     private lazy var undoBarItem = UIBarButtonItem(title: AppStrings.localized("common.undo"), primaryAction: UIAction { [weak self] _ in
-        guard let self, let undo = undoStack.popLast(), currentIndex > 0 else { return }
-        undo()
-        currentIndex -= 1
-        reload()
+        guard let undoManager = self?.actions.context.undoManager else { return }
+        undoManager.performWithoutFeedback { undoManager.undo() }
     })
 
     init(actions: TimelinePlanActions, lines: [PageLine], displayedDay: Date) {
@@ -43,8 +41,13 @@ final class TimelineReplanViewController: ListViewController {
         for ip in collectionView.indexPathsForSelectedItems ?? [] { collectionView.deselectItem(at: ip, animated: false) }
     }
 
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if navigationController?.isBeingDismissed == true { actions.context.undoManager?.removeAllActions(withTarget: self) }
+    }
+
     override func makeSections() -> [ListSection] {
-        undoBarItem.isEnabled = !undoStack.isEmpty
+        undoBarItem.isEnabled = currentIndex > 0
         guard items.indices.contains(currentIndex) else {
             title = ""
             navigationItem.rightBarButtonItems = [undoBarItem]
@@ -78,7 +81,7 @@ final class TimelineReplanViewController: ListViewController {
             guard let self else { return }
             let dayKey = TaskRecurrenceDayKey.value(for: slot.day, timeZone: Calendar.current.timeZone)
             if let undo = actions.perform({ try self.store.planPageLine(lineID: item.lineID, dayKey: dayKey, startsAt: slot.startsAt, minutes: item.presentation.minutes) }) {
-                advance { [actions] in actions.apply(undo) }
+                advance(name: moveTitle) { [actions] in actions.apply(undo) }
             }
         }
         moveRow.identifier = "timeline.replan.moveFirstSlot"
@@ -93,23 +96,23 @@ final class TimelineReplanViewController: ListViewController {
         let resolveRows = [
             row("timeline.replan.pickTime", "timeline.replan.pickTime", "clock") { [weak self] in
                 guard let self else { return }
-                let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance(undo: $0.undo) }
+                let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance(name: $0.message, undo: $0.undo) }
                 let nav = SheetNavigationController(rootViewController: editor)
                 nav.modalPresentationStyle = .formSheet
                 present(nav, animated: true)
             },
             row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
-                if let self, actions.toggleCompletion(item.lineID) { advance { [actions] in actions.toggleCompletion(item.lineID) } }
+                self?.complete(item.lineID)
             },
         ]
         var removeRows = [
             row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
-                if let self, let undo = actions.perform({ try self.store.removePlannedPageLine(lineID: item.lineID) }) { advance { [actions] in actions.apply(undo) } }
+                if let self, let undo = actions.perform({ try self.store.removePlannedPageLine(lineID: item.lineID) }) { advance(name: AppStrings.localized("timeline.undo.removed")) { [actions] in actions.apply(undo) } }
             },
         ]
         if store.canReturnLineToInbox(lineID: item.lineID) {
             removeRows.append(row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
-                if let self, let undo = actions.perform({ try self.store.returnPageLineToInbox(lineID: item.lineID) }) { advance { [actions] in actions.apply(undo) } }
+                if let self, let undo = actions.perform({ try self.store.returnPageLineToInbox(lineID: item.lineID) }) { advance(name: AppStrings.localized("timeline.undo.returnedToInbox")) { [actions] in actions.apply(undo) } }
             })
         }
         return [
@@ -120,8 +123,23 @@ final class TimelineReplanViewController: ListViewController {
         ]
     }
 
-    private func advance(undo: @escaping () -> Void) {
-        undoStack.append(undo)
+    private func complete(_ lineID: UUID) {
+        let set: (Bool) -> Bool = { [actions] done in
+            actions.context.feedbackRouter.perform { try actions.store.setPageLineCompleted(lineID: lineID, isCompleted: done) } != nil
+        }
+        if set(true) { advance(name: AppStrings.localized("task.action.complete")) { set(false) } }
+    }
+
+    /// A step without a name wrote nothing and leaves the history with the sheet.
+    private func advance(name: String?, undo: @escaping () -> Bool) {
+        let index = currentIndex
+        actions.context.undoManager?.record(name: name, owner: name == nil ? self : store) { [weak self, actions, displayedDay] in
+            guard undo() else { return false }
+            actions.onSelectDay?(displayedDay)
+            self?.currentIndex = index
+            self?.reload()
+            return true
+        }
         currentIndex += 1
         reload()
     }

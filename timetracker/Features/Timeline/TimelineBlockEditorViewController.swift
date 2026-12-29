@@ -278,9 +278,9 @@ final class TimelineBlockEditorViewController: EditorViewController {
                     : moved ? actions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: start, currentDay: displayedDay)
                     : planUndo != nil ? String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(minutes * 60))
                     : AppStrings.localized("timeline.undo.updated")
-                receipt = (msg, planUndo.flatMap(actions.undoDay(for:)) ?? initialDraft.day, { [actions] in
-                    if let planUndo { actions.apply(planUndo) }
-                    if renamed { actions.rename(lineID, from: trimmed, to: oldTitle) }
+                receipt = (lineID, msg, planUndo.flatMap(actions.undoDay(for:)) ?? initialDraft.day, { [actions] in
+                    let didMove = planUndo.map(actions.apply) ?? true
+                    return (!renamed || actions.rename(lineID, from: trimmed, to: oldTitle)) && didMove
                 })
             }
         }

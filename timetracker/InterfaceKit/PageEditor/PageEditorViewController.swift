@@ -208,32 +208,7 @@ class PageEditorViewController: ListViewController {
         isCompleted: Bool,
         apply: @escaping (TimeTrackerStore, Bool) throws -> Void
     ) {
-        let actionName = AppStrings.localized(isCompleted ? "task.action.complete" : "task.action.reopen")
-        Self.performCompletionWithUndo(
-            isCompleted: isCompleted,
-            actionName: actionName,
-            in: context,
-            apply: apply
-        )
-    }
-
-    @discardableResult
-    private static func performCompletionWithUndo(
-        isCompleted: Bool,
-        actionName: String,
-        in context: SceneContext,
-        apply: @escaping (TimeTrackerStore, Bool) throws -> Void
-    ) -> Bool {
-        guard context.feedbackRouter.perform({ try apply(context.store, isCompleted) }) != nil else { return false }
-        context.undoManager?.record(name: actionName, owner: context.store) {
-            Self.performCompletionWithUndo(
-                isCompleted: !isCompleted,
-                actionName: actionName,
-                in: context,
-                apply: apply
-            )
-        }
-        return true
+        context.setCompletionWithUndo(isCompleted: isCompleted, apply: apply)
     }
 
     func presentFieldAlert(

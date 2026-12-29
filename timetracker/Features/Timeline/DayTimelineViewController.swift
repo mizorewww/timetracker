@@ -21,6 +21,7 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
+    private static let messageHeight: CGFloat = 96
     private var store: TimeTrackerStore { context.store }
     private var currentDayKey: String { TaskRecurrenceDayKey.value(for: day, timeZone: Calendar.current.timeZone) }
 
@@ -81,6 +82,7 @@ final class DayTimelineViewController: UIViewController,
         view.backgroundColor = .systemBackground
         planActions.toastHost = self
         planActions.onSelectDay = onSelectDay
+        planActions.onShowUndo = { [weak self] in self?.reveal($0) }
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
         trayView.canReturnToInbox = { [weak self] in self?.store.canReturnLineToInbox(lineID: $0) ?? false }
@@ -366,6 +368,14 @@ final class DayTimelineViewController: UIViewController,
         case .inboxItem: return [schedule]
         case .pageLine, nil: return []
         }
+    }
+
+    /// Brings a block that changed above the message about it.
+    private func reveal(_ lineID: UUID) {
+        updatePropertiesIfNeeded()
+        guard var frame = layout.frameForPlanBlock(lineID: lineID) else { return }
+        frame.size.height += Self.messageHeight
+        collectionView.scrollRectToVisible(frame, animated: true)
     }
 
     // MARK: - Selection & Resize Overlay

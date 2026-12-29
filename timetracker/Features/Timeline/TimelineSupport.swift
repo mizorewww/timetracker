@@ -59,7 +59,7 @@ struct TimelineLinePresentation: Equatable {
     }
 }
 
-typealias TimelineUndoReceipt = (message: String, undoDay: Date?, undo: () -> Void)
+typealias TimelineUndoReceipt = (lineID: UUID, message: String, undoDay: Date?, undo: () -> Bool)
 
 /// Timeline command runner using `UndoToast` for undo + Cmd+Z, shared free-slot
 /// lookup, and unified row actions for VoiceOver and the editor sheet.
@@ -68,6 +68,7 @@ final class TimelinePlanActions {
     let context: SceneContext
     weak var toastHost: UIViewController?
     var onSelectDay: ((Date) -> Void)?
+    var onShowUndo: ((UUID) -> Void)?
     var store: TimeTrackerStore { context.store }
 
     init(context: SceneContext) { self.context = context }
@@ -76,9 +77,9 @@ final class TimelinePlanActions {
         guard let host = toastHost else { return }
         UndoToast.show(in: host, message: receipt.message, actionName: receipt.message) { [weak self] in
             if let day = receipt.undoDay { self?.onSelectDay?(day) }
-            receipt.undo()
-            return true
+            return receipt.undo()
         }
+        onShowUndo?(receipt.lineID)
     }
 
     @discardableResult
@@ -88,14 +89,13 @@ final class TimelinePlanActions {
         return undo
     }
 
-    func apply(_ change: PlanChange) { _ = context.feedbackRouter.perform { try self.store.undoPlanChange(change) } }
-    func receipt(for undo: PlanChange, message: String) -> TimelineUndoReceipt { (message, undoDay(for: undo), { [weak self] in self?.apply(undo) }) }
+    func apply(_ change: PlanChange) -> Bool { context.feedbackRouter.perform { try self.store.undoPlanChange(change) } != nil }
+    func receipt(for undo: PlanChange, message: String) -> TimelineUndoReceipt { (undo.lineID, message, undoDay(for: undo), { [self] in apply(undo) }) }
     func undoDay(for change: PlanChange) -> Date? { change.before.startsAt.map { Calendar.current.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: change.before.dayKey, timeZone: Calendar.current.timeZone) }
 
-    @discardableResult
-    func toggleCompletion(_ lineID: UUID) -> Bool {
-        guard let line = store.pageLine(id: lineID) else { return false }
-        return context.feedbackRouter.perform { try self.store.setPageLineCompleted(lineID: lineID, isCompleted: !self.store.isPageLineCompleted(line)) } != nil
+    func toggleCompletion(_ lineID: UUID) {
+        guard let line = store.pageLine(id: lineID) else { return }
+        context.setCompletionWithUndo(isCompleted: !store.isPageLineCompleted(line)) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: $1) }
     }
 
     @discardableResult

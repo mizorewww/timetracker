@@ -28,6 +28,8 @@ final class TasksViewController: SearchableListViewController {
     /// on their way would lose them.
     private var inlineAddCount = 0
     private var revealedTaskID: UUID?
+    /// While a category is being added, so that the new one can be scrolled to.
+    private var categoryIDsBeforeAdding: Set<UUID>?
 
     private lazy var addButton: UIBarButtonItem = {
         let button = UIBarButtonItem(image: UIImage(systemName: "plus"), menu: UIMenu(children: [
@@ -135,6 +137,12 @@ final class TasksViewController: SearchableListViewController {
                 scrollToRow(store.rootTask(for: task).id.uuidString)
             }
         }
+        if let known = categoryIDsBeforeAdding,
+           let section = store.taskTreeReadIndex.sections.first(where: { $0.categoryID.map(known.contains) == false })
+        {
+            categoryIDsBeforeAdding = nil
+            scrollToRow("header.\(section.id)")
+        }
     }
 
     override func makeSections() -> [ListSection] {
@@ -184,10 +192,12 @@ final class TasksViewController: SearchableListViewController {
             return []
         }
         showEmptyState(nil)
+        // What is still to do comes before what is done.
+        let ordered = targets.filter { $0.actionTask.isCompleted == false } + targets.filter(\.actionTask.isCompleted)
         return [ListSection(
             id: SectionID.search,
             header: AppStrings.localized("tasks.searchResults"),
-            rows: targets.map { target in
+            rows: ordered.map { target in
                 projectRow(
                     for: target,
                     rowID: "search.\(target.displayTask.id.uuidString)",
@@ -602,7 +612,8 @@ final class TasksViewController: SearchableListViewController {
             RowAction(
                 title: AppStrings.localized("taskCategory.new"),
                 symbol: "square.grid.2x2"
-            ) {
+            ) { [weak self, store] in
+                self?.categoryIDsBeforeAdding = Set(store.taskCategories.map(\.id))
                 router.present(.taskCategoryEditor(TaskCategoryEditorDraft()))
             },
         ].map(\.menuElement)

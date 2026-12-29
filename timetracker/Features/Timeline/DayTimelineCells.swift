@@ -124,9 +124,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
 
         metaLabel.attributedText = meta(item, style: style)
-        // One line gets smaller to fit. With the name of a day it takes two.
-        let isOneDay = Calendar.current.isDate(item.placement.fullInterval.start, inSameDayAs: item.placement.fullInterval.end)
-        metaLabel.numberOfLines = narrow && !isOneDay ? 2 : 1
+        // The end may go below the start, but must be there.
+        metaLabel.numberOfLines = narrow ? 2 : 1
         let titleStyle: UIFont.TextStyle = narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
         let note = NSMutableAttributedString()

@@ -133,7 +133,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 }
                 c.stepper.accessibilityLabel = durTitle
                 c.stepper.value = Double(max(5, draft.durationMinutes))
-                c.stepper.onlyAction(for: .valueChanged) { [weak self, weak s = c.stepper] in
+                c.stepper.onlyAction(for: .valueChanged) { [weak self, weak s = c.stepper, weak field = c.field] in
+                    field?.resignFirstResponder()
                     if let s { self?.draft.durationMinutes = Int(s.value) }
                     self?.userEditedDuration = true
                     self?.reload()

@@ -470,9 +470,14 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         fatalError("init(coder:) is not supported")
     }
 
-    /// Leaves marked text (an unfinished input-method composition) alone.
+    /// What the row asked for while the user was typing.
+    private var waitingText: String?
+
+    /// A field being edited keeps its own text until the editing ends. Setting
+    /// it makes UIKit handle the keys still waiting, here amid a list update.
     func setTextIfNeeded(_ value: String) {
-        guard markedTextRange == nil, echo.isNew(value), text != value else { return }
+        guard isEditing == false else { return waitingText = value }
+        guard echo.isNew(value), text != value else { return }
         text = value
     }
 
@@ -523,6 +528,10 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     }
 
     func textFieldDidEndEditing(_: UITextField) {
+        if let waitingText {
+            self.waitingText = nil
+            setTextIfNeeded(waitingText)
+        }
         onEndEditing?()
     }
 }
@@ -596,8 +605,9 @@ final class FormTextView: UITextView, UITextViewDelegate {
         fatalError("init(coder:) is not supported")
     }
 
+    /// A view being edited keeps its own text, as in `FormTextField`.
     func setTextIfNeeded(_ value: String) {
-        guard markedTextRange == nil, echo.isNew(value), text != value else { return }
+        guard isFirstResponder == false, echo.isNew(value), text != value else { return }
         text = value
     }
 

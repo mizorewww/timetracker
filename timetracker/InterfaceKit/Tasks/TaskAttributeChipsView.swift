@@ -342,43 +342,22 @@ final class TaskAttributeChipsView: UIView {
     private func dueMenuElements() -> [UIMenuElement] {
         let now = Date()
         let calendar = Calendar.current
-        let todayDue = TaskAttributeFormatter.dateOnlyDueDate(for: now, calendar: calendar)
-        let tomorrowDate = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
-        let tomorrowDue = TaskAttributeFormatter.dateOnlyDueDate(for: tomorrowDate, calendar: calendar)
-        let nextMondayDue = TaskAttributeFormatter.dateOnlyDueDate(
-            for: TaskAttributeFormatter.nextMondayDate(now: now, calendar: calendar),
-            calendar: calendar
-        )
+        let days = [
+            ("task.attr.today", "sun.max", now),
+            ("task.attr.tomorrow", "sunrise", calendar.date(byAdding: .day, value: 1, to: now) ?? now),
+            ("task.attr.nextMonday", "calendar", TaskAttributeFormatter.nextMondayDate(now: now, calendar: calendar)),
+        ]
 
-        func isSameDateOnly(_ target: Date) -> Bool {
-            guard let dueAt = values.dueAt,
-                  TaskAttributeFormatter.hasExplicitDueTime(dueAt, calendar: calendar) == false
-            else { return false }
-            return calendar.isDate(dueAt, inSameDayAs: target)
+        var items: [UIMenuElement] = days.map { key, symbol, day in
+            UIAction(
+                title: AppStrings.localized(key),
+                image: UIImage(systemName: symbol),
+                state: values.dueAt.map { calendar.isDate($0, inSameDayAs: day) } == true ? .on : .off
+            ) { [weak self] _ in
+                self?.updateValues { $0.dueAt = TaskAttributeFormatter.dueDate(on: day, keepingTimeOf: $0.dueAt) }
+            }
         }
-
-        var items: [UIMenuElement] = [
-            UIAction(
-                title: AppStrings.localized("task.attr.today"),
-                image: UIImage(systemName: "sun.max"),
-                state: isSameDateOnly(todayDue) ? .on : .off
-            ) { [weak self] _ in
-                self?.updateValues { $0.dueAt = todayDue }
-            },
-            UIAction(
-                title: AppStrings.localized("task.attr.tomorrow"),
-                image: UIImage(systemName: "sunrise"),
-                state: isSameDateOnly(tomorrowDue) ? .on : .off
-            ) { [weak self] _ in
-                self?.updateValues { $0.dueAt = tomorrowDue }
-            },
-            UIAction(
-                title: AppStrings.localized("task.attr.nextMonday"),
-                image: UIImage(systemName: "calendar"),
-                state: isSameDateOnly(nextMondayDue) ? .on : .off
-            ) { [weak self] _ in
-                self?.updateValues { $0.dueAt = nextMondayDue }
-            },
+        items += [
             UIAction(
                 title: AppStrings.localized("task.attr.chooseDate"),
                 image: UIImage(systemName: "calendar.badge.plus")

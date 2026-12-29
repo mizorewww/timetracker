@@ -162,6 +162,19 @@ nonisolated enum TaskAttributeFormatter {
         return calendar.date(bySettingHour: 23, minute: 59, second: 0, of: start) ?? start
     }
 
+    /// Another day for a deadline, at the time of day it had.
+    static func dueDate(
+        on day: Date,
+        keepingTimeOf dueAt: Date?,
+        calendar: Calendar = .autoupdatingCurrent
+    ) -> Date {
+        guard let dueAt, hasExplicitDueTime(dueAt, calendar: calendar) else {
+            return dateOnlyDueDate(for: day, calendar: calendar)
+        }
+        let time = calendar.dateComponents([.hour, .minute], from: dueAt)
+        return calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: day) ?? day
+    }
+
     static func hasExplicitDueTime(
         _ dueAt: Date,
         calendar: Calendar = .autoupdatingCurrent

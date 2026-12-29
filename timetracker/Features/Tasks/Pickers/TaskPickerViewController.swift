@@ -511,7 +511,8 @@ final class TaskPickerViewController: SearchableListViewController {
 
     private func runTimerAction(_ taskID: UUID, alongside: Bool = false) {
         // A second tap while the sheet leaves would hit the row that moved there.
-        guard navigationController?.isBeingDismissed != true, let task = store.task(for: taskID) else { return }
+        guard navigationController?.isBeingDismissed != true, context.isDoubleTap(onTimerOf: taskID) == false,
+              let task = store.task(for: taskID) else { return }
         if let segment = store.activeSegment(for: taskID) {
             context.stop(segment)
         } else {

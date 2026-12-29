@@ -1,42 +1,6 @@
 {
-  "originHash" : "3939f87b049b14474a69536b9ffa43c075ee813c1decb01f91cc5d16d1b52b52",
+  "originHash" : "4cdad746817ac9ed37e44dbe90a2ff25fc018954899b7d513e41a4bfc70f065a",
   "pins" : [
-    {
-      "identity" : "displaylink",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Lakr233/DisplayLink.git",
-      "state" : {
-        "revision" : "dbe72cc026bed8996c3a0c01f1ad12720770afbd",
-        "version" : "3.0.2"
-      }
-    },
-    {
-      "identity" : "litext",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Lakr233/Litext",
-      "state" : {
-        "revision" : "14c1b3048d5cf85cda275926936d8fd053fc460e",
-        "version" : "3.8.3"
-      }
-    },
-    {
-      "identity" : "lrucache",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/nicklockwood/LRUCache",
-      "state" : {
-        "revision" : "f0570e943ea4445d258113ba73f50cb2b7e564ac",
-        "version" : "1.3.0"
-      }
-    },
-    {
-      "identity" : "markdownview",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Lakr233/MarkdownView",
-      "state" : {
-        "revision" : "336de8bc23767330cd751e2c6d8d20bb1fabe762",
-        "version" : "4.9.4"
-      }
-    },
     {
       "identity" : "snapkit",
       "kind" : "remoteSourceControl",
@@ -44,33 +8,6 @@
       "state" : {
         "revision" : "e27a338a03a5f388de759da63f9baf7988ed9e00",
         "version" : "6.0.0"
-      }
-    },
-    {
-      "identity" : "swift-cmark",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-cmark",
-      "state" : {
-        "revision" : "08ddb528923cc1a6527e02b7a1aee9e516ca749a",
-        "version" : "0.9.0"
-      }
-    },
-    {
-      "identity" : "swift-collections",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-collections",
-      "state" : {
-        "revision" : "c423e344e9d88520855da70b8e51c38624895e8b",
-        "version" : "1.7.8"
-      }
-    },
-    {
-      "identity" : "swiftmath",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/mgriebling/SwiftMath",
-      "state" : {
-        "revision" : "fa8244ed032f4a1ade4cb0571bf87d2f1a9fd2d7",
-        "version" : "1.7.3"
       }
     }
   ],

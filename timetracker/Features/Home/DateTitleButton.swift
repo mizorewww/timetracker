@@ -1,65 +1,16 @@
 import SnapKit
 import UIKit
 
-/// Navigation bar title button showing the selected day's primary title
-/// ("今天" / "昨天" / "明天" / date) and subtitle ("12 月 29 日 周二"),
-/// tapping it opens the system `UICalendarView` picker.
+/// Navigation bar title button built with `UIButton.Configuration` (title, subtitle, chevron).
 final class DateTitleButton: PressableButton {
-    private let stack = UIStackView()
-    private let titleRow = UIStackView()
-    private let titleTextLabel = UILabel()
-    private let chevronView = UIImageView()
-    private let subtitleTextLabel = UILabel()
-
     override init(frame: CGRect) {
         super.init(frame: frame)
         accessibilityIdentifier = "home.dateTitle"
         accessibilityTraits = [.button, .header]
         accessibilityHint = AppStrings.localized("today.calendar.openHint")
-
-        titleTextLabel.font = Theme.font(.headline, weight: .semibold)
-        titleTextLabel.textColor = .label
-        titleTextLabel.adjustsFontForContentSizeCategory = true
-        titleTextLabel.maximumContentSizeCategory = .accessibilityMedium
-        titleTextLabel.lineBreakMode = .byTruncatingTail
-
-        chevronView.image = UIImage(
-            systemName: "chevron.down",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-        )
-        chevronView.tintColor = .secondaryLabel
-        chevronView.setContentHuggingPriority(.required, for: .horizontal)
-        chevronView.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        titleRow.axis = .horizontal
-        titleRow.alignment = .center
-        titleRow.spacing = 4
-        titleRow.isUserInteractionEnabled = false
-        titleRow.addArrangedSubview(titleTextLabel)
-        titleRow.addArrangedSubview(chevronView)
-
-        subtitleTextLabel.font = Theme.font(.caption1, weight: .regular)
-        subtitleTextLabel.textColor = .secondaryLabel
-        subtitleTextLabel.adjustsFontForContentSizeCategory = true
-        subtitleTextLabel.maximumContentSizeCategory = .accessibilityMedium
-        subtitleTextLabel.lineBreakMode = .byTruncatingTail
-
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 1
-        stack.isUserInteractionEnabled = false
-        stack.addArrangedSubview(titleRow)
-        stack.addArrangedSubview(subtitleTextLabel)
-
-        addSubview(stack)
-        stack.snp.makeConstraints { make in
-            make.center.equalToSuperview()
-            make.horizontalEdges.greaterThanOrEqualToSuperview().inset(8)
-            make.verticalEdges.greaterThanOrEqualToSuperview().inset(2)
-        }
+        maximumContentSizeCategory = .accessibilityMedium
         snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Theme.minimumTarget)
-            make.width.greaterThanOrEqualTo(120)
         }
     }
 
@@ -69,16 +20,13 @@ final class DateTitleButton: PressableButton {
     }
 
     func configure(day: Date, today: Date, calendar: Calendar = .current) {
+        let monthDayWeekday = day.formatted(
+            Date.FormatStyle(calendar: calendar).month(.abbreviated).day().weekday(.abbreviated)
+        )
         let primary: String
         let subtitle: String
-        let monthDayWeekday = day.formatted(
-            Date.FormatStyle(calendar: calendar)
-                .month(.abbreviated)
-                .day()
-                .weekday(.abbreviated)
-        )
         if calendar.isDate(day, inSameDayAs: today) {
-            primary = AppStrings.localized("today.date.today")
+            primary = AppStrings.today
             subtitle = monthDayWeekday
         } else if let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
                   calendar.isDate(day, inSameDayAs: yesterday)
@@ -98,21 +46,43 @@ final class DateTitleButton: PressableButton {
             subtitle = day.formatted(Date.FormatStyle(calendar: calendar).weekday(.wide))
         }
 
-        titleTextLabel.text = primary
-        subtitleTextLabel.text = subtitle
+        var config = UIButton.Configuration.plain()
+        config.titleAlignment = .center
+        config.titleLineBreakMode = .byTruncatingTail
+        config.subtitleLineBreakMode = .byTruncatingTail
+        config.titlePadding = 1
+        config.imagePlacement = .trailing
+        config.imagePadding = 4
+        config.contentInsets = .init(top: 2, leading: 8, bottom: 2, trailing: 8)
+        config.image = UIImage(
+            systemName: "chevron.down",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+        )
+        config.baseForegroundColor = .secondaryLabel
+        config.attributedTitle = AttributedString(primary, attributes: AttributeContainer([
+            .font: Theme.font(.headline, weight: .semibold),
+            .foregroundColor: UIColor.label,
+        ]))
+        config.attributedSubtitle = AttributedString(subtitle, attributes: AttributeContainer([
+            .font: Theme.font(.caption1),
+            .foregroundColor: UIColor.secondaryLabel,
+        ]))
+        configuration = config
         accessibilityLabel = "\(primary), \(subtitle)"
-        invalidateIntrinsicContentSize()
+        sizeToFit()
     }
 }
 
 /// System `UICalendarView` picker for jumping to any past or future day.
-final class DayCalendarPickerViewController: UIViewController, UICalendarSelectionSingleDateDelegate {
+final class DayCalendarPickerViewController: UIViewController, UICalendarViewDelegate, UICalendarSelectionSingleDateDelegate {
     private let calendarView = UICalendarView()
     private let initialDay: Date
+    private let hasActivity: (Date) -> Bool
     private let onSelectDay: (Date) -> Void
 
-    init(selectedDay: Date, onSelectDay: @escaping (Date) -> Void) {
+    init(selectedDay: Date, hasActivity: @escaping (Date) -> Bool, onSelectDay: @escaping (Date) -> Void) {
         initialDay = selectedDay
+        self.hasActivity = hasActivity
         self.onSelectDay = onSelectDay
         super.init(nibName: nil, bundle: nil)
         title = AppStrings.localized("today.calendar.title")
@@ -129,12 +99,10 @@ final class DayCalendarPickerViewController: UIViewController, UICalendarSelecti
 
         if Calendar.current.isDateInToday(initialDay) == false {
             navigationItem.leftBarButtonItem = UIBarButtonItem(
-                title: AppStrings.localized("today.date.today"),
+                title: AppStrings.today,
                 primaryAction: UIAction { [weak self] _ in
-                    guard let self else { return }
-                    let today = Calendar.current.startOfDay(for: Date())
-                    onSelectDay(today)
-                    dismiss(animated: true)
+                    self?.onSelectDay(Calendar.current.startOfDay(for: Date()))
+                    self?.dismiss(animated: true)
                 }
             )
         }
@@ -146,6 +114,7 @@ final class DayCalendarPickerViewController: UIViewController, UICalendarSelecti
         calendarView.calendar = .autoupdatingCurrent
         calendarView.locale = .autoupdatingCurrent
         calendarView.fontDesign = .rounded
+        calendarView.delegate = self
         let selection = UICalendarSelectionSingleDate(delegate: self)
         let components = Calendar.current.dateComponents([.year, .month, .day], from: initialDay)
         selection.setSelected(components, animated: false)
@@ -158,6 +127,14 @@ final class DayCalendarPickerViewController: UIViewController, UICalendarSelecti
             make.horizontalEdges.equalTo(view.safeAreaLayoutGuide).inset(12)
             make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(12)
         }
+    }
+
+    func calendarView(
+        _ calendarView: UICalendarView,
+        decorationFor dateComponents: DateComponents
+    ) -> UICalendarView.Decoration? {
+        guard let date = calendarView.calendar.date(from: dateComponents), hasActivity(date) else { return nil }
+        return .default(color: .tertiaryLabel, size: .small)
     }
 
     func dateSelection(_: UICalendarSelectionSingleDate, didSelectDate dateComponents: DateComponents?) {

@@ -29,199 +29,40 @@ extension TimeTrackerStore {
         _ = pageLinesRevision
         _ = taskReadModelRevision
         guard line.kind == .task else { return false }
+        let taskCompleted = line.taskID.flatMap { taskByID[$0]?.isCompleted }
         if line.hasCustomStep {
-            return line.completedAt != nil
+            return line.completedAt != nil || taskCompleted == true
         }
-        if let taskID = line.taskID, let task = taskByID[taskID] {
-            return task.isCompleted
-        }
-        return line.completedAt != nil
-    }
-
-    func savePageTextLine(
-        id: UUID,
-        dayKey: String,
-        kind: PageLineKind,
-        text: String,
-        sortOrder: Double? = nil
-    ) throws {
-        try performStoreCommand(
-            eventsForOutcome: { $0 ? [.pageLinesChanged] : [] }
-        ) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).saveTextLine(
-                id: id, dayKey: dayKey, kind: kind, text: text, sortOrder: sortOrder
-            )
-        }
-    }
-
-    func updatePageLineText(
-        lineID: UUID,
-        dayKey: String,
-        kind: PageLineKind,
-        text: String
-    ) throws {
-        try performStoreCommand(eventsForOutcome: { $0 }) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).updateLineText(
-                lineID: lineID, dayKey: dayKey, kind: kind, text: text
-            )
-        }
-    }
-
-    func setPageLineKind(
-        lineID: UUID,
-        dayKey: String,
-        kind: PageLineKind,
-        currentText: String
-    ) throws {
-        try performStoreCommand(eventsForOutcome: { $0 }) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).setKind(
-                lineID: lineID, dayKey: dayKey, kind: kind, currentText: currentText
-            )
-        }
+        return taskCompleted ?? (line.completedAt != nil)
     }
 
     @discardableResult
-    func linkExistingTaskToPage(
-        dayKey: String,
-        taskID: UUID,
-        replacingEmptyLineID: UUID?,
-        insertAfterLineID: UUID?
-    ) throws -> UUID? {
-        try performStoreCommand(
-            eventsForOutcome: { $0 != nil ? [.pageLinesChanged] : [] }
-        ) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).linkExistingTask(
-                dayKey: dayKey,
-                taskID: taskID,
-                replacingEmptyLineID: replacingEmptyLineID,
-                insertAfterLineID: insertAfterLineID
-            )
-        }
-    }
-
-    func setPageLineStepText(lineID: UUID, stepText: String?) throws {
-        try performStoreCommand(
-            eventsForOutcome: { $0 ? [.pageLinesChanged] : [] }
-        ) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).setStepText(
-                lineID: lineID, stepText: stepText
-            )
-        }
-    }
-
-    func setPageLineEstimatedMinutes(lineID: UUID, minutes: Int?) throws {
-        try performStoreCommand(
-            eventsForOutcome: { $0 ? [.pageLinesChanged] : [] }
-        ) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).setEstimatedMinutes(
-                lineID: lineID, minutes: minutes
-            )
-        }
-    }
-
-    func togglePageLineCompletion(lineID: UUID) throws {
-        try performStoreCommand(eventsForOutcome: { $0 }) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).toggleCompletion(lineID: lineID)
-        }
-    }
-
-    @discardableResult
-    func deletePageLine(lineID: UUID) throws -> PageLineRecordSnapshot? {
-        try performStoreCommand(
-            eventsForOutcome: { $0 != nil ? [.pageLinesChanged] : [] }
-        ) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).deleteLine(lineID: lineID)
-        }
-    }
-
-    func restorePageLine(_ snapshot: PageLineRecordSnapshot) throws {
-        try performStoreCommand(
-            eventsForOutcome: { $0 ? [.pageLinesChanged] : [] }
-        ) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).restoreLine(snapshot)
-        }
-    }
-
-    func splitPageLine(
-        lineID: UUID,
-        dayKey: String,
-        currentKind: PageLineKind,
-        firstText: String,
-        insertBefore: Bool = false,
-        newLineID: UUID,
-        newKind: PageLineKind,
-        newText: String
-    ) throws {
-        try performStoreCommand(eventsForOutcome: { $0 }) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).splitLine(
-                lineID: lineID,
-                dayKey: dayKey,
-                currentKind: currentKind,
-                firstText: firstText,
-                insertBefore: insertBefore,
-                newLineID: newLineID,
-                newKind: newKind,
-                newText: newText
-            )
-        }
-    }
-
-    func insertPastedPageLines(
-        anchorLineID: UUID,
-        dayKey: String,
-        anchorKind: PageLineKind,
-        updatedAnchorText: String,
-        additionalLines: [(id: UUID, kind: PageLineKind, text: String)]
-    ) throws {
-        try performStoreCommand(eventsForOutcome: { $0 }) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).insertPastedLines(
-                anchorLineID: anchorLineID,
-                dayKey: dayKey,
-                anchorKind: anchorKind,
-                updatedAnchorText: updatedAnchorText,
-                additionalLines: additionalLines
-            )
-        }
-    }
-
-    @discardableResult
-    func mergePageLineIntoPrevious(
-        lineID: UUID,
-        previousLineID: UUID,
-        mergedText: String
-    ) throws -> PageLineRecordSnapshot? {
+    func savePageLines(
+        page: PageTarget,
+        from old: [PageEditorLine],
+        to new: [PageEditorLine],
+        editing: UUID?,
+        discarding: Set<UUID> = []
+    ) throws -> Set<UUID> {
         try performStoreCommand(eventsForOutcome: \.events) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).mergeIntoPrevious(
-                lineID: lineID,
-                previousLineID: previousLineID,
-                mergedText: mergedText
+            try StoreScopedPageLineCommandCoordinator(session: session).save(
+                page: page, from: old, to: new, editing: editing, discarding: discarding
             )
-        }.deleted
+        }.createdTaskIDs
     }
 
-    func reorderPageLines(dayKey: String, orderedLineIDs: [UUID]) throws {
-        try performStoreCommand(
-            eventsForOutcome: { $0 ? [.pageLinesChanged] : [] }
-        ) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).reorderLines(
-                dayKey: dayKey, orderedLineIDs: orderedLineIDs
+    func setPageLineCompleted(lineID: UUID, isCompleted: Bool) throws {
+        try performStoreCommand(eventsForOutcome: { $0 }) { session in
+            try StoreScopedPageLineCommandCoordinator(session: session).setCompleted(
+                lineID: lineID, isCompleted: isCompleted
             )
         }
     }
 
-    @discardableResult
-    func promotePageLineBefore(
-        lineID: UUID,
-        beforeLineID: UUID,
-        dayKey: String
-    ) throws -> [UUID]? {
-        try performStoreCommand(
-            eventsForOutcome: { $0 != nil ? [.pageLinesChanged] : [] }
-        ) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).promoteLineBefore(
-                lineID: lineID,
-                beforeLineID: beforeLineID,
-                dayKey: dayKey
+    func setPageLineMinutes(lineID: UUID, minutes: Int?) throws {
+        try performStoreCommand(eventsForOutcome: { $0 ? [.pageLinesChanged] : [] }) { session in
+            try StoreScopedPageLineCommandCoordinator(session: session).setMinutes(
+                lineID: lineID, minutes: minutes
             )
         }
     }

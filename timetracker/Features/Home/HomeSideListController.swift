@@ -21,25 +21,66 @@ final class HomeSupplementarySectionsBuilder {
         quickStartCache = nil
     }
 
-    func quickStartSection(limit: Int, presenter: UIViewController) -> ListSection {
+    /// Builds Quick Start (today without task lines only), Day Records (not on future days),
+    /// and Countdowns using one shared rule for both narrow and wide layouts.
+    func sections(
+        for day: Date,
+        snapshot: TodaySnapshot,
+        hasTaskLines: Bool,
+        quickStartLimit: Int,
+        isRecordsExpanded: Bool,
+        presenter: UIViewController,
+        backgroundColor: UIColor? = nil,
+        onToggleRecords: @escaping () -> Void
+    ) -> [ListSection] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let targetDay = calendar.startOfDay(for: day)
+        var result: [ListSection] = []
+        if calendar.isDate(targetDay, inSameDayAs: today), hasTaskLines == false {
+            result.append(quickStartSection(limit: quickStartLimit, presenter: presenter, backgroundColor: backgroundColor))
+        }
+        if targetDay <= today {
+            result.append(recordsSection(
+                snapshot: snapshot,
+                isExpanded: isRecordsExpanded,
+                presenter: presenter,
+                backgroundColor: backgroundColor,
+                onToggle: onToggleRecords
+            ))
+        }
+        if let countdowns = countdownsSection(backgroundColor: backgroundColor) {
+            result.append(countdowns)
+        }
+        return result
+    }
+
+    func quickStartSection(limit: Int, presenter: UIViewController, backgroundColor: UIColor? = nil) -> ListSection {
         let tasks = quickStartTasks(limit: limit)
-        let rows = tasks.map { task in
-            let isRunning = store.activeSegment(for: task.id) != nil
-            return ListRow.task(
+        let rows = tasks.map { task -> ListRow in
+            let timerKind = store.timerActionKind(for: task)
+            var row = ListRow.task(
                 TaskRowContent(
                     identity: store.taskIdentityPresentation(for: task),
-                    timer: .init(
-                        kind: isRunning ? .running : store.timerActionKind(for: task),
-                        isEnabled: isRunning == false
-                    ),
-                    accessibilityValue: isRunning ? AppStrings.localized("status.running") : nil,
-                    accessibilityHint: AppStrings.localized("tasks.openDetail")
+                    timer: .init(kind: timerKind),
+                    accessibilityValue: timerKind == .stop ? AppStrings.localized("status.running") : nil,
+                    accessibilityHint: timerKind.accessibilityHint
                 ),
                 id: "quickStart.\(task.id)",
                 actions: TaskActions(task: task, context: context, presenter: presenter),
                 onTimer: { [context] in context.toggleTimer(for: task) },
-                onSelect: { [store] in store.openTaskDetail(task.id, in: .today) }
+                onSelect: { [context] in
+                    TaskTimerButton.playFeedback()
+                    context.toggleTimer(for: task)
+                }
             )
+            row.menu.insert(
+                RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [store] in
+                    store.openTaskDetail(task.id, in: .today)
+                },
+                at: 0
+            )
+            return row
         }
         let edit = ListRow.button(
             id: "quickStart.edit",
@@ -52,11 +93,10 @@ final class HomeSupplementarySectionsBuilder {
         }
         return ListSection(
             id: "quickStart",
-            headerConfiguration: SectionHeaderView.configuration(
-                title: AppStrings.quickStart, info: .quickStart, presenter: presenter
-            ),
+            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.quickStart),
             footer: tasks.isEmpty ? AppStrings.localized("quickStart.empty.description") : nil,
-            rows: rows + [edit]
+            rows: rows + [edit],
+            backgroundColor: backgroundColor
         )
     }
 
@@ -64,6 +104,7 @@ final class HomeSupplementarySectionsBuilder {
         snapshot: TodaySnapshot,
         isExpanded: Bool,
         presenter: UIViewController,
+        backgroundColor: UIColor? = nil,
         onToggle: @escaping () -> Void
     ) -> ListSection {
         let title: String = if snapshot.metrics.wallSeconds > 0 {
@@ -112,11 +153,12 @@ final class HomeSupplementarySectionsBuilder {
                 identifier: "home.records.disclosure",
                 onToggle: onToggle
             ),
-            rows: rows
+            rows: rows,
+            backgroundColor: backgroundColor
         )
     }
 
-    func countdownsSection() -> ListSection? {
+    func countdownsSection(backgroundColor: UIColor? = nil) -> ListSection? {
         let events = store.countdownEvents
         guard events.isEmpty == false else { return nil }
         return ListSection(
@@ -129,7 +171,8 @@ final class HomeSupplementarySectionsBuilder {
                     lines: [.caption(event.date.formatted(.dateTime.year().month(.wide).day()))],
                     value: TimeDisplayFormatter.countdown(to: event.date)
                 ))
-            }
+            },
+            backgroundColor: backgroundColor
         )
     }
 
@@ -156,10 +199,6 @@ final class HomeSideListController: ListViewController {
         didSet { reload() }
     }
 
-    var showsQuickStart = true {
-        didSet { reload() }
-    }
-
     var isRecordsExpanded = false {
         didSet { reload() }
     }
@@ -178,25 +217,23 @@ final class HomeSideListController: ListViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        let snapshot = context.store.daySnapshot(for: selectedDay, now: max(clock.now, Date()))
+        let store = context.store
+        let snapshot = store.daySnapshot(for: selectedDay, now: max(clock.now, Date()))
+        let dayKey = TaskRecurrenceDayKey.value(for: selectedDay, timeZone: Calendar.current.timeZone)
+        let hasTaskLines = store.visiblePageLines(forDayKey: dayKey).contains { $0.kind == .task && $0.taskID != nil }
         clock.refresh(
-            isLive: snapshot.isLive,
+            isLive: !store.activeSegments.isEmpty || snapshot.isLive,
             showsSeconds: snapshot.isLive && snapshot.metrics.wallSeconds < 60
         )
-        var result: [ListSection] = []
-        if showsQuickStart {
-            result.append(builder.quickStartSection(limit: 6, presenter: self))
-        }
-        result.append(builder.recordsSection(
+        return builder.sections(
+            for: selectedDay,
             snapshot: snapshot,
-            isExpanded: isRecordsExpanded,
+            hasTaskLines: hasTaskLines,
+            quickStartLimit: 6,
+            isRecordsExpanded: isRecordsExpanded,
             presenter: self
         ) { [weak self] in
             self?.onToggleRecords?()
-        })
-        if let countdowns = builder.countdownsSection() {
-            result.append(countdowns)
         }
-        return result
     }
 }

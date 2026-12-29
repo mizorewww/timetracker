@@ -22,6 +22,10 @@ final class PageTextView: UITextView, UITextViewDelegate {
     private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool)?
 
     override var undoManager: UndoManager? { pageUndoManager ?? super.undoManager }
+    /// `isUserInteractionEnabled` stays false while idle so taps and drags pass
+    /// through; keep `canBecomeFirstResponder` true so UIKit can restore focus
+    /// after an alert dismisses.
+    override var canBecomeFirstResponder: Bool { isEditable && !isHidden && window != nil }
 
     init() {
         super.init(frame: .zero, textContainer: nil)
@@ -85,17 +89,21 @@ final class PageTextView: UITextView, UITextViewDelegate {
             .foregroundColor: color,
             .strikethroughStyle: struckThrough ? NSUnderlineStyle.single.rawValue : 0,
         ]
-        typingAttributes = attributes
+        let textChanged = text != value
         let styleSame = appliedStyle?.font == font && appliedStyle?.color == color && appliedStyle?.struck == struckThrough
-        guard text != value || !styleSame else { updatePlaceholderVisibility(); return }
+        guard textChanged || !styleSame else { updatePlaceholderVisibility(); return }
 
         let previous = selectedRange
         appliedStyle = (font, color, struckThrough)
         attributedText = NSAttributedString(string: value, attributes: attributes)
+        // Setting an empty text leaves the attributes of the row shown before.
+        typingAttributes = attributes
+        let maxOffset = (value as NSString).length
         if isFirstResponder {
-            let maxOffset = (value as NSString).length
             let loc = min(previous.location, maxOffset)
             selectedRange = NSRange(location: loc, length: min(previous.length, maxOffset - loc))
+        } else if textChanged {
+            selectedRange = NSRange(location: maxOffset, length: 0)
         }
         updatePlaceholderVisibility()
     }

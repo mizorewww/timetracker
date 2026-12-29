@@ -87,13 +87,20 @@ struct StoreScopedPageLineCommandCoordinator {
                 }
             }
 
-            // Delete newly created tasks on Undo only when they have no tracked time.
+            // Delete newly created tasks on Undo only when they have no time, notes, subtasks, or checklist items.
             for taskID in discarding {
                 guard let node = try taskRepo.task(id: taskID) else { continue }
-                let hasTime = try context.fetch(
+                let hasNotes = UserText.note(node.notes) != nil
+                let hasTime = try !context.fetch(
                     FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == taskID })
-                ).visibleDeduplicatedByID().isEmpty == false
-                if !hasTime {
+                ).visibleDeduplicatedByID().isEmpty
+                let hasSubtasks = try !context.fetch(
+                    FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID })
+                ).visibleDeduplicatedByID().isEmpty
+                let hasChecklist = try !context.fetch(
+                    FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID })
+                ).visibleDeduplicatedByID().isEmpty
+                if !hasNotes, !hasTime, !hasSubtasks, !hasChecklist {
                     node.markDeleted(at: now, deviceID: deviceID)
                     events.insert(.tasksChanged)
                 }
@@ -106,14 +113,22 @@ struct StoreScopedPageLineCommandCoordinator {
         try session.withFreshMutationContext { context in
             guard let line = try visibleLine(id: lineID, context: context), line.kind == .task else { return [] }
             let now = Date(), deviceID = DeviceIdentity.current
+            let repo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             if let taskID = line.taskID, !line.hasCustomStep {
-                let repo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
                 return try repo.setTaskCompleted(taskID: taskID, isCompleted: isCompleted) ? [.tasksChanged] : []
             }
-            guard (line.completedAt != nil) != isCompleted else { return [] }
-            line.completedAt = isCompleted ? now : nil
-            line.markMutated(at: now, deviceID: deviceID)
-            return [.pageLinesChanged]
+            var events: Set<StoreDomainEvent> = []
+            if (line.completedAt != nil) != isCompleted {
+                line.completedAt = isCompleted ? now : nil
+                line.markMutated(at: now, deviceID: deviceID)
+                events.insert(.pageLinesChanged)
+            }
+            if !isCompleted, let taskID = line.taskID,
+               try repo.setTaskCompleted(taskID: taskID, isCompleted: false)
+            {
+                events.insert(.tasksChanged)
+            }
+            return events
         }
     }
 

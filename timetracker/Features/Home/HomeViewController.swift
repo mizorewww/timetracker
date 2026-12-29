@@ -87,8 +87,8 @@ final class HomeViewController: UIViewController {
         }
 
         weekStrip.snp.makeConstraints { make in
-            make.top.equalTo(mainColumn.safeAreaLayoutGuide.snp.top)
-            make.horizontalEdges.equalToSuperview()
+            // Not below a sidebar.
+            make.top.horizontalEdges.equalTo(mainColumn.safeAreaLayoutGuide)
         }
         body.snp.makeConstraints { make in
             make.top.equalTo(weekStrip.snp.bottom)
@@ -175,17 +175,22 @@ final class HomeViewController: UIViewController {
         _ = store.analyticsRevision
         _ = store.taskReadModelRevision
 
-        weekStrip.configure(selectedDay: selectedDay, today: actualToday, calendar: calendar) { [store] day, key in
-            guard let interval = calendar.dateInterval(of: .day, for: day) else { return false }
-            return store.hasPageActivity(forDayKey: key)
-                || !store.scheduledPageLines(overlapping: interval).isEmpty
-                || !store.visibleSegments(overlapping: interval, now: now).isEmpty
+        weekStrip.configure(selectedDay: selectedDay, today: actualToday, calendar: calendar) { [weak self] day, _ in
+            self?.hasActivity(on: day, calendar: calendar, now: now) ?? false
         }
 
         dayPage.show(selectedDay)
         dayPage.isRecordsExpanded = isRecordsExpanded
 
         timeline.day = selectedDay
+    }
+
+    private func hasActivity(on day: Date, calendar: Calendar = .current, now: Date = Date()) -> Bool {
+        let key = TaskRecurrenceDayKey.value(for: day, timeZone: calendar.timeZone)
+        if store.hasPageActivity(forDayKey: key) { return true }
+        guard let interval = calendar.dateInterval(of: .day, for: day) else { return false }
+        return !store.scheduledPageLines(overlapping: interval).isEmpty
+            || !store.visibleSegments(overlapping: interval, now: now).isEmpty
     }
 
     func handleRetapTodayTab() {
@@ -219,15 +224,18 @@ final class HomeViewController: UIViewController {
         view.endEditing(true)
         dayPage.settle()
         let nav = UINavigationController(
-            rootViewController: DayCalendarPickerViewController(selectedDay: selectedDay) { [weak self] in self?.selectDay($0) }
+            rootViewController: DayCalendarPickerViewController(
+                selectedDay: selectedDay,
+                hasActivity: { [weak self] in self?.hasActivity(on: $0) ?? false }
+            ) { [weak self] in self?.selectDay($0) }
         )
         if splitViewController != nil || traitCollection.horizontalSizeClass == .regular {
             nav.modalPresentationStyle = .popover
-            nav.preferredContentSize = CGSize(width: 360, height: 420)
+            nav.preferredContentSize = CGSize(width: 360, height: 560)
             nav.popoverPresentationController?.sourceItem = dateTitleButton
         } else {
             nav.modalPresentationStyle = .pageSheet
-            nav.sheetPresentationController?.detents = [.custom { min(490, $0.maximumDetentValue) }, .large()]
+            nav.sheetPresentationController?.detents = [.custom { min(620, $0.maximumDetentValue) }, .large()]
             nav.sheetPresentationController?.showsGrabberForTouch()
         }
         present(nav, animated: true)

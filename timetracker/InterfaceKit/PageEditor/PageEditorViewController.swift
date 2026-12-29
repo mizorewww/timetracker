@@ -19,7 +19,10 @@ class PageEditorViewController: ListViewController {
     private var editingLine: UUID?
     private var pendingSave: Task<Void, Never>?
     private var typingLine: UUID?
-    private var createdTaskIDs: Set<UUID> = []
+    /// The task each line was turned into here. Taking that back takes the task away too.
+    private var createdTasks: [UUID: UUID] = [:]
+    /// What lines turned into text were, so that turning one back does not create a second task.
+    private var formerTasks: [UUID: PageEditorLine] = [:]
 
     /// Undo registration stays disabled except inside `recordUndo(_:)` so UIKit's
     /// built-in UITextView typing undo cannot register into this manager.
@@ -41,22 +44,48 @@ class PageEditorViewController: ListViewController {
         return control
     }()
 
-    private(set) lazy var accessoryToolbar: UIToolbar = {
+    private var secondaryToolbarHandler: (() -> Void)?
+
+    private lazy var secondaryToolbarItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(
+            title: AppStrings.localized("page.toolbar.existingTask"),
+            style: .plain,
+            target: self,
+            action: #selector(runSecondaryToolbarAction)
+        )
+        item.accessibilityIdentifier = "page.toolbar.existingTask"
+        return item
+    }()
+
+    private(set) lazy var accessoryToolbar: UIView = {
         let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 48))
-        bar.autoresizingMask = .flexibleWidth
-        let insertTask = UIBarButtonItem(title: AppStrings.localized("page.toolbar.existingTask"), primaryAction: UIAction { [weak self] _ in self?.insertExistingTask() })
-        insertTask.accessibilityIdentifier = "page.toolbar.existingTask"
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
         kind.hidesSharedBackground = true
-        bar.items = [kind, insertTask, .flexibleSpace(), dismiss]
+        bar.items = [kind, secondaryToolbarItem, .flexibleSpace(), dismiss]
         bar.sizeToFit()
-        return bar
+        bar.autoresizingMask = [.flexibleWidth, .flexibleBottomMargin]
+        let container = UIInputView(
+            frame: CGRect(x: 0, y: 0, width: bar.bounds.width, height: bar.bounds.height + 8),
+            inputViewStyle: .default
+        )
+        container.autoresizingMask = .flexibleWidth
+        container.addSubview(bar)
+        return container
     }()
 
     override var undoManager: UndoManager? { pageUndoManager }
+    /// The page takes undo while no line has the caret. Without its own input view a menu would bring the keyboard up.
     override var canBecomeFirstResponder: Bool { true }
+    override var inputView: UIView? { noInputView }
+    /// A closing sheet asks for this; the caret stays in the line that has it.
+    @discardableResult
+    override func becomeFirstResponder() -> Bool {
+        editingLine.flatMap(textView(for:))?.becomeFirstResponder() ?? super.becomeFirstResponder()
+    }
+
+    private let noInputView = UIView()
     private var isBlankPlaceholder: Bool { saved.isEmpty && lines.count == 1 && lines[0].isEmptyDraft }
 
     override func viewDidLoad() {
@@ -64,13 +93,18 @@ class PageEditorViewController: ListViewController {
         collectionView.selfSizingInvalidation = .enabledIncludingConstraints
         liftsRows = true
         let blankView = UIView()
-        blankView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapOnBlank)))
+        blankView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapOnBlank(_:))))
         collectionView.backgroundView = blankView
         NotificationCenter.default.addObserver(self, selector: #selector(handleWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
     }
 
     /// The app may have been stopped with the caret still in a new task.
-    override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); settle() }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        becomeFirstResponder()
+        settle()
+    }
+
     override func viewWillDisappear(_ animated: Bool) { super.viewWillDisappear(animated); settle() }
     @objc private func handleWillResignActive() { settle() }
 
@@ -79,6 +113,7 @@ class PageEditorViewController: ListViewController {
     func storedLines() -> [PageEditorLine] { [] }
     @discardableResult func save(from _: [PageEditorLine], to _: [PageEditorLine], editing _: UUID?, discarding _: Set<UUID>) -> Set<UUID>? { [] }
     func actions(for _: PageEditorLine) -> [RowAction] { [] }
+    func toolbarAction(for _: PageEditorLine) -> RowAction? { nil }
     func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func toggleCompletion(_: PageEditorLine) {}
     func toggleTimer(_: PageEditorLine) {}
@@ -136,9 +171,13 @@ class PageEditorViewController: ListViewController {
         if !isDirty, saved.isEmpty, cleaned.isEmpty { adopt(); reload(); return }
         guard let created = save(from: saved, to: cleaned, editing: editingLine, discarding: []) else { return }
         isDirty = false
-        createdTaskIDs.formUnion(created)
         adopt()
+        remember(created)
         reload()
+    }
+
+    private func remember(_ created: Set<UUID>) {
+        for line in lines { if let taskID = line.taskID, created.contains(taskID) { createdTasks[line.id] = taskID } }
     }
 
     private func adopt() {
@@ -160,16 +199,19 @@ class PageEditorViewController: ListViewController {
     }
 
     func edit(_ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = []) {
+        // The list may not drop the row that has the keyboard: it would show other rows twice.
+        if focus == nil { view.endEditing(true) }
         pendingSave?.cancel(); pendingSave = nil
         let before = lines
-        recordUndo { $0.restore(before) }
+        recordUndo { $0.restore(before, from: new) }
+        for line in before where line.taskID != nil { formerTasks[line.id] = line }
 
         lines = new; editingLine = focus?.id; typingLine = nil; isDirty = true
         let cleaned = lines.cleaningEmptyDrafts(keeping: editingLine)
         if let created = save(from: saved, to: cleaned, editing: editingLine, discarding: discarding) {
             isDirty = false
-            createdTaskIDs.formUnion(created)
             adopt()
+            remember(created)
         }
 
         if let focus, let existing = textView(for: focus.id), !existing.isFirstResponder { existing.becomeFirstResponder() }
@@ -196,41 +238,61 @@ class PageEditorViewController: ListViewController {
         pageUndoManager.registerUndo(withTarget: self, handler: action)
         pageUndoManager.endUndoGrouping()
         pageUndoManager.disableUndoRegistration()
+        // A shake asks the first responder, and a row that went away or a menu leaves none.
+        if editingLine == nil { DispatchQueue.main.async { [weak self] in self?.claimUndo() } }
+    }
+
+    private func claimUndo() {
+        guard editingLine == nil, view.window?.rootViewController?.presentedViewController == nil else { return }
+        becomeFirstResponder()
     }
 
     func prepareForPageSwitch() {
         view.endEditing(true); editingLine = nil; typingLine = nil
         settle()
         pendingSave?.cancel(); pendingSave = nil
-        lines = []; saved = []; isDirty = false; createdTaskIDs = []
+        lines = []; saved = []; isDirty = false; createdTasks = [:]; formerTasks = [:]
         pageUndoManager.removeAllActions()
         // Removing all actions turned registration on again.
         pageUndoManager.disableUndoRegistration()
     }
 
-    private func restore(_ rawTarget: [PageEditorLine]) {
+    private func restore(_ before: [PageEditorLine], from after: [PageEditorLine]) {
         pendingSave?.cancel(); pendingSave = nil
         let currentByID = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
-        let target = rawTarget.map { line -> PageEditorLine in
+        let target = lines.takingBack(from: after, to: before).map { line -> PageEditorLine in
             guard line.kind == .task, line.taskID == nil, !line.isBlank,
-                  let taskID = currentByID[line.id]?.taskID, createdTaskIDs.contains(taskID)
+                  let taskID = currentByID[line.id]?.taskID, createdTasks[line.id] == taskID
             else { return line }
             var reused = line; reused.taskID = taskID; return reused
         }
         let kept = Set(target.compactMap(\.taskID))
-        let discarding = Set(lines.compactMap(\.taskID)).intersection(createdTaskIDs).subtracting(kept)
+        // Only undo takes back making the task; redo may just take its line off the page again.
+        let discarding = pageUndoManager.isUndoing
+            ? Set(lines.compactMap { line in line.taskID.flatMap { createdTasks[line.id] == $0 ? $0 : nil } }).subtracting(kept) : []
         edit(target, focus: caret(in: target), discarding: discarding)
     }
 
     // MARK: - Text, Toolbar & Drag Callbacks
 
-    func didBeginEditing(_ id: UUID) { editingLine = id; typingLine = nil; updateToolbarKind() }
+    func didBeginEditing(_ id: UUID) {
+        editingLine = id
+        typingLine = nil
+        updateToolbarKind()
+        // Wait one runloop turn so the text view finishes placing its caret and the
+        // keyboard layout guide updates the list bounds before revealing the caret.
+        DispatchQueue.main.async { [weak self] in
+            self?.textView(for: id)?.revealCaret()
+        }
+    }
 
     func didChangeText(_ text: String, for id: UUID) {
         guard let idx = lines.firstIndex(where: { $0.id == id }) else { return }
         if typingLine != id {
             let before = lines
-            recordUndo { $0.restore(before) }
+            var after = lines
+            after[idx].text = text
+            recordUndo { $0.restore(before, from: after) }
             typingLine = id
         }
         lines[idx].text = text
@@ -258,7 +320,25 @@ class PageEditorViewController: ListViewController {
         if let line = lines.first(where: { $0.id == id }) { action(self, line) }
     }
 
-    @objc private func handleTapOnBlank() {
+    func swapNext(currentID: UUID, with candidateID: UUID) {
+        commit { $0.moving(lineID: candidateID, before: currentID) }
+        scrollToRow(Self.rowPrefix + candidateID.uuidString, at: .centeredVertically, animated: true)
+    }
+
+    func menuElements(for id: UUID) -> [UIMenuElement] {
+        guard let line = lines.first(where: { $0.id == id }) else { return [] }
+        return RowAction.menu(actions(for: line))?.children ?? []
+    }
+
+    @objc private func handleTapOnBlank(_ gesture: UITapGestureRecognizer) {
+        if let first = lines.first,
+           let firstFrame = cell(forRow: Self.rowPrefix + first.id.uuidString)?.frame,
+           gesture.location(in: collectionView).y < firstFrame.minY
+        {
+            focusLine(first.id, offset: 0)
+            return
+        }
+        if isInLaterSection(gesture.location(in: collectionView)) { return }
         if let last = lines.last, last.isEmptyDraft { focusLine(last.id, offset: 0); return }
         if isDirty { settle() }
         let (next, id) = lines.appendingEmptyTextLine()
@@ -267,23 +347,60 @@ class PageEditorViewController: ListViewController {
         focusLine(id, offset: 0); updateToolbarKind()
     }
 
+    /// A tap that just misses something below the document is not meant for it.
+    private func isInLaterSection(_ point: CGPoint) -> Bool {
+        guard collectionView.numberOfSections > 1, let header = collectionView.layoutAttributesForSupplementaryElement(
+            ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: 1)
+        ) else { return false }
+        return (header.frame.minY ... max(header.frame.minY, collectionView.contentSize.height)).contains(point.y)
+    }
+
     private func didSelectKindSegment() {
         let kinds: [PageLineKind] = [.text, .heading, .task]
         guard let id = editingLine, kinds.indices.contains(kindControl.selectedSegmentIndex) else { return }
-        let next = lines.settingKind(kinds[kindControl.selectedSegmentIndex], for: id)
+        var next = lines.settingKind(kinds[kindControl.selectedSegmentIndex], for: id)
+        if let index = next.firstIndex(where: { $0.id == id }), next[index].kind == .task, next[index].taskID == nil,
+           let former = formerTasks[id]
+        {
+            next[index].taskID = former.taskID
+            next[index].isStep = former.isStep
+        }
         if next != lines { edit(next, focus: (id, textView(for: id)?.selectedRange.location ?? 0)) }
     }
 
+    @objc private func runSecondaryToolbarAction() {
+        if let handler = secondaryToolbarHandler {
+            handler()
+        } else {
+            insertExistingTask()
+        }
+    }
+
     private func insertExistingTask() {
-        let anchorID = editingLine; settle()
+        let anchorID = editingLine
+        // A closing sheet gives the caret back to the line that had it, not to the new one.
+        view.endEditing(true); settle()
         pickExistingTask { [weak self] taskID, title in
-            self?.commit { $0.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID) }
+            guard let self else { return }
+            if let existing = lines.first(where: { $0.taskID == taskID }) {
+                scrollToRow(Self.rowPrefix + existing.id.uuidString, at: .centeredVertically, animated: true)
+                return
+            }
+            let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)
+            let focus: (UUID, Int)? = anchorID == nil ? nil
+                : next.first(where: { $0.taskID == taskID }).map { ($0.id, ($0.text as NSString).length) }
+            edit(next, focus: focus)
         }
     }
 
     private func focusLine(_ id: UUID, offset: Int) {
         let rowID = Self.rowPrefix + id.uuidString
-        if cell(forRow: rowID) == nil { scrollToRow(rowID, at: .bottom, animated: false); collectionView.layoutIfNeeded() }
+        // A row that grew may have pushed this one out of sight. The list then hides its cell, which cannot take the caret.
+        collectionView.layoutIfNeeded()
+        if cell(forRow: rowID)?.isHidden != false {
+            scrollToRow(rowID, at: .bottom, animated: false)
+            collectionView.layoutIfNeeded()
+        }
         guard let view = textView(for: id) else { return }
         if !view.isFirstResponder { view.becomeFirstResponder() }
         view.setCaret(utf16Offset: offset)
@@ -298,6 +415,15 @@ class PageEditorViewController: ListViewController {
         guard let id = editingLine, let line = lines.first(where: { $0.id == id }) else { return }
         let idx = switch line.kind { case .text: 0; case .heading: 1; case .task: 2 }
         if kindControl.selectedSegmentIndex != idx { kindControl.selectedSegmentIndex = idx }
+        if let action = toolbarAction(for: line) {
+            secondaryToolbarItem.title = action.title
+            secondaryToolbarItem.accessibilityIdentifier = "page.toolbar.lineAction"
+            secondaryToolbarHandler = action.handler
+        } else {
+            secondaryToolbarItem.title = AppStrings.localized("page.toolbar.existingTask")
+            secondaryToolbarItem.accessibilityIdentifier = "page.toolbar.existingTask"
+            secondaryToolbarHandler = nil
+        }
     }
 
     private func swapOptions(excluding lineID: UUID) -> [(id: UUID, title: String)] {
@@ -310,9 +436,8 @@ class PageEditorViewController: ListViewController {
 
     private static func insets(for line: PageEditorLine) -> NSDirectionalEdgeInsets {
         switch line.kind {
-        case .heading: .init(top: 14, leading: 16, bottom: 4, trailing: 16)
-        case .text: .init(top: 5, leading: 16, bottom: 5, trailing: 16)
-        case .task: line.task?.isNext == true ? .init(top: 18, leading: 28, bottom: 18, trailing: 28) : .init(top: 4, leading: 12, bottom: 4, trailing: 12)
+        case .heading, .text: .init(top: 0, leading: 16, bottom: 0, trailing: 16)
+        case .task: line.task?.isNext == true ? .init(top: 18, leading: 28, bottom: 18, trailing: 28) : .init(top: 0, leading: 12, bottom: 0, trailing: 12)
         }
     }
 }

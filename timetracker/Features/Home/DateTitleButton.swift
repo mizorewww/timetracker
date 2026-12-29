@@ -74,13 +74,15 @@ final class DateTitleButton: PressableButton {
 }
 
 /// System `UICalendarView` picker for jumping to any past or future day.
-final class DayCalendarPickerViewController: UIViewController, UICalendarSelectionSingleDateDelegate {
+final class DayCalendarPickerViewController: UIViewController, UICalendarViewDelegate, UICalendarSelectionSingleDateDelegate {
     private let calendarView = UICalendarView()
     private let initialDay: Date
+    private let hasActivity: (Date) -> Bool
     private let onSelectDay: (Date) -> Void
 
-    init(selectedDay: Date, onSelectDay: @escaping (Date) -> Void) {
+    init(selectedDay: Date, hasActivity: @escaping (Date) -> Bool, onSelectDay: @escaping (Date) -> Void) {
         initialDay = selectedDay
+        self.hasActivity = hasActivity
         self.onSelectDay = onSelectDay
         super.init(nibName: nil, bundle: nil)
         title = AppStrings.localized("today.calendar.title")
@@ -112,6 +114,7 @@ final class DayCalendarPickerViewController: UIViewController, UICalendarSelecti
         calendarView.calendar = .autoupdatingCurrent
         calendarView.locale = .autoupdatingCurrent
         calendarView.fontDesign = .rounded
+        calendarView.delegate = self
         let selection = UICalendarSelectionSingleDate(delegate: self)
         let components = Calendar.current.dateComponents([.year, .month, .day], from: initialDay)
         selection.setSelected(components, animated: false)
@@ -124,6 +127,14 @@ final class DayCalendarPickerViewController: UIViewController, UICalendarSelecti
             make.horizontalEdges.equalTo(view.safeAreaLayoutGuide).inset(12)
             make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(12)
         }
+    }
+
+    func calendarView(
+        _ calendarView: UICalendarView,
+        decorationFor dateComponents: DateComponents
+    ) -> UICalendarView.Decoration? {
+        guard let date = calendarView.calendar.date(from: dateComponents), hasActivity(date) else { return nil }
+        return .default(color: .tertiaryLabel, size: .small)
     }
 
     func dateSelection(_: UICalendarSelectionSingleDate, didSelectDate dateComponents: DateComponents?) {

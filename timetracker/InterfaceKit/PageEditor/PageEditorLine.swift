@@ -3,6 +3,7 @@ import Foundation
 /// One line of a page as the editor holds it. Knows no day and no project.
 struct PageEditorLine: Identifiable, Hashable {
     struct Task: Hashable {
+        var title: String
         var isCompleted: Bool
         var colorHex: String?
         var details: [String]
@@ -49,7 +50,7 @@ extension [PageEditorLine] {
 
         let (head, tail, loc, end) = Self.slice(line.text, removing: utf16Range)
         if loc == 0, end == 0, !line.isBlank {
-            next.insert(PageEditorLine(id: UUID(), kind: line.kind == .heading ? .text : line.kind, text: "", sortOrder: 0), at: index)
+            next.insert(PageEditorLine(id: UUID(), kind: .text, text: "", sortOrder: 0), at: index)
             next.assignSortOrder(at: index)
             return EditResult(lines: next, focus: (line.id, 0))
         }
@@ -66,6 +67,11 @@ extension [PageEditorLine] {
     func mergingUp(lineID: UUID) -> EditResult? {
         guard let index = firstIndex(where: { $0.id == lineID }) else { return nil }
         var next = self
+        if next[index].isStep, next[index].isBlank, let title = next[index].task?.title {
+            next[index].isStep = false
+            next[index].text = title
+            return EditResult(lines: next, focus: (lineID, (title as NSString).length))
+        }
         if next[index].kind != .text {
             next[index].kind = .text
             next[index].taskID = nil
@@ -144,6 +150,17 @@ extension [PageEditorLine] {
         next.append(created)
         next.assignSortOrder(at: next.count - 1)
         return (next, created.id)
+    }
+
+    /// Takes back one step. What the step left alone stays as it is now: it may have changed elsewhere since.
+    func takingBack(from after: [PageEditorLine], to before: [PageEditorLine]) -> [PageEditorLine] {
+        let now = Dictionary(uniqueKeysWithValues: map { ($0.id, $0) })
+        let left = Dictionary(uniqueKeysWithValues: after.map { ($0.id, $0) })
+        let kept = before.compactMap { line in
+            left[line.id]?.persistedFieldsEqual(line) == true ? now[line.id] : line
+        }
+        let known = Set(before.map(\.id)).union(left.keys)
+        return (kept + filter { !known.contains($0.id) }).sorted { $0.sortOrder < $1.sortOrder }
     }
 
     func removing(lineID: UUID) -> [PageEditorLine] { filter { $0.id != lineID } }

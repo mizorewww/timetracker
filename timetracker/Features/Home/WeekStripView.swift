@@ -77,6 +77,9 @@ final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewD
         let width = collectionView.bounds.width
         if width > 0, abs(width - lastLayoutWidth) > 0.5 {
             lastLayoutWidth = width
+            // The days keep the width from before a sidebar appeared until they are laid out again.
+            collectionView.collectionViewLayout.invalidateLayout()
+            collectionView.layoutIfNeeded()
             scrollToWeek(containing: selectedDay, animated: false)
         }
     }
@@ -100,6 +103,11 @@ final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewD
         ) as? WeekDayCell else { return UICollectionViewCell() }
         configureCell(cell, at: indexPath)
         return cell
+    }
+
+    /// A week made ready off screen may be older than the selection.
+    func collectionView(_: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        if let cell = cell as? WeekDayCell { configureCell(cell, at: indexPath) }
     }
 
     func collectionView(_: UICollectionView, didSelectItemAt indexPath: IndexPath) {

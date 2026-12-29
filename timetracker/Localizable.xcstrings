@@ -8172,19 +8172,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Estimate"
+            "value": "Clear Planned Time"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除预计时长"
+            "value": "清除这天预计"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除預計時長"
+            "value": "清除這天預計"
           }
         }
       }
@@ -8218,19 +8218,42 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estimated Duration"
+            "value": "Time Planned for This Day"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "预计时长"
+            "value": "这天预计多久"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "預計時長"
+            "value": "這天預計多久"
+          }
+        }
+      }
+    },
+    "page.menu.completeWholeTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete Whole Task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成整个任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成整個任務"
           }
         }
       }
@@ -8241,19 +8264,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estimated Duration"
+            "value": "Time Planned for This Day"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "预计时长"
+            "value": "这天预计多久"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "預計時長"
+            "value": "這天預計多久"
           }
         }
       }
@@ -8327,6 +8350,29 @@
         }
       }
     },
+    "page.menu.reopenWholeTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen Whole Task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复整个任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復整個任務"
+          }
+        }
+      }
+    },
     "page.menu.swapNextUp": {
       "extractionState": "manual",
       "localizations": {
@@ -8350,6 +8396,52 @@
         }
       }
     },
+    "page.meta.dayEstimateFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ planned"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这天预计 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這天預計 %@"
+          }
+        }
+      }
+    },
+    "page.meta.estimateFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est. %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预计 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預計 %@"
+          }
+        }
+      }
+    },
     "page.meta.lastNoteFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -8369,6 +8461,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次：%@"
+          }
+        }
+      }
+    },
+    "page.meta.lastStoppedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last worked until %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次做到 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次做到 %@"
+          }
+        }
+      }
+    },
+    "page.meta.wholeTaskDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole task done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整个任务已完成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整個任務已完成"
           }
         }
       }

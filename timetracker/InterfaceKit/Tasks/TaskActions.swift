@@ -269,6 +269,26 @@ struct TaskActions {
     }
 
     @MainActor
+    static func toggleFavorite(_ target: TaskRowActionTarget, in context: SceneContext, presenter: UIViewController) {
+        let previousIDs = context.store.quickStartTaskIDs
+        let isFavorited = context.store.isFavorited(target)
+        let nextIDs = isFavorited
+            ? previousIDs.filter { $0 != target.favoriteTaskID && $0 != target.displayTask.id }
+            : previousIDs + [target.favoriteTaskID]
+        guard context.feedbackRouter.perform({ try context.store.setQuickStartTaskIDs(nextIDs) }) != nil else { return }
+        UndoToast.show(
+            in: presenter,
+            message: String(
+                format: AppStrings.localized(isFavorited ? "tasks.undo.unfavoritedFormat" : "tasks.undo.favoritedFormat"),
+                target.displayTask.title
+            ),
+            actionName: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite")
+        ) {
+            context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) }
+        }
+    }
+
+    @MainActor
     @discardableResult
     static func move(
         tasks: [TaskNode],

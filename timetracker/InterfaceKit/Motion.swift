@@ -66,6 +66,16 @@ extension UIStackView {
         insertArrangedSubview(view, at: index ?? arrangedSubviews.count)
     }
 
+    /// Lists only these views, and takes no view out that stays.
+    func setArranged(_ views: [UIView]) {
+        for view in arrangedSubviews where !views.contains(view) {
+            view.removeFromSuperview()
+        }
+        for (index, view) in views.enumerated() where !arrangedSubviews.indices.contains(index) || arrangedSubviews[index] !== view {
+            insertArrangedSubview(view, at: index)
+        }
+    }
+
     /// Inserts a view where it belongs, so that it fades in while the rest
     /// moves instead of growing out of a corner.
     func insertInPlace(_ view: UIView, at index: Int) {

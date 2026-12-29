@@ -240,11 +240,14 @@ final class TasksViewController: SearchableListViewController {
             let completedIDs = partition.completedRootTaskIDs
             if completedIDs.isEmpty == false {
                 let isShowingCompleted = expandedCompletedSectionIDs.contains(section.id)
-                rows.append(completedToggleRow(
-                    sectionID: section.id,
+                rows.append(.completedToggle(
+                    id: "completed.\(section.id)",
                     count: completedIDs.count,
                     isExpanded: isShowingCompleted
-                ))
+                ) { [weak self] in
+                    self?.expandedCompletedSectionIDs.toggle(section.id)
+                    self?.reload()
+                })
                 if isShowingCompleted {
                     rows += completedIDs.compactMap { id in
                         var row = rootTaskRow(id, in: section)
@@ -341,34 +344,6 @@ final class TasksViewController: SearchableListViewController {
             }
         )
         row.isReorderable = false
-        return row
-    }
-
-    private func completedToggleRow(sectionID: String, count: Int, isExpanded: Bool) -> ListRow {
-        let title = String.localizedStringWithFormat(
-            AppStrings.localized("tasks.completed.countFormat"),
-            count
-        )
-        var row = ListRow(
-            id: "completed.\(sectionID)",
-            content: [title, isExpanded.description],
-            configuration: { state in
-                var config = UIListContentConfiguration.cell()
-                config.text = title
-                config.textProperties.font = .preferredFont(forTextStyle: .subheadline)
-                config.textProperties.color = .secondaryLabel
-                config.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
-                return config.updated(for: state)
-            },
-            isExpanded: isExpanded,
-            background: { _ in .clear() },
-            onSelect: { [weak self] in
-                self?.expandedCompletedSectionIDs.toggle(sectionID)
-                self?.reload()
-            }
-        )
-        row.isReorderable = false
-        row.accessibilityHint = AppStrings.localized(isExpanded ? "tasks.collapse" : "tasks.expand")
         return row
     }
 
@@ -549,7 +524,8 @@ final class TasksViewController: SearchableListViewController {
             symbol: isFavorited ? "star.slash" : "star.fill",
             tint: .systemOrange
         ) { [weak self] in
-            self?.toggleFavorite(target)
+            guard let self else { return }
+            TaskActions.toggleFavorite(target, in: context, presenter: self)
         }
 
         let completeAction = RowAction(
@@ -603,25 +579,6 @@ final class TasksViewController: SearchableListViewController {
         let trailing = [deleteAction, archiveAction].filter(\.isEnabled)
         let menu = [completeAction, selectAction, favoriteAction, moveAction, archiveAction, deleteAction]
         return (leading, trailing, menu)
-    }
-
-    private func toggleFavorite(_ target: TaskRowActionTarget) {
-        let previousIDs = store.quickStartTaskIDs
-        let isFavorited = store.isFavorited(target)
-        let nextIDs: [UUID] = if isFavorited {
-            previousIDs.filter { $0 != target.favoriteTaskID && $0 != target.displayTask.id }
-        } else {
-            previousIDs + [target.favoriteTaskID]
-        }
-        guard context.feedbackRouter.perform({ try store.setQuickStartTaskIDs(nextIDs) }) != nil else { return }
-        let messageKey = isFavorited ? "tasks.undo.unfavoritedFormat" : "tasks.undo.favoritedFormat"
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized(messageKey), target.displayTask.title),
-            actionName: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite")
-        ) { [context] in
-            context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) }
-        }
     }
 
     // MARK: - Navigation & Category Menus

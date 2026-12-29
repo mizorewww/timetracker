@@ -165,33 +165,25 @@ final class ProjectPageViewController: PageEditorViewController {
     private func saveHeaderNow() -> Bool {
         pendingHeaderSave?.cancel()
         pendingHeaderSave = nil
-        guard let task = store.task(for: taskID), store.isTaskDetailRouteValid(taskID) else { return true }
+        guard store.task(for: taskID) != nil, store.isTaskDetailRouteValid(taskID) else { return true }
+        let title = editingTitleText.map(UserText.singleLine)
+        guard title?.isEmpty != true else { return false }
+        return editTask { draft in
+            if let title { draft.title = title }
+            if let editingNotesText, UserText.note(editingNotesText) != UserText.note(draft.notes) {
+                draft.notes = UserText.note(editingNotesText) ?? ""
+            }
+        }
+    }
 
+    /// Changes fields of the page's task and saves them, if any are different.
+    @discardableResult
+    private func editTask(_ change: (inout TaskEditorDraft) -> Void) -> Bool {
+        guard let task = store.task(for: taskID) else { return false }
         let stored = store.editorDraft(for: task)
         var draft = stored
-        var changed = false
-
-        if let editingTitleText {
-            let cleaned = UserText.singleLine(editingTitleText)
-            if cleaned.isEmpty {
-                return false
-            }
-            if cleaned != stored.title {
-                draft.title = cleaned
-                changed = true
-            }
-        }
-
-        if let editingNotesText {
-            let normalizedNew = UserText.note(editingNotesText) ?? ""
-            let normalizedOld = UserText.note(stored.notes) ?? ""
-            if normalizedNew != normalizedOld {
-                draft.notes = normalizedNew
-                changed = true
-            }
-        }
-
-        guard changed else { return true }
+        change(&draft)
+        guard draft != stored else { return true }
         return context.feedbackRouter.perform {
             try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
         } != nil
@@ -417,30 +409,14 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func completedSection() -> ListSection {
-        let countTitle = String.localizedStringWithFormat(
-            AppStrings.localized("tasks.completed.countFormat"),
-            hiddenCompletedTasks.count
-        )
-        var toggleRow = ListRow(
+        let toggleRow = ListRow.completedToggle(
             id: "project.completed.toggle",
-            content: [countTitle, isCompletedExpanded.description],
-            configuration: { state in
-                var config = UIListContentConfiguration.cell()
-                config.text = countTitle
-                config.textProperties.font = .preferredFont(forTextStyle: .subheadline)
-                config.textProperties.color = .secondaryLabel
-                config.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
-                return config.updated(for: state)
-            },
-            isExpanded: isCompletedExpanded,
-            background: { _ in .clear() },
-            onSelect: { [weak self] in
-                self?.isCompletedExpanded.toggle()
-                self?.reload()
-            }
-        )
-        toggleRow.isReorderable = false
-        toggleRow.accessibilityHint = AppStrings.localized(isCompletedExpanded ? "tasks.collapse" : "tasks.expand")
+            count: hiddenCompletedTasks.count,
+            isExpanded: isCompletedExpanded
+        ) { [weak self] in
+            self?.isCompletedExpanded.toggle()
+            self?.reload()
+        }
 
         var rows = [toggleRow]
         if isCompletedExpanded {
@@ -884,23 +860,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private func toggleFavorite() {
         guard let task = store.task(for: taskID) else { return }
-        let target = store.rowActionTarget(for: task)
-        let previousIDs = store.quickStartTaskIDs
-        let isFavorited = store.isFavorited(target)
-        let nextIDs: [UUID] = if isFavorited {
-            previousIDs.filter { $0 != target.favoriteTaskID && $0 != target.displayTask.id }
-        } else {
-            previousIDs + [target.favoriteTaskID]
-        }
-        guard context.feedbackRouter.perform({ try store.setQuickStartTaskIDs(nextIDs) }) != nil else { return }
-        let messageKey = isFavorited ? "tasks.undo.unfavoritedFormat" : "tasks.undo.favoritedFormat"
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized(messageKey), target.displayTask.title),
-            actionName: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite")
-        ) { [context] in
-            context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) }
-        }
+        TaskActions.toggleFavorite(store.rowActionTarget(for: task), in: context, presenter: self)
     }
 
     private var headerMenuElements: [UIMenuElement] {
@@ -1047,13 +1007,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func restoreHeaderTitle(_ targetTitle: String, current: String) {
-        guard let task = store.task(for: taskID) else { return }
-        let stored = store.editorDraft(for: task)
-        var draft = stored
-        draft.title = targetTitle
-        guard context.feedbackRouter.perform({
-            try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
-        }) != nil else { return }
+        guard editTask({ $0.title = targetTitle }) else { return }
         registerHeaderTitleUndo(from: targetTitle, to: current)
     }
 
@@ -1081,13 +1035,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func restoreHeaderNotes(_ targetNotes: String, current: String) {
-        guard let task = store.task(for: taskID) else { return }
-        let stored = store.editorDraft(for: task)
-        var draft = stored
-        draft.notes = targetNotes
-        guard context.feedbackRouter.perform({
-            try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
-        }) != nil else { return }
+        guard editTask({ $0.notes = targetNotes }) else { return }
         isAddingNotes = UserText.note(targetNotes) != nil
         registerHeaderNotesUndo(from: targetNotes, to: current)
     }
@@ -1098,20 +1046,12 @@ final class ProjectPageViewController: PageEditorViewController {
         guard let task = store.task(for: taskID) else { return }
         let draft = store.editorDraft(for: task)
         let picker = SymbolPickerViewController(symbolName: draft.iconName, colorHex: draft.colorHex) { [weak self] symbol, color in
-            self?.applySymbol(iconName: symbol, colorHex: color)
+            self?.editTask {
+                $0.iconName = symbol
+                $0.colorHex = color
+            }
         }
         show(picker, sender: nil)
-    }
-
-    private func applySymbol(iconName: String, colorHex: String) {
-        guard let task = store.task(for: taskID) else { return }
-        let stored = store.editorDraft(for: task)
-        var draft = stored
-        draft.iconName = iconName
-        draft.colorHex = colorHex
-        _ = context.feedbackRouter.perform {
-            try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
-        }
     }
 
     private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID targetTaskID: UUID) {

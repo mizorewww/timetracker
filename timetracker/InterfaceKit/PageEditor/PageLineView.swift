@@ -140,7 +140,7 @@ final class PageLineView: UIView {
         var showNextActions = false
         if isNext, let task, let timerKind = task.timerKind {
             showNextActions = true
-            setArranged([], in: trailingStack)
+            trailingStack.setArranged([])
             prominentTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .prominent)
             prominentTimerButton.accessibilityIdentifier = task.runningIdentifier ?? "home.nextUp.timer"
             swapButton.menu = swapOptions.isEmpty ? nil : UIMenu(children: swapOptions.map { opt in
@@ -152,9 +152,9 @@ final class PageLineView: UIView {
             if task.runningSince != nil { actions.append(elapsedLabel) }
             if !swapOptions.isEmpty { actions.append(swapButton) }
             actions.append(moreButton)
-            setArranged(actions, in: nextActionsRow)
+            nextActionsRow.setArranged(actions)
         } else {
-            setArranged([], in: nextActionsRow)
+            nextActionsRow.setArranged([])
             swapButton.menu = nil
             var items: [UIView] = attributeChips == nil ? [] : [openButton]
             if isSelecting == false, let task, let timerKind = task.timerKind {
@@ -163,7 +163,7 @@ final class PageLineView: UIView {
                 if task.runningSince != nil { items.append(elapsedLabel) }
                 items.append(compactTimerButton)
             }
-            setArranged(items, in: trailingStack)
+            trailingStack.setArranged(items)
         }
 
         var columnViews: [UIView] = []
@@ -172,19 +172,19 @@ final class PageLineView: UIView {
         if !details.isEmpty { columnViews.append(detailsLabel) }
         if !reason.isEmpty { columnViews.append(reasonLabel) }
         if showNextActions { columnViews.append(nextActionsContainer) }
-        setArranged(columnViews, in: textColumn)
+        textColumn.setArranged(columnViews)
 
-        setArranged(trailingStack.arrangedSubviews.isEmpty ? [textColumn] : [textColumn, trailingStack], in: contentRow)
+        contentRow.setArranged(trailingStack.arrangedSubviews.isEmpty ? [textColumn] : [textColumn, trailingStack])
 
         if let attributeChips {
             attributeChipsView.presenter = attributeChips.presenter
             attributeChipsView.onChange = attributeChips.onChange
             attributeChipsView.onToggleSkip = attributeChips.onToggleSkip
             attributeChipsView.configure(values: attributeChips.values, context: attributeChips.context)
-            setArranged([topContainer, attributeChipsView], in: outerStack)
+            outerStack.setArranged([topContainer, attributeChipsView])
         } else {
             // Keep callbacks intact if a picker sheet is still finishing after focus left.
-            setArranged([topContainer], in: outerStack)
+            outerStack.setArranged([topContainer])
         }
 
         updateForContentSize()
@@ -210,18 +210,6 @@ final class PageLineView: UIView {
             scene.open(url, options: nil, completionHandler: nil)
         } else {
             UIApplication.shared.open(url)
-        }
-    }
-
-    private func setArranged(_ views: [UIView], in stack: UIStackView) {
-        guard stack.arrangedSubviews != views else { return }
-        for view in stack.arrangedSubviews where !views.contains(view) {
-            stack.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-        for (index, view) in views.enumerated() {
-            if stack.arrangedSubviews.indices.contains(index), stack.arrangedSubviews[index] === view { continue }
-            stack.insertArrangedSubview(view, at: index)
         }
     }
 

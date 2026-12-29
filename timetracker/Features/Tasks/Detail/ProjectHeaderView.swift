@@ -119,15 +119,15 @@ final class ProjectHeaderView: UIView {
             timerButton.onStartAlongside = content.onStartAlongside
             if let startedAt = content.runningSince {
                 elapsedLabel.configure(startedAt: startedAt, endedAt: nil)
-                setArranged([timerButton, elapsedLabel], in: timerRow)
+                timerRow.setArranged([timerButton, elapsedLabel])
             } else {
                 elapsedLabel.stop()
-                setArranged([timerButton], in: timerRow)
+                timerRow.setArranged([timerButton])
             }
         } else {
             elapsedLabel.stop()
             timerButton.onTap = nil
-            setArranged([], in: timerRow)
+            timerRow.setArranged([])
         }
 
         notesView.pageUndoManager = content.undoManager
@@ -146,7 +146,7 @@ final class ProjectHeaderView: UIView {
         if content.timerKind != nil { arranged.append(timerContainer) }
         if content.showsNotes { arranged.append(notesContainer) }
         arranged.append(separatorContainer)
-        setArranged(arranged, in: stack)
+        stack.setArranged(arranged)
         updateMetrics()
     }
 
@@ -270,18 +270,6 @@ final class ProjectHeaderView: UIView {
         titleBottomMargin?.update(inset: verticalMargin)
 
         separatorHeight?.update(offset: 1 / max(traitCollection.displayScale, 1))
-    }
-
-    private func setArranged(_ views: [UIView], in target: UIStackView) {
-        guard target.arrangedSubviews != views else { return }
-        for view in target.arrangedSubviews where !views.contains(view) {
-            target.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-        for (index, view) in views.enumerated() {
-            if target.arrangedSubviews.indices.contains(index), target.arrangedSubviews[index] === view { continue }
-            target.insertArrangedSubview(view, at: index)
-        }
     }
 }
 

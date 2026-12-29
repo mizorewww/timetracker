@@ -170,6 +170,11 @@ nonisolated struct CommandLineService: Sendable {
         // 5. Generate today's daily instances when rules changed or archived tasks were restored.
         let preArchivedTasks = Set((preState["tasks"] ?? [:]).compactMap { $0.value["archivedAt"] != .null ? $0.key : nil })
         let unarchivedAny = (upsertsByTable["tasks"] ?? []).contains { preArchivedTasks.contains($0.id) && $0.after?["archivedAt"] == .null }
+        for ch in upsertsByTable["taskRecurrenceRules"] ?? [] where !isUndo && ch.after?["isEnabled"] == .bool(false) {
+            let rule = preState["taskRecurrenceRules"]?[ch.id]
+            guard rule?["isEnabled"] == .bool(true), let taskID = rule?["templateTaskID"]?.stringValue.flatMap(UUID.init(uuidString:)) else { continue }
+            try TaskRecurrenceService(context: context, deviceID: deviceID, now: now).endLastDay(of: taskID)
+        }
         if upsertedByTable["taskRecurrenceRules"] != nil || unarchivedAny {
             let genTables: [any AnyDatabaseTable] = [DatabaseSchema.tasksTable, DatabaseSchema.taskRecurrenceOccurrencesTable, DatabaseSchema.taskQuantityGoalsTable]
             let beforeGen = try captureWritableState(tables: genTables, context: context)
@@ -234,7 +239,10 @@ nonisolated struct CommandLineService: Sendable {
             names.formUnion(["sessions", "segments", "pomodoroRuns"])
         }
         if upsertedTables.contains("taskRecurrenceRules") {
-            names.formUnion(["tasks", "taskRecurrenceOccurrences", "taskQuantityGoals"])
+            names.formUnion([
+                "tasks", "taskRecurrenceOccurrences", "taskQuantityGoals", "taskQuantityEntries", "sessions", "segments",
+                "pomodoroRuns", "checklistItems", "pageLines", "inboxItems", "syncedPreferences",
+            ])
         }
         var frontier = deletedTables
         while !frontier.isEmpty {

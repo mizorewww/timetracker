@@ -29,7 +29,8 @@ enum Theme {
     static func font(
         _ style: UIFont.TextStyle,
         weight: UIFont.Weight = .regular,
-        monospacedDigits: Bool = false
+        monospacedDigits: Bool = false,
+        compatibleWith traits: UITraitCollection? = nil
     ) -> UIFont {
         let size = UIFontDescriptor.preferredFontDescriptor(
             withTextStyle: style,
@@ -38,7 +39,7 @@ enum Theme {
         let font = monospacedDigits
             ? UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
             : UIFont.systemFont(ofSize: size, weight: weight)
-        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font, compatibleWith: traits)
     }
 }
 

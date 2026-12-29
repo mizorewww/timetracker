@@ -1,9 +1,8 @@
 import SnapKit
 import UIKit
 
-/// Main day timeline screen: fixed non-scrolling top tray, column header, and
-/// two-column Plan + Actual `UICollectionView` with drag-and-drop and
-/// bottom-edge duration resizing. Knows nothing about `HomeViewController`.
+/// Main day timeline screen: single-row fixed tray, column header (or AX
+/// single-column switcher), and Plan + Actual `UICollectionView`.
 final class DayTimelineViewController: UIViewController,
     UICollectionViewDataSource,
     UICollectionViewDelegate,
@@ -11,15 +10,11 @@ final class DayTimelineViewController: UIViewController,
     UICollectionViewDropDelegate,
     UIGestureRecognizerDelegate
 {
-    private struct ActiveResizeState {
+    private struct ResizeState {
         let lineID: UUID
-        let dayKey: String
         let startsAt: Date
         let originalMinutes: Int
         var currentMinutes: Int
-        let baseGeometry: DayTimelineGeometry
-        /// Finger-to-lower-edge offset captured on `.began` so pressing the
-        /// handle never jumps the block's duration before the finger moves.
         let grabDeltaY: CGFloat
         let initialFingerY: CGFloat
     }
@@ -29,19 +24,26 @@ final class DayTimelineViewController: UIViewController,
     var day: Date = Calendar.current.startOfDay(for: Date()) {
         didSet {
             let normalized = Calendar.current.startOfDay(for: day)
-            if normalized != day { day = normalized; return }
-            guard Calendar.current.isDate(oldValue, inSameDayAs: normalized) == false else { return }
+            if normalized != day {
+                day = normalized
+                return
+            }
+            guard !Calendar.current.isDate(oldValue, inSameDayAs: normalized) else { return }
             needsInitialScroll = true
             setNeedsUpdateProperties()
         }
     }
 
-    /// The diary page keeps its own undo for typing. First responder after an
-    /// edit, so that the system's undo reaches this one.
     private let planUndoManager = UndoManager()
     override var undoManager: UndoManager? { planUndoManager }
     override var canBecomeFirstResponder: Bool { true }
     private var store: TimeTrackerStore { context.store }
+    private var currentDayKey: String { TaskRecurrenceDayKey.value(for: day, timeZone: Calendar.current.timeZone) }
+
+    private lazy var planActions = TimelinePlanActions(context: context, undoManager: planUndoManager) { [weak self] in
+        self?.becomeFirstResponder()
+        self?.trayView.setUndoVisible(self?.planUndoManager.canUndo ?? false)
+    }
 
     private let trayView = TimelineTrayView()
     private let columnHeaderView = TimelineColumnHeaderView()
@@ -52,31 +54,17 @@ final class DayTimelineViewController: UIViewController,
     private let emptyPlanHintLabel = UILabel()
     private lazy var clock = PageClock { [weak self] in self?.setNeedsUpdateProperties() }
 
-    private let touchResizeGesture = UILongPressGestureRecognizer()
-    private let pointerResizeGesture = UIPanGestureRecognizer()
-
     private var planCellReg: UICollectionView.CellRegistration<TimelinePlanBlockCell, TimelinePlanBlockItem>!
-    private var hourTickReg: UICollectionView.SupplementaryRegistration<TimelineHourTickView>!
-    private var nowLineReg: UICollectionView.SupplementaryRegistration<TimelineNowLineView>!
-
-    private let planGapReg = UICollectionView.CellRegistration<TimelinePlanGapCell, DayTimelineGeometry.GapPlacement> { cell, _, gap in
-        cell.configure(gap: gap)
-    }
-
-    private let actualCellReg = UICollectionView.CellRegistration<TimelineActualSegmentCell, TimelineActualSegmentItem> { cell, _, item in
-        cell.configure(item: item)
-    }
-
-    private let untrackedGapReg = UICollectionView.CellRegistration<TimelineUntrackedGapCell, DayTimelineGeometry.GapPlacement> { cell, _, gap in
-        cell.configure(gap: gap)
-    }
+    private var axisLineReg: UICollectionView.SupplementaryRegistration<TimelineAxisLineView>!
+    private let gapReg = UICollectionView.CellRegistration<TimelineGapCell, (DayTimelineGeometry.GapPlacement, Bool)> { $0.configure(gap: $2.0, isPlanGap: $2.1) }
+    private let actualCellReg = UICollectionView.CellRegistration<TimelineActualSegmentCell, TimelineActualSegmentItem> { $0.configure(item: $2) }
 
     private var geometry: DayTimelineGeometry?
     private var planItems: [TimelinePlanBlockItem] = []
     private var actualItems: [TimelineActualSegmentItem] = []
     private var unfinishedLines: [PageLine] = []
-    private var resizingState: ActiveResizeState?
-    private var lastObservedNow = Date()
+    private var resizingState: ResizeState?
+    private var selectedAXColumn: DayTimelineColumnMode = .planOnly
     private var needsInitialScroll = true
     private var isHoldingUpdates = false
     private var lastBoundsWidth: CGFloat = 0
@@ -92,49 +80,29 @@ final class DayTimelineViewController: UIViewController,
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        view.maximumContentSizeCategory = IconView.maximumContentSizeCategory
 
         trayView.onTapUndo = { [weak self] in
-            self?.undoManager?.undo()
-            self?.refreshUndoState()
+            self?.planUndoManager.undo()
             self?.setNeedsUpdateProperties()
         }
         trayView.onTapReplan = { [weak self] in self?.presentReplanSheet() }
-        trayView.onDropOntoTray = { [weak self] payload, segment in
-            guard let self else { return }
-            switch (payload.source, segment) {
-            case let (.scheduledLine(lineID, _, _), .unscheduled):
-                TimelinePlanRunner.unschedule(lineID: lineID, context: context, undoManager: undoManager)
-            case let (.scheduledLine(lineID, _, _), .inbox), let (.unscheduledLine(lineID, _), .inbox):
-                performPlan { try self.store.returnPageLineToInbox(lineID: lineID) }
-            default: break
-            }
-            refreshUndoState()
+        trayView.onDropToUnschedule = { [weak self] in if case let .scheduledLine(id, _, _) = $0.source { self?.planActions.unschedule(id) } }
+        trayView.onDropToInbox = { [weak self] in if let id = $0.draggedLineID { self?.planActions.returnToInbox(id) } }
+        columnHeaderView.onSelectColumn = { [weak self] mode in
+            guard let self, selectedAXColumn != mode else { return }
+            selectedAXColumn = mode
+            rebuildSnapshot()
         }
 
-        // Create all UIKit registrations eagerly before attaching dataSource (UIKit asserts
-        // if a registration is lazily instantiated inside a dequeue callback).
+        // Eager registrations before attaching dataSource (UIKit asserts on lazy init inside dequeue).
         planCellReg = UICollectionView.CellRegistration<TimelinePlanBlockCell, TimelinePlanBlockItem> { [weak self] cell, _, item in
             cell.configure(item: item)
-            cell.onToggleComplete = { [weak self] in
-                guard let self else { return }
-                TimelinePlanRunner.toggleCompletion(lineID: item.lineID, context: context, undoManager: undoManager)
-                refreshUndoState()
-            }
-            cell.accessibilityCustomActions = self?.lineActions(
-                lineID: item.lineID, taskID: item.taskID, isCompleted: item.presentation.isCompleted, isScheduled: true
-            ).accessibilityCustomActions
+            cell.onToggleComplete = { [weak self] in self?.planActions.toggleCompletion(item.lineID) }
+            cell.accessibilityCustomActions = self?.blockActions(item.lineID, item.taskID, item.presentation.isCompleted, true).accessibilityCustomActions
         }
-        hourTickReg = UICollectionView.SupplementaryRegistration<TimelineHourTickView>(
-            elementKind: DayTimelineCollectionViewLayout.SupplementaryKind.hourTick
-        ) { [weak self] view, _, indexPath in
-            if let self, let tick = geometry?.hourTicks[indexPath.item] {
-                view.configure(tick: tick, gutterWidth: layout.columnMetrics.gutterWidth)
-            }
-        }
-        nowLineReg = UICollectionView.SupplementaryRegistration<TimelineNowLineView>(
-            elementKind: DayTimelineCollectionViewLayout.SupplementaryKind.nowLine
-        ) { [weak self] view, _, _ in
-            if let self { view.configure(now: lastObservedNow, gutterWidth: layout.columnMetrics.gutterWidth) }
+        axisLineReg = UICollectionView.SupplementaryRegistration<TimelineAxisLineView>(elementKind: DayTimelineCollectionViewLayout.axisLineKind) { [weak self] view, _, ip in
+            if let self, let line = geometry?.axisLines[ip.item] { view.configure(line, gutterWidth: layout.columnMetrics.gutterWidth) }
         }
 
         collectionView.backgroundColor = .systemBackground
@@ -148,46 +116,36 @@ final class DayTimelineViewController: UIViewController,
 
         let canvasTap = UITapGestureRecognizer(target: self, action: #selector(handleCanvasTap(_:)))
         canvasTap.cancelsTouchesInView = false
-        canvasTap.delegate = self
-        collectionView.addGestureRecognizer(canvasTap)
+        let touchResize = UILongPressGestureRecognizer(target: self, action: #selector(handleResizeGesture(_:)))
+        touchResize.minimumPressDuration = 0.15
+        touchResize.allowableMovement = 12
+        touchResize.allowedTouchTypes = [UITouch.TouchType.direct, .pencil].map { $0.rawValue as NSNumber }
+        let pointerResize = UIPanGestureRecognizer(target: self, action: #selector(handleResizeGesture(_:)))
+        pointerResize.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
+        for g: UIGestureRecognizer in [canvasTap, touchResize, pointerResize] {
+            g.delegate = self
+            collectionView.addGestureRecognizer(g)
+        }
 
         columnDividerView.backgroundColor = UIColor.separator.withAlphaComponent(0.45)
         columnDividerView.isUserInteractionEnabled = false
-        collectionView.addSubview(columnDividerView)
-
-        emptyPlanHintLabel.font = Theme.font(.footnote)
         emptyPlanHintLabel.textColor = .tertiaryLabel
         emptyPlanHintLabel.textAlignment = .center
         emptyPlanHintLabel.numberOfLines = 0
-        emptyPlanHintLabel.adjustsFontForContentSizeCategory = true
         emptyPlanHintLabel.text = AppStrings.localized("timeline.emptyPlan.hint")
-        emptyPlanHintLabel.isUserInteractionEnabled = false
-        collectionView.addSubview(emptyPlanHintLabel)
+        for overlay in [columnDividerView, emptyPlanHintLabel, dropPreviewView] { collectionView.addSubview(overlay) }
 
-        dropPreviewView.isHidden = true
-        collectionView.addSubview(dropPreviewView)
-
-        touchResizeGesture.minimumPressDuration = 0.15
-        touchResizeGesture.allowableMovement = 12
-        touchResizeGesture.allowedTouchTypes = [UITouch.TouchType.direct.rawValue as NSNumber, UITouch.TouchType.pencil.rawValue as NSNumber]
-        pointerResizeGesture.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
-        for gesture: UIGestureRecognizer in [touchResizeGesture, pointerResizeGesture] {
-            gesture.delegate = self
-            gesture.addTarget(self, action: #selector(handleResizeGesture(_:)))
-            collectionView.addGestureRecognizer(gesture)
+        for name: Notification.Name in [.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            NotificationCenter.default.addObserver(self, selector: #selector(refreshUndoState), name: name, object: planUndoManager)
         }
 
-        for name: Notification.Name in [.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange, .NSUndoManagerDidCloseUndoGroup] {
-            NotificationCenter.default.addObserver(self, selector: #selector(refreshUndoState), name: name, object: nil)
+        let stack = UIStackView(arrangedSubviews: [trayView, columnHeaderView, collectionView])
+        stack.axis = .vertical
+        view.addSubview(stack)
+        stack.snp.makeConstraints {
+            $0.top.equalTo(view.safeAreaLayoutGuide.snp.top)
+            $0.horizontalEdges.bottom.equalToSuperview()
         }
-
-        view.addSubview(trayView)
-        view.addSubview(columnHeaderView)
-        view.addSubview(collectionView)
-        trayView.snp.makeConstraints { $0.top.equalTo(view.safeAreaLayoutGuide.snp.top); $0.horizontalEdges.equalToSuperview() }
-        columnHeaderView.snp.makeConstraints { $0.top.equalTo(trayView.snp.bottom); $0.horizontalEdges.equalToSuperview() }
-        collectionView.snp.makeConstraints { $0.top.equalTo(columnHeaderView.snp.bottom); $0.horizontalEdges.bottom.equalToSuperview() }
-
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: Self, _) in vc.setNeedsUpdateProperties() }
     }
 
@@ -207,58 +165,50 @@ final class DayTimelineViewController: UIViewController,
         let width = collectionView.bounds.width
         if width > 0, abs(width - lastBoundsWidth) > 0.5 {
             lastBoundsWidth = width
-            updateColumnMetrics()
+            rebuildSnapshot()
         }
-        if needsInitialScroll, geometry != nil, collectionView.bounds.height > 0 {
-            needsInitialScroll = false
-            scrollToDefaultPosition(animated: false)
-        }
+        scrollToDefaultPositionIfNeeded()
     }
 
     override func updateProperties() {
         super.updateProperties()
-        guard isHoldingUpdates == false, resizingState == nil else { return }
-        rebuildSnapshot()
+        if !isHoldingUpdates, resizingState == nil { rebuildSnapshot() }
     }
 
-    func scrollToDefaultPosition(animated: Bool) {
-        guard let geometry, collectionView.bounds.height > 0 else { return }
+    private func clampedY(_ date: Date, in g: DayTimelineGeometry) -> CGFloat {
+        layout.collectionY(fromAxisY: g.axis.position(of: min(max(date, g.dayInterval.start), g.dayInterval.end)))
+    }
+
+    private func scrollToDefaultPositionIfNeeded() {
+        guard needsInitialScroll, let g = geometry, collectionView.bounds.height > 0 else { return }
+        needsInitialScroll = false
         collectionView.layoutIfNeeded()
         let viewportH = collectionView.bounds.height
-        let targetY: CGFloat = if let nowY = geometry.nowLineY {
+        let firstOwnSpan = g.planPlacements.first { $0.fullInterval.start >= g.dayInterval.start }?.span
+            ?? actualItems.first { $0.startedAt >= g.dayInterval.start }?.placement.span
+        let targetY: CGFloat = if let nowY = g.nowLineY {
             layout.collectionY(fromAxisY: nowY) - viewportH * 0.30
-        } else if let first = geometry.planPlacements.first {
-            layout.collectionY(fromAxisY: first.span.lowerBound) - 24
-        } else if let first = geometry.actualPlacements.first {
-            layout.collectionY(fromAxisY: first.span.lowerBound) - 24
+        } else if let span = firstOwnSpan {
+            layout.collectionY(fromAxisY: span.lowerBound) - 24
         } else {
-            layout.collectionY(fromAxisY: geometry.position(
-                of: Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: geometry.dayInterval.start)!
-            )) - 20
+            clampedY(Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: g.dayInterval.start)!, in: g) - 20
         }
-        let maxOffset = max(0, collectionView.contentSize.height - viewportH)
-        collectionView.setContentOffset(CGPoint(x: 0, y: min(max(0, targetY), maxOffset)), animated: animated)
+        collectionView.setContentOffset(CGPoint(x: 0, y: min(max(0, targetY), max(0, collectionView.contentSize.height - viewportH))), animated: false)
     }
 
-    // MARK: - WeekStripView Drop Forwarding
+    // MARK: - WeekStripView & Timeline Drop
 
-    func canAcceptDayDrop(_ session: any UIDropSession) -> Bool {
-        TimelineDragPayload.from(session) != nil
-    }
+    func canAcceptDayDrop(_ session: any UIDropSession) -> Bool { TimelineDragPayload.from(session) != nil }
 
     @discardableResult
     func acceptDayDrop(_ session: any UIDropSession, on targetDay: Date) -> Bool {
         guard let payload = TimelineDragPayload.from(session) else { return false }
-        let calendar = Calendar.current
-        let targetDayKey = TaskRecurrenceDayKey.value(for: targetDay, timeZone: calendar.timeZone)
-        let movedStart: Date? = if case let .scheduledLine(lineID, _, _) = payload.source,
-                                   let oldStart = store.pageLine(id: lineID)?.startsAt
-        {
-            TimelineDateMath.movingTimeOfDay(oldStart, toDay: targetDay, calendar: calendar)
-        } else {
-            nil
+        let cal = Calendar.current
+        var movedStart: Date?
+        if case let .scheduledLine(lineID, _, _) = payload.source, let old = store.pageLine(id: lineID)?.startsAt {
+            movedStart = TimelineDateMath.movingTimeOfDay(old, toDay: targetDay, calendar: cal)
         }
-        return commitDrop(payload: payload, dayKey: targetDayKey, startsAt: movedStart)
+        return commitDrop(payload: payload, dayKey: TaskRecurrenceDayKey.value(for: targetDay, timeZone: cal.timeZone), startsAt: movedStart)
     }
 
     @discardableResult
@@ -267,232 +217,142 @@ final class DayTimelineViewController: UIViewController,
         switch payload.source {
         case let .scheduledLine(lineID, _, _), let .unscheduledLine(lineID, _):
             guard let line = store.pageLine(id: lineID) else { return false }
-            let targetMinutes = minutes ?? line.minutes
-            return performPlan { try self.store.planPageLine(lineID: lineID, dayKey: dayKey, startsAt: startsAt, minutes: targetMinutes) }
-        case let .inboxItem(itemID, _):
-            return performPlan { try self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: startsAt, minutes: minutes) }
-        case let .dueTask(taskID, _, est):
-            return performPlan { try self.store.createPlannedPageLine(dayKey: dayKey, title: nil, taskID: taskID, startsAt: startsAt, minutes: minutes ?? est) }
+            return planActions.perform { try self.store.planPageLine(lineID: lineID, dayKey: dayKey, startsAt: startsAt, minutes: minutes ?? line.minutes) }
+        case let .inboxItem(itemID):
+            return planActions.perform { try self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: startsAt, minutes: minutes) }
+        case let .dueTask(taskID, est):
+            return planActions.perform { try self.store.createPlannedPageLine(dayKey: dayKey, title: nil, taskID: taskID, startsAt: startsAt, minutes: minutes ?? est) }
         }
     }
 
     // MARK: - Snapshot
 
-    @objc private func refreshUndoState() {
-        trayView.setUndoEnabled(undoManager?.canUndo ?? false)
-    }
+    @objc private func refreshUndoState() { trayView.setUndoVisible(planUndoManager.canUndo) }
 
     private func rebuildSnapshot() {
-        let calendar = Calendar.current
+        let cal = Calendar.current
         let now = max(clock.now, Date())
-        lastObservedNow = now
-        let dayInterval = TimelineDateMath.dayInterval(for: day, calendar: calendar)
-        let dayKey = TaskRecurrenceDayKey.value(for: day, timeZone: calendar.timeZone)
-        let relation = TimelineDayRelation(day: day, today: now, calendar: calendar)
+        let dayInterval = TimelineDateMath.dayInterval(for: day, calendar: cal)
+        let relation = TimelineDayRelation(day: day, today: now, calendar: cal)
+        let hasActual = relation != .future
 
         let scheduledLines = store.scheduledPageLines(overlapping: dayInterval)
-        let unscheduledLines = store.unscheduledTaskLines(forDayKey: dayKey)
-        let openInbox = store.openInboxItems
-        let dueTasks = store.dueTasks(on: dayInterval)
-        let countdowns = store.countdownEvents(on: day, calendar: calendar)
-        let todaySnapshot = store.daySnapshot(for: day, now: now, calendar: calendar)
-
+        let unscheduledLines = store.unscheduledTaskLines(forDayKey: currentDayKey)
+        let todaySnapshot = store.daySnapshot(for: day, now: now, calendar: cal)
         clock.refresh(isLive: relation == .today || todaySnapshot.isLive, showsSeconds: false)
 
-        let metaH = ceil(Theme.font(.caption1, monospacedDigits: true).lineHeight)
-        let titleH = ceil(Theme.font(.subheadline, weight: .semibold).lineHeight)
-        let planInputs: [DayTimelineGeometry.PlanInput] = scheduledLines.compactMap { line in
-            guard let full = store.plannedInterval(for: line) else { return nil }
-            let start = max(full.start, dayInterval.start)
-            let end = min(full.end, dayInterval.end)
-            return end > start ? .init(id: line.id, fullInterval: full, clippedInterval: DateInterval(start: start, end: end)) : nil
-        }
-        let actualInputs = relation == .future ? [] : todaySnapshot.timeline.entries.map {
-            DayTimelineGeometry.ActualInput(id: $0.id, interval: $0.interval)
-        }
+        let width = max(collectionView.bounds.width, view.bounds.width, 320)
+        let traits = view.traitCollection
+        let tickFont = Theme.font(.caption1, monospacedDigits: true, compatibleWith: traits)
+        let nowFont = Theme.font(.caption2, weight: .semibold, monospacedDigits: true, compatibleWith: traits)
+        let sample = TimeDisplayFormatter.hourMinute(cal.date(bySettingHour: 23, minute: 59, second: 0, of: Date())!) as NSString
+        let gutterW = max(50, max(ceil(sample.size(withAttributes: [.font: tickFont]).width), ceil(sample.size(withAttributes: [.font: nowFont]).width) + 12) + 16)
 
-        let newGeometry = DayTimelineGeometry(
-            dayInterval: dayInterval,
-            now: now,
-            dayRelation: relation,
-            planItems: planInputs,
-            actualItems: actualInputs,
-            minimumRowHeight: max(Theme.minimumTarget, metaH + titleH + 12),
-            nowTickAvoidance: max(18, metaH + 4)
+        let showsToggle = traits.preferredContentSizeCategory.isAccessibilityCategory && width < 520 && hasActual
+        let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both))
+        let nowH = max(28, ceil(nowFont.lineHeight) + 8)
+        let titleH = ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight)
+
+        let g = DayTimelineGeometry(
+            dayInterval: dayInterval, now: now, dayRelation: relation,
+            planItems: scheduledLines.compactMap { line in store.plannedInterval(for: line).map { (line.id, $0) } },
+            actualItems: hasActual ? todaySnapshot.timeline.entries.map { ($0.id, $0.interval) } : [],
+            planColumnWidth: metrics.plan?.width ?? width,
+            minimumRowHeight: max(Theme.minimumTarget, ceil(tickFont.lineHeight) + titleH + 12),
+            conflictMinimumRowHeight: ceil(tickFont.lineHeight) + titleH + Theme.minimumTarget + 10,
+            nowTickAvoidance: max(18, nowH * 0.72)
         )
-        geometry = newGeometry
+        geometry = g
 
-        let lineByID = Dictionary(uniqueKeysWithValues: scheduledLines.map { ($0.id, $0) })
-        planItems = newGeometry.planPlacements.enumerated().compactMap { index, placement in
-            guard let line = lineByID[placement.id] else { return nil }
+        planItems = g.planPlacements.enumerated().compactMap { index, p in
+            guard let line = scheduledLines.first(where: { $0.id == p.id }) else { return nil }
             return TimelinePlanBlockItem(
-                lineID: line.id,
-                taskID: line.taskID,
-                presentation: TimelineLinePresentation(line: line, store: store),
-                timeRangeText: TimelinePlanRunner.timeRangeText(fullInterval: placement.fullInterval, dayInterval: dayInterval, calendar: calendar),
-                durationText: DurationFormatter.compact(placement.fullInterval.wholeSeconds),
+                taskID: line.taskID, presentation: TimelineLinePresentation(line: line, store: store),
+                timeRangeText: TimelinePlanActions.timeRangeText(fullInterval: p.fullInterval, dayInterval: dayInterval, calendar: cal),
+                durationText: DurationFormatter.compact(p.fullInterval.wholeSeconds),
                 isRunning: line.taskID.map { store.activeSegment(for: $0) != nil } ?? false,
-                placement: placement,
-                hasFollowingTrack: index + 1 < newGeometry.planPlacements.count
+                placement: p, hasFollowingTrack: index + 1 < g.planPlacements.count
             )
         }
 
-        let entryByID = Dictionary(uniqueKeysWithValues: todaySnapshot.timeline.entries.map { ($0.id, $0) })
-        actualItems = newGeometry.actualPlacements.compactMap { placement in
-            guard let entry = entryByID[placement.id] else { return nil }
-            let segment = todaySnapshot.segmentByID[entry.id]
-            let isRunning = segment?.isActive == true
+        actualItems = g.actualPlacements.compactMap { p in
+            guard let entry = todaySnapshot.timeline.entries.first(where: { $0.id == p.id }) else { return nil }
+            let seg = todaySnapshot.segmentByID[entry.id]
+            let running = seg?.isActive == true
             return TimelineActualSegmentItem(
-                segmentID: entry.id,
-                title: entry.title,
-                startedAt: isRunning ? (segment?.startedAt ?? entry.startedAt) : entry.startedAt,
-                endedAt: isRunning ? nil : entry.endedAt,
-                visual: entry.visual,
-                placement: placement
+                title: entry.title, startedAt: running ? (seg?.startedAt ?? entry.startedAt) : entry.startedAt,
+                endedAt: running ? nil : entry.endedAt, visual: entry.visual, placement: p
             )
         }
 
-        var overdue: [PageLine] = []
-        if relation != .future {
-            overdue = scheduledLines.filter { store.isPageLineCompleted($0) == false && (store.plannedInterval(for: $0)?.end ?? .distantFuture) <= now }
-            if relation == .past {
-                overdue.append(contentsOf: unscheduledLines.filter { store.isPageLineCompleted($0) == false })
-            }
-        }
-        unfinishedLines = overdue
+        unfinishedLines = hasActual
+            ? scheduledLines.filter { !store.isPageLineCompleted($0) && (store.plannedInterval(for: $0)?.end ?? .distantFuture) <= now }
+            + (relation == .past ? unscheduledLines.filter { !store.isPageLineCompleted($0) } : [])
+            : []
 
-        trayView.configure(
-            allDayChips: makeAllDayChips(dueTasks: dueTasks, countdowns: countdowns),
-            unscheduledChips: makeUnscheduledChips(unscheduledLines),
-            inboxChips: makeInboxChips(openInbox),
-            unfinishedCount: overdue.count,
-            canUndo: undoManager?.canUndo ?? false
-        )
-
-        updateColumnMetrics()
-        layout.geometry = newGeometry
+        configureTray(dayInterval: dayInterval, unscheduledLines: unscheduledLines, calendar: cal)
+        columnHeaderView.apply(metrics, showsToggle: showsToggle)
+        layout.hourTickHeight = max(24, ceil(tickFont.lineHeight) + 4)
+        layout.nowLineHeight = nowH
+        layout.columnMetrics = metrics
+        layout.geometry = g
         collectionView.reloadData()
-        layoutCanvasOverlays()
 
-        if needsInitialScroll, collectionView.bounds.height > 0 {
-            needsInitialScroll = false
-            scrollToDefaultPosition(animated: false)
+        columnDividerView.isHidden = metrics.dividerX == nil
+        if let x = metrics.dividerX { columnDividerView.frame = CGRect(x: x, y: DayTimelineCollectionViewLayout.topInset, width: 1, height: g.contentHeight) }
+        emptyPlanHintLabel.isHidden = !(planItems.isEmpty && metrics.plan != nil)
+        if !emptyPlanHintLabel.isHidden, let plan = metrics.plan {
+            emptyPlanHintLabel.font = Theme.font(.footnote, compatibleWith: traits)
+            let y = layout.collectionY(fromAxisY: min(g.nowLineY.map { $0 + 28 } ?? (8.5 * DayTimelineGeometry.pointsPerHour), max(0, g.contentHeight - 90)))
+            emptyPlanHintLabel.frame = CGRect(x: plan.x + 12, y: y, width: max(80, plan.width - 24), height: 64)
         }
+        scrollToDefaultPositionIfNeeded()
     }
 
-    private func makeAllDayChips(dueTasks: [TaskNode], countdowns: [CountdownEvent]) -> [TimelineTrayChip] {
-        dueTasks.map { task in
-            let visual = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
+    private func configureTray(dayInterval: DateInterval, unscheduledLines: [PageLine], calendar: Calendar) {
+        let allDay = store.dueTasks(on: dayInterval).map { task -> TimelineTrayChip in
+            let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
             let est = task.estimatedSeconds.flatMap { $0 > 0 ? max(1, $0 / 60) : nil } ?? TimelineDateMath.defaultBlockMinutes
-            return TimelineTrayChip(
-                id: "due.\(task.id)", symbolName: visual.symbolName, tint: UIColor.task(hex: visual.colorHex) ?? .systemBlue,
-                title: task.title, identifier: "timeline.allDay.due.\(task.id.uuidString)",
-                hint: AppStrings.localized("timeline.allDay.dueHint"),
-                makeDragPayload: { TimelineDragPayload(source: .dueTask(taskID: task.id, title: task.title, durationMinutes: est)) },
-                onTap: { [weak self] in self?.store.openTaskDetail(task.id, in: .today) },
-                makeActions: { [weak self] in
-                    [
-                        RowAction(title: AppStrings.localized("timeline.action.scheduleOnTimeline"), symbol: "calendar.badge.plus") { [weak self] in
-                            guard let self else { return }
-                            let key = TaskRecurrenceDayKey.value(for: day, timeZone: Calendar.current.timeZone)
-                            let start = defaultSuggestedStart(for: day)
-                            performPlan { try self.store.createPlannedPageLine(dayKey: key, title: nil, taskID: task.id, startsAt: start, minutes: est) }
-                        },
-                        RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self] in
-                            self?.store.openTaskDetail(task.id, in: .today)
-                        },
-                    ]
-                }
-            )
-        } + countdowns.map { event in
-            TimelineTrayChip(
-                id: "countdown.\(event.id)", symbolName: "calendar", tint: .systemPurple,
-                title: event.title, identifier: "timeline.allDay.countdown.\(event.id.uuidString)"
-            )
-        }
-    }
-
-    private func makeUnscheduledChips(_ lines: [PageLine]) -> [TimelineTrayChip] {
-        lines.map { line in
-            let pres = TimelineLinePresentation(line: line, store: store)
-            let lineID = line.id
-            let taskID = line.taskID
-            return TimelineTrayChip(
-                id: "unscheduled.\(lineID)", symbolName: pres.visual.symbolName, tint: pres.accentColor,
-                title: pres.title, isCompleted: pres.isCompleted, identifier: "timeline.tray.unscheduled.\(lineID.uuidString)",
-                hint: AppStrings.localized("timeline.tray.chipHint"),
-                makeDragPayload: { TimelineDragPayload(source: .unscheduledLine(lineID: lineID, durationMinutes: pres.minutes)) },
-                onTap: { [weak self] in guard let self else { return }; presentBlockEditor(mode: .editLine(lineID: lineID, displayedDay: day)) },
-                makeActions: { [weak self] in self?.lineActions(lineID: lineID, taskID: taskID, isCompleted: pres.isCompleted, isScheduled: false) ?? [] }
-            )
-        }
-    }
-
-    private func makeInboxChips(_ items: [InboxItem]) -> [TimelineTrayChip] {
-        items.map { item in
-            let itemID = item.id
-            let title = item.title
-            let schedule: () -> Void = { [weak self] in
+            let open: () -> Void = { [weak self] in self?.store.openTaskDetail(task.id, in: .today) }
+            let schedule = { [weak self] in
                 guard let self else { return }
-                presentBlockEditor(mode: .scheduleInbox(itemID: itemID, day: day, startsAt: defaultSuggestedStart(for: day)))
+                planActions.perform { try self.store.createPlannedPageLine(dayKey: self.currentDayKey, title: nil, taskID: task.id, startsAt: self.defaultSuggestedStart(), minutes: est) }
             }
             return TimelineTrayChip(
-                id: "inbox.\(itemID)", symbolName: "tray", tint: .tintColor, title: title,
-                identifier: "timeline.tray.inbox.\(itemID.uuidString)", hint: AppStrings.localized("timeline.tray.chipHint"),
-                makeDragPayload: { TimelineDragPayload(source: .inboxItem(itemID: itemID, title: title)) },
-                onTap: schedule,
+                id: "timeline.allDay.due.\(task.id.uuidString)", symbolName: v.symbolName, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, title: task.title,
+                dragPayload: TimelineDragPayload(.dueTask(taskID: task.id, durationMinutes: est)), onTap: open,
+                makeActions: { [
+                    RowAction(title: AppStrings.localized("timeline.action.scheduleOnTimeline"), symbol: "calendar.badge.plus", handler: schedule),
+                    RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app", handler: open),
+                ] }
+            )
+        } + store.countdownEvents(on: day, calendar: calendar).map {
+            TimelineTrayChip(id: "timeline.allDay.countdown.\($0.id.uuidString)", symbolName: "calendar", tint: .systemPurple, title: $0.title)
+        }
+        let unscheduled = unscheduledLines.map { line -> TimelineTrayChip in
+            let p = TimelineLinePresentation(line: line, store: store)
+            return TimelineTrayChip(
+                id: "timeline.tray.unscheduled.\(line.id.uuidString)", symbolName: p.visual.symbolName, tint: p.accentColor, title: p.title, isCompleted: p.isCompleted,
+                dragPayload: TimelineDragPayload(.unscheduledLine(lineID: line.id, durationMinutes: p.minutes)),
+                onTap: { [weak self] in if let self { presentBlockEditor(mode: .editLine(lineID: line.id, displayedDay: day)) } },
+                makeActions: { [weak self] in self?.blockActions(line.id, line.taskID, p.isCompleted, false) ?? [] }
+            )
+        }
+        let inbox = store.openInboxItems.map { item -> TimelineTrayChip in
+            let schedule = { [weak self] in if let self { presentBlockEditor(mode: .scheduleInbox(itemID: item.id, day: day, startsAt: defaultSuggestedStart())) } }
+            return TimelineTrayChip(
+                id: "timeline.tray.inbox.\(item.id.uuidString)", symbolName: "tray", tint: .tintColor, title: item.title,
+                dragPayload: TimelineDragPayload(.inboxItem(itemID: item.id)), onTap: schedule,
                 makeActions: { [RowAction(title: AppStrings.localized("timeline.action.scheduleOnTimeline"), symbol: "calendar.badge.plus", handler: schedule)] }
             )
         }
+        trayView.configure(allDayChips: allDay, unscheduledChips: unscheduled, inboxChips: inbox, unfinishedCount: unfinishedLines.count, canUndo: planUndoManager.canUndo)
     }
 
-    private func updateColumnMetrics() {
-        let width = max(collectionView.bounds.width, view.bounds.width)
-        guard width > 0 else { return }
-        let sampleFont = Theme.font(.caption1, monospacedDigits: true)
-        let sample = TimeDisplayFormatter.hourMinute(Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: Date())!)
-        let gutterW = max(48, ceil((sample as NSString).size(withAttributes: [.font: sampleFont]).width) + 16)
-        let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, showsActualColumn: geometry?.showsActualColumn ?? true)
-        columnHeaderView.apply(metrics)
-        layout.columnMetrics = metrics
-        layoutCanvasOverlays()
-    }
-
-    private func layoutCanvasOverlays() {
-        guard let geometry else { return }
-        let metrics = layout.columnMetrics
-        columnDividerView.isHidden = metrics.dividerX == nil
-        if let dividerX = metrics.dividerX {
-            columnDividerView.frame = CGRect(x: dividerX, y: DayTimelineCollectionViewLayout.topInset, width: 1, height: geometry.contentHeight)
-        }
-        emptyPlanHintLabel.isHidden = planItems.isEmpty == false
-        if planItems.isEmpty {
-            let anchorY: CGFloat = if let nowY = geometry.nowLineY {
-                min(max(layout.collectionY(fromAxisY: nowY) + 28, layout.collectionY(fromAxisY: 8 * DayTimelineGeometry.pointsPerHour)),
-                    layout.collectionY(fromAxisY: geometry.contentHeight) - 90)
-            } else {
-                layout.collectionY(fromAxisY: 8.5 * DayTimelineGeometry.pointsPerHour)
-            }
-            emptyPlanHintLabel.frame = CGRect(x: metrics.planFrameX + 12, y: anchorY, width: max(80, metrics.planWidth - 24), height: 64)
-        }
-    }
-
-    // MARK: - Unified Line Actions (Context Menu + VoiceOver)
-
-    private func lineActions(lineID: UUID, taskID: UUID?, isCompleted: Bool, isScheduled: Bool) -> [RowAction] {
-        TimelinePlanRunner.lineActions(
-            lineID: lineID,
-            taskID: taskID,
-            isCompleted: isCompleted,
-            isScheduled: isScheduled,
-            fallbackDay: day,
-            context: context,
-            undoManager: { [weak self] in self?.undoManager },
-            onEditTime: { [weak self] in
-                guard let self else { return }
-                presentBlockEditor(mode: .editLine(lineID: lineID, displayedDay: day))
-            },
-            onDidMutate: { [weak self] in self?.refreshUndoState() }
+    private func blockActions(_ lineID: UUID, _ taskID: UUID?, _ isCompleted: Bool, _ isScheduled: Bool) -> [RowAction] {
+        planActions.rowActions(
+            lineID: lineID, taskID: taskID, isCompleted: isCompleted, isScheduled: isScheduled,
+            onEditTime: { [weak self] in if let self { presentBlockEditor(mode: .editLine(lineID: lineID, displayedDay: day)) } }
         )
     }
 
@@ -502,31 +362,24 @@ final class DayTimelineViewController: UIViewController,
 
     func collectionView(_: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         switch DayTimelineCollectionViewLayout.Section(rawValue: section)! {
-        case .planBlocks: planItems.count
-        case .planGaps: geometry?.planGaps.count ?? 0
-        case .actualSegments: actualItems.count
-        case .untrackedGaps: geometry?.untrackedGaps.count ?? 0
+        case .planBlocks: layout.columnMetrics.plan != nil ? planItems.count : 0
+        case .planGaps: layout.columnMetrics.plan != nil ? (geometry?.planGaps.count ?? 0) : 0
+        case .actualSegments: layout.columnMetrics.actual != nil ? actualItems.count : 0
+        case .untrackedGaps: layout.columnMetrics.actual != nil ? (geometry?.untrackedGaps.count ?? 0) : 0
         }
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         switch DayTimelineCollectionViewLayout.Section(rawValue: indexPath.section)! {
-        case .planBlocks:
-            collectionView.dequeueConfiguredReusableCell(using: planCellReg, for: indexPath, item: planItems[indexPath.item])
-        case .planGaps:
-            collectionView.dequeueConfiguredReusableCell(using: planGapReg, for: indexPath, item: geometry!.planGaps[indexPath.item])
-        case .actualSegments:
-            collectionView.dequeueConfiguredReusableCell(using: actualCellReg, for: indexPath, item: actualItems[indexPath.item])
-        case .untrackedGaps:
-            collectionView.dequeueConfiguredReusableCell(using: untrackedGapReg, for: indexPath, item: geometry!.untrackedGaps[indexPath.item])
+        case .planBlocks: collectionView.dequeueConfiguredReusableCell(using: planCellReg, for: indexPath, item: planItems[indexPath.item])
+        case .planGaps: collectionView.dequeueConfiguredReusableCell(using: gapReg, for: indexPath, item: (geometry!.planGaps[indexPath.item], true))
+        case .actualSegments: collectionView.dequeueConfiguredReusableCell(using: actualCellReg, for: indexPath, item: actualItems[indexPath.item])
+        case .untrackedGaps: collectionView.dequeueConfiguredReusableCell(using: gapReg, for: indexPath, item: (geometry!.untrackedGaps[indexPath.item], false))
         }
     }
 
-    func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String, at indexPath: IndexPath) -> UICollectionReusableView {
-        if kind == DayTimelineCollectionViewLayout.SupplementaryKind.hourTick {
-            return collectionView.dequeueConfiguredReusableSupplementary(using: hourTickReg, for: indexPath)
-        }
-        return collectionView.dequeueConfiguredReusableSupplementary(using: nowLineReg, for: indexPath)
+    func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind _: String, at indexPath: IndexPath) -> UICollectionReusableView {
+        collectionView.dequeueConfiguredReusableSupplementary(using: axisLineReg, for: indexPath)
     }
 
     func collectionView(_: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -537,72 +390,58 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
-        guard let ip = indexPaths.first,
-              ip.section == DayTimelineCollectionViewLayout.Section.planBlocks.rawValue,
-              planItems.indices.contains(ip.item),
-              (collectionView.cellForItem(at: ip) as? TimelinePlanBlockCell)?.resizeHandleHitRect(in: collectionView).contains(point) != true
-        else { return nil }
-        let item = planItems[ip.item]
+    func collectionView(_: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
+        guard let ip = indexPaths.first, let item = planItem(at: ip), hitTestResizeHandle(at: point)?.lineID != item.lineID else { return nil }
         return UIContextMenuConfiguration(identifier: ip as NSCopying, previewProvider: nil) { [weak self] _ in
-            self.flatMap { RowAction.menu($0.lineActions(lineID: item.lineID, taskID: item.taskID, isCompleted: item.presentation.isCompleted, isScheduled: true)) }
+            self.flatMap { RowAction.menu($0.blockActions(item.lineID, item.taskID, item.presentation.isCompleted, true)) }
         }
     }
 
-    func collectionView(_: UICollectionView, willDisplayContextMenu _: UIContextMenuConfiguration, animator _: (any UIContextMenuInteractionAnimating)?) {
-        isHoldingUpdates = true
-    }
+    func collectionView(_: UICollectionView, willDisplayContextMenu _: UIContextMenuConfiguration, animator _: (any UIContextMenuInteractionAnimating)?) { isHoldingUpdates = true }
 
     func collectionView(_: UICollectionView, willEndContextMenuInteraction _: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {
-        let resume = { [weak self] in self?.isHoldingUpdates = false; self?.setNeedsUpdateProperties() }
+        let resume = { [weak self] in
+            self?.isHoldingUpdates = false
+            self?.setNeedsUpdateProperties()
+        }
         if let animator { animator.addCompletion(resume) } else { resume() }
     }
 
     @objc private func handleCanvasTap(_ gesture: UITapGestureRecognizer) {
-        guard gesture.state == .ended, let geometry else { return }
+        guard gesture.state == .ended, let g = geometry, let plan = layout.columnMetrics.plan else { return }
         let point = gesture.location(in: collectionView)
-        guard point.x <= layout.columnMetrics.planFrameX + layout.columnMetrics.planWidth else { return }
-        for index in 0 ..< planItems.count {
-            let ip = IndexPath(item: index, section: DayTimelineCollectionViewLayout.Section.planBlocks.rawValue)
-            if layout.layoutAttributesForItem(at: ip)?.frame.contains(point) == true { return }
-        }
-        let snapped = TimelineDateMath.snapped(geometry.date(at: layout.axisY(fromCollectionY: point.y)), within: geometry.dayInterval)
+        guard point.x <= plan.x + plan.width,
+              collectionView.indexPathForItem(at: point)?.section != DayTimelineCollectionViewLayout.Section.planBlocks.rawValue
+        else { return }
+        let snapped = TimelineDateMath.snapped(g.axis.date(at: layout.axisY(fromCollectionY: point.y)), within: g.dayInterval)
         presentBlockEditor(mode: .create(day: day, startsAt: snapped, defaultMinutes: TimelineDateMath.defaultBlockMinutes))
     }
 
     // MARK: - Drag & Drop
 
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
-        guard indexPath.section == DayTimelineCollectionViewLayout.Section.planBlocks.rawValue,
-              planItems.indices.contains(indexPath.item)
-        else { return [] }
-        let touchPoint = session.location(in: collectionView)
-        if (collectionView.cellForItem(at: indexPath) as? TimelinePlanBlockCell)?.resizeHandleHitRect(in: collectionView).contains(touchPoint) == true {
-            return []
-        }
-        let item = planItems[indexPath.item]
+        let touch = session.location(in: collectionView)
+        guard let item = planItem(at: indexPath), hitTestResizeHandle(at: touch)?.lineID != item.lineID else { return [] }
         let frame = layout.layoutAttributesForItem(at: indexPath)?.frame ?? .zero
-        let grabOffset = min(max(0, touchPoint.y - frame.minY), max(0, frame.height))
+        let grabOffset = min(max(0, touch.y - frame.minY), max(0, frame.height))
         let minutes = max(TimelineDateMath.minimumBlockMinutes, Int((item.placement.fullInterval.duration / 60).rounded()))
-        return [TimelineDragPayload(source: .scheduledLine(lineID: item.lineID, durationMinutes: minutes, grabOffsetY: grabOffset))
-            .makeDragItem(title: item.presentation.title)]
+        return [TimelineDragPayload(.scheduledLine(lineID: item.lineID, durationMinutes: minutes, grabOffsetY: grabOffset)).makeDragItem(title: item.presentation.title)]
     }
 
     func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool {
-        TimelineDragPayload.from(session) != nil
+        layout.columnMetrics.plan != nil && TimelineDragPayload.from(session) != nil
     }
 
     func collectionView(_ collectionView: UICollectionView, dropSessionDidUpdate session: any UIDropSession, withDestinationIndexPath _: IndexPath?) -> UICollectionViewDropProposal {
-        guard let payload = TimelineDragPayload.from(session), let geometry else {
+        guard let payload = TimelineDragPayload.from(session), let g = geometry, let plan = layout.columnMetrics.plan else {
             dropPreviewView.isHidden = true
             return UICollectionViewDropProposal(operation: .cancel)
         }
-        let start = proposedDropStart(for: payload, at: session.location(in: collectionView), geometry: geometry)
+        let start = dropStart(for: payload, at: session.location(in: collectionView), in: g)
         let interval = DateInterval(start: start, duration: TimeInterval(payload.durationMinutes * 60))
-        let topY = layout.collectionY(fromAxisY: geometry.position(of: max(interval.start, geometry.dayInterval.start)))
-        let bottomY = layout.collectionY(fromAxisY: geometry.position(of: max(interval.start, min(interval.end, geometry.dayInterval.end))))
-        dropPreviewView.frame = CGRect(x: layout.columnMetrics.planFrameX, y: topY, width: layout.columnMetrics.planWidth, height: max(36, bottomY - topY))
-        dropPreviewView.configure(interval: interval, isConflicting: geometry.hasPlanConflict(for: interval, ignoringLineID: payload.draggedLineID))
+        let topY = clampedY(interval.start, in: g)
+        dropPreviewView.frame = CGRect(x: plan.x, y: topY, width: plan.width, height: max(36, clampedY(max(interval.start, interval.end), in: g) - topY))
+        dropPreviewView.configure(interval: interval, isConflicting: g.hasPlanConflict(for: interval, ignoringLineID: payload.draggedLineID))
         dropPreviewView.isHidden = false
         collectionView.bringSubviewToFront(dropPreviewView)
         return UICollectionViewDropProposal(operation: .move, intent: .unspecified)
@@ -613,35 +452,28 @@ final class DayTimelineViewController: UIViewController,
 
     func collectionView(_ collectionView: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
         dropPreviewView.isHidden = true
-        guard let payload = TimelineDragPayload.from(coordinator.session), let geometry else { return }
-        let start = proposedDropStart(for: payload, at: coordinator.session.location(in: collectionView), geometry: geometry)
-        let dayKey = TaskRecurrenceDayKey.value(for: day, timeZone: Calendar.current.timeZone)
-        commitDrop(payload: payload, dayKey: dayKey, startsAt: start)
+        guard let payload = TimelineDragPayload.from(coordinator.session), let g = geometry else { return }
+        commitDrop(payload: payload, dayKey: currentDayKey, startsAt: dropStart(for: payload, at: coordinator.session.location(in: collectionView), in: g))
     }
 
-    private func proposedDropStart(for payload: TimelineDragPayload, at location: CGPoint, geometry: DayTimelineGeometry) -> Date {
-        TimelineDateMath.snapped(geometry.date(at: layout.axisY(fromCollectionY: location.y - payload.grabOffsetY)), within: geometry.dayInterval)
+    private func dropStart(for payload: TimelineDragPayload, at location: CGPoint, in g: DayTimelineGeometry) -> Date {
+        TimelineDateMath.snapped(g.axis.date(at: layout.axisY(fromCollectionY: location.y - payload.grabOffsetY)), within: g.dayInterval)
     }
 
-    // MARK: - Bottom-Edge Duration Resize (preserves initial finger-to-edge offset)
+    // MARK: - Bottom-Edge Duration Resize
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         let point = gestureRecognizer.location(in: collectionView)
-        if gestureRecognizer === touchResizeGesture || gestureRecognizer === pointerResizeGesture {
-            return hitTestResizeHandle(at: point) != nil
-        }
-        return (collectionView.hitTest(point, with: nil) is UIControl) == false
+        return gestureRecognizer is UITapGestureRecognizer ? !(collectionView.hitTest(point, with: nil) is UIControl) : hitTestResizeHandle(at: point) != nil
+    }
+
+    private func planItem(at indexPath: IndexPath) -> TimelinePlanBlockItem? {
+        indexPath.section == DayTimelineCollectionViewLayout.Section.planBlocks.rawValue && planItems.indices.contains(indexPath.item) ? planItems[indexPath.item] : nil
     }
 
     private func hitTestResizeHandle(at point: CGPoint) -> TimelinePlanBlockItem? {
-        for cell in collectionView.visibleCells {
-            guard let blockCell = cell as? TimelinePlanBlockCell,
-                  let ip = collectionView.indexPath(for: blockCell),
-                  ip.section == DayTimelineCollectionViewLayout.Section.planBlocks.rawValue,
-                  planItems.indices.contains(ip.item),
-                  blockCell.resizeHandleHitRect(in: collectionView).contains(point)
-            else { continue }
-            return planItems[ip.item]
+        for case let cell as TimelinePlanBlockCell in collectionView.visibleCells {
+            if let ip = collectionView.indexPath(for: cell), let item = planItem(at: ip), cell.resizeHandleHitRect(in: collectionView).contains(point) { return item }
         }
         return nil
     }
@@ -650,28 +482,38 @@ final class DayTimelineViewController: UIViewController,
         let location = gesture.location(in: collectionView)
         switch gesture.state {
         case .began:
-            guard let geometry,
-                  let item = hitTestResizeHandle(at: location),
-                  let line = store.pageLine(id: item.lineID),
-                  let startsAt = line.startsAt
+            guard let g = geometry, let item = hitTestResizeHandle(at: location),
+                  let line = store.pageLine(id: item.lineID), let startsAt = line.startsAt
             else { return }
-            let currentMinutes = store.resolvedPlannedMinutes(for: line)
-            let initialEnd = min(startsAt.addingTimeInterval(TimeInterval(currentMinutes * 60)), geometry.dayInterval.end)
-            let initialEndY = layout.collectionY(fromAxisY: geometry.position(of: max(startsAt, initialEnd)))
-            resizingState = ActiveResizeState(
-                lineID: line.id, dayKey: line.dayKey, startsAt: startsAt,
-                originalMinutes: currentMinutes, currentMinutes: currentMinutes,
-                baseGeometry: geometry, grabDeltaY: initialEndY - location.y, initialFingerY: location.y
-            )
+            let mins = store.resolvedPlannedMinutes(for: line)
+            let endY = clampedY(startsAt.addingTimeInterval(TimeInterval(mins * 60)), in: g)
+            resizingState = ResizeState(lineID: line.id, startsAt: startsAt, originalMinutes: mins, currentMinutes: mins, grabDeltaY: endY - location.y, initialFingerY: location.y)
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
         case .changed:
-            updateLiveResize(at: location)
+            guard var state = resizingState, let g = geometry, abs(location.y - state.initialFingerY) >= 2 else { return }
+            let rawMins = g.axis.date(at: layout.axisY(fromCollectionY: location.y + state.grabDeltaY)).timeIntervalSince(state.startsAt) / 60
+            let step = TimelineDateMath.snapStepMinutes
+            let snapped = max(TimelineDateMath.minimumBlockMinutes, Int((rawMins / Double(step)).rounded()) * step)
+            if snapped != state.currentMinutes {
+                state.currentMinutes = snapped
+                resizingState = state
+                UISelectionFeedbackGenerator().selectionChanged()
+            }
+            let full = DateInterval(start: state.startsAt, duration: TimeInterval(state.currentMinutes * 60))
+            UIView.performWithoutAnimation {
+                layout.resizingOverride = (state.lineID, clampedY(full.end, in: g))
+                if let index = planItems.firstIndex(where: { $0.lineID == state.lineID }),
+                   let cell = collectionView.cellForItem(at: IndexPath(item: index, section: DayTimelineCollectionViewLayout.Section.planBlocks.rawValue)) as? TimelinePlanBlockCell
+                { cell.showLiveResize(fullInterval: full, dayInterval: g.dayInterval) }
+                collectionView.layoutIfNeeded()
+            }
 
-        case .ended:
-            guard let state = resizingState else { return }
-            if state.currentMinutes != state.originalMinutes {
-                performPlan { try self.store.planPageLine(lineID: state.lineID, dayKey: state.dayKey, startsAt: state.startsAt, minutes: state.currentMinutes) }
+        case .ended, .cancelled, .failed:
+            if gesture.state == .ended, let state = resizingState, state.currentMinutes != state.originalMinutes,
+               let dayKey = store.pageLine(id: state.lineID)?.dayKey
+            {
+                planActions.perform { try self.store.planPageLine(lineID: state.lineID, dayKey: dayKey, startsAt: state.startsAt, minutes: state.currentMinutes) }
             }
             resizingState = nil
             UIView.performWithoutAnimation {
@@ -680,92 +522,35 @@ final class DayTimelineViewController: UIViewController,
                 collectionView.layoutIfNeeded()
             }
 
-        case .cancelled, .failed:
-            resizingState = nil
-            layout.resizingOverride = nil
-            rebuildSnapshot()
-
         default: break
         }
     }
 
-    private func updateLiveResize(at location: CGPoint) {
-        guard var state = resizingState, abs(location.y - state.initialFingerY) >= 2 else { return }
-        let base = state.baseGeometry
-        let targetEndDate = base.date(at: layout.axisY(fromCollectionY: location.y + state.grabDeltaY))
-        let rawMinutes = Int((targetEndDate.timeIntervalSince(state.startsAt) / 60).rounded())
-        let step = Double(TimelineDateMath.snapStepMinutes)
-        let snapped = max(TimelineDateMath.minimumBlockMinutes, Int((Double(rawMinutes) / step).rounded()) * TimelineDateMath.snapStepMinutes)
-        if snapped != state.currentMinutes {
-            state.currentMinutes = snapped
-            resizingState = state
-            UISelectionFeedbackGenerator().selectionChanged()
-        }
-        let newEnd = state.startsAt.addingTimeInterval(TimeInterval(state.currentMinutes * 60))
-        let newBottomY = layout.collectionY(fromAxisY: base.position(of: max(state.startsAt, min(newEnd, base.dayInterval.end))))
+    // MARK: - Sheets
 
-        UIView.performWithoutAnimation {
-            layout.resizingOverride = (state.lineID, newBottomY)
-            if let index = planItems.firstIndex(where: { $0.lineID == state.lineID }) {
-                let ip = IndexPath(item: index, section: DayTimelineCollectionViewLayout.Section.planBlocks.rawValue)
-                if let cell = collectionView.cellForItem(at: ip) as? TimelinePlanBlockCell {
-                    let full = DateInterval(start: state.startsAt, duration: TimeInterval(state.currentMinutes * 60))
-                    let clippedSec = max(0, min(full.end, base.dayInterval.end).timeIntervalSince(max(full.start, base.dayInterval.start)))
-                    cell.configure(
-                        item: planItems[index],
-                        liveTime: (
-                            range: TimelinePlanRunner.timeRangeText(fullInterval: full, dayInterval: base.dayInterval),
-                            duration: DurationFormatter.compact(full.wholeSeconds)
-                        ),
-                        liveCapsuleHeight: max(DayTimelineGeometry.minimumCapsuleHeight, CGFloat(clippedSec) * DayTimelineGeometry.pointsPerSecond)
-                    )
-                }
-            }
-            collectionView.layoutIfNeeded()
-        }
-    }
-
-    // MARK: - Sheets & Unified Command Runner
-
-    @discardableResult
-    private func performPlan(_ command: () throws -> PlanChange?) -> Bool {
-        let ok = TimelinePlanRunner.perform(context: context, undoManager: undoManager, command)
-        becomeFirstResponder()
-        refreshUndoState()
-        return ok
-    }
-
-    private func presentSheet(_ controller: UIViewController, largeOnlyAtAX: Bool = false) {
+    private func presentSheet(_ controller: UIViewController, detents: [UISheetPresentationController.Detent]) {
         let nav = SheetNavigationController(rootViewController: controller)
         nav.modalPresentationStyle = .formSheet
-        let useLargeOnly = largeOnlyAtAX && traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        nav.sheetPresentationController?.detents = useLargeOnly ? [.large()] : [.medium(), .large()]
+        nav.sheetPresentationController?.detents = detents
         nav.sheetPresentationController?.showsGrabberForTouch()
         present(nav, animated: true)
     }
 
     private func presentBlockEditor(mode: TimelineBlockEditorViewController.Mode) {
-        presentSheet(TimelineBlockEditorViewController(
-            context: context, mode: mode, undoManagerProvider: { [weak self] in self?.undoManager }
-        ))
+        presentSheet(TimelineBlockEditorViewController(actions: planActions, mode: mode), detents: [.medium(), .large()])
     }
 
     private func presentReplanSheet() {
-        let items = unfinishedLines.map {
-            TimelineReplanItem(lineID: $0.id, presentation: TimelineLinePresentation(line: $0, store: store), originalStartsAt: $0.startsAt)
-        }
-        guard items.isEmpty == false else { return }
-        presentSheet(TimelineReplanViewController(
-            context: context, items: items, displayedDay: day, undoManagerProvider: { [weak self] in self?.undoManager }
-        ), largeOnlyAtAX: true)
+        guard !unfinishedLines.isEmpty else { return }
+        let replan = TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)
+        presentSheet(replan, detents: [.custom(identifier: .init("timeline.replan.fit")) { [weak replan] in replan?.preferredSheetHeight(maxHeight: $0.maximumDetentValue) ?? $0.maximumDetentValue }, .large()])
     }
 
-    private func defaultSuggestedStart(for targetDay: Date) -> Date {
-        let calendar = Calendar.current
+    private func defaultSuggestedStart() -> Date {
+        let cal = Calendar.current
         let now = Date()
-        let interval = TimelineDateMath.dayInterval(for: targetDay, calendar: calendar)
-        return calendar.isDate(targetDay, inSameDayAs: now)
-            ? TimelineDateMath.snapped(TimelineDateMath.snappedUp(now), within: interval)
-            : calendar.date(bySettingHour: 9, minute: 0, second: 0, of: targetDay)!
+        return cal.isDate(day, inSameDayAs: now)
+            ? TimelineDateMath.snapped(TimelineDateMath.snappedUp(now), within: TimelineDateMath.dayInterval(for: day, calendar: cal))
+            : cal.date(bySettingHour: 9, minute: 0, second: 0, of: day)!
     }
 }

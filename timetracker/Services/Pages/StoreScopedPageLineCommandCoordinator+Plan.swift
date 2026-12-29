@@ -52,9 +52,34 @@ nonisolated enum TimelineDateMath {
     }
 }
 
+/// Shared rule deciding whether a planned task line converts back into an
+/// `InboxItem` (lonely task) or merely removes its schedule line.
+/// Shared by both `StoreScopedPageLineCommandCoordinator` and UI queries.
+nonisolated enum PlanTaskReturnPolicy {
+    struct Connections {
+        let hasCategory: Bool
+        let hasChildren: Bool
+        let hasChecklist: Bool
+        let hasRecords: Bool
+        let hasOtherLines: Bool
+    }
+
+    static func isLonely(_ task: TaskNode, connections: Connections) -> Bool {
+        task.parentID == nil
+            && task.dueAt == nil
+            && (task.startDayKey?.isEmpty ?? true)
+            && task.remindAt == nil
+            && !connections.hasCategory
+            && !connections.hasChildren
+            && !connections.hasChecklist
+            && !connections.hasRecords
+            && !connections.hasOtherLines
+    }
+}
+
 /// Reversible minimal snapshot for any timeline planning command.
-/// Every planning command returns the pre-edit `PlanChange`; `apply(_:)` restores
-/// it and returns the inverse `PlanChange` for Redo.
+/// Every planning command returns the pre-edit `PlanChange`; `applyPlanChange(_:)`
+/// restores it and returns the inverse `PlanChange` for Redo.
 nonisolated struct PlanChange: Equatable, Sendable {
     struct LineState: Equatable, Sendable {
         let id: UUID
@@ -243,9 +268,10 @@ extension StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    /// Removes the line and moves it back to Inbox in one transaction.
-    /// Removes the task too iff it is lonely (no parent, category, children,
-    /// checklist, tracked records, or other lines).
+    /// Removes the line in one transaction. Only a lonely task (no parent,
+    /// category, children, checklist, records, other lines, due date, start
+    /// day, or reminder) becomes an `InboxItem` and has its `TaskNode` removed;
+    /// otherwise only this schedule line is removed and the task stays intact.
     func returnLineToInbox(
         lineID: UUID
     ) throws -> (change: PlanChange, events: Set<StoreDomainEvent>)? {
@@ -259,11 +285,19 @@ extension StoreScopedPageLineCommandCoordinator {
             let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             let beforeLine = PlanChange.LineState(line, isDeleted: false)
             let task = try line.taskID.flatMap { try taskRepo.task(id: $0) }
-            let rawTitle = line.hasCustomStep ? line.text : (task?.title ?? line.text)
-            let cleanedTitle = try UserText.name(rawTitle, of: .inboxItem)
 
             line.markDeleted(at: now, deviceID: deviceID)
 
+            guard let task,
+                  try PlanTaskReturnPolicy.isLonely(
+                      task,
+                      connections: taskConnections(for: task.id, excludingLineID: line.id, taskRepo: taskRepo, context: context)
+                  )
+            else {
+                return (PlanChange(line: beforeLine, task: nil, inboxItem: nil), [.pageLinesChanged])
+            }
+
+            let cleanedTitle = try UserText.name(task.title, of: .inboxItem)
             let openInbox = try context.fetch(FetchDescriptor<InboxItem>())
                 .visibleDeduplicatedByID()
                 .filter { $0.isCompleted == false }
@@ -272,25 +306,23 @@ extension StoreScopedPageLineCommandCoordinator {
                 sortOrder: SortOrderPolicy.after(openInbox.map(\.sortOrder).max()),
                 deviceID: deviceID
             )
-            if let task, line.hasCustomStep == false {
-                inboxItem.notes = task.notes
+            let step = UserText.singleLine(line.text)
+            let existingNotes = UserText.note(task.notes)
+            inboxItem.notes = switch (step.isEmpty ? nil : step, existingNotes) {
+            case let (stepText?, notes?): "\(stepText)\n\n\(notes)"
+            case let (stepText?, nil): stepText
+            case let (nil, notes?): notes
+            case (nil, nil): nil
             }
             context.insert(inboxItem)
-
-            var events: Set<StoreDomainEvent> = [.pageLinesChanged, .inboxChanged]
-            var taskState: PlanChange.SoftDeleteState?
-            if let task, try isLonelyTask(task: task, excludingLineID: line.id, taskRepo: taskRepo, context: context) {
-                task.markDeleted(at: now, deviceID: deviceID)
-                taskState = .init(id: task.id, isDeleted: false)
-                events.insert(.tasksChanged)
-            }
+            task.markDeleted(at: now, deviceID: deviceID)
 
             let undoChange = PlanChange(
                 line: beforeLine,
-                task: taskState,
+                task: .init(id: task.id, isDeleted: false),
                 inboxItem: .init(id: inboxItem.id, isDeleted: true)
             )
-            return (undoChange, events)
+            return (undoChange, [.pageLinesChanged, .tasksChanged, .inboxChanged])
         }
     }
 
@@ -357,12 +389,11 @@ extension StoreScopedPageLineCommandCoordinator {
                 }
             }
 
-            let inverse = PlanChange(line: inverseLine, task: inverseTask, inboxItem: inverseInbox)
-            return (inverse, events)
+            return (PlanChange(line: inverseLine, task: inverseTask, inboxItem: inverseInbox), events)
         }
     }
 
-    // MARK: - Private Helpers (scoped to +Plan without touching original coordinator)
+    // MARK: - Private Helpers
 
     private func planVisibleLine(id: UUID, context: ModelContext) throws -> PageLine? {
         try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.id == id }))
@@ -395,25 +426,29 @@ extension StoreScopedPageLineCommandCoordinator {
         return TimelineDateMath.defaultBlockMinutes
     }
 
-    private func isLonelyTask(
-        task: TaskNode,
+    private func taskConnections(
+        for taskID: UUID,
         excludingLineID: UUID,
         taskRepo: SwiftDataTaskRepository,
         context: ModelContext
-    ) throws -> Bool {
-        let taskID = task.id
-        if task.parentID != nil { return false }
-        if try taskRepo.categoryID(forRootTaskID: taskID) != nil { return false }
-        if try context.fetch(FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID }))
-            .visibleDeduplicatedByID().isEmpty == false { return false }
-        if try context.fetch(FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID }))
-            .visibleDeduplicatedByID().isEmpty == false { return false }
-        if try context.fetch(FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == taskID }))
-            .visibleDeduplicatedByID().isEmpty == false { return false }
-        if try context.fetch(FetchDescriptor<TimeSession>(predicate: #Predicate { $0.taskID == taskID }))
-            .visibleDeduplicatedByID().isEmpty == false { return false }
-        if try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID }))
-            .visibleDeduplicatedByID().contains(where: { $0.id != excludingLineID }) { return false }
-        return true
+    ) throws -> PlanTaskReturnPolicy.Connections {
+        let hasCategory = try taskRepo.categoryID(forRootTaskID: taskID) != nil
+        let hasChildren = try !context.fetch(FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID }))
+            .visibleDeduplicatedByID().isEmpty
+        let hasChecklist = try !context.fetch(FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID }))
+            .visibleDeduplicatedByID().isEmpty
+        let hasSegments = try !context.fetch(FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == taskID }))
+            .visibleDeduplicatedByID().isEmpty
+        let hasSessions = try hasSegments || (!context.fetch(FetchDescriptor<TimeSession>(predicate: #Predicate { $0.taskID == taskID }))
+            .visibleDeduplicatedByID().isEmpty)
+        let hasOtherLines = try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID }))
+            .visibleDeduplicatedByID().contains { $0.id != excludingLineID }
+        return .init(
+            hasCategory: hasCategory,
+            hasChildren: hasChildren,
+            hasChecklist: hasChecklist,
+            hasRecords: hasSessions,
+            hasOtherLines: hasOtherLines
+        )
     }
 }

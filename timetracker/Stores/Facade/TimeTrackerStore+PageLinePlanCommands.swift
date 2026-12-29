@@ -23,6 +23,29 @@ extension TimeTrackerStore {
         return DateInterval(start: startsAt, duration: TimeInterval(resolvedPlannedMinutes(for: line) * 60))
     }
 
+    /// Whether returning `lineID` to Inbox creates an InboxItem and deletes the
+    /// task (lonely task) instead of merely removing the schedule line.
+    func canReturnLineToInbox(lineID: UUID) -> Bool {
+        _ = pageLinesRevision
+        _ = taskReadModelRevision
+        _ = analyticsRevision
+        _ = checklistItems
+        guard let line = pageLineDomainStore.lines.first(where: { $0.id == lineID }),
+              let taskID = line.taskID,
+              let task = taskByID[taskID]
+        else { return false }
+
+        let connections = PlanTaskReturnPolicy.Connections(
+            hasCategory: taskCategoryIDByRootTaskID[taskID] != nil,
+            hasChildren: !(childrenByParentID[taskID]?.isEmpty ?? true),
+            hasChecklist: !checklistDomainStore.items(for: taskID).isEmpty,
+            hasRecords: !(ledgerDomainStore.segmentIDsByTaskID[taskID]?.isEmpty ?? true)
+                || ledgerDomainStore.taskIDBySessionID.values.contains(taskID),
+            hasOtherLines: pageLineDomainStore.lines.contains { $0.taskID == taskID && $0.id != lineID }
+        )
+        return PlanTaskReturnPolicy.isLonely(task, connections: connections)
+    }
+
     /// Visible scheduled task lines intersecting `dayInterval` (including
     /// cross-midnight blocks from adjacent days).
     func scheduledPageLines(overlapping dayInterval: DateInterval) -> [PageLine] {
@@ -62,10 +85,6 @@ extension TimeTrackerStore {
 
     func countdownEvents(on day: Date, calendar: Calendar = .current) -> [CountdownEvent] {
         countdownEvents.filter { calendar.isDate($0.date, inSameDayAs: day) }
-    }
-
-    func hasPageOrTimelineActivity(forDayKey dayKey: String, interval: DateInterval) -> Bool {
-        hasPageActivity(forDayKey: dayKey) || scheduledPageLines(overlapping: interval).isEmpty == false
     }
 
     // MARK: - Reversible Plan Commands

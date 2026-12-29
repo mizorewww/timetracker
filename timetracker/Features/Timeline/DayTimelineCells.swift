@@ -41,7 +41,6 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     var onToggleComplete: (() -> Void)?
     var isDragged: ((UUID) -> Bool)?
     private(set) var lineID: UUID?
-    private var dragState = UICollectionViewCell.DragState.none
 
     private let capsuleView = UIView()
     private let fillView = UIView()
@@ -92,10 +91,10 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         contentView.accessibilityCustomActionsBlock = nil
     }
 
-    /// The drag stays with the place in the list, where another day has another block.
+    /// The system fades the place in the list, where another day has another block.
     override func dragStateDidChange(_ dragState: UICollectionViewCell.DragState) {
-        self.dragState = dragState
-        super.dragStateDidChange(lineID.flatMap { isDragged?($0) } == true ? dragState : .none)
+        super.dragStateDidChange(dragState)
+        if lineID.flatMap({ isDragged?($0) }) != true { alpha = 1 }
     }
 
     func setCheckboxHidden(_ hidden: Bool) { checkboxButton.isHidden = hidden }
@@ -104,7 +103,6 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
     func configure(item: TimelinePlanBlockItem, isSelectedForResize: Bool) {
         lineID = item.lineID
-        dragStateDidChange(dragState)
         let p = item.presentation
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
         let style: UIFont.TextStyle = lanes > 2 && narrow ? .caption2 : .caption1

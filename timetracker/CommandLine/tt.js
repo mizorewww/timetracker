@@ -75,6 +75,7 @@
   // MARK: Raw database tables (`db` and `trash`)
 
   const schemaList = state?.schema ?? [], schemaByName = new Map(schemaList.map(s => [s.name, s]))
+  const unassigned = state?.unassignedTask ?? null
   const originalDB = new Map(), originalTrash = new Map(), originalIDByObject = new WeakMap()
   const db = {}, trash = {}
 
@@ -119,6 +120,7 @@
   }
   const pathOfRow = (row, taskMap) => lineageRows(row, taskMap).map(r => r.title).reverse().join(" / ")
   function historyPathOf(taskID, sessionID, taskMap, sessionMap, occMap) {
+    if (unassigned && taskID === unassigned.id) return unassigned.title
     const t = byID(db.tasks, occMap?.get(taskID) ?? taskID, taskMap) ?? byID(db.tasks, taskID, taskMap)
     return t ? pathOfRow(t, taskMap) : (byID(db.sessions, sessionID, sessionMap)?.titleSnapshot ?? "")
   }
@@ -296,16 +298,16 @@
     readOnly(v, "id", () => seg.id)
     readOnly(v, "sessionID", () => seg.sessionID)
     rw(v, "taskID", () => seg.taskID, val => {
-      const next = text(val, "taskID")
+      const t = timedTask(val), next = t.id
       if (next === seg.taskID) return
-      const session = byID(db.sessions, seg.sessionID, sessionMap), title = byID(db.tasks, next, taskMap)?.title ?? null
+      const session = byID(db.sessions, seg.sessionID, sessionMap), title = t.title
       if ((db.segments ?? []).some(s => s.sessionID === seg.sessionID && s.id !== seg.id)) {
         const sid = uuid(), created = { id: sid, taskID: next, titleSnapshot: title, source: seg.source, note: null }
         db.sessions.push(created); sessionMap?.set(sid, created)
         seg.sessionID = sid; seg.taskID = next
       } else {
         seg.taskID = next
-        if (session) { session.taskID = next; if (title !== null) session.titleSnapshot = title }
+        if (session) { session.taskID = next; session.titleSnapshot = title }
       }
     })
     readOnly(v, "path", () => historyPathOf(seg.taskID, seg.sessionID, taskMap, sessionMap, occMap))
@@ -347,7 +349,7 @@
     const open = (db.segments ?? []).filter(s => s.endedAt === null)
     if (!open.length) return []
     const sessionMap = idMap(db.sessions), taskMap = idMap(db.tasks), occMap = templateByGenerated()
-    return open.filter(s => sessionMap.has(s.sessionID) && taskMap.has(s.taskID))
+    return open.filter(s => sessionMap.has(s.sessionID) && (taskMap.has(s.taskID) || s.taskID === unassigned?.id))
       .sort((a, b) => (Date.parse(a.startedAt) - Date.parse(b.startedAt)) || a.id.localeCompare(b.id))
       .map(s => Object.freeze({ id: s.id, taskID: s.taskID, path: historyPathOf(s.taskID, s.sessionID, taskMap, sessionMap, occMap), startedAt: s.startedAt }))
   }
@@ -372,6 +374,14 @@
   }
 
   const task = ref => { const map = idMap(db.tasks); return find(ref, (db.tasks ?? []).map(makeTaskView), "tasks", e => pathOfRow(map.get(e.id), map)) }
+  function timedTask(ref) {
+    const raw = ref && typeof ref === "object" ? ref.id : ref
+    const wanted = String(raw ?? "").trim().toLowerCase()
+    if (unassigned && wanted && (wanted === unassigned.id.toLowerCase() || wanted === unassigned.title.toLowerCase())) {
+      return { id: unassigned.id, title: null, path: unassigned.title }
+    }
+    return task(ref)
+  }
   const category = ref => find(ref, (db.taskCategories ?? []).map(makeCategoryView), "categories", e => e.title)
 
   function addTask(values) {
@@ -395,7 +405,7 @@
   function addHistory(values) {
     checkFields(values, ["task", "from", "to", "note"], "addHistory")
     for (const k of ["task", "from", "to"]) if (values[k] == null) fail(`addHistory: ${k} is required`)
-    const t = task(values.task), startedAt = formatDate(values.from, "from"), endedAt = formatDate(values.to, "to")
+    const t = timedTask(values.task), startedAt = formatDate(values.from, "from"), endedAt = formatDate(values.to, "to")
     const sid = uuid(), seg = { id: uuid(), sessionID: sid, taskID: t.id, startedAt, endedAt, source: "manual" }
     db.sessions.push({ id: sid, taskID: t.id, titleSnapshot: t.title, source: "manual", note: (values.note == null || values.note === "") ? null : text(values.note, "note") })
     db.segments.push(seg)
@@ -483,16 +493,25 @@
         const casc = s.references.filter(r => r.cascades); if (!casc.length) continue
         for (const row of [...(trash[s.name] ?? [])]) {
           if (sameDel(row) && casc.some(r => row[r.field] && restored.get(r.table).has(row[r.field]))
-            && s.references.every(r => !row[r.field] || live.get(r.table).has(row[r.field])) && bring(s.name, row)) grew = true
+            && s.references.every(r => !row[r.field] || row[r.field] === r.placeholder || live.get(r.table).has(row[r.field])) && bring(s.name, row)) grew = true
         }
       }
     }
     return root
   }
 
-  const start = ref => { starts.push(task(ref).id) }
+  function start(ref, options) {
+    let alongside = false
+    if (options !== undefined) {
+      checkFields(options, ["alongside"], "start")
+      if (options.alongside !== undefined) alongside = flag(options.alongside, "alongside")
+    }
+    const taskID = timedTask(ref).id
+    if (!alongside) starts.length = 0
+    if (!starts.some(s => s.taskID === taskID)) starts.push({ taskID, alongside })
+  }
   function stop(ref, note) {
-    const { id, path } = task(ref)
+    const { id, path } = timedTask(ref)
     let running = currentTimers().filter(t => t.taskID === id)
     if (!running.length) {
       const occIDs = new Set((db.taskRecurrenceOccurrences ?? []).filter(o => o.templateTaskID === id).map(o => o.generatedTaskID))
@@ -509,7 +528,7 @@
     const fromMs = options.from != null ? parseDate(options.from, "from", "start").getTime() : null
     const toMs = options.to != null ? parseDate(options.to, "to", "end").getTime() : null
     if (fromMs !== null && toMs !== null && fromMs >= toMs) fail(`history: "from" (${options.from}) must be before "to" (${options.to})`)
-    const allowed = options.task != null ? subtreeTaskIDs(task(options.task).id) : null
+    const allowed = options.task != null ? subtreeTaskIDs(timedTask(options.task).id) : null
     const nowMs = Date.now(), matched = []
     for (const s of db.segments ?? []) {
       if (allowed && !allowed.has(s.taskID)) continue
@@ -639,7 +658,7 @@
 
     const stopMap = new Map()
     for (const s of stops) stopMap.set(s.segmentID, { segmentID: s.segmentID, note: s.note ?? stopMap.get(s.segmentID)?.note ?? null })
-    return [JSON.stringify({ changes, stops: [...stopMap.values()], starts: [...new Set(starts)] }), JSON.stringify(logs)]
+    return [JSON.stringify({ changes, stops: [...stopMap.values()], starts }), JSON.stringify(logs)]
   }
 
   // MARK: Commands for people
@@ -660,7 +679,7 @@ you better than the commands below.
   check <task> --add <title>  Add a checklist item
   archive <task>              Archive a task and its subtasks
   restore <task>              Bring an archived task back
-  start <task>                Start its timer
+  start <task>                Start its timer, stopping others (--alongside to keep running)
   stop [task]                 Stop its timer, or the only one running (--all, --note <text>)
   history [task]              Time records (today by default, all time with a task; --from, --to)
   inbox [title]               List the Inbox, or add to it
@@ -673,7 +692,7 @@ you better than the commands below.
 --dry-run checks everything and writes nothing.
 --read-only refuses any change.`
 
-  const flags = ["all", "archived", "undo"]
+  const flags = ["all", "alongside", "archived", "undo"]
   function parse(words, cmdName, allowed) {
     const rest = [], options = {}, available = [...allowed, "dry-run", "read-only"].map(x => `--${x}`).join(", ")
     for (let i = 0; i < words.length; i++) {
@@ -762,12 +781,13 @@ you better than the commands below.
     }],
     archive: [[], words => { const e = task(words.join(" ")); e.archived = true; return `Archived  ${line(e)}` }],
     restore: [[], words => { const e = task(words.join(" ")); e.archived = false; return `Restored  ${line(e)}` }],
-    start: [[], words => {
-      const e = task(words.join(" ")); start(e)
-      const allowParallel = (db.syncedPreferences ?? []).find(p => p.key === "AllowParallelTimers")?.value ?? true
+    start: [["alongside"], (words, opt) => {
+      const e = timedTask(words.join(" ")), alongside = Boolean(opt.alongside)
+      start(e, { alongside })
       const dailyChildIDs = new Set((db.taskRecurrenceOccurrences ?? []).filter(o => o.templateTaskID === e.id).map(o => o.generatedTaskID))
-      const others = allowParallel ? currentTimers().filter(t => t.taskID !== e.id && !dailyChildIDs.has(t.taskID)) : []
-      return `Started  ${e.path}` + (others.length ? `\nStill running: ${others.map(t => t.path).join(", ")}` : "")
+      const others = currentTimers().filter(t => t.taskID !== e.id && !dailyChildIDs.has(t.taskID))
+      if (!others.length) return `Started  ${e.path}`
+      return `Started  ${e.path}\n${alongside ? "Still running: " : "Stopped  "}${others.map(t => t.path).join(", ")}`
     }],
     stop: [["all", "note"], (words, opt) => {
       const running = currentTimers(), note = opt.note ?? null

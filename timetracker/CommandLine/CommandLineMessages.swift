@@ -3,10 +3,16 @@ import Foundation
 /// Full database projection as a script sees it. `tt.js` builds views on top of
 /// `db` and `trash`, and diffs `db` on `finish()`.
 nonisolated struct CommandLineState: Codable, Sendable {
+    struct UnassignedTask: Codable, Equatable, Sendable {
+        let id: UUID
+        let title: String
+    }
+
     let schema: [CommandLineTableSchema]
     let db: [String: [[String: JSONValue]]]
     let trash: [String: [[String: JSONValue]]]
     let timeZoneIdentifier: String
+    let unassignedTask: UnassignedTask
 }
 
 /// Everything one script changed, committed in a single store transaction.
@@ -25,11 +31,16 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
         let note: String?
     }
 
+    struct TimerStart: Codable, Equatable, Sendable {
+        let taskID: UUID
+        let alongside: Bool
+    }
+
     let changes: [RowChange]
     /// The timers to stop, before row changes are applied.
     let stops: [TimerStop]
     /// The tasks to start, after row changes are applied.
-    let starts: [UUID]
+    let starts: [TimerStart]
     var isDryRun: Bool?
 
     var isEmpty: Bool {

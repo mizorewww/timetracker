@@ -120,6 +120,7 @@ nonisolated struct DatabaseReference: Codable, Equatable, Sendable {
     let field: String
     let table: String
     let cascades: Bool
+    var placeholder: UUID?
 }
 
 nonisolated protocol DatabaseColumnValue {
@@ -230,13 +231,13 @@ nonisolated struct DatabaseField<Model> {
 
     static func col<Value: DatabaseColumnValue>(
         _ name: String, exportName: String? = nil, default defaultValue: Value? = nil,
-        references refTable: String? = nil, cascades: Bool = true,
+        references refTable: String? = nil, placeholder: UUID? = nil, cascades: Bool = true,
         _ keyPath: ReferenceWritableKeyPath<Model, Value>
     ) -> Self {
         Self(
             name: name, exportName: exportName ?? name, isReadOnly: false, isDate: Value.isDateColumn,
             defaultValue: defaultValue?.toJSON ?? Value.optionalDefault,
-            reference: refTable.map { DatabaseReference(field: name, table: $0, cascades: cascades) },
+            reference: refTable.map { DatabaseReference(field: name, table: $0, cascades: cascades, placeholder: placeholder) },
             read: { $0[keyPath: keyPath].toJSON }, exportRead: { $0[keyPath: keyPath].toExport },
             readUUID: refTable == nil ? nil : { $0[keyPath: keyPath].asUUID },
             write: { model, json in model[keyPath: keyPath] = try Value.fromJSON(json, field: name) }
@@ -489,6 +490,7 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
             let changed = upsertedFields[row.id] ?? []
             for field in refFields where changed.contains(field.name) {
                 guard let targetID = field.readUUID?(row), let ref = field.reference else { continue }
+                if targetID == ref.placeholder { continue }
                 guard try liveIDsFor(ref.table).contains(targetID) else {
                     throw CommandLineError(code: .refused, message: "\(name) (\(row.id.uuidString)): \(field.name) \(targetID.uuidString) does not exist or is deleted.")
                 }
@@ -582,7 +584,7 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "sessions",
             fields: meta() + [
-                .col("taskID", references: "tasks", \.taskID), .col("titleSnapshot", \.titleSnapshot),
+                .col("taskID", references: "tasks", placeholder: TimeSession.unassignedTaskID, \.taskID), .col("titleSnapshot", \.titleSnapshot),
                 .col("source", exportName: "sourceRaw", default: TimeSessionSource.manual.rawValue, \.sourceRaw),
                 .readOnly("startedAt", \.startedAt), .readOnly("endedAt", \.endedAt), .col("note", \.note),
             ],
@@ -595,7 +597,8 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "segments",
             fields: meta() + [
-                .col("sessionID", references: "sessions", \.sessionID), .col("taskID", references: "tasks", \.taskID),
+                .col("sessionID", references: "sessions", \.sessionID),
+                .col("taskID", references: "tasks", placeholder: TimeSession.unassignedTaskID, \.taskID),
                 .col("startedAt", \.startedAt), .col("endedAt", \.endedAt),
                 .col("source", exportName: "sourceRaw", default: TimeSessionSource.manual.rawValue, \.sourceRaw),
             ],

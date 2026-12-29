@@ -43,7 +43,8 @@ nonisolated struct CommandLineService: Sendable {
             }
             return CommandLineState(
                 schema: tables.map(\.schemaDescriptor), db: db, trash: trash,
-                timeZoneIdentifier: TimeZone.autoupdatingCurrent.identifier
+                timeZoneIdentifier: TimeZone.autoupdatingCurrent.identifier,
+                unassignedTask: .init(id: TimeSession.unassignedTaskID, title: AppStrings.localized("task.unassigned"))
             )
         }
     }
@@ -190,8 +191,10 @@ nonisolated struct CommandLineService: Sendable {
         }
 
         // 6. Start timers last.
-        for taskID in commit.starts {
-            _ = try StoreScopedTimerCommandCoordinator.start(taskID: taskID, source: .shortcut, movesToToday: true, in: ledger)
+        for start in commit.starts {
+            _ = try StoreScopedTimerCommandCoordinator.start(
+                taskID: start.taskID, source: .shortcut, movesToToday: true, alongside: start.alongside, in: ledger
+            )
         }
 
         // 7. Validate modified fields & App invariants.
@@ -447,6 +450,7 @@ nonisolated struct CommandLineService: Sendable {
             if let tf = table.titleField { return row[tf]?.stringValue }
             let refs = try table.references.compactMap { ref -> String? in
                 guard tableByName[ref.table]?.titleField != nil, let id = row[ref.field]?.stringValue.flatMap(UUID.init(uuidString:)) else { return nil }
+                if id == ref.placeholder { return AppStrings.localized("task.unassigned") }
                 return try titles(of: ref.table)[id]
             }
             return refs.isEmpty ? row["titleSnapshot"]?.stringValue : (table.name == "taskCategoryAssignments" ? refs.joined(separator: " → ") : refs.first)

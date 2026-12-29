@@ -17,7 +17,7 @@ nonisolated extension SwiftDataTaskRepository {
     /// Resolves admission for one concrete work target without materializing
     /// unrelated task, recurrence, or occurrence rows.
     func directWorkTask(id: UUID) throws -> TaskNode? {
-        guard let task = try task(id: id) else { return nil }
+        guard let task = try task(id: id), task.isCompleted == false else { return nil }
 
         var branch = [task]
         while let parentID = branch.last?.parentID, branch.contains(where: { $0.id == parentID }) == false,

@@ -3,6 +3,8 @@ import SwiftData
 
 nonisolated enum TaskRecurrenceCadence: String, CaseIterable, Codable {
     case daily
+    case weekly
+    case monthly
 }
 
 nonisolated enum TaskRecurrenceDayKey {
@@ -86,6 +88,11 @@ final class TaskRecurrenceRule {
     var id: UUID = UUID()
     var templateTaskID: UUID = UUID()
     var cadenceRaw: String = TaskRecurrenceCadence.daily.rawValue
+    /// Every `interval` days, weeks or months.
+    var interval: Int = 1
+    /// The weekdays of a weekly rule, one bit each from Sunday. Zero means the
+    /// weekday of `startDayKey`.
+    var weekdayMask: Int = 0
     var startDayKey: String = ""
     var timeZoneIdentifier: String = "UTC"
     var isEnabled: Bool = false
@@ -122,6 +129,8 @@ final class TaskRecurrenceOccurrence {
     var occurrenceDayKey: String = ""
     var timeZoneIdentifier: String = "UTC"
     var generatedTaskID: UUID = UUID()
+    /// Skipped is not completed.
+    var skippedAt: Date?
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
     var deletedAt: Date?

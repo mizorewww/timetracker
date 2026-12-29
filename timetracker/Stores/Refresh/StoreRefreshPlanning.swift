@@ -9,6 +9,7 @@ nonisolated enum StoreRefreshScope: Hashable, CaseIterable, Sendable {
     case countdown
     case checklist
     case inbox
+    case pageLines
 
     static let full: Set<StoreRefreshScope> = Set(allCases)
 }
@@ -38,6 +39,7 @@ nonisolated enum StoreDomainEvent: Hashable, Sendable {
     case preferenceChanged
     case countdownChanged
     case inboxChanged
+    case pageLinesChanged
     case fullSync
 
     fileprivate var scopes: Set<StoreRefreshScope> {
@@ -49,6 +51,7 @@ nonisolated enum StoreDomainEvent: Hashable, Sendable {
         case .preferenceChanged: [.preferences]
         case .countdownChanged: [.countdown]
         case .inboxChanged: [.inbox]
+        case .pageLinesChanged: [.pageLines]
         case .fullSync: StoreRefreshScope.full
         }
     }
@@ -98,6 +101,10 @@ nonisolated struct StoreRefreshPlan: Equatable, Sendable {
 
     var refreshInbox: Bool {
         scopes.contains(.inbox)
+    }
+
+    var refreshPageLines: Bool {
+        scopes.contains(.pageLines)
     }
 
     /// Worked times, forecasts and analytics are calculated from these.

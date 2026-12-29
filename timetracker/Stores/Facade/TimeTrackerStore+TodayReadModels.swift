@@ -1,32 +1,15 @@
 import Foundation
 
-/// Today's totals and timeline.
+/// One calendar day's totals and timeline.
 struct TodaySnapshot {
     let metrics: TrackedTimeTotals
     let timeline: AnalyticsTimelineSnapshot
     /// Timeline entries newest first, for the rows under the chart.
     let rows: [AnalyticsTimelineEntry]
     let segmentByID: [UUID: TimeSegment]
-    /// A timer is running or a today segment ends in the future, so the
+    /// A timer is running or a segment on this day ends in the future, so the
     /// page changes every minute.
     let isLive: Bool
-}
-
-struct WeeklyGrossTimeSnapshot {
-    let interval: DateInterval
-    let daily: [DailyAnalyticsPoint]
-
-    var totalGrossSeconds: Int {
-        daily.reduce(0) { $0 + $1.grossSeconds }
-    }
-
-    var totalWallSeconds: Int {
-        daily.reduce(0) { $0 + $1.wallSeconds }
-    }
-
-    var hasTrackedTime: Bool {
-        daily.contains { $0.grossSeconds > 0 }
-    }
 }
 
 extension TimeTrackerStore {
@@ -45,10 +28,18 @@ extension TimeTrackerStore {
     }
 
     func todaySnapshot(now: Date, calendar: Calendar = .current) -> TodaySnapshot {
+        daySnapshot(for: now, now: now, calendar: calendar)
+    }
+
+    func daySnapshot(
+        for day: Date,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> TodaySnapshot {
         _ = analyticsRevision
         _ = taskReadModelRevision
-        let dayInterval = calendar.dateInterval(of: .day, for: now)
-            ?? DateInterval(start: calendar.startOfDay(for: now), duration: 86400)
+        let dayInterval = calendar.dateInterval(of: .day, for: day)
+            ?? DateInterval(start: calendar.startOfDay(for: day), duration: 86400)
         let segments = visibleSegments(overlapping: dayInterval, now: now)
         let timeline = AnalyticsTimelineSnapshot(entries: segments.compactMap { segment in
             guard let interval = TrackedTimePolicy.interval(
@@ -65,6 +56,7 @@ extension TimeTrackerStore {
                 day: dayInterval
             )
         })
+        let isToday = calendar.isDate(day, inSameDayAs: now)
         return TodaySnapshot(
             metrics: analyticsDomainStore.totals(of: analyticsDomainStore.boundedSegments(
                 segments.map(analyticsRecord), in: dayInterval, now: now
@@ -72,37 +64,22 @@ extension TimeTrackerStore {
             timeline: timeline,
             rows: timeline.entries.reversed(),
             segmentByID: segments.latestByID(),
-            isLive: activeSegments.isEmpty == false || segments.contains { segment in
+            isLive: (isToday && activeSegments.isEmpty == false) || segments.contains { segment in
                 segment.endedAt.map { $0 > now } ?? true
             }
         )
     }
 
-    func weeklyGrossTimeSnapshot(
-        now: Date,
-        calendar: Calendar = .current
-    ) -> WeeklyGrossTimeSnapshot {
+    /// End time and optional note of the most recent ended session for this task.
+    func lastStopped(forTaskID taskID: UUID) -> (endedAt: Date, note: String?)? {
         _ = analyticsRevision
-        let evaluation = AnalyticsRange.week.evaluation(
-            referenceDate: now,
-            liveNow: now,
-            calendar: calendar
-        )
-        let interval = evaluation.interval
-        guard interval.duration > 0 else {
-            return WeeklyGrossTimeSnapshot(interval: interval, daily: [])
-        }
-        let segments = visibleSegments(
-            overlapping: interval,
-            now: interval.end
-        )
-        let daily = analyticsDomainStore.dailyBreakdown(
-            segments: segments.map(analyticsRecord),
-            range: .week,
-            interval: interval,
-            evaluatedAt: evaluation.cutoff,
-            calendar: calendar
-        )
-        return WeeklyGrossTimeSnapshot(interval: interval, daily: daily)
+        let latest = ledgerDomainStore.readableSnapshots(forTaskID: taskID)
+            .compactMap { snapshot -> (endedAt: Date, sessionID: UUID)? in
+                guard let endedAt = snapshot.endedAt else { return nil }
+                return (endedAt, snapshot.sessionID)
+            }
+            .max { $0.endedAt < $1.endedAt }
+        guard let latest else { return nil }
+        return (latest.endedAt, UserText.note(ledgerDomainStore.session(for: latest.sessionID)?.note))
     }
 }

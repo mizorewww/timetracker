@@ -64,4 +64,88 @@ struct PersistedFormatTests {
         let digest = SHA256.hash(data: Data(columns.sorted().joined(separator: "\n").utf8))
         #expect(digest.prefix(8).map { String(format: "%02x", $0) }.joined() == "169068d1e8bcbdd9")
     }
+
+    @Test
+    @MainActor
+    func v1StoreOpensInV2AndKeepsData() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(
+            path: "TimeTrackerV1MigrationTest-\(UUID().uuidString)",
+            directoryHint: .isDirectory
+        )
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "legacy-v1.store")
+
+        let taskID: UUID
+        let categoryID: UUID
+        let sessionID: UUID
+        do {
+            let v1Schema = Schema(versionedSchema: TimeTrackerSchemaV1.self)
+            let v1Container = try ModelContainer(
+                for: v1Schema,
+                configurations: [ModelConfiguration("V1", schema: v1Schema, url: storeURL, cloudKitDatabase: .none)]
+            )
+            let v1Context = ModelContext(v1Container)
+            let category = TaskCategory(title: "Reading", deviceID: "v1-device")
+            let task = TimeTrackerSchemaV1.TaskNode(title: "DDIA", parentID: nil, deviceID: "v1-device")
+            task.notes = "Chapter 6"
+            let session = TimeSession(
+                taskID: task.id,
+                source: .timer,
+                deviceID: "v1-device",
+                startedAt: Date(timeIntervalSinceReferenceDate: 500_000)
+            )
+            session.endedAt = Date(timeIntervalSinceReferenceDate: 501_800)
+            session.note = "Stopped at p.214"
+            v1Context.insert(category)
+            v1Context.insert(task)
+            v1Context.insert(session)
+            try v1Context.save()
+            taskID = task.id
+            categoryID = category.id
+            sessionID = session.id
+        }
+
+        let v2Schema = TimeTrackerModelRegistry.currentSchema
+        let v2Container = try ModelContainer(
+            for: v2Schema,
+            migrationPlan: TimeTrackerMigrationPlan.self,
+            configurations: [ModelConfiguration("V2", schema: v2Schema, url: storeURL, cloudKitDatabase: .none)]
+        )
+        let v2Context = ModelContext(v2Container)
+
+        let tasks = try v2Context.fetch(FetchDescriptor<TaskNode>())
+        let migratedTask = try #require(tasks.first { $0.id == taskID })
+        #expect(migratedTask.title == "DDIA")
+        #expect(migratedTask.notes == "Chapter 6")
+        #expect(migratedTask.completedAt == nil)
+
+        let categories = try v2Context.fetch(FetchDescriptor<TaskCategory>())
+        #expect(categories.first { $0.id == categoryID }?.title == "Reading")
+
+        let sessions = try v2Context.fetch(FetchDescriptor<TimeSession>())
+        #expect(sessions.first { $0.id == sessionID }?.note == "Stopped at p.214")
+
+        // Verify V2 writes work on the migrated store.
+        let line = PageLine(
+            dayKey: "2026-12-29",
+            kind: .task,
+            text: "Continue from p.214",
+            taskID: migratedTask.id,
+            minutes: 40,
+            reason: "Stopped here last night",
+            sortOrder: 10,
+            deviceID: "v2-device"
+        )
+        migratedTask.completedAt = Date(timeIntervalSinceReferenceDate: 502_000)
+        v2Context.insert(line)
+        try v2Context.save()
+
+        let reloadedContext = ModelContext(v2Container)
+        let savedLines = try reloadedContext.fetch(FetchDescriptor<PageLine>())
+        #expect(savedLines.count == 1)
+        #expect(savedLines.first?.taskID == migratedTask.id)
+        #expect(savedLines.first?.minutes == 40)
+        #expect(try reloadedContext.fetch(FetchDescriptor<TaskNode>()).first { $0.id == taskID }?.completedAt != nil)
+    }
 }

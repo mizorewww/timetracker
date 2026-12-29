@@ -56,6 +56,7 @@ enum CommandLineValidation {
                 if f.contains("estimatedSeconds"), let sec = task.estimatedSeconds {
                     try require((1 ... TaskEstimatePolicy.maximumSeconds).contains(sec), "tasks", task.id, "estimatedSeconds must be in 1...\(TaskEstimatePolicy.maximumSeconds)")
                 }
+                if f.contains("startDayKey"), let day = task.startDayKey { try require(TaskRecurrenceDayKey.isCanonical(day), "tasks", task.id, "startDayKey must be YYYY-MM-DD") }
                 if f.contains("parentID") {
                     var visited: Set<UUID> = [task.id], cursor = task.parentID
                     while let pid = cursor {
@@ -150,6 +151,8 @@ enum CommandLineValidation {
             for rule in rules where touchedRules.contains(rule.id) {
                 try require(TaskRecurrenceCadence(rawValue: rule.cadenceRaw) != nil, "taskRecurrenceRules", rule.id, "unknown cadence \"\(rule.cadenceRaw)\"")
                 try require(TaskRecurrenceDayKey.isCanonical(rule.startDayKey), "taskRecurrenceRules", rule.id, "startDayKey must be YYYY-MM-DD")
+                try require(rule.interval >= 1, "taskRecurrenceRules", rule.id, "interval must be >= 1")
+                try require((0 ... 127).contains(rule.weekdayMask), "taskRecurrenceRules", rule.id, "weekdayMask must be in 0...127")
                 try require(TimeZone(identifier: rule.timeZoneIdentifier) != nil, "taskRecurrenceRules", rule.id, "unknown timeZoneIdentifier \"\(rule.timeZoneIdentifier)\"")
                 try require(!generatedIDs.contains(rule.templateTaskID), "taskRecurrenceRules", rule.id, "generated daily occurrence cannot have a recurrence rule")
                 try require(!activeWork.contains(rule.templateTaskID), "taskRecurrenceRules", rule.id, TaskRecurrenceMutationError.templateHasActiveWork.localizedDescription)
@@ -182,6 +185,14 @@ enum CommandLineValidation {
                 try require(TaskQuantityPolicy.valueRange.contains(entry.amount), "taskQuantityEntries", entry.id, "amount must be in \(TaskQuantityPolicy.valueRange)")
             }
         }
+
+        // 8. Page lines (a line belongs to a project or to a calendar day).
+        let touchedLines = touched("pageLines")
+        for line in try touchedLines.isEmpty ? [] : live(DatabaseSchema.pageLinesTable) where touchedLines.contains(line.id) {
+            if line.projectID == nil { try require(TaskRecurrenceDayKey.isCanonical(line.dayKey), "pageLines", line.id, "dayKey must be YYYY-MM-DD") }
+            try require(PageLineKind(rawValue: line.kindRaw) != nil, "pageLines", line.id, "unknown kind \"\(line.kindRaw)\"")
+            if let minutes = line.minutes { try require((1 ... TaskEstimatePolicy.minuteRange.upperBound).contains(minutes), "pageLines", line.id, "minutes must be in 1...\(TaskEstimatePolicy.minuteRange.upperBound)") }
+        }
     }
 
     // MARK: - Helpers
@@ -204,7 +215,7 @@ enum CommandLineValidation {
         do { value = try JSONDecoder().decode(JSONValue.self, from: data) }
         catch { throw refuse("syncedPreferences", pref.id, "value is not valid JSON") }
         switch key {
-        case .allowParallelTimers, .showGrossAndWallTogether:
+        case .allowParallelTimers:
             try require(value.boolValue != nil, "syncedPreferences", pref.id, "\(key.rawValue) requires a boolean")
         case .todayHeatmapPeriod:
             try require(value.stringValue.flatMap(ActivityHeatmapPeriod.init(rawValue:)) != nil, "syncedPreferences", pref.id, "invalid \(key.rawValue)")

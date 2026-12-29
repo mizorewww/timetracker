@@ -49,6 +49,11 @@ extension TimeTrackerStore {
         try inboxDomainStore.refresh(items: fetchInboxItems())
     }
 
+    func refreshPageLineDomain() throws {
+        try pageLineDomainStore.refresh(lines: fetchPageLines())
+        pageLinesRevision &+= 1
+    }
+
     func refreshRollupDomain() {
         rollupDomainStore.refresh(
             tree: taskTreeIndexes,

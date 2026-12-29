@@ -181,3 +181,4 @@ extension TaskRecurrenceRule: SoftDeletablePersistentUUIDModel, ClientMutationTr
 extension TaskRecurrenceOccurrence: SoftDeletablePersistentUUIDModel, ClientMutationTrackedModel {}
 extension TaskQuantityGoal: SoftDeletablePersistentUUIDModel, ClientMutationTrackedModel {}
 extension TaskQuantityEntry: SoftDeletablePersistentUUIDModel, ClientMutationTrackedModel {}
+extension PageLine: SoftDeletablePersistentUUIDModel, ClientMutationTrackedModel {}

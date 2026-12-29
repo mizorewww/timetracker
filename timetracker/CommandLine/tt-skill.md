@@ -49,7 +49,13 @@ EOS
 # 8. Reorder Quick Start pins (names or IDs; manual pins only)
 tt js 'quickStart = ["Work / Paper", "Reading"]'
 
-# 9. Log quantity progress (amount is INCREMENT)
+# 9. Write a day's page
+tt js <<'EOS'
+day("2026-12-30").push({ kind: "heading", text: "Morning" },
+  { task: "Reading / DDIA", text: "Continue from p. 214", minutes: 40, reason: "Stopped there last night" }, "Tidy the inbox")
+EOS
+
+# 10. Log quantity progress (amount is INCREMENT)
 tt js <<'EOS'
 const t = task("Reading"), g = db.taskQuantityGoals.find(x => x.taskID === t.id)
 db.taskQuantityEntries.push({ taskID: t.id, quantityGoalID: g.id, amount: 25, recordedAt: "2026-12-28T21:00" })
@@ -65,27 +71,29 @@ EOS
 
 ## Views & helpers
 
-- `tasks`, `task(ref)`, `addTask({ title, parentID, categoryID, notes, estimatedMinutes, dueAt, goal, daily, checklist, archived })` (`checklist`: `push`/`splice`/swaps/`reverse`; `goal`: read-only `current`, `targetAmount, unitLabel`; read-only: `id, path, category, children, isDailyOccurrence`).
+- `tasks`, `task(ref)`, `addTask({ title, parentID, categoryID, notes, estimatedMinutes, dueAt, remindAt, startDay, goal, daily, checklist, completed, archived })` (`checklist`: `push`/`splice`/swaps/`reverse`; `goal`: read-only `current`, `targetAmount, unitLabel`; read-only: `id, path, category, children, isDailyOccurrence`).
 - `history({ from, to, task })` (frozen; mutable: `startedAt, endedAt, taskID, note`; `minutes` clipped), `addHistory({ task, from, to, note })`.
 - `timers`, `start(ref)`, `stop(ref, note?)`, `stopAll()`; `categories`, `category(ref)`, `addCategory({ title })`; `inbox` (`title, done`), `addInboxItem(title)`; `quickStart`; `restore(id)`; `console.log`.
+- `day("2026-12-30")` (default today): mutable list of that day's page; lines are text or `{ kind, text, task, startsAt, minutes, reason, done }` (`kind`: `text|heading|task`).
 
 ## Tables (`db` & `trash`)
 
 Read-only: `id, createdAt, updatedAt` (+ `deletedAt` in `trash`; `sessions`: `startedAt, endedAt`). Omitted `id` auto-assigns.
 
-- **tasks**: `title, parentID, sortOrder, colorHex, iconName, estimatedSeconds, dueAt, notes, archivedAt`
+- **tasks**: `title, parentID, sortOrder, colorHex, iconName, estimatedSeconds, startDayKey, dueAt, remindAt, notes, completedAt, archivedAt`
 - **taskCategories**: `title, colorHex, iconName, includesInForecast, sortOrder`
 - **taskCategoryAssignments**: `taskID, categoryID`
 - **sessions**: `taskID, titleSnapshot, source, note`
 - **segments**: `sessionID, taskID, startedAt, endedAt, source` (≤1 open/task)
 - **checklistItems**: `taskID, title, isCompleted, sortOrder, completedAt`
-- **inboxItems**: `title, notes, isCompleted, sortOrder, completedAt`
+- **inboxItems**: `title, notes, isCompleted, sortOrder, completedAt, trackedTaskID`
 - **taskQuantityGoals**: `taskID, targetAmount, unitLabel`
 - **taskQuantityEntries**: `taskID, quantityGoalID, amount, recordedAt`
-- **syncedPreferences**: `key, value` (`AllowParallelTimers, QuickStartTaskIDs, ShowGrossAndWallTogether, PomodoroPlans, TodayHeatmapTaskIDs, TodayHeatmapPeriod`)
+- **syncedPreferences**: `key, value` (`AllowParallelTimers, QuickStartTaskIDs, PomodoroPlans, TodayHeatmapTaskIDs, TodayHeatmapPeriod`)
 - `countdownEvents`: `title, date`; `checklistItemVisuals`: `checklistItemID, iconName, colorHex, userEditedAt`
-- `taskRecurrenceRules`: `templateTaskID, cadence, startDayKey, timeZoneIdentifier, isEnabled`
-- `taskRecurrenceOccurrences`: `ruleID, templateTaskID, occurrenceDayKey, timeZoneIdentifier, generatedTaskID`
+- `taskRecurrenceRules`: `templateTaskID, cadence, interval, weekdayMask, startDayKey, timeZoneIdentifier, isEnabled`
+- `taskRecurrenceOccurrences`: `ruleID, templateTaskID, occurrenceDayKey, timeZoneIdentifier, generatedTaskID, skippedAt`
+- **pageLines**: `dayKey` or `projectID`, `kind, text, taskID, startsAt, minutes, reason, completedAt, sortOrder`
 - `pomodoroRuns`: `taskID, sessionID, focusSecondsPlanned, breakSecondsPlanned, longBreakSecondsPlanned, state, startedAt, endedAt, completedFocusRounds, targetRounds`
 
 `source`: `manual|timer|pomodoro|shortcut|watch|widget|liveActivity`.

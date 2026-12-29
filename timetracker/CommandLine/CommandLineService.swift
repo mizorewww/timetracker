@@ -500,6 +500,7 @@ nonisolated struct CommandLineService: Sendable {
             case "checklistItems", "checklistItemVisuals": events.insert(.checklistChanged)
             case "inboxItems": events.insert(.inboxChanged)
             case "countdownEvents": events.insert(.countdownChanged)
+            case "pageLines": events.insert(.pageLinesChanged)
             case "syncedPreferences": events.insert(.preferenceChanged)
             case "segments", "sessions":
                 touchedLedgerHistory = true

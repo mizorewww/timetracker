@@ -1,21 +1,35 @@
 import SnapKit
 import UIKit
 
-/// The Today page: one list, or beside the sidebar two where there is room, so
-/// that Quick Start stays in reach while the day scrolls.
+/// Shell of the Today tab: date title + 7-day week strip + `DayPageViewController`
+/// (plus `HomeSideListController` on wide iPad/Mac windows).
 final class HomeViewController: UIViewController {
-    /// A list wider than this puts empty space between its columns.
     private static let maximumWidth: CGFloat = 1400
 
-    private let main: HomeListController
-    private let side: HomeListController
+    private let context: SceneContext
+    private let dateTitleButton = DateTitleButton()
+    private let weekStrip = WeekStripView()
+    private let dayPage: DayPageViewController
+    private let side: HomeSideListController
     private let columns = UIStackView()
     private let settingsItem: UIBarButtonItem
+    private lazy var todayItem = UIBarButtonItem(
+        title: AppStrings.today,
+        primaryAction: UIAction { [weak self] _ in self?.selectDay(Date()) }
+    )
+
+    private var selectedDay = Calendar.current.startOfDay(for: Date())
+    private var lastObservedToday = Calendar.current.startOfDay(for: Date())
+    private var isRecordsExpanded = false
+    private var seenReturnsToStart = 0
+
+    private var store: TimeTrackerStore { context.store }
+    override var undoManager: UndoManager? { dayPage.undoManager }
 
     init(context: SceneContext) {
-        main = HomeListController(context: context)
-        side = HomeListController(context: context)
-        side.sections = .side
+        self.context = context
+        dayPage = DayPageViewController(context: context)
+        side = HomeSideListController(context: context)
         settingsItem = UIBarButtonItem(
             title: AppStrings.settings,
             image: UIImage(systemName: "gearshape"),
@@ -24,66 +38,180 @@ final class HomeViewController: UIViewController {
         settingsItem.accessibilityIdentifier = "settings.open"
         super.init(nibName: nil, bundle: nil)
         title = AppStrings.today
+        navigationItem.largeTitleDisplayMode = .never
     }
 
     @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
+    required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = Theme.background
-        columns.pin(to: view)
+        view.backgroundColor = .systemBackground
+
+        dateTitleButton.addAction(UIAction { [weak self] _ in self?.presentCalendarPicker() }, for: .primaryActionTriggered)
+        navigationItem.titleView = dateTitleButton
+        todayItem.accessibilityIdentifier = "home.jumpToToday"
+
+        weekStrip.onSelectDay = { [weak self] in self?.selectDay($0) }
+        dayPage.onToggleRecords = { [weak self] in self?.toggleRecordsExpanded() }
+        side.onToggleRecords = { [weak self] in self?.toggleRecordsExpanded() }
+
+        let mainColumn = UIView()
+        mainColumn.backgroundColor = .systemBackground
+        mainColumn.addSubview(weekStrip)
+        addChild(dayPage)
+        mainColumn.addSubview(dayPage.view)
+        dayPage.didMove(toParent: self)
+
+        weekStrip.snp.makeConstraints { make in
+            // Not below a sidebar.
+            make.top.horizontalEdges.equalTo(mainColumn.safeAreaLayoutGuide)
+        }
+        dayPage.view.snp.makeConstraints { make in
+            make.top.equalTo(weekStrip.snp.bottom)
+            make.horizontalEdges.bottom.equalToSuperview()
+        }
+
         columns.isLayoutMarginsRelativeArrangement = true
         columns.insetsLayoutMarginsFromSafeArea = false
-        add(main)
-        main.collectionView.accessibilityIdentifier = "home.view"
-        setContentScrollView(main.collectionView)
+        columns.addArrangedSubview(mainColumn)
+        columns.pin(to: view)
+
+        // Connect only the bottom scroll edge so the tab bar uses the system edge effect
+        // while the top stays anchored to the pinned week strip.
+        dayPage.collectionView.topEdgeEffect.isHidden = true
+        setContentScrollView(nil, for: .top)
+        setContentScrollView(dayPage.collectionView, for: .bottom)
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        setNeedsUpdateProperties()
     }
 
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
-        // The sidebar has a row for it.
-        navigationItem.rightBarButtonItem = splitViewController == nil ? settingsItem : nil
-    }
-
-    private func add(_ list: HomeListController) {
-        addChild(list)
-        columns.addArrangedSubview(list.view)
-        list.didMove(toParent: self)
+        updateNavigationItems()
     }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        // The page also reaches below the sidebar.
         let width = view.safeAreaLayoutGuide.layoutFrame.width
-        let hasRoom = width >= 850
-            && traitCollection.preferredContentSizeCategory.isAccessibilityCategory == false
-        // Both columns stay together in the middle of a wide window.
+        let hasRoom = width >= 850 && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         let margin = hasRoom ? max(0, (width - Self.maximumWidth) / 2) : 0
         columns.directionalLayoutMargins = .init(
             top: 0, leading: margin == 0 ? 0 : view.safeAreaInsets.left + margin, bottom: 0, trailing: margin
         )
         guard hasRoom != (side.parent != nil) else { return }
-        main.sections = hasRoom ? .main : .all
+        dayPage.showsSupplementarySections = !hasRoom
         updateBar(isShared: hasRoom)
         if hasRoom {
-            add(side)
+            addChild(side)
+            columns.addArrangedSubview(side.view)
+            side.didMove(toParent: self)
             side.view.snp.makeConstraints {
-                $0.width.equalTo(view.safeAreaLayoutGuide).multipliedBy(0.4).priority(.high)
-                $0.width.lessThanOrEqualTo(Self.maximumWidth * 0.4)
+                $0.width.equalTo(view.safeAreaLayoutGuide).multipliedBy(0.38).priority(.high)
+                $0.width.lessThanOrEqualTo(Self.maximumWidth * 0.38)
             }
         } else {
             side.willMove(toParent: nil)
             side.view.removeFromSuperview()
             side.removeFromParent()
         }
+        setNeedsUpdateProperties()
     }
 
-    /// Two lists share the bar, and the fade of one would cut it in two.
+    override func updateProperties() {
+        super.updateProperties()
+        let now = Date(), calendar = Calendar.current
+        let actualToday = calendar.startOfDay(for: now)
+        if actualToday != lastObservedToday {
+            let wasToday = calendar.isDate(selectedDay, inSameDayAs: lastObservedToday)
+            lastObservedToday = actualToday
+            if wasToday { selectedDay = actualToday }
+        }
+
+        let returns = store.returnsToStart[.today, default: 0]
+        if returns != seenReturnsToStart {
+            seenReturnsToStart = returns
+            if !calendar.isDate(selectedDay, inSameDayAs: actualToday) { selectDay(actualToday); return }
+            dayPage.scrollToTop()
+        }
+
+        dateTitleButton.configure(day: selectedDay, today: actualToday, calendar: calendar)
+        updateNavigationItems()
+
+        _ = store.pageLinesRevision
+        _ = store.analyticsRevision
+        _ = store.taskReadModelRevision
+
+        weekStrip.configure(selectedDay: selectedDay, today: actualToday, calendar: calendar) { [weak self] day, _ in
+            self?.hasActivity(on: day, calendar: calendar, now: now) ?? false
+        }
+
+        dayPage.show(selectedDay)
+        dayPage.isRecordsExpanded = isRecordsExpanded
+
+        if side.parent != nil {
+            side.selectedDay = selectedDay
+            side.isRecordsExpanded = isRecordsExpanded
+        }
+    }
+
+    private func hasActivity(on day: Date, calendar: Calendar = .current, now: Date = Date()) -> Bool {
+        let key = TaskRecurrenceDayKey.value(for: day, timeZone: calendar.timeZone)
+        if store.hasPageActivity(forDayKey: key) { return true }
+        guard let interval = calendar.dateInterval(of: .day, for: day) else { return false }
+        return !store.visibleSegments(overlapping: interval, now: now).isEmpty
+    }
+
+    func handleRetapTodayTab() {
+        let today = Calendar.current.startOfDay(for: Date())
+        if !Calendar.current.isDate(selectedDay, inSameDayAs: today) { selectDay(today) } else { dayPage.scrollToTop() }
+    }
+
+    private func selectDay(_ date: Date) {
+        let target = Calendar.current.startOfDay(for: date)
+        guard !Calendar.current.isDate(target, inSameDayAs: selectedDay) else { return }
+        selectedDay = target
+        isRecordsExpanded = false
+        setNeedsUpdateProperties()
+    }
+
+    private func toggleRecordsExpanded() {
+        isRecordsExpanded.toggle()
+        setNeedsUpdateProperties()
+    }
+
+    private func updateNavigationItems() {
+        let isToday = Calendar.current.isDateInToday(selectedDay)
+        navigationItem.leftBarButtonItem = splitViewController == nil && !isToday ? todayItem : nil
+        navigationItem.rightBarButtonItem = splitViewController == nil ? settingsItem : (isToday ? nil : todayItem)
+    }
+
+    private func presentCalendarPicker() {
+        view.endEditing(true)
+        dayPage.settle()
+        let nav = UINavigationController(
+            rootViewController: DayCalendarPickerViewController(
+                selectedDay: selectedDay,
+                hasActivity: { [weak self] in self?.hasActivity(on: $0) ?? false }
+            ) { [weak self] in self?.selectDay($0) }
+        )
+        if splitViewController != nil || traitCollection.horizontalSizeClass == .regular {
+            nav.modalPresentationStyle = .popover
+            nav.preferredContentSize = CGSize(width: 360, height: 560)
+            nav.popoverPresentationController?.sourceItem = dateTitleButton
+        } else {
+            nav.modalPresentationStyle = .pageSheet
+            nav.sheetPresentationController?.detents = [.custom { min(620, $0.maximumDetentValue) }, .large()]
+            nav.sheetPresentationController?.showsGrabberForTouch()
+        }
+        present(nav, animated: true)
+    }
+
     private func updateBar(isShared: Bool) {
-        for list in [main, side] { list.collectionView.topEdgeEffect.isHidden = isShared }
+        side.collectionView.topEdgeEffect.isHidden = isShared
         guard isShared else {
             navigationItem.standardAppearance = nil
             navigationItem.scrollEdgeAppearance = nil
@@ -91,10 +219,10 @@ final class HomeViewController: UIViewController {
         }
         let bar = UINavigationBarAppearance()
         bar.configureWithOpaqueBackground()
-        bar.backgroundColor = Theme.background
+        bar.backgroundColor = .systemBackground
         navigationItem.standardAppearance = bar
-        let restingBar = bar.copy()
-        restingBar.shadowColor = .clear
-        navigationItem.scrollEdgeAppearance = restingBar
+        let resting = bar.copy()
+        resting.shadowColor = .clear
+        navigationItem.scrollEdgeAppearance = resting
     }
 }

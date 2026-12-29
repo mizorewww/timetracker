@@ -4,7 +4,9 @@ import UIKit
 /// A page or form drawn as a list. Subclasses describe the list in
 /// `makeSections()`; reading an `@Observable` value there refreshes the list
 /// when it changes. Call `reload()` after changing local state.
-class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureRecognizerDelegate {
+class ListViewController: UIViewController, UICollectionViewDelegate, UICollectionViewDragDelegate,
+    UICollectionViewDropDelegate, UIGestureRecognizerDelegate
+{
     private typealias DataSource = UICollectionViewDiffableDataSource<String, String>
     private typealias Snapshot = NSDiffableDataSourceSnapshot<String, String>
 
@@ -65,6 +67,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     func scrollViewWillBeginDragging(_: UIScrollView) {
         isScrollingToTop = false
+    }
+
+    /// For rows with both an order and a menu: a finger held still opens the
+    /// menu, one that moves drags the row.
+    var liftsRows = false {
+        didSet {
+            collectionView.dragInteractionEnabled = liftsRows
+            collectionView.dragDelegate = liftsRows ? self : nil
+            collectionView.dropDelegate = liftsRows ? self : nil
+        }
     }
 
     /// Drags a row by touch.
@@ -174,7 +186,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         let textsChanged = newSections.contains {
             $0.header != sections[$0.id]?.header || $0.footer != sections[$0.id]?.footer
         }
-        let animates = oldRows.isEmpty == false && view.window != nil
+        let animates = UIView.areAnimationsEnabled && oldRows.isEmpty == false && view.window != nil
             && (structureChanged || contentChanged || selectionChanged || textsChanged)
         let update = { [self] in
             sections = Dictionary(uniqueKeysWithValues: newSections.map { ($0.id, $0) })
@@ -217,13 +229,18 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
     private func makeLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout { [weak self] index, environment in
             guard let self else { return nil }
-            var configuration = UICollectionLayoutListConfiguration(appearance: listAppearance)
+            let sectionModel = dataSource.sectionIdentifier(for: index).flatMap { self.sections[$0] }
+            let appearance = sectionModel?.appearance ?? listAppearance
+            var configuration = UICollectionLayoutListConfiguration(appearance: appearance)
             // The page draws it, or what the page is presented in.
             configuration.backgroundColor = .clear
-            if let id = dataSource.sectionIdentifier(for: index), let section = sections[id] {
-                let hasHeader = section.header != nil || section.headerConfiguration != nil
+            if sectionModel?.appearance == .plain {
+                configuration.showsSeparators = false
+            }
+            if let sectionModel {
+                let hasHeader = sectionModel.header != nil || sectionModel.headerConfiguration != nil
                 configuration.headerMode = hasHeader ? .supplementary : .none
-                configuration.footerMode = section.footer == nil ? .none : .supplementary
+                configuration.footerMode = sectionModel.footer == nil ? .none : .supplementary
             }
             configuration.leadingSwipeActionsConfigurationProvider = { [weak self] in
                 self?.swipeActions(at: $0, side: \.leadingSwipe)
@@ -241,8 +258,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
                     - covered.leading - margins.leading - covered.trailing - margins.trailing
                 // A label and its value stay close together in a wide window.
                 let spare = max(0, width - Self.maximumContentWidth) / 2
-                section.contentInsets.leading = covered.leading + margins.leading + spare
-                section.contentInsets.trailing = covered.trailing + margins.trailing + spare
+                if appearance == .insetGrouped {
+                    section.contentInsets.leading = covered.leading + margins.leading + spare
+                    section.contentInsets.trailing = covered.trailing + margins.trailing + spare
+                } else if appearance == .plain {
+                    // Text to write in, with room to tap below its last line.
+                    section.contentInsets.top = 20
+                    section.contentInsets.bottom = 96
+                    section.contentInsets.leading = covered.leading + spare
+                    section.contentInsets.trailing = covered.trailing + spare
+                }
             }
             return section
         }
@@ -337,8 +362,20 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
                 state.isFocused = false
                 cell.contentConfiguration = row.configuration(state)
                 cell.alignSeparator()
-                var background = row.background?(state)
-                    ?? cell.defaultBackgroundConfiguration().updated(for: state)
+                var background: UIBackgroundConfiguration
+                if let custom = row.background?(state) {
+                    background = custom
+                } else {
+                    let rowSection = self?.section(ofRow: rowID)
+                    if (rowSection?.appearance ?? self?.listAppearance) == .plain {
+                        background = .clear()
+                    } else {
+                        background = cell.defaultBackgroundConfiguration().updated(for: state)
+                    }
+                    if let color = rowSection?.backgroundColor {
+                        background.backgroundColor = color
+                    }
+                }
                 if state.isSelected { background.backgroundColor = .quaternarySystemFill }
                 cell.backgroundConfiguration = background
                 cell.contentView.alpha = row.isStale ? 0.35 : 1
@@ -402,11 +439,55 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
 
     /// A long press drags a row, like the reorder control some rows show.
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        guard let indexPath = collectionView.indexPathForItem(at: gesture.location(in: collectionView)),
-              let id = dataSource.itemIdentifier(for: indexPath) else { return false }
-        // In a row that is being edited, dragging selects text.
-        return canReorder(id) && collectionView.cellForItem(at: indexPath)?.containsFirstResponder == false
+        guard liftsRows == false,
+              let indexPath = collectionView.indexPathForItem(at: gesture.location(in: collectionView))
+        else { return false }
+        return canDrag(at: indexPath)
     }
+
+    private func isEditingCell(at indexPath: IndexPath) -> Bool {
+        collectionView.cellForItem(at: indexPath)?.containsFirstResponder == true
+    }
+
+    /// In a row that is being edited, dragging selects text.
+    private func canDrag(at indexPath: IndexPath) -> Bool {
+        dataSource.itemIdentifier(for: indexPath).map(canReorder) == true && isEditingCell(at: indexPath) == false
+    }
+
+    func collectionView(
+        _: UICollectionView, itemsForBeginning _: any UIDragSession, at indexPath: IndexPath
+    ) -> [UIDragItem] {
+        guard canDrag(at: indexPath) else { return [] }
+        let item = UIDragItem(itemProvider: NSItemProvider())
+        item.localObject = dataSource.sectionIdentifier(for: indexPath.section)
+        return [item]
+    }
+
+    func collectionView(_: UICollectionView, dragSessionIsRestrictedToDraggingApplication _: any UIDragSession) -> Bool {
+        true
+    }
+
+    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
+        isHoldingUpdates = true
+    }
+
+    func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) {
+        isHoldingUpdates = false
+        reload()
+    }
+
+    func collectionView(
+        _: UICollectionView, dropSessionDidUpdate session: any UIDropSession,
+        withDestinationIndexPath destination: IndexPath?
+    ) -> UICollectionViewDropProposal {
+        guard let source = session.localDragSession?.items.first?.localObject as? String, let destination,
+              dataSource.sectionIdentifier(for: destination.section) == source
+        else { return UICollectionViewDropProposal(operation: .cancel) }
+        return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
+    }
+
+    /// The data source moves the row and reports it as `didReorder`.
+    func collectionView(_: UICollectionView, performDropWith _: any UICollectionViewDropCoordinator) {}
 
     @objc private func dragRow(_ gesture: UIGestureRecognizer) {
         let location = gesture.location(in: collectionView)
@@ -508,13 +589,19 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UIGestureR
         point _: CGPoint
     ) -> UIContextMenuConfiguration? {
         guard let indexPath = indexPaths.first,
+              isEditingCell(at: indexPath) == false,
               let id = dataSource.itemIdentifier(for: indexPath),
-              rows[id]?.contextMenu.isEmpty == false,
+              let row = rows[id]
+        else { return nil }
+        let isTouch = collectionView.panGestureRecognizer.numberOfTouches > 0 || press.numberOfTouches > 0
+        let actions = liftsRows && isTouch ? row.menu : row.contextMenu
+        guard actions.isEmpty == false,
               // A finger held on such a row drags it.
-              canReorder(id) == false || press.numberOfTouches == 0
+              liftsRows || canReorder(id) == false || press.numberOfTouches == 0
         else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
-            self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }
+            guard let row = self?.rows[id] else { return nil }
+            return RowAction.menu(self?.liftsRows == true && isTouch ? row.menu : row.contextMenu)
         }
     }
 
@@ -545,6 +632,9 @@ private final class RowCell: UICollectionViewListCell {
     private(set) lazy var menuButton: UIButton = {
         let button = UIButton(configuration: .plain())
         button.configuration?.image = UIImage(systemName: "ellipsis")
+        // The list sizes an accessory by its content.
+        button.configuration?.contentInsets.top = 12
+        button.configuration?.contentInsets.bottom = 12
         button.configuration?.baseForegroundColor = .secondaryLabel
         button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = AppStrings.localized("common.more")

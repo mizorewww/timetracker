@@ -12,7 +12,6 @@ nonisolated enum AppStrings {
     static let settings = localized("nav.settings")
 
     static let activeTimers = localized("home.activeTimers")
-    static let todayTimeline = localized("home.todayTimeline")
     static let quickStart = localized("home.quickStart")
     static let startTimer = localized("action.startTimer")
     static let newTask = localized("action.newTask")
@@ -21,7 +20,6 @@ nonisolated enum AppStrings {
     static let done = localized("action.done")
     static let edit = localized("action.edit")
     static let delete = localized("action.delete")
-    static let noTodaySegments = localized("empty.noTodaySegments")
     static let running = localized("status.running")
     static let wallTime = localized("metric.wallTime")
     static let grossTime = localized("metric.grossTime")

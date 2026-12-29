@@ -19,7 +19,9 @@ nonisolated enum TaskTrackingAvailabilityService {
         tasks: [TaskNode],
         recurrenceRules: [TaskRecurrenceRule]
     ) -> Set<UUID> {
-        visibleTaskIDs(tasks: tasks).subtracting(recurrenceRules.map(\.templateTaskID))
+        visibleTaskIDs(tasks: tasks)
+            .subtracting(recurrenceRules.map(\.templateTaskID))
+            .subtracting(tasks.filter(\.isCompleted).map(\.id))
     }
 
     /// For each task a daily rule made for an earlier day, the rule's latest

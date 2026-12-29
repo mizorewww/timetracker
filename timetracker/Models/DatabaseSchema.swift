@@ -516,7 +516,7 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     }
 }
 
-/// The single manifest of all 15 business tables, columns, and foreign-key relations.
+/// The single manifest of all 16 business tables, columns, and foreign-key relations.
 nonisolated enum DatabaseSchema {
     private static func meta<M: SoftDeletablePersistentUUIDModel>() -> [DatabaseField<M>] {
         [.readOnly("id", \.id), .readOnly("createdAt", \.createdAt), .readOnly("updatedAt", \.updatedAt)]
@@ -530,6 +530,7 @@ nonisolated enum DatabaseSchema {
             checklistItemsTable, checklistItemVisualsTable, inboxItemsTable,
             taskRecurrenceRulesTable, taskRecurrenceOccurrencesTable,
             taskQuantityGoalsTable, taskQuantityEntriesTable,
+            pageLinesTable,
         ]
     }
 
@@ -544,7 +545,8 @@ nonisolated enum DatabaseSchema {
                 .col("title", \.title), .col("parentID", references: "tasks", \.parentID),
                 .col("sortOrder", default: 0.0, \.sortOrder), .col("colorHex", \.colorHex),
                 .col("iconName", \.iconName), .col("estimatedSeconds", \.estimatedSeconds),
-                .col("dueAt", \.dueAt), .col("notes", \.notes), .col("archivedAt", \.archivedAt),
+                .col("startDayKey", \.startDayKey), .col("dueAt", \.dueAt), .col("remindAt", \.remindAt),
+                .col("notes", \.notes), .col("completedAt", \.completedAt), .col("archivedAt", \.archivedAt),
             ],
             sortRows: { ($0.sortOrder, $0.title, $0.createdAt, $0.id) < ($1.sortOrder, $1.title, $1.createdAt, $1.id) },
             makeEmpty: { TaskNode(title: "", parentID: nil, deviceID: $1) }
@@ -679,6 +681,7 @@ nonisolated enum DatabaseSchema {
                 .col("title", \.title), .col("notes", \.notes),
                 .col("isCompleted", default: false, \.isCompleted),
                 .col("sortOrder", default: 0.0, \.sortOrder), .col("completedAt", \.completedAt),
+                .col("trackedTaskID", references: "tasks", cascades: false, \.trackedTaskID),
             ],
             sortRows: { ($0.sortOrder, $0.createdAt, $0.id) < ($1.sortOrder, $1.createdAt, $1.id) },
             exportExtras: [
@@ -695,6 +698,7 @@ nonisolated enum DatabaseSchema {
             fields: meta() + [
                 .col("templateTaskID", references: "tasks", \.templateTaskID),
                 .col("cadence", exportName: "cadenceRaw", default: TaskRecurrenceCadence.daily.rawValue, \.cadenceRaw),
+                .col("interval", default: 1, \.interval), .col("weekdayMask", default: 0, \.weekdayMask),
                 .col("startDayKey", \.startDayKey), .col("timeZoneIdentifier", \.timeZoneIdentifier),
                 .col("isEnabled", default: true, \.isEnabled),
             ],
@@ -712,7 +716,7 @@ nonisolated enum DatabaseSchema {
                 .col("ruleID", references: "taskRecurrenceRules", \.ruleID),
                 .col("templateTaskID", references: "tasks", \.templateTaskID),
                 .col("occurrenceDayKey", \.occurrenceDayKey), .col("timeZoneIdentifier", \.timeZoneIdentifier),
-                .col("generatedTaskID", references: "tasks", \.generatedTaskID),
+                .col("generatedTaskID", references: "tasks", \.generatedTaskID), .col("skippedAt", \.skippedAt),
             ],
             logicalKey: { "\($0.ruleID.uuidString)|\($0.occurrenceDayKey)" }, uniqueFields: ["ruleID", "occurrenceDayKey"],
             makeID: { parts in parts.count == 2 && !parts[1].isEmpty ? UUID(uuidString: parts[0]).map { TaskProgressIdentity.recurrenceOccurrenceID(ruleID: $0, dayKey: parts[1]) } : nil },
@@ -745,6 +749,21 @@ nonisolated enum DatabaseSchema {
             ],
             sortRows: { ($0.recordedAt, $0.id) < ($1.recordedAt, $1.id) },
             makeEmpty: { TaskQuantityEntry(id: UUID(), taskID: UUID(), amount: 1, recordedAt: $0, createdAt: $0, deviceID: $1) }
+        )
+    }
+
+    static var pageLinesTable: DatabaseTable<PageLine> {
+        DatabaseTable(
+            name: "pageLines",
+            fields: meta() + [
+                .col("dayKey", default: "", \.dayKey), .col("projectID", references: "tasks", \.projectID),
+                .col("kind", exportName: "kindRaw", default: PageLineKind.text.rawValue, \.kindRaw),
+                .col("text", default: "", \.text), .col("taskID", references: "tasks", \.taskID),
+                .col("startsAt", \.startsAt), .col("minutes", \.minutes), .col("reason", \.reason),
+                .col("completedAt", \.completedAt), .col("sortOrder", default: 0.0, \.sortOrder),
+            ],
+            sortRows: { ($0.dayKey, $0.sortOrder, $0.createdAt, $0.id) < ($1.dayKey, $1.sortOrder, $1.createdAt, $1.id) },
+            makeEmpty: { PageLine(dayKey: "", deviceID: $1) }
         )
     }
 }

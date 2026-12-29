@@ -17,7 +17,8 @@ nonisolated enum CommittedMutationLiveActivityProjection:
         previousTaskTitle: String? = nil,
         now: Date
     ) -> Self {
-        guard let segment = activeSegments.filter({ $0.startedAt <= now }).current else { return .inactive }
+        let running = activeSegments.filter { $0.startedAt <= now }
+        guard let segment = running.current else { return .inactive }
         let display = TrackedTaskDisplay.resolve(
             taskID: segment.taskID,
             task: indexes.taskByID[segment.taskID],
@@ -33,7 +34,8 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             startedAt: segment.startedAt,
             endsAt: focusEndBySessionID[segment.sessionID],
             previousTaskID: previousTaskID,
-            previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title)
+            previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title),
+            otherRunningCount: running.count > 1 ? running.count - 1 : nil
         ))
     }
 }

@@ -184,7 +184,12 @@ struct ActivityTaskSummary: View {
                 .privacySensitive()
                 .accessibilityIdentifier(showsPath ? "liveActivity.lockScreen.title" : "")
 
-            if showsPath, state.taskPath.isEmpty == false {
+            if let count = state.otherRunningCount {
+                Text(String(format: String(localized: "live.timer.moreFormat"), count))
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.66))
+                    .lineLimit(1)
+            } else if showsPath, state.taskPath.isEmpty == false {
                 Text(state.taskPath)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.66))

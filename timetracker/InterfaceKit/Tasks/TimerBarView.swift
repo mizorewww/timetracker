@@ -280,6 +280,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         detailSpacer.hide(when: singleLine)
         textStack.axis = singleLine ? .horizontal : .vertical
         textStack.spacing = singleLine ? 8 : 1
+        // In one line the title gives way to how many more run.
+        detailLabel.setContentCompressionResistancePriority(singleLine ? .required : .defaultLow, for: .horizontal)
         textStack.alignment = singleLine ? .center : .fill
         configureUndoButton(singleLine: singleLine)
         applyCurrentMode()
@@ -320,7 +322,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case let .running(_, _, title, visual, startedAt, endsAt, otherRunningCount, undoAction):
             let hasUndo = undoAction != nil
             let showsElapsed = (singleLine && hasUndo) == false
-            let showsMore = singleLine == false && otherRunningCount > 0
+            let showsMore = otherRunningCount > 0
 
             bodyControl.hide(when: false)
             noteField.hide(when: true)
@@ -335,7 +337,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             elapsedLabel.hide(when: showsElapsed == false)
             if showsMore {
                 let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
-                detailLabel.text = " · \(more)"
+                detailLabel.text = singleLine ? " +\(otherRunningCount)" : " · \(more)"
                 detailLabel.hide(when: false)
             } else {
                 detailLabel.text = nil

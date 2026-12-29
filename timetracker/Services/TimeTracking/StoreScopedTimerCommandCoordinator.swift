@@ -246,6 +246,8 @@ struct StoreScopedTimerCommandCoordinator {
                 // It ran before: only what came after the stop is taken back.
                 ledger.note(target)
                 target.endedAt = stopped.endedAt
+                // `createdAt` after the stop is what marks a restart, and there is none any more.
+                target.createdAt = stopped.createdAt
                 target.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
                 ledger.note(target)
                 if let session = try ledger.time.session(id: target.sessionID) {

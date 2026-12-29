@@ -272,7 +272,12 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.configuration?.baseForegroundColor = .systemOrange
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
-        silencedRow.hide(when: values.remindAt == nil || areNotificationsDenied == false)
+        let showsSilenced = values.remindAt != nil && areNotificationsDenied
+        if silencedRow.isHidden == showsSilenced {
+            silencedRow.hide(when: showsSilenced == false)
+            // The system answers after the list has measured the row.
+            invalidateCellSize()
+        }
 
         repeatButton.hide(when: context.isGeneratedRecurrence)
         let repeatText = TaskAttributeFormatter.recurrenceText(draft: values.recurrence)

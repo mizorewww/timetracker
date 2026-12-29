@@ -23,13 +23,26 @@ class PageEditorViewController: ListViewController {
     /// Tells that a line got the caret, or that none has it any more.
     var onEditingChange: ((Bool) -> Void)?
 
+    private struct ViewportMetrics: Equatable {
+        let boundsSize: CGSize
+        let adjustedContentInset: UIEdgeInsets
+        let contentSize: CGSize
+    }
+
     private(set) var lines: [PageEditorLine] = []
     private var saved: [PageEditorLine] = []
     private var isDirty = false
     private var editingLine: UUID? {
-        // Moving to another line ends one and begins the next, so look again when both are done.
-        didSet { if (editingLine == nil) != (oldValue == nil) { viewIfLoaded?.setNeedsLayout() } }
+        didSet {
+            guard editingLine != oldValue else { return }
+            if editingLine != nil { needsRevealEditingLine = true }
+            viewIfLoaded?.setNeedsLayout()
+        }
     }
+
+    private var lastViewportMetrics: ViewportMetrics?
+    private var needsRevealEditingLine = false
+    private var contentSizeObservation: NSKeyValueObservation?
 
     private var pendingSave: Task<Void, Never>?
     private var typingLine: UUID?
@@ -90,7 +103,7 @@ class PageEditorViewController: ListViewController {
     }()
 
     private lazy var editingToolbar: UIToolbar = {
-        let bar = UIToolbar()
+        let bar = PageEditorToolbar()
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
@@ -120,6 +133,10 @@ class PageEditorViewController: ListViewController {
         let blankView = UIView()
         blankView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapOnBlank(_:))))
         collectionView.backgroundView = blankView
+        contentSizeObservation = collectionView.observe(\.contentSize, options: [.new]) { [weak self] _, _ in
+            // The rows get their places only when this layout is done.
+            MainActor.assumeIsolated { self?.view.setNeedsLayout() }
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(handleWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
     }
 
@@ -138,26 +155,34 @@ class PageEditorViewController: ListViewController {
         context.undoManager?.removeAllActions(withTarget: self)
     }
 
+    /// A date or a timer the task gets meanwhile changes what the toolbar offers.
+    override func updateProperties() {
+        super.updateProperties()
+        if editingLine != nil { updateToolbarKind() }
+    }
+
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         let isEditing = editingLine != nil
         guard isEditing != (bottomBar === editingToolbar) else { return }
         bottomBar = isEditing ? editingToolbar : nil
         onEditingChange?(isEditing)
-        // The bar takes room from the list.
-        if let editingLine { DispatchQueue.main.async { [weak self] in self?.revealLine(editingLine) } }
     }
 
-    /// A row above that grows must not push the caret below the bar.
-    override func updateProperties() {
-        super.updateProperties()
-        guard let editingLine else { return }
-        let height = collectionView.contentSize.height
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            collectionView.layoutIfNeeded()
-            if collectionView.contentSize.height != height { textView(for: editingLine)?.revealCaret() }
-        }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if let id = editingLine { textView(for: id)?.writePending() }
+        revealEditingLineIfNeeded()
+    }
+
+    override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        super.scrollViewWillBeginDragging(scrollView)
+        needsRevealEditingLine = false
+    }
+
+    override func scrollViewDidChangeAdjustedContentInset(_ scrollView: UIScrollView) {
+        super.scrollViewDidChangeAdjustedContentInset(scrollView)
+        view.setNeedsLayout()
     }
 
     // MARK: - Subclass Hooks
@@ -332,12 +357,6 @@ class PageEditorViewController: ListViewController {
         adopt()
         remember(created)
         reload()
-        // A line that just became a task has attributes now.
-        if created.isEmpty == false, let editingLine {
-            DispatchQueue.main.async { [weak self] in
-                if self?.editingLine == editingLine { self?.revealLine(editingLine) }
-            }
-        }
         return true
     }
 
@@ -403,6 +422,10 @@ class PageEditorViewController: ListViewController {
     private func caret(in target: [PageEditorLine]) -> (id: UUID, offset: Int)? {
         guard let id = editingLine, let line = target.first(where: { $0.id == id }) else { return nil }
         let end = (line.text as NSString).length
+        // If the editing line's text was replaced (e.g. step edit or undo), move caret to its end.
+        if lines.first(where: { $0.id == id })?.text != line.text {
+            return (id, end)
+        }
         return (id, min(textView(for: id)?.selectedRange.location ?? end, end))
     }
 
@@ -425,6 +448,8 @@ class PageEditorViewController: ListViewController {
 
     func prepareForPageSwitch() {
         view.endEditing(true); editingLine = nil; typingLine = nil
+        needsRevealEditingLine = false
+        lastViewportMetrics = nil
         settle()
         pendingSave?.cancel(); pendingSave = nil
         lines = []; saved = []; isDirty = false; createdTasks = [:]; formerTasks = [:]
@@ -442,6 +467,9 @@ class PageEditorViewController: ListViewController {
 
     private func restore(_ before: [PageEditorLine], from after: [PageEditorLine]) {
         pendingSave?.cancel(); pendingSave = nil
+        if let line = lines.first(where: { $0.id == editingLine }) {
+            textView(for: line.id)?.discardComposition(keeping: line.text)
+        }
         let currentByID = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
         let target = lines.takingBack(from: after, to: before).map { line -> PageEditorLine in
             guard line.kind == .task, line.taskID == nil, !line.isBlank,
@@ -453,7 +481,7 @@ class PageEditorViewController: ListViewController {
         // Only undo takes back making the task; redo may just take its line off the page again.
         let discarding = context.undoManager?.isUndoing == true
             ? Set(lines.compactMap { line in line.taskID.flatMap { createdTasks[line.id] == $0 ? $0 : nil } }).subtracting(kept) : []
-        edit(target, focus: caret(in: target), discarding: discarding)
+        edit(target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding)
     }
 
     // MARK: - Text, Toolbar & Drag Callbacks
@@ -462,24 +490,26 @@ class PageEditorViewController: ListViewController {
         let changed = editingLine != id
         editingLine = id
         typingLine = nil
+        needsRevealEditingLine = true
         updateToolbarKind()
         if showsAttributeChipsForEditingTask, changed { reload() }
-        // Wait one runloop turn so the text view finishes placing its caret and the
-        // keyboard layout guide updates the list bounds before revealing the caret.
-        DispatchQueue.main.async { [weak self] in
-            self?.revealLine(id)
-        }
+        viewIfLoaded?.setNeedsLayout()
+    }
+
+    /// Everything typed into a line in one go is one step. It begins with the first
+    /// character composed, so undoing half-way drops those and not the step before.
+    func beginTypingStep(_ text: String, for id: UUID) {
+        guard typingLine != id, let idx = lines.firstIndex(where: { $0.id == id }) else { return }
+        let before = lines
+        var after = lines
+        after[idx].text = text
+        recordUndo { $0.restore(before, from: after) }
+        typingLine = id
     }
 
     func didChangeText(_ text: String, for id: UUID) {
         guard let idx = lines.firstIndex(where: { $0.id == id }) else { return }
-        if typingLine != id {
-            let before = lines
-            var after = lines
-            after[idx].text = text
-            recordUndo { $0.restore(before, from: after) }
-            typingLine = id
-        }
+        beginTypingStep(text, for: id)
         lines[idx].text = text
         isDirty = true
         pendingSave?.cancel()
@@ -599,13 +629,6 @@ class PageEditorViewController: ListViewController {
         let kinds: [PageLineKind] = [.text, .heading, .task]
         guard let id = editingLine, kinds.indices.contains(kindControl.selectedSegmentIndex) else { return }
         let chosen = kinds[kindControl.selectedSegmentIndex]
-        if let current = lines.first(where: { $0.id == id }), current.kind == .task, chosen != .task,
-           !canConvertOrRemoveLine(current)
-        {
-            updateToolbarKind()
-            context.feedbackRouter.present(ProjectPageMutationError.cannotRemoveTaskWithContent)
-            return
-        }
         var next = lines.settingKind(chosen, for: id)
         if let index = next.firstIndex(where: { $0.id == id }), next[index].kind == .task, next[index].taskID == nil,
            let former = formerTasks[id]
@@ -656,18 +679,35 @@ class PageEditorViewController: ListViewController {
         }
         guard let view = textView(for: id) else { return }
         if !view.isFirstResponder { view.becomeFirstResponder() }
+        view.writePending()
         view.setCaret(utf16Offset: offset)
-        revealLine(id)
+        needsRevealEditingLine = true
+        viewIfLoaded?.setNeedsLayout()
     }
 
-    /// Keeps the caret clear of the bars, and the attributes below the text with it.
-    private func revealLine(_ id: UUID) {
-        updatePropertiesIfNeeded()
-        collectionView.layoutIfNeeded()
+    /// Keeps the editing line (and any attribute chips below it) visible when focus
+    /// enters a line or the list's viewport/content geometry changes.
+    private func revealEditingLineIfNeeded() {
+        let metrics = ViewportMetrics(
+            boundsSize: collectionView.bounds.size,
+            adjustedContentInset: collectionView.adjustedContentInset,
+            contentSize: collectionView.contentSize
+        )
+        let changed = lastViewportMetrics != metrics
+        lastViewportMetrics = metrics
+
+        guard let id = editingLine else {
+            needsRevealEditingLine = false
+            return
+        }
+        // Absorb scroll-driven geometry changes without pulling the user back.
+        guard !collectionView.isDragging, !collectionView.isDecelerating, needsRevealEditingLine || changed, let view = textView(for: id), view.isFirstResponder else { return }
+
+        needsRevealEditingLine = false
         if showsAttributeChipsForEditingTask, let cell = cell(forRow: Self.rowPrefix + id.uuidString) {
             collectionView.scrollRectToVisible(cell.frame.insetBy(dx: 0, dy: -8), animated: false)
         }
-        textView(for: id)?.revealCaret()
+        view.revealCaret()
     }
 
     private func textView(for id: UUID) -> PageTextView? {
@@ -684,6 +724,8 @@ class PageEditorViewController: ListViewController {
         }
         let idx = switch line.kind { case .text: 0; case .heading: 1; case .task: 2 }
         if kindControl.selectedSegmentIndex != idx { kindControl.selectedSegmentIndex = idx }
+        let canBecomeText = line.kind != .task || canConvertOrRemoveLine(line)
+        for segment in 0 ... 1 { kindControl.setEnabled(canBecomeText, forSegmentAt: segment) }
         if supportsIndentation {
             outdentToolbarItem.isEnabled = lines.canOutdent(lineID: id)
             indentToolbarItem.isEnabled = lines.canIndent(lineID: id)
@@ -715,5 +757,17 @@ class PageEditorViewController: ListViewController {
         case .heading, .text: .init(top: 0, leading: 16, bottom: 0, trailing: 16)
         case .task: line.task?.isNext == true ? .init(top: 18, leading: 28, bottom: 18, trailing: 28) : .init(top: 0, leading: 12, bottom: 0, trailing: 12)
         }
+    }
+}
+
+/// Takes every tap on it and in the gap around it. A toolbar passes on those between
+/// its buttons, and the row below would open.
+private final class PageEditorToolbar: UIToolbar {
+    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
+        bounds.insetBy(dx: 0, dy: -8).contains(point)
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        super.hitTest(point, with: event) ?? (self.point(inside: point, with: event) ? self : nil)
     }
 }

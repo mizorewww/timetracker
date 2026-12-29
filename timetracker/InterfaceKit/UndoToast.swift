@@ -199,9 +199,9 @@ private final class UndoToastView: UIView {
             buttonConfiguration.title = AppStrings.localized("common.undo")
             buttonConfiguration.titleLineBreakMode = .byClipping
             buttonConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
-            buttonConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            buttonConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { [weak self] incoming in
                 var attributes = incoming
-                attributes.font = Theme.font(.subheadline, weight: .semibold)
+                attributes.font = Theme.font(.subheadline, weight: .semibold, compatibleWith: self?.traitCollection)
                 return attributes
             }
             undoButton.configuration = buttonConfiguration

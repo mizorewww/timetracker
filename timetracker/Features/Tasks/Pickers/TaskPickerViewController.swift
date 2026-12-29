@@ -569,7 +569,8 @@ private extension TaskHierarchyPickerMode {
     var showsSuggestions: Bool {
         switch self {
         case .timer: true
-        case .singleSelection(_, .timeRecord), .singleSelection(_, .classifyRunningSegment): true
+        case .singleSelection(_, .timeRecord), .singleSelection(_, .classifyRunningSegment),
+             .singleSelection(_, .pageLineTask): true
         case .singleSelection, .multipleSelection: false
         }
     }

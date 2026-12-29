@@ -311,7 +311,7 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     private func setMinutesWithUndo(lineID: UUID, previous: Int?, next: Int?) {
-        context.feedbackRouter.perform { try store.setPageLineMinutes(lineID: lineID, minutes: next) }
+        guard context.feedbackRouter.perform({ try store.setPageLineMinutes(lineID: lineID, minutes: next) }) != nil else { return }
         recordUndo { ($0 as? DayPageViewController)?.setMinutesWithUndo(lineID: lineID, previous: next, next: previous) }
     }
 }

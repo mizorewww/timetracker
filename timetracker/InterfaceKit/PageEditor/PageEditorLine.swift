@@ -58,7 +58,8 @@ extension [PageEditorLine] {
         if line.taskID == nil || !head.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             next[index].text = head
         }
-        let created = PageEditorLine(id: UUID(), kind: line.kind, text: tail, sortOrder: 0)
+        // Text follows a heading; a list of tasks goes on.
+        let created = PageEditorLine(id: UUID(), kind: line.kind == .heading ? .text : line.kind, text: tail, sortOrder: 0)
         next.insert(created, at: index + 1)
         next.assignSortOrder(at: index + 1)
         return EditResult(lines: next, focus: (created.id, 0))

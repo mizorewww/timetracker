@@ -29,6 +29,8 @@ final class InboxCaptureView: UIStackView {
         alignment = .center
         let plus = IconView()
         plus.configure(symbol: "plus.circle.fill", tint: .tintColor)
+        plus.isUserInteractionEnabled = true
+        plus.addGestureRecognizer(UITapGestureRecognizer(target: field, action: #selector(UIResponder.becomeFirstResponder)))
 
         field.placeholder = AppStrings.localized("inbox.addPlaceholder")
         field.accessibilityLabel = field.placeholder

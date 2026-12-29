@@ -48,7 +48,8 @@ enum UndoToast {
         }
         entry.toast = toast
         activeToasts.setObject(toast, forKey: hostView)
-        toast.present(in: hostView) { [weak hostView, weak toast] in
+        let area = (viewController as? ListViewController)?.areaAboveBottomBar ?? hostView.safeAreaLayoutGuide
+        toast.present(in: hostView, inside: area) { [weak hostView, weak toast] in
             guard let hostView, let toast else { return }
             if activeToasts.object(forKey: hostView) === toast {
                 activeToasts.removeObject(forKey: hostView)
@@ -197,7 +198,8 @@ private final class UndoToastView: UIView {
         dismissTask?.cancel()
     }
 
-    func present(in hostView: UIView, onDismissed: @escaping () -> Void) {
+    /// Stays inside `area`, which ends above the page's own bar.
+    func present(in hostView: UIView, inside area: UILayoutGuide, onDismissed: @escaping () -> Void) {
         self.onDismissed = onDismissed
         hostView.addSubview(self)
         snp.makeConstraints { make in
@@ -207,6 +209,7 @@ private final class UndoToastView: UIView {
             make.width.lessThanOrEqualTo(520)
             make.bottom.lessThanOrEqualTo(hostView.safeAreaLayoutGuide).inset(12)
             make.bottom.lessThanOrEqualTo(hostView.keyboardLayoutGuide.snp.top).inset(12)
+            make.bottom.lessThanOrEqualTo(area).inset(12)
             make.bottom.equalTo(hostView.safeAreaLayoutGuide).inset(12).priority(.high)
         }
 

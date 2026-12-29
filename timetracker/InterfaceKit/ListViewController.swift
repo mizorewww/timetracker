@@ -92,6 +92,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
     }
 
+    /// The page without the bar, for what else floats at the bottom.
+    let areaAboveBottomBar = UILayoutGuide()
+
     /// Keeps the bar readable above the rows, the way the system's own bars are.
     private lazy var bottomBarEdge: UIScrollEdgeElementContainerInteraction = {
         let interaction = UIScrollEdgeElementContainerInteraction()
@@ -101,8 +104,12 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }()
 
     private func showBottomBar() {
+        if let bottomBar { view.addSubview(bottomBar) }
+        areaAboveBottomBar.snp.remakeConstraints { make in
+            make.top.horizontalEdges.equalToSuperview()
+            make.bottom.equalTo(bottomBar?.snp.top ?? view.snp.bottom)
+        }
         guard let bottomBar else { return }
-        view.addSubview(bottomBar)
         bottomBar.addInteraction(bottomBarEdge)
         bottomBar.snp.makeConstraints { make in
             make.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
@@ -149,6 +156,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             gesture.delegate = self
             collectionView.addGestureRecognizer(gesture)
         }
+        view.addLayoutGuide(areaAboveBottomBar)
         showBottomBar()
     }
 

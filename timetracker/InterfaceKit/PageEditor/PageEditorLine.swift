@@ -152,6 +152,17 @@ extension [PageEditorLine] {
         return (next, created.id)
     }
 
+    /// Takes back one step. What the step left alone stays as it is now: it may have changed elsewhere since.
+    func takingBack(from after: [PageEditorLine], to before: [PageEditorLine]) -> [PageEditorLine] {
+        let now = Dictionary(uniqueKeysWithValues: map { ($0.id, $0) })
+        let left = Dictionary(uniqueKeysWithValues: after.map { ($0.id, $0) })
+        let kept = before.compactMap { line in
+            left[line.id]?.persistedFieldsEqual(line) == true ? now[line.id] : line
+        }
+        let known = Set(before.map(\.id)).union(left.keys)
+        return (kept + filter { !known.contains($0.id) }).sorted { $0.sortOrder < $1.sortOrder }
+    }
+
     func removing(lineID: UUID) -> [PageEditorLine] { filter { $0.id != lineID } }
 
     /// Removes trailing empty lines and empty unlinked headings or tasks once the caret leaves.

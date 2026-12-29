@@ -19,7 +19,8 @@ class PageEditorViewController: ListViewController {
     private var editingLine: UUID?
     private var pendingSave: Task<Void, Never>?
     private var typingLine: UUID?
-    private var createdTaskIDs: Set<UUID> = []
+    /// The task each line was turned into here. Taking that back takes the task away too.
+    private var createdTasks: [UUID: UUID] = [:]
     /// What lines turned into text were, so that turning one back does not create a second task.
     private var formerTasks: [UUID: PageEditorLine] = [:]
 
@@ -170,9 +171,13 @@ class PageEditorViewController: ListViewController {
         if !isDirty, saved.isEmpty, cleaned.isEmpty { adopt(); reload(); return }
         guard let created = save(from: saved, to: cleaned, editing: editingLine, discarding: []) else { return }
         isDirty = false
-        createdTaskIDs.formUnion(created)
         adopt()
+        remember(created)
         reload()
+    }
+
+    private func remember(_ created: Set<UUID>) {
+        for line in lines { if let taskID = line.taskID, created.contains(taskID) { createdTasks[line.id] = taskID } }
     }
 
     private func adopt() {
@@ -198,15 +203,15 @@ class PageEditorViewController: ListViewController {
         if focus == nil { view.endEditing(true) }
         pendingSave?.cancel(); pendingSave = nil
         let before = lines
-        recordUndo { $0.restore(before) }
+        recordUndo { $0.restore(before, from: new) }
         for line in before where line.taskID != nil { formerTasks[line.id] = line }
 
         lines = new; editingLine = focus?.id; typingLine = nil; isDirty = true
         let cleaned = lines.cleaningEmptyDrafts(keeping: editingLine)
         if let created = save(from: saved, to: cleaned, editing: editingLine, discarding: discarding) {
             isDirty = false
-            createdTaskIDs.formUnion(created)
             adopt()
+            remember(created)
         }
 
         if let focus, let existing = textView(for: focus.id), !existing.isFirstResponder { existing.becomeFirstResponder() }
@@ -233,29 +238,38 @@ class PageEditorViewController: ListViewController {
         pageUndoManager.registerUndo(withTarget: self, handler: action)
         pageUndoManager.endUndoGrouping()
         pageUndoManager.disableUndoRegistration()
+        // A shake asks the first responder, and a row that went away or a menu leaves none.
+        if editingLine == nil { DispatchQueue.main.async { [weak self] in self?.claimUndo() } }
+    }
+
+    private func claimUndo() {
+        guard editingLine == nil, view.window?.rootViewController?.presentedViewController == nil else { return }
+        becomeFirstResponder()
     }
 
     func prepareForPageSwitch() {
         view.endEditing(true); editingLine = nil; typingLine = nil
         settle()
         pendingSave?.cancel(); pendingSave = nil
-        lines = []; saved = []; isDirty = false; createdTaskIDs = []; formerTasks = [:]
+        lines = []; saved = []; isDirty = false; createdTasks = [:]; formerTasks = [:]
         pageUndoManager.removeAllActions()
         // Removing all actions turned registration on again.
         pageUndoManager.disableUndoRegistration()
     }
 
-    private func restore(_ rawTarget: [PageEditorLine]) {
+    private func restore(_ before: [PageEditorLine], from after: [PageEditorLine]) {
         pendingSave?.cancel(); pendingSave = nil
         let currentByID = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
-        let target = rawTarget.map { line -> PageEditorLine in
+        let target = lines.takingBack(from: after, to: before).map { line -> PageEditorLine in
             guard line.kind == .task, line.taskID == nil, !line.isBlank,
-                  let taskID = currentByID[line.id]?.taskID, createdTaskIDs.contains(taskID)
+                  let taskID = currentByID[line.id]?.taskID, createdTasks[line.id] == taskID
             else { return line }
             var reused = line; reused.taskID = taskID; return reused
         }
         let kept = Set(target.compactMap(\.taskID))
-        let discarding = Set(lines.compactMap(\.taskID)).intersection(createdTaskIDs).subtracting(kept)
+        // Only undo takes back making the task; redo may just take its line off the page again.
+        let discarding = pageUndoManager.isUndoing
+            ? Set(lines.compactMap { line in line.taskID.flatMap { createdTasks[line.id] == $0 ? $0 : nil } }).subtracting(kept) : []
         edit(target, focus: caret(in: target), discarding: discarding)
     }
 
@@ -276,7 +290,9 @@ class PageEditorViewController: ListViewController {
         guard let idx = lines.firstIndex(where: { $0.id == id }) else { return }
         if typingLine != id {
             let before = lines
-            recordUndo { $0.restore(before) }
+            var after = lines
+            after[idx].text = text
+            recordUndo { $0.restore(before, from: after) }
             typingLine = id
         }
         lines[idx].text = text

@@ -187,7 +187,7 @@ final class DayTimelineViewController: UIViewController,
     private func scrollToDefaultPositionIfNeeded() {
         guard needsInitialScroll, let g = geometry, collectionView.bounds.height > 0 else { return }
         needsInitialScroll = false
-        let viewportH = collectionView.bounds.height
+        let viewportH = collectionView.bounds.height - collectionView.adjustedContentInset.bottom
         let firstOwn = g.planPlacements.first { $0.fullInterval.start >= g.dayInterval.start }?.span ?? actualItems.first { $0.startedAt >= g.dayInterval.start }?.placement.span
         let targetY: CGFloat = g.nowLineY.map { layout.collectionY(fromAxisY: $0) - viewportH * 0.30 }
             ?? firstOwn.map { layout.collectionY(fromAxisY: $0.lowerBound) - 24 }

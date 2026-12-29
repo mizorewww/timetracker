@@ -20141,6 +20141,29 @@
         }
       }
     },
+    "timeline.undo.titledFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」%2$@"
+          }
+        }
+      }
+    },
     "timeline.undo.unscheduled": {
       "localizations": {
         "en": {

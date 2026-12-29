@@ -266,7 +266,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
         var receipt: TimelineUndoReceipt?
 
         switch mode {
-        case let .create(originDay, _, _, _), let .scheduleInbox(_, originDay, _):
+        case .create, .scheduleInbox:
             let undo: PlanChange? = if case let .scheduleInbox(itemID, _, _) = mode {
                 actions.perform { try self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: start, minutes: minutes, titleOverride: trimmed.nilIfEmpty) }
             } else {
@@ -277,8 +277,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 }
             }
             guard let undo else { return }
-            receipt = actions.receipt(for: undo, (actions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: start, currentDay: originDay), actions.undoName("undo.timeline.scheduledFormat", undo.lineID)))
-        case let .editLine(lineID, displayedDay, _):
+            receipt = actions.receipt(for: undo, actions.undoText(undo.lineID, actions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: start), "undo.timeline.scheduledFormat"))
+        case let .editLine(lineID, _, _):
             guard editedLine != nil else { break }
             let oldTitle = initialDraft.title
             let renamed = trimmed != oldTitle && !trimmed.isEmpty
@@ -287,10 +287,10 @@ final class TimelineBlockEditorViewController: EditorViewController {
             if renamed || planUndo != nil {
                 let moved = planUndo.map { $0.before.dayKey != dayKey || $0.before.startsAt != start } ?? false
                 let (msg, name) = (start == nil && planUndo?.before.startsAt != nil) ? (AppStrings.localized("timeline.undo.unscheduled"), "undo.timeline.unscheduledFormat")
-                    : moved ? (actions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: start, currentDay: displayedDay), "undo.timeline.movedFormat")
+                    : moved ? (actions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: start, from: initialDraft.day), "undo.timeline.movedFormat")
                     : planUndo != nil ? (String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(minutes * 60)), "undo.timeline.resizedFormat")
                     : (AppStrings.localized("timeline.undo.updated"), "undo.checklist.renamedFormat")
-                receipt = (lineID, msg, actions.undoName(name, lineID), planUndo.flatMap(actions.undoDay(for:)) ?? initialDraft.day, { [actions] in
+                receipt = (lineID, actions.undoText(lineID, msg, name), planUndo.flatMap { actions.undoDay(for: $0.before) } ?? initialDraft.day, { [actions] in
                     let outcome = planUndo.map(actions.apply) ?? .undone
                     return !renamed || actions.rename(lineID, from: trimmed, to: oldTitle) ? outcome : .failed
                 })

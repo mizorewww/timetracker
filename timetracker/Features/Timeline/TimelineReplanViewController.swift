@@ -84,7 +84,7 @@ final class TimelineReplanViewController: ListViewController {
             guard let self else { return }
             let dayKey = TaskRecurrenceDayKey.value(for: slot.day, timeZone: Calendar.current.timeZone)
             if let undo = actions.perform({ try self.store.planPageLine(lineID: item.lineID, dayKey: dayKey, startsAt: slot.startsAt, minutes: item.presentation.minutes) }) {
-                advance(name: actions.undoName("undo.timeline.movedFormat", item.lineID)) { [actions] in actions.apply(undo) }
+                advance(name: actions.undoText(item.lineID, "", "undo.timeline.movedFormat").name) { [actions] in actions.apply(undo) }
             }
         }
         moveRow.identifier = "timeline.replan.moveFirstSlot"
@@ -99,7 +99,7 @@ final class TimelineReplanViewController: ListViewController {
         let resolveRows = [
             row("timeline.replan.pickTime", "timeline.replan.pickTime", "clock") { [weak self] in
                 guard let self else { return }
-                let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance(name: $0.name, undo: $0.undo) }
+                let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance(name: $0.text.name, undo: $0.undo) }
                 let nav = SheetNavigationController(rootViewController: editor)
                 nav.modalPresentationStyle = .formSheet
                 present(nav, animated: true)
@@ -111,7 +111,7 @@ final class TimelineReplanViewController: ListViewController {
         let removeRows = [
             row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
                 guard let self else { return }
-                let name = actions.undoName("undo.timeline.removedFormat", item.lineID)
+                let name = actions.undoText(item.lineID, "", "undo.timeline.removedFormat").name
                 if let undo = actions.perform({ try self.store.removePlannedPageLine(lineID: item.lineID) }) { advance(name: name) { [actions] in actions.apply(undo) } }
             },
         ]
@@ -119,7 +119,7 @@ final class TimelineReplanViewController: ListViewController {
         let inboxRows = store.canReturnLineToInbox(lineID: item.lineID) ? [
             row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
                 guard let self else { return }
-                let name = actions.undoName("undo.timeline.returnedToInboxFormat", item.lineID)
+                let name = actions.undoText(item.lineID, "", "undo.timeline.returnedToInboxFormat").name
                 if let undo = actions.perform({ try self.store.returnPageLineToInbox(lineID: item.lineID) }) { advance(name: name) { [actions] in actions.apply(undo) } }
             },
         ] : []

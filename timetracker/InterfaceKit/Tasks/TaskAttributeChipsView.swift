@@ -121,19 +121,19 @@ final class TaskAttributeChipsView: UIView {
         estimateButton.accessibilityIdentifier = "task.attr.estimate"
         quantityButton.accessibilityIdentifier = "task.attr.quantity"
 
-        startButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+        startButton.menu = UIMenu(title: AppStrings.localized("task.attr.start"), children: [UIDeferredMenuElement.uncached { [weak self] completion in
             completion(self?.startMenuElements() ?? [])
         }])
-        dueButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+        dueButton.menu = UIMenu(title: AppStrings.localized("task.attr.due"), children: [UIDeferredMenuElement.uncached { [weak self] completion in
             completion(self?.dueMenuElements() ?? [])
         }])
-        remindButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+        remindButton.menu = UIMenu(title: AppStrings.localized("task.attr.remind"), children: [UIDeferredMenuElement.uncached { [weak self] completion in
             completion(self?.remindMenuElements() ?? [])
         }])
-        repeatButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+        repeatButton.menu = UIMenu(title: AppStrings.localized("task.attr.repeat"), children: [UIDeferredMenuElement.uncached { [weak self] completion in
             completion(self?.repeatMenuElements() ?? [])
         }])
-        estimateButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+        estimateButton.menu = UIMenu(title: AppStrings.localized("task.attr.estimate"), children: [UIDeferredMenuElement.uncached { [weak self] completion in
             completion(self?.estimateMenuElements() ?? [])
         }])
 

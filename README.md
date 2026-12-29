@@ -98,6 +98,12 @@ AI agents are better off writing JavaScript with `tt js`. Every business table i
 mkdir -p ~/.claude/skills/tt && tt skill > ~/.claude/skills/tt/SKILL.md
 ```
 
+[`skills/day-planner`](skills/day-planner/SKILL.md) is a skill built on `tt`: it writes today's page in the morning, compares plan and record and sorts the inbox in the evening, and looks for recurring problems every week. To install it:
+
+```sh
+ln -s "$PWD/skills/day-planner" ~/.claude/skills/day-planner
+```
+
 `--dry-run` checks everything and shows what would change without writing, `--read-only` refuses any modification, and `tt undo` reverts the last write made by `tt`. The app does the work, and opens in the background if it is not running.
 
 iCloud sync is on by default. You can turn it off in **Settings → Data & Sync**; the change takes effect at the next launch.

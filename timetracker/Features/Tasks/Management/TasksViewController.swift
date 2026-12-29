@@ -507,7 +507,7 @@ final class TasksViewController: SearchableListViewController {
         var draft = initial
         draft.title = title
         guard let createdID = context.feedbackRouter.perform({
-            try store.saveTaskDraft(draft, from: initial, selectsSavedTask: false)
+            try store.saveTaskDraft(draft, from: initial, selectsSavedTask: false).taskID
         }) else {
             return false
         }

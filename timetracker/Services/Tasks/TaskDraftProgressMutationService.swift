@@ -12,9 +12,9 @@ nonisolated struct TaskDraftProgressMutationService {
         to taskID: UUID,
         restoringEntryIDs: Set<UUID>,
         now: Date
-    ) throws {
+    ) throws -> EndedRecurrenceDay? {
         try saveQuantityGoal(draft.quantityGoal, taskID: taskID, restoringEntryIDs: restoringEntryIDs, now: now)
-        _ = try TaskRecurrenceService(context: context, deviceID: deviceID, now: now)
-            .save(draft.recurrence, templateTaskID: taskID)
+        return try TaskRecurrenceService(context: context, deviceID: deviceID, now: now)
+            .save(draft.recurrence, templateTaskID: taskID).endedDay
     }
 }

@@ -304,7 +304,7 @@ private extension TaskRecurrenceWorkEligibilityTests {
                     timeZoneIdentifier: "Asia/Singapore"
                 ),
                 templateTaskID: templateTaskID
-            )
+            ).events
         }
     }
 

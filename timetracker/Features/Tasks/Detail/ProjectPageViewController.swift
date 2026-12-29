@@ -752,7 +752,7 @@ final class ProjectPageViewController: PageEditorViewController {
         if let minutes = TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map({ $0 / 60 }),
            let estimate = TaskAttributeFormatter.estimateText(minutes: minutes)
         {
-            details.append(estimate)
+            details.append(String(format: AppStrings.localized("page.meta.estimateFormat"), estimate))
         }
         let quantityState = {
             let actionState = store.taskQuantityProgressReadState(for: actionTask.id)

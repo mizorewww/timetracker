@@ -186,6 +186,8 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
             // The calendar clears a chosen day that is tapped again.
             selection.selectedDate = selectedDateComponents
         }
+        // A tap beside the sheet must not throw the choice away.
+        isModalInPresentation = true
     }
 
     private func commitSelection() {

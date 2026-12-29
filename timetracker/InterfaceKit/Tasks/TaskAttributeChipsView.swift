@@ -249,6 +249,27 @@ final class TaskAttributeChipsView: UIView {
 
     // MARK: - Start Day Menu
 
+    private func setStartDayKey(_ startDayKey: String?) {
+        updateValues { next in
+            next.startDayKey = startDayKey
+            guard var recurrence = next.recurrence, recurrence.isEnabled else { return }
+            let newAnchorKey = startDayKey ?? TaskAttributeFormatter.todayDayKey()
+            if recurrence.cadence == .weekly,
+               let oldDate = TaskRecurrenceDayKey.date(from: recurrence.startDayKey, timeZone: .autoupdatingCurrent),
+               let newDate = TaskRecurrenceDayKey.date(from: newAnchorKey, timeZone: .autoupdatingCurrent)
+            {
+                let calendar = Calendar.current
+                let oldBit = 1 << max(0, min(6, calendar.component(.weekday, from: oldDate) - 1))
+                if recurrence.weekdayMask == oldBit {
+                    let newBit = 1 << max(0, min(6, calendar.component(.weekday, from: newDate) - 1))
+                    recurrence.weekdayMask = newBit
+                }
+            }
+            recurrence.startDayKey = newAnchorKey
+            next.recurrence = recurrence
+        }
+    }
+
     private func startMenuElements() -> [UIMenuElement] {
         let now = Date()
         let todayKey = TaskAttributeFormatter.todayDayKey(now: now)
@@ -261,21 +282,21 @@ final class TaskAttributeChipsView: UIView {
                 image: UIImage(systemName: "sun.max"),
                 state: values.startDayKey == todayKey ? .on : .off
             ) { [weak self] _ in
-                self?.updateValues { $0.startDayKey = todayKey }
+                self?.setStartDayKey(todayKey)
             },
             UIAction(
                 title: AppStrings.localized("task.attr.tomorrow"),
                 image: UIImage(systemName: "sunrise"),
                 state: values.startDayKey == tomorrowKey ? .on : .off
             ) { [weak self] _ in
-                self?.updateValues { $0.startDayKey = tomorrowKey }
+                self?.setStartDayKey(tomorrowKey)
             },
             UIAction(
                 title: AppStrings.localized("task.attr.nextMonday"),
                 image: UIImage(systemName: "calendar"),
                 state: values.startDayKey == nextMondayKey ? .on : .off
             ) { [weak self] _ in
-                self?.updateValues { $0.startDayKey = nextMondayKey }
+                self?.setStartDayKey(nextMondayKey)
             },
             UIAction(
                 title: AppStrings.localized("task.attr.chooseDate"),
@@ -292,7 +313,7 @@ final class TaskAttributeChipsView: UIView {
                     image: UIImage(systemName: "xmark"),
                     attributes: .destructive
                 ) { [weak self] _ in
-                    self?.updateValues { $0.startDayKey = nil }
+                    self?.setStartDayKey(nil)
                 },
             ]))
         }
@@ -308,7 +329,7 @@ final class TaskAttributeChipsView: UIView {
             includesTime: false
         ) { [weak self] date in
             let key = TaskRecurrenceDayKey.value(for: date, timeZone: .autoupdatingCurrent)
-            self?.updateValues { $0.startDayKey = key }
+            self?.setStartDayKey(key)
         }
         TaskAttributeSheetPresenter.present(picker, from: presenter)
     }
@@ -401,7 +422,7 @@ final class TaskAttributeChipsView: UIView {
     private func remindMenuElements() -> [UIMenuElement] {
         let now = Date()
         let calendar = Calendar.current
-        let resolvedLocale = AppStrings.resolvedLocale(for: .autoupdatingCurrent)
+        let resolvedLocale = AppStrings.resolvedLocale
         let laterToday = TaskAttributeFormatter.laterTodayReminderDate(now: now, calendar: calendar)
         let tomorrowMorning = TaskAttributeFormatter.tomorrowMorningReminderDate(now: now, calendar: calendar)
 
@@ -452,13 +473,8 @@ final class TaskAttributeChipsView: UIView {
 
     // MARK: - Recurrence Menu
 
-    private func recurrenceAnchorDate() -> Date {
-        if let startDayKey = values.startDayKey,
-           let date = TaskRecurrenceDayKey.date(from: startDayKey, timeZone: .autoupdatingCurrent)
-        {
-            return date
-        }
-        return values.dueAt ?? Date()
+    private func recurrenceAnchorDate(now: Date = Date()) -> Date {
+        values.startDayKey.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: .autoupdatingCurrent) } ?? now
     }
 
     private func repeatMenuElements() -> [UIMenuElement] {

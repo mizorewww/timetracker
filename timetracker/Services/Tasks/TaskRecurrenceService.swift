@@ -72,25 +72,25 @@ nonisolated struct TaskRecurrenceService {
         guard TaskRecurrenceDayKey.isCanonical(normalized.startDayKey) else {
             throw TaskRecurrenceMutationError.invalidStartDay
         }
-        guard let timeZone = TimeZone(identifier: normalized.timeZoneIdentifier) else {
+        guard TimeZone(identifier: normalized.timeZoneIdentifier) != nil else {
             throw TaskRecurrenceMutationError.invalidTimeZone
         }
 
         let templates = try Templates(context: context)
-        let template = templates.tasks.first(where: { $0.id == templateTaskID })
         let rule: TaskRecurrenceRule
         if let current {
             let scheduleChanged = current.cadenceRaw != normalized.cadence.rawValue
                 || current.interval != normalized.interval
                 || current.weekdayMask != normalized.weekdayMask
+                || current.startDayKey != normalized.startDayKey
+                || current.timeZoneIdentifier != normalized.timeZoneIdentifier
 
             rule = current
             if scheduleChanged {
-                let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: timeZone)
                 rule.cadenceRaw = normalized.cadence.rawValue
                 rule.interval = normalized.interval
                 rule.weekdayMask = normalized.weekdayMask
-                rule.startDayKey = Self.effectiveStartDayKey(base: todayKey, template: template)
+                rule.startDayKey = normalized.startDayKey
                 rule.timeZoneIdentifier = normalized.timeZoneIdentifier
                 rule.isEnabled = true
                 rule.markMutated(at: dominatingDate, deviceID: deviceID)
@@ -105,7 +105,6 @@ nonisolated struct TaskRecurrenceService {
             guard try context.taskIDsWithActiveWork().contains(templateTaskID) == false else {
                 throw TaskRecurrenceMutationError.templateHasActiveWork
             }
-            let startDayKey = Self.effectiveStartDayKey(base: normalized.startDayKey, template: template)
             if let stored {
                 // Revive the tombstoned rule row in place with a strictly dominating timestamp.
                 rule = stored
@@ -113,14 +112,14 @@ nonisolated struct TaskRecurrenceService {
                 rule.cadenceRaw = normalized.cadence.rawValue
                 rule.interval = normalized.interval
                 rule.weekdayMask = normalized.weekdayMask
-                rule.startDayKey = startDayKey
+                rule.startDayKey = normalized.startDayKey
                 rule.timeZoneIdentifier = normalized.timeZoneIdentifier
                 rule.isEnabled = true
                 rule.markMutated(at: dominatingDate, deviceID: deviceID)
             } else {
                 rule = TaskRecurrenceRule(
                     templateTaskID: templateTaskID,
-                    startDayKey: startDayKey,
+                    startDayKey: normalized.startDayKey,
                     timeZoneIdentifier: normalized.timeZoneIdentifier,
                     cadence: normalized.cadence,
                     interval: normalized.interval,
@@ -175,16 +174,6 @@ nonisolated struct TaskRecurrenceService {
         }
     }
 
-    private static func effectiveStartDayKey(base: String, template: TaskNode?) -> String {
-        guard let taskStartDayKey = template?.startDayKey,
-              TaskRecurrenceDayKey.isCanonical(taskStartDayKey),
-              taskStartDayKey > base
-        else {
-            return base
-        }
-        return taskStartDayKey
-    }
-
     private func generateToday(_ rule: TaskRecurrenceRule, templates: Templates) throws -> Set<StoreDomainEvent> {
         guard let schedule = TaskRecurrenceSchedule(rule: rule),
               templates.eligibleTaskIDs.contains(rule.templateTaskID),
@@ -193,8 +182,15 @@ nonisolated struct TaskRecurrenceService {
             return []
         }
         let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: schedule.timeZone)
+        let updatedDayKey = TaskRecurrenceDayKey.value(for: rule.updatedAt, timeZone: schedule.timeZone)
+        var earliestDayKey = max(rule.startDayKey, updatedDayKey)
+        if let taskStartDayKey = template.startDayKey,
+           TaskRecurrenceDayKey.isCanonical(taskStartDayKey)
+        {
+            earliestDayKey = max(earliestDayKey, taskStartDayKey)
+        }
         guard let dayKey = schedule.latestOccurrence(onOrBefore: todayKey),
-              dayKey >= rule.startDayKey,
+              dayKey >= earliestDayKey,
               let startOfDay = TaskRecurrenceDayKey.date(from: dayKey, timeZone: schedule.timeZone)
         else {
             return []

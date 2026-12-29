@@ -178,7 +178,8 @@ actor CommittedMutationSystemSurfaceMaterializer {
             .fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
             .visibleDeduplicatedByID()
 
-        let templateTaskIDs = Set(allRules.map(\.templateTaskID))
+        let activeRules = allRules.filter(\.isEnabled)
+        let templateTaskIDs = Set(activeRules.map(\.templateTaskID))
             .union(catalog.recurrence.incompleteTemplateTaskIDs)
         let skippedTaskIDs = Set(allOccurrences.filter { $0.skippedAt != nil }.map(\.generatedTaskID))
 
@@ -219,7 +220,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         }
 
         // 2. Active recurrence templates with a reminder time.
-        for rule in allRules where rule.isEnabled {
+        for rule in activeRules {
             guard catalog.visibleTaskIDs.contains(rule.templateTaskID),
                   let template = catalog.tree.taskByID[rule.templateTaskID],
                   template.isCompleted == false,

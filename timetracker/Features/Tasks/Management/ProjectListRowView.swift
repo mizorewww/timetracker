@@ -16,6 +16,9 @@ struct ProjectListRowContent: Hashable {
     }
 
     let taskID: UUID
+    /// Distinct from `taskID` on repeating tasks so crossing midnight updates
+    /// the row's timer callback to the newly generated occurrence.
+    let actionTaskID: UUID
     let title: String
     let visual: TaskVisualPresentation
     /// Shown only in search results so nested matches name their project.

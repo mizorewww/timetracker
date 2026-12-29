@@ -82,10 +82,6 @@ nonisolated struct TaskRecurrenceSchedule: Equatable, Hashable, Sendable {
         return latest.map { TaskRecurrenceDayKey.value(for: $0, timeZone: timeZone) }
     }
 
-    func latestOccurrence(onOrBefore date: Date) -> String? {
-        latestOccurrence(onOrBefore: TaskRecurrenceDayKey.value(for: date, timeZone: timeZone))
-    }
-
     /// Next scheduled day strictly after `dayKey`, never earlier than `startDayKey`.
     func nextOccurrence(after dayKey: String) -> String? {
         let calendar = makeCalendar()
@@ -96,10 +92,6 @@ nonisolated struct TaskRecurrenceSchedule: Equatable, Hashable, Sendable {
         }
         let nextDayKey = TaskRecurrenceDayKey.value(for: nextDay, timeZone: timeZone)
         return occurrenceDayKeys(startingFrom: nextDayKey).first { _ in true }
-    }
-
-    func nextOccurrence(after date: Date) -> String? {
-        nextOccurrence(after: TaskRecurrenceDayKey.value(for: date, timeZone: timeZone))
     }
 
     /// Lazy sequence of scheduled day keys on or after `max(dayKey, startDayKey)`.
@@ -121,34 +113,34 @@ nonisolated struct TaskRecurrenceSchedule: Equatable, Hashable, Sendable {
     }
 
     /// Localized human-readable description of this schedule.
-    func summaryText(locale: Locale = .autoupdatingCurrent) -> String {
+    func summaryText() -> String {
         switch cadence {
         case .daily:
             if interval == 1 {
-                return AppStrings.localized("task.recurrence.summary.daily", locale: locale)
+                return AppStrings.localized("task.recurrence.summary.daily")
             }
             return String.localizedStringWithFormat(
-                AppStrings.localized("task.recurrence.summary.everyNDaysFormat", locale: locale),
+                AppStrings.localized("task.recurrence.summary.everyNDaysFormat"),
                 Int64(interval)
             )
 
         case .weekly:
             let mask = effectiveWeekdayMask
             if interval == 1, mask == TaskRecurrenceDraft.weekdaysMask {
-                return AppStrings.localized("task.recurrence.summary.weekdays", locale: locale)
+                return AppStrings.localized("task.recurrence.summary.weekdays")
             }
             if interval == 1, mask == TaskRecurrenceDraft.validWeekdayMaskBits {
-                return AppStrings.localized("task.recurrence.summary.daily", locale: locale)
+                return AppStrings.localized("task.recurrence.summary.daily")
             }
-            let names = formattedWeekdayNames(mask: mask, locale: locale)
+            let names = formattedWeekdayNames(mask: mask)
             if interval == 1 {
                 return String.localizedStringWithFormat(
-                    AppStrings.localized("task.recurrence.summary.weeklyFormat", locale: locale),
+                    AppStrings.localized("task.recurrence.summary.weeklyFormat"),
                     names
                 )
             }
             return String.localizedStringWithFormat(
-                AppStrings.localized("task.recurrence.summary.everyNWeeksFormat", locale: locale),
+                AppStrings.localized("task.recurrence.summary.everyNWeeksFormat"),
                 Int64(interval),
                 names
             )
@@ -157,12 +149,12 @@ nonisolated struct TaskRecurrenceSchedule: Equatable, Hashable, Sendable {
             let day = dayOfMonth
             if interval == 1 {
                 return String.localizedStringWithFormat(
-                    AppStrings.localized("task.recurrence.summary.monthlyDayFormat", locale: locale),
+                    AppStrings.localized("task.recurrence.summary.monthlyDayFormat"),
                     Int64(day)
                 )
             }
             return String.localizedStringWithFormat(
-                AppStrings.localized("task.recurrence.summary.everyNMonthsDayFormat", locale: locale),
+                AppStrings.localized("task.recurrence.summary.everyNMonthsDayFormat"),
                 Int64(interval),
                 Int64(day)
             )
@@ -187,9 +179,9 @@ nonisolated struct TaskRecurrenceSchedule: Equatable, Hashable, Sendable {
         return calendar.component(.day, from: start)
     }
 
-    private func formattedWeekdayNames(mask: Int, locale: Locale) -> String {
+    private func formattedWeekdayNames(mask: Int) -> String {
         var displayCalendar = Calendar(identifier: .gregorian)
-        displayCalendar.locale = AppStrings.resolvedLocale(for: locale)
+        displayCalendar.locale = AppStrings.resolvedLocale
         let symbols = displayCalendar.shortStandaloneWeekdaySymbols
         // Display Monday through Sunday so weekends read naturally ("Sat, Sun" / "周六、周日").
         let displayOrder = [1, 2, 3, 4, 5, 6, 0]
@@ -199,7 +191,7 @@ nonisolated struct TaskRecurrenceSchedule: Equatable, Hashable, Sendable {
             }
             return symbols[bitIndex]
         }
-        let separator = AppStrings.localized("task.recurrence.summary.weekdaySeparator", locale: locale)
+        let separator = AppStrings.localized("task.recurrence.summary.weekdaySeparator")
         return names.joined(separator: separator)
     }
 
@@ -266,6 +258,4 @@ nonisolated struct TaskRecurrenceSummary: Equatable, Sendable {
     let isEnabled: Bool
     let latestOccurrenceTaskID: UUID?
     let isLatestOccurrenceSkipped: Bool
-    let nextOccurrenceDayKey: String?
-    let nextOccurrenceDate: Date?
 }

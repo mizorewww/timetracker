@@ -66,7 +66,14 @@ final class SidebarViewController: ListViewController {
 
     private func rows(for section: TaskTreeSection, selectedTaskID: UUID?) -> [ListRow] {
         let partition = store.partitionedRootTasks(in: section)
-        var result = treeModels(below: partition.openRootTaskIDs)
+        let treeRows: ([UUID]) -> [TaskTreeRowModel] = { rootIDs in
+            self.store.taskTreeReadIndex.rows(
+                below: rootIDs,
+                expandedTaskIDs: self.expandedTaskIDs,
+                includeChild: { self.store.isGeneratedRecurrenceTask(taskID: $0) == false }
+            )
+        }
+        var result = treeRows(partition.openRootTaskIDs)
             .compactMap { taskRow($0, selectedTaskID: selectedTaskID) }
 
         let completedIDs = partition.completedRootTaskIDs
@@ -78,30 +85,11 @@ final class SidebarViewController: ListViewController {
                 isExpanded: isShowingCompleted
             ))
             if isShowingCompleted {
-                result += treeModels(below: completedIDs)
+                result += treeRows(completedIDs)
                     .compactMap { taskRow($0, selectedTaskID: selectedTaskID) }
             }
         }
         return result
-    }
-
-    private func treeModels(below rootTaskIDs: [UUID]) -> [TaskTreeRowModel] {
-        var models: [TaskTreeRowModel] = []
-        var pending = rootTaskIDs.reversed().map { (taskID: $0, depth: 0) }
-        while let current = pending.popLast() {
-            let children = store.nonGeneratedChildren(of: current.taskID)
-            let isExpanded = expandedTaskIDs.contains(current.taskID)
-            models.append(TaskTreeRowModel(
-                taskID: current.taskID,
-                depth: current.depth,
-                childCount: children.count,
-                isExpanded: isExpanded
-            ))
-            if isExpanded {
-                pending += children.reversed().map { ($0.id, current.depth + 1) }
-            }
-        }
-        return models
     }
 
     private func completedToggleRow(sectionID: String, count: Int, isExpanded: Bool) -> ListRow {
@@ -208,7 +196,7 @@ final class SidebarViewController: ListViewController {
             content,
             style: .sidebar,
             identifier: "sidebar.task.\(taskID.uuidString)",
-            actions: TaskActions(task: task, context: context),
+            actions: TaskActions(task: task, context: context, presenter: self),
             onToggleExpansion: { [weak self] in
                 self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()

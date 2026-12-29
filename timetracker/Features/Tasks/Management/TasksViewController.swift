@@ -405,15 +405,10 @@ final class TasksViewController: SearchableListViewController {
         if let activeSegment {
             trailing = .running(startedAt: activeSegment.startedAt)
             trailingSpoken = AppStrings.running
-        } else if displayTask.isCompleted {
-            if let completedAt = displayTask.completedAt {
-                let dateText = TaskAttributeFormatter.completedDateText(completedAt)
-                trailing = .completedDate(dateText)
-                trailingSpoken = String(format: AppStrings.localized("tasks.completedOnFormat"), dateText)
-            } else {
-                trailing = .completedMark
-                trailingSpoken = AppStrings.localized("tasks.completed.spoken")
-            }
+        } else if let completedAt = displayTask.completedAt {
+            let dateText = TaskAttributeFormatter.completedDateText(completedAt)
+            trailing = .completedDate(dateText)
+            trailingSpoken = String(format: AppStrings.localized("tasks.completedOnFormat"), dateText)
         } else if let subtaskProgress {
             trailing = .subtasks(label: subtaskProgress.label, hasRunningDescendant: hasRunningDescendant)
             trailingSpoken = ListFormatter.localizedString(byJoining: [
@@ -440,6 +435,7 @@ final class TasksViewController: SearchableListViewController {
 
         let content = ProjectListRowContent(
             taskID: displayTask.id,
+            actionTaskID: actionTask.id,
             title: identity.title,
             visual: identity.visual,
             parentPath: parentPath,
@@ -560,14 +556,16 @@ final class TasksViewController: SearchableListViewController {
             title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
             symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
         ) { [weak self] in
-            self?.toggleCompleted(target)
+            guard let self else { return }
+            TaskActions.toggleCompleted(actionTask, in: context, presenter: self)
         }
 
         let moveAction = RowAction(
             title: AppStrings.localized("tasks.action.move"),
             symbol: "folder"
         ) { [weak self] in
-            self?.presentMove(for: displayTask, currentCategoryID: currentCategoryID)
+            guard let self else { return }
+            TaskActions.presentMove(for: displayTask, currentCategoryID: currentCategoryID, in: context, presenter: self)
         }
 
         let archiveAction = RowAction(
@@ -577,7 +575,8 @@ final class TasksViewController: SearchableListViewController {
             allowsFullSwipe: false,
             tint: .systemIndigo
         ) { [weak self] in
-            self?.archiveTaskWithUndo(displayTask)
+            guard let self else { return }
+            TaskActions.archive(displayTask, in: context, presenter: self)
         }
 
         let deleteAction = RowAction(
@@ -588,7 +587,8 @@ final class TasksViewController: SearchableListViewController {
             allowsFullSwipe: false,
             tint: .systemRed
         ) { [weak self] in
-            self?.confirmDeleteTask(displayTask)
+            guard let self else { return }
+            TaskActions.confirmDelete(displayTask, in: context, presenter: self)
         }
 
         let leading = [favoriteAction]
@@ -613,131 +613,6 @@ final class TasksViewController: SearchableListViewController {
             actionName: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite")
         ) { [context] in
             context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) }
-        }
-    }
-
-    private func toggleCompleted(_ target: TaskRowActionTarget) {
-        let actionTask = target.actionTask
-        let nextCompleted = actionTask.isCompleted == false
-        guard context.feedbackRouter.perform({
-            try store.setTasksCompleted(taskIDs: [actionTask.id], isCompleted: nextCompleted)
-        }) != nil else { return }
-        let messageKey = nextCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized(messageKey), actionTask.title),
-            actionName: AppStrings.localized(nextCompleted ? "task.action.complete" : "task.action.reopen")
-        ) { [context] in
-            context.feedbackRouter.perform {
-                try context.store.setTasksCompleted(taskIDs: [actionTask.id], isCompleted: nextCompleted == false)
-            }
-        }
-    }
-
-    private func presentMove(for task: TaskNode, currentCategoryID: UUID?) {
-        let taskID = task.id
-        let taskTitle = task.title
-        let currentDestination: TaskMoveDestination = if let parentID = task.parentID {
-            .parent(parentID)
-        } else {
-            .root(categoryID: currentCategoryID)
-        }
-        let excludedIDs = TaskTreeService.subtreeIDs(of: taskID, tasks: store.tasks)
-        context.presentationRouter.present(.taskLocationPicker(TaskLocationPickerPresentation(
-            title: AppStrings.localized("tasks.action.move.title"),
-            currentDestination: currentDestination,
-            excludedTaskIDs: excludedIDs
-        ) { [weak self] destination in
-            guard destination != currentDestination else { return true }
-            return self?.moveTaskWithUndo(taskID: taskID, taskTitle: taskTitle, to: destination) ?? false
-        }))
-    }
-
-    @discardableResult
-    private func moveTaskWithUndo(taskID: UUID, taskTitle: String, to destination: TaskMoveDestination) -> Bool {
-        let snapshot: TaskMoveUndoSnapshot? = context.feedbackRouter.perform {
-            try store.moveTasks(taskIDs: [taskID], to: destination)
-        }
-        guard let snapshot, snapshot.isEmpty == false else { return false }
-        let destinationName: String = switch destination {
-        case let .root(categoryID):
-            categoryID.flatMap(store.taskCategory(for:))?.title
-                ?? AppStrings.localized("taskCategory.uncategorized")
-        case let .parent(parentID):
-            store.task(for: parentID)?.title ?? ""
-        }
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized("tasks.undo.movedFormat"), taskTitle, destinationName),
-            actionName: AppStrings.localized("tasks.action.move.title")
-        ) { [context] in
-            context.feedbackRouter.perform { try context.store.restoreTaskMove(snapshot) }
-        }
-        return true
-    }
-
-    private func archiveTaskWithUndo(_ task: TaskNode) {
-        let taskID = task.id
-        let taskTitle = task.title
-        guard context.presentationRouter.archiveTask(taskID, using: store) else { return }
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized("tasks.undo.archivedFormat"), taskTitle),
-            actionName: AppStrings.localized("task.action.archive")
-        ) { [context] in
-            context.feedbackRouter.perform { try context.store.unarchiveTask(taskID: taskID) }
-        }
-    }
-
-    private func confirmDeleteTask(_ task: TaskNode) {
-        let taskID = task.id
-        let taskTitle = task.title
-        let impact = store.taskDeletionImpact(for: taskID)
-        let message = deletionConfirmationMessage(for: impact)
-        confirm(
-            title: String(format: AppStrings.localized("common.deleteNamedFormat"), taskTitle),
-            message: message,
-            actionTitle: AppStrings.delete
-        ) { [weak self] in
-            self?.performDeleteTaskWithUndo(taskID: taskID, taskTitle: taskTitle)
-        }
-    }
-
-    private func deletionConfirmationMessage(for impact: TaskDeletionImpact) -> String {
-        switch (impact.subtaskCount, impact.timeRecordCount) {
-        case let (subtasks, records) where subtasks > 0 && records > 0:
-            String.localizedStringWithFormat(
-                AppStrings.localized("tasks.delete.confirm.subtasksAndRecordsFormat"),
-                subtasks,
-                records
-            )
-        case let (subtasks, 0) where subtasks > 0:
-            String.localizedStringWithFormat(
-                AppStrings.localized("tasks.delete.confirm.subtasksOnlyFormat"),
-                subtasks
-            )
-        case let (0, records) where records > 0:
-            String.localizedStringWithFormat(
-                AppStrings.localized("tasks.delete.confirm.recordsOnlyFormat"),
-                records
-            )
-        default:
-            AppStrings.localized("tasks.delete.confirm.undoableOnly")
-        }
-    }
-
-    private func performDeleteTaskWithUndo(taskID: UUID, taskTitle: String) {
-        context.presentationRouter.saveOpenTaskDetail()
-        let deletedAt: Date? = context.feedbackRouter.perform {
-            try store.deleteTasks(taskIDs: [taskID])
-        } ?? nil
-        guard let deletedAt else { return }
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized("tasks.undo.deletedFormat"), taskTitle),
-            actionName: AppStrings.delete
-        ) { [context] in
-            context.feedbackRouter.perform { try context.store.restoreDeletedTasks(deletedAt: deletedAt) }
         }
     }
 
@@ -929,10 +804,11 @@ final class TasksViewController: SearchableListViewController {
 
         case let .category(categoryID, sourceRowIndex):
             guard sectionID == SectionID.projects else { return nil }
-            if let uncategorizedIndex = renderedProjectItems.firstIndex(where: {
+            let remaining = projectItemsRemoving(sourceRowIndex: sourceRowIndex)
+            if let uncategorizedIndex = remaining.firstIndex(where: {
                 if case .categoryHeader(_, nil, _) = $0 { return true }
                 return false
-            }), destination.item >= uncategorizedIndex {
+            }), destination.item > uncategorizedIndex {
                 return nil
             }
             return (.insertAtDestinationIndexPath, { [weak self] in
@@ -941,47 +817,37 @@ final class TasksViewController: SearchableListViewController {
 
         case let .task(taskID, sourceCategoryID, sourceRowIndex):
             guard sectionID == SectionID.projects else { return nil }
-            let droppedOnHeader = if renderedProjectItems.indices.contains(destination.item),
-                                     case .categoryHeader = renderedProjectItems[destination.item]
-            {
-                true
-            } else {
-                false
-            }
-            // Dropping directly onto a category header (even collapsed) moves the task into it.
-            let intent: UICollectionViewDropProposal.Intent = droppedOnHeader
-                ? .insertIntoDestinationIndexPath
-                : .insertAtDestinationIndexPath
-            return (intent, { [weak self] in
+            return (.insertAtDestinationIndexPath, { [weak self] in
                 self?.performTaskDrop(
                     taskID: taskID,
                     sourceCategoryID: sourceCategoryID,
                     sourceRowIndex: sourceRowIndex,
-                    destRow: destination.item,
-                    droppedOnHeader: droppedOnHeader
+                    destRow: destination.item
                 )
             })
         }
+    }
+
+    private func projectItemsRemoving(sourceRowIndex: Int) -> [ProjectItem] {
+        var items = renderedProjectItems
+        if items.indices.contains(sourceRowIndex) {
+            items.remove(at: sourceRowIndex)
+        }
+        return items
     }
 
     private func performCategoryDrop(categoryID: UUID, sourceRowIndex: Int, destRow: Int) {
         let currentOrder = store.taskCategories.map(\.id)
         guard currentOrder.contains(categoryID) else { return }
 
-        var remainingHeaders: [(categoryID: UUID, rowIndex: Int)] = []
-        for (rowIndex, item) in renderedProjectItems.enumerated() {
-            if case let .categoryHeader(_, id?, _) = item, id != categoryID {
-                remainingHeaders.append((id, rowIndex))
-            }
+        let items = projectItemsRemoving(sourceRowIndex: sourceRowIndex)
+        let dest = max(0, min(destRow, items.count))
+        let insertIndex = items.prefix(dest).count {
+            if case .categoryHeader(_, _?, _) = $0 { return true }
+            return false
         }
 
-        let insertIndex: Int = if destRow > sourceRowIndex {
-            remainingHeaders.count { $0.rowIndex <= destRow }
-        } else {
-            remainingHeaders.count { $0.rowIndex < destRow }
-        }
-
-        var nextOrder = remainingHeaders.map(\.categoryID)
+        var nextOrder = currentOrder.filter { $0 != categoryID }
         nextOrder.insert(categoryID, at: max(0, min(insertIndex, nextOrder.count)))
         reorderCategoriesWithUndo(previous: currentOrder, next: nextOrder)
     }
@@ -990,76 +856,44 @@ final class TasksViewController: SearchableListViewController {
         taskID: UUID,
         sourceCategoryID: UUID?,
         sourceRowIndex: Int,
-        destRow: Int,
-        droppedOnHeader: Bool
+        destRow: Int
     ) {
-        guard renderedProjectItems.isEmpty == false else { return }
+        let items = projectItemsRemoving(sourceRowIndex: sourceRowIndex)
+        guard items.isEmpty == false else { return }
 
-        if droppedOnHeader,
-           renderedProjectItems.indices.contains(destRow),
-           case let .categoryHeader(_, targetCategoryID, _) = renderedProjectItems[destRow]
-        {
-            guard targetCategoryID != sourceCategoryID else { return }
-            let taskTitle = store.task(for: taskID)?.title ?? ""
-            moveTaskWithUndo(taskID: taskID, taskTitle: taskTitle, to: .root(categoryID: targetCategoryID))
-            return
-        }
-
-        let targetCategoryID: UUID? = if destRow < renderedProjectItems.count {
-            switch renderedProjectItems[destRow] {
-            case let .categoryHeader(_, headerCatID, _):
-                destRow == 0
-                    ? headerCatID
-                    : renderedProjectItems[destRow - 1].categoryID
-            case let other:
-                other.categoryID
-            }
-        } else {
-            renderedProjectItems.last?.categoryID
-        }
-
+        let dest = max(0, min(destRow, items.count))
+        let anchor = dest > 0 ? items[dest - 1] : items[0]
+        let targetCategoryID = anchor.categoryID
         let currentTargetOpen = openTaskIDs(in: targetCategoryID)
-        var targetOpenRows: [(rowIndex: Int, taskID: UUID)] = []
-        for (rowIndex, item) in renderedProjectItems.enumerated() {
-            if case let .openTask(id, catID) = item, catID == targetCategoryID, id != taskID {
-                targetOpenRows.append((rowIndex, id))
-            }
-        }
 
-        let insertIndex: Int = if sourceCategoryID == targetCategoryID, destRow > sourceRowIndex {
-            targetOpenRows.count { $0.rowIndex <= destRow }
+        let isCollapsedTargetHeader: Bool = if case let .categoryHeader(sectionID, _, _) = anchor {
+            collapsedSectionIDs.contains(sectionID)
         } else {
-            targetOpenRows.count { $0.rowIndex < destRow }
+            false
         }
 
-        var nextTargetOpen = targetOpenRows.map(\.taskID)
+        let insertIndex = items.prefix(dest).count {
+            if case let .openTask(_, catID) = $0 { return catID == targetCategoryID }
+            return false
+        }
+        var nextTargetOpen = currentTargetOpen.filter { $0 != taskID }
         nextTargetOpen.insert(taskID, at: max(0, min(insertIndex, nextTargetOpen.count)))
 
         if sourceCategoryID == targetCategoryID {
+            guard isCollapsedTargetHeader == false else { return }
             reorderOpenTasksWithUndo(categoryID: targetCategoryID, previous: currentTargetOpen, next: nextTargetOpen)
             return
         }
 
-        let taskTitle = store.task(for: taskID)?.title ?? ""
-        let moveSnapshot: TaskMoveUndoSnapshot? = context.feedbackRouter.perform {
-            try store.moveTasks(taskIDs: [taskID], to: .root(categoryID: targetCategoryID))
-        }
-        guard let moveSnapshot, moveSnapshot.isEmpty == false else { return }
-        context.feedbackRouter.perform {
-            try store.reorderRootTasks(categoryID: targetCategoryID, orderedIDs: nextTargetOpen)
-        }
-        UISelectionFeedbackGenerator().selectionChanged()
-        let destinationName = targetCategoryID.flatMap(store.taskCategory(for:))?.title
-            ?? AppStrings.localized("taskCategory.uncategorized")
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized("tasks.undo.movedFormat"), taskTitle, destinationName),
-            actionName: AppStrings.localized("tasks.action.move.title")
-        ) { [context] in
-            context.feedbackRouter.perform {
-                try context.store.restoreTaskMove(moveSnapshot)
-                try context.store.reorderRootTasks(categoryID: targetCategoryID, orderedIDs: currentTargetOpen)
-            }
+        if TaskActions.move(
+            taskID: taskID,
+            taskTitle: store.task(for: taskID)?.title ?? "",
+            to: .root(categoryID: targetCategoryID),
+            orderedDestinationIDs: isCollapsedTargetHeader ? nil : nextTargetOpen,
+            in: context,
+            presenter: self
+        ) {
+            UISelectionFeedbackGenerator().selectionChanged()
         }
     }
 

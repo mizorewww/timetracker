@@ -61,24 +61,10 @@ nonisolated struct TaskAttributeContext: Equatable, Sendable {
     /// Set only when the template has an uncompleted, non-skipped latest
     /// occurrence.
     var skippableOccurrenceTaskID: UUID?
+}
 
-    init(
-        quantityTotalAmount: Int64 = 0,
-        hasQuantityProgress: Bool = false,
-        isQuantityIncomplete: Bool = false,
-        isGeneratedRecurrence: Bool = false,
-        isRecurrenceBlockedByActiveWork: Bool = false,
-        skippableOccurrenceTaskID: UUID? = nil
-    ) {
-        self.quantityTotalAmount = quantityTotalAmount
-        self.hasQuantityProgress = hasQuantityProgress
-        self.isQuantityIncomplete = isQuantityIncomplete
-        self.isGeneratedRecurrence = isGeneratedRecurrence
-        self.isRecurrenceBlockedByActiveWork = isRecurrenceBlockedByActiveWork
-        self.skippableOccurrenceTaskID = skippableOccurrenceTaskID
-    }
-
-    @MainActor
+@MainActor
+extension TaskAttributeContext {
     init(draft: TaskEditorDraft, store: TimeTrackerStore) {
         guard let taskID = draft.taskID else {
             self.init()
@@ -219,21 +205,20 @@ nonisolated enum TaskAttributeFormatter {
     static func shortDayLabel(
         for date: Date,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent
     ) -> String {
-        let resolvedLocale = AppStrings.resolvedLocale(for: locale)
+        let resolvedLocale = AppStrings.resolvedLocale
         let today = calendar.startOfDay(for: now)
         let day = calendar.startOfDay(for: date)
         let offset = calendar.dateComponents([.day], from: today, to: day).day
 
         switch offset {
         case 0:
-            return AppStrings.localized("task.attr.today", locale: locale)
+            return AppStrings.localized("task.attr.today")
         case 1:
-            return AppStrings.localized("task.attr.tomorrow", locale: locale)
+            return AppStrings.localized("task.attr.tomorrow")
         case -1:
-            return AppStrings.localized("task.attr.yesterday", locale: locale)
+            return AppStrings.localized("task.attr.yesterday")
         case let value? where value >= 2 && value <= 6:
             return date.formatted(
                 Date.FormatStyle(locale: resolvedLocale, calendar: calendar, timeZone: calendar.timeZone)
@@ -254,80 +239,69 @@ nonisolated enum TaskAttributeFormatter {
     static func startDayText(
         dayKey: String?,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent
     ) -> String? {
         guard let dayKey,
               let date = TaskRecurrenceDayKey.date(from: dayKey, timeZone: calendar.timeZone)
         else { return nil }
-        let label = shortDayLabel(for: date, now: now, calendar: calendar, locale: locale)
-        return String(format: AppStrings.localized("task.attr.start.valueFormat", locale: locale), label)
+        let label = shortDayLabel(for: date, now: now, calendar: calendar)
+        return String(format: AppStrings.localized("task.attr.start.valueFormat"), label)
     }
 
     static func dueText(
         date: Date,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent
     ) -> String {
-        let dayText = shortDayLabel(for: date, now: now, calendar: calendar, locale: locale)
+        let dayText = shortDayLabel(for: date, now: now, calendar: calendar)
         if hasExplicitDueTime(date, calendar: calendar) {
             let timeText = TimeDisplayFormatter.hourMinute(
                 date,
                 calendar: calendar,
-                locale: AppStrings.resolvedLocale(for: locale)
+                locale: AppStrings.resolvedLocale
             )
             return String(
-                format: AppStrings.localized("task.attr.due.valueWithTimeFormat", locale: locale),
+                format: AppStrings.localized("task.attr.due.valueWithTimeFormat"),
                 dayText,
                 timeText
             )
         }
-        return String(format: AppStrings.localized("task.attr.due.valueFormat", locale: locale), dayText)
+        return String(format: AppStrings.localized("task.attr.due.valueFormat"), dayText)
     }
 
     static func remindText(
         date: Date,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent
     ) -> String {
-        let resolvedLocale = AppStrings.resolvedLocale(for: locale)
-        let timeText = TimeDisplayFormatter.hourMinute(date, calendar: calendar, locale: resolvedLocale)
+        let timeText = TimeDisplayFormatter.hourMinute(date, calendar: calendar, locale: AppStrings.resolvedLocale)
         if calendar.isDate(date, inSameDayAs: now) {
-            return String(format: AppStrings.localized("task.attr.remind.timeOnlyFormat", locale: locale), timeText)
+            return String(format: AppStrings.localized("task.attr.remind.timeOnlyFormat"), timeText)
         }
-        let dayText = shortDayLabel(for: date, now: now, calendar: calendar, locale: locale)
+        let dayText = shortDayLabel(for: date, now: now, calendar: calendar)
         return String(
-            format: AppStrings.localized("task.attr.remind.dayTimeFormat", locale: locale),
+            format: AppStrings.localized("task.attr.remind.dayTimeFormat"),
             dayText,
             timeText
         )
     }
 
-    static func recurrenceText(
-        draft: TaskRecurrenceDraft?,
-        locale: Locale = .autoupdatingCurrent
-    ) -> String? {
+    static func recurrenceText(draft: TaskRecurrenceDraft?) -> String? {
         guard let draft, draft.isEnabled else { return nil }
-        return draft.summaryText(locale: locale)
+        return draft.summaryText()
     }
 
-    static func estimateText(
-        minutes: Int?,
-        locale: Locale = .autoupdatingCurrent
-    ) -> String? {
+    static func estimateText(minutes: Int?) -> String? {
         guard let minutes, minutes > 0 else { return nil }
-        return DurationFormatter.compact(minutes * 60, locale: AppStrings.resolvedLocale(for: locale))
+        return DurationFormatter.compact(minutes * 60, locale: AppStrings.resolvedLocale)
     }
 
     static func quantityText(
         goal: TaskQuantityGoalDraft,
-        totalAmount: Int64 = 0,
-        locale: Locale = .autoupdatingCurrent
+        totalAmount: Int64 = 0
     ) -> String {
         String.localizedStringWithFormat(
-            AppStrings.localized("task.attr.quantity.valueFormat", locale: locale),
+            AppStrings.localized("task.attr.quantity.valueFormat"),
             totalAmount,
             Int64(goal.targetAmount),
             goal.unitLabel
@@ -337,17 +311,15 @@ nonisolated enum TaskAttributeFormatter {
     static func completedDateText(
         _ date: Date,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent
     ) -> String {
-        shortDayLabel(for: date, now: now, calendar: calendar, locale: locale)
+        shortDayLabel(for: date, now: now, calendar: calendar)
     }
 
     static func nextOccurrenceLine(
         for draft: TaskRecurrenceDraft,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent
     ) -> String? {
         guard let schedule = TaskRecurrenceSchedule(draft: draft) else { return nil }
         let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: schedule.timeZone)
@@ -355,9 +327,8 @@ nonisolated enum TaskAttributeFormatter {
         guard let nextDayKey = schedule.occurrenceDayKeys(startingFrom: referenceKey).first(where: { _ in true }),
               let date = TaskRecurrenceDayKey.date(from: nextDayKey, timeZone: schedule.timeZone)
         else { return nil }
-        let resolvedLocale = AppStrings.resolvedLocale(for: locale)
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        var style = Date.FormatStyle(locale: resolvedLocale, calendar: calendar, timeZone: schedule.timeZone)
+        var style = Date.FormatStyle(locale: AppStrings.resolvedLocale, calendar: calendar, timeZone: schedule.timeZone)
             .month(.abbreviated)
             .day()
             .weekday(.abbreviated)
@@ -365,7 +336,7 @@ nonisolated enum TaskAttributeFormatter {
             style = style.year()
         }
         return String(
-            format: AppStrings.localized("task.attr.repeat.nextDateFormat", locale: locale),
+            format: AppStrings.localized("task.attr.repeat.nextDateFormat"),
             date.formatted(style)
         )
     }

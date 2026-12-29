@@ -5,8 +5,6 @@ enum StoreScopedInboxMutationError: LocalizedError, Equatable {
     case inboxChanged
     case taskUnavailable
     case categoryUnavailable
-    case undoRouteHasTimeRecords
-    case undoRouteHasSubtasks
     case undoRouteUnavailable
 
     var errorDescription: String? {
@@ -17,10 +15,6 @@ enum StoreScopedInboxMutationError: LocalizedError, Equatable {
             AppStrings.localized("inbox.route.error.taskUnavailable")
         case .categoryUnavailable:
             AppStrings.localized("taskCategory.error.unavailable")
-        case .undoRouteHasTimeRecords:
-            AppStrings.localized("inbox.undo.error.hasTimeRecords")
-        case .undoRouteHasSubtasks:
-            AppStrings.localized("inbox.undo.error.hasSubtasks")
         case .undoRouteUnavailable:
             AppStrings.localized("inbox.undo.error.unavailable")
         }
@@ -48,11 +42,11 @@ struct StoreScopedInboxCommandCoordinator {
         }
     }
 
-    func setCompleted(itemID: UUID, isCompleted: Bool) throws -> Bool {
+    func setCompleted(itemID: UUID, isCompleted: Bool, completedAt: Date? = nil) throws -> Bool {
         try mutate(itemID: itemID) { item, now in
             guard item.isCompleted != isCompleted else { return false }
             item.isCompleted = isCompleted
-            item.completedAt = isCompleted ? now : nil
+            item.completedAt = isCompleted ? (completedAt ?? now) : nil
             return true
         }
     }

@@ -109,12 +109,8 @@ extension TimeTrackerStore {
     }
 
     /// Read-only recurrence summary of a template task for pages: localized
-    /// rule text, latest generated occurrence ID and skip state, and next date.
-    func recurrenceSummary(
-        forTemplateTaskID templateTaskID: UUID,
-        now: Date = Date(),
-        locale: Locale = .autoupdatingCurrent
-    ) -> TaskRecurrenceSummary? {
+    /// rule text and latest generated occurrence ID and skip state.
+    func recurrenceSummary(forTemplateTaskID templateTaskID: UUID) -> TaskRecurrenceSummary? {
         _ = taskReadModelRevision
         guard let rule = taskRecurrenceRules.first(where: { $0.templateTaskID == templateTaskID }),
               let schedule = TaskRecurrenceSchedule(rule: rule)
@@ -124,17 +120,11 @@ extension TimeTrackerStore {
         let latest = taskRecurrenceOccurrences
             .filter { $0.ruleID == rule.id }
             .max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })
-        let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: schedule.timeZone)
-        let referenceKey = latest.map { max(todayKey, $0.occurrenceDayKey) } ?? todayKey
-        let nextDayKey = rule.isEnabled ? schedule.nextOccurrence(after: referenceKey) : nil
-        let nextDate = nextDayKey.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: schedule.timeZone) }
         return TaskRecurrenceSummary(
-            summaryText: schedule.summaryText(locale: locale),
+            summaryText: schedule.summaryText(),
             isEnabled: rule.isEnabled,
             latestOccurrenceTaskID: latest?.generatedTaskID,
-            isLatestOccurrenceSkipped: latest?.skippedAt != nil,
-            nextOccurrenceDayKey: nextDayKey,
-            nextOccurrenceDate: nextDate
+            isLatestOccurrenceSkipped: latest?.skippedAt != nil
         )
     }
 
@@ -219,14 +209,6 @@ extension TimeTrackerStore {
         taskTreeReadIndex.visibleChildCount(for: taskID)
     }
 
-    /// Direct visible children excluding generated recurrence occurrences.
-    func nonGeneratedChildren(of taskID: UUID) -> [TaskNode] {
-        _ = taskReadModelRevision
-        return (taskTreeReadIndex.visibleChildIDsByParentID[taskID] ?? [])
-            .filter { isGeneratedRecurrenceTask(taskID: $0) == false }
-            .compactMap { taskByID[$0] }
-    }
-
     /// Shared subtask completion count ("3/8") across all visible non-generated
     /// descendants, used identically by both the project list and the sidebar.
     func subtaskProgress(for taskID: UUID) -> TaskSubtaskProgress? {
@@ -293,38 +275,38 @@ extension TimeTrackerStore {
     }
 
     /// Resolves a task to its row display task and action target (latest
-    /// occurrence for a repeating task).
+    /// occurrence for an actively repeating task; the task itself once paused).
     func rowActionTarget(for task: TaskNode) -> TaskRowActionTarget {
         _ = taskReadModelRevision
-        if isTaskRecurrenceTemplate(task) {
-            let summary = recurrenceSummary(forTemplateTaskID: task.id)
-            let latest = summary?.latestOccurrenceTaskID.flatMap { taskByID[$0] }
+        let template: TaskNode? = if isTaskRecurrenceTemplate(task) {
+            task
+        } else if isGeneratedRecurrenceTask(taskID: task.id),
+                  let occurrence = taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == task.id }),
+                  let owner = taskByID[occurrence.templateTaskID],
+                  isTaskVisible(owner)
+        {
+            owner
+        } else {
+            nil
+        }
+        guard let template else {
             return TaskRowActionTarget(
                 displayTask: task,
-                actionTask: latest ?? task,
-                recurrenceTemplateID: task.id,
-                isRepeating: summary?.isEnabled == true
+                actionTask: task,
+                recurrenceTemplateID: nil,
+                isRepeating: false
             )
         }
-        if isGeneratedRecurrenceTask(taskID: task.id),
-           let occurrence = taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == task.id }),
-           let template = taskByID[occurrence.templateTaskID],
-           isTaskVisible(template)
-        {
-            let summary = recurrenceSummary(forTemplateTaskID: template.id)
-            let latest = summary?.latestOccurrenceTaskID.flatMap { taskByID[$0] } ?? task
-            return TaskRowActionTarget(
-                displayTask: template,
-                actionTask: latest,
-                recurrenceTemplateID: template.id,
-                isRepeating: summary?.isEnabled == true
-            )
-        }
+        let summary = recurrenceSummary(forTemplateTaskID: template.id)
+        let isRepeating = summary?.isEnabled == true
+        let actionTask = isRepeating
+            ? (summary?.latestOccurrenceTaskID.flatMap { taskByID[$0] } ?? template)
+            : template
         return TaskRowActionTarget(
-            displayTask: task,
-            actionTask: task,
-            recurrenceTemplateID: nil,
-            isRepeating: false
+            displayTask: template,
+            actionTask: actionTask,
+            recurrenceTemplateID: template.id,
+            isRepeating: isRepeating
         )
     }
 

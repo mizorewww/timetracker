@@ -90,7 +90,7 @@ extension StoreScopedInboxCommandCoordinator {
 
     /// Removes the created task or checklist item and restores the original
     /// inbox item in one transaction. Refuses when a created task already has
-    /// time records or subtasks.
+    /// time records, subtasks, notes, checklist items, quantities, or page lines.
     func undoRoute(itemID: UUID, outcome: InboxManualRouteOutcome) throws {
         try session.withFreshMutationContext { context in
             guard let item = try latestItem(id: itemID, context: context),
@@ -106,23 +106,25 @@ extension StoreScopedInboxCommandCoordinator {
                 guard let task = try repository.task(id: targetTaskID) else {
                     throw StoreScopedInboxMutationError.undoRouteUnavailable
                 }
-                let hasSegments = try context.fetch(
-                    FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == targetTaskID })
-                ).visibleDeduplicatedByID().isEmpty == false
-                let hasSessions = try context.fetch(
-                    FetchDescriptor<TimeSession>(predicate: #Predicate { $0.taskID == targetTaskID })
-                ).visibleDeduplicatedByID().isEmpty == false
-                let hasPomodoros = try context.fetch(
-                    FetchDescriptor<PomodoroRun>(predicate: #Predicate { $0.taskID == targetTaskID })
-                ).visibleDeduplicatedByID().isEmpty == false
-                if hasSegments || hasSessions || hasPomodoros {
-                    throw StoreScopedInboxMutationError.undoRouteHasTimeRecords
+                func hasAny<Model: PersistentModel & PersistentUUIDModel>(
+                    _: Model.Type,
+                    where predicate: Predicate<Model>
+                ) throws -> Bool {
+                    try context.fetch(FetchDescriptor<Model>(predicate: predicate))
+                        .visibleDeduplicatedByID()
+                        .isEmpty == false
                 }
-                let hasSubtasks = try context.fetch(
-                    FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == targetTaskID })
-                ).visibleDeduplicatedByID().isEmpty == false
-                if hasSubtasks {
-                    throw StoreScopedInboxMutationError.undoRouteHasSubtasks
+                let hasWork = try UserText.note(task.notes) != UserText.note(item.notes)
+                    || hasAny(TimeSegment.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(TimeSession.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(PomodoroRun.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(TaskNode.self, where: #Predicate { $0.parentID == targetTaskID })
+                    || hasAny(ChecklistItem.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(TaskQuantityGoal.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(TaskQuantityEntry.self, where: #Predicate { $0.taskID == targetTaskID })
+                    || hasAny(PageLine.self, where: #Predicate { $0.projectID == targetTaskID })
+                if hasWork {
+                    throw StoreScopedInboxMutationError.undoRouteUnavailable
                 }
 
                 try repository.setCategoryAssignment(categoryID: nil, forRootTaskID: targetTaskID)

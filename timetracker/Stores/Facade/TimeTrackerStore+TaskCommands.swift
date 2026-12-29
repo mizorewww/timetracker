@@ -67,17 +67,17 @@ extension TimeTrackerStore {
         materializeCurrentTaskRecurrences()
     }
 
-    func setTaskCompleted(taskID: UUID, isCompleted: Bool) throws {
-        try setTasksCompleted(taskIDs: [taskID], isCompleted: isCompleted)
+    func setTaskCompleted(taskID: UUID, isCompleted: Bool, completedAt: Date? = nil) throws {
+        try setTasksCompleted(taskIDs: [taskID], isCompleted: isCompleted, completedAt: completedAt)
     }
 
-    func setTasksCompleted(taskIDs: [UUID], isCompleted: Bool) throws {
+    func setTasksCompleted(taskIDs: [UUID], isCompleted: Bool, completedAt: Date? = nil) throws {
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
             command: {
                 try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
-                    .setCompleted(taskIDs: taskIDs, isCompleted: isCompleted)
+                    .setCompleted(taskIDs: taskIDs, isCompleted: isCompleted, completedAt: completedAt)
             }
         )
     }
@@ -107,14 +107,15 @@ extension TimeTrackerStore {
     @discardableResult
     func moveTasks(
         taskIDs: [UUID],
-        to destination: TaskMoveDestination
+        to destination: TaskMoveDestination,
+        orderedDestinationIDs: [UUID]? = nil
     ) throws -> TaskMoveUndoSnapshot {
         try performStoreCommand(
             eventsForOutcome: { $0.isEmpty ? [] : [.tasksChanged] },
             onError: handleStoreScopedTaskLifecycleError,
             command: {
                 try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
-                    .move(taskIDs: taskIDs, to: destination)
+                    .move(taskIDs: taskIDs, to: destination, orderedDestinationIDs: orderedDestinationIDs)
             }
         )
     }

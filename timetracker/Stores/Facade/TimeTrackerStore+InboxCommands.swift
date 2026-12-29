@@ -10,9 +10,9 @@ extension TimeTrackerStore {
     }
 
     @discardableResult
-    func setInboxItemCompleted(itemID: UUID, isCompleted: Bool) throws -> Bool {
+    func setInboxItemCompleted(itemID: UUID, isCompleted: Bool, completedAt: Date? = nil) throws -> Bool {
         try performStoreScopedInboxMutation { coordinator in
-            try coordinator.setCompleted(itemID: itemID, isCompleted: isCompleted)
+            try coordinator.setCompleted(itemID: itemID, isCompleted: isCompleted, completedAt: completedAt)
         }
     }
 

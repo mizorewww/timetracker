@@ -64,7 +64,12 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
 
     /// Completes or reopens one or more tasks in a single transaction without
     /// stopping timers or archiving them.
-    func setCompleted(taskIDs: [UUID], isCompleted: Bool, now: Date = Date()) throws -> Bool {
+    func setCompleted(
+        taskIDs: [UUID],
+        isCompleted: Bool,
+        completedAt: Date? = nil,
+        now: Date = Date()
+    ) throws -> Bool {
         let uniqueIDs = Set(taskIDs)
         guard uniqueIDs.isEmpty == false else { return false }
         return try session.withFreshMutationContext { context in
@@ -78,7 +83,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
             var changed = false
             for task in targets where task.isCompleted != isCompleted {
-                task.completedAt = isCompleted ? now : nil
+                task.completedAt = isCompleted ? (completedAt ?? now) : nil
                 task.markMutated(at: now, deviceID: DeviceIdentity.current)
                 changed = true
             }
@@ -151,13 +156,15 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         }
     }
 
-    /// Moves one or more tasks to the end of `destination`, keeping their
-    /// original relative order and moving only the topmost task whenever both
-    /// an ancestor and its descendant are selected. Returns a snapshot that
-    /// `restoreMove(_:)` can use to undo the whole move at once.
+    /// Moves one or more tasks to `destination` (appended at the end, or in
+    /// `orderedDestinationIDs` order when provided), keeping their original
+    /// relative order and moving only the topmost task whenever both an
+    /// ancestor and its descendant are selected. Returns a single snapshot that
+    /// `restoreMove(_:)` uses to undo the whole move and reorder at once.
     func move(
         taskIDs: [UUID],
         to destination: TaskMoveDestination,
+        orderedDestinationIDs: [UUID]? = nil,
         now: Date = Date()
     ) throws -> TaskMoveUndoSnapshot {
         let selectedSet = Set(taskIDs)
@@ -212,7 +219,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
 
             var last = try taskRepository.lastSortOrder(inProject: targetParentID, nodes: tasks)
-            let undoEntries = try orderedMovedTasks.map { task in
+            var undoEntries = try orderedMovedTasks.map { task in
                 let entry = try TaskMoveUndoEntry(
                     taskID: task.id,
                     parentID: task.parentID,
@@ -229,6 +236,19 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
                     )
                 }
                 return entry
+            }
+
+            if let orderedDestinationIDs {
+                _ = try Self.applyOrder(
+                    orderedDestinationIDs,
+                    in: destination,
+                    tasks: tasks,
+                    visibleTaskIDs: visibleTaskIDs,
+                    repository: taskRepository,
+                    now: now,
+                    deviceID: deviceID,
+                    recordingUndoInto: &undoEntries
+                )
             }
             return TaskMoveUndoSnapshot(entries: undoEntries)
         }
@@ -287,24 +307,67 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
     /// that `orderedIDs` leaves out, such as hidden ones, follow in their old order.
     func reorderRootTasks(categoryID: UUID?, orderedIDs: [UUID], now: Date = Date()) throws -> Bool {
         try session.withFreshMutationContext { context in
-            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+            let deviceID = DeviceIdentity.current
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             let tasks = try taskRepository.allNodes()
-            let visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
-            let categoryByRootID = try Self.effectiveCategoryByRootTaskID(repository: taskRepository)
-            let siblings = (TaskTreeService.indexes(tasks: tasks).childrenByParentID[nil] ?? [])
-                .filter { visibleTaskIDs.contains($0.id) && categoryByRootID[$0.id] == categoryID }
-            let siblingByID = siblings.latestByID()
-            let ordered = orderedIDs.compactMap { siblingByID[$0] }
-            let rest = siblings.filter { orderedIDs.contains($0.id) == false }
-
-            var changed = false
-            for (index, task) in (ordered + rest).enumerated() where task.sortOrder != SortOrderPolicy.position(index) {
-                task.sortOrder = SortOrderPolicy.position(index)
-                task.markMutated(at: now, deviceID: DeviceIdentity.current)
-                changed = true
-            }
-            return changed
+            var ignored: [TaskMoveUndoEntry] = []
+            return try Self.applyOrder(
+                orderedIDs,
+                in: .root(categoryID: categoryID),
+                tasks: tasks,
+                visibleTaskIDs: TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks),
+                repository: taskRepository,
+                now: now,
+                deviceID: deviceID,
+                recordingUndoInto: &ignored
+            )
         }
+    }
+
+    private static func applyOrder(
+        _ orderedIDs: [UUID],
+        in destination: TaskMoveDestination,
+        tasks: [TaskNode],
+        visibleTaskIDs: Set<UUID>,
+        repository: SwiftDataTaskRepository,
+        now: Date,
+        deviceID: String,
+        recordingUndoInto undoEntries: inout [TaskMoveUndoEntry]
+    ) throws -> Bool {
+        let siblings: [TaskNode]
+        let categoryID: UUID?
+        switch destination {
+        case let .root(catID):
+            let categoryByRootID = try effectiveCategoryByRootTaskID(repository: repository)
+            siblings = (TaskTreeService.indexes(tasks: tasks).childrenByParentID[nil] ?? [])
+                .filter { visibleTaskIDs.contains($0.id) && categoryByRootID[$0.id] == catID }
+            categoryID = catID
+        case let .parent(parentID):
+            siblings = (TaskTreeService.indexes(tasks: tasks).childrenByParentID[parentID] ?? [])
+                .filter { visibleTaskIDs.contains($0.id) }
+            categoryID = nil
+        }
+        let recordedIDs = Set(undoEntries.map(\.taskID))
+        let siblingByID = siblings.latestByID()
+        let ordered = orderedIDs.compactMap { siblingByID[$0] }
+        let rest = siblings.filter { orderedIDs.contains($0.id) == false }
+        var changed = false
+        for (index, task) in (ordered + rest).enumerated() {
+            let position = SortOrderPolicy.position(index)
+            guard task.sortOrder != position else { continue }
+            if recordedIDs.contains(task.id) == false {
+                undoEntries.append(TaskMoveUndoEntry(
+                    taskID: task.id,
+                    parentID: task.parentID,
+                    sortOrder: task.sortOrder,
+                    categoryID: categoryID
+                ))
+            }
+            task.sortOrder = position
+            task.markMutated(at: now, deviceID: deviceID)
+            changed = true
+        }
+        return changed
     }
 
     /// Marks or unmarks the latest generated occurrence of a repeating task as

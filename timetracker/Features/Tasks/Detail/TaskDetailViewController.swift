@@ -49,7 +49,11 @@ final class TaskDetailViewController: ListViewController {
     private var menuElements: [UIMenuElement] {
         guard let task = store.task(for: taskID) else { return [] }
         let actions = TaskActions(
-            task: task, context: context, preservingDestination: returnDestination, showsBlockedArchive: true
+            task: task,
+            context: context,
+            presenter: navigationController ?? self,
+            preservingDestination: returnDestination,
+            showsBlockedArchive: true
         )
         return RowAction.menu(actions.menu)?.children ?? []
     }

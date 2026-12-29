@@ -163,6 +163,7 @@ final class InboxViewController: ListViewController {
         view.endEditing(true)
         let itemID = item.id
         let itemTitle = item.title
+        let previousCompletedAt = item.completedAt
         let nextCompleted = item.isCompleted == false
         guard context.feedbackRouter.perform({
             try self.store.setInboxItemCompleted(itemID: itemID, isCompleted: nextCompleted)
@@ -180,7 +181,11 @@ final class InboxViewController: ListViewController {
             actionName: AppStrings.localized(actionKey)
         ) { [context] in
             context.feedbackRouter.perform {
-                try context.store.setInboxItemCompleted(itemID: itemID, isCompleted: nextCompleted == false)
+                try context.store.setInboxItemCompleted(
+                    itemID: itemID,
+                    isCompleted: nextCompleted == false,
+                    completedAt: previousCompletedAt
+                )
             }
         }
     }

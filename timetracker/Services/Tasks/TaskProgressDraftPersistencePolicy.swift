@@ -30,19 +30,9 @@ nonisolated enum TaskProgressDraftPersistencePolicy {
         quantityGoal: TaskQuantityGoalDraft?,
         recurrence: TaskRecurrenceDraft?
     ) throws -> PreparedTaskProgressDraft {
-        var preparedRecurrence = recurrence?.normalized()
-        if let recurrence = preparedRecurrence {
-            guard TaskRecurrenceDayKey.isCanonical(recurrence.startDayKey) else {
-                throw TaskRecurrenceMutationError.invalidStartDay
-            }
-            guard TimeZone(identifier: recurrence.timeZoneIdentifier) != nil else {
-                throw TaskRecurrenceMutationError.invalidTimeZone
-            }
-            preparedRecurrence = recurrence
-        }
-        return try PreparedTaskProgressDraft(
+        try PreparedTaskProgressDraft(
             quantityGoal: prepare(quantityGoal),
-            recurrence: preparedRecurrence
+            recurrence: recurrence?.normalized()
         )
     }
 

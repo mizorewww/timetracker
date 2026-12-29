@@ -19,8 +19,10 @@ enum UndoToast {
     ) {
         let entry = UndoToastEntry(undoManager: viewController.undoManager, undo: undo)
         if let undoManager = viewController.undoManager {
-            undoManager.registerUndo(withTarget: entry) { target in
-                target.performFromUndoManager()
+            undoManager.registerUndo(withTarget: entry) { _ in
+                // UndoManager does not retain its target; capture `entry`
+                // strongly so ⌘Z / shake after dismissal never hits a freed object.
+                entry.performFromUndoManager()
             }
             if let actionName {
                 undoManager.setActionName(actionName)

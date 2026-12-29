@@ -21,6 +21,24 @@ enum TaskAttributeSheetPresenter {
         }
         presenter.present(navigation, animated: true)
     }
+
+    static func updatePreferredSize(
+        of controller: UIViewController,
+        fitting contentView: UIView,
+        minimumHeight: CGFloat
+    ) {
+        let width = controller.view.bounds.width > 0 ? controller.view.bounds.width : 390
+        let size = contentView.systemLayoutSizeFitting(
+            CGSize(width: width - 32, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        let target = CGSize(width: 400, height: max(minimumHeight, size.height + 28))
+        if abs(controller.preferredContentSize.height - target.height) > 2 {
+            controller.preferredContentSize = target
+            controller.navigationController?.sheetPresentationController?.invalidateDetents()
+        }
+    }
 }
 
 // MARK: - Start Day & Due Date Picker (UICalendarView + optional Time)
@@ -93,7 +111,7 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
         }
 
         calendarView.calendar = .current
-        calendarView.locale = AppStrings.resolvedLocale(for: .autoupdatingCurrent)
+        calendarView.locale = AppStrings.resolvedLocale
         calendarView.fontDesign = .rounded
         let selection = UICalendarSelectionSingleDate(delegate: self)
         selection.selectedDate = selectedDateComponents
@@ -130,7 +148,7 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
                 guard let self else { return }
                 isTimeEnabled = timeSwitch.isOn
                 timePicker.hide(when: isTimeEnabled == false)
-                updatePreferredSize()
+                TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 380)
             }, for: .valueChanged)
 
             timeRow.alignment = .center
@@ -153,14 +171,14 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: Self, _) in
             controller.updateTimeRowAxis()
-            controller.updatePreferredSize()
+            TaskAttributeSheetPresenter.updatePreferredSize(of: controller, fitting: controller.stack, minimumHeight: 380)
         }
         updateTimeRowAxis()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        updatePreferredSize()
+        TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 380)
     }
 
     func dateSelection(_: UICalendarSelectionSingleDate, didSelectDate dateComponents: DateComponents?) {
@@ -200,20 +218,6 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
         timeRow.axis = isLarge ? .vertical : .horizontal
         timeRow.alignment = isLarge ? .leading : .center
     }
-
-    private func updatePreferredSize() {
-        let width = view.bounds.width > 0 ? view.bounds.width : 390
-        let size = stack.systemLayoutSizeFitting(
-            CGSize(width: width - 32, height: UIView.layoutFittingCompressedSize.height),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        )
-        let target = CGSize(width: 400, height: max(380, size.height + 28))
-        if abs(preferredContentSize.height - target.height) > 2 {
-            preferredContentSize = target
-            navigationController?.sheetPresentationController?.invalidateDetents()
-        }
-    }
 }
 
 // MARK: - Reminder Date & Time Picker
@@ -251,7 +255,7 @@ final class TaskReminderPickerViewController: UIViewController {
         datePicker.datePickerMode = .dateAndTime
         datePicker.preferredDatePickerStyle = .inline
         datePicker.date = initialDate
-        datePicker.locale = AppStrings.resolvedLocale(for: .autoupdatingCurrent)
+        datePicker.locale = AppStrings.resolvedLocale
         datePicker.accessibilityLabel = AppStrings.localized("task.attr.remind.pickTitle")
 
         scrollView.pin(to: view)
@@ -266,17 +270,7 @@ final class TaskReminderPickerViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let width = view.bounds.width > 0 ? view.bounds.width : 390
-        let size = datePicker.systemLayoutSizeFitting(
-            CGSize(width: width - 32, height: UIView.layoutFittingCompressedSize.height),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        )
-        let target = CGSize(width: 400, height: max(400, size.height + 28))
-        if abs(preferredContentSize.height - target.height) > 2 {
-            preferredContentSize = target
-            navigationController?.sheetPresentationController?.invalidateDetents()
-        }
+        TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: datePicker, minimumHeight: 400)
     }
 
     private func commit() {
@@ -443,12 +437,12 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        updatePreferredSize()
+        TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 260)
     }
 
     private func buildWeekdaySelector() {
         var displayCalendar = Calendar(identifier: .gregorian)
-        displayCalendar.locale = AppStrings.resolvedLocale(for: .autoupdatingCurrent)
+        displayCalendar.locale = AppStrings.resolvedLocale
         let shortSymbols = displayCalendar.shortStandaloneWeekdaySymbols
         let fullSymbols = displayCalendar.standaloneWeekdaySymbols
 
@@ -544,21 +538,7 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
         }
 
         nextDateLabel.text = TaskAttributeFormatter.nextOccurrenceLine(for: draft)
-        updatePreferredSize()
-    }
-
-    private func updatePreferredSize() {
-        let width = view.bounds.width > 0 ? view.bounds.width : 390
-        let size = stack.systemLayoutSizeFitting(
-            CGSize(width: width - 32, height: UIView.layoutFittingCompressedSize.height),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        )
-        let target = CGSize(width: 400, height: max(260, size.height + 28))
-        if abs(preferredContentSize.height - target.height) > 2 {
-            preferredContentSize = target
-            navigationController?.sheetPresentationController?.invalidateDetents()
-        }
+        TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 260)
     }
 
     private func commit() {

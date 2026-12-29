@@ -79,7 +79,7 @@ nonisolated struct TaskRecurrenceDraft: Codable, Equatable, Sendable {
         return copy
     }
 
-    func summaryText(locale: Locale = .autoupdatingCurrent) -> String? {
-        TaskRecurrenceSchedule(draft: self)?.summaryText(locale: locale)
+    func summaryText() -> String? {
+        TaskRecurrenceSchedule(draft: self)?.summaryText()
     }
 }

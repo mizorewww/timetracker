@@ -7844,52 +7844,6 @@
         }
       }
     },
-    "inbox.undo.error.hasSubtasks": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Can’t undo filing because the new task already has subtasks."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法撤销归类：新任务已有子任务。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法復原歸類：新任務已有子任務。"
-          }
-        }
-      }
-    },
-    "inbox.undo.error.hasTimeRecords": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Can’t undo filing because the new task already has time records."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法撤销归类：新任务已有计时记录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法復原歸類：新任務已有計時記錄。"
-          }
-        }
-      }
-    },
     "inbox.undo.error.unavailable": {
       "extractionState": "manual",
       "localizations": {

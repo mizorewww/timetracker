@@ -99,7 +99,7 @@ final class TaskLocationPickerViewController: SearchableListViewController {
                 id: "categories",
                 header: AppStrings.localized("taskLocation.categoriesHeader"),
                 footer: matchingTasks.isEmpty ? AppStrings.localized("taskLocation.searchNoMatches") : nil,
-                rows: [createDirect, newCategoryRow]
+                rows: [createDirect]
             ))
         }
 

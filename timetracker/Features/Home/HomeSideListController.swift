@@ -36,7 +36,7 @@ final class HomeSupplementarySectionsBuilder {
                     accessibilityHint: AppStrings.localized("tasks.openDetail")
                 ),
                 id: "quickStart.\(task.id)",
-                actions: TaskActions(task: task, context: context),
+                actions: TaskActions(task: task, context: context, presenter: presenter),
                 onTimer: { [context] in context.toggleTimer(for: task) },
                 onSelect: { [store] in store.openTaskDetail(task.id, in: .today) }
             )

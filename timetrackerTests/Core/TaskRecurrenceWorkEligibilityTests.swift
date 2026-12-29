@@ -217,7 +217,7 @@ struct TaskRecurrenceWorkEligibilityTests {
         #expect(goal.targetAmount == 30)
         #expect(goal.unitLabel == "pages")
 
-        // Changing cadence resets startDayKey to today without backfilling past days.
+        // Changing cadence preserves the draft's startDayKey without backfilling past days.
         let nextDay = try date(year: 2026, month: 8, day: 3, hour: 12)
         _ = try saveRule(
             for: template.id,
@@ -234,7 +234,7 @@ struct TaskRecurrenceWorkEligibilityTests {
         #expect(updatedRule.cadenceRaw == TaskRecurrenceCadence.weekly.rawValue)
         #expect(updatedRule.interval == 2)
         #expect(updatedRule.weekdayMask == (1 << 1))
-        #expect(updatedRule.startDayKey == "2026-08-03")
+        #expect(updatedRule.startDayKey == key)
     }
 }
 

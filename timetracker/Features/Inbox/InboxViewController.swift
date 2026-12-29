@@ -136,6 +136,7 @@ final class InboxViewController: ListViewController {
             allowsFullSwipe: false
         ) { [weak self] in self?.delete(item) }]
         row.menu = menu
+        row.showsMenuButton = true
         return row
     }
 

@@ -137,7 +137,13 @@ final class DayPageViewController: PageEditorViewController {
 
     override func actions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, let taskID = line.taskID else { return [] }
-        var items = [
+        var items: [RowAction] = []
+        if line.task?.timerKind == .switchTimer, let task = store.task(for: taskID) {
+            items.append(TaskTimerButton.startAlongsideAction { [context] in
+                context.start(task, alongside: true)
+            })
+        }
+        items += [
             RowAction(title: AppStrings.localized("page.menu.editStep"), symbol: "pencil.line") { [weak self] in
                 self?.presentStepAlert(for: line.id)
             },

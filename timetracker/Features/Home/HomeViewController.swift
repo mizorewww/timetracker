@@ -26,6 +26,7 @@ final class HomeViewController: UIViewController {
     private var lastObservedToday = Calendar.current.startOfDay(for: Date())
     private var isRecordsExpanded = false
     private var seenReturnsToStart = 0
+    private var isWriting = false
 
     private var store: TimeTrackerStore { context.store }
     override var undoManager: UndoManager? { dayPage.undoManager }
@@ -57,6 +58,11 @@ final class HomeViewController: UIViewController {
         todayItem.accessibilityIdentifier = "home.jumpToToday"
 
         weekStrip.onSelectDay = { [weak self] in self?.selectDay($0) }
+        dayPage.onEditingChange = { [weak self] in
+            self?.isWriting = $0
+            // This comes from within a layout.
+            DispatchQueue.main.async { self?.updateWeekStrip() }
+        }
         dayPage.onToggleRecords = { [weak self] in self?.toggleRecordsExpanded() }
         weekStrip.canDrop = { [weak self] in self?.timeline.canAcceptDayDrop($0) ?? false }
         weekStrip.onDrop = { [weak self] in self?.timeline.acceptDayDrop($0, on: $1) }
@@ -94,6 +100,8 @@ final class HomeViewController: UIViewController {
             make.top.equalTo(weekStrip.snp.bottom)
             make.horizontalEdges.bottom.equalToSuperview()
         }
+
+        registerForTraitChanges([UITraitVerticalSizeClass.self]) { (controller: Self, _) in controller.updateWeekStrip() }
 
         columns.isLayoutMarginsRelativeArrangement = true
         columns.insetsLayoutMarginsFromSafeArea = false
@@ -209,6 +217,23 @@ final class HomeViewController: UIViewController {
     private func toggleRecordsExpanded() {
         isRecordsExpanded.toggle()
         setNeedsUpdateProperties()
+        guard isRecordsExpanded else { return }
+        updatePropertiesIfNeeded()
+        // What just opened may lie behind the bars.
+        dayPage.scrollToSection("records")
+    }
+
+    /// On a phone held sideways the keyboard leaves room for the text or the week, not both.
+    private func updateWeekStrip() {
+        let hides = isWriting && traitCollection.verticalSizeClass == .compact
+        guard hides != weekStrip.isCollapsed else { return }
+        let list = dayPage.collectionView
+        let height = weekStrip.bounds.height
+        weekStrip.isCollapsed = hides
+        view.layoutIfNeeded()
+        // The text stays where it is on the screen.
+        let moved = hides ? -height : weekStrip.bounds.height
+        list.contentOffset.y = max(-list.adjustedContentInset.top, list.contentOffset.y + moved)
     }
 
     private func updateNavigationItems() {

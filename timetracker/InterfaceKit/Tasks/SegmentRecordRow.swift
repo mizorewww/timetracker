@@ -1,9 +1,9 @@
 import UIKit
 
 extension ListRow {
-    /// One ledger record: tap opens its task, or the record when the task has no
-    /// page; the ellipsis and the context menu edit, repeat or delete it. `entry` overrides the stored segment
-    /// with the visible part of it.
+    /// One ledger record: tap edits the record; the ellipsis and context menu
+    /// edit, open its task, repeat or delete it. `entry` overrides the stored
+    /// segment with the visible part of it.
     static func segmentRecord(
         id: String,
         segment: TimeSegment,
@@ -42,27 +42,37 @@ extension ListRow {
                     view.configure(record)
                 }
             },
+            accessibilityHint: AppStrings.localized("timeline.editSegment"),
             onSelect: {
-                if hasPage {
-                    openTask(taskID)
-                } else {
-                    context.presentationRouter.presentEditSegment(segment.id, using: store)
-                }
+                context.presentationRouter.presentEditSegment(segment.id, using: store)
             }
         )
-        return row.recordMenu(for: record.id, taskID: taskID, context: context, presenter: presenter)
+        return row.recordMenu(
+            for: record.id,
+            taskID: taskID,
+            context: context,
+            presenter: presenter,
+            openTask: hasPage ? { openTask(taskID) } : nil
+        )
     }
 
     /// What every ledger record offers, from an ellipsis and a context menu:
-    /// edit, repeat or delete.
+    /// edit, open task (when applicable), repeat or delete.
     func recordMenu(
         for segmentID: UUID,
         taskID: UUID,
         context: SceneContext,
-        presenter: UIViewController
+        presenter: UIViewController,
+        openTask: (() -> Void)? = nil
     ) -> ListRow {
         var row = self
-        row.menu = Self.recordActions(segmentID, taskID: taskID, context: context, presenter: presenter)
+        row.menu = Self.recordActions(
+            segmentID,
+            taskID: taskID,
+            context: context,
+            presenter: presenter,
+            openTask: openTask
+        )
         row.showsMenuButton = true
         return row
     }
@@ -71,13 +81,23 @@ extension ListRow {
         _ segmentID: UUID,
         taskID: UUID,
         context: SceneContext,
-        presenter: UIViewController
+        presenter: UIViewController,
+        openTask: (() -> Void)?
     ) -> [RowAction] {
         let store = context.store
-        return [
+        var actions = [
             RowAction(title: AppStrings.localized("timeline.editSegment"), symbol: "pencil") {
                 context.presentationRouter.presentEditSegment(segmentID, using: store)
             },
+        ]
+        if let openTask {
+            actions.append(
+                RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") {
+                    openTask()
+                }
+            )
+        }
+        actions += [
             RowAction(title: AppStrings.addTime, symbol: "calendar.badge.plus") {
                 context.presentationRouter.presentManualTime(taskID: taskID, using: store)
             },
@@ -102,6 +122,7 @@ extension ListRow {
                 }
             },
         ]
+        return actions
     }
 }
 

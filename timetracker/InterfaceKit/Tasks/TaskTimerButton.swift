@@ -227,12 +227,26 @@ final class TaskTimerButton: PressableButton {
             configuration.baseBackgroundColor = .systemRed
         }
         configuration.symbolContentTransition = Motion.symbolReplacement
+        maximumContentSizeCategory = (style == .iconOnly || style == .quiet)
+            ? IconView.maximumContentSizeCategory
+            : nil
         self.configuration = configuration
         currentKind = kind
         updateMenu()
         accessibilityLabel = kind.accessibilityLabel(for: taskTitle)
         toolTip = configuration.title == nil ? kind.title : nil
         accessibilityHint = kind.accessibilityHint
+    }
+
+    /// Shared action for starting a task alongside the running timer.
+    static func startAlongsideAction(_ onAlongside: @escaping () -> Void) -> RowAction {
+        RowAction(
+            title: AppStrings.localized("timer.action.startAlongside"),
+            symbol: "plus.circle"
+        ) {
+            playFeedback()
+            onAlongside()
+        }
     }
 
     /// Shared context menu for switching to or running a task alongside the
@@ -249,13 +263,7 @@ final class TaskTimerButton: PressableButton {
                 playFeedback()
                 onSwitch()
             },
-            RowAction(
-                title: AppStrings.localized("timer.action.startAlongside"),
-                symbol: "plus.circle"
-            ) {
-                playFeedback()
-                onAlongside()
-            },
+            startAlongsideAction(onAlongside),
         ]
     }
 

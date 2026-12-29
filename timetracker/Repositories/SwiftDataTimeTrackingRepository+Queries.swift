@@ -183,7 +183,8 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     }
 
     /// Latest readable ended segment at or before `date` whose task is trackable
-    /// and not in `excludingTaskIDs` — the previous timer to resume.
+    /// and not in `excludingTaskIDs` — the previous timer to resume. Must stay
+    /// aligned with `TimeTrackerStore.previousTimer`.
     func previousTrackableEndedSegment(
         before date: Date,
         excludingTaskIDs: Set<UUID>,

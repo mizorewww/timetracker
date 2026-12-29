@@ -110,6 +110,10 @@ final class AnalyticsPeriodControl: UIView {
     private func arrange() {
         let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         (stack.arrangedSubviews + navigator.arrangedSubviews).forEach { $0.removeFromSuperview() }
+        // The list measures this before its first layout. Side by side, the date
+        // would get no width and be measured one character a line.
+        stack.axis = .vertical
+        dateButton.configuration?.titleLineBreakMode = isAccessibilitySize ? .byWordWrapping : .byTruncatingTail
         let spacer = UIView()
         spacer.setContentHuggingPriority(.fittingSizeLevel, for: .horizontal)
         if isAccessibilitySize {

@@ -81,7 +81,6 @@ final class PageLineView: UIView {
         isNext = task?.isNext == true
 
         textView.pageUndoManager = editor.undoManager
-        if textView.inputAccessoryView !== editor.accessoryToolbar { textView.inputAccessoryView = editor.accessoryToolbar }
         textView.placeholder = showPlaceholder ? AppStrings.localized("page.placeholder.writeSomething") : nil
         let kindKey = switch line.kind { case .heading: "page.toolbar.heading"; case .text: "page.toolbar.text"; case .task: "page.toolbar.task" }
         textView.accessibilityLabel = AppStrings.localized(kindKey)
@@ -263,7 +262,9 @@ final class PageLineView: UIView {
 
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleCompletion($1) } } }
         let onTimer: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleTimer($1) } } }
+        let onStartAlongside: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.startTimerAlongside($1) } } }
         prominentTimerButton.onTap = onTimer; compactTimerButton.onTap = onTimer
+        prominentTimerButton.onStartAlongside = onStartAlongside; compactTimerButton.onStartAlongside = onStartAlongside
         textView.onBeginEditing = { [weak self] in if let id = self?.lineID { self?.editor?.didBeginEditing(id) } }
         textView.onChange = { [weak self] t in if let id = self?.lineID { self?.editor?.didChangeText(t, for: id) } }
         textView.onReturn = { [weak self] r in if let id = self?.lineID { self?.editor?.didReturn(on: id, range: r) } }

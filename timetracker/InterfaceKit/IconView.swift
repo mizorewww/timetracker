@@ -30,7 +30,9 @@ final class IconView: UIImageView {
     /// The same for every symbol, so that the titles beside them line up.
     override var intrinsicContentSize: CGSize {
         let side = Self.side(textStyle, compatibleWith: traitCollection)
-        return CGSize(width: side, height: side)
+        let imageWidth = super.intrinsicContentSize.width
+        let width = imageWidth.isFinite ? max(side, ceil(imageWidth)) : side
+        return CGSize(width: width, height: side)
     }
 
     static func side(_ textStyle: UIFont.TextStyle = .title3, compatibleWith traits: UITraitCollection?) -> CGFloat {

@@ -40,10 +40,10 @@ final class ShellController: UIViewController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         guard view.bounds.width > 0 else { return }
-        let kind: RootLayoutPolicy.Shell = traitCollection.horizontalSizeClass == .compact
-            ? .compact
-            : RootLayoutPolicy.shell(forWidth: view.bounds.width)
+        let kind = RootLayoutPolicy.shell(forWidth: view.bounds.width, traits: traitCollection)
         guard kind != shell?.kind else { return }
+        let typing = view.firstResponder as? (UIView & UITextInput)
+        let caret = typing?.selectedTextRange
         // Before the next shell takes the pages: the old one would take them
         // out of the window again.
         removeContent()
@@ -54,5 +54,12 @@ final class ShellController: UIViewController {
         // Before it is in the window: the tabs would open the first page.
         next.show(context.store.desktopDestination)
         setContent(next)
+        // Leaving the window took the caret from the text being written.
+        guard let typing else { return }
+        DispatchQueue.main.async {
+            guard typing.window != nil else { return }
+            typing.becomeFirstResponder()
+            typing.selectedTextRange = caret
+        }
     }
 }

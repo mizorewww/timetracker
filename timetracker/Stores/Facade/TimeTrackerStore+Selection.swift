@@ -48,9 +48,6 @@ extension TimeTrackerStore {
     /// there. A task chosen on another task's page opens above that one.
     func openTaskDetail(_ taskID: UUID, in destination: DesktopDestination = .tasks, fromTask parentID: UUID? = nil) {
         guard isTaskDetailRouteValid(taskID) else { return }
-        if openTaskPaths[destination]?.last != taskID {
-            finishRecentlyStoppedTimer(saveDraft: true)
-        }
         selectTask(taskID, revealInToday: false)
         let path = openTaskPaths[destination] ?? []
         let below = path.firstIndex { $0 == parentID }.map { path[...$0].filter { $0 != taskID } }

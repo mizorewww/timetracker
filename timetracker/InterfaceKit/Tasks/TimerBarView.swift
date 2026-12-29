@@ -7,38 +7,9 @@ import UIKit
 /// One view serves both `UITabBarController.bottomAccessory` (compact shell)
 /// and the floating glass pill in `SplitShellController` (wide shell).
 final class TimerBarView: UIView, UITextFieldDelegate {
-    private static let postStopTimeout: TimeInterval = 5 * 60
+    private static let minimumUndoButtonWidth: CGFloat = 72
     private static let minimumPrimaryButtonWidth: CGFloat = 56
-    private static let undoToPrimarySpacing: CGFloat = 12
     private static let bodyVerticalInset: CGFloat = 6
-
-    private enum UndoAction: Equatable {
-        case undoStart(segmentID: UUID, expiresAt: Date)
-        case undoClassification(segmentID: UUID, expiresAt: Date)
-
-        var expiresAt: Date {
-            switch self {
-            case let .undoStart(_, expiresAt), let .undoClassification(_, expiresAt):
-                expiresAt
-            }
-        }
-    }
-
-    private enum Mode: Equatable {
-        case hidden
-        case running(
-            segmentID: UUID,
-            taskID: UUID,
-            title: String,
-            visual: TaskVisualPresentation,
-            startedAt: Date,
-            endsAt: Date?,
-            otherRunningCount: Int,
-            undoAction: UndoAction?
-        )
-        case recentlyStopped(RecentlyStoppedTimer)
-        case idle(PreviousTimer)
-    }
 
     /// Invoked right before the inline note field becomes first responder so
     /// the host shell can lift the bar above the keyboard.
@@ -63,7 +34,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     private let primaryButton = UIButton(configuration: .plain())
     private let contentStack = UIStackView()
 
-    private var currentMode: Mode = .hidden
+    private var currentMode: TimerBarMode = .hidden
     private var isEditingNote = false
     private var isSingleLineLayout = false
     private var scheduledRefresh: Task<Void, Never>?
@@ -128,7 +99,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     @objc private func handleDidBecomeActive() {
-        finalizeExpiredPostStopIfNeeded(now: Date())
+        TimerBarMode.finalizeExpiredPostStopIfNeeded(in: store, isEditingNote: isEditingNote, now: Date())
         refresh()
     }
 
@@ -136,25 +107,10 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     /// the bar should be shown in the shell.
     @discardableResult
     func refresh(now: Date = Date()) -> Bool {
-        // Touch revisions so UIKit Observation tracks ledger/task changes.
-        _ = store.analyticsRevision
-        _ = store.taskReadModelRevision
-        let activeSegments = store.activeSegments
-        let recentlyStopped = store.recentlyStoppedTimer
-        let recentlyClassified = store.recentlyClassifiedSegment
-        let previousTimer = store.previousTimer
-
-        let mode = resolveMode(
-            activeSegments: activeSegments,
-            recentlyStopped: recentlyStopped,
-            recentlyClassified: recentlyClassified,
-            previousTimer: previousTimer,
-            now: now
-        )
-        let wasEditing = isEditingNote
+        let mode = TimerBarMode.resolve(store: store, isEditingNote: isEditingNote, now: now)
         if case .recentlyStopped = mode {
             // Keep editing state intact while still in the same post-stop prompt.
-        } else if wasEditing {
+        } else if isEditingNote {
             isEditingNote = false
             noteField.resignFirstResponder()
             onDidEndInlineEditing?()
@@ -164,60 +120,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         applyCurrentMode(now: now)
         scheduleNextRefresh(for: mode, now: now)
         return mode != .hidden
-    }
-
-    // MARK: - Mode Resolution
-
-    private func resolveMode(
-        activeSegments: [TimeSegment],
-        recentlyStopped: RecentlyStoppedTimer?,
-        recentlyClassified: RecentlyClassifiedSegment?,
-        previousTimer: PreviousTimer?,
-        now: Date
-    ) -> Mode {
-        if let latest = activeSegments.first {
-            let display = store.display(for: latest)
-            let focusRun = store.focusRun(of: latest)
-            let endsAt = focusRun?.phaseDeadline
-            let isFocus = latest.source == .pomodoro || focusRun != nil
-            let undoAction: UndoAction? = if let recentlyClassified,
-                                             recentlyClassified.segmentID == latest.id,
-                                             latest.taskID != TimeSession.unassignedTaskID,
-                                             now.timeIntervalSince(recentlyClassified.classifiedAt) < TimerGoBackPolicy.undoWindow
-            {
-                .undoClassification(
-                    segmentID: latest.id,
-                    expiresAt: recentlyClassified.classifiedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow)
-                )
-            } else if TimerGoBackPolicy.canUndo(startedAt: latest.startedAt, isFocus: isFocus, now: now) {
-                .undoStart(
-                    segmentID: latest.id,
-                    expiresAt: latest.startedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow)
-                )
-            } else {
-                nil
-            }
-            return .running(
-                segmentID: latest.id,
-                taskID: latest.taskID,
-                title: display.title,
-                visual: display.visual,
-                startedAt: latest.startedAt,
-                endsAt: endsAt,
-                otherRunningCount: max(0, activeSegments.count - 1),
-                undoAction: undoAction
-            )
-        }
-        if let stopped = recentlyStopped,
-           store.ledgerDomainStore.segment(for: stopped.segmentID) != nil,
-           isEditingNote || now < stopped.stoppedAt.addingTimeInterval(Self.postStopTimeout)
-        {
-            return .recentlyStopped(stopped)
-        }
-        if let previous = previousTimer {
-            return .idle(previous)
-        }
-        return .hidden
     }
 
     // MARK: - View Setup
@@ -306,20 +208,11 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             store.recentlyStoppedDraftNote = noteField.text ?? ""
         }, for: .editingChanged)
 
-        var undoConfig = UIButton.Configuration.tinted()
-        undoConfig.cornerStyle = .capsule
-        undoConfig.title = AppStrings.localized("timerBar.undo")
-        undoConfig.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-            var outgoing = incoming
-            outgoing.font = Theme.font(.caption1, weight: .semibold)
-            return outgoing
-        }
-        undoConfig.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
-        // Visual pill stays compact while the button frame keeps a full 44pt+ hit target.
-        undoConfig.background.backgroundInsets = NSDirectionalEdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0)
-        undoButton.configuration = undoConfig
         undoButton.accessibilityIdentifier = "timerBar.undo"
+        undoButton.accessibilityLabel = AppStrings.localized("timerBar.undo")
+        undoButton.toolTip = AppStrings.localized("timerBar.undo")
         undoButton.showsLargeContentViewer = true
+        undoButton.scalesLargeContentImage = true
         undoButton.largeContentTitle = AppStrings.localized("timerBar.undo")
         undoButton.setContentHuggingPriority(.required, for: .horizontal)
         undoButton.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -349,13 +242,14 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         bodyContainer.setContentHuggingPriority(.fittingSizeLevel, for: .horizontal)
         bodyContainer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
+        // Zero spacing keeps body, undo, and primary controls flush so taps
+        // between them never fall into a dead gap.
         contentStack.axis = .horizontal
         contentStack.alignment = .center
-        contentStack.spacing = 4
+        contentStack.spacing = 0
         contentStack.addArrangedSubview(bodyContainer)
         contentStack.addArrangedSubview(undoButton)
         contentStack.addArrangedSubview(primaryButton)
-        contentStack.setCustomSpacing(Self.undoToPrimarySpacing, after: undoButton)
         addSubview(contentStack)
 
         contentStack.snp.makeConstraints { make in
@@ -366,8 +260,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             make.height.equalTo(contentStack)
         }
         undoButton.snp.makeConstraints { make in
-            make.width.greaterThanOrEqualTo(Theme.minimumTarget)
-            make.height.equalTo(contentStack)
+            make.width.greaterThanOrEqualTo(Self.minimumUndoButtonWidth).priority(999)
+            make.height.equalTo(contentStack).priority(999)
         }
         primaryButton.snp.makeConstraints { make in
             make.width.equalTo(Self.minimumPrimaryButtonWidth)
@@ -386,7 +280,34 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         textStack.axis = singleLine ? .horizontal : .vertical
         textStack.spacing = singleLine ? 8 : 1
         textStack.alignment = singleLine ? .center : .fill
+        configureUndoButton(singleLine: singleLine)
         applyCurrentMode()
+    }
+
+    private func configureUndoButton(singleLine: Bool) {
+        var config = UIButton.Configuration.tinted()
+        config.cornerStyle = .capsule
+        if singleLine {
+            config.title = nil
+            config.image = UIImage(systemName: "arrow.uturn.backward")
+            config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20)
+            // Keep the visible capsule compact while the full 72pt x bar-height frame takes touches.
+            config.background.backgroundInsets = NSDirectionalEdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16)
+            undoButton.largeContentImage = UIImage(systemName: "arrow.uturn.backward")
+        } else {
+            config.title = AppStrings.localized("timerBar.undo")
+            config.image = nil
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var outgoing = incoming
+                outgoing.font = Theme.font(.caption1, weight: .semibold)
+                return outgoing
+            }
+            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20)
+            config.background.backgroundInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
+            undoButton.largeContentImage = nil
+        }
+        undoButton.configuration = config
     }
 
     private func applyCurrentMode(now: Date = Date()) {
@@ -397,16 +318,26 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             undoButton.hide(when: true)
             noteField.hide(when: true)
             bodyControl.hide(when: false)
+            bodyControl.accessibilityValueBlock = nil
+            bodyControl.accessibilityValue = nil
 
         case let .running(_, _, title, visual, startedAt, endsAt, otherRunningCount, undoAction):
+            let hasUndo = undoAction != nil
+            let showsElapsed = (singleLine && hasUndo) == false
+            let showsMore = singleLine == false && otherRunningCount > 0
+
             bodyControl.hide(when: false)
             noteField.hide(when: true)
             iconView.configure(visual)
             iconView.hide(when: singleLine)
             titleLabel.text = title
-            elapsedLabel.configure(startedAt: startedAt, endedAt: endsAt)
-            elapsedLabel.hide(when: false)
-            if singleLine == false, otherRunningCount > 0 {
+            if showsElapsed {
+                elapsedLabel.configure(startedAt: startedAt, endedAt: endsAt)
+            } else {
+                elapsedLabel.stop()
+            }
+            elapsedLabel.hide(when: showsElapsed == false)
+            if showsMore {
                 let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
                 detailLabel.text = " · \(more)"
                 detailLabel.hide(when: false)
@@ -414,8 +345,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 detailLabel.text = nil
                 detailLabel.hide(when: true)
             }
-            detailRow.hide(when: false)
-            undoButton.hide(when: singleLine || undoAction == nil)
+            detailRow.hide(when: showsElapsed == false && showsMore == false)
+            undoButton.hide(when: hasUndo == false)
 
             configurePrimaryButton(
                 symbol: "stop.fill",
@@ -423,7 +354,15 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 label: AppStrings.localized("timer.action.stop")
             )
             bodyControl.accessibilityLabel = title
-            bodyControl.accessibilityValue = elapsedLabel.text
+            bodyControl.accessibilityValue = nil
+            bodyControl.accessibilityValueBlock = {
+                let elapsed = ElapsedTimeLabel.formattedText(startedAt: startedAt, endedAt: endsAt)
+                if otherRunningCount > 0 {
+                    let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
+                    return "\(elapsed), \(more)"
+                }
+                return elapsed
+            }
             bodyControl.largeContentTitle = title
             bodyControl.largeContentImage = UIImage(systemName: visual.symbolName)
 
@@ -457,6 +396,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 )
             }
             bodyControl.accessibilityLabel = stoppedTitle
+            bodyControl.accessibilityValueBlock = nil
             bodyControl.accessibilityValue = AppStrings.localized("timerBar.notePlaceholder")
             bodyControl.largeContentTitle = stoppedTitle
             bodyControl.largeContentImage = UIImage(systemName: stopped.iconName)
@@ -483,7 +423,10 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 label: resumeTitle
             )
             bodyControl.accessibilityLabel = resumeTitle
-            bodyControl.accessibilityValue = subtitle
+            bodyControl.accessibilityValue = nil
+            bodyControl.accessibilityValueBlock = {
+                previous.note ?? TimeDisplayFormatter.stoppedAgo(previous.endedAt, now: Date())
+            }
             bodyControl.largeContentTitle = resumeTitle
             bodyControl.largeContentImage = UIImage(systemName: previous.iconName)
         }
@@ -505,16 +448,10 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         switch currentMode {
         case .hidden:
             break
-        case let .running(segmentID, taskID, _, _, _, _, _, _):
-            if taskID == TimeSession.unassignedTaskID {
-                presentClassifyPicker(for: segmentID)
-            } else {
-                context.presentationRouter.present(.startTaskPicker)
-            }
+        case .running, .idle:
+            context.presentationRouter.present(.startTaskPicker)
         case .recentlyStopped:
             beginInlineEditing()
-        case .idle:
-            context.presentationRouter.present(.startTaskPicker)
         }
     }
 
@@ -547,26 +484,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             finishInlineEditing(save: isEditingNote)
         case let .idle(previous):
             context.start(taskID: previous.taskID, movesToToday: true)
-        }
-    }
-
-    private func presentClassifyPicker(for segmentID: UUID) {
-        context.presentationRouter.presentSingleTaskPicker(
-            selectedTaskID: nil,
-            context: .classifyRunningSegment
-        ) { [context] chosenTaskID in
-            guard var draft = context.store.segmentEditorDraft(for: segmentID) else { return false }
-            draft.taskID = chosenTaskID
-            let committed = context.feedbackRouter.perform {
-                try context.store.commitSegmentDraft(draft)
-            } != nil
-            if committed {
-                context.store.recentlyClassifiedSegment = RecentlyClassifiedSegment(
-                    segmentID: segmentID,
-                    classifiedAt: Date()
-                )
-            }
-            return committed
         }
     }
 
@@ -607,16 +524,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
     // MARK: - Timed Refresh
 
-    private func finalizeExpiredPostStopIfNeeded(now: Date) {
-        guard let stopped = store.recentlyStoppedTimer else { return }
-        if store.ledgerDomainStore.segment(for: stopped.segmentID) == nil {
-            store.finishRecentlyStoppedTimer(saveDraft: false)
-        } else if isEditingNote == false, now >= stopped.stoppedAt.addingTimeInterval(Self.postStopTimeout) {
-            store.finishRecentlyStoppedTimer(saveDraft: true)
-        }
-    }
-
-    private func scheduleNextRefresh(for mode: Mode, now: Date) {
+    private func scheduleNextRefresh(for mode: TimerBarMode, now: Date) {
         scheduledRefresh?.cancel()
         scheduledRefresh = nil
 
@@ -626,28 +534,18 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             // Finalize an expired or deleted post-stop prompt outside `updateProperties()`.
             scheduledRefresh = Task { @MainActor [weak self] in
                 guard let self, Task.isCancelled == false else { return }
-                finalizeExpiredPostStopIfNeeded(now: Date())
+                TimerBarMode.finalizeExpiredPostStopIfNeeded(in: store, isEditingNote: isEditingNote, now: Date())
                 refresh()
             }
             return
         }
 
-        let wakeDate: Date? = switch mode {
-        case .hidden:
-            nil
-        case let .running(_, _, _, _, _, _, _, undoAction):
-            undoAction?.expiresAt
-        case let .recentlyStopped(stopped):
-            isEditingNote ? nil : stopped.stoppedAt.addingTimeInterval(Self.postStopTimeout)
-        case let .idle(previous):
-            previous.note == nil ? now.addingTimeInterval(60) : nil
-        }
-        guard let wakeDate else { return }
+        guard let wakeDate = mode.nextRefreshDate(isEditingNote: isEditingNote, now: now) else { return }
         let delay = max(0.05, wakeDate.timeIntervalSince(now))
         scheduledRefresh = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             guard let self, Task.isCancelled == false else { return }
-            finalizeExpiredPostStopIfNeeded(now: Date())
+            TimerBarMode.finalizeExpiredPostStopIfNeeded(in: store, isEditingNote: isEditingNote, now: Date())
             refresh()
         }
     }

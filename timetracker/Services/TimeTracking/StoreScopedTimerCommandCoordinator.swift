@@ -236,6 +236,18 @@ struct StoreScopedTimerCommandCoordinator {
         if isFocus {
             throw SegmentMutationError.cannotUndoFocus
         }
+        if let stopped = try ledger.time.stoppedTimer(continuedBy: current) {
+            // It ran before: only what came after the stop is taken back.
+            guard TimerGoBackPolicy.canUndo(startedAt: current.createdAt, now: ledger.now) else { return nil }
+            ledger.note(current)
+            current.endedAt = stopped.endedAt
+            current.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
+            ledger.note(current)
+            if let session = try ledger.time.session(id: current.sessionID) {
+                try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
+            }
+            return nil
+        }
         guard TimerGoBackPolicy.canUndo(startedAt: current.startedAt, now: ledger.now) else {
             return nil
         }

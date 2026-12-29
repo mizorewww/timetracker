@@ -11,6 +11,8 @@ struct SheetKeyboardTests {
     func escapeClosesASheet() async throws {
         let editor = Editor()
         try await withSheet(editor) { sheet, host in
+            // UIKit ignores a dismissal while the sheet still comes in.
+            #expect(await eventually { editor.viewIfLoaded?.window != nil && sheet.isBeingPresented == false })
             try press(UIKeyCommand.inputEscape, on: sheet)
             #expect(await eventually { host.presentedViewController == nil })
         }

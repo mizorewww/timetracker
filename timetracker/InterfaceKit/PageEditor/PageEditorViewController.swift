@@ -21,10 +21,17 @@ class PageEditorViewController: ListViewController {
     let context: SceneContext
     var store: TimeTrackerStore { context.store }
 
+    /// Tells that a line got the caret, or that none has it any more.
+    var onEditingChange: ((Bool) -> Void)?
+
     private(set) var lines: [PageEditorLine] = []
     private var saved: [PageEditorLine] = []
     private var isDirty = false
-    private var editingLine: UUID?
+    private var editingLine: UUID? {
+        // Moving to another line ends one and begins the next, so look again when both are done.
+        didSet { if (editingLine == nil) != (oldValue == nil) { viewIfLoaded?.setNeedsLayout() } }
+    }
+
     private var pendingSave: Task<Void, Never>?
     private var typingLine: UUID?
     private var draggingLineID: UUID?
@@ -92,26 +99,16 @@ class PageEditorViewController: ListViewController {
         return item
     }()
 
-    private(set) lazy var accessoryToolbar: UIView = {
-        let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 48))
+    private lazy var editingToolbar: UIToolbar = {
+        let bar = UIToolbar()
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
         kind.hidesSharedBackground = true
-        if supportsIndentation {
-            bar.items = [kind, outdentToolbarItem, indentToolbarItem, .flexibleSpace(), dismiss]
-        } else {
-            bar.items = [kind, secondaryToolbarItem, .flexibleSpace(), dismiss]
-        }
-        bar.sizeToFit()
-        bar.autoresizingMask = [.flexibleWidth, .flexibleBottomMargin]
-        let container = UIInputView(
-            frame: CGRect(x: 0, y: 0, width: bar.bounds.width, height: bar.bounds.height + 8),
-            inputViewStyle: .default
-        )
-        container.autoresizingMask = .flexibleWidth
-        container.addSubview(bar)
-        return container
+        bar.items = supportsIndentation
+            ? [kind, outdentToolbarItem, indentToolbarItem, .flexibleSpace(), dismiss]
+            : [kind, secondaryToolbarItem, .flexibleSpace(), dismiss]
+        return bar
     }()
 
     override var undoManager: UndoManager? { pageUndoManager }
@@ -152,6 +149,16 @@ class PageEditorViewController: ListViewController {
     override func viewWillDisappear(_ animated: Bool) { super.viewWillDisappear(animated); settle() }
     @objc private func handleWillResignActive() { settle() }
 
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        let isEditing = editingLine != nil
+        guard isEditing != (bottomBar === editingToolbar) else { return }
+        bottomBar = isEditing ? editingToolbar : nil
+        onEditingChange?(isEditing)
+        // The bar takes room from the list.
+        if let editingLine { DispatchQueue.main.async { [weak self] in self?.textView(for: editingLine)?.revealCaret() } }
+    }
+
     // MARK: - Subclass Hooks
 
     var supportsIndentation: Bool { false }
@@ -174,6 +181,11 @@ class PageEditorViewController: ListViewController {
         guard let taskID = line.taskID, let task = store.task(for: taskID) else { return }
         let actionTask = store.rowActionTarget(for: task).actionTask
         context.toggleTimer(for: actionTask)
+    }
+
+    func startTimerAlongside(_ line: PageEditorLine) {
+        guard let taskID = line.taskID, let task = store.task(for: taskID) else { return }
+        context.start(store.rowActionTarget(for: task).actionTask, alongside: true)
     }
 
     // MARK: - Shared Helpers
@@ -582,7 +594,8 @@ class PageEditorViewController: ListViewController {
             ? collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: nextSection))?.frame.minY
             : nil
         guard let minY = [headerY, firstCellY].compactMap(\.self).min() else { return false }
-        return (minY ... max(minY, collectionView.contentSize.height)).contains(point.y)
+        // A little above it still aims at the header.
+        return (minY - 32 ... max(minY, collectionView.contentSize.height)).contains(point.y)
     }
 
     private func didSelectKindSegment() {

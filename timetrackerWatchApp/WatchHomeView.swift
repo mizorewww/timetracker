@@ -569,7 +569,7 @@ struct WatchTaskActionRow: View {
     }
 
     private var taskIcon: some View {
-        Image(systemName: task.iconName ?? "play.fill")
+        Image(systemName: TaskSymbolDefaults.resolvedIconName(task.iconName))
             .font(.title3.weight(.medium))
             .foregroundStyle(tint)
             .frame(minWidth: 26)

@@ -130,7 +130,10 @@ struct StoreScopedInboxCommandCoordinator {
 
     private func trackedTaskID(at date: Date, context: ModelContext) throws -> UUID? {
         let time = SwiftDataTimeTrackingRepository(context: context, nowProvider: { date })
-        guard let latest = try time.readableSegments(time.segmentsRunning(at: date)).first else {
+        // A record written ahead ends in the future; nobody was doing that yet.
+        let running = try time.readableSegments(time.segmentsRunning(at: date))
+            .filter { $0.endedAt.map { $0 <= Date() } ?? true }
+        guard let latest = running.first else {
             return nil
         }
         return latest.taskID == TimeSession.unassignedTaskID ? nil : latest.taskID

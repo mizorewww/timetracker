@@ -80,16 +80,17 @@ extension SceneContext {
     }
 }
 
-/// Yields the main actor until `condition` holds or `timeout` elapses, then
-/// returns the final evaluation.
+/// Looks again and again until `condition` holds or `timeout` elapses, then
+/// returns the final evaluation. The run loop must get to rest in between:
+/// UIKit finishes a presentation only then, which yielding alone keeps off.
 @MainActor
 func eventually(
-    timeout: Duration = .seconds(2),
+    timeout: Duration = .seconds(10),
     _ condition: @MainActor () -> Bool
 ) async -> Bool {
     let deadline = ContinuousClock.now.advanced(by: timeout)
     while condition() == false, ContinuousClock.now < deadline {
-        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(5))
     }
     return condition()
 }

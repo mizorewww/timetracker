@@ -49,6 +49,8 @@ final class PageLineView: UIView {
     private var lineID: UUID?
     private var kind: PageLineKind = .text
     private var depth = 0
+    /// The list then shows a circle of its own, which must not be mixed up with the one that completes.
+    private var isSelecting = false
     private var isNext = false
 
     override init(frame: CGRect) {
@@ -70,12 +72,14 @@ final class PageLineView: UIView {
         showPlaceholder: Bool,
         swapOptions: [(id: UUID, title: String)],
         attributeChips: PageLineAttributeChips? = nil,
+        isSelecting: Bool = false,
         editor: PageEditorViewController
     ) {
         let isSame = lineID == line.id
         lineID = line.id
         kind = line.kind
         self.depth = max(0, depth)
+        self.isSelecting = isSelecting
         self.editor = editor
         let task = line.kind == .task ? line.task : nil
         isNext = task?.isNext == true
@@ -106,7 +110,7 @@ final class PageLineView: UIView {
             }
         }
 
-        completionButton.isHidden = line.kind != .task
+        completionButton.isHidden = line.kind != .task || isSelecting
         if line.kind == .task {
             completionButton.configure(
                 isCompleted: isDone, colorHex: task?.colorHex ?? ChecklistVisualSanitizer.defaultColor,
@@ -151,7 +155,7 @@ final class PageLineView: UIView {
         } else {
             setArranged([], in: nextActionsRow)
             swapButton.menu = nil
-            if let task, let timerKind = task.timerKind {
+            if isSelecting == false, let task, let timerKind = task.timerKind {
                 showCompactTimer = true
                 compactTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .quiet)
                 compactTimerButton.accessibilityIdentifier = task.runningIdentifier
@@ -335,7 +339,7 @@ final class PageLineView: UIView {
         case .task:
             completionButton.updateTraitsIfNeeded()
             let circle = completionButton.intrinsicContentSize
-            let leading = indent + circle.width + 4
+            let leading = indent + (isSelecting ? 0 : circle.width + 4)
             contentLeading?.update(offset: leading)
             attributeChipsView.contentInsets = .init(top: 2, leading: leading, bottom: 6, trailing: 0)
             completionBottom?.activate()

@@ -266,7 +266,7 @@ class PageEditorViewController: ListViewController {
                     menuTitles: menu.map(\.title),
                     swapTitles: swaps.map(\.title)
                 ),
-                configuration: { [weak self] _ in
+                configuration: { [weak self] state in
                     ViewConfiguration<PageLineView>(insets: Self.insets(for: line)) { view in
                         guard let self else { return }
                         // The cell also asks again between two reloads, when more has been typed.
@@ -281,6 +281,7 @@ class PageEditorViewController: ListViewController {
                             showPlaceholder: isBlank,
                             swapOptions: swaps,
                             attributeChips: chips,
+                            isSelecting: state.isEditing,
                             editor: self
                         )
                     }

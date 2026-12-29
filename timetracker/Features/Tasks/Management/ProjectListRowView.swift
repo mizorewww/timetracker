@@ -51,6 +51,7 @@ final class ProjectListRowView: UIView {
     private let mainStack = UIStackView()
 
     private var shown: ProjectListRowContent?
+    private var isSelecting = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -69,8 +70,10 @@ final class ProjectListRowView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(_ content: ProjectListRowContent) {
-        guard content != shown else { return }
+    /// While rows are selected a tap anywhere selects, so the timer button is away.
+    func configure(_ content: ProjectListRowContent, isSelecting: Bool) {
+        guard content != shown || isSelecting != self.isSelecting else { return }
+        self.isSelecting = isSelecting
         let sameTask = shown?.taskID == content.taskID
         shown = content
 
@@ -197,13 +200,13 @@ final class ProjectListRowView: UIView {
             elapsedLabel.stop()
         case let .timer(kind):
             elapsedLabel.stop()
-            timerButton.configure(kind: kind, taskTitle: content.title)
-            timerButton.hide(when: false)
+            timerButton.configure(kind: kind, taskTitle: content.title, style: .quiet)
+            timerButton.hide(when: isSelecting)
         case let .running(startedAt):
             elapsedLabel.configure(startedAt: startedAt, endedAt: nil)
             elapsedLabel.hide(when: false)
-            timerButton.configure(kind: .stop, taskTitle: content.title)
-            timerButton.hide(when: false)
+            timerButton.configure(kind: .stop, taskTitle: content.title, style: .quiet)
+            timerButton.hide(when: isSelecting)
         case let .subtasks(label, hasRunningDescendant):
             elapsedLabel.stop()
             runningDot.hide(when: hasRunningDescendant == false)

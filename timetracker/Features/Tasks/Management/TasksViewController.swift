@@ -520,7 +520,7 @@ final class TasksViewController: SearchableListViewController {
         var row = ListRow(
             id: rowID,
             content: [AnyHashable(content), actions.leading.map(\.title), actions.trailing.map(\.title)],
-            configuration: { [weak self] _ in
+            configuration: { [weak self] state in
                 let hasTimerButton = switch content.trailing {
                 case .timer, .running: true
                 default: false
@@ -534,7 +534,7 @@ final class TasksViewController: SearchableListViewController {
                     ),
                     minimumHeight: Theme.minimumTarget
                 ) { view in
-                    view.configure(content)
+                    view.configure(content, isSelecting: state.isEditing)
                     view.onTimer = {
                         self?.context.toggleTimer(for: actionTask)
                     }

@@ -68,6 +68,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             UITraitPreferredContentSizeCategory.self,
         ]) { (view: Self, _) in
             view.updateLineLayout(force: true)
+            // The labels take their new font after this, and the height decides on one line or two.
+            view.setNeedsLayout()
         }
         NotificationCenter.default.addObserver(
             self,

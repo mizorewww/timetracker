@@ -3,7 +3,6 @@ import UIKit
 /// The diary page of one day and, in a narrow window, Quick Start, the records
 /// of the day and the countdowns below it.
 final class DayPageViewController: PageEditorViewController {
-    private let context: SceneContext
     private let supplementaryBuilder: HomeSupplementarySectionsBuilder
 
     private(set) var selectedDay = Calendar.current.startOfDay(for: Date())
@@ -11,13 +10,11 @@ final class DayPageViewController: PageEditorViewController {
     var isRecordsExpanded = false { didSet { if isRecordsExpanded != oldValue { reload() } } }
     var onToggleRecords: (() -> Void)?
 
-    private var store: TimeTrackerStore { context.store }
     private var dayKey: String { TaskRecurrenceDayKey.value(for: selectedDay, timeZone: Calendar.current.timeZone) }
 
     init(context: SceneContext) {
-        self.context = context
         supplementaryBuilder = HomeSupplementarySectionsBuilder(context: context)
-        super.init(appearance: .insetGrouped)
+        super.init(context: context, appearance: .insetGrouped)
     }
 
     override func viewDidLoad() {
@@ -113,10 +110,11 @@ final class DayPageViewController: PageEditorViewController {
                 }
             }
 
-            let active = task.flatMap { store.activeSegment(for: $0.id) }
-            let timerKind: TaskTimerActionKind? = task.flatMap {
-                active != nil ? .stop : (!isCompleted && store.isTaskAvailableForTracking($0) ? store.timerActionKind(for: $0) : nil)
-            }
+            let timer = taskTimerState(
+                for: task,
+                isCompleted: isCompleted,
+                runningIdentifierPrefix: "home.activeTimer.task."
+            )
 
             return PageEditorLine(
                 id: line.id, kind: .task,
@@ -125,9 +123,9 @@ final class DayPageViewController: PageEditorViewController {
                 task: .init(
                     title: task?.title ?? line.text,
                     isCompleted: isCompleted, colorHex: task?.colorHex, details: details,
-                    reason: UserText.note(line.reason), timerKind: timerKind, runningSince: active?.startedAt,
+                    reason: UserText.note(line.reason), timerKind: timer.timerKind, runningSince: timer.runningSince,
                     isNext: isNext,
-                    runningIdentifier: active != nil && task != nil ? "home.activeTimer.task.\(task!.id.uuidString)" : nil
+                    runningIdentifier: timer.runningIdentifier
                 )
             )
         }
@@ -213,10 +211,6 @@ final class DayPageViewController: PageEditorViewController {
         }
     }
 
-    override func toggleTimer(_ line: PageEditorLine) {
-        if let taskID = line.taskID, let task = store.task(for: taskID) { context.toggleTimer(for: task) }
-    }
-
     override func pickExistingTask(then: @escaping (UUID, String) -> Void) {
         context.presentationRouter.presentSingleTaskPicker(selectedTaskID: nil, context: .pageLineTask) { [weak self] id in
             guard let title = self?.store.task(for: id)?.title else { return false }
@@ -267,37 +261,6 @@ final class DayPageViewController: PageEditorViewController {
             let parsed = raw?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty.flatMap(Int.init)
             self?.setMinutesWithUndo(lineID: lineID, previous: current, next: parsed)
         }
-    }
-
-    private func presentFieldAlert(
-        title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
-        keyboard: UIKeyboardType, onSave: @escaping (String?) -> Void
-    ) {
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        alert.addTextField { field in
-            field.text = text
-            field.placeholder = placeholder
-            field.keyboardType = keyboard
-            field.clearButtonMode = .whileEditing
-            if keyboard == .default { field.autocapitalizationType = .sentences }
-        }
-        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
-        if let clearTitle {
-            alert.addAction(UIAlertAction(title: clearTitle, style: .destructive) { _ in onSave(nil) })
-        }
-        alert.addAction(UIAlertAction(title: AppStrings.done, style: .default) { _ in
-            onSave(alert.textFields?.first?.text)
-        })
-        present(alert, animated: true)
-    }
-
-    private func setCompletionWithUndo(
-        isCompleted: Bool,
-        apply: @escaping (TimeTrackerStore, Bool) throws -> Void
-    ) {
-        let store = store
-        guard context.feedbackRouter.perform({ try apply(store, isCompleted) }) != nil else { return }
-        recordUndo { ($0 as? DayPageViewController)?.setCompletionWithUndo(isCompleted: !isCompleted, apply: apply) }
     }
 
     private func setMinutesWithUndo(lineID: UUID, previous: Int?, next: Int?) {

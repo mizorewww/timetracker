@@ -23,12 +23,15 @@ final class TaskAttributeChipsView: UIView {
 
     private var values = TaskAttributeValues()
     private var context = TaskAttributeContext()
+    private var hasConfigured = false
 
     var contentInsets: NSDirectionalEdgeInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16) {
         didSet {
+            guard contentInsets != oldValue else { return }
             stack.snp.updateConstraints { make in
                 make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets)
             }
+            invalidateIntrinsicContentSize()
         }
     }
 
@@ -44,9 +47,11 @@ final class TaskAttributeChipsView: UIView {
         stack.spacing = 8
         stack.alignment = .center
         scrollView.addSubview(stack)
+        scrollView.contentLayoutGuide.snp.makeConstraints { make in
+            make.height.equalTo(scrollView.frameLayoutGuide)
+        }
         stack.snp.makeConstraints { make in
             make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets)
-            make.height.equalTo(scrollView.frameLayoutGuide)
         }
 
         let menuButtons = [startButton, dueButton, remindButton, repeatButton, estimateButton]
@@ -86,7 +91,6 @@ final class TaskAttributeChipsView: UIView {
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
             view.refreshAppearance()
-            view.invalidateIntrinsicContentSize()
         }
         refreshAppearance()
     }
@@ -96,15 +100,9 @@ final class TaskAttributeChipsView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    override var intrinsicContentSize: CGSize {
-        let fitted = stack.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-        return CGSize(
-            width: UIView.noIntrinsicMetric,
-            height: max(Theme.minimumTarget, fitted.height + contentInsets.top + contentInsets.bottom)
-        )
-    }
-
     func configure(values: TaskAttributeValues, context: TaskAttributeContext = .init()) {
+        guard hasConfigured == false || self.values != values || self.context != context else { return }
+        hasConfigured = true
         self.values = values
         self.context = context
         refreshAppearance()

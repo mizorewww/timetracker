@@ -8,10 +8,18 @@ class PageEditorViewController: ListViewController {
 
     private struct RowContent: Hashable {
         let line: PageEditorLine
+        let depth: Int
         let showPlaceholder: Bool
+        let showChips: Bool
+        let chipsRevision: UInt64
+        let leadingTitles: [String]
+        let trailingTitles: [String]
         let menuTitles: [String]
         let swapTitles: [String]
     }
+
+    let context: SceneContext
+    var store: TimeTrackerStore { context.store }
 
     private(set) var lines: [PageEditorLine] = []
     private var saved: [PageEditorLine] = []
@@ -19,12 +27,13 @@ class PageEditorViewController: ListViewController {
     private var editingLine: UUID?
     private var pendingSave: Task<Void, Never>?
     private var typingLine: UUID?
+    private var draggingLineID: UUID?
     /// The task each line was turned into here. Taking that back takes the task away too.
     private var createdTasks: [UUID: UUID] = [:]
     /// What lines turned into text were, so that turning one back does not create a second task.
     private var formerTasks: [UUID: PageEditorLine] = [:]
 
-    /// Undo registration stays disabled except inside `recordUndo(_:)` so UIKit's
+    /// Undo registration stays disabled except inside `recordUndo(_:)` (and `UndoToast`) so UIKit's
     /// built-in UITextView typing undo cannot register into this manager.
     private let pageUndoManager: UndoManager = {
         let manager = UndoManager()
@@ -57,13 +66,43 @@ class PageEditorViewController: ListViewController {
         return item
     }()
 
+    private lazy var outdentToolbarItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(
+            image: UIImage(systemName: "decrease.indent"),
+            primaryAction: UIAction { [weak self] _ in
+                if let id = self?.editingLine { self?.didOutdent(id) }
+            }
+        )
+        item.accessibilityLabel = AppStrings.localized("page.toolbar.outdent")
+        item.accessibilityIdentifier = "page.toolbar.outdent"
+        item.isEnabled = false
+        return item
+    }()
+
+    private lazy var indentToolbarItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(
+            image: UIImage(systemName: "increase.indent"),
+            primaryAction: UIAction { [weak self] _ in
+                if let id = self?.editingLine { self?.didIndent(id) }
+            }
+        )
+        item.accessibilityLabel = AppStrings.localized("page.toolbar.indent")
+        item.accessibilityIdentifier = "page.toolbar.indent"
+        item.isEnabled = false
+        return item
+    }()
+
     private(set) lazy var accessoryToolbar: UIView = {
         let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 48))
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
         kind.hidesSharedBackground = true
-        bar.items = [kind, secondaryToolbarItem, .flexibleSpace(), dismiss]
+        if supportsIndentation {
+            bar.items = [kind, outdentToolbarItem, indentToolbarItem, .flexibleSpace(), dismiss]
+        } else {
+            bar.items = [kind, secondaryToolbarItem, .flexibleSpace(), dismiss]
+        }
         bar.sizeToFit()
         bar.autoresizingMask = [.flexibleWidth, .flexibleBottomMargin]
         let container = UIInputView(
@@ -88,6 +127,11 @@ class PageEditorViewController: ListViewController {
     private let noInputView = UIView()
     private var isBlankPlaceholder: Bool { saved.isEmpty && lines.count == 1 && lines[0].isEmptyDraft }
 
+    init(context: SceneContext, appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
+        self.context = context
+        super.init(appearance: appearance)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.selfSizingInvalidation = .enabledIncludingConstraints
@@ -110,32 +154,123 @@ class PageEditorViewController: ListViewController {
 
     // MARK: - Subclass Hooks
 
+    var supportsIndentation: Bool { false }
+    var showsAttributeChipsForEditingTask: Bool { false }
+    var documentVerticalInsets: (top: CGFloat, bottom: CGFloat)? { nil }
+
     func storedLines() -> [PageEditorLine] { [] }
     @discardableResult func save(from _: [PageEditorLine], to _: [PageEditorLine], editing _: UUID?, discarding _: Set<UUID>) -> Set<UUID>? { [] }
     func actions(for _: PageEditorLine) -> [RowAction] { [] }
     func toolbarAction(for _: PageEditorLine) -> RowAction? { nil }
+    func leadingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
+    func canConvertOrRemoveLine(_: PageEditorLine) -> Bool { true }
+    func attributeChips(for _: PageEditorLine) -> PageLineAttributeChips? { nil }
+    func reorderLines(_ ids: [UUID], movedID _: UUID?) -> [PageEditorLine] { lines.reordered(ids) }
     func toggleCompletion(_: PageEditorLine) {}
-    func toggleTimer(_: PageEditorLine) {}
     func pickExistingTask(then _: @escaping (UUID, String) -> Void) {}
+
+    func toggleTimer(_ line: PageEditorLine) {
+        guard let taskID = line.taskID, let task = store.task(for: taskID) else { return }
+        let actionTask = store.rowActionTarget(for: task).actionTask
+        context.toggleTimer(for: actionTask)
+    }
+
+    // MARK: - Shared Helpers
+
+    func taskTimerState(
+        for task: TaskNode?,
+        isCompleted: Bool,
+        runningIdentifierPrefix: String? = nil
+    ) -> (timerKind: TaskTimerActionKind?, runningSince: Date?, runningIdentifier: String?) {
+        guard let task else { return (nil, nil, nil) }
+        let active = store.activeSegment(for: task.id)
+        let timerKind: TaskTimerActionKind? = active != nil
+            ? .stop
+            : (!isCompleted && store.isTaskAvailableForTracking(task) ? store.timerActionKind(for: task) : nil)
+        let runningIdentifier = active != nil ? runningIdentifierPrefix.map { "\($0)\(task.id.uuidString)" } : nil
+        return (timerKind, active?.startedAt, runningIdentifier)
+    }
+
+    func setCompletionWithUndo(
+        isCompleted: Bool,
+        apply: @escaping (TimeTrackerStore, Bool) throws -> Void
+    ) {
+        let store = store
+        guard context.feedbackRouter.perform({ try apply(store, isCompleted) }) != nil else { return }
+        recordUndo { $0.setCompletionWithUndo(isCompleted: !isCompleted, apply: apply) }
+    }
+
+    func presentFieldAlert(
+        title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
+        keyboard: UIKeyboardType, onSave: @escaping (String?) -> Void
+    ) {
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addTextField { field in
+            field.text = text
+            field.placeholder = placeholder
+            field.keyboardType = keyboard
+            field.clearButtonMode = .whileEditing
+            if keyboard == .default { field.autocapitalizationType = .sentences }
+        }
+        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
+        if let clearTitle {
+            alert.addAction(UIAlertAction(title: clearTitle, style: .destructive) { _ in onSave(nil) })
+        }
+        alert.addAction(UIAlertAction(title: AppStrings.done, style: .default) { _ in
+            onSave(alert.textFields?.first?.text)
+        })
+        present(alert, animated: true)
+    }
 
     // MARK: - Document Section
 
     func documentSection() -> ListSection {
         if !isDirty { adopt() }
         let isBlank = isBlankPlaceholder
+        let depths = lines.depths()
+        let chipsRevision = showsAttributeChipsForEditingTask ? store.taskReadModelRevision : 0
         let rows = lines.map { line -> ListRow in
+            let depth = depths[line.id] ?? 0
             let menu = isBlank ? [] : actions(for: line)
+            let leading = isBlank ? [] : leadingSwipeActions(for: line)
+            let trailing = isBlank ? [] : trailingSwipeActions(for: line)
             let swaps = line.task?.isNext == true && line.task?.runningSince == nil ? swapOptions(excluding: line.id) : []
+            let showChips = showsAttributeChipsForEditingTask
+                && editingLine == line.id
+                && line.kind == .task
+                && line.taskID != nil
+                && !line.isBlank
             var row = ListRow(
                 id: Self.rowPrefix + line.id.uuidString,
-                content: RowContent(line: line, showPlaceholder: isBlank, menuTitles: menu.map(\.title), swapTitles: swaps.map(\.title)),
+                content: RowContent(
+                    line: line,
+                    depth: depth,
+                    showPlaceholder: isBlank,
+                    showChips: showChips,
+                    chipsRevision: showChips ? chipsRevision : 0,
+                    leadingTitles: leading.map(\.title),
+                    trailingTitles: trailing.map(\.title),
+                    menuTitles: menu.map(\.title),
+                    swapTitles: swaps.map(\.title)
+                ),
                 configuration: { [weak self] _ in
                     ViewConfiguration<PageLineView>(insets: Self.insets(for: line)) { view in
                         guard let self else { return }
                         // The cell also asks again between two reloads, when more has been typed.
                         let current = self.lines.first { $0.id == line.id } ?? line
-                        view.configure(line: current, showPlaceholder: isBlank, swapOptions: swaps, editor: self)
+                        let currentDepth = self.lines.depth(of: current.id)
+                        let chips = (self.showsAttributeChipsForEditingTask && self.editingLine == current.id)
+                            ? self.attributeChips(for: current)
+                            : nil
+                        view.configure(
+                            line: current,
+                            depth: currentDepth,
+                            showPlaceholder: isBlank,
+                            swapOptions: swaps,
+                            attributeChips: chips,
+                            editor: self
+                        )
                     }
                 },
                 identifier: "page.line.\(line.id.uuidString)"
@@ -150,37 +285,55 @@ class PageEditorViewController: ListViewController {
                 }
             }
             row.menu = menu
-            row.trailingSwipe = isBlank ? [] : trailingSwipeActions(for: line)
+            row.leadingSwipe = leading
+            row.trailingSwipe = trailing
             return row
         }
-        return ListSection(id: Self.documentSectionID, rows: rows, appearance: .plain, onReorder: isBlank ? nil : { [weak self] rowIDs in
-            self?.commit { $0.reordered(rowIDs.compactMap(Self.lineID(from:))) }
+        var section = ListSection(id: Self.documentSectionID, rows: rows, appearance: .plain, onReorder: isBlank ? nil : { [weak self] rowIDs in
+            guard let self else { return }
+            let moved = draggingLineID
+            draggingLineID = nil
+            commit { _ in self.reorderLines(rowIDs.compactMap(Self.lineID(from:)), movedID: moved) }
         })
+        section.verticalInsets = documentVerticalInsets
+        return section
+    }
+
+    override func dragPayload(at indexPath: IndexPath, inSection sectionID: String) -> Any? {
+        guard let payload = super.dragPayload(at: indexPath, inSection: sectionID) else { return nil }
+        if sectionID == Self.documentSectionID, lines.indices.contains(indexPath.item) {
+            draggingLineID = lines[indexPath.item].id
+        } else {
+            draggingLineID = nil
+        }
+        return payload
     }
 
     // MARK: - Three Core Functions & Undo
 
-    func settle() {
+    @discardableResult
+    func settle() -> Bool {
         pendingSave?.cancel(); pendingSave = nil
         let cleaned = lines.cleaningEmptyDrafts(keeping: editingLine)
         let hasGarbage = cleaned.map(\.id) != lines.map(\.id)
         let hasPendingTask = cleaned.contains {
             $0.kind == .task && $0.id != editingLine && (($0.taskID == nil && !$0.isBlank) || ($0.isStep && $0.isBlank))
         }
-        guard isDirty || hasGarbage || hasPendingTask else { return }
-        if !isDirty, saved.isEmpty, cleaned.isEmpty { adopt(); reload(); return }
-        guard let created = save(from: saved, to: cleaned, editing: editingLine, discarding: []) else { return }
+        guard isDirty || hasGarbage || hasPendingTask else { return true }
+        if !isDirty, saved.isEmpty, cleaned.isEmpty { adopt(); reload(); return true }
+        guard let created = save(from: saved, to: cleaned, editing: editingLine, discarding: []) else { return false }
         isDirty = false
         adopt()
         remember(created)
         reload()
+        return true
     }
 
     private func remember(_ created: Set<UUID>) {
         for line in lines { if let taskID = line.taskID, created.contains(taskID) { createdTasks[line.id] = taskID } }
     }
 
-    private func adopt() {
+    func adopt() {
         saved = storedLines()
         var next = saved
         if let id = editingLine, let current = lines.first(where: { $0.id == id }) {
@@ -188,7 +341,16 @@ class PageEditorViewController: ListViewController {
                 next[idx].text = current.text
                 next[idx].isStep = current.isStep
             } else {
-                next.append(current)
+                // Preserve the visual slot of an unsaved in-memory draft (e.g., an empty task inserted mid-list).
+                let oldIndex = lines.firstIndex(where: { $0.id == id }) ?? lines.count
+                let anchorID = lines[0 ..< oldIndex].last(where: { candidate in
+                    next.contains(where: { $0.id == candidate.id })
+                })?.id
+                if let anchorID, let anchorIdx = next.firstIndex(where: { $0.id == anchorID }) {
+                    next.insert(current, at: anchorIdx + 1)
+                } else {
+                    next.insert(current, at: 0)
+                }
             }
         }
         if next.isEmpty {
@@ -257,6 +419,14 @@ class PageEditorViewController: ListViewController {
         pageUndoManager.disableUndoRegistration()
     }
 
+    func focusFirstBodyLine() {
+        if lines.isEmpty { adopt() }
+        guard let first = lines.first else { return }
+        UIView.performWithoutAnimation { reload(); updatePropertiesIfNeeded() }
+        focusLine(first.id, offset: 0)
+        updateToolbarKind()
+    }
+
     private func restore(_ before: [PageEditorLine], from after: [PageEditorLine]) {
         pendingSave?.cancel(); pendingSave = nil
         let currentByID = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
@@ -276,9 +446,11 @@ class PageEditorViewController: ListViewController {
     // MARK: - Text, Toolbar & Drag Callbacks
 
     func didBeginEditing(_ id: UUID) {
+        let changed = editingLine != id
         editingLine = id
         typingLine = nil
         updateToolbarKind()
+        if showsAttributeChipsForEditingTask, changed { reload() }
         // Wait one runloop turn so the text view finishes placing its caret and the
         // keyboard layout guide updates the list bounds before revealing the caret.
         DispatchQueue.main.async { [weak self] in
@@ -305,15 +477,36 @@ class PageEditorViewController: ListViewController {
     }
 
     func didEndEditing(_ id: UUID) {
-        if editingLine == id { editingLine = nil }
+        let wasEditing = editingLine == id
+        if wasEditing { editingLine = nil }
         typingLine = nil
+        if showsAttributeChipsForEditingTask, wasEditing { reload() }
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in self?.settle() }
     }
 
     func didReturn(on id: UUID, range: NSRange) { if let r = lines.splitting(lineID: id, replacing: range) { edit(r.lines, focus: r.focus) } }
     func didPaste(_ parts: [String], into id: UUID, range: NSRange) { if let r = lines.pasting(parts: parts, into: id, replacing: range) { edit(r.lines, focus: r.focus) } }
-    func didBackspaceAtStart(on id: UUID) { if let r = lines.mergingUp(lineID: id) { edit(r.lines, focus: r.focus) } }
+
+    func didBackspaceAtStart(on id: UUID) {
+        guard let line = lines.first(where: { $0.id == id }) else { return }
+        // Outdenting a nested task does not delete or convert it; only converting a top-level task to text checks protection.
+        if line.kind == .task, line.parentID == nil, !canConvertOrRemoveLine(line) {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            return
+        }
+        if let r = lines.mergingUp(lineID: id) { edit(r.lines, focus: r.focus) }
+    }
+
+    func didIndent(_ id: UUID) {
+        guard supportsIndentation, let next = lines.indenting(lineID: id) else { return }
+        edit(next, focus: caret(in: next))
+    }
+
+    func didOutdent(_ id: UUID) {
+        guard supportsIndentation, let next = lines.outdenting(lineID: id) else { return }
+        edit(next, focus: caret(in: next))
+    }
 
     func performOnLine(_ id: UUID, _ action: (PageEditorViewController, PageEditorLine) -> Void) {
         view.endEditing(true); editingLine = nil; settle()
@@ -331,14 +524,23 @@ class PageEditorViewController: ListViewController {
     }
 
     @objc private func handleTapOnBlank(_ gesture: UITapGestureRecognizer) {
-        if let first = lines.first,
+        let point = gesture.location(in: collectionView)
+        guard let docSection = documentSectionIndex() else { return }
+        if docSection > 0, let first = lines.first,
            let firstFrame = cell(forRow: Self.rowPrefix + first.id.uuidString)?.frame,
-           gesture.location(in: collectionView).y < firstFrame.minY
+           point.y < firstFrame.minY
+        {
+            // Ignore blank taps inside an earlier section (such as the project header).
+            return
+        }
+        if docSection == 0, let first = lines.first,
+           let firstFrame = cell(forRow: Self.rowPrefix + first.id.uuidString)?.frame,
+           point.y < firstFrame.minY
         {
             focusLine(first.id, offset: 0)
             return
         }
-        if isInLaterSection(gesture.location(in: collectionView)) { return }
+        if isInLaterSection(point, after: docSection) { return }
         if let last = lines.last, last.isEmptyDraft { focusLine(last.id, offset: 0); return }
         if isDirty { settle() }
         let (next, id) = lines.appendingEmptyTextLine()
@@ -347,18 +549,40 @@ class PageEditorViewController: ListViewController {
         focusLine(id, offset: 0); updateToolbarKind()
     }
 
+    private func documentSectionIndex() -> Int? {
+        guard let first = lines.first,
+              let cell = cell(forRow: Self.rowPrefix + first.id.uuidString),
+              let indexPath = collectionView.indexPath(for: cell)
+        else { return collectionView.numberOfSections > 0 ? 0 : nil }
+        return indexPath.section
+    }
+
     /// A tap that just misses something below the document is not meant for it.
-    private func isInLaterSection(_ point: CGPoint) -> Bool {
-        guard collectionView.numberOfSections > 1, let header = collectionView.layoutAttributesForSupplementaryElement(
-            ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: 1)
-        ) else { return false }
-        return (header.frame.minY ... max(header.frame.minY, collectionView.contentSize.height)).contains(point.y)
+    private func isInLaterSection(_ point: CGPoint, after docSection: Int) -> Bool {
+        let nextSection = docSection + 1
+        guard collectionView.numberOfSections > nextSection else { return false }
+        let headerY = collectionView.layoutAttributesForSupplementaryElement(
+            ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: nextSection)
+        )?.frame.minY
+        let firstCellY: CGFloat? = collectionView.numberOfItems(inSection: nextSection) > 0
+            ? collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: nextSection))?.frame.minY
+            : nil
+        guard let minY = [headerY, firstCellY].compactMap(\.self).min() else { return false }
+        return (minY ... max(minY, collectionView.contentSize.height)).contains(point.y)
     }
 
     private func didSelectKindSegment() {
         let kinds: [PageLineKind] = [.text, .heading, .task]
         guard let id = editingLine, kinds.indices.contains(kindControl.selectedSegmentIndex) else { return }
-        var next = lines.settingKind(kinds[kindControl.selectedSegmentIndex], for: id)
+        let chosen = kinds[kindControl.selectedSegmentIndex]
+        if let current = lines.first(where: { $0.id == id }), current.kind == .task, chosen != .task,
+           !canConvertOrRemoveLine(current)
+        {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            updateToolbarKind()
+            return
+        }
+        var next = lines.settingKind(chosen, for: id)
         if let index = next.firstIndex(where: { $0.id == id }), next[index].kind == .task, next[index].taskID == nil,
            let former = formerTasks[id]
         {
@@ -412,10 +636,19 @@ class PageEditorViewController: ListViewController {
     }
 
     private func updateToolbarKind() {
-        guard let id = editingLine, let line = lines.first(where: { $0.id == id }) else { return }
+        guard let id = editingLine, let line = lines.first(where: { $0.id == id }) else {
+            if supportsIndentation {
+                outdentToolbarItem.isEnabled = false
+                indentToolbarItem.isEnabled = false
+            }
+            return
+        }
         let idx = switch line.kind { case .text: 0; case .heading: 1; case .task: 2 }
         if kindControl.selectedSegmentIndex != idx { kindControl.selectedSegmentIndex = idx }
-        if let action = toolbarAction(for: line) {
+        if supportsIndentation {
+            outdentToolbarItem.isEnabled = lines.canOutdent(lineID: id)
+            indentToolbarItem.isEnabled = lines.canIndent(lineID: id)
+        } else if let action = toolbarAction(for: line) {
             secondaryToolbarItem.title = action.title
             secondaryToolbarItem.accessibilityIdentifier = "page.toolbar.lineAction"
             secondaryToolbarHandler = action.handler

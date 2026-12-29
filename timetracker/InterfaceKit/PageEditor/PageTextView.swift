@@ -5,6 +5,8 @@ import UIKit
 /// enabled right before becoming first responder and disabled after resigning,
 /// so cell reconfiguration never disturbs editing or first responder state.
 final class PageTextView: UITextView, UITextViewDelegate {
+    private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
     weak var pageUndoManager: UndoManager?
 
     var onBeginEditing: (() -> Void)?
@@ -13,19 +15,37 @@ final class PageTextView: UITextView, UITextViewDelegate {
     var onPasteLines: (([String], NSRange) -> Void)?
     var onBackspaceAtStart: (() -> Void)?
     var onEndEditing: (() -> Void)?
+    var onIndent: (() -> Void)?
+    var onOutdent: (() -> Void)?
 
     var placeholder: String? {
         didSet { placeholderLabel.text = placeholder; updatePlaceholderVisibility() }
     }
 
     private let placeholderLabel = UILabel()
-    private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool)?
+    private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool, showingLinks: Bool)?
 
     override var undoManager: UndoManager? { pageUndoManager ?? super.undoManager }
     /// `isUserInteractionEnabled` stays false while idle so taps and drags pass
     /// through; keep `canBecomeFirstResponder` true so UIKit can restore focus
     /// after an alert dismisses.
     override var canBecomeFirstResponder: Bool { isEditable && !isHidden && window != nil }
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard markedTextRange == nil else { return super.keyCommands }
+        var commands = super.keyCommands ?? []
+        if onIndent != nil {
+            let tab = UIKeyCommand(input: "\t", modifierFlags: [], action: #selector(handleIndentKey))
+            tab.wantsPriorityOverSystemBehavior = true
+            commands.append(tab)
+        }
+        if onOutdent != nil {
+            let shiftTab = UIKeyCommand(input: "\t", modifierFlags: .shift, action: #selector(handleOutdentKey))
+            shiftTab.wantsPriorityOverSystemBehavior = true
+            commands.append(shiftTab)
+        }
+        return commands
+    }
 
     init() {
         super.init(frame: .zero, textContainer: nil)
@@ -80,24 +100,52 @@ final class PageTextView: UITextView, UITextViewDelegate {
         super.deleteBackward()
     }
 
-    func apply(text value: String, font: UIFont, color: UIColor, struckThrough: Bool) {
+    @objc private func handleIndentKey() {
+        guard markedTextRange == nil else { return }
+        onIndent?()
+    }
+
+    @objc private func handleOutdentKey() {
+        guard markedTextRange == nil else { return }
+        onOutdent?()
+    }
+
+    func apply(text value: String, font: UIFont, color: UIColor, struckThrough: Bool, detectsLinks: Bool = false) {
         placeholderLabel.font = font
         guard markedTextRange == nil else { return }
 
-        let attributes: [NSAttributedString.Key: Any] = [
+        let showingLinks = detectsLinks && !isFirstResponder
+        let textChanged = text != value
+        let styleSame = appliedStyle?.font == font
+            && appliedStyle?.color == color
+            && appliedStyle?.struck == struckThrough
+            && appliedStyle?.detectsLinks == detectsLinks
+            && appliedStyle?.showingLinks == showingLinks
+        guard textChanged || !styleSame else { updatePlaceholderVisibility(); return }
+
+        let baseAttributes: [NSAttributedString.Key: Any] = [
             .font: font,
             .foregroundColor: color,
             .strikethroughStyle: struckThrough ? NSUnderlineStyle.single.rawValue : 0,
         ]
-        let textChanged = text != value
-        let styleSame = appliedStyle?.font == font && appliedStyle?.color == color && appliedStyle?.struck == struckThrough
-        guard textChanged || !styleSame else { updatePlaceholderVisibility(); return }
-
         let previous = selectedRange
-        appliedStyle = (font, color, struckThrough)
-        attributedText = NSAttributedString(string: value, attributes: attributes)
+        appliedStyle = (font, color, struckThrough, detectsLinks, showingLinks)
+
+        let attributed = NSMutableAttributedString(string: value, attributes: baseAttributes)
+        if showingLinks, let detector = Self.linkDetector, !value.isEmpty {
+            let fullRange = NSRange(location: 0, length: attributed.length)
+            for match in detector.matches(in: value, options: [], range: fullRange) {
+                guard let url = match.url else { continue }
+                attributed.addAttributes([
+                    .link: url,
+                    .foregroundColor: UIColor.tintColor,
+                    .underlineStyle: NSUnderlineStyle.single.rawValue,
+                ], range: match.range)
+            }
+        }
+        attributedText = attributed
         // Setting an empty text leaves the attributes of the row shown before.
-        typingAttributes = attributes
+        typingAttributes = baseAttributes
         let maxOffset = (value as NSString).length
         if isFirstResponder {
             let loc = min(previous.location, maxOffset)
@@ -106,6 +154,36 @@ final class PageTextView: UITextView, UITextViewDelegate {
             selectedRange = NSRange(location: maxOffset, length: 0)
         }
         updatePlaceholderVisibility()
+    }
+
+    /// Returns the detected URL under `point` when idle (not editing).
+    func url(at point: CGPoint) -> URL? {
+        guard appliedStyle?.showingLinks == true,
+              !isFirstResponder,
+              bounds.contains(point),
+              attributedText.length > 0,
+              let charRange = characterRange(at: point)
+        else { return nil }
+        let rect = firstRect(for: charRange)
+        guard !rect.isNull, !rect.isInfinite, rect.insetBy(dx: -4, dy: -4).contains(point) else {
+            return nil
+        }
+        let offset = offset(from: beginningOfDocument, to: charRange.start)
+        guard offset >= 0, offset < attributedText.length else { return nil }
+        return attributedText.attribute(.link, at: offset, effectiveRange: nil) as? URL
+    }
+
+    /// Detected links for VoiceOver custom actions when idle.
+    func detectedLinks() -> [(title: String, url: URL)] {
+        guard appliedStyle?.showingLinks == true, attributedText.length > 0 else { return [] }
+        var links: [(String, URL)] = []
+        let ns = attributedText.string as NSString
+        attributedText.enumerateAttribute(.link, in: NSRange(location: 0, length: attributedText.length)) { value, range, _ in
+            if let url = value as? URL {
+                links.append((ns.substring(with: range), url))
+            }
+        }
+        return links
     }
 
     func setCaret(utf16Offset: Int) {
@@ -124,10 +202,25 @@ final class PageTextView: UITextView, UITextViewDelegate {
         placeholderLabel.isHidden = !(text ?? "").isEmpty || markedTextRange != nil || placeholder == nil
     }
 
-    func textViewDidBeginEditing(_: UITextView) { onBeginEditing?() }
+    private func refreshLinkStyling() {
+        guard let style = appliedStyle, style.detectsLinks else { return }
+        apply(
+            text: text ?? "",
+            font: style.font,
+            color: style.color,
+            struckThrough: style.struck,
+            detectsLinks: style.detectsLinks
+        )
+    }
+
+    func textViewDidBeginEditing(_: UITextView) {
+        refreshLinkStyling()
+        onBeginEditing?()
+    }
 
     func textView(_: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
         guard markedTextRange == nil else { return true }
+        if replacement == "\t", let onIndent { onIndent(); return false }
         if replacement == "\n" { onReturn?(range); return false }
         if replacement.contains(where: \.isNewline) {
             let parts = replacement
@@ -150,6 +243,7 @@ final class PageTextView: UITextView, UITextViewDelegate {
 
     func textViewDidEndEditing(_: UITextView) {
         isUserInteractionEnabled = false
+        refreshLinkStyling()
         onEndEditing?()
     }
 }

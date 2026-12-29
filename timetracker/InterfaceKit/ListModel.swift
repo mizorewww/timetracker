@@ -102,6 +102,8 @@ struct ListSection {
     var rows: [ListRow]
     /// Overrides the list's own appearance for this section.
     var appearance: UICollectionLayoutListConfiguration.Appearance?
+    /// Overrides top/bottom content insets for `.plain` sections inside an insetGrouped list.
+    var verticalInsets: (top: CGFloat, bottom: CGFloat)?
     /// Overrides the default cell background color for rows without a custom `background`.
     var backgroundColor: UIColor?
     /// Makes the section's rows draggable; receives every row ID in its new

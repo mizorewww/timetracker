@@ -9316,6 +9316,52 @@
         }
       }
     },
+    "page.toolbar.indent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缩进"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "縮排"
+          }
+        }
+      }
+    },
+    "page.toolbar.outdent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outdent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "减少缩进"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "減少縮排"
+          }
+        }
+      }
+    },
     "page.toolbar.task": {
       "extractionState": "manual",
       "localizations": {
@@ -10715,6 +10761,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "未命名計畫"
+          }
+        }
+      }
+    },
+    "project.error.cannotRemoveTaskWithContent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task has details or tracked time. Use Delete from the menu to remove it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该任务包含日期、备注、子任务或计时等数据，请从菜单中删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此任務包含日期、備註、子任務或計時等資料，請從選單中刪除。"
           }
         }
       }

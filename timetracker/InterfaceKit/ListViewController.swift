@@ -263,8 +263,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                     section.contentInsets.trailing = covered.trailing + margins.trailing + spare
                 } else if appearance == .plain {
                     // Text to write in, with room to tap below its last line.
-                    section.contentInsets.top = 20
-                    section.contentInsets.bottom = 96
+                    section.contentInsets.top = sectionModel?.verticalInsets?.top ?? 20
+                    section.contentInsets.bottom = sectionModel?.verticalInsets?.bottom ?? 96
                     section.contentInsets.leading = covered.leading + spare
                     section.contentInsets.trailing = covered.trailing + spare
                 }

@@ -15,6 +15,7 @@ nonisolated extension SwiftDataTaskRepository {
         startDayKey: String? = nil,
         dueAt: Date? = nil,
         remindAt: Date? = nil,
+        sortOrder: Double? = nil,
         existingNodes: [TaskNode]? = nil,
         now: Date = Date()
     ) throws -> TaskNode {
@@ -23,13 +24,14 @@ nonisolated extension SwiftDataTaskRepository {
         guard parentID.map({ canReceiveSubtasks($0, in: nodes) }) ?? true else {
             throw TaskRepositoryError.invalidMove
         }
-        let node = try TaskNode(
+        let resolvedSortOrder = try sortOrder ?? SortOrderPolicy.after(lastSortOrder(inProject: parentID, nodes: nodes))
+        let node = TaskNode(
             title: title,
             parentID: parentID,
             deviceID: deviceID,
             colorHex: colorHex,
             iconName: iconName,
-            sortOrder: SortOrderPolicy.after(lastSortOrder(inProject: parentID, nodes: nodes))
+            sortOrder: resolvedSortOrder
         )
         node.id = proposedID
         node.notes = notes

@@ -17,6 +17,33 @@ extension TimeTrackerStore {
         }
     }
 
+    /// Visible text/heading lines belonging to `projectID`.
+    func visiblePageLines(forProjectID projectID: UUID) -> [PageLine] {
+        _ = pageLinesRevision
+        return pageLineDomainStore.lines(forProjectID: projectID).filter { $0.kind != .task }
+    }
+
+    /// Whether a task carries data that prevents deleting or converting it to
+    /// plain text directly in the inline page editor.
+    func taskHasEditorProtectedContent(_ task: TaskNode) -> Bool {
+        _ = taskReadModelRevision
+        _ = analyticsRevision
+        let id = task.id
+        if UserText.note(task.notes) != nil { return true }
+        if task.remindAt != nil || task.startDayKey != nil || task.dueAt != nil { return true }
+        if children(of: task).isEmpty == false { return true }
+        if checklistItems(for: id).isEmpty == false { return true }
+        if taskQuantityGoals.contains(where: { $0.taskID == id })
+            || taskQuantityEntries.contains(where: { $0.taskID == id })
+        {
+            return true
+        }
+        if isTaskRecurrenceTemplate(task) || isGeneratedRecurrenceTask(taskID: id) { return true }
+        if ledgerDomainStore.readableSnapshots(forTaskID: id).isEmpty == false { return true }
+        if activeSegment(for: id) != nil || activePomodoroRun(for: id) != nil { return true }
+        return false
+    }
+
     func hasPageActivity(forDayKey dayKey: String) -> Bool {
         _ = pageLinesRevision
         _ = taskReadModelRevision

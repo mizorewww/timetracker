@@ -81,7 +81,7 @@ extension ProjectPageViewController {
     /// Collapsed-by-default "Past Occurrences" section for repeating tasks.
     func pastOccurrencesSection(for task: TaskNode) -> ListSection? {
         let occurrences = store.taskRecurrenceOccurrences
-            .filter { $0.templateTaskID == task.id }
+            .filter { $0.templateTaskID == task.id && isPast($0) }
             .sorted { lhs, rhs in
                 if lhs.occurrenceDayKey != rhs.occurrenceDayKey {
                     return lhs.occurrenceDayKey > rhs.occurrenceDayKey
@@ -133,6 +133,14 @@ extension ProjectPageViewController {
             rows += occurrences.map(pastOccurrenceRow)
         }
         return ListSection(id: "project.occurrences", rows: rows)
+    }
+
+    /// The one of today is still to do, until it is done or skipped.
+    private func isPast(_ occurrence: TaskRecurrenceOccurrence) -> Bool {
+        let timeZone = TimeZone(identifier: occurrence.timeZoneIdentifier) ?? .current
+        return occurrence.occurrenceDayKey < TaskRecurrenceDayKey.value(for: Date(), timeZone: timeZone)
+            || occurrence.skippedAt != nil
+            || store.task(for: occurrence.generatedTaskID)?.isCompleted == true
     }
 
     /// The day of a repeating task, for the page of that day.

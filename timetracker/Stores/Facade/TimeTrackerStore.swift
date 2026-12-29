@@ -84,13 +84,7 @@ final class TimeTrackerStore {
     var chosenFocusPlanID: UUID?
     /// The task made last, which lists of tasks open and scroll to.
     var createdTaskID: UUID?
-    var desktopDestination: DesktopDestination = .today {
-        didSet {
-            if desktopDestination != oldValue {
-                finishRecentlyStoppedTimer(saveDraft: true)
-            }
-        }
-    }
+    var desktopDestination: DesktopDestination = .today
 
     /// Counts how often each page was asked to return to its start.
     var returnsToStart: [DesktopDestination: Int] = [:]

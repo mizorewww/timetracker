@@ -48,9 +48,6 @@ extension TimeTrackerStore {
     /// there.
     func openTaskDetail(_ taskID: UUID, in destination: DesktopDestination = .tasks) {
         guard isTaskDetailRouteValid(taskID) else { return }
-        if openTaskIDs[destination] != taskID {
-            finishRecentlyStoppedTimer(saveDraft: true)
-        }
         selectTask(taskID, revealInToday: false)
         openTaskIDs[destination] = taskID
         desktopDestination = destination

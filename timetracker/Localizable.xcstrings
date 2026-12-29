@@ -16561,6 +16561,29 @@
         }
       }
     },
+    "taskPicker.classify.createAndAssignFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create “%@” and Sort Here"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建「%@」并归类到这里"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建「%@」並歸類到這裡"
+          }
+        }
+      }
+    },
     "taskPicker.selection.countFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -17182,6 +17205,52 @@
         }
       }
     },
+    "timer.picker.classifyUnassigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Task for Unassigned…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给「未归类」选任务…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "給「未歸類」選任務…"
+          }
+        }
+      }
+    },
+    "timer.picker.createAndStartFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create “%@” and Start Timer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建「%@」并开始计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建「%@」並開始計時"
+          }
+        }
+      }
+    },
     "timer.picker.goBackFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -17205,25 +17274,25 @@
         }
       }
     },
-    "timer.picker.previousNotePlaceholderFormat": {
+    "timer.picker.goBackUnassigned": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Note where you left off on “%@”"
+            "value": "Back to Unassigned Timer"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给「%@」写下次从哪继续"
+            "value": "回到未归类的那段"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "給「%@」寫下次從哪繼續"
+            "value": "回到未歸類的那段"
           }
         }
       }

@@ -143,7 +143,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         checkboxButton.snp.remakeConstraints {
             $0.size.equalTo(Theme.minimumTarget)
             if narrow {
-                $0.leading.bottom.equalToSuperview()
+                // Its circle stands clear of the bar.
+                $0.leading.equalToSuperview().offset(4)
+                $0.bottom.equalToSuperview()
             } else {
                 $0.trailing.equalToSuperview()
                 $0.top.lessThanOrEqualToSuperview().offset(4)
@@ -184,13 +186,15 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     }
 
     /// Orange says that it runs into its neighbor. Two beside each other have room
-    /// for both times, more only for the first.
+    /// for both times, more only for the first. "Yesterday" or "tomorrow" takes the
+    /// place of the duration.
     private func meta(_ item: TimelinePlanBlockItem, style: UIFont.TextStyle) -> NSAttributedString {
         let place = item.placement
         let conflict = place.isConflicting
         let muted: UIColor = item.presentation.isCompleted ? .tertiaryLabel : .secondaryLabel
         let time = place.isNarrowConflict && place.laneCount > 2 ? item.startTimeText : item.timeRangeText
-        return NSAttributedString(string: conflict ? time : "\(time) · \(item.durationText)", attributes: [
+        let oneDay = Calendar.current.isDate(place.fullInterval.start, inSameDayAs: place.fullInterval.end)
+        return NSAttributedString(string: conflict || !oneDay ? time : "\(time) · \(item.durationText)", attributes: [
             .font: Theme.font(style, weight: conflict ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection),
             .foregroundColor: conflict ? .systemOrange : muted,
         ])
@@ -426,9 +430,13 @@ final class TimelineDropPlaceholderView: UIView {
         let gutterW = layout.columnMetrics.gutterWidth
 
         let boxRect = CGRect(x: plan.x, y: startY, width: plan.width, height: max(4, endY - startY))
+        // A layer of its own would fade in from black.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         boxLayer.fillColor = color.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.22 : 0.14).cgColor
         boxLayer.strokeColor = color.cgColor
         boxLayer.path = UIBezierPath(roundedRect: boxRect.insetBy(dx: 0.75, dy: 0.75), cornerRadius: 10).cgPath
+        CATransaction.commit()
 
         let sizes = zip(tags, [interval.start, interval.end]).map { tag, date -> CGSize in
             (tag.font, tag.backgroundColor, tag.text) = (font, color, TimeDisplayFormatter.hourMinute(date))

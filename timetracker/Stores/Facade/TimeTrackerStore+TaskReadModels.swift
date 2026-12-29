@@ -291,6 +291,18 @@ extension TimeTrackerStore {
         return TaskDeletionImpact(subtaskCount: subtaskCount, timeRecordCount: timeRecordCount)
     }
 
+    /// Live cumulative tracked seconds for `taskID` and its descendants at
+    /// `now`. Uses the cached rollup when no timer runs in the subtree.
+    func liveWorkedSeconds(for taskID: UUID, at now: Date) -> Int {
+        guard hasActiveTimer(inTaskSubtree: taskID) else {
+            return rollup(for: taskID)?.workedSeconds ?? 0
+        }
+        let branchIDs = taskAndDescendantIDs(for: taskID)
+        return ledgerDomainStore.segments(forTaskIDs: branchIDs).reduce(0) { total, segment in
+            total + TrackedTimePolicy.elapsedSeconds(startedAt: segment.startedAt, endedAt: segment.endedAt, now: now)
+        }
+    }
+
     /// Resolves a task to its row display task and action target (latest
     /// occurrence for an actively repeating task; the task itself once paused).
     func rowActionTarget(for task: TaskNode) -> TaskRowActionTarget {

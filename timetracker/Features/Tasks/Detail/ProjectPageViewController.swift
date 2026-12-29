@@ -3,7 +3,7 @@ import UIKit
 /// Editable project/task page modeled on Superlist and the Today page:
 /// inline header (checkbox, title, symbol, attribute chips, timer, notes),
 /// editable mixed document body (headings, text, nested subtasks), collapsible
-/// completed rows, and the existing checklist and Insights sections below.
+/// completed rows, checklist, collapsible Past Occurrences, and collapsible Time & Records.
 final class ProjectPageViewController: PageEditorViewController {
     private static let headerSectionID = "project.header"
     private static let headerRowID = "project.header.row"
@@ -15,12 +15,14 @@ final class ProjectPageViewController: PageEditorViewController {
     private let returnDestination: TimeTrackerStore.DesktopDestination
     let session: TaskEditorSession
     private let registrationID = UUID()
-    private lazy var form = TaskForm(session: session, page: self)
+    private lazy var checklistSectionController = ProjectChecklistSection(session: session, page: self)
     var range = AnalyticsRange.week
 
     private var showsChecklistSection = false
     private var isAddingNotes = false
     private var isCompletedExpanded = false
+    var isTimeAndRecordsExpanded = false
+    var isPastOccurrencesExpanded = false
 
     private var editingTitleText: String?
     private var editingNotesText: String?
@@ -91,8 +93,8 @@ final class ProjectPageViewController: PageEditorViewController {
         super.init(context: context, appearance: .insetGrouped)
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.backButtonTitle = task.title
-        form.onCommit = { [weak self] in _ = self?.saveChecklistNow() }
-        form.onTyping = { [weak self] in self?.scheduleChecklistSave() }
+        checklistSectionController.onCommit = { [weak self] in _ = self?.saveChecklistNow() }
+        checklistSectionController.onTyping = { [weak self] in self?.scheduleChecklistSave() }
     }
 
     override func viewDidLoad() {
@@ -274,7 +276,9 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func makeSections() -> [ListSection] {
         guard let task = store.task(for: taskID) else { return [] }
-        clock.refresh(isLive: store.hasActiveTimer(inTaskSubtree: taskID))
+        let isLive = store.hasActiveTimer(inTaskSubtree: taskID)
+        let workedSeconds = store.liveWorkedSeconds(for: taskID, at: clock.now)
+        clock.refresh(isLive: isLive, showsSeconds: isLive && workedSeconds < 60)
 
         var sections: [ListSection] = [
             headerSection(for: task),
@@ -286,13 +290,22 @@ final class ProjectPageViewController: PageEditorViewController {
         }
 
         var lowerSections: [ListSection] = []
-        if session.draft.checklistItems.isEmpty == false || showsChecklistSection {
-            lowerSections.append(form.checklistSection)
+        if let quickQuantity = directQuantityRecordSection(for: task) {
+            lowerSections.append(quickQuantity)
         }
-        lowerSections += quantitySections
-        if let forecast = forecastSection { lowerSections.append(forecast) }
-        lowerSections += analyticsSections(task)
-        lowerSections.append(heatmapSection(for: task))
+        if session.draft.checklistItems.isEmpty == false || showsChecklistSection {
+            lowerSections.append(checklistSectionController.section)
+        }
+        if let pastOccurrences = pastOccurrencesSection(for: task) {
+            lowerSections.append(pastOccurrences)
+        }
+        lowerSections.append(timeAndRecordsToggleSection(workedSeconds: workedSeconds, isLive: isLive))
+        if isTimeAndRecordsExpanded {
+            lowerSections += quantitySections
+            if let forecast = forecastSection { lowerSections.append(forecast) }
+            lowerSections += analyticsSections(task)
+            lowerSections.append(heatmapSection(for: task))
+        }
 
         for index in lowerSections.indices {
             lowerSections[index].backgroundColor = .secondarySystemBackground
@@ -1031,7 +1044,7 @@ final class ProjectPageViewController: PageEditorViewController {
         view.endEditing(true)
         showsChecklistSection = true
         UIView.performWithoutAnimation { reload(); updatePropertiesIfNeeded() }
-        form.addChecklistItem()
+        checklistSectionController.addChecklistItem()
     }
 
     private func toggleHideCompleted() {

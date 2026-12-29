@@ -1,9 +1,12 @@
 import SnapKit
 import UIKit
 
-/// The checklist section of a task over a `TaskEditorSession`.
-/// Retained until checklist items are folded into the project page in round 2.
-final class TaskForm {
+/// The checklist section of a project page backed by `TaskEditorSession`.
+/// Preserves inline editing, completion toggles, drag reordering, symbol/color
+/// picking, IME composition, remote rebasing, and undoable item deletion.
+final class ProjectChecklistSection {
+    private static let addItemRow = "checklist.add"
+
     private let session: TaskEditorSession
     private unowned let page: ListViewController
     /// Runs when a discrete checklist edit is ready to save.
@@ -16,11 +19,7 @@ final class TaskForm {
         self.page = page
     }
 
-    // MARK: - Checklist
-
-    private static let addItemRow = "checklist.add"
-
-    var checklistSection: ListSection {
+    var section: ListSection {
         var add = ListRow.button(
             id: Self.addItemRow,
             title: AppStrings.localized("editor.checklist.add"),
@@ -30,7 +29,6 @@ final class TaskForm {
         return ListSection(
             id: "checklist",
             header: AppStrings.localized("editor.checklist.title"),
-            footer: AppStrings.localized("editor.checklist.footer"),
             rows: session.orderedChecklistItems.map(checklistRow) + [add],
             onReorder: { [self] rowIDs in
                 session.reorderChecklistItems(rowIDs.compactMap(UUID.init(uuidString:)))
@@ -38,6 +36,16 @@ final class TaskForm {
                 page.reload()
             }
         )
+    }
+
+    /// Return on an item without a title ends the list instead of growing it.
+    func addChecklistItem(after id: UUID? = nil) {
+        if let id, session.draft.checklistItems.first(where: { $0.id == id })?.isBlank == true {
+            page.view.endEditing(true)
+            return
+        }
+        page.beginEditing(row: session.addChecklistItem(after: id).uuidString)
+        page.reload()
     }
 
     private func checklistRow(_ item: ChecklistEditorDraft) -> ListRow {
@@ -85,21 +93,29 @@ final class TaskForm {
         })
         row.trailingSwipe = [RowAction(
             title: AppStrings.delete, symbol: "trash", isDestructive: true, allowsFullSwipe: false
-        ) { [self] in
-            session.deleteChecklistItem(id: id)
-            onCommit()
+        ) { [weak self] in
+            self?.deleteChecklistItem(id: id)
         }]
         return row
     }
 
-    /// Return on an item without a title ends the list instead of growing it.
-    func addChecklistItem(after id: UUID? = nil) {
-        if let id, session.draft.checklistItems.first(where: { $0.id == id })?.isBlank == true {
-            page.view.endEditing(true)
-            return
+    private func deleteChecklistItem(id: UUID) {
+        page.view.endEditing(true)
+        guard let removed = session.deleteChecklistItem(id: id) else { return }
+        onCommit()
+        guard removed.item.isBlank == false else { return }
+        let item = removed.item
+        let index = removed.index
+        UndoToast.show(
+            in: page,
+            message: String(format: AppStrings.localized("tasks.undo.deletedFormat"), item.title),
+            actionName: AppStrings.delete
+        ) { [weak self] in
+            guard let self else { return }
+            session.synchronize()
+            session.restoreChecklistItem(item, at: index)
+            onCommit()
         }
-        page.beginEditing(row: session.addChecklistItem(after: id).uuidString)
-        page.reload()
     }
 
     private func openSymbolPicker(for id: UUID) {

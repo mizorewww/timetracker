@@ -4,6 +4,219 @@ import UIKit
 // MARK: - Quantity
 
 extension ProjectPageViewController {
+    /// One-tap row to record quantity progress directly without expanding Time & Records.
+    func directQuantityRecordSection(for task: TaskNode) -> ListSection? {
+        let actionTask = store.rowActionTarget(for: task).actionTask
+        let target: (taskID: UUID, progress: TaskQuantityProgressSnapshot)? = {
+            if case let .available(progress) = store.taskQuantityProgressReadState(for: task.id),
+               progress.isRecordingAllowed
+            {
+                return (task.id, progress)
+            }
+            if actionTask.id != task.id,
+               case let .available(progress) = store.taskQuantityProgressReadState(for: actionTask.id),
+               progress.isRecordingAllowed
+            {
+                return (actionTask.id, progress)
+            }
+            return nil
+        }()
+        guard let target else { return nil }
+        let progress = target.progress
+        let progressText = "\(progress.totalAmount.formatted()) / \(progress.targetAmount.formatted()) \(progress.unitLabel)"
+        var row = ListRow(
+            id: "quantity.quickRecord.row",
+            content: [progressText, target.taskID.uuidString],
+            configuration: { state in
+                var config = UIListContentConfiguration.valueCell()
+                config.text = AppStrings.localized("task.quantity.detail.record")
+                config.secondaryText = progressText
+                config.showIcon("plus.circle.fill", tint: .tintColor, for: state)
+                config.textProperties.color = .tintColor
+                config.secondaryTextProperties.color = .secondaryLabel
+                config.secondaryTextProperties.font = Theme.font(.subheadline, monospacedDigits: true)
+                return config.updated(for: state)
+            },
+            identifier: "project.quantity.quickRecord",
+            onSelect: { [weak self] in
+                self?.editQuantity(for: target.taskID)
+            }
+        )
+        row.isReorderable = false
+        return ListSection(id: "quantity.quickRecord", rows: [row])
+    }
+
+    /// Collapsed-by-default "Time & Records" toggle row showing live cumulative duration.
+    func timeAndRecordsToggleSection(workedSeconds: Int, isLive: Bool) -> ListSection {
+        let title = AppStrings.localized("project.timeAndRecords.title")
+        let durationText = DurationFormatter.compact(workedSeconds)
+        var row = ListRow(
+            id: "project.timeAndRecords.toggle",
+            content: [title, durationText, isTimeAndRecordsExpanded.description, isLive.description],
+            configuration: { state in
+                var config = UIListContentConfiguration.valueCell()
+                config.text = title
+                config.secondaryText = durationText
+                config.showIcon("clock", tint: isLive ? .systemRed : .secondaryLabel, for: state)
+                config.secondaryTextProperties.color = isLive ? .systemRed : .secondaryLabel
+                config.secondaryTextProperties.font = Theme.font(
+                    .subheadline,
+                    weight: isLive ? .semibold : .regular,
+                    monospacedDigits: true
+                )
+                return config.updated(for: state)
+            },
+            identifier: "project.timeAndRecords.toggle",
+            isExpanded: isTimeAndRecordsExpanded,
+            onSelect: { [weak self] in
+                self?.isTimeAndRecordsExpanded.toggle()
+                self?.reload()
+            }
+        )
+        row.isReorderable = false
+        row.accessibilityHint = AppStrings.localized(isTimeAndRecordsExpanded ? "tasks.collapse" : "tasks.expand")
+        return ListSection(id: "project.timeAndRecords", rows: [row])
+    }
+
+    /// Collapsed-by-default "Past Occurrences" section for repeating tasks.
+    func pastOccurrencesSection(for task: TaskNode) -> ListSection? {
+        let occurrences = store.taskRecurrenceOccurrences
+            .filter { $0.templateTaskID == task.id }
+            .sorted { lhs, rhs in
+                if lhs.occurrenceDayKey != rhs.occurrenceDayKey {
+                    return lhs.occurrenceDayKey > rhs.occurrenceDayKey
+                }
+                return lhs.id.uuidString > rhs.id.uuidString
+            }
+        guard store.isTaskRecurrenceTemplate(task) || occurrences.isEmpty == false else {
+            return nil
+        }
+
+        let title = AppStrings.localized("project.occurrences.title")
+        let countText = "\(occurrences.count)"
+        var toggleRow = ListRow(
+            id: "project.occurrences.toggle",
+            content: [title, countText, isPastOccurrencesExpanded.description],
+            configuration: { state in
+                var config = UIListContentConfiguration.valueCell()
+                config.text = title
+                config.secondaryText = countText
+                config.showIcon("repeat", tint: .secondaryLabel, for: state)
+                config.secondaryTextProperties.color = .secondaryLabel
+                config.secondaryTextProperties.font = Theme.font(.subheadline, monospacedDigits: true)
+                return config.updated(for: state)
+            },
+            identifier: "project.occurrences.toggle",
+            isExpanded: isPastOccurrencesExpanded,
+            onSelect: { [weak self] in
+                self?.isPastOccurrencesExpanded.toggle()
+                self?.reload()
+            }
+        )
+        toggleRow.isReorderable = false
+        toggleRow.accessibilityHint = AppStrings.localized(isPastOccurrencesExpanded ? "tasks.collapse" : "tasks.expand")
+
+        guard isPastOccurrencesExpanded else {
+            return ListSection(id: "project.occurrences", rows: [toggleRow])
+        }
+
+        var rows = [toggleRow]
+        if occurrences.isEmpty {
+            var empty = ListRow.text(
+                id: "project.occurrences.empty",
+                title: AppStrings.localized("project.occurrences.empty"),
+                titleColor: .secondaryLabel
+            )
+            empty.isReorderable = false
+            rows.append(empty)
+        } else {
+            let latestOccurrenceIDByRuleID: [UUID: UUID] = Dictionary(grouping: occurrences, by: \.ruleID)
+                .compactMapValues { group in
+                    group.max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })?.id
+                }
+            rows += occurrences.map { occurrence in
+                pastOccurrenceRow(
+                    occurrence,
+                    isLatestForRule: latestOccurrenceIDByRuleID[occurrence.ruleID] == occurrence.id
+                )
+            }
+        }
+        return ListSection(id: "project.occurrences", rows: rows)
+    }
+
+    private func pastOccurrenceRow(
+        _ occurrence: TaskRecurrenceOccurrence,
+        isLatestForRule: Bool
+    ) -> ListRow {
+        let generated = store.task(for: occurrence.generatedTaskID)
+        let isOpenable = store.isTaskDetailRouteValid(occurrence.generatedTaskID)
+        let dateText = TaskRecurrenceOccurrenceSnapshot(occurrence: occurrence)
+            .formattedDateText(locale: AppStrings.resolvedLocale)
+
+        let statusText: String
+        let symbol: String
+        let tint: UIColor
+        if let completedAt = generated?.completedAt {
+            statusText = Self.completedTimestampText(completedAt)
+            symbol = "checkmark.circle.fill"
+            tint = .systemGreen
+        } else if occurrence.skippedAt != nil {
+            statusText = AppStrings.localized("project.occurrences.status.skipped")
+            symbol = "forward.end.circle"
+            tint = .secondaryLabel
+        } else if generated?.isArchivedForLifecycle == true {
+            statusText = AppStrings.localized("project.occurrences.status.archived")
+            symbol = "archivebox"
+            tint = .secondaryLabel
+        } else {
+            statusText = AppStrings.localized("project.occurrences.status.notDone")
+            symbol = "circle"
+            tint = .tertiaryLabel
+        }
+
+        var row = ListRow(
+            id: "project.occurrence.\(occurrence.id.uuidString)",
+            content: [dateText, statusText, symbol, isOpenable.description],
+            configuration: { state in
+                var config = UIListContentConfiguration.subtitleCell()
+                config.text = dateText
+                config.secondaryText = statusText
+                config.showIcon(symbol, tint: tint, for: state)
+                config.textProperties.color = isOpenable ? .label : .secondaryLabel
+                config.secondaryTextProperties.color = .secondaryLabel
+                return config.updated(for: state)
+            },
+            identifier: "project.occurrence.\(occurrence.generatedTaskID.uuidString)",
+            onSelect: isOpenable ? { [weak self] in
+                self?.openSubtask(occurrence.generatedTaskID)
+            } : nil
+        )
+        if isOpenable {
+            row.accessories = [.disclosureIndicator()]
+        }
+        row.isReorderable = false
+
+        if isLatestForRule, let generated, store.isTaskVisible(generated) {
+            let occurrenceTaskID = occurrence.generatedTaskID
+            if occurrence.skippedAt != nil {
+                row.menu = [RowAction(
+                    title: AppStrings.localized("project.menu.undoSkip"),
+                    symbol: "arrow.uturn.backward"
+                ) { [weak self] in
+                    self?.setOccurrenceSkipped(taskID: occurrenceTaskID, isSkipped: false)
+                }]
+            } else if generated.isCompleted == false {
+                row.menu = [RowAction(
+                    title: AppStrings.localized("task.attr.repeat.skipThis"),
+                    symbol: "forward.end"
+                ) { [weak self] in
+                    self?.setOccurrenceSkipped(taskID: occurrenceTaskID, isSkipped: true)
+                }]
+            }
+        }
+        return row
+    }
+
     var quantitySections: [ListSection] {
         let title = AppStrings.localized("task.quantity.detail.section")
         switch store.taskQuantityDetail(for: taskID) {
@@ -84,15 +297,16 @@ extension ProjectPageViewController {
                 lines: [.caption(entry.recordedAt.formatted(date: .abbreviated, time: .shortened))]
             ),
             showsDisclosure: progress.isRecordingAllowed,
-            onSelect: progress.isRecordingAllowed ? { [weak self] in self?.editQuantity(entry) } : nil
+            onSelect: progress.isRecordingAllowed ? { [weak self] in self?.editQuantity(entry: entry) } : nil
         )
     }
 
     /// Opens the editor on the goal as it is once pending edits are saved.
-    private func editQuantity(_ entry: TaskQuantityEntrySnapshot? = nil) {
+    func editQuantity(for targetTaskID: UUID? = nil, entry: TaskQuantityEntrySnapshot? = nil) {
         view.endEditing(true)
         _ = saveNow()
-        guard case let .available(detail) = store.taskQuantityDetail(for: taskID) else { return }
+        let targetID = targetTaskID ?? taskID
+        guard case let .available(detail) = store.taskQuantityDetail(for: targetID) else { return }
         context.presentationRouter.present(.quantityEntryEditor(progress: detail.progress, entry: entry))
     }
 }

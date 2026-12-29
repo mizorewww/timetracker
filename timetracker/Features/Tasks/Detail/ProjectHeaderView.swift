@@ -2,7 +2,8 @@ import SnapKit
 import UIKit
 
 /// Editable header of a project/task page:
-/// - Icon and color button, with nothing to press right beside it
+/// - Icon and color button above the title, not above the circle, which completes
+///   the whole project
 /// - Leading completion circle + large multi-line editable title
 /// - All that follows starts below the title, so that a tap a little too high
 ///   lands on the title and not on the circle
@@ -42,6 +43,8 @@ final class ProjectHeaderView: UIView {
 
     /// Between the circle's hit area and the title.
     private static let titleSpacing: CGFloat = 4
+    /// The space that the circle and the timer button keep from the chips, and take as their own.
+    private static let reach: CGFloat = 16
 
     private let stack = UIStackView()
     private let symbolContainer = UIView()
@@ -63,6 +66,7 @@ final class ProjectHeaderView: UIView {
     private var completionCenterY: Constraint?
     private var occurrenceTop: Constraint?
     private var occurrenceBottom: Constraint?
+    private var symbolLeading: Constraint?
     private var timerLeading: Constraint?
     private var notesLeading: Constraint?
     private var separatorHeight: Constraint?
@@ -158,6 +162,20 @@ final class ProjectHeaderView: UIView {
         updateMetrics()
     }
 
+    /// A tap that just misses the circle or the timer button must not open the menu of a chip.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event) else { return nil }
+        let nearest = [completionButton, timerButton].first { button in
+            guard button.window != nil else { return false }
+            let place = button.convert(button.bounds, to: self)
+            let isBesideTitle = button === completionButton
+            return place.inset(by: .init(
+                top: -Self.reach, left: -Self.reach, bottom: -Self.reach, right: isBesideTitle ? 0 : -Self.reach
+            )).contains(point)
+        }
+        return nearest ?? hit
+    }
+
     func focusNotes() {
         notesView.becomeFirstResponder()
     }
@@ -192,7 +210,7 @@ final class ProjectHeaderView: UIView {
             make.bottom.lessThanOrEqualToSuperview()
         }
         symbolButton.snp.makeConstraints { make in
-            make.leading.equalTo(symbolContainer.layoutMarginsGuide)
+            symbolLeading = make.leading.equalTo(symbolContainer.layoutMarginsGuide).constraint
             make.verticalEdges.equalToSuperview()
         }
         titleView.snp.makeConstraints { make in
@@ -221,7 +239,8 @@ final class ProjectHeaderView: UIView {
         timerRow.alignment = .center
         timerContainer.addSubview(timerRow)
         timerRow.snp.makeConstraints { make in
-            make.top.bottom.equalToSuperview().inset(4)
+            make.top.equalToSuperview().inset(Self.reach)
+            make.bottom.equalToSuperview().inset(4)
             timerLeading = make.leading.equalTo(timerContainer.layoutMarginsGuide).constraint
             make.trailing.lessThanOrEqualTo(timerContainer.layoutMarginsGuide)
         }
@@ -283,7 +302,8 @@ final class ProjectHeaderView: UIView {
         occurrenceBottom?.update(inset: verticalMargin)
 
         let titleLeading = completionButton.intrinsicContentSize.width + Self.titleSpacing
-        chipsView.contentInsets = .init(top: 12, leading: titleLeading, bottom: 12, trailing: 0)
+        symbolLeading?.update(offset: titleLeading)
+        chipsView.contentInsets = .init(top: Self.reach, leading: titleLeading, bottom: 12, trailing: 0)
         timerLeading?.update(offset: titleLeading)
         notesLeading?.update(offset: titleLeading)
 

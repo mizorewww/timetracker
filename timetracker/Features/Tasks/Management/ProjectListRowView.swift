@@ -137,7 +137,7 @@ final class ProjectListRowView: UIView {
 
         runningDot.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
         runningDot.adjustsImageSizeForAccessibilityContentSizeCategory = true
-        runningDot.tintColor = .systemGreen
+        runningDot.tintColor = .systemRed
         runningDot.setContentHuggingPriority(.required, for: .horizontal)
         runningDot.setContentCompressionResistancePriority(.required, for: .horizontal)
 
@@ -148,7 +148,7 @@ final class ProjectListRowView: UIView {
         trailingTextLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
-        elapsedLabel.textColor = .systemGreen
+        elapsedLabel.textColor = .systemRed
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
         elapsedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
@@ -183,13 +183,14 @@ final class ProjectListRowView: UIView {
         )
         if content.isRepeating {
             attributed.append(NSAttributedString(string: " ", attributes: [.font: font]))
-            let symbolConfig = UIImage.SymbolConfiguration(
-                font: .preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
-            )
-            if let image = UIImage(systemName: "repeat", withConfiguration: symbolConfig)?
-                .withTintColor(.secondaryLabel, renderingMode: .alwaysOriginal)
-            {
-                attributed.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
+            // The symbol takes its size from the font, as a letter does.
+            if let image = UIImage(systemName: "repeat") {
+                let symbol = NSMutableAttributedString(attachment: NSTextAttachment(image: image))
+                symbol.addAttributes([
+                    .font: UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection),
+                    .foregroundColor: UIColor.secondaryLabel,
+                ], range: NSRange(location: 0, length: symbol.length))
+                attributed.append(symbol)
             }
         }
         titleLabel.attributedText = attributed

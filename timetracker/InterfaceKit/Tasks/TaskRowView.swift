@@ -348,7 +348,7 @@ final class TaskRowView: UIView {
         progressStack.alignment = .center
         runningIcon.preferredSymbolConfiguration = .init(font: Theme.font(.subheadline, weight: .semibold))
         runningIcon.adjustsImageSizeForAccessibilityContentSizeCategory = true
-        runningIcon.tintColor = .systemGreen
+        runningIcon.tintColor = .systemRed
         runningIcon.setContentHuggingPriority(.required, for: .horizontal)
         statusStack.addArrangedSubviews([runningIcon, rollingWorked])
         statusStack.spacing = 6

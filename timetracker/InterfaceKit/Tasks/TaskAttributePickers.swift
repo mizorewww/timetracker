@@ -181,9 +181,13 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
         TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 380)
     }
 
-    func dateSelection(_: UICalendarSelectionSingleDate, didSelectDate dateComponents: DateComponents?) {
-        guard let dateComponents else { return }
-        selectedDateComponents = dateComponents
+    func dateSelection(_ selection: UICalendarSelectionSingleDate, didSelectDate dateComponents: DateComponents?) {
+        if let dateComponents {
+            selectedDateComponents = dateComponents
+        } else {
+            // The calendar clears a chosen day that is tapped again. Here that chooses it.
+            selection.selectedDate = selectedDateComponents
+        }
         if includesTime == false {
             commitSelection()
         }

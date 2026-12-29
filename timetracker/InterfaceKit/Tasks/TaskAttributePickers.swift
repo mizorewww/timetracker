@@ -419,8 +419,8 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
         stack.axis = .vertical
         stack.spacing = 16
         stack.addArrangedSubview(picker)
-        stack.addArrangedSubview(weekdaysContainer)
         stack.addArrangedSubview(nextDateLabel)
+        stack.addArrangedSubview(weekdaysContainer)
 
         scrollView.pin(to: view)
         scrollView.addSubview(stack)
@@ -512,13 +512,17 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
         // Keep at least one weekday checked.
         guard next != 0 else { return }
         draft.weekdayMask = next
+        isModalInPresentation = true
         UISelectionFeedbackGenerator().selectionChanged()
         refreshUI()
     }
 
     private func refreshUI() {
         let isWeekly = draft.cadence == .weekly
-        weekdaysContainer.hide(when: isWeekly == false)
+        // It keeps its place: a sheet that shrinks moves its buttons away from the finger.
+        weekdaysContainer.alpha = isWeekly ? 1 : 0
+        weekdaysContainer.isUserInteractionEnabled = isWeekly
+        weekdaysContainer.accessibilityElementsHidden = isWeekly == false
 
         for (bit, button) in weekdayButtons {
             let isSelected = (draft.weekdayMask & (1 << bit)) != 0
@@ -588,6 +592,8 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
                 draft.weekdayMask = 0
             }
         }
+        // A tap beside the sheet must not throw the choice away.
+        isModalInPresentation = true
         refreshUI()
     }
 }

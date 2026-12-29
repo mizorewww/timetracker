@@ -10,6 +10,10 @@ final class TimelineReplanViewController: ListViewController {
     private var undoStack: [() -> Void] = []
     private var store: TimeTrackerStore { actions.store }
 
+    private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in
+        self?.advance(undo: {})
+    })
+
     private lazy var undoBarItem = UIBarButtonItem(title: AppStrings.localized("common.undo"), primaryAction: UIAction { [weak self] _ in
         guard let self, let undo = undoStack.popLast(), currentIndex > 0 else { return }
         undo()
@@ -29,11 +33,9 @@ final class TimelineReplanViewController: ListViewController {
         collectionView.allowsFocus = false
         let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         close.accessibilityIdentifier = "timeline.replan.close"
-        let skip = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in self?.advance(undo: {}) })
-        skip.accessibilityIdentifier = "timeline.replan.skip"
+        skipBarItem.accessibilityIdentifier = "timeline.replan.skip"
         undoBarItem.accessibilityIdentifier = "timeline.replan.undo"
         navigationItem.leftBarButtonItem = close
-        navigationItem.rightBarButtonItems = [skip, undoBarItem]
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -42,10 +44,22 @@ final class TimelineReplanViewController: ListViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        guard items.indices.contains(currentIndex) else { return [] }
+        undoBarItem.isEnabled = !undoStack.isEmpty
+        guard items.indices.contains(currentIndex) else {
+            title = ""
+            navigationItem.rightBarButtonItems = [undoBarItem]
+            var empty = UIContentUnavailableConfiguration.empty()
+            empty.background.backgroundColor = .systemGroupedBackground
+            empty.image = UIImage(systemName: "checkmark.circle")
+            empty.text = AppStrings.localized("timeline.replan.allDone")
+            contentUnavailableConfiguration = empty
+            return []
+        }
+
+        contentUnavailableConfiguration = nil
+        navigationItem.rightBarButtonItems = [skipBarItem, undoBarItem]
         let item = items[currentIndex]
         title = String(format: AppStrings.localized("timeline.replan.titleFormat"), currentIndex + 1, items.count)
-        undoBarItem.isEnabled = !undoStack.isEmpty
 
         let slot = actions.firstFreeSlot(on: Date(), durationMinutes: item.presentation.minutes, ignoringLineID: item.lineID, fallbackToNextDay: true)
         let moveTitle = String(format: AppStrings.localized(slot.isToday ? "timeline.replan.moveTodayFormat" : "timeline.replan.moveTomorrowFormat"), TimeDisplayFormatter.hourMinute(slot.startsAt))
@@ -76,8 +90,7 @@ final class TimelineReplanViewController: ListViewController {
             return r
         }
 
-        // Fixed button order: pick time -> complete -> remove -> return to inbox (last so others never shift).
-        var rows = [
+        let resolveRows = [
             row("timeline.replan.pickTime", "timeline.replan.pickTime", "clock") { [weak self] in
                 guard let self else { return }
                 let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance(undo: $0.undo) }
@@ -88,21 +101,28 @@ final class TimelineReplanViewController: ListViewController {
             row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
                 if let self, actions.toggleCompletion(item.lineID) { advance { [actions] in actions.toggleCompletion(item.lineID) } }
             },
+        ]
+        var removeRows = [
             row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
                 if let self, let undo = actions.perform({ try self.store.removePlannedPageLine(lineID: item.lineID) }) { advance { [actions] in actions.apply(undo) } }
             },
         ]
         if store.canReturnLineToInbox(lineID: item.lineID) {
-            rows.append(row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
+            removeRows.append(row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
                 if let self, let undo = actions.perform({ try self.store.returnPageLineToInbox(lineID: item.lineID) }) { advance { [actions] in actions.apply(undo) } }
             })
         }
-        return [ListSection(id: "summary", rows: [summary]), ListSection(id: "primary", rows: [moveRow]), ListSection(id: "actions", rows: rows)]
+        return [
+            ListSection(id: "summary", rows: [summary]),
+            ListSection(id: "primary", rows: [moveRow]),
+            ListSection(id: "resolve", rows: resolveRows),
+            ListSection(id: "remove", rows: removeRows),
+        ]
     }
 
     private func advance(undo: @escaping () -> Void) {
         undoStack.append(undo)
         currentIndex += 1
-        if currentIndex >= items.count { dismiss(animated: true) } else { reload() }
+        reload()
     }
 }

@@ -19871,6 +19871,29 @@
         }
       }
     },
+    "timeline.replan.allDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "都处理完了"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "都處理完了"
+          }
+        }
+      }
+    },
     "timeline.replan.moveTodayFormat": {
       "extractionState": "manual",
       "localizations": {

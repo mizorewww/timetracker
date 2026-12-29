@@ -1,19 +1,106 @@
 import Foundation
 
+/// The most recently ended eligible timer, for UI surfaces.
+struct PreviousTimer: Equatable, Sendable {
+    let segmentID: UUID
+    let taskID: UUID
+    let title: String
+    let iconName: String
+    let colorHex: String
+    let endedAt: Date
+    let note: String?
+}
+
+/// In-memory state right after a timer is stopped locally on this device.
+struct RecentlyStoppedTimer: Equatable, Sendable {
+    let segmentID: UUID
+    let taskID: UUID
+    let title: String
+    let iconName: String
+    let colorHex: String
+    let stoppedAt: Date
+    let initialNote: String
+}
+
+/// In-memory record of classifying an unassigned running timer from `TimerBarView`.
+struct RecentlyClassifiedSegment: Equatable, Sendable {
+    let segmentID: UUID
+    let classifiedAt: Date
+}
+
 extension TimeTrackerStore {
     func activeSegment(for taskID: UUID) -> TimeSegment? {
         activeSegments.first { $0.taskID == taskID }
     }
 
-    func displayTitle(for segment: TimeSegment) -> String {
-        task(for: segment.taskID)?.title
-            ?? ledgerDomainStore.session(for: segment.sessionID)?.titleSnapshot
-            ?? AppStrings.localized("task.unavailable")
+    var previousTimer: PreviousTimer? {
+        let taskRevision = taskReadModelRevision
+        let ledgerRevision = analyticsRevision
+        if let cached = previousTimerCache,
+           cached.taskRevision == taskRevision,
+           cached.analyticsRevision == ledgerRevision
+        {
+            return cached.value
+        }
+        let activeTaskIDs = Set(activeSegments.map(\.taskID))
+        var best: LedgerSegmentSnapshot?
+        for snapshot in ledgerDomainStore.segmentSnapshotByID.values {
+            guard let endedAt = snapshot.endedAt,
+                  ledgerDomainStore.isReadable(snapshot),
+                  activeTaskIDs.contains(snapshot.taskID) == false,
+                  canRecordTime(forTaskID: snapshot.taskID)
+            else {
+                continue
+            }
+            if let current = best, let currentEnd = current.endedAt {
+                if endedAt < currentEnd { continue }
+                if endedAt == currentEnd,
+                   DatedIdentityOrder.newestFirst((snapshot.startedAt, snapshot.id), (current.startedAt, current.id)) == false
+                {
+                    continue
+                }
+            }
+            best = snapshot
+        }
+        let value = best.map { snapshot in
+            let session = ledgerDomainStore.session(for: snapshot.sessionID)
+            let display = taskDisplay(
+                for: snapshot.taskID,
+                titleSnapshot: session?.titleSnapshot
+            )
+            let visual = display.visual
+            return PreviousTimer(
+                segmentID: snapshot.id,
+                taskID: snapshot.taskID,
+                title: display.title,
+                iconName: visual.symbolName,
+                colorHex: visual.colorHex,
+                endedAt: snapshot.endedAt ?? snapshot.startedAt,
+                note: UserText.note(session?.note)
+            )
+        }
+        previousTimerCache = (taskRevision, ledgerRevision, value)
+        return value
     }
 
-    func displayPath(for segment: TimeSegment) -> String {
-        guard taskByID[segment.taskID] != nil else { return AppStrings.localized("task.unavailable.path") }
-        return taskParentPathByID[segment.taskID] ?? ""
+    func taskDisplay(for taskID: UUID, titleSnapshot: String? = nil) -> TrackedTaskDisplay {
+        TrackedTaskDisplay.resolve(
+            taskID: taskID,
+            task: task(for: taskID),
+            parentPath: taskParentPathByID[taskID],
+            titleSnapshot: titleSnapshot
+        )
+    }
+
+    func display(for segment: TimeSegment) -> TrackedTaskDisplay {
+        taskDisplay(
+            for: segment.taskID,
+            titleSnapshot: ledgerDomainStore.session(for: segment.sessionID)?.titleSnapshot
+        )
+    }
+
+    func displayTitle(for segment: TimeSegment) -> String {
+        display(for: segment).title
     }
 
     func segmentEditorDraft(for segment: TimeSegment) -> SegmentEditorDraft? {

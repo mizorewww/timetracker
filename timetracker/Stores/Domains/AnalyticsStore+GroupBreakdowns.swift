@@ -7,12 +7,12 @@ nonisolated extension AnalyticsStore {
     ) -> [AnalyticsGroupBreakdownPoint] {
         Dictionary(grouping: items) { input.rootTask(of: $0.segment.taskID)?.id ?? $0.segment.taskID }
             .map { taskID, items in
-                let root = input.taskByID[taskID]
+                let display = input.display(ofTask: taskID)
                 return groupPoint(
                     id: "root-\(taskID.uuidString)",
-                    title: input.title(ofTask: taskID),
-                    subtitle: root == nil ? AppStrings.localized("task.unavailable.path") : "",
-                    visual: TaskVisualPresentation(iconName: root?.iconName, colorHex: root?.colorHex),
+                    title: display.title,
+                    subtitle: display.path,
+                    visual: display.visual,
                     items: items
                 )
             }

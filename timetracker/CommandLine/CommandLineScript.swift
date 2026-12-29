@@ -9,11 +9,8 @@ struct CommandLineScript {
         /// JSON for a script, text for a command.
         let result: String
         let commit: CommandLineCommit
-        /// JSON lists.
-        let changes: String
+        /// JSON list of `console.log` lines.
         let logs: String
-        /// The changes for people, one per line.
-        let changeLines: String
     }
 
     private static let scriptName = "script.js"
@@ -29,24 +26,8 @@ struct CommandLineScript {
         self.context = context
         let makeTool = try context.evaluateScript(String(contentsOf: url, encoding: .utf8), withSourceURL: url)
         let uuid: @convention(block) () -> String = { UUID().uuidString }
-        let deterministicID: @convention(block) (String, String, String) -> String = { table, first, second in
-            switch table {
-            case "taskQuantityGoals":
-                if let taskID = UUID(uuidString: first) {
-                    return TaskProgressIdentity.quantityGoalID(taskID: taskID).uuidString
-                }
-            case "taskRecurrenceRules":
-                if let taskID = UUID(uuidString: first) {
-                    return TaskProgressIdentity.recurrenceRuleID(templateTaskID: taskID).uuidString
-                }
-            case "taskRecurrenceOccurrences":
-                if let ruleID = UUID(uuidString: first), second.isEmpty == false {
-                    return TaskProgressIdentity.recurrenceOccurrenceID(ruleID: ruleID, dayKey: second).uuidString
-                }
-            default:
-                break
-            }
-            return UUID().uuidString
+        let deterministicID: @convention(block) (String, [Any]) -> String = { table, parts in
+            DatabaseSchema.deterministicID(table: table, keyParts: parts.compactMap { $0 as? String })?.uuidString ?? UUID().uuidString
         }
         let json = state.map { String(decoding: $0, as: UTF8.self) } ?? "null"
         guard let tool = makeTool?.call(withArguments: [
@@ -73,20 +54,15 @@ struct CommandLineScript {
         return try finish(result: text?.toString() ?? "")
     }
 
-    /// Runs an expression, or the body of a function.
+    /// Runs as a normal program (taking the last expression); wraps in a
+    /// function only when there is a top-level `return`.
     func run(script: String) throws -> Output {
-        // On the first line, so the lines in errors are those of the script.
-        let start = "(function () { \"use strict\"; "
-        let expression = script.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ";")))
-        var source = "\(start)return (\(expression)\n) })()"
-        if isValid(source) == false {
-            source = "\(start)\(script)\n})()"
-        }
-        let value = context.evaluateScript(source, withSourceURL: URL(string: Self.scriptName))
+        let program = "\"use strict\"; \(script)\n"
+        let wrapped = "(function () { \"use strict\"; \(script)\n})()"
+        let hasReturn = isValid(program) == false && isValid(wrapped)
+        let value = context.evaluateScript(hasReturn ? wrapped : program, withSourceURL: URL(string: Self.scriptName))
         try check(lineCount: script.components(separatedBy: "\n").count)
-        let result = tool.invokeMethod("output", withArguments: [value as Any])
-        try check()
-        return try finish(result: result?.toString() ?? "null")
+        return try finish(scriptValue: value, explicitReturn: hasReturn)
     }
 
     private func isValid(_ source: String) -> Bool {
@@ -96,18 +72,27 @@ struct CommandLineScript {
     }
 
     private func finish(result: String) throws -> Output {
+        let (commit, logs) = try extractFinish()
+        return Output(result: result, commit: commit, logs: logs)
+    }
+
+    private func finish(scriptValue: JSValue?, explicitReturn: Bool) throws -> Output {
+        let (commit, logs) = try extractFinish()
+        if !explicitReturn, !commit.isEmpty {
+            return Output(result: "null", commit: commit, logs: logs)
+        }
+        let result = tool.invokeMethod("output", withArguments: [scriptValue as Any])
+        try check()
+        return Output(result: result?.toString() ?? "null", commit: commit, logs: logs)
+    }
+
+    private func extractFinish() throws -> (CommandLineCommit, String) {
         let parts = tool.invokeMethod("finish", withArguments: [])?.toArray() as? [String]
         try check()
-        guard let parts, parts.count == 4 else {
+        guard let parts, parts.count == 2 else {
             throw CommandLineError(code: .script, message: "The script broke tt.js.")
         }
-        return try Output(
-            result: result,
-            commit: CommandLineCoding.decode(CommandLineCommit.self, from: Data(parts[0].utf8)),
-            changes: parts[1],
-            logs: parts[2],
-            changeLines: parts[3]
-        )
+        return try (CommandLineCoding.decode(CommandLineCommit.self, from: Data(parts[0].utf8)), parts[1])
     }
 
     /// JavaScriptCore blames a call at the end of an expression on the line after.

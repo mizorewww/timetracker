@@ -5,8 +5,8 @@ import Foundation
 /// open and future-ended records correct without any day-bucket bookkeeping.
 struct LedgerStore {
     private(set) var activeSegments: [TimeSegment] = []
-    /// Every stored task, deleted ones too. A record waits for its task to sync.
-    var existingTaskIDs: Set<UUID> = []
+    /// Every stored task (deleted ones too) plus `TimeSession.unassignedTaskID`.
+    var existingTaskIDs: Set<UUID> = TimeSession.readableTaskIDs(storedTaskIDs: [])
     private(set) var segmentByID: [UUID: TimeSegment] = [:]
     /// Value copies of `segmentByID`: SwiftData edits models in place, so the
     /// snapshot tells what changed, and it is much cheaper to read.

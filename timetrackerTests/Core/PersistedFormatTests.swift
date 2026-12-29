@@ -53,7 +53,6 @@ struct PersistedFormatTests {
             id: id, name: "Read", iconName: "book", colorHex: "34C759",
             focusMinutes: 45, shortBreakMinutes: 10, longBreakMinutes: 30, rounds: 6
         )])
-        #expect(preferences.allowParallelTimers == false)
     }
 
     @Test

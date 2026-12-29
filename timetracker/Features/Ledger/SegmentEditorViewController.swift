@@ -27,9 +27,12 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     // MARK: - Form
 
     override func makeSections() -> [ListSection] {
-        [
+        let allowsUnassigned = draft.source != .pomodoro && draft.baseline.pomodoroPhase == nil
+        return [
             ListSection(id: "assignment", header: AppStrings.localized("segment.assignment"), rows: [
-                taskRow(selectedTaskID: draft.taskID) { [weak self] in self?.draft.taskID = $0 },
+                taskRow(selectedTaskID: draft.taskID, allowsUnassigned: allowsUnassigned) { [weak self] in
+                    self?.draft.taskID = $0
+                },
                 .text(
                     id: "source",
                     title: AppStrings.localized("segment.source"),

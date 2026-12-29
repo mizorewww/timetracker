@@ -110,4 +110,21 @@ enum TimeDisplayFormatter {
             .minute()
         )
     }
+
+    static func stoppedAgo(
+        _ date: Date,
+        now: Date = Date(),
+        calendar: Calendar = .autoupdatingCurrent
+    ) -> String {
+        let elapsed = now.timeIntervalSince(date)
+        guard elapsed >= 60 else {
+            return AppStrings.localized("timerBar.stoppedJustNow")
+        }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.calendar = calendar
+        formatter.unitsStyle = .full
+        formatter.dateTimeStyle = .numeric
+        let relative = formatter.localizedString(for: date, relativeTo: now)
+        return String(format: AppStrings.localized("timerBar.stoppedAgoFormat"), relative)
+    }
 }

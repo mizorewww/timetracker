@@ -1,13 +1,17 @@
 import UIKit
 
 extension UIViewController {
-    /// Makes `content` the only child, filling this controller's view.
-    func setContent(_ content: UIViewController) {
+    func removeContent() {
         for child in children {
             child.willMove(toParent: nil)
             child.view.removeFromSuperview()
             child.removeFromParent()
         }
+    }
+
+    /// Makes `content` the only child, filling this controller's view.
+    func setContent(_ content: UIViewController) {
+        removeContent()
         addChild(content)
         content.view.frame = view.bounds
         content.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

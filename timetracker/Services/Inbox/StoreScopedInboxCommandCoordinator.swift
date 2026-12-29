@@ -25,15 +25,25 @@ enum StoreScopedInboxMutationError: LocalizedError, Equatable {
 struct StoreScopedInboxCommandCoordinator {
     let session: StoreMutationSession
 
-    func add(title: String) throws -> Bool {
+    func add(title: String, id: UUID? = nil, capturedAt: Date = Date()) throws -> Bool {
         guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return false }
         let title = try UserText.name(title, of: .inboxItem)
         return try session.withFreshMutationContext { context in
+            if let id {
+                let targetID = id
+                let existingCount = try context.fetchCount(
+                    FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == targetID })
+                )
+                guard existingCount == 0 else { return false }
+            }
             let item = try InboxItem(
                 title: title,
                 sortOrder: SortOrderPolicy.after(openItems(context: context).map(\.sortOrder).max()),
                 deviceID: DeviceIdentity.current
             )
+            if let id { item.id = id }
+            item.createdAt = capturedAt
+            item.trackedTaskID = try trackedTaskID(at: capturedAt, context: context)
             context.insert(item)
             return true
         }
@@ -92,6 +102,14 @@ struct StoreScopedInboxCommandCoordinator {
         try context.fetch(FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == id }))
             .visibleDeduplicatedByID()
             .first
+    }
+
+    private func trackedTaskID(at date: Date, context: ModelContext) throws -> UUID? {
+        let time = SwiftDataTimeTrackingRepository(context: context, nowProvider: { date })
+        guard let latest = try time.readableSegments(time.segmentsRunning(at: date)).first else {
+            return nil
+        }
+        return latest.taskID == TimeSession.unassignedTaskID ? nil : latest.taskID
     }
 
     private func openItems(context: ModelContext) throws -> [InboxItem] {

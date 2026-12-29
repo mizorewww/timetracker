@@ -17,8 +17,10 @@ struct ActiveTimerWidgetView: View {
     private var content: some View {
         if let snapshot = entry.snapshot {
             switch family {
-            case .systemMedium: MediumWidgetContent(snapshot: snapshot)
-            default: SmallWidgetContent(snapshot: snapshot)
+            case .systemMedium:
+                MediumWidgetContent(snapshot: snapshot, date: entry.date)
+            default:
+                SmallWidgetContent(snapshot: snapshot, date: entry.date)
             }
         } else {
             WidgetUnavailableContent()
@@ -29,6 +31,7 @@ struct ActiveTimerWidgetView: View {
 struct SmallWidgetContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let snapshot: WidgetSnapshot
+    let date: Date
 
     var body: some View {
         if let timer = snapshot.activeTimers.first {
@@ -36,6 +39,39 @@ struct SmallWidgetContent: View {
                 timer: timer,
                 count: snapshot.activeTimers.count
             )
+        } else if let previous = snapshot.previousTimer {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    TaskGlyph(iconName: previous.iconName, colorHex: previous.colorHex)
+                    Spacer(minLength: 0)
+                }
+
+                Spacer(minLength: 0)
+
+                Text(String.localizedStringWithFormat(
+                    localized("widget.action.continueFormat"),
+                    previous.title
+                ))
+                .font(.headline)
+                .lineLimit(2)
+                .privacySensitive()
+
+                WidgetStartButton(taskID: previous.taskID) {
+                    Label(localized("widget.action.continue"), systemImage: "play.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color(hex: previous.colorHex) ?? .accentColor)
+                .buttonBorderShape(.capsule)
+                .frame(minHeight: 44)
+                .accessibilityLabel(
+                    Text(String.localizedStringWithFormat(
+                        localized("widget.action.continueFormat"),
+                        previous.title
+                    ))
+                )
+            }
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: "timer")
@@ -54,8 +90,8 @@ struct SmallWidgetContent: View {
                         .lineLimit(2)
                 }
 
-                if let task = snapshot.recentTasks.first {
-                    Button(intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.startTimer(taskID: task.taskID))) {
+                if let task = snapshot.suggestedTasks(at: date).first {
+                    WidgetStartButton(taskID: task.taskID) {
                         Label(task.title, systemImage: "play.fill")
                             .font(.caption.weight(.semibold))
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
@@ -86,23 +122,17 @@ struct ActiveTimerContent: View {
     let count: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
                 TaskGlyph(iconName: timer.iconName, colorHex: timer.colorHex)
-                Text(timer.title)
-                    .font(.headline)
-                    .lineLimit(2)
-                    .privacySensitive()
                 Spacer(minLength: 0)
-                Button(intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.stopTimer(segmentID: timer.id))) {
-                    Image(systemName: "arrow.up.forward.app")
-                        .font(.caption.weight(.bold))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(localized("widget.action.openToStop")))
+                WidgetStopCircleButton(segmentID: timer.id)
             }
+
+            Text(timer.title)
+                .font(.headline)
+                .lineLimit(2)
+                .privacySensitive()
 
             elapsedText
                 .font(.system(.title2, design: .rounded).monospacedDigit())
@@ -112,19 +142,17 @@ struct ActiveTimerContent: View {
                 .accessibilityLabel(Text(localized("widget.elapsed.label")))
                 .accessibilityValue(elapsedText)
 
-            if !dynamicTypeSize.isAccessibilitySize, !timer.path.isEmpty {
-                Text(timer.path)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .privacySensitive()
-            }
-
             if count > 1 {
                 Text(String.localizedStringWithFormat(localized("widget.active.more"), count - 1))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+            } else if !dynamicTypeSize.isAccessibilitySize, !timer.path.isEmpty {
+                Text(timer.path)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .privacySensitive()
             }
         }
     }

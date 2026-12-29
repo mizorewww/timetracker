@@ -14,10 +14,9 @@ extension ListRow {
         openTask: @escaping (UUID) -> Void
     ) -> ListRow {
         let store = context.store
-        let task = store.task(for: segment.taskID)
         let taskID = segment.taskID
         let hasPage = store.isTaskDetailRouteValid(taskID)
-        let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
+        let display = store.display(for: segment)
         let source: (title: String, tint: UIColor) = switch segment.source {
         // Adapted to the background, unlike the system's orange and pink.
         case .pomodoro: (AppStrings.pomodoro, .task(hex: "FF2D55") ?? .label)
@@ -26,8 +25,8 @@ extension ListRow {
         }
         let record = SegmentRecordView.Record(
             id: segment.id,
-            visual: visual,
-            title: store.displayTitle(for: segment),
+            visual: display.visual,
+            title: display.title,
             source: source.title,
             sourceTint: source.tint,
             startedAt: entry?.startedAt ?? segment.startedAt,

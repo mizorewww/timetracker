@@ -3,7 +3,12 @@ import SwiftData
 
 nonisolated extension SwiftDataTimeTrackingRepository {
     @discardableResult
-    func startTask(taskID: UUID, source: TimeSessionSource) throws -> TimeSegment {
+    func startTask(
+        taskID: UUID,
+        source: TimeSessionSource,
+        segmentID: UUID? = nil,
+        endedAt: Date? = nil
+    ) throws -> TimeSegment {
         let now = nowProvider()
         let titleSnapshot = try trackableTaskTitle(taskID)
         let session = TimeSession(
@@ -13,13 +18,18 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             startedAt: now,
             titleSnapshot: titleSnapshot
         )
+        session.endedAt = endedAt
         let segment = TimeSegment(
             sessionID: session.id,
             taskID: taskID,
             source: source,
             deviceID: deviceID,
-            startedAt: now
+            startedAt: now,
+            endedAt: endedAt
         )
+        if let segmentID {
+            segment.id = segmentID
+        }
         context.insert(session)
         context.insert(segment)
         return segment

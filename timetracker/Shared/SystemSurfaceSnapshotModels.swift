@@ -5,7 +5,7 @@ import Foundation
 nonisolated enum SystemSurfaceLimits {
     static let maximumFutureClockSkew: TimeInterval = 5 * 60
     static let maximumActiveTimers = 64
-    static let maximumWidgetRecentTasks = 3
+    static let maximumWidgetSuggestionTasks = 24
     static let maximumWatchTasks = 256
     static let maximumQuickStartTasks = 24
 
@@ -16,6 +16,13 @@ nonisolated enum SystemSurfaceLimits {
     static func path(_ value: String) -> String {
         String(value.prefix(120))
     }
+}
+
+/// Time tracked without a task yet. No task row ever has this ID.
+nonisolated enum UnassignedTask {
+    static let id = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    static let iconName = "questionmark.circle"
+    static let colorHex = "8E8E93"
 }
 
 /// Shared DTO home for the widget and watch snapshot payloads, so both
@@ -38,10 +45,13 @@ nonisolated struct SystemSurfaceRecentTaskSnapshot: Codable, Equatable, Identifi
     var path: String
     var colorHex: String?
     var iconName: String?
-    /// Position on the Watch Quick Start page; `nil` for tasks not offered there.
-    var quickStartRank: Int? = nil
 
     nonisolated var id: UUID {
         taskID
     }
+}
+
+nonisolated struct SystemSurfaceSuggestionSlot: Codable, Equatable, Sendable {
+    var from: Date
+    var taskIDs: [UUID]
 }

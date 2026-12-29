@@ -6,7 +6,7 @@ import Foundation
 /// The persistence owner separately verifies canonical session relationships
 /// and that no other visible work occupies the gap.
 nonisolated enum TimerRapidRestartPolicy {
-    static let maximumGap: TimeInterval = 60
+    static let maximumGap: TimeInterval = TimerGoBackPolicy.undoWindow
     private static let replacementIdentityDomain =
         "timetracker.timer-rapid-restart.v1"
 

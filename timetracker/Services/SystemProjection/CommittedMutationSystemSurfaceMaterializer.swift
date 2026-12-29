@@ -8,25 +8,35 @@ nonisolated enum CommittedMutationLiveActivityProjection:
     case inactive
     case active(LiveActivityTimer)
 
-    /// Shows the timer that has run the longest. `activeSegments` are in ledger
-    /// order.
+    /// Shows the newest-started running timer. `activeSegments` are ordered
+    /// newest-started first.
     static func materialize(
         activeSegments: [TimeSegment],
         focusEndBySessionID: [UUID: Date],
         indexes: TaskTreeIndexes,
+        titleSnapshotBySessionID: [UUID: String] = [:],
+        previousTaskID: UUID? = nil,
+        previousTaskTitle: String? = nil,
         now: Date
     ) -> Self {
-        guard let segment = activeSegments.first(where: { $0.startedAt <= now }) else { return .inactive }
-        let task = indexes.taskByID[segment.taskID]
-        let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
+        let running = activeSegments.filter { $0.startedAt <= now }
+        guard let segment = running.first else { return .inactive }
+        let display = TrackedTaskDisplay.resolve(
+            taskID: segment.taskID,
+            task: indexes.taskByID[segment.taskID],
+            parentPath: indexes.taskParentPathByID[segment.taskID],
+            titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
+        )
         return .active(LiveActivityTimer(
             segmentID: segment.id,
-            taskTitle: SystemSurfaceLimits.title(task?.title ?? AppStrings.activeTimers),
-            taskPath: SystemSurfaceLimits.path(indexes.taskParentPathByID[segment.taskID] ?? ""),
-            iconName: visual.symbolName,
-            colorHex: visual.colorHex,
+            taskTitle: SystemSurfaceLimits.title(display.title),
+            taskPath: SystemSurfaceLimits.path(display.path),
+            iconName: display.visual.symbolName,
+            colorHex: display.visual.colorHex,
             startedAt: segment.startedAt,
-            endsAt: focusEndBySessionID[segment.sessionID]
+            endsAt: focusEndBySessionID[segment.sessionID],
+            previousTaskID: previousTaskID,
+            previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title)
         ))
     }
 }
@@ -51,13 +61,12 @@ nonisolated struct CommittedMutationSystemProjectionMaterialization:
 /// allowing a cached generation to cross container boundaries.
 @ModelActor
 actor CommittedMutationSystemSurfaceMaterializer {
-    /// Usage ranking for compact surfaces considers this many recent days.
-    static let activityWindowDays = 90
-
     func materialize(
         now: Date = Date(),
         calendar: Calendar = .current
     ) throws -> CommittedMutationSystemProjectionMaterialization {
+        // Before the facts: an ID here must never be ahead of what it did.
+        let processedCommandIDs = WatchProcessedCommandStore.load()
         let catalog = try TrackableTaskCatalog(context: modelContext)
         let ledger = SwiftDataTimeTrackingRepository(context: modelContext)
         let segments = try activitySegments(in: ledger, now: now, calendar: calendar)
@@ -69,11 +78,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let readableSegments = catalog.readableSegments(segments, sessions: sessions)
 
         let tree = catalog.tree
-        let activityByTaskID = taskActivityByTaskID(
-            segments: readableSegments
-        )
-        let activeSegments = readableSegments
-            .filter { $0.endedAt == nil }
+        let activeSegments = readableSegments.filter { $0.endedAt == nil }
         let activeTaskIDs = Set(activeSegments.map(\.taskID))
         let latestDailyTaskIDs = catalog.latestDailyTaskIDByEarlierID
         let quickStartTaskIDs = quickStartTaskIDs(
@@ -82,19 +87,55 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let availableTasks = catalog.trackableTasks.filter {
             latestDailyTaskIDs[$0.id] == nil || activeTaskIDs.contains($0.id)
         }
-        let rankedTasks = TaskUsageRankingService.rankedTasks(
-            availableTasks: availableTasks,
-            activityByTaskID: activityByTaskID
-        )
         let availableTaskByID = availableTasks.latestByID()
-        let pinnedTasks = quickStartTaskIDs.compactMap { availableTaskByID[$0] }.deduplicatedByID()
-        let quickStartTasks = pinnedTasks + TaskUsageRankingService.frequentRecentTasks(
-            availableTasks: availableTasks,
-            rankedTasks: rankedTasks,
-            activityByTaskID: activityByTaskID,
-            excluding: Set(pinnedTasks.map(\.id)),
-            limit: SystemSurfaceLimits.maximumQuickStartTasks - pinnedTasks.count
+        let candidates = availableTasks.map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
+        let starts = readableSegments.map { segment in
+            RankingStartEvent(
+                taskID: latestDailyTaskIDs[segment.taskID] ?? segment.taskID,
+                startedAt: segment.startedAt
+            )
+        }
+        let planned = try plannedTasks(
+            now: now,
+            calendar: calendar,
+            taskByID: tree.taskByID,
+            latestDailyTaskIDs: latestDailyTaskIDs
         )
+
+        let suggestions = TaskUsageRankingService.hourlySuggestions(
+            candidates: candidates,
+            starts: starts,
+            planned: planned,
+            pinnedTaskIDs: quickStartTaskIDs,
+            excluding: activeTaskIDs,
+            now: now,
+            calendar: calendar
+        )
+        let rankedTaskIDs = TaskUsageRankingService.rank(
+            candidates: candidates,
+            starts: starts,
+            planned: planned,
+            pinnedTaskIDs: [],
+            excluding: [],
+            now: now,
+            calendar: calendar,
+            limit: nil,
+            fallbackLimit: nil
+        )
+        let rankedTasks = rankedTaskIDs.compactMap { availableTaskByID[$0] }
+
+        // Deduplicated task metadata for all tasks referenced in 24h suggestions,
+        // keeping the current slot's order first.
+        var seenWidgetIDs = Set<UUID>()
+        var widgetSuggestedTasks: [TaskNode] = []
+        for slot in suggestions {
+            for id in slot.taskIDs where seenWidgetIDs.insert(id).inserted {
+                if let task = availableTaskByID[id] {
+                    widgetSuggestedTasks.append(task)
+                }
+            }
+        }
+
         // Also those whose time is up.
         let phases: [OpenPhase] = try SwiftDataPomodoroRepository(context: modelContext, timeRepository: ledger)
             .activeRuns()
@@ -103,24 +144,47 @@ actor CommittedMutationSystemSurfaceMaterializer {
             phases.compactMap { phase in phase.run.sessionID.map { ($0, phase.end) } },
             uniquingKeysWith: min
         )
+        let titleSnapshotBySessionID = sessions.reduce(into: [UUID: String]()) { result, session in
+            if let title = session.titleSnapshot, title.isEmpty == false {
+                result[session.id] = title
+            }
+        }
+        let previousTimer = try previousTimerSnapshot(
+            in: ledger,
+            catalog: catalog,
+            activeTaskIDs: activeTaskIDs,
+            titleSnapshotBySessionID: titleSnapshotBySessionID,
+            now: now
+        )
         let widgetSnapshot = WidgetSnapshotProjection.snapshot(
             activeSegments: activeSegments,
             focusEndBySessionID: focusEndBySessionID,
             taskByID: tree.taskByID,
             taskParentPathByID: tree.taskParentPathByID,
-            recentTasks: quickStartTasks.filter { activeTaskIDs.contains($0.id) == false },
+            titleSnapshotBySessionID: titleSnapshotBySessionID,
+            recentTasks: widgetSuggestedTasks,
+            suggestions: suggestions,
+            previousTimer: previousTimer,
             generatedAt: now
         )
         let watchSnapshot = WatchStateProjectionService().snapshot(
             widgetSnapshot: widgetSnapshot,
             rankedTasks: rankedTasks,
-            quickStartTasks: quickStartTasks,
-            taskParentPathByID: tree.taskParentPathByID
+            suggestions: suggestions,
+            taskByID: tree.taskByID,
+            taskParentPathByID: tree.taskParentPathByID,
+            readableSegments: readableSegments,
+            sessions: sessions,
+            trackableTaskIDs: Set(catalog.trackableTasks.map(\.id)),
+            processedCommandIDs: processedCommandIDs
         )
         let liveActivity = CommittedMutationLiveActivityProjection.materialize(
             activeSegments: activeSegments,
             focusEndBySessionID: focusEndBySessionID,
             indexes: tree,
+            titleSnapshotBySessionID: titleSnapshotBySessionID,
+            previousTaskID: previousTimer?.taskID,
+            previousTaskTitle: previousTimer?.title,
             now: now
         )
         return CommittedMutationSystemProjectionMaterialization(
@@ -153,7 +217,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
     ) throws -> [TimeSegment] {
         let windowStart = calendar.date(
             byAdding: .day,
-            value: -Self.activityWindowDays,
+            value: -TaskUsageRankingService.historyWindowDays,
             to: calendar.startOfDay(for: now)
         ) ?? now
         // A clock of another device may be ahead, so a running segment can
@@ -162,20 +226,62 @@ actor CommittedMutationSystemSurfaceMaterializer {
             + ledger.segments(from: windowStart, to: now, now: now).filter { $0.endedAt != nil }
     }
 
-    private func taskActivityByTaskID(
-        segments: [TimeSegment]
-    ) -> [UUID: TaskLedgerActivitySummary] {
-        segments.reduce(into: [:]) { activityByTaskID, segment in
-            let activity = activityByTaskID[segment.taskID]
-            activityByTaskID[segment.taskID] =
-                TaskLedgerActivitySummary(
-                    segmentCount: (activity?.segmentCount ?? 0) + 1,
-                    lastStartedAt: max(
-                        activity?.lastStartedAt ?? .distantPast,
-                        segment.startedAt
-                    )
-                )
+    /// Incomplete task lines on today's and tomorrow's diary pages (for the 24h
+    /// hourly suggestion schedule).
+    private func plannedTasks(
+        now: Date,
+        calendar: Calendar,
+        taskByID: [UUID: TaskNode],
+        latestDailyTaskIDs: [UUID: UUID]
+    ) throws -> [RankingPlannedTask] {
+        let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86400)
+        let tomorrowKey = TaskRecurrenceDayKey.value(for: tomorrow, timeZone: calendar.timeZone)
+        let dayKeys = [todayKey, tomorrowKey]
+        let lines = try modelContext.fetch(FetchDescriptor<PageLine>(
+            predicate: #Predicate { dayKeys.contains($0.dayKey) }
+        ))
+        .visibleDeduplicatedByID()
+        return RankingPlannedTask.from(
+            lines: lines,
+            taskByID: taskByID,
+            latestTaskID: { latestDailyTaskIDs[$0] ?? $0 }
+        )
+    }
+
+    private func previousTimerSnapshot(
+        in ledger: SwiftDataTimeTrackingRepository,
+        catalog: TrackableTaskCatalog,
+        activeTaskIDs: Set<UUID>,
+        titleSnapshotBySessionID: [UUID: String],
+        now: Date
+    ) throws -> WidgetRecentTaskSnapshot? {
+        let trackableIDs = Set(catalog.trackableTasks.map(\.id))
+        guard let previous = try ledger.previousTrackableEndedSegment(
+            before: now,
+            excludingTaskIDs: activeTaskIDs,
+            trackableTaskIDs: trackableIDs
+        ) else {
+            return nil
         }
+        let titleSnapshot: String? = if let cached = titleSnapshotBySessionID[previous.sessionID] {
+            cached
+        } else {
+            try ledger.sessions(ids: [previous.sessionID]).first?.titleSnapshot
+        }
+        let display = TrackedTaskDisplay.resolve(
+            taskID: previous.taskID,
+            task: catalog.tree.taskByID[previous.taskID],
+            parentPath: catalog.tree.taskParentPathByID[previous.taskID],
+            titleSnapshot: titleSnapshot
+        )
+        return WidgetRecentTaskSnapshot(
+            taskID: previous.taskID,
+            title: SystemSurfaceLimits.title(display.title),
+            path: SystemSurfaceLimits.path(display.path),
+            colorHex: display.colorHex,
+            iconName: display.iconName
+        )
     }
 
     private func quickStartTaskIDs(

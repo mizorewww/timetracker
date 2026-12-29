@@ -122,16 +122,20 @@ struct CommandLineTests {
     }
 
     @Test
-    func aGoalWithRecordedProgressIsKept() async throws {
+    func quantityGoalFollowsAppUnitLockAndCascadeDeleteRules() async throws {
         try await run("addTask({ title: 'Read', goal: { targetAmount: 10, unitLabel: 'pages' } })")
         let taskID = try #require(try service.state().db["tasks"]?.first?["id"]?.stringValue.flatMap(UUID.init(uuidString:)))
         let entry = TaskQuantityEntry(id: UUID(), taskID: taskID, amount: 3, deviceID: "test")
         context.insert(entry)
         try context.save()
 
-        await #expect(throws: CommandLineError.self) { try await run("task('Read').goal = null") }
+        await #expect(throws: CommandLineError.self) { try await run("task('Read').goal.unitLabel = 'chapters'") }
         try await run("task('Read').goal.targetAmount = 12")
         #expect(try service.state().db["taskQuantityGoals"]?.first?["targetAmount"]?.intValue == 12)
+        try await run("task('Read').goal = null")
+        let state = try service.state()
+        #expect((state.db["taskQuantityGoals"] ?? []).isEmpty)
+        #expect((state.db["taskQuantityEntries"] ?? []).isEmpty)
     }
 
     @Test

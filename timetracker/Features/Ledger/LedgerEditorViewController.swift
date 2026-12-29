@@ -21,19 +21,36 @@ class LedgerEditorViewController: EditorViewController {
 
     // MARK: - Rows
 
-    func taskRow(selectedTaskID: UUID?, onSelect: @escaping (UUID) -> Void) -> ListRow {
+    func taskRow(
+        selectedTaskID: UUID?,
+        allowsUnassigned: Bool = true,
+        onSelect: @escaping (UUID) -> Void
+    ) -> ListRow {
         let context = context
-        let task = selectedTaskID.flatMap(context.store.task(for:))
+        let value: String = if let selectedTaskID {
+            context.store.task(for: selectedTaskID).map(context.store.path(for:))
+                ?? context.store.taskDisplay(for: selectedTaskID).title
+        } else {
+            AppStrings.localized("segment.choose")
+        }
         return .text(
             id: "task",
             title: AppStrings.localized("segment.task"),
-            value: task.map(context.store.path(for:)) ?? AppStrings.localized("segment.choose"),
+            value: value,
             showsDisclosure: true
         ) { [weak self] in
+            let isUnassigned = selectedTaskID.map { context.store.taskDisplay(for: $0).isUnassigned } ?? false
             let picker = TaskPickerViewController(
                 context: context,
                 mode: .singleSelection(selectedTaskID: selectedTaskID, context: .timeRecord),
                 showsCancel: false,
+                noneTitle: TrackedTaskDisplay.unassignedTitle,
+                isNoneSelected: isUnassigned,
+                onSelectNone: allowsUnassigned ? {
+                    onSelect(TimeSession.unassignedTaskID)
+                    self?.reload()
+                    self?.navigationController?.popViewController(animated: true)
+                } : nil,
                 onSelect: { taskID in
                     onSelect(taskID)
                     self?.reload()

@@ -10,13 +10,11 @@ struct PreferenceCommandTests {
         let context = try makeTestContext()
         let taskID = UUID()
         try StoreScopedPreferenceCommandCoordinator(session: StoreMutationSession(container: context.container)).set([
-            (.allowParallelTimers, false),
             (.quickStartTaskIDs, [taskID]),
             (.todayHeatmapPeriod, ActivityHeatmapPeriod.oneMonth),
         ])
 
         let preferences = try AppPreferences(syncedPreferences: context.fetch(FetchDescriptor<SyncedPreference>()))
-        #expect(preferences.allowParallelTimers == false)
         #expect(preferences.quickStartTaskIDs == [taskID])
         #expect(preferences.todayHeatmapPeriod == .oneMonth)
     }
@@ -26,7 +24,6 @@ struct PreferenceCommandTests {
     func unknownStoredValuesFallBackToTheDefaults() {
         let values: [(AppPreferenceKey, String)] = [
             (.todayHeatmapPeriod, "\"futurePeriod\""),
-            (.allowParallelTimers, "\"yes\""),
         ]
         let preferences = AppPreferences(syncedPreferences: values.map { key, json in
             SyncedPreference(key: key.rawValue, valueJSON: json, deviceID: "other")

@@ -23,11 +23,11 @@ nonisolated extension AnalyticsStore {
         return secondsByHour.enumerated().map { hour, secondsByTaskID in
             let slices = rankedTaskIDs.compactMap { taskID -> HourTaskSlice? in
                 guard let seconds = secondsByTaskID[taskID], seconds > 0 else { return nil }
-                let task = input.taskByID[taskID]
+                let display = input.display(ofTask: taskID)
                 return HourTaskSlice(
                     taskID: taskID,
-                    title: input.title(ofTask: taskID),
-                    colorHex: TaskVisualPresentation(iconName: nil, colorHex: task?.colorHex).colorHex,
+                    title: display.title,
+                    colorHex: display.visual.colorHex,
                     seconds: seconds
                 )
             }
@@ -41,12 +41,12 @@ nonisolated extension AnalyticsStore {
     ) -> AnalyticsTimelineSnapshot {
         AnalyticsTimelineSnapshot(entries: items.map { item in
             let segment = item.segment
-            let task = input.taskByID[segment.taskID]
+            let display = input.display(ofTask: segment.taskID)
             return AnalyticsTimelineEntry(
                 id: segment.id,
                 taskID: segment.taskID,
-                title: input.title(ofTask: segment.taskID),
-                visual: TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex),
+                title: display.title,
+                visual: display.visual,
                 recordEnd: segment.endedAt,
                 interval: item.interval,
                 day: input.period

@@ -4,7 +4,9 @@ import WatchConnectivity
 
 /// Process-wide WatchConnectivity session owner.
 ///
-/// Commands arrive as direct messages; the result goes back in the reply.
+/// The Watch sends its unacknowledged command queue via applicationContext
+/// (and sendMessage when reachable); the iPhone processes it and pushes back
+/// the latest state snapshot carrying the processed command IDs.
 @MainActor
 final class WatchConnectivityBridge: NSObject {
     static let shared = WatchConnectivityBridge()
@@ -43,15 +45,11 @@ final class WatchConnectivityBridge: NSObject {
         }
     }
 
-    private func handle(
-        _ payload: [String: Any],
-        replyHandler: ([String: Any]) -> Void
-    ) {
-        guard let command = WatchConnectivityPayloadCodec.decodeCommand(from: payload) else {
-            replyHandler(["received": false])
-            return
-        }
-        replyHandler(WatchConnectivityPayloadCodec.encode(result: WatchCommandProcessor.handle(command)))
+    @discardableResult
+    private func handleIncoming(_ commands: [WatchTimerCommand]) -> Bool {
+        guard commands.isEmpty == false else { return false }
+        WatchCommandProcessor.handle(commands)
+        return true
     }
 
     private func recordFailure(operation: String, error: Error) {
@@ -63,15 +61,20 @@ final class WatchConnectivityBridge: NSObject {
 
 extension WatchConnectivityBridge: WCSessionDelegate {
     nonisolated func session(
-        _: WCSession,
+        _ session: WCSession,
         activationDidCompleteWith state: WCSessionActivationState,
         error: Error?
     ) {
+        let commands = state == .activated
+            ? WatchConnectivityPayloadCodec.decodeCommandQueue(from: session.receivedApplicationContext) ?? []
+            : []
         Task { @MainActor [weak self] in
             if let error {
                 self?.recordFailure(operation: "activation", error: error)
             } else if state == .activated {
-                self?.sendCurrentState()
+                if self?.handleIncoming(commands) == false {
+                    self?.sendCurrentState()
+                }
             }
         }
     }
@@ -84,11 +87,21 @@ extension WatchConnectivityBridge: WCSessionDelegate {
 
     nonisolated func session(
         _: WCSession,
-        didReceiveMessage message: [String: Any],
-        replyHandler: @escaping ([String: Any]) -> Void
+        didReceiveApplicationContext applicationContext: [String: Any]
     ) {
+        let commands = WatchConnectivityPayloadCodec.decodeCommandQueue(from: applicationContext) ?? []
         Task { @MainActor [weak self] in
-            self?.handle(message, replyHandler: replyHandler)
+            self?.handleIncoming(commands)
+        }
+    }
+
+    nonisolated func session(
+        _: WCSession,
+        didReceiveMessage message: [String: Any]
+    ) {
+        let commands = WatchConnectivityPayloadCodec.decodeCommandQueue(from: message) ?? []
+        Task { @MainActor [weak self] in
+            self?.handleIncoming(commands)
         }
     }
 }

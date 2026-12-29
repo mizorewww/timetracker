@@ -24,10 +24,22 @@ nonisolated struct TaskRecurrenceService {
         }
     }
 
-    /// The latest task of the daily rule that made the given one, or the task
-    /// itself.
+    /// The latest task, on or before `now`'s day, of the rule that owns or made
+    /// the given one, or the task itself. A late start from yesterday stays on
+    /// yesterday's day.
     func latestTaskID(for taskID: UUID) throws -> UUID {
         let occurrences = try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
+            .visibleDeduplicatedByID()
+            .filter { occurrence in
+                let timeZone = TimeZone(identifier: occurrence.timeZoneIdentifier) ?? .current
+                return occurrence.occurrenceDayKey <= TaskRecurrenceDayKey.value(for: now, timeZone: timeZone)
+            }
+        if let latest = occurrences
+            .filter({ $0.templateTaskID == taskID })
+            .max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })
+        {
+            return latest.generatedTaskID
+        }
         return TaskTrackingAvailabilityService.latestDailyTaskIDByEarlierID(occurrences)[taskID] ?? taskID
     }
 

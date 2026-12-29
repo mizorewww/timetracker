@@ -97,6 +97,11 @@ final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewD
         return cell
     }
 
+    /// A week made ready off screen may be older than the selection.
+    func collectionView(_: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        if let cell = cell as? WeekDayCell { configureCell(cell, at: indexPath) }
+    }
+
     func collectionView(_: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         UISelectionFeedbackGenerator().selectionChanged()
         onSelectDay?(date(forItem: indexPath.item))

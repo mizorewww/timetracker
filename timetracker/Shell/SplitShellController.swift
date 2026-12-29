@@ -80,6 +80,8 @@ final class SplitShellController: UISplitViewController, PageShell {
         super.willMove(toParent: parent)
         if parent == nil {
             clearSecondaryBottomInset()
+            setViewController(nil, for: .secondary)
+            setViewController(nil, for: .primary)
         }
     }
 
@@ -129,7 +131,7 @@ final class SplitShellController: UISplitViewController, PageShell {
     private func updateFloatingBarGeometry() {
         guard let secondary = viewController(for: .secondary) else { return }
         let secondaryFrame = secondary.viewIfLoaded.map {
-            $0.convert($0.bounds, to: view)
+            $0.convert($0.safeAreaLayoutGuide.layoutFrame, to: view)
         } ?? view.bounds
         let availableWidth = max(0, secondaryFrame.width - Self.horizontalInset * 2)
         let barWidth = min(Self.maximumBarWidth, availableWidth)

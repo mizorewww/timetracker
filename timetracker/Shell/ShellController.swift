@@ -44,6 +44,9 @@ final class ShellController: UIViewController {
             ? .compact
             : RootLayoutPolicy.shell(forWidth: view.bounds.width)
         guard kind != shell?.kind else { return }
+        // Before the next shell takes the pages: the old one would take them
+        // out of the window again.
+        removeContent()
         let next: PageShell = kind == .compact
             ? TabShellController(context: context, pages: pages)
             : SplitShellController(context: context, pages: pages)

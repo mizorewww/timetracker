@@ -182,6 +182,8 @@ final class TimelineTrayView: UIView,
         return [payload.makeDragItem(title: chip.title)]
     }
 
+    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) { UndoToast.dismiss(in: window) }
+
     func dropInteraction(_: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { TimelineDragPayload.from(session)?.draggedLineID != nil }
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit _: any UIDropSession) { updateDropVisual(for: interaction, op: .cancel) }
 

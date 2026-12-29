@@ -427,6 +427,7 @@ final class DayTimelineViewController: UIViewController,
         switch state {
         case .began:
             guard let lineID = selectedResizeLineID, let line = store.pageLine(id: lineID), let interval = store.plannedInterval(for: line) else { return }
+            UndoToast.dismiss(in: view.window)
             activeResize = (lineID, line.dayKey, edge, interval, interval)
             resizeOverlay.setChromeVisible(false)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -536,6 +537,9 @@ final class DayTimelineViewController: UIViewController,
         let payload = TimelineDragPayload(source: .pageLine(lineID: item.lineID, durationMinutes: mins, grabOffsetY: min(max(0, touch.y - f.minY), max(0, f.height))), grabOffsetX: min(max(0, touch.x - f.minX), max(0, f.width)), canReturnToInbox: store.canReturnLineToInbox(lineID: item.lineID))
         return [payload.makeDragItem(title: item.presentation.title)]
     }
+
+    /// The banner would catch what is dropped on it.
+    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) { UndoToast.dismiss(in: view.window) }
 
     func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool { activeResize == nil && layout.columnMetrics.plan != nil && TimelineDragPayload.from(session) != nil }
     func collectionView(_: UICollectionView, dropSessionDidEnd _: any UIDropSession) { endDropPreview() }

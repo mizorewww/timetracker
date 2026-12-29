@@ -39,7 +39,7 @@ struct MediumWidgetContent: View {
 
     private var topRow: some View {
         HStack(spacing: 0) {
-            if let timer = snapshot.activeTimers.first {
+            if let timer = snapshot.activeTimers.current {
                 HStack(spacing: 8) {
                     TaskGlyph(iconName: timer.iconName, colorHex: timer.colorHex)
                     VStack(alignment: .leading, spacing: 1) {

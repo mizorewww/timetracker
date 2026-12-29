@@ -25,9 +25,38 @@ nonisolated enum UnassignedTask {
     static let colorHex = "8E8E93"
 }
 
+/// Orders for a date with a stable identity tie-break.
+nonisolated enum DatedIdentityOrder {
+    static func oldestFirst(_ lhs: (Date, UUID), _ rhs: (Date, UUID)) -> Bool {
+        lhs < rhs
+    }
+
+    static func newestFirst(_ lhs: (Date, UUID), _ rhs: (Date, UUID)) -> Bool {
+        lhs.0 != rhs.0 ? lhs.0 > rhs.0 : lhs.1 < rhs.1
+    }
+}
+
+/// A running timer as the app, the widget, the Live Activity or the Watch has it.
+nonisolated protocol RunningTimer {
+    var id: UUID { get }
+    var startedAt: Date { get }
+}
+
+nonisolated extension Sequence where Element: RunningTimer {
+    /// The current one first, in whatever order they come.
+    func currentFirst() -> [Element] {
+        sorted { DatedIdentityOrder.newestFirst(($0.startedAt, $0.id), ($1.startedAt, $1.id)) }
+    }
+
+    /// The timer every surface shows and stops when several run: the one started last.
+    var current: Element? {
+        currentFirst().first
+    }
+}
+
 /// Shared DTO home for the widget and watch snapshot payloads, so both
 /// surfaces decode and encode identical wire shapes.
-nonisolated struct SystemSurfaceTimerSnapshot: Codable, Equatable, Identifiable, Sendable {
+nonisolated struct SystemSurfaceTimerSnapshot: Codable, Equatable, Identifiable, RunningTimer, Sendable {
     var id: UUID
     var taskID: UUID
     var title: String

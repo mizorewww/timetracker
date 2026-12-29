@@ -285,7 +285,7 @@ final class TaskPickerViewController: SearchableListViewController {
 
     private func runGoBack(to previous: PreviousTimer) {
         guard navigationController?.isBeingDismissed != true else { return }
-        if let current = store.activeSegments.first,
+        if let current = store.activeSegments.current,
            previous.endedAt == current.startedAt,
            store.undoStartDeadline(for: current, now: Date()) != nil
         {

@@ -14,16 +14,7 @@ nonisolated extension Sequence {
     }
 }
 
-/// Orders for a date with a stable identity tie-break.
-nonisolated enum DatedIdentityOrder {
-    static func oldestFirst(_ lhs: (Date, UUID), _ rhs: (Date, UUID)) -> Bool {
-        lhs < rhs
-    }
-
-    static func newestFirst(_ lhs: (Date, UUID), _ rhs: (Date, UUID)) -> Bool {
-        lhs.0 != rhs.0 ? lhs.0 > rhs.0 : lhs.1 < rhs.1
-    }
-}
+nonisolated extension TimeSegment: RunningTimer {}
 
 extension TimeSegment {
     /// Canonical ledger order key, sorted with `DatedIdentityOrder.oldestFirst`.

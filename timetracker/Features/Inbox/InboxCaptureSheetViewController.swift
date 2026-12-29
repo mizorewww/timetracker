@@ -64,7 +64,7 @@ final class InboxCaptureSheetViewController: ListViewController {
 
     private func contextFooter(at now: Date) -> String {
         let timeText = TimeDisplayFormatter.hourMinute(now)
-        if let latest = store.activeSegments.first,
+        if let latest = store.activeSegments.current,
            latest.taskID != TimeSession.unassignedTaskID
         {
             let taskTitle = store.displayTitle(for: latest)

@@ -15,7 +15,7 @@ nonisolated enum WidgetSnapshotProjection {
     ) -> WidgetSnapshot {
         WidgetSnapshot(
             generatedAt: generatedAt,
-            activeTimers: activeSegments.prefix(SystemSurfaceLimits.maximumActiveTimers).map { segment in
+            activeTimers: activeSegments.currentFirst().prefix(SystemSurfaceLimits.maximumActiveTimers).map { segment in
                 let display = TrackedTaskDisplay.resolve(
                     taskID: segment.taskID,
                     task: taskByID[segment.taskID],

@@ -47,11 +47,6 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
         generatedAt.timeIntervalSince(now) <= SystemSurfaceLimits.maximumFutureClockSkew
     }
 
-    /// Newest-started running timer (`activeTimers` is ordered newest-first).
-    var latestActiveTimer: WatchActiveTimerSnapshot? {
-        activeTimers.first
-    }
-
     /// Most recently ended segment.
     var latestEndedSegment: WatchEndedSegmentSnapshot? {
         recentEndedSegments.min(by: Self.newestEndedFirst)
@@ -227,16 +222,12 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
 
         return WatchStateSnapshot(
             generatedAt: generatedAt,
-            activeTimers: active.sorted(by: Self.newestActiveFirst),
+            activeTimers: active.currentFirst(),
             recentEndedSegments: ended.sorted(by: Self.newestEndedFirst),
             suggestions: suggestions,
             recentTasks: recentTasks,
             processedCommandIDs: processedCommandIDs
         )
-    }
-
-    private static func newestActiveFirst(_ lhs: WatchActiveTimerSnapshot, _ rhs: WatchActiveTimerSnapshot) -> Bool {
-        lhs.startedAt != rhs.startedAt ? lhs.startedAt > rhs.startedAt : lhs.id < rhs.id
     }
 
     private static func newestEndedFirst(_ lhs: WatchEndedSegmentSnapshot, _ rhs: WatchEndedSegmentSnapshot) -> Bool {

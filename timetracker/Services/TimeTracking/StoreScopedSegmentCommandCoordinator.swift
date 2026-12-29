@@ -180,15 +180,10 @@ struct StoreScopedSegmentCommandCoordinator {
                 id: segmentID,
                 fallbackTaskID: fallbackTaskID,
                 at: ledger.now
-            ), let session = try ledger.time.session(id: segment.sessionID)
-            else {
+            ) else {
                 throw SegmentMutationError.staleDraft
             }
-            let normalized = UserText.note(note)
-            guard session.note != normalized else { return segment.id }
-            session.note = normalized
-            session.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
-            try noteSession(of: segment, in: ledger)
+            if try ledger.setNote(note, of: segment) { try noteSession(of: segment, in: ledger) }
             return segment.id
         }
     }

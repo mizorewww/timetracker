@@ -90,6 +90,17 @@ final class LedgerTransaction {
         try time.stopSegment(segmentID: segment.id)
     }
 
+    /// Returns whether the note is another one now.
+    @discardableResult
+    func setNote(_ text: String?, of segment: TimeSegment) throws -> Bool {
+        guard let session = try time.session(id: segment.sessionID) else { throw SegmentMutationError.staleDraft }
+        let note = UserText.note(text)
+        guard session.note != note else { return false }
+        session.note = note
+        session.markMutated(at: now, deviceID: time.deviceID)
+        return true
+    }
+
     /// Commands within this window of wall clock count as live and also close
     /// clock-skewed future active segments; older commands are late replays and
     /// leave segments started at or after `now` untouched.

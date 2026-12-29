@@ -26,8 +26,8 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private var editingTitleText: String?
     private var editingNotesText: String?
-    private var titleUndoBaseline: String?
-    private var notesUndoBaseline: String?
+    private var titleStep: HeaderTextStep?
+    private var notesStep: HeaderTextStep?
     private var pendingHeaderSave: Task<Void, Never>?
     private var pendingChecklistSave: Task<Void, Never>?
     /// Done, with nothing left to do below them.
@@ -125,6 +125,8 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     override func viewWillDisappear(_ animated: Bool) {
+        // Commit in-progress typing/IME text before saving and leaving the page.
+        view.endEditing(true)
         _ = saveHeaderNow()
         _ = saveChecklistNow()
         super.viewWillDisappear(animated)
@@ -186,12 +188,18 @@ final class ProjectPageViewController: PageEditorViewController {
         guard store.task(for: taskID) != nil, store.isTaskDetailRouteValid(taskID) else { return true }
         let title = editingTitleText.map(UserText.singleLine)
         guard title?.isEmpty != true else { return false }
-        return editTask { draft in
+        let notes = editingNotesText.map { UserText.note($0) ?? "" }
+        let saved = editTask { draft in
             if let title { draft.title = title }
-            if let editingNotesText, UserText.note(editingNotesText) != UserText.note(draft.notes) {
-                draft.notes = UserText.note(editingNotesText) ?? ""
+            if let notes, UserText.note(notes) != UserText.note(draft.notes) {
+                draft.notes = notes
             }
         }
+        if saved {
+            if let title { titleStep?.after.title = title }
+            if let notes { notesStep?.after.notes = notes }
+        }
+        return saved
     }
 
     /// Changes fields of the page's task and saves them, if any are different.
@@ -354,12 +362,13 @@ final class ProjectPageViewController: PageEditorViewController {
             },
             onTitleBegin: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
-                titleUndoBaseline = latest.title
+                titleStep = HeaderTextStep(nameKey: "undo.page.editTitle", before: store.editorDraft(for: latest), page: self)
                 editingTitleText = latest.title
             },
             onTitleChange: { [weak self] text in
                 guard let self else { return }
                 editingTitleText = text
+                titleStep?.register()
                 scheduleHeaderSave()
             },
             onTitleReturn: { [weak self] in
@@ -388,12 +397,13 @@ final class ProjectPageViewController: PageEditorViewController {
             },
             onNotesBegin: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
-                notesUndoBaseline = latest.notes ?? ""
+                notesStep = HeaderTextStep(nameKey: "undo.page.editNotes", before: store.editorDraft(for: latest), page: self)
                 editingNotesText = latest.notes ?? ""
             },
             onNotesChange: { [weak self] text in
                 guard let self else { return }
                 editingNotesText = text
+                notesStep?.register()
                 scheduleHeaderSave()
             },
             onNotesEnd: { [weak self] in
@@ -1022,45 +1032,17 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func finishTitleEditing() {
-        let baseline = titleUndoBaseline
-        titleUndoBaseline = nil
-        if saveHeaderNow(), let baseline, let current = store.task(for: taskID)?.title {
-            registerHeaderTitleUndo(from: current, to: baseline)
-        }
+        _ = saveHeaderNow()
+        titleStep?.finish()
+        titleStep = nil
         editingTitleText = nil
-        reload()
-    }
-
-    private func registerHeaderTitleUndo(from current: String, to previous: String) {
-        let cleanCurrent = UserText.singleLine(current)
-        let cleanPrevious = UserText.singleLine(previous)
-        guard cleanCurrent != cleanPrevious else { return }
-        recordUndo(name: AppStrings.localized("undo.page.editTitle")) { editor in
-            guard let page = editor as? ProjectPageViewController else { return }
-            page.restoreHeaderTitle(cleanPrevious, current: cleanCurrent)
-        }
-    }
-
-    private func restoreHeaderTitle(_ targetTitle: String, current: String) {
-        pendingHeaderSave?.cancel()
-        pendingHeaderSave = nil
-        titleUndoBaseline = nil
-        editingTitleText = nil
-        // End editing before writing so an active title field does not mask the restored value.
-        if viewIfLoaded?.window != nil { view.endEditing(true) }
-        let before = store.task(for: taskID)?.title ?? current
-        guard editTask({ $0.title = targetTitle }) else { return }
-        registerHeaderTitleUndo(from: targetTitle, to: before)
         reload()
     }
 
     private func finishNotesEditing() {
-        let baseline = notesUndoBaseline
-        notesUndoBaseline = nil
-        if saveHeaderNow(), let baseline {
-            let current = store.task(for: taskID)?.notes ?? ""
-            registerHeaderNotesUndo(from: current, to: baseline)
-        }
+        _ = saveHeaderNow()
+        notesStep?.finish()
+        notesStep = nil
         editingNotesText = nil
         if UserText.note(store.task(for: taskID)?.notes) == nil {
             isAddingNotes = false
@@ -1068,24 +1050,13 @@ final class ProjectPageViewController: PageEditorViewController {
         reload()
     }
 
-    private func registerHeaderNotesUndo(from current: String, to previous: String) {
-        guard UserText.note(current) != UserText.note(previous) else { return }
-        recordUndo(name: AppStrings.localized("undo.page.editNotes")) { editor in
-            guard let page = editor as? ProjectPageViewController else { return }
-            page.restoreHeaderNotes(previous, current: current)
-        }
+    fileprivate func willUndoHeaderText() {
+        // Saves what is still being typed, and frees the field for the old text.
+        view.endEditing(true)
     }
 
-    private func restoreHeaderNotes(_ targetNotes: String, current: String) {
-        pendingHeaderSave?.cancel()
-        pendingHeaderSave = nil
-        notesUndoBaseline = nil
-        editingNotesText = nil
-        if viewIfLoaded?.window != nil { view.endEditing(true) }
-        let before = store.task(for: taskID)?.notes ?? current
-        guard editTask({ $0.notes = targetNotes }) else { return }
-        isAddingNotes = UserText.note(targetNotes) != nil
-        registerHeaderNotesUndo(from: targetNotes, to: before)
+    fileprivate func didUndoHeaderText() {
+        isAddingNotes = false
         reload()
     }
 
@@ -1197,5 +1168,55 @@ final class ProjectPageViewController: PageEditorViewController {
             return named("task.attr.estimate", TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes))
         }
         return named("task.attr.quantity", next.quantityGoal.map { TaskAttributeFormatter.quantityText(goal: $0) })
+    }
+}
+
+/// Typing in the title or the notes. It is one step from the first change on, so
+/// that Cmd+Z takes it back with the caret still there, and it outlives the page.
+@MainActor
+private final class HeaderTextStep {
+    private let nameKey: String
+    private let before: TaskEditorDraft
+    /// `before` with the text as it was last saved.
+    var after: TaskEditorDraft
+    private let context: SceneContext
+    private weak var page: ProjectPageViewController?
+    private var isRegistered = false
+
+    init(nameKey: String, before: TaskEditorDraft, page: ProjectPageViewController) {
+        self.nameKey = nameKey
+        self.before = before
+        after = before
+        context = page.context
+        self.page = page
+    }
+
+    func register() {
+        guard isRegistered == false else { return }
+        isRegistered = true
+        context.undoManager?.record(
+            name: AppStrings.localized(nameKey), owner: self, notifies: false, retainOwner: true
+        ) { [weak self] in self?.undo() ?? .failed }
+    }
+
+    /// Text that is as it was before leaves no step behind.
+    func finish() {
+        guard after.hasChanges(from: before) == false else { return }
+        context.undoManager?.removeAllActions(withTarget: self)
+    }
+
+    private func undo() -> UndoStepOutcome {
+        let isOffScreen = page?.isVisibleOnScreen != true
+        page?.willUndoHeaderText()
+        guard context.feedbackRouter.perform({
+            try context.store.saveTaskDraft(before, from: after, selectsSavedTask: false)
+        }) != nil else { return .failed }
+        page?.didUndoHeaderText()
+        if isOffScreen {
+            context.undoManager?.postNotice(
+                actionName: String(format: AppStrings.localized("undo.page.projectTextFormat"), before.title), isRedo: false
+            )
+        }
+        return .undone
     }
 }

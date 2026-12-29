@@ -469,7 +469,7 @@ class PageEditorViewController: ListViewController {
         context.undoManager?.removeAllActions(withTarget: pageUndoTarget)
     }
 
-    private var isVisibleOnScreen: Bool {
+    var isVisibleOnScreen: Bool {
         guard isViewLoaded, let window = view.window else { return false }
         var ancestor: UIView? = view
         while let current = ancestor {

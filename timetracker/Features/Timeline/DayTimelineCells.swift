@@ -5,7 +5,6 @@ struct TimelinePlanBlockItem: Equatable {
     let taskID: UUID?
     let presentation: TimelineLinePresentation
     let timeRangeText: String
-    let startTimeText: String
     /// How much of the plan is recorded, while its timer runs.
     let progress: CGFloat?
     let placement: DayTimelineGeometry.PlanPlacement
@@ -125,6 +124,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
 
         metaLabel.attributedText = meta(item, style: style)
+        // One line gets smaller to fit. With the name of a day it takes two.
+        let isOneDay = Calendar.current.isDate(item.placement.fullInterval.start, inSameDayAs: item.placement.fullInterval.end)
+        metaLabel.numberOfLines = narrow && !isOneDay ? 2 : 1
         let titleStyle: UIFont.TextStyle = narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection))
         let note = NSMutableAttributedString()
@@ -183,16 +185,14 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         ].compactMap(\.self).joined(separator: ", ")
     }
 
-    /// Orange says that it runs into its neighbor. Two beside each other have room
-    /// for both times, more only for the first. "Yesterday" or "tomorrow" takes the
-    /// place of the duration.
+    /// Orange says that it runs into its neighbor. "Yesterday" or "tomorrow" takes
+    /// the place of the duration.
     private func meta(_ item: TimelinePlanBlockItem, style: UIFont.TextStyle) -> NSAttributedString {
         let place = item.placement
         let conflict = place.isConflicting
         let muted: UIColor = item.presentation.isCompleted ? .tertiaryLabel : .secondaryLabel
-        let time = place.isNarrowConflict && place.laneCount > 2 ? item.startTimeText : item.timeRangeText
         let oneDay = Calendar.current.isDate(place.fullInterval.start, inSameDayAs: place.fullInterval.end)
-        return NSAttributedString(string: conflict || !oneDay ? time : "\(time) · \(item.durationText)", attributes: [
+        return NSAttributedString(string: conflict || !oneDay ? item.timeRangeText : "\(item.timeRangeText) · \(item.durationText)", attributes: [
             .font: Theme.font(style, weight: conflict ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection),
             .foregroundColor: conflict ? .systemOrange : muted,
         ])

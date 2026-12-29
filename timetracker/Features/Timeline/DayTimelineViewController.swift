@@ -281,9 +281,6 @@ final class DayTimelineViewController: UIViewController,
             return TimelinePlanBlockItem(
                 taskID: line.taskID, presentation: presentation,
                 timeRangeText: TimelinePlanActions.timeRangeText(fullInterval: p.fullInterval, dayInterval: dayInterval, calendar: cal),
-                startTimeText: p.fullInterval.start < dayInterval.start
-                    ? "–\(TimeDisplayFormatter.hourMinute(p.fullInterval.end, calendar: cal))"
-                    : TimeDisplayFormatter.hourMinute(p.fullInterval.start, calendar: cal),
                 progress: runningLineIDs.contains(line.id) ? progress(line, p.fullInterval) : nil, placement: p
             )
         }

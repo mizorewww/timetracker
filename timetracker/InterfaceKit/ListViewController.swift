@@ -87,6 +87,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
     }
 
+    /// Keeps the bar off the timer or the keyboard below it.
+    private static let bottomBarSpacing: CGFloat = 8
+
     /// Floats above the safe area or the keyboard. The list scrolls below it.
     var bottomBar: UIView? {
         didSet {
@@ -119,15 +122,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         bottomBar.addInteraction(bottomBarEdge)
         bottomBar.snp.makeConstraints { make in
             make.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
-            make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide)
-            make.bottom.lessThanOrEqualTo(view.keyboardLayoutGuide.snp.top)
-            make.bottom.equalTo(view.safeAreaLayoutGuide).priority(.high)
+            make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).offset(-Self.bottomBarSpacing)
+            make.bottom.lessThanOrEqualTo(view.keyboardLayoutGuide.snp.top).offset(-Self.bottomBarSpacing)
+            make.bottom.equalTo(view.safeAreaLayoutGuide).offset(-Self.bottomBarSpacing).priority(.high)
         }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let height = bottomBar?.frame.height ?? 0
+        let height = bottomBar.map { $0.frame.height + Self.bottomBarSpacing } ?? 0
         guard collectionView.contentInset.bottom != height else { return }
         collectionView.contentInset.bottom = height
         collectionView.verticalScrollIndicatorInsets.bottom = height

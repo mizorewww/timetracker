@@ -174,6 +174,20 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         collectionView.scrollToItem(at: indexPath, at: position, animated: animated && view.window != nil)
     }
 
+    /// Brings a section to the top, header first, as far as there is content below.
+    func scrollToSection(_ id: String) {
+        updatePropertiesIfNeeded()
+        collectionView.layoutIfNeeded()
+        guard let index = dataSource.snapshot().indexOfSection(id),
+              let header = collectionView.layoutAttributesForSupplementaryElement(
+                  ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: index)
+              )
+        else { return }
+        let insets = collectionView.adjustedContentInset
+        let visible = CGSize(width: 1, height: collectionView.bounds.height - insets.top - insets.bottom)
+        collectionView.scrollRectToVisible(CGRect(origin: header.frame.origin, size: visible), animated: true)
+    }
+
     /// Puts the caret into the text of a row that may just have been added.
     func beginEditing(row id: String) {
         reload()
@@ -471,7 +485,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             if let tint = action.tint { contextual.backgroundColor = tint }
             return contextual
         })
-        configuration.performsFirstActionWithFullSwipe = first.allowsFullSwipe && first.isDestructive == false
+        // The start side is where the system's back swipe begins.
+        configuration.performsFirstActionWithFullSwipe = side == \.trailingSwipe && first.allowsFullSwipe && first.isDestructive == false
         return configuration
     }
 
@@ -666,11 +681,21 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }
 }
 
+/// Takes touches up to the edges of its row, where a thumb lands.
+private final class RowMenuButton: UIButton {
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard let superview else { return super.point(inside: point, with: event) }
+        let place = convert(point, to: superview)
+        let isBeyondStart = effectiveUserInterfaceLayoutDirection == .rightToLeft ? place.x <= frame.maxX : place.x >= frame.minX
+        return superview.bounds.contains(place) && isBeyondStart
+    }
+}
+
 private final class RowCell: UICollectionViewListCell {
     let icon = IconView()
 
     private(set) lazy var menuButton: UIButton = {
-        let button = UIButton(configuration: .plain())
+        let button = RowMenuButton(configuration: .plain())
         button.configuration?.image = UIImage(systemName: "ellipsis")
         // The list sizes an accessory by its content.
         button.configuration?.contentInsets.top = 12

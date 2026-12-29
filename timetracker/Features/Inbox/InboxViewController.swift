@@ -144,24 +144,8 @@ final class InboxViewController: ListViewController {
             configuration: { _ in
                 ViewConfiguration<ChecklistRowView>(
                     insets: .init(top: 2, leading: 6, bottom: 2, trailing: 6),
-                    make: {
-                        let row = ChecklistRowView()
-                        let menuButton = UIButton(configuration: .bare)
-                        menuButton.configuration?.image = UIImage(systemName: "ellipsis")
-                        menuButton.configuration?.baseForegroundColor = .secondaryLabel
-                        menuButton.showsMenuAsPrimaryAction = true
-                        menuButton.accessibilityLabel = AppStrings.localized("common.more")
-                        menuButton.toolTip = menuButton.accessibilityLabel
-                        menuButton.maximumContentSizeCategory = IconView.maximumContentSizeCategory
-                        menuButton.snp.makeConstraints { $0.size.equalTo(Theme.minimumTarget) }
-                        row.trailing.addArrangedSubview(menuButton)
-                        return row
-                    },
-                    update: { row in
-                        row.configure(content)
-                        let button = row.trailing.arrangedSubviews.first as? UIButton
-                        button?.menu = RowAction.menu(menu)
-                    }
+                    make: { ChecklistRowView() },
+                    update: { row in row.configure(content) }
                 )
             },
             onSelect: { [weak self] in
@@ -173,6 +157,7 @@ final class InboxViewController: ListViewController {
         ) { [weak self] in self?.confirmDelete(item) }]
         // A pointer cannot swipe, so the menu offers these as well.
         row.menu = menu
+        row.showsMenuButton = true
         return row
     }
 

@@ -31,6 +31,11 @@ struct TimeTrackerLiveActivityWidget: Widget {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                             .privacySensitive()
+                        if let count = context.state.otherRunningCount {
+                            Text(verbatim: "+\(count)")
+                                .font(.caption2.weight(.semibold))
+                                .layoutPriority(1)
+                        }
                     }
                     .frame(maxWidth: 62, alignment: .leading)
                 }

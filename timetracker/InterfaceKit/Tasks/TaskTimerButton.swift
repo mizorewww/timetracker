@@ -73,21 +73,27 @@ extension TimeTrackerStore {
 }
 
 extension SceneContext {
-    /// Start and stop are one button, so the second half of a double tap would
-    /// take back the first. Only for buttons: a command is never dropped.
-    func isDoubleTap(onTimerOf taskID: UUID) -> Bool {
-        let stopped = store.recentlyStoppedTimer.flatMap { $0.taskID == taskID ? $0.stoppedAt : nil }
-        guard let changed = store.activeSegment(for: taskID)?.createdAt ?? stopped else { return false }
-        return (0 ..< 1).contains(Date().timeIntervalSince(changed))
-    }
-
-    /// For the button of a task: stops its running timer, or starts (or switches to) the task.
-    func toggleTimer(for task: TaskNode) {
-        guard isDoubleTap(onTimerOf: task.id) == false else { return }
-        if let segment = store.activeSegment(for: task.id) {
+    /// For every button that starts or stops: stops the task's running timer, or
+    /// starts (or switches to) the task.
+    ///
+    /// The second half of a double tap would take back the first, or stop the
+    /// next timer that took its place, so it is ignored. A command never is.
+    func toggleTimer(
+        for taskID: UUID,
+        movesToToday: Bool = false,
+        alongside: Bool = false,
+        onStart: @escaping () -> Void = {}
+    ) {
+        func isJustNow(_ date: Date?) -> Bool {
+            date.map { (0 ..< 1).contains(Date().timeIntervalSince($0)) } ?? false
+        }
+        let lastStop = store.lastStop
+        if let segment = store.activeSegment(for: taskID) {
+            guard !isJustNow(segment.createdAt), !isJustNow(lastStop?.date) else { return }
             stop(segment)
         } else {
-            start(task)
+            guard lastStop?.taskID != taskID || !isJustNow(lastStop?.date) else { return }
+            start(taskID: taskID, movesToToday: movesToToday, alongside: alongside, onStart: onStart)
         }
     }
 

@@ -154,6 +154,18 @@ class PageEditorViewController: ListViewController {
         if let editingLine { DispatchQueue.main.async { [weak self] in self?.revealLine(editingLine) } }
     }
 
+    /// A row above that grows must not push the caret below the bar.
+    override func updateProperties() {
+        super.updateProperties()
+        guard let editingLine else { return }
+        let height = collectionView.contentSize.height
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            collectionView.layoutIfNeeded()
+            if collectionView.contentSize.height != height { textView(for: editingLine)?.revealCaret() }
+        }
+    }
+
     // MARK: - Subclass Hooks
 
     var supportsIndentation: Bool { false }
@@ -175,7 +187,7 @@ class PageEditorViewController: ListViewController {
     func toggleTimer(_ line: PageEditorLine) {
         guard let taskID = line.taskID, let task = store.task(for: taskID) else { return }
         let actionTask = store.rowActionTarget(for: task).actionTask
-        context.toggleTimer(for: actionTask)
+        context.toggleTimer(for: actionTask.id)
     }
 
     func startTimerAlongside(_ line: PageEditorLine) {

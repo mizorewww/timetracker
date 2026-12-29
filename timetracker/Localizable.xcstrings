@@ -20563,6 +20563,29 @@
         }
       }
     },
+    "timerBar.notePlaceholderFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: where to pick up next"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：下次从哪继续"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：下次從哪繼續"
+          }
+        }
+      }
+    },
     "timerBar.resumeTitleFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -20881,52 +20904,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "這天的紀錄 · %@"
-          }
-        }
-      }
-    },
-    "today.week.next": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next Week"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一周"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一週"
-          }
-        }
-      }
-    },
-    "today.week.previous": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previous Week"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一周"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一週"
           }
         }
       }

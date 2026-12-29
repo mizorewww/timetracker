@@ -1,7 +1,7 @@
 import CoreGraphics
 import UIKit
 
-/// Local drag payload shared across the timeline, tray, and `WeekStripView`.
+/// Local drag payload shared across the timeline, tray, and the week strip.
 final class TimelineDragPayload: NSObject {
     enum Source {
         case scheduledLine(lineID: UUID, durationMinutes: Int, grabOffsetY: CGFloat)
@@ -141,7 +141,7 @@ final class TimelinePlanActions {
             let running = store.activeSegment(for: taskID) != nil
             list.append(RowAction(title: AppStrings.localized(running ? "timer.action.stop" : "task.action.startTimer"), symbol: running ? "stop.fill" : "play.fill") { [self] in
                 TaskTimerButton.playFeedback()
-                context.toggleTimer(for: task)
+                context.toggleTimer(for: task.id)
             })
         }
         if let onEditTime {

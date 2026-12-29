@@ -370,7 +370,7 @@ final class ProjectPageViewController: PageEditorViewController {
             onToggleSkip: { [weak self] in self?.toggleSkip($0) },
             onTimerTap: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
-                context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask)
+                context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask.id)
             },
             onStartAlongside: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }

@@ -463,7 +463,7 @@ final class TasksViewController: SearchableListViewController {
                 ) { view in
                     view.configure(content, isSelecting: state.isEditing)
                     view.onTimer = {
-                        self?.context.toggleTimer(for: actionTask)
+                        self?.context.toggleTimer(for: actionTask.id)
                     }
                     view.onStartAlongside = {
                         self?.context.start(actionTask, alongside: true)

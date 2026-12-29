@@ -529,7 +529,7 @@ final class TaskPickerViewController: SearchableListViewController {
         return .task(
             content,
             id: "running.\(segment.id)",
-            onTimer: { [context] in context.stop(segment) },
+            onTimer: { [context] in context.toggleTimer(for: segment.taskID) },
             onSelect: onEditRunningSegment.map { edit in
                 { edit(segment.id) }
             }
@@ -538,13 +538,8 @@ final class TaskPickerViewController: SearchableListViewController {
 
     private func runTimerAction(_ taskID: UUID, alongside: Bool = false) {
         // A second tap while the sheet leaves would hit the row that moved there.
-        guard navigationController?.isBeingDismissed != true, context.isDoubleTap(onTimerOf: taskID) == false,
-              let task = store.task(for: taskID) else { return }
-        if let segment = store.activeSegment(for: taskID) {
-            context.stop(segment)
-        } else {
-            context.start(task, alongside: alongside, onStart: onDismiss)
-        }
+        guard navigationController?.isBeingDismissed != true else { return }
+        context.toggleTimer(for: taskID, alongside: alongside, onStart: onDismiss)
     }
 
     // MARK: - Empty state

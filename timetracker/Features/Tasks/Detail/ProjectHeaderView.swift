@@ -185,17 +185,18 @@ final class ProjectHeaderView: UIView {
         titleContainer.addSubview(titleView)
 
         completionButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview()
+            make.leading.equalTo(titleContainer.layoutMarginsGuide)
             completionCenterY = make.centerY.equalTo(titleView.snp.top).constraint
             make.bottom.lessThanOrEqualToSuperview()
         }
         symbolButton.snp.makeConstraints { make in
-            make.leading.verticalEdges.equalToSuperview()
+            make.leading.equalTo(symbolContainer.layoutMarginsGuide)
+            make.verticalEdges.equalToSuperview()
         }
         titleView.snp.makeConstraints { make in
             titleTopMargin = make.top.equalToSuperview().offset(8).constraint
             make.leading.equalTo(completionButton.snp.trailing).offset(Self.titleSpacing)
-            make.trailing.equalToSuperview()
+            make.trailing.equalTo(titleContainer.layoutMarginsGuide)
         }
 
         occurrenceLabel.font = .preferredFont(forTextStyle: .subheadline)
@@ -209,8 +210,6 @@ final class ProjectHeaderView: UIView {
             titleBottomMargin = make.bottom.equalToSuperview().inset(6).constraint
         }
 
-        chipsView.scrollsToScreenEdges = true
-
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
         elapsedLabel.textColor = .systemRed
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
@@ -220,8 +219,8 @@ final class ProjectHeaderView: UIView {
         timerContainer.addSubview(timerRow)
         timerRow.snp.makeConstraints { make in
             make.top.bottom.equalToSuperview().inset(4)
-            timerLeading = make.leading.equalToSuperview().constraint
-            make.trailing.lessThanOrEqualToSuperview()
+            timerLeading = make.leading.equalTo(timerContainer.layoutMarginsGuide).constraint
+            make.trailing.lessThanOrEqualTo(timerContainer.layoutMarginsGuide)
         }
 
         notesView.placeholder = AppStrings.localized("project.notes.placeholder")
@@ -230,19 +229,23 @@ final class ProjectHeaderView: UIView {
         notesContainer.addSubview(notesView)
         notesView.snp.makeConstraints { make in
             make.verticalEdges.equalToSuperview().inset(6)
-            notesLeading = make.leading.equalToSuperview().constraint
-            make.trailing.equalToSuperview()
+            notesLeading = make.leading.equalTo(notesContainer.layoutMarginsGuide).constraint
+            make.trailing.equalTo(notesContainer.layoutMarginsGuide)
         }
 
         separator.backgroundColor = .separator
         separatorContainer.addSubview(separator)
         separator.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(8)
-            make.horizontalEdges.equalToSuperview()
+            make.horizontalEdges.equalTo(separatorContainer.layoutMarginsGuide)
             make.bottom.equalToSuperview()
             separatorHeight = make.height.equalTo(1 / max(traitCollection.displayScale, 1)).constraint
         }
 
+        // Only the chips scroll through the margins of the page.
+        for view in [stack, symbolContainer, titleContainer, chipsView, timerContainer, notesContainer, separatorContainer] {
+            view.preservesSuperviewLayoutMargins = true
+        }
         stack.axis = .vertical
         stack.spacing = 2
         stack.pin(to: self)

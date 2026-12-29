@@ -285,7 +285,7 @@ class PageEditorViewController: ListViewController {
                     swapTitles: swaps.map(\.title)
                 ),
                 configuration: { [weak self] state in
-                    ViewConfiguration<PageLineView>(insets: Self.insets(for: line)) { view in
+                    ViewConfiguration<PageLineView>(insets: Self.insets(for: line), fillsWidth: true) { view in
                         guard let self else { return }
                         // The cell also asks again between two reloads, when more has been typed.
                         let current = self.lines.first { $0.id == line.id } ?? line

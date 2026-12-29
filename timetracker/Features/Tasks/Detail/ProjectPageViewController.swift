@@ -409,7 +409,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 revision: store.taskReadModelRevision
             ),
             configuration: { _ in
-                ViewConfiguration<ProjectHeaderView>(insets: .zero) { view in
+                ViewConfiguration<ProjectHeaderView>(insets: .zero, fillsWidth: true) { view in
                     view.configure(content)
                 }
             }

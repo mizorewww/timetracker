@@ -13,6 +13,7 @@ final class TaskAttributeChipsView: UIView {
 
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
+    private var stackEdges: Constraint?
 
     private let startButton = UIButton(configuration: .tinted())
     private let dueButton = UIButton(configuration: .tinted())
@@ -29,18 +30,26 @@ final class TaskAttributeChipsView: UIView {
     private var areNotificationsDenied = false
 
     var contentInsets: NSDirectionalEdgeInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16) {
-        didSet {
-            guard contentInsets != oldValue else { return }
-            stack.snp.updateConstraints { make in
-                make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets)
-            }
-            invalidateIntrinsicContentSize()
-        }
+        didSet { if contentInsets != oldValue { updateInsets() } }
     }
 
-    /// On a page without cards the row runs on below the page's margins.
-    var scrollsToScreenEdges = false {
-        didSet { scrollView.clipsToBounds = !scrollsToScreenEdges }
+    /// On a page without cards the row scrolls through the page's margins.
+    override var preservesSuperviewLayoutMargins: Bool {
+        didSet { updateInsets() }
+    }
+
+    override func layoutMarginsDidChange() {
+        super.layoutMarginsDidChange()
+        updateInsets()
+    }
+
+    private func updateInsets() {
+        var insets = contentInsets
+        if preservesSuperviewLayoutMargins {
+            insets.leading += directionalLayoutMargins.leading
+            insets.trailing += directionalLayoutMargins.trailing
+        }
+        stackEdges?.update(inset: insets)
     }
 
     override init(frame: CGRect) {
@@ -59,7 +68,7 @@ final class TaskAttributeChipsView: UIView {
             make.height.equalTo(scrollView.frameLayoutGuide)
         }
         stack.snp.makeConstraints { make in
-            make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets)
+            stackEdges = make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets).constraint
         }
 
         let menuButtons = [startButton, dueButton, remindButton, repeatButton, estimateButton]

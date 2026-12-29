@@ -11133,6 +11133,29 @@
         }
       }
     },
+    "project.undo.attributeFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@"
+          }
+        }
+      }
+    },
     "project.undo.clearedAttribute": {
       "extractionState": "manual",
       "localizations": {
@@ -11198,29 +11221,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已取消跳過"
-          }
-        }
-      }
-    },
-    "project.undo.updatedAttribute": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Updated"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已更新"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已更新"
           }
         }
       }

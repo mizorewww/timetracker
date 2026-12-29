@@ -1210,37 +1210,33 @@ final class ProjectPageViewController: PageEditorViewController {
         return String(format: AppStrings.localized("project.completedAtFormat"), dayText, timeText)
     }
 
+    /// A date says by itself which one it is. The other values need the name of the attribute.
     private static func attributeUndoMessage(
         from previous: TaskAttributeValues,
         to next: TaskAttributeValues
     ) -> String {
-        let now = Date()
+        func named(_ nameKey: String, _ value: String?) -> String {
+            String(
+                format: AppStrings.localized("project.undo.attributeFormat"),
+                AppStrings.localized(nameKey),
+                value ?? AppStrings.localized("project.undo.clearedAttribute")
+            )
+        }
         if previous.startDayKey != next.startDayKey {
-            if let text = TaskAttributeFormatter.startDayText(dayKey: next.startDayKey, now: now) { return text }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return TaskAttributeFormatter.startDayText(dayKey: next.startDayKey) ?? named("task.attr.start", nil)
         }
         if previous.dueAt != next.dueAt {
-            if let dueAt = next.dueAt { return TaskAttributeFormatter.dueText(date: dueAt, now: now) }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return next.dueAt.map { TaskAttributeFormatter.dueText(date: $0) } ?? named("task.attr.due", nil)
         }
         if previous.remindAt != next.remindAt {
-            if let remindAt = next.remindAt { return TaskAttributeFormatter.remindText(date: remindAt, now: now) }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return next.remindAt.map { TaskAttributeFormatter.remindText(date: $0) } ?? named("task.attr.remind", nil)
         }
         if previous.recurrence != next.recurrence {
-            if let text = TaskAttributeFormatter.recurrenceText(draft: next.recurrence) { return text }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return named("task.attr.repeat", TaskAttributeFormatter.recurrenceText(draft: next.recurrence))
         }
         if previous.estimatedMinutes != next.estimatedMinutes {
-            if let text = TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes) { return text }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return named("task.attr.estimate", TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes))
         }
-        if previous.quantityGoal != next.quantityGoal {
-            if let goal = next.quantityGoal {
-                return TaskAttributeFormatter.quantityText(goal: goal)
-            }
-            return AppStrings.localized("project.undo.clearedAttribute")
-        }
-        return AppStrings.localized("project.undo.updatedAttribute")
+        return named("task.attr.quantity", next.quantityGoal.map { TaskAttributeFormatter.quantityText(goal: $0) })
     }
 }

@@ -27,12 +27,11 @@ final class IconView: UIImageView {
         fatalError("init(coder:) is not supported")
     }
 
-    /// The same for every symbol, so that the titles beside them line up.
+    /// The same for every symbol, so that the titles beside them line up. A wide one
+    /// reaches a little into the space around it.
     override var intrinsicContentSize: CGSize {
         let side = Self.side(textStyle, compatibleWith: traitCollection)
-        let imageWidth = super.intrinsicContentSize.width
-        let width = imageWidth.isFinite ? max(side, ceil(imageWidth)) : side
-        return CGSize(width: width, height: side)
+        return CGSize(width: side, height: side)
     }
 
     static func side(_ textStyle: UIFont.TextStyle = .title3, compatibleWith traits: UITraitCollection?) -> CGFloat {

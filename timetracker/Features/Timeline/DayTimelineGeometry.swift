@@ -195,12 +195,14 @@ nonisolated struct DayTimelineColumnMetrics: Equatable, Sendable {
     let actual: Span?
     let dividerX: CGFloat?
 
-    init(totalWidth: CGFloat, gutterWidth: CGFloat, mode: DayTimelineColumnMode) {
+    /// Records of the same time get a lane each that a finger can hit, up to half of the width.
+    init(totalWidth: CGFloat, gutterWidth: CGFloat, mode: DayTimelineColumnMode, actualLanes: Int) {
         self.gutterWidth = gutterWidth
         self.mode = mode
         let contentW = totalWidth - gutterWidth - 8
         let usable = contentW - 8
-        let planW = (usable * 0.64).rounded(.down)
+        let actualW = min(max(usable * 0.36, CGFloat(actualLanes) * Theme.minimumTarget), usable * 0.5)
+        let planW = (usable - actualW).rounded(.down)
         plan = contentW > 0 && mode != .actualOnly ? Span(x: gutterWidth, width: mode == .both ? planW : contentW) : nil
         actual = contentW > 0 && mode != .planOnly ? Span(x: mode == .both ? (gutterWidth + planW + 8) : gutterWidth, width: mode == .both ? (usable - planW) : contentW) : nil
         dividerX = contentW > 0 && mode == .both ? (gutterWidth + planW + 4) : nil

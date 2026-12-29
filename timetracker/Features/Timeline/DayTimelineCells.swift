@@ -311,13 +311,16 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         let barW: CGFloat = laneCount > 1 ? 4 : 5
         solidBar.frame = CGRect(x: 0, y: 0, width: barW, height: b.height)
         solidBar.layer.cornerRadius = barW / 2
-        let x = barW + 5
-        let w = max(0, b.width - x - 4)
+        let isNarrow = b.width < 56
+        let x = barW + (isNarrow ? 3 : 5)
+        let w = max(0, b.width - x - (isNarrow ? 1 : 4))
         let (lineH, durH) = (ceil(titleLabel.font.lineHeight), ceil(elapsedLabel.font.lineHeight))
-        titleLabel.isHidden = w < 24
-        elapsedLabel.isHidden = titleLabel.isHidden || b.height < lineH + durH + 6
+        // A narrow lane gives its height to the title, which wraps.
+        elapsedLabel.isHidden = isNarrow || b.height < lineH + durH + 6
         runningDot.isHidden = elapsedLabel.isHidden || !isRunning
-        if !titleLabel.isHidden { titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(lineH, max(0, b.height - 6))) }
+        titleLabel.numberOfLines = isNarrow ? 0 : 1
+        let titleH = isNarrow ? titleLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height : lineH
+        titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(titleH, max(0, b.height - 6)))
         if !elapsedLabel.isHidden {
             let durY = titleLabel.frame.maxY + 1
             let durX = isRunning ? (x + 10) : x

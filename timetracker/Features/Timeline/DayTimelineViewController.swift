@@ -258,7 +258,8 @@ final class DayTimelineViewController: UIViewController,
         let sample = TimeDisplayFormatter.hourMinute(cal.date(bySettingHour: 23, minute: 59, second: 0, of: Date())!) as NSString
         let gutterW = max(50, max(ceil(sample.size(withAttributes: [.font: tickFont]).width), ceil(sample.size(withAttributes: [.font: nowFont]).width) + 14) + 14)
         let showsToggle = view.traitCollection.preferredContentSizeCategory.isAccessibilityCategory && width < 520 && hasActual
-        let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both))
+        let actualLanes = TimelineLaneAssigner.assign(snap.timeline.entries.map(\.interval)).placements.map(\.laneCount).max() ?? 1
+        let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both), actualLanes: actualLanes)
         let nowH = max(28, ceil(nowFont.lineHeight) + 8)
 
         let g = DayTimelineGeometry(
@@ -272,6 +273,9 @@ final class DayTimelineViewController: UIViewController,
         )
         geometry = g
 
+        // A task planned twice runs in the block of now, not in both.
+        let running = Dictionary(grouping: scheduled.filter { $0.taskID.flatMap(store.activeSegment(for:)) != nil }, by: \.taskID)
+        let runningLineIDs = Set(running.values.compactMap { lines in lines.first { (store.plannedInterval(for: $0)?.end ?? now) > now } ?? lines.last }.map(\.id))
         planItems = g.planPlacements.compactMap { p in
             guard let line = scheduled.first(where: { $0.id == p.id }) else { return nil }
             return TimelinePlanBlockItem(
@@ -279,7 +283,7 @@ final class DayTimelineViewController: UIViewController,
                 timeRangeText: TimelinePlanActions.timeRangeText(fullInterval: p.fullInterval, dayInterval: dayInterval, calendar: cal),
                 startTimeText: TimeDisplayFormatter.hourMinute(max(p.fullInterval.start, dayInterval.start), calendar: cal),
                 durationText: DurationFormatter.compact(p.fullInterval.wholeSeconds),
-                isRunning: line.taskID.map { store.activeSegment(for: $0) != nil } ?? false, placement: p
+                isRunning: runningLineIDs.contains(line.id), placement: p
             )
         }
         actualItems = g.actualPlacements.compactMap { p in

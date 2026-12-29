@@ -10,7 +10,7 @@ final class DayTimelineCollectionViewLayout: UICollectionViewLayout {
     static let bottomInset: CGFloat = 44
 
     var geometry: DayTimelineGeometry? { didSet { if oldValue != geometry { invalidateLayout() } } }
-    var columnMetrics = DayTimelineColumnMetrics(totalWidth: 0, gutterWidth: 52, mode: .both) {
+    var columnMetrics = DayTimelineColumnMetrics(totalWidth: 0, gutterWidth: 52, mode: .both, actualLanes: 1) {
         didSet { if oldValue != columnMetrics { invalidateLayout() } }
     }
 

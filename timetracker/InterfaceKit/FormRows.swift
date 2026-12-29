@@ -264,7 +264,10 @@ extension ListRow {
     /// The number pad has no key that closes it.
     static func doneBar(for field: UITextField) -> UIView {
         let bar = UIToolbar()
-        bar.items = [.flexibleSpace(), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in
+        // The system's Done is a blue check mark and looks like the one that saves.
+        bar.items = [.flexibleSpace(), UIBarButtonItem(primaryAction: UIAction(
+            title: AppStrings.done, image: UIImage(systemName: "keyboard.chevron.compact.down")
+        ) { [weak field] _ in
             field?.resignFirstResponder()
         })]
         bar.sizeToFit()

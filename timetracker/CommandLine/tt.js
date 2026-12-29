@@ -432,6 +432,17 @@
   const sortedDayLineRows = key => (db.pageLines ?? []).filter(r => r.dayKey === key && !r.projectID)
     .sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
 
+  // As `PageLine.isCompleted` and `setCompleted` in the app: a tick is the task's own, unless the
+  // line names a step or a repeating task that has none that day.
+  const lineTask = row => row.taskID ? byID(db.tasks, workTaskID(row.taskID, row.dayKey)) : undefined
+  const keepsOwnTick = (row, t) => !t || row.text.trim() !== "" || isRepeating(t.id)
+  function setLineDone(row, done) {
+    if (row.kind !== "task") { if (done) fail("done: only a task line can be done"); return }
+    const t = lineTask(row), own = keepsOwnTick(row, t)
+    if (own) setCompleted(row, done)
+    if (t && !(own && done)) setCompleted(t, done)
+  }
+
   function makeDayLineView(row) {
     const v = {}
     readOnly(v, "id", () => row.id)
@@ -445,7 +456,10 @@
     rw(v, "startsAt", () => row.startsAt, val => { row.startsAt = formatDate(val, "startsAt") })
     rw(v, "minutes", () => row.minutes, val => { row.minutes = val ?? null })
     rw(v, "reason", () => row.reason, val => { row.reason = (val == null || val === "") ? null : text(val, "reason") })
-    rw(v, "done", () => row.completedAt !== null, val => { row.completedAt = flag(val, "done") ? (row.completedAt ?? localISO(new Date())) : null })
+    rw(v, "done", () => {
+      const t = lineTask(row)
+      return row.kind === "task" && ((keepsOwnTick(row, t) && row.completedAt !== null) || (t?.completedAt ?? null) !== null)
+    }, val => setLineDone(row, flag(val, "done")))
     const proxy = sealView(v, "day line")
     lineRowByView.set(proxy, row)
     return proxy
@@ -457,7 +471,13 @@
     let next = nextSortOrder(prev)
     const rows = items.map(item => {
       const backed = item && typeof item === "object" ? lineRowByView.get(item) : null
-      if (backed) { backed.dayKey = key; return backed }
+      if (backed) {
+        if (backed.startsAt && backed.dayKey !== key) {
+          const at = new Date(backed.startsAt), [y, m, d] = key.split("-").map(Number)
+          at.setFullYear(y, m - 1, d); backed.startsAt = localISO(at)
+        }
+        backed.dayKey = key; return backed
+      }
       const values = typeof item === "string" ? { text: item } : item
       checkFields(values, order, "day line")
       const row = { id: uuid(), dayKey: key, projectID: null, kind: "text", text: "", taskID: null, startsAt: null, minutes: null, reason: null, completedAt: null, sortOrder: next }

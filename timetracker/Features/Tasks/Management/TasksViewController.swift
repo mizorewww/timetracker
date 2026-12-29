@@ -15,7 +15,13 @@ final class TasksViewController: SearchableListViewController {
     private let context: SceneContext
     private var store: TimeTrackerStore { context.store }
 
-    private var collapsedSectionIDs: Set<String> = []
+    private static let collapsedSectionsDefaultsKey = "tasks.collapsedSectionIDs"
+    private var collapsedSectionIDs = Set(
+        UserDefaults.standard.stringArray(forKey: collapsedSectionsDefaultsKey) ?? []
+    ) {
+        didSet { UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: Self.collapsedSectionsDefaultsKey) }
+    }
+
     private var expandedCompletedSectionIDs: Set<String> = []
     private var inlineAddSectionID: String?
     private var revealedTaskID: UUID?

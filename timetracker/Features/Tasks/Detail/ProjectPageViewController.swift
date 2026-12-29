@@ -970,7 +970,13 @@ final class ProjectPageViewController: PageEditorViewController {
     private func beginAddingNotes() {
         view.endEditing(true)
         isAddingNotes = true
-        UIView.performWithoutAnimation { reload(); updatePropertiesIfNeeded() }
+        UIView.performWithoutAnimation {
+            reload()
+            updatePropertiesIfNeeded()
+            // Only a row on screen can take the caret.
+            scrollToRow(Self.headerRowID, animated: false)
+            collectionView.layoutIfNeeded()
+        }
         cell(forRow: Self.headerRowID)?.firstDescendant(ProjectHeaderView.self)?.focusNotes()
     }
 

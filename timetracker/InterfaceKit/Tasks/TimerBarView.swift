@@ -196,7 +196,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         noteField.font = Theme.font(.subheadline)
         noteField.adjustsFontForContentSizeCategory = true
         noteField.textColor = .label
-        noteField.placeholder = AppStrings.localized("timerBar.notePlaceholder")
         noteField.returnKeyType = .done
         noteField.clearButtonMode = .never
         noteField.borderStyle = .none
@@ -280,9 +279,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         detailSpacer.hide(when: singleLine)
         textStack.axis = singleLine ? .horizontal : .vertical
         textStack.spacing = singleLine ? 8 : 1
+        textStack.alignment = singleLine ? .center : .fill
         // In one line the title gives way to how many more run.
         detailLabel.setContentCompressionResistancePriority(singleLine ? .required : .defaultLow, for: .horizontal)
-        textStack.alignment = singleLine ? .center : .fill
         configureUndoButton(singleLine: singleLine)
         applyCurrentMode()
     }
@@ -379,6 +378,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
             bodyControl.hide(when: isEditingNote)
             noteField.hide(when: isEditingNote == false)
+            noteField.placeholder = String(format: AppStrings.localized("timerBar.notePlaceholderFormat"), stopped.title)
 
             if isEditingNote {
                 configurePrimaryButton(

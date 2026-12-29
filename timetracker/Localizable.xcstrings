@@ -17596,6 +17596,29 @@
         }
       }
     },
+    "timerBar.notePlaceholderFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: where to pick up next"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：下次从哪继续"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：下次從哪繼續"
+          }
+        }
+      }
+    },
     "timerBar.resumeTitleFormat": {
       "extractionState": "manual",
       "localizations": {

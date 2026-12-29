@@ -86,6 +86,11 @@ extension TimeTrackerStore {
         taskDomainStore.recurrence.workTaskID(for: taskID)
     }
 
+    /// The task that repeats, of which the given one is a day, or the task itself.
+    func repeatingTaskID(for taskID: UUID) -> UUID {
+        taskDomainStore.recurrence.occurrence(ofTask: taskID)?.templateTaskID ?? taskID
+    }
+
     /// The task the timer and the tick of a page line act on.
     func workTask(of line: PageLine) -> TaskNode? {
         _ = taskReadModelRevision
@@ -322,7 +327,7 @@ extension TimeTrackerStore {
         var seenDisplayIDs = Set<UUID>()
         var result: [TaskRowActionTarget] = []
         for id in quickStartTaskIDs {
-            guard let task = taskByID[taskDomainStore.recurrence.occurrence(ofTask: id)?.templateTaskID ?? id],
+            guard let task = taskByID[repeatingTaskID(for: id)],
                   isTaskVisible(task) else { continue }
             let target = rowActionTarget(for: task)
             guard seenDisplayIDs.insert(target.displayTask.id).inserted else { continue }
@@ -388,28 +393,6 @@ extension TimeTrackerStore {
 
     func taskSearchResults(matching query: String) -> [TaskNode] {
         taskTreeReadIndex.taskIDs(matching: query).compactMap { taskByID[$0] }
-    }
-
-    /// Tasks-page row supplements (recurrence role + quantity progress).
-    /// Built once per task-read-model revision: every input (recurrence
-    /// rules/occurrences, quantity goals/entries, visibility) changes only
-    /// through the task domain refresh, which bumps `taskReadModelRevision`.
-    /// Rebuilds cost a full pass over all visible tasks, so repeated body
-    /// evaluations of the Tasks page reuse the cached projection.
-    func taskManagementRowSupplementProjection()
-        -> TaskManagementRowSupplementProjection
-    {
-        if let cached = taskManagementRowSupplementProjectionCache,
-           cached.revision == taskReadModelRevision
-        {
-            return cached.projection
-        }
-        let projection = TaskManagementRowSupplementProjection(store: self)
-        taskManagementRowSupplementProjectionCache = (
-            revision: taskReadModelRevision,
-            projection: projection
-        )
-        return projection
     }
 
     func path(for task: TaskNode) -> String {

@@ -28,8 +28,6 @@ struct TaskRowActionTarget {
     let displayTask: TaskNode
     /// The task that starting/stopping a timer and completing act on.
     let actionTask: TaskNode
-    /// Non-nil when the row represents a repeating task (enabled or disabled).
-    let recurrenceTemplateID: UUID?
     /// True only when repeating is actively enabled.
     let isRepeating: Bool
 
@@ -52,7 +50,7 @@ extension TimeTrackerStore {
     func isTaskRecurrenceTemplate(_ task: TaskNode) -> Bool {
         _ = taskReadModelRevision
         return incompleteRecurrenceTemplateTaskIDs.contains(task.id) ||
-            taskRecurrenceRules.contains { $0.templateTaskID == task.id }
+            taskRecurrenceRules.contains { $0.templateTaskID == task.id && $0.isEnabled }
     }
 
     func isGeneratedRecurrenceTask(taskID: UUID) -> Bool {
@@ -322,7 +320,6 @@ extension TimeTrackerStore {
             return TaskRowActionTarget(
                 displayTask: task,
                 actionTask: task,
-                recurrenceTemplateID: nil,
                 isRepeating: false
             )
         }
@@ -334,7 +331,6 @@ extension TimeTrackerStore {
         return TaskRowActionTarget(
             displayTask: template,
             actionTask: actionTask,
-            recurrenceTemplateID: template.id,
             isRepeating: isRepeating
         )
     }

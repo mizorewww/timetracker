@@ -12,17 +12,17 @@ nonisolated enum TaskTrackingAvailabilityService {
         return Set(tasks.map(\.id)).subtracting(hiddenTaskIDs)
     }
 
-    /// Tasks that can receive newly recorded time. A recurrence template is a
+    /// Tasks that can receive newly recorded time. While a task repeats it is a
     /// hierarchy container and blueprint; only its non-skipped generated
     /// occurrences are concrete work for Timer, Pomodoro, manual time, and
-    /// system surfaces.
+    /// system surfaces. A task that no longer repeats is ordinary work again.
     static func directWorkTaskIDs(
         tasks: [TaskNode],
         recurrenceRules: [TaskRecurrenceRule],
         recurrenceOccurrences: [TaskRecurrenceOccurrence] = []
     ) -> Set<UUID> {
         visibleTaskIDs(tasks: tasks)
-            .subtracting(recurrenceRules.map(\.templateTaskID))
+            .subtracting(recurrenceRules.filter(\.isEnabled).map(\.templateTaskID))
             .subtracting(tasks.filter(\.isCompleted).map(\.id))
             .subtracting(recurrenceOccurrences.filter { $0.skippedAt != nil }.map(\.generatedTaskID))
     }

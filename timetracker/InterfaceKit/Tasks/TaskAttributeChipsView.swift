@@ -132,21 +132,27 @@ final class TaskAttributeChipsView: UIView {
         configure(values: TaskAttributeValues(draft: draft), context: context)
     }
 
-    /// Saves `values` to an existing task through the store's single
-    /// `saveTaskDraft` command.
+    /// Saves `values` to an existing task through `SceneContext.saveTask`.
     @discardableResult
     static func save(
         values: TaskAttributeValues,
         forTaskID taskID: UUID,
-        in sceneContext: SceneContext
+        in sceneContext: SceneContext,
+        name: String,
+        toastIn host: UIViewController? = nil,
+        toastMessage: String? = nil
     ) -> Bool {
         guard let task = sceneContext.store.task(for: taskID) else { return false }
         let stored = sceneContext.store.editorDraft(for: task)
         var draft = stored
         values.applying(to: &draft)
-        return sceneContext.feedbackRouter.perform {
-            try sceneContext.store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
-        } != nil
+        return sceneContext.saveTask(
+            draft,
+            from: stored,
+            name: name,
+            toastIn: host,
+            toastMessage: toastMessage
+        )
     }
 
     // MARK: - Appearance

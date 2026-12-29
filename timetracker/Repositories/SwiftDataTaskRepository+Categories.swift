@@ -1,6 +1,14 @@
 import Foundation
 import SwiftData
 
+/// Captures a deleted category and the root tasks whose assignments were cleared
+/// alongside it, so undo restores both.
+nonisolated struct TaskCategoryDeletionChange: Equatable, Sendable {
+    let categoryID: UUID
+    let deletedAt: Date
+    let affectedRootTaskIDs: [UUID]
+}
+
 nonisolated extension SwiftDataTaskRepository {
     func categories() throws -> [TaskCategory] {
         try context.fetch(FetchDescriptor<TaskCategory>())
@@ -117,7 +125,8 @@ nonisolated extension SwiftDataTaskRepository {
         category.markMutated(at: Date(), deviceID: deviceID)
     }
 
-    func softDeleteCategory(categoryID: UUID) throws {
+    @discardableResult
+    func softDeleteCategory(categoryID: UUID) throws -> TaskCategoryDeletionChange {
         guard let category = try category(id: categoryID) else {
             throw TaskRepositoryError.categoryUnavailable
         }
@@ -129,6 +138,36 @@ nonisolated extension SwiftDataTaskRepository {
         let now = Date()
         category.markDeleted(at: now, deviceID: deviceID)
         assignments.forEach { $0.markDeleted(at: now, deviceID: deviceID) }
+        return TaskCategoryDeletionChange(
+            categoryID: categoryID,
+            deletedAt: category.deletedAt ?? now,
+            affectedRootTaskIDs: assignments.map(\.taskID)
+        )
+    }
+
+    /// Restores a soft-deleted category and reassigns every affected root task
+    /// that is still uncategorized.
+    @discardableResult
+    func restoreDeletedCategory(_ change: TaskCategoryDeletionChange) throws -> Bool {
+        let targetID = change.categoryID
+        let rows = try context.fetch(
+            FetchDescriptor<TaskCategory>(predicate: #Predicate { $0.id == targetID })
+        )
+        guard let category = rows.deduplicatedByID().first,
+              category.deletedAt == change.deletedAt
+        else {
+            return false
+        }
+        let now = Date()
+        category.deletedAt = nil
+        category.markMutated(at: now, deviceID: deviceID)
+        let rootTaskIDs = try Set(allNodes().filter { $0.parentID == nil }.map(\.id))
+        for taskID in change.affectedRootTaskIDs where rootTaskIDs.contains(taskID) {
+            if try categoryID(forRootTaskID: taskID) == nil {
+                try setCategoryAssignment(categoryID: change.categoryID, forRootTaskID: taskID, now: now)
+            }
+        }
+        return true
     }
 
     /// Stamps every write past all rows observed for the task, tombstones

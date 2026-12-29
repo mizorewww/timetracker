@@ -119,15 +119,12 @@ struct TaskActions {
             try context.store.setTasksCompleted(taskIDs: ids, isCompleted: completes)
         }) else { return }
         onPerformed?()
-        guard let presenter else { return }
-        UndoToast.show(
-            in: presenter,
-            message: ids.count == 1
-                ? String(format: AppStrings.localized(completes ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
-                : String.localizedStringWithFormat(AppStrings.localized("tasks.undo.completedCountFormat"), ids.count),
-            actionName: AppStrings.localized(completes ? "task.action.complete" : "task.action.reopen")
-        ) {
-            context.feedbackRouter.perform { try context.store.restoreCompletion(change) } != nil
+        let message = ids.count == 1
+            ? String(format: AppStrings.localized(completes ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
+            : String.localizedStringWithFormat(AppStrings.localized("tasks.undo.completedCountFormat"), ids.count)
+        context.registerUndo(name: message, toastIn: presenter) {
+            try $0.restoreCompletion(change)
+            return true
         }
     }
 
@@ -144,18 +141,14 @@ struct TaskActions {
         let archiveIDs = topLevel.map(\.id)
         guard context.presentationRouter.archiveTasks(archiveIDs, using: context.store) else { return }
         onPerformed?()
-        guard let presenter else { return }
         let message = if unique.count == 1 {
             String(format: AppStrings.localized("tasks.undo.archivedFormat"), unique[0].title)
         } else {
             String.localizedStringWithFormat(AppStrings.localized("tasks.undo.archivedCountFormat"), unique.count)
         }
-        UndoToast.show(
-            in: presenter,
-            message: message,
-            actionName: AppStrings.localized("task.action.archive")
-        ) {
-            context.feedbackRouter.perform { try context.store.unarchiveTasks(taskIDs: archiveIDs) } != nil
+        context.registerUndo(name: message, toastIn: presenter) {
+            try $0.unarchiveTasks(taskIDs: archiveIDs)
+            return true
         }
     }
 
@@ -215,13 +208,9 @@ struct TaskActions {
             } ?? nil
             guard let deletedAt else { return }
             onPerformed?()
-            guard let host = toastHost ?? presenter else { return }
-            UndoToast.show(
-                in: host,
-                message: undoMessage,
-                actionName: AppStrings.delete
-            ) {
-                context.feedbackRouter.perform { try context.store.restoreDeletedTasks(deletedAt: deletedAt) } != nil
+            context.registerUndo(name: undoMessage, toastIn: toastHost ?? presenter) {
+                try $0.restoreDeletedTasks(deletedAt: deletedAt)
+                return true
             }
         }
     }
@@ -271,15 +260,13 @@ struct TaskActions {
         let taskID = context.store.latestTaskID(for: target.displayTask.id)
         let nextIDs = isFavorited ? previousIDs.filter { $0 != taskID } : previousIDs + [taskID]
         guard context.feedbackRouter.perform({ try context.store.setQuickStartTaskIDs(nextIDs) }) != nil else { return }
-        UndoToast.show(
-            in: presenter,
-            message: String(
-                format: AppStrings.localized(isFavorited ? "tasks.undo.unfavoritedFormat" : "tasks.undo.favoritedFormat"),
-                target.displayTask.title
-            ),
-            actionName: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite")
-        ) {
-            context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) } != nil
+        let message = String(
+            format: AppStrings.localized(isFavorited ? "tasks.undo.unfavoritedFormat" : "tasks.undo.favoritedFormat"),
+            target.displayTask.title
+        )
+        context.registerUndo(name: message, toastIn: presenter) {
+            try $0.setQuickStartTaskIDs(previousIDs)
+            return true
         }
     }
 
@@ -304,7 +291,6 @@ struct TaskActions {
         }
         guard let snapshot, snapshot.isEmpty == false else { return false }
         onPerformed?()
-        guard let presenter else { return true }
         let destinationName: String = switch destination {
         case let .root(categoryID):
             categoryID.flatMap(context.store.taskCategory(for:))?.title
@@ -321,12 +307,9 @@ struct TaskActions {
                 destinationName
             )
         }
-        UndoToast.show(
-            in: presenter,
-            message: message,
-            actionName: AppStrings.localized("tasks.action.move.title")
-        ) {
-            context.feedbackRouter.perform { try context.store.restoreTaskMove(snapshot) } != nil
+        context.registerUndo(name: message, toastIn: presenter) {
+            try $0.restoreTaskMove(snapshot)
+            return true
         }
         return true
     }

@@ -94,6 +94,7 @@ extension TaskPickerViewController {
         guard trimmed.isEmpty == false, let categoryID = context.feedbackRouter.perform({
             try self.store.createTaskCategory(title: trimmed)
         }) else { return }
+        context.recordCategoryCreation(categoryID: categoryID)
         UISelectionFeedbackGenerator().selectionChanged()
         onSelectCategory(categoryID)
     }

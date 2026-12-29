@@ -17,7 +17,7 @@ enum UndoToast {
         message: String,
         actionName: String? = nil,
         onOpen: (() -> Void)? = nil,
-        undo: @escaping () -> Bool
+        undo: @escaping () -> UndoStepOutcome
     ) {
         let undoManager = viewController.viewIfLoaded?.window?.undoManager ?? viewController.undoManager
         let entry = UndoToastEntry(undoManager: undoManager, undo: undo)
@@ -45,10 +45,11 @@ enum UndoToast {
         present(toast, in: viewController, announcement: message)
     }
 
-    /// Dismisses any visible toast that has an Undo button in `window`, leaving
-    /// buttonless confirmation notices on screen.
-    static func dismissActionToasts(in window: UIWindow?) {
-        guard let window, let toast = activeToasts.object(forKey: window), toast.hasUndoButton else { return }
+    /// Dismisses any visible toast in `window`. Pass `onlyWithUndoButton: true`
+    /// so buttonless confirmation notices stay visible when the timer bar shows Undo.
+    static func dismiss(in window: UIWindow?, onlyWithUndoButton: Bool = false) {
+        guard let window, let toast = activeToasts.object(forKey: window) else { return }
+        if onlyWithUndoButton, toast.hasUndoButton == false { return }
         toast.dismiss(animated: true)
     }
 
@@ -80,9 +81,9 @@ enum UndoToast {
 private final class UndoToastEntry {
     private weak var undoManager: UndoManager?
     weak var toast: UndoToastView?
-    private var handler: (() -> Bool)?
+    private var handler: (() -> UndoStepOutcome)?
 
-    init(undoManager: UndoManager?, undo: @escaping () -> Bool) {
+    init(undoManager: UndoManager?, undo: @escaping () -> UndoStepOutcome) {
         self.undoManager = undoManager
         handler = undo
     }
@@ -92,24 +93,26 @@ private final class UndoToastEntry {
             _ = runOnce()
             return
         }
-        // When this entry is at the top of the stack, go through UndoManager so
-        // notifications fire cleanly without showing a redundant notice toast.
+        // Go through UndoManager when this entry sits on top so notifications
+        // and redo-stack clearing match Cmd+Z without a redundant "Undid" notice.
         if undoManager.canUndo, undoManager.topRetainedOwner === self {
             undoManager.performWithoutFeedback {
                 undoManager.undo()
             }
         } else {
             undoManager.removeAllActions(withTarget: self)
-            _ = runOnce()
+            if case let .refused(reason) = runOnce() {
+                undoManager.postNotice(reason)
+            }
         }
     }
 
-    func performFromUndoManager() -> Bool {
+    func performFromUndoManager() -> UndoStepOutcome {
         runOnce()
     }
 
-    private func runOnce() -> Bool {
-        guard let handler else { return false }
+    private func runOnce() -> UndoStepOutcome {
+        guard let handler else { return .failed }
         self.handler = nil
         toast?.dismiss(animated: true)
         return handler()

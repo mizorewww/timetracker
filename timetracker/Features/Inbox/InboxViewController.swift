@@ -82,7 +82,7 @@ final class InboxViewController: ListViewController {
                 view.draft = self?.captureDraft ?? ""
                 view.onType = { self?.captureDraft = $0 }
                 view.onSubmit = { title in
-                    context.feedbackRouter.perform { try context.store.addInboxItem(title: title) } ?? false
+                    context.addInboxItem(title: title)
                 }
             }
         })
@@ -92,6 +92,8 @@ final class InboxViewController: ListViewController {
 
     private func row(_ item: InboxItem) -> ListRow {
         let id = "item.\(item.id.uuidString)"
+        let itemID = item.id
+        let oldTitle = item.title
         let subtitle = contextSubtitle(for: item)
         let content = ChecklistRowView.Content(
             id: item.id,
@@ -101,7 +103,15 @@ final class InboxViewController: ListViewController {
             placeholder: AppStrings.localized("inbox.itemPlaceholder"),
             identifierPrefix: "inbox.item",
             onRename: { [context] title in
-                context.feedbackRouter.perform { try context.store.updateInboxItemTitle(item, title: title) }
+                guard let current = context.store.inboxItems.first(where: { $0.id == itemID }),
+                      context.feedbackRouter.perform({ try context.store.updateInboxItemTitle(current, title: title) }) == true
+                else { return }
+                let newTitle = UserText.singleLine(title)
+                let name = String(format: AppStrings.localized("undo.checklist.renamedFormat"), newTitle)
+                context.registerUndo(name: name) { store in
+                    guard let latest = store.inboxItems.first(where: { $0.id == itemID }) else { return false }
+                    return try store.updateInboxItemTitle(latest, title: oldTitle)
+                }
             },
             onToggle: { [weak self] in self?.toggle(item) }
         )
@@ -182,19 +192,13 @@ final class InboxViewController: ListViewController {
             reload()
         }
         let messageKey = nextCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"
-        let actionKey = nextCompleted ? "inbox.markCompleted" : "inbox.markOpen"
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized(messageKey), itemTitle),
-            actionName: AppStrings.localized(actionKey)
-        ) { [context] in
-            context.feedbackRouter.perform {
-                try context.store.setInboxItemCompleted(
-                    itemID: itemID,
-                    isCompleted: nextCompleted == false,
-                    completedAt: previousCompletedAt
-                )
-            } == true
+        let message = String(format: AppStrings.localized(messageKey), itemTitle)
+        context.registerUndo(name: message, toastIn: self) {
+            try $0.setInboxItemCompleted(
+                itemID: itemID,
+                isCompleted: nextCompleted == false,
+                completedAt: previousCompletedAt
+            )
         }
     }
 
@@ -205,18 +209,20 @@ final class InboxViewController: ListViewController {
         guard context.feedbackRouter.perform({ try self.store.deleteInboxItem(itemID: itemID) }) == true else {
             return
         }
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized("tasks.undo.deletedFormat"), itemTitle),
-            actionName: AppStrings.delete
-        ) { [context] in
-            context.feedbackRouter.perform { try context.store.restoreDeletedInboxItem(itemID: itemID) } == true
+        let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), itemTitle)
+        context.registerUndo(name: message, toastIn: self) {
+            try $0.restoreDeletedInboxItem(itemID: itemID)
         }
     }
 
     private func reorder(_ rowIDs: [String]) {
+        let previousIDs = store.openInboxItems.map(\.id)
         let itemIDs = rowIDs.compactMap { UUID(uuidString: String($0.dropFirst("item.".count))) }
-        context.feedbackRouter.perform { try store.reorderInboxItems(itemIDs) }
+        guard context.feedbackRouter.perform({ try store.reorderInboxItems(itemIDs) }) == true else { return }
+        context.registerUndo(name: AppStrings.localized("undo.inbox.reordered")) { store in
+            guard Set(store.openInboxItems.map(\.id)) == Set(previousIDs) else { return false }
+            return try store.reorderInboxItems(previousIDs)
+        }
     }
 
     /// The baseline is taken before the picker opens, so an item changed
@@ -257,19 +263,19 @@ final class InboxViewController: ListViewController {
         case let .checklist(taskID):
             store.task(for: taskID)?.title ?? ""
         }
+        let itemTitle = store.openInboxItems.first(where: { $0.id == baseline.itemID })?.title ?? ""
         guard let outcome = context.feedbackRouter.perform({
             try self.store.routeInboxItem(baseline: baseline, destination: destination)
         }) else { return false }
         let messageKey = outcome.isNewTask ? "inbox.filed.format" : "inbox.filed.checklistFormat"
-        UndoToast.show(
-            in: self,
+        context.registerUndo(
+            name: String(format: AppStrings.localized("undo.inbox.filedFormat"), itemTitle),
+            toastIn: self,
             message: String(format: AppStrings.localized(messageKey), destinationName),
-            actionName: AppStrings.localized("inbox.file.title"),
             onOpen: { [store] in store.openTaskDetail(outcome.taskID, in: .inbox) }
-        ) { [context] in
-            context.feedbackRouter.perform {
-                try context.store.undoRouteInboxItem(itemID: baseline.itemID, outcome: outcome)
-            } != nil
+        ) {
+            try $0.undoRouteInboxItem(itemID: baseline.itemID, outcome: outcome)
+            return true
         }
         return true
     }

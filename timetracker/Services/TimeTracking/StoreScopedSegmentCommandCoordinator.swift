@@ -1,13 +1,14 @@
 import Foundation
+import SwiftData
 
-/// Adds, edits and deletes time records.
+/// Adds, edits, deletes and restores time records.
 @MainActor
 struct StoreScopedSegmentCommandCoordinator {
     let session: StoreMutationSession
     var nowProvider: () -> Date = Date.init
 
     func addManualTime(draft: ManualTimeDraft, taskID: UUID) throws -> LedgerCommandResult {
-        try session.withLedger(now: nowProvider()) { ledger in
+        try withRecordChange(targetSegmentID: nil) { ledger in
             let segment = try ledger.time.addManualSegment(
                 taskID: taskID,
                 startedAt: draft.startedAt,
@@ -20,7 +21,7 @@ struct StoreScopedSegmentCommandCoordinator {
     }
 
     func update(draft: SegmentEditorDraft, taskID: UUID) throws -> LedgerCommandResult {
-        try session.withLedger(now: nowProvider()) { ledger in
+        try withRecordChange(targetSegmentID: draft.segmentID) { ledger in
             let (segment, run) = try target(draft.segmentID, expecting: draft.baseline, in: ledger)
             if segment.source == .pomodoro || run != nil, taskID == TimeSession.unassignedTaskID {
                 throw TimeTrackingRepositoryError.taskUnavailable
@@ -174,7 +175,7 @@ struct StoreScopedSegmentCommandCoordinator {
         fallbackTaskID: UUID? = nil,
         note: String?
     ) throws -> LedgerCommandResult {
-        try session.withLedger(now: nowProvider()) { ledger in
+        try withRecordChange(targetSegmentID: segmentID, fallbackTaskID: fallbackTaskID) { ledger in
             guard let segment = try ledger.time.resolveReadableSegment(
                 id: segmentID,
                 fallbackTaskID: fallbackTaskID,
@@ -195,7 +196,7 @@ struct StoreScopedSegmentCommandCoordinator {
     /// Deletes a record. A Pomodoro run cannot outlive the record it belongs
     /// to, so it is deleted with its whole session.
     func delete(segmentID: UUID, expectedBaseline: SegmentEditorDraftBaseline?) throws -> LedgerCommandResult {
-        try session.withLedger(now: nowProvider()) { ledger in
+        try withRecordChange(targetSegmentID: segmentID) { ledger in
             let (segment, run) = try target(segmentID, expecting: expectedBaseline, in: ledger)
             try noteSession(of: segment, in: ledger)
             if let run {
@@ -204,6 +205,74 @@ struct StoreScopedSegmentCommandCoordinator {
             }
             try ledger.time.softDeleteSegment(segmentID: segmentID)
             return segmentID
+        }
+    }
+
+    /// Verifies that every field changed by `change` still holds its post-change
+    /// value and writes back the prior values in one transaction. Returns empty
+    /// events without writing when anything diverged or would produce start > end.
+    func restore(_ change: RecordChange) throws -> LedgerCommandResult {
+        guard change.isEmpty == false else {
+            return LedgerCommandResult(segmentID: nil, events: [])
+        }
+        return try session.withLedger(now: nowProvider()) { ledger in
+            let segmentsByID: [UUID: TimeSegment] = try RecordChange.latestRows(for: change.segments, in: ledger.context)
+            let sessionsByID: [UUID: TimeSession] = try RecordChange.latestRows(for: change.sessions, in: ledger.context)
+            let runsByID: [UUID: PomodoroRun] = try RecordChange.latestRows(for: change.pomodoroRuns, in: ledger.context)
+
+            guard RecordChange.allMatch(change.segments, in: segmentsByID),
+                  RecordChange.allMatch(change.sessions, in: sessionsByID),
+                  RecordChange.allMatch(change.pomodoroRuns, in: runsByID)
+            else { return nil }
+
+            let now = ledger.now
+            let deviceID = ledger.time.deviceID
+            var touchedSessionIDs = Set<UUID>()
+            var primarySegmentID: UUID?
+
+            for item in change.segments {
+                guard let row = segmentsByID[item.id] else { continue }
+                ledger.note(row)
+                item.apply(to: row, now: now, deviceID: deviceID)
+                ledger.note(row)
+                touchedSessionIDs.insert(row.sessionID)
+                primarySegmentID = primarySegmentID ?? row.id
+            }
+            for item in change.sessions {
+                guard let row = sessionsByID[item.id] else { continue }
+                item.apply(to: row, now: now, deviceID: deviceID)
+                touchedSessionIDs.insert(row.id)
+            }
+            // Session-only restores (e.g. `setNote`) must still emit ledger events for their segments.
+            for segment in try ledger.time.segments(sessionIDs: touchedSessionIDs) {
+                ledger.note(segment)
+                primarySegmentID = primarySegmentID ?? segment.id
+            }
+            for item in change.pomodoroRuns {
+                guard let row = runsByID[item.id] else { continue }
+                ledger.note(row)
+                item.apply(to: row, now: now, deviceID: deviceID)
+                ledger.note(row)
+            }
+            return primarySegmentID
+        }
+    }
+
+    private func withRecordChange(
+        targetSegmentID: UUID?,
+        fallbackTaskID: UUID? = nil,
+        _ operation: (LedgerTransaction) throws -> UUID?
+    ) throws -> LedgerCommandResult {
+        try session.withFreshMutationContext { context in
+            let ledger = LedgerTransaction(context: context, now: nowProvider())
+            let before = try RecordTransactionSnapshot.capture(
+                targetSegmentID: targetSegmentID,
+                fallbackTaskID: fallbackTaskID,
+                in: ledger
+            )
+            let segmentID = try operation(ledger)
+            let change = before.diff(in: context)
+            return LedgerCommandResult(segmentID: segmentID, events: ledger.events, recordChange: change)
         }
     }
 

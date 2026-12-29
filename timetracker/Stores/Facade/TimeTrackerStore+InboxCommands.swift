@@ -3,9 +3,9 @@ import SwiftData
 
 extension TimeTrackerStore {
     @discardableResult
-    func addInboxItem(title: String) throws -> Bool {
+    func addInboxItem(title: String, id: UUID? = nil) throws -> Bool {
         try performStoreScopedInboxMutation { coordinator in
-            try coordinator.add(title: title)
+            try coordinator.add(title: title, id: id)
         }
     }
 
@@ -16,7 +16,8 @@ extension TimeTrackerStore {
         }
     }
 
-    func updateInboxItemTitle(_ item: InboxItem, title: String) throws {
+    @discardableResult
+    func updateInboxItemTitle(_ item: InboxItem, title: String) throws -> Bool {
         try performStoreScopedInboxMutation { coordinator in
             try coordinator.updateTitle(
                 itemID: item.id,
@@ -39,7 +40,8 @@ extension TimeTrackerStore {
         }
     }
 
-    func reorderInboxItems(_ orderedItemIDs: [UUID]) throws {
+    @discardableResult
+    func reorderInboxItems(_ orderedItemIDs: [UUID]) throws -> Bool {
         try performStoreScopedInboxMutation { coordinator in
             try coordinator.reorder(orderedItemIDs: orderedItemIDs)
         }

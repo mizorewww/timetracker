@@ -15,7 +15,7 @@ final class ProjectPageViewController: PageEditorViewController {
     private let returnDestination: TimeTrackerStore.DesktopDestination
     let session: TaskEditorSession
     private let registrationID = UUID()
-    private lazy var checklistSectionController = ProjectChecklistSection(session: session, page: self)
+    private lazy var checklistSectionController = ProjectChecklistSection(context: context, session: session, page: self)
     var range = AnalyticsRange.week
 
     private var showsChecklistSection = false
@@ -73,6 +73,10 @@ final class ProjectPageViewController: PageEditorViewController {
     override var supportsIndentation: Bool { true }
     override var showsAttributeChipsForEditingTask: Bool { true }
     override var documentVerticalInsets: (top: CGFloat, bottom: CGFloat)? { (top: 4, bottom: 48) }
+    override var pageUndoNoticeName: String? {
+        let title = store.task(for: taskID)?.title ?? navigationItem.backButtonTitle ?? ""
+        return String(format: AppStrings.localized("undo.page.projectTextFormat"), title)
+    }
 
     private var isHidingCompleted: Bool {
         get {
@@ -1047,10 +1051,13 @@ final class ProjectPageViewController: PageEditorViewController {
         guard let task = store.task(for: taskID) else { return }
         let draft = store.editorDraft(for: task)
         let picker = SymbolPickerViewController(symbolName: draft.iconName, colorHex: draft.colorHex) { [weak self] symbol, color in
-            self?.editTask {
-                $0.iconName = symbol
-                $0.colorHex = color
-            }
+            guard let self, let current = store.task(for: taskID) else { return }
+            let stored = store.editorDraft(for: current)
+            var updated = stored
+            updated.iconName = symbol
+            updated.colorHex = color
+            let name = String(format: AppStrings.localized("undo.task.symbolFormat"), current.title)
+            context.saveTask(updated, from: stored, name: name)
         }
         show(picker, sender: nil)
     }
@@ -1059,17 +1066,17 @@ final class ProjectPageViewController: PageEditorViewController {
         guard let task = store.task(for: targetTaskID) else { return }
         let previous = TaskAttributeValues(draft: store.editorDraft(for: task))
         guard previous != nextValues else { return }
-        guard TaskAttributeChipsView.save(values: nextValues, forTaskID: targetTaskID, in: context) else {
-            reload()
-            return
-        }
         let message = Self.attributeUndoMessage(from: previous, to: nextValues)
-        UndoToast.show(
-            in: self,
-            message: message,
-            actionName: message
-        ) { [context] in
-            TaskAttributeChipsView.save(values: previous, forTaskID: targetTaskID, in: context)
+        let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, message)
+        if TaskAttributeChipsView.save(
+            values: nextValues,
+            forTaskID: targetTaskID,
+            in: context,
+            name: actionName,
+            toastIn: self,
+            toastMessage: message
+        ) == false {
+            reload()
         }
     }
 
@@ -1083,14 +1090,18 @@ final class ProjectPageViewController: PageEditorViewController {
         guard context.feedbackRouter.perform({
             try store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped == false)
         }) != nil else { return }
-        UndoToast.show(
-            in: self,
-            message: AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped"),
-            actionName: skip.actionTitle
-        ) { [context] in
-            context.feedbackRouter.perform {
-                try context.store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
-            } != nil
+        let taskTitle = store.task(for: skip.taskID)?.title ?? store.task(for: taskID)?.title ?? ""
+        let actionName = String(
+            format: AppStrings.localized(skip.isSkipped ? "undo.task.unskippedFormat" : "undo.task.skippedFormat"),
+            taskTitle
+        )
+        context.registerUndo(
+            name: actionName,
+            toastIn: self,
+            message: AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
+        ) {
+            try $0.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
+            return true
         }
     }
 

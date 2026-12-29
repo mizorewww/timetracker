@@ -502,10 +502,13 @@ final class TasksViewController: SearchableListViewController {
         let initial = TaskEditorDraft(parentID: nil, categoryID: categoryID)
         var draft = initial
         draft.title = title
-        let createdID: UUID? = context.feedbackRouter.perform {
+        guard let createdID = context.feedbackRouter.perform({
             try store.saveTaskDraft(draft, from: initial, selectsSavedTask: false)
+        }) else {
+            return false
         }
-        return createdID != nil
+        context.recordTaskCreation(taskID: createdID, title: title)
+        return true
     }
 
     // MARK: - Actions & Undo
@@ -655,13 +658,23 @@ final class TasksViewController: SearchableListViewController {
 
     private func confirmDeletion(of category: TaskCategory) {
         let categoryID = category.id
+        let categoryTitle = category.title
         confirm(
-            title: String(format: AppStrings.localized("common.deleteNamedFormat"), category.title),
+            title: String(format: AppStrings.localized("common.deleteNamedFormat"), categoryTitle),
             message: AppStrings.localized("taskCategory.delete.confirm.message"),
             actionTitle: AppStrings.localized("taskCategory.delete")
-        ) { [context] in
-            guard let category = context.store.taskCategory(for: categoryID) else { return }
-            context.feedbackRouter.perform { try context.store.deleteTaskCategory(baseline: .init(category: category)) }
+        ) { [weak self, context] in
+            guard let self,
+                  let category = context.store.taskCategory(for: categoryID),
+                  let change = context.feedbackRouter.perform({
+                      try context.store.deleteTaskCategory(baseline: .init(category: category))
+                  })
+            else { return }
+            let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), categoryTitle)
+            let actionName = String(format: AppStrings.localized("undo.category.deletedFormat"), categoryTitle)
+            context.registerUndo(name: actionName, toastIn: self, message: message) {
+                try $0.restoreDeletedTaskCategory(change)
+            }
         }
     }
 
@@ -705,8 +718,9 @@ final class TasksViewController: SearchableListViewController {
     ) {
         guard next != previous, context.feedbackRouter.perform({ try save(store, next) }) != nil else { return }
         let message = AppStrings.localized(message)
-        UndoToast.show(in: self, message: message, actionName: message) { [context] in
-            context.feedbackRouter.perform { try save(context.store, previous) } != nil
+        context.registerUndo(name: message, toastIn: self) {
+            try save($0, previous)
+            return true
         }
     }
 }

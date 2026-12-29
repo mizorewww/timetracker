@@ -633,6 +633,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }
 
     func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
+        UndoToast.dismiss(in: view.window)
         isHoldingUpdates = true
     }
 
@@ -859,6 +860,8 @@ private final class RowCell: UICollectionViewListCell {
     private(set) lazy var menuButton: UIButton = {
         let button = RowMenuButton(configuration: .plain())
         button.configuration?.image = UIImage(systemName: "ellipsis")
+        // Without a text style of its own the symbol keeps the largest size it had.
+        button.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .body)
         // The list sizes an accessory by its content.
         button.configuration?.contentInsets.top = 12
         button.configuration?.contentInsets.bottom = 12

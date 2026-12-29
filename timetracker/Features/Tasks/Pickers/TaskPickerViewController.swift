@@ -256,40 +256,44 @@ final class TaskPickerViewController: SearchableListViewController {
 
         if let unassignedSegment = store.activeSegment(for: TimeSession.unassignedTaskID) {
             let segmentID = unassignedSegment.id
-            var classifyRow = ListRow.text(
+            rows.append(.detail(
                 id: "quick.classifyUnassigned",
-                title: AppStrings.localized("timer.picker.classifyUnassigned"),
+                DetailRow(
+                    icon: .init(symbol: "tag", tint: .tintColor),
+                    title: AppStrings.localized("timer.picker.classifyUnassigned")
+                ),
                 showsDisclosure: true
             ) { [weak self] in
                 self?.presentClassifyPicker(for: segmentID)
-            }
-            classifyRow = classifyRow.icon("tag", .tintColor)
-            rows.append(classifyRow)
+            })
         }
 
         if let previous = store.previousTimer {
             let title = previous.taskID == TimeSession.unassignedTaskID
                 ? AppStrings.localized("timer.picker.goBackUnassigned")
                 : String(format: AppStrings.localized("timer.picker.goBackFormat"), previous.title)
-            var goBackRow = ListRow.text(
+            rows.append(.detail(
                 id: "quick.goBack",
-                title: title
+                DetailRow(
+                    icon: .init(symbol: "arrow.uturn.backward.circle.fill", tint: .tintColor),
+                    title: title
+                )
             ) { [weak self] in
                 self?.runGoBack(to: previous)
-            }
-            goBackRow = goBackRow.icon("arrow.uturn.backward.circle.fill", .tintColor)
-            rows.append(goBackRow)
+            })
         }
 
         if store.activeSegment(for: TimeSession.unassignedTaskID) == nil {
-            var unassignedRow = ListRow.text(
+            var unassignedRow = ListRow.detail(
                 id: "quick.unassigned",
-                title: AppStrings.localized("timer.picker.startUnassigned")
+                DetailRow(
+                    icon: .init(symbol: "questionmark.circle", tint: .secondaryLabel),
+                    title: AppStrings.localized("timer.picker.startUnassigned")
+                )
             ) { [weak self] in
                 TaskTimerButton.playFeedback()
                 self?.startUnassigned(alongside: false)
             }
-            unassignedRow = unassignedRow.icon("questionmark.circle", .secondaryLabel)
             if store.timerPickerMode == .switchTimer {
                 unassignedRow.menu = TaskTimerButton.switchOrAlongsideActions(
                     onSwitch: { [weak self] in self?.startUnassigned(alongside: false) },
@@ -308,16 +312,9 @@ final class TaskPickerViewController: SearchableListViewController {
            store.latestTimerChange(at: Date())?.change == .start(segmentID: current.id)
         {
             TaskTimerButton.playFeedback()
-            switch context.feedbackRouter.perform({ try store.undoTimerChange(.start(segmentID: current.id)).segmentID }) {
-            case .some(.some):
-                context.undoManager?.pruneStaleTimerActions(using: store)
-                onDismiss()
-                return
-            case .none:
-                return
-            case .some(.none):
-                break
-            }
+            onDismiss()
+            context.undoTimerChange(.start(segmentID: current.id))
+            return
         }
         TaskTimerButton.playFeedback()
         context.start(taskID: previous.taskID, movesToToday: true, alongside: false, onStart: onDismiss)
@@ -337,7 +334,8 @@ final class TaskPickerViewController: SearchableListViewController {
             onDismiss: onDismiss,
             onSelect: { [weak self, context, onDismiss] chosenTaskID in
                 guard let self, didClassify == false, navigationController?.isBeingDismissed != true else { return }
-                if context.classifyRunningSegment(segmentID, to: chosenTaskID) {
+                let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+                if context.classifyRunningSegment(segmentID, to: chosenTaskID, toastIn: host) {
                     didClassify = true
                     onDismiss()
                 }
@@ -350,9 +348,13 @@ final class TaskPickerViewController: SearchableListViewController {
         let initial = TaskEditorDraft(parentID: nil, categoryID: nil)
         var draft = initial
         draft.title = title
-        return context.feedbackRouter.perform {
+        guard let taskID = context.feedbackRouter.perform({
             try store.saveTaskDraft(draft, from: initial, returnDestination: nil, selectsSavedTask: false)
+        }) else {
+            return nil
         }
+        context.recordTaskCreation(taskID: taskID, title: title)
+        return taskID
     }
 
     private func createAndStart(title: String) {

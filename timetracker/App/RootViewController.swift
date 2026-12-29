@@ -5,7 +5,9 @@ import UIKit
 final class RootViewController: UIViewController {
     private let context: SceneContext
     private var showsShell = false
-    private var historyJustMoved = false
+    private var hadFirstResponderBeforeHistoryMove = false
+    private var suppressNextRootHistoryCommand = false
+    private var isPerformingRootHistoryCommand = false
 
     private var sceneUndoManager: UndoManager? {
         context.undoManager ?? viewIfLoaded?.window?.undoManager
@@ -17,6 +19,11 @@ final class RootViewController: UIViewController {
         NotificationCenter.default.addObserver(
             self, selector: #selector(presentUndoNotice), name: .undoManagerDidApplyNamedStep, object: context.undoManager
         )
+        for name in [Notification.Name.NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(historyWillMove), name: name, object: context.undoManager
+            )
+        }
         for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(historyDidMove), name: name, object: context.undoManager
@@ -51,7 +58,6 @@ final class RootViewController: UIViewController {
         if action == #selector(performAppCommand) { return showsShell }
         if action == #selector(undo(_:)) {
             guard showsShell, let undoManager = sceneUndoManager else { return false }
-            undoManager.pruneStaleTimerActions(using: context.store)
             return undoManager.canUndo
         }
         if action == #selector(redo(_:)) {
@@ -64,7 +70,6 @@ final class RootViewController: UIViewController {
     override func validate(_ command: UICommand) {
         super.validate(command)
         if command.action == #selector(undo(_:)), let undoManager = sceneUndoManager {
-            undoManager.pruneStaleTimerActions(using: context.store)
             command.title = undoManager.undoMenuItemTitle
             return
         }
@@ -77,22 +82,41 @@ final class RootViewController: UIViewController {
         command.attributes = appCommand.isEnabled(in: context) ? [] : .disabled
     }
 
-    /// UIKit undoes for the focused text itself. When that step takes the focus away,
-    /// it hands the same key press on to here, which would take back a second step.
+    /// UIKit runs undo on the first responder first; if that step clears the first
+    /// responder, UIKit forwards the same keypress here. Track that exact transition
+    /// so we suppress only the duplicate forwarded call, never subsequent presses.
+    @objc private func historyWillMove() {
+        hadFirstResponderBeforeHistoryMove = isPerformingRootHistoryCommand == false
+            && viewIfLoaded?.window?.firstResponder != nil
+    }
+
     @objc private func historyDidMove() {
-        historyJustMoved = true
-        DispatchQueue.main.async { [weak self] in self?.historyJustMoved = false }
+        let lostFocus = hadFirstResponderBeforeHistoryMove && viewIfLoaded?.window?.firstResponder == nil
+        hadFirstResponderBeforeHistoryMove = false
+        guard lostFocus else { return }
+        suppressNextRootHistoryCommand = true
+        DispatchQueue.main.async { [weak self] in self?.suppressNextRootHistoryCommand = false }
     }
 
     @objc func undo(_: Any?) {
-        guard showsShell, historyJustMoved == false, let undoManager = sceneUndoManager else { return }
-        undoManager.pruneStaleTimerActions(using: context.store)
-        guard undoManager.canUndo else { return }
+        if suppressNextRootHistoryCommand {
+            suppressNextRootHistoryCommand = false
+            return
+        }
+        guard showsShell, let undoManager = sceneUndoManager, undoManager.canUndo else { return }
+        isPerformingRootHistoryCommand = true
+        defer { isPerformingRootHistoryCommand = false }
         undoManager.undo()
     }
 
     @objc func redo(_: Any?) {
-        guard showsShell, historyJustMoved == false, let undoManager = sceneUndoManager, undoManager.canRedo else { return }
+        if suppressNextRootHistoryCommand {
+            suppressNextRootHistoryCommand = false
+            return
+        }
+        guard showsShell, let undoManager = sceneUndoManager, undoManager.canRedo else { return }
+        isPerformingRootHistoryCommand = true
+        defer { isPerformingRootHistoryCommand = false }
         undoManager.redo()
     }
 
@@ -103,12 +127,11 @@ final class RootViewController: UIViewController {
               showsShell,
               let window = viewIfLoaded?.window,
               window.firstResponder == nil,
-              let undoManager = sceneUndoManager
+              let undoManager = sceneUndoManager,
+              undoManager.canUndo
         else {
             return
         }
-        undoManager.pruneStaleTimerActions(using: context.store)
-        guard undoManager.canUndo else { return }
         let presenter = topmostPresented
         guard presenter is UIAlertController == false else { return }
         let alert = UIAlertController(
@@ -129,48 +152,13 @@ final class RootViewController: UIViewController {
     }
 
     @objc private func presentUndoNotice(_ notification: Notification) {
-        guard let name = notification.userInfo?["name"] as? String else { return }
-        let key = notification.userInfo?["isRedo"] as? Bool == true ? "undo.notice.redoneFormat" : "undo.notice.undoneFormat"
-        let message = String(format: AppStrings.localized(key), name)
-        UndoToast.showNotice(in: visibleToastHost, message: message)
-    }
-
-    /// Drills through presented sheets and container controllers to the active visible page
-    /// so notices respect that page's safe area and bottom bar.
-    private var visibleToastHost: UIViewController {
-        var current = topmostPresented
-        if current is UIAlertController, let presenting = current.presentingViewController {
-            current = presenting
+        guard let message = notification.userInfo?["message"] as? String else { return }
+        var host = topmostPresented
+        while host is UIAlertController || host.isBeingDismissed,
+              let presenting = host.presentingViewController
+        {
+            host = presenting
         }
-        while true {
-            if let split = current as? UISplitViewController,
-               let secondary = split.viewController(for: .secondary)
-            {
-                current = secondary
-            } else if let tab = current as? UITabBarController,
-                      let selected = tab.selectedViewController
-            {
-                current = selected
-            } else if let nav = current as? UINavigationController,
-                      let top = nav.topViewController
-            {
-                current = top
-            } else if let shell = current as? ShellController,
-                      let child = shell.children.first
-            {
-                current = child
-            } else if let root = current as? RootViewController,
-                      let child = root.children.first
-            {
-                current = child
-            } else if let home = current as? HomeViewController,
-                      let active = home.activeToastHost
-            {
-                current = active
-            } else {
-                break
-            }
-        }
-        return current
+        UndoToast.showNotice(in: host.visibleToastHost, message: message)
     }
 }

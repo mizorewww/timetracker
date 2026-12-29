@@ -137,11 +137,11 @@ final class TimelineReplanViewController: ListViewController {
     private func advance(name: String?, undo: @escaping () -> Bool) {
         let index = currentIndex
         actions.context.undoManager?.record(name: name, owner: name == nil ? self : store) { [weak self, actions, displayedDay] in
-            guard undo() else { return false }
+            guard undo() else { return .failed }
             actions.timeline?.onSelectDay?(displayedDay)
             self?.currentIndex = index
             self?.reload()
-            return true
+            return .undone
         }
         currentIndex += 1
         reload()

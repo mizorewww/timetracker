@@ -96,11 +96,15 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     // MARK: - Commands
 
     override func save() {
-        do {
-            try context.store.commitSegmentDraft(draft)
+        let taskTitle = draft.taskID.map { context.store.taskDisplay(for: $0).title } ?? ""
+        let name = String(format: AppStrings.localized("undo.record.editedFormat"), taskTitle)
+        let saved = context.performRecordChange(
+            name: name,
+            onError: { [weak self] in self?.handleFailure($0, titleKey: "segment.save.error.title") },
+            operation: { try $0.commitSegmentDraft(draft) }
+        )
+        if saved {
             dismiss(animated: true)
-        } catch {
-            handleFailure(error, titleKey: "segment.save.error.title")
         }
     }
 
@@ -116,11 +120,19 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     }
 
     private func delete() {
-        do {
-            try context.store.deleteSegment(draft.segmentID, expectedBaseline: draft.baseline)
+        let taskTitle = initialDraft.taskID.map { context.store.taskDisplay(for: $0).title } ?? ""
+        let name = String(format: AppStrings.localized("undo.record.deletedFormat"), taskTitle)
+        let toastMessage = String(format: AppStrings.localized("undo.record.deletedToastFormat"), taskTitle)
+        let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+        let deleted = context.performRecordChange(
+            name: name,
+            toastIn: host,
+            toastMessage: toastMessage,
+            onError: { [weak self] in self?.handleFailure($0, titleKey: "segment.delete.error.title") },
+            operation: { try $0.deleteSegment(draft.segmentID, expectedBaseline: draft.baseline) }
+        )
+        if deleted {
             dismiss(animated: true)
-        } catch {
-            handleFailure(error, titleKey: "segment.delete.error.title")
         }
     }
 

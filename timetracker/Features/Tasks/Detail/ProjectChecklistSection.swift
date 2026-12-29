@@ -3,18 +3,23 @@ import UIKit
 
 /// The checklist section of a project page backed by `TaskEditorSession`.
 /// Preserves inline editing, completion toggles, drag reordering, symbol/color
-/// picking, IME composition, remote rebasing, and undoable item deletion.
+/// picking, IME composition, remote rebasing, and undoable checklist edits.
 final class ProjectChecklistSection {
     private static let addItemRow = "checklist.add"
 
+    private let context: SceneContext
     private let session: TaskEditorSession
     private unowned let page: ListViewController
+    /// Baseline captured when editing a checklist item starts so debounced
+    /// auto-saves collapse into a single undo step when editing ends.
+    private var editingBaseline: (itemID: UUID, stored: TaskEditorDraft, wasNew: Bool)?
     /// Runs when a discrete checklist edit is ready to save.
     var onCommit: () -> Void = {}
     /// Runs while typing inside a checklist item so debounced saves preserve input.
     var onTyping: () -> Void = {}
 
-    init(session: TaskEditorSession, page: ListViewController) {
+    init(context: SceneContext, session: TaskEditorSession, page: ListViewController) {
+        self.context = context
         self.session = session
         self.page = page
     }
@@ -31,8 +36,14 @@ final class ProjectChecklistSection {
             header: AppStrings.localized("editor.checklist.title"),
             rows: session.orderedChecklistItems.map(checklistRow) + [add],
             onReorder: { [self] rowIDs in
+                let before = session.stored
                 session.reorderChecklistItems(rowIDs.compactMap(UUID.init(uuidString:)))
-                onCommit()
+                let name = String(format: AppStrings.localized("undo.checklist.reorderedFormat"), before.title)
+                if context.saveTask(session.draft, from: before, name: name) {
+                    session.synchronize()
+                } else {
+                    session.draft = before
+                }
                 page.reload()
             }
         )
@@ -58,23 +69,41 @@ final class ProjectChecklistSection {
             colorHex: item.colorHex,
             placeholder: AppStrings.localized("editor.checklist.itemPlaceholder"),
             showsTrailingWhenIdle: ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex) == false,
-            onRename: { [session] title in session.updateChecklistItem(id: id) { $0.title = title } },
+            onRename: { [self] title in
+                captureEditingBaselineIfNeeded(for: id)
+                session.updateChecklistItem(id: id) { $0.title = title }
+            },
             onToggle: { [self] in
+                let before = session.stored
                 session.toggleChecklistItem(id: id)
-                onCommit()
+                let updated = session.draft.checklistItems.first { $0.id == id }
+                let title = updated?.title ?? item.title
+                let isCompleted = updated?.isCompleted ?? !item.isCompleted
+                let name = String(
+                    format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"),
+                    title
+                )
+                if context.saveTask(session.draft, from: before, name: name) {
+                    session.synchronize()
+                } else {
+                    session.draft = before
+                }
+                page.reload()
             },
             onType: { [self] text in
+                captureEditingBaselineIfNeeded(for: id)
                 session.updateChecklistItem(id: id) { $0.title = text }
                 onTyping()
             },
             onReturn: { [self] in addChecklistItem(after: id) },
             onDeleteEmpty: { [self] in
+                if editingBaseline?.itemID == id { editingBaseline = nil }
                 session.deleteUnsavedChecklistItem(id: id)
                 onCommit()
             },
             onEndEditing: { [self] in
                 session.finishEditingChecklistItem(id: id)
-                onCommit()
+                finishTextEditing(for: id)
             }
         )
         var row = ListRow(id: rowID, configuration: { [weak self] _ in
@@ -105,24 +134,48 @@ final class ProjectChecklistSection {
         return row
     }
 
+    private func captureEditingBaselineIfNeeded(for id: UUID) {
+        guard editingBaseline?.itemID != id else { return }
+        let wasNew = session.stored.checklistItems.contains(where: { $0.id == id }) == false
+        editingBaseline = (id, session.stored, wasNew)
+    }
+
+    private func finishTextEditing(for id: UUID) {
+        let baseline = editingBaseline?.itemID == id ? editingBaseline : nil
+        if baseline != nil { editingBaseline = nil }
+        onCommit()
+        guard let baseline else { return }
+        let saved = session.stored
+        guard saved.hasChanges(from: baseline.stored),
+              let item = saved.checklistItems.first(where: { $0.id == id }),
+              item.isBlank == false
+        else { return }
+        let key = baseline.wasNew ? "undo.checklist.addedFormat" : "undo.checklist.renamedFormat"
+        let name = String(format: AppStrings.localized(key), item.title)
+        context.recordTaskSaveUndo(from: baseline.stored, to: saved, name: name)
+    }
+
     private func deleteChecklistItem(id: UUID) {
         page.view.endEditing(true)
+        let before = session.stored
         guard let removed = session.deleteChecklistItem(id: id) else { return }
-        onCommit()
-        guard removed.item.isBlank == false else { return }
-        let item = removed.item
-        let index = removed.index
-        UndoToast.show(
-            in: page,
-            message: String(format: AppStrings.localized("tasks.undo.deletedFormat"), item.title),
-            actionName: AppStrings.delete
-        ) { [weak self] in
-            guard let self else { return false }
-            session.synchronize()
-            session.restoreChecklistItem(item, at: index)
+        guard removed.item.isBlank == false else {
             onCommit()
-            return true
+            return
         }
+        let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), removed.item.title)
+        if context.saveTask(
+            session.draft,
+            from: before,
+            name: message,
+            toastIn: page,
+            toastMessage: message
+        ) {
+            session.synchronize()
+        } else {
+            session.draft = before
+        }
+        page.reload()
     }
 
     private func openSymbolPicker(for id: UUID) {
@@ -131,11 +184,19 @@ final class ProjectChecklistSection {
         page.show(SymbolPickerViewController(
             symbolName: item.iconName, colorHex: item.colorHex, offersNone: true
         ) { [self] symbol, color in
+            let before = session.stored
             session.updateChecklistItem(id: id) {
                 $0.iconName = symbol
                 $0.colorHex = color
             }
-            onCommit()
+            let title = session.draft.checklistItems.first(where: { $0.id == id })?.title ?? item.title
+            let name = String(format: AppStrings.localized("undo.task.symbolFormat"), title)
+            if context.saveTask(session.draft, from: before, name: name) {
+                session.synchronize()
+            } else {
+                session.draft = before
+            }
+            page.reload()
         }, sender: nil)
     }
 }

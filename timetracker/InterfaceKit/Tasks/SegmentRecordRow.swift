@@ -17,18 +17,18 @@ extension ListRow {
         let taskID = segment.taskID
         let hasPage = store.isTaskDetailRouteValid(taskID)
         let display = store.display(for: segment)
-        let source: (title: String, tint: UIColor) = switch segment.source {
+        let source: (title: String, tint: UIColor)? = switch segment.source {
         // Adapted to the background, unlike the system's orange and pink.
         case .pomodoro: (AppStrings.pomodoro, .task(hex: "FF2D55") ?? .label)
         case .manual: (AppStrings.localized("source.manual"), .task(hex: "F97316") ?? .label)
-        default: (AppStrings.localized("source.timer"), .secondaryLabel)
+        default: nil
         }
         let record = SegmentRecordView.Record(
             id: segment.id,
             visual: display.visual,
             title: display.title,
-            source: source.title,
-            sourceTint: source.tint,
+            source: source?.title,
+            sourceTint: source?.tint,
             startedAt: entry?.startedAt ?? segment.startedAt,
             endedAt: entry.map { $0.isRunning ? nil : $0.endedAt } ?? segment.endedAt,
             showsDate: showsDate
@@ -110,14 +110,18 @@ extension ListRow {
                     context.feedbackRouter.present(SegmentMutationError.inconsistentSession)
                     return
                 }
+                let taskTitle = store.ledgerDomainStore.segment(for: segmentID).map(store.displayTitle(for:))
+                    ?? store.taskDisplay(for: taskID).title
                 let impact = SegmentDeletionImpact(baseline: baseline)
                 presenter?.confirm(
                     title: impact.confirmationTitle,
                     message: impact.confirmationMessage,
                     actionTitle: impact.confirmationActionTitle
-                ) {
-                    context.feedbackRouter.perform {
-                        try store.deleteSegment(segmentID, expectedBaseline: baseline)
+                ) { [weak presenter] in
+                    let name = String(format: AppStrings.localized("undo.record.deletedFormat"), taskTitle)
+                    let toastMessage = String(format: AppStrings.localized("undo.record.deletedToastFormat"), taskTitle)
+                    context.performRecordChange(name: name, toastIn: presenter, toastMessage: toastMessage) {
+                        try $0.deleteSegment(segmentID, expectedBaseline: baseline)
                     }
                 }
             },
@@ -126,14 +130,15 @@ extension ListRow {
     }
 }
 
-/// Time range and running duration above the task and how it was recorded.
+/// Task name (with non-timer source) above the time range and duration.
 final class SegmentRecordView: UIStackView {
     struct Record: Hashable {
         let id: UUID
         let visual: TaskVisualPresentation
         let title: String
-        let source: String
-        let sourceTint: UIColor
+        /// Nil for ordinary timed segments; shown only for Focus or Manual records.
+        let source: String?
+        let sourceTint: UIColor?
         let startedAt: Date
         /// Nil while running.
         let endedAt: Date?
@@ -152,29 +157,30 @@ final class SegmentRecordView: UIStackView {
     }
 
     private let icon = IconView()
-    private let rangeLabel = UILabel()
-    private let durationLabel = ElapsedTimeLabel()
     private let titleLabel = UILabel()
     private let sourceLabel = UILabel()
+    private let rangeLabel = UILabel()
+    private let durationLabel = ElapsedTimeLabel()
     private let topLine = UIStackView()
     private let bottomLine = UIStackView()
 
     init() {
         super.init(frame: .zero)
         isAccessibilityElement = true
+        titleLabel.font = Theme.font(.subheadline, weight: .semibold)
+        sourceLabel.font = Theme.font(.caption1, weight: .medium)
+        sourceLabel.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
         rangeLabel.font = Theme.font(.footnote, monospacedDigits: true)
         rangeLabel.textColor = .secondaryLabel
         durationLabel.font = Theme.font(.subheadline, monospacedDigits: true)
-        titleLabel.font = Theme.font(.subheadline, weight: .medium)
-        sourceLabel.font = Theme.font(.caption1, weight: .medium)
-        sourceLabel.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+        durationLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         for label in [rangeLabel, titleLabel, sourceLabel] {
             label.adjustsFontForContentSizeCategory = true
             label.numberOfLines = 0
         }
         for label in [durationLabel, sourceLabel] { label.setContentHuggingPriority(.required, for: .horizontal) }
-        for view in [rangeLabel, durationLabel] { topLine.addArrangedSubview(view) }
-        for view in [titleLabel, sourceLabel] { bottomLine.addArrangedSubview(view) }
+        for view in [titleLabel, sourceLabel] { topLine.addArrangedSubview(view) }
+        for view in [rangeLabel, durationLabel] { bottomLine.addArrangedSubview(view) }
         let lines = UIStackView(arrangedSubviews: [topLine, bottomLine])
         lines.axis = .vertical
         lines.spacing = 5
@@ -190,9 +196,9 @@ final class SegmentRecordView: UIStackView {
         fatalError("init(coder:) is not supported")
     }
 
-    /// The duration goes on while the record runs.
+    /// Matches the visual order (source if shown, time range, duration) while running.
     override var accessibilityValue: String? {
-        get { [rangeLabel, durationLabel, sourceLabel].compactMap(\.text).joined(separator: ", ") }
+        get { [sourceLabel, rangeLabel, durationLabel].compactMap(\.text).joined(separator: ", ") }
         set {}
     }
 
@@ -200,12 +206,13 @@ final class SegmentRecordView: UIStackView {
         accessibilityLabel = record.title
         accessibilityTraits = record.endedAt == nil ? [.button, .updatesFrequently] : .button
         icon.configure(record.visual)
-        rangeLabel.text = record.timeRange
-        durationLabel.configure(startedAt: record.startedAt, endedAt: record.endedAt)
-        durationLabel.textColor = record.endedAt == nil ? .tintColor : .secondaryLabel
         titleLabel.text = record.title
         sourceLabel.text = record.source
-        sourceLabel.textColor = record.sourceTint
+        sourceLabel.textColor = record.sourceTint ?? .secondaryLabel
+        sourceLabel.hide(when: record.source == nil)
+        rangeLabel.text = record.timeRange
+        durationLabel.configure(startedAt: record.startedAt, endedAt: record.endedAt)
+        durationLabel.textColor = record.endedAt == nil ? Theme.runningTime : .secondaryLabel
     }
 
     private func updateAxis() {

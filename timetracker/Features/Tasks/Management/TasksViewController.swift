@@ -412,12 +412,20 @@ final class TasksViewController: SearchableListViewController {
             trailingSpoken = nil
         }
 
+        let now = Date()
+        // Only a start day still ahead matters here.
+        let startDayKey = displayTask.startDayKey.flatMap { $0 > TaskAttributeFormatter.todayDayKey(now: now) ? $0 : nil }
+        let dates = displayTask.isCompleted ? [] : [
+            TaskAttributeFormatter.startDayText(dayKey: startDayKey, now: now),
+            displayTask.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
+        ].compactMap(\.self)
+
         let parentPath = showsParentPath ? identity.parentPath : nil
-        let spokenValue = ListFormatter.localizedString(byJoining: [
+        let spokenValue = ListFormatter.localizedString(byJoining: ([
             parentPath,
             target.isRepeating ? AppStrings.localized("task.recurrence.row.generated") : nil,
             trailingSpoken,
-        ].compactMap(\.self))
+        ] + dates).compactMap(\.self))
 
         let content = ProjectListRowContent(
             taskID: displayTask.id,
@@ -425,6 +433,8 @@ final class TasksViewController: SearchableListViewController {
             title: identity.title,
             visual: identity.visual,
             parentPath: parentPath,
+            dates: dates.isEmpty ? nil : dates.joined(separator: " · "),
+            isOverdue: displayTask.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } ?? false,
             isRepeating: target.isRepeating,
             isCompleted: displayTask.isCompleted,
             trailing: trailing,
@@ -538,7 +548,6 @@ final class TasksViewController: SearchableListViewController {
             title: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite"),
             swipeTitle: AppStrings.localized(isFavorited ? "tasks.swipe.unfavorite" : "tasks.swipe.favorite"),
             symbol: isFavorited ? "star.slash" : "star.fill",
-            allowsFullSwipe: true,
             tint: .systemOrange
         ) { [weak self] in
             self?.toggleFavorite(target)
@@ -546,7 +555,8 @@ final class TasksViewController: SearchableListViewController {
 
         let completeAction = RowAction(
             title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
-            symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
+            symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle",
+            tint: .systemGreen
         ) { [weak self] in
             guard let self else { return }
             TaskActions.toggleCompleted([actionTask], in: context, presenter: self)
@@ -590,7 +600,7 @@ final class TasksViewController: SearchableListViewController {
             TaskActions.confirmDelete([displayTask], in: context, presenter: self)
         }
 
-        let leading = [favoriteAction]
+        let leading = [completeAction, favoriteAction]
         let trailing = [deleteAction, archiveAction].filter(\.isEnabled)
         let menu = [completeAction, selectAction, favoriteAction, moveAction, archiveAction, deleteAction]
         return (leading, trailing, menu)

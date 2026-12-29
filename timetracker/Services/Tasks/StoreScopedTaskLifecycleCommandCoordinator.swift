@@ -1,6 +1,17 @@
 import Foundation
 import SwiftData
 
+/// When lines and tasks were completed before a command changed that, so undo
+/// writes back exactly the same.
+nonisolated struct CompletionChange: Equatable, Sendable {
+    var lines: [UUID: Date?] = [:]
+    var tasks: [UUID: Date?] = [:]
+
+    var events: Set<StoreDomainEvent> {
+        Set([lines.isEmpty ? nil : .pageLinesChanged, tasks.isEmpty ? nil : .tasksChanged].compactMap(\.self))
+    }
+}
+
 /// Serializes local task lifecycle changes with every timer admission for
 /// the same SwiftData store. The canonical subtree and active work set are
 /// fetched only after the shared store lock is held, and each transaction
@@ -90,27 +101,34 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
     func setCompleted(
         taskIDs: [UUID],
         isCompleted: Bool,
-        completedAt: Date? = nil,
         now: Date = Date()
-    ) throws -> Bool {
-        let uniqueIDs = Set(taskIDs)
-        guard uniqueIDs.isEmpty == false else { return false }
-        return try session.withFreshMutationContext { context in
+    ) throws -> CompletionChange {
+        try session.withFreshMutationContext { context in
             let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
-            let taskByID = try taskRepository.allNodes().latestByID()
-            let targets = try uniqueIDs.map { id -> TaskNode in
-                guard let task = taskByID[id] else {
-                    throw TaskLifecycleMutationError.taskNotFound
-                }
-                return task
+            var change = CompletionChange()
+            for id in Set(taskIDs) {
+                try taskRepository.setCompletedAt(taskID: id, now: now, recordingIn: &change) { isCompleted ? $0 ?? now : nil }
             }
-            var changed = false
-            for task in targets where task.isCompleted != isCompleted {
-                task.completedAt = isCompleted ? (completedAt ?? now) : nil
-                task.markMutated(at: now, deviceID: DeviceIdentity.current)
-                changed = true
+            return change
+        }
+    }
+
+    /// Writes back what `change` replaced, and returns what that replaced.
+    func restoreCompletion(_ change: CompletionChange, now: Date = Date()) throws -> CompletionChange {
+        try session.withFreshMutationContext { context in
+            let deviceID = DeviceIdentity.current
+            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+            var replaced = CompletionChange()
+            let lineIDs = Array(change.lines.keys)
+            for line in try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { lineIDs.contains($0.id) }))
+                .visibleDeduplicatedByID()
+            {
+                line.setCompletedAt(change.lines[line.id] ?? nil, now: now, deviceID: deviceID, recordingIn: &replaced)
             }
-            return changed
+            for (id, completedAt) in change.tasks {
+                try taskRepository.setCompletedAt(taskID: id, now: now, recordingIn: &replaced) { _ in completedAt }
+            }
+            return replaced
         }
     }
 

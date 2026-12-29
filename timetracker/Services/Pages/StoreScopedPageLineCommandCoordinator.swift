@@ -113,28 +113,25 @@ struct StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    func setCompleted(lineID: UUID, isCompleted: Bool) throws -> Set<StoreDomainEvent> {
+    /// Ticks the task of the line, or only the line where it `keepsOwnCompletion`.
+    /// Taking that tick off reopens the task too, or the line would stay done.
+    /// `setLineDone` in `tt.js` does the same.
+    func setCompleted(lineID: UUID, isCompleted: Bool) throws -> CompletionChange {
         try session.withFreshMutationContext { context in
-            guard let line = try visibleLine(id: lineID, context: context), line.kind == .task else { return [] }
+            var change = CompletionChange()
+            guard let line = try visibleLine(id: lineID, context: context), line.kind == .task else { return change }
             let now = Date(), deviceID = DeviceIdentity.current
             let repo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             let recurrence = try repo.recurrenceFacts()
-            let workTaskID = line.workTaskID(in: recurrence)
-            if let taskID = workTaskID, !line.keepsOwnCompletion(in: recurrence) {
-                return try repo.setTaskCompleted(taskID: taskID, isCompleted: isCompleted) ? [.tasksChanged] : []
+            let keepsOwn = line.keepsOwnCompletion(in: recurrence)
+            let next = { (completedAt: Date?) in isCompleted ? completedAt ?? now : nil }
+            if keepsOwn {
+                line.setCompletedAt(next(line.completedAt), now: now, deviceID: deviceID, recordingIn: &change)
             }
-            var events: Set<StoreDomainEvent> = []
-            if (line.completedAt != nil) != isCompleted {
-                line.completedAt = isCompleted ? now : nil
-                line.markMutated(at: now, deviceID: deviceID)
-                events.insert(.pageLinesChanged)
+            if let taskID = line.workTaskID(in: recurrence), !(keepsOwn && isCompleted) {
+                try repo.setCompletedAt(taskID: taskID, now: now, recordingIn: &change, next)
             }
-            if !isCompleted, let taskID = workTaskID,
-               try repo.setTaskCompleted(taskID: taskID, isCompleted: false)
-            {
-                events.insert(.tasksChanged)
-            }
-            return events
+            return change
         }
     }
 

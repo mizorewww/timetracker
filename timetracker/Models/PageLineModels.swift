@@ -80,6 +80,13 @@ nonisolated extension PageLine {
         hasCustomStep || workTaskID(in: recurrence).map(recurrence.isRepeating) ?? true
     }
 
+    func setCompletedAt(_ next: Date?, now: Date, deviceID: String, recordingIn change: inout CompletionChange) {
+        guard completedAt != next else { return }
+        change.lines.updateValue(completedAt, forKey: id)
+        completedAt = next
+        markMutated(at: now, deviceID: deviceID)
+    }
+
     func isCompleted(taskByID: [UUID: TaskNode], recurrence: TaskRecurrenceFacts) -> Bool {
         guard kind == .task else { return false }
         let taskCompleted = workTaskID(in: recurrence).flatMap { taskByID[$0]?.isCompleted }

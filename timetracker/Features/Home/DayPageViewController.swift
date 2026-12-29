@@ -164,9 +164,9 @@ final class DayPageViewController: PageEditorViewController {
             items.append(RowAction(
                 title: AppStrings.localized(completeWhole ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
                 symbol: completeWhole ? "checkmark.circle" : "arrow.uturn.backward.circle"
-            ) { [weak self] in
-                self?.setCompletionWithUndo(isCompleted: completeWhole) {
-                    try $0.setTaskCompleted(taskID: task.id, isCompleted: $1)
+            ) { [context] in
+                context.setCompletionWithUndo(isCompleted: completeWhole) {
+                    try $0.setTasksCompleted(taskIDs: [task.id], isCompleted: completeWhole)
                 }
             })
         }
@@ -210,12 +210,9 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func toggleCompletion(_ line: PageEditorLine) {
-        let lineID = line.id
-        // Taking the tick off a step reopens its finished task too, so undo finishes both.
-        let finishedTaskID = line.isStep ? line.taskID.flatMap(store.task(for:)).flatMap { $0.isCompleted ? $0.id : nil } : nil
-        setCompletionWithUndo(isCompleted: !(line.task?.isCompleted ?? false)) {
-            try $0.setPageLineCompleted(lineID: lineID, isCompleted: $1)
-            if $1, let finishedTaskID { try $0.setTaskCompleted(taskID: finishedTaskID, isCompleted: true) }
+        let isCompleted = !(line.task?.isCompleted ?? false)
+        context.setCompletionWithUndo(isCompleted: isCompleted) {
+            try $0.setPageLineCompleted(lineID: line.id, isCompleted: isCompleted)
         }
     }
 

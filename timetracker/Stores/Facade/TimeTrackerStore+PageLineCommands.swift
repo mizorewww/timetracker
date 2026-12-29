@@ -64,8 +64,9 @@ extension TimeTrackerStore {
         }.createdTaskIDs
     }
 
-    func setPageLineCompleted(lineID: UUID, isCompleted: Bool) throws {
-        try performStoreCommand(eventsForOutcome: { $0 }) { session in
+    @discardableResult
+    func setPageLineCompleted(lineID: UUID, isCompleted: Bool) throws -> CompletionChange {
+        try performStoreCommand(eventsForOutcome: \.events) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).setCompleted(
                 lineID: lineID, isCompleted: isCompleted
             )

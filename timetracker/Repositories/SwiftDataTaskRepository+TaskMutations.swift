@@ -109,12 +109,20 @@ nonisolated extension SwiftDataTaskRepository {
         return true
     }
 
-    @discardableResult
-    func setTaskCompleted(taskID: UUID, isCompleted: Bool, now: Date = Date()) throws -> Bool {
-        guard let node = try task(id: taskID), node.isCompleted != isCompleted else { return false }
-        node.completedAt = isCompleted ? now : nil
+    /// The only place that completes or reopens a stored task. `completedAt`
+    /// gets the time from before.
+    func setCompletedAt(
+        taskID: UUID,
+        now: Date,
+        recordingIn change: inout CompletionChange,
+        _ completedAt: (Date?) -> Date?
+    ) throws {
+        guard let node = try task(id: taskID) else { throw TaskLifecycleMutationError.taskNotFound }
+        let next = completedAt(node.completedAt)
+        guard node.completedAt != next else { return }
+        change.tasks.updateValue(node.completedAt, forKey: taskID)
+        node.completedAt = next
         node.markMutated(at: now, deviceID: deviceID)
-        return true
     }
 
     /// The subtasks of a project share one order with the lines of its page.

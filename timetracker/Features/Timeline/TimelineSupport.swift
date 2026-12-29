@@ -95,7 +95,8 @@ final class TimelinePlanActions {
 
     func toggleCompletion(_ lineID: UUID) {
         guard let line = store.pageLine(id: lineID) else { return }
-        context.setCompletionWithUndo(isCompleted: !store.isPageLineCompleted(line)) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: $1) }
+        let isCompleted = !store.isPageLineCompleted(line)
+        context.setCompletionWithUndo(isCompleted: isCompleted) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
     }
 
     @discardableResult

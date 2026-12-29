@@ -233,13 +233,6 @@ class PageEditorViewController: ListViewController {
         return (timerKind, active?.startedAt, runningIdentifier)
     }
 
-    func setCompletionWithUndo(
-        isCompleted: Bool,
-        apply: @escaping (TimeTrackerStore, Bool) throws -> Void
-    ) {
-        context.setCompletionWithUndo(isCompleted: isCompleted, apply: apply)
-    }
-
     func presentFieldAlert(
         title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
         keyboard: UIKeyboardType, onSave: @escaping (String?) -> Void

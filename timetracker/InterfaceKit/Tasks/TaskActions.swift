@@ -114,10 +114,10 @@ struct TaskActions {
         let completes = targets.contains { $0.isCompleted == false }
         let changed = targets.filter { $0.isCompleted != completes }
         guard let first = changed.first else { return }
-        let ids = changed.map(\.id), title = first.title, previousCompletedAt = first.completedAt
-        guard context.feedbackRouter.perform({
+        let ids = changed.map(\.id), title = first.title
+        guard let change = context.feedbackRouter.perform({
             try context.store.setTasksCompleted(taskIDs: ids, isCompleted: completes)
-        }) != nil else { return }
+        }) else { return }
         onPerformed?()
         guard let presenter else { return }
         UndoToast.show(
@@ -127,11 +127,7 @@ struct TaskActions {
                 : String.localizedStringWithFormat(AppStrings.localized("tasks.undo.completedCountFormat"), ids.count),
             actionName: AppStrings.localized(completes ? "task.action.complete" : "task.action.reopen")
         ) {
-            context.feedbackRouter.perform {
-                try context.store.setTasksCompleted(
-                    taskIDs: ids, isCompleted: completes == false, completedAt: previousCompletedAt
-                )
-            } != nil
+            context.feedbackRouter.perform { try context.store.restoreCompletion(change) } != nil
         }
     }
 

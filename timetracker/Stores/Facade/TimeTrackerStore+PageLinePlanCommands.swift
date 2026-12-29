@@ -119,6 +119,13 @@ extension TimeTrackerStore {
     }
 
     @discardableResult
+    func removePlannedPageLine(lineID: UUID) throws -> PlanChange? {
+        try performStoreCommand(eventsForOutcome: { $0 != nil ? [.pageLinesChanged] : [] }) { session in
+            try StoreScopedPageLineCommandCoordinator(session: session).removePlannedLine(lineID: lineID)
+        }
+    }
+
+    @discardableResult
     func returnPageLineToInbox(lineID: UUID) throws -> PlanChange? {
         try performStoreCommand(eventsForOutcome: { $0?.events ?? [] }) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).returnLineToInbox(lineID: lineID)

@@ -26,37 +26,33 @@ nonisolated enum TimelineDateMath {
     }
 
     /// Moves `date` onto `targetDay` preserving local wall-clock hour/minute/second
-    /// via Calendar so DST transitions never drift by an hour.
+    /// via Calendar so DST transitions never drift or drop a skipped hour.
     static func movingTimeOfDay(
         _ date: Date,
         toDay targetDay: Date,
         calendar: Calendar = .current
     ) -> Date {
-        let day = calendar.dateComponents([.year, .month, .day], from: targetDay)
         let time = calendar.dateComponents([.hour, .minute, .second], from: date)
-        let combined = DateComponents(
-            calendar: calendar,
-            timeZone: calendar.timeZone,
-            year: day.year,
-            month: day.month,
-            day: day.day,
-            hour: time.hour,
-            minute: time.minute,
-            second: time.second
-        )
-        return calendar.date(from: combined) ?? calendar.startOfDay(for: targetDay)
+        return calendar.date(
+            bySettingHour: time.hour ?? 0,
+            minute: time.minute ?? 0,
+            second: time.second ?? 0,
+            of: targetDay,
+            matchingPolicy: .nextTimePreservingSmallerComponents
+        ) ?? calendar.startOfDay(for: targetDay)
     }
 
     /// Snaps `date` to the nearest `stepMinutes` boundary inside `dayInterval`.
     static func snapped(
         _ date: Date,
         within dayInterval: DateInterval,
-        stepMinutes: Int = snapStepMinutes
+        stepMinutes: Int = snapStepMinutes,
+        allowsEnd: Bool = false
     ) -> Date {
         let step = TimeInterval(stepMinutes * 60)
         let snapped = (date.timeIntervalSince(dayInterval.start) / step).rounded() * step
-        let clamped = min(max(0, snapped), max(0, dayInterval.duration - step))
-        return dayInterval.start.addingTimeInterval(clamped)
+        let upper = allowsEnd ? dayInterval.duration : max(0, dayInterval.duration - step)
+        return dayInterval.start.addingTimeInterval(min(max(0, snapped), upper))
     }
 
     /// Snaps `date` up (ceiling) to the next `stepMinutes` boundary.
@@ -151,6 +147,18 @@ extension StoreScopedPageLineCommandCoordinator {
             line.startsAt = startsAt
             line.minutes = resolvedMinutes
             line.markMutated(at: Date(), deviceID: deviceID)
+            return PlanChange(lineID: line.id, before: before, after: PlanChange.Line(line))
+        }
+    }
+
+    /// Removes a task line from its day in one transaction and returns a reversible `PlanChange`.
+    func removePlannedLine(lineID: UUID) throws -> PlanChange? {
+        try session.withFreshMutationContext { context in
+            guard let line = try Self.planVisibleLine(id: lineID, context: context),
+                  line.kind == .task
+            else { return nil }
+            let before = PlanChange.Line(line)
+            line.markDeleted(at: Date(), deviceID: DeviceIdentity.current)
             return PlanChange(lineID: line.id, before: before, after: PlanChange.Line(line))
         }
     }

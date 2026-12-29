@@ -41,6 +41,7 @@ final class DayTimelineViewController: UIViewController,
     private lazy var clock = PageClock { [weak self] in self?.setNeedsUpdateProperties() }
 
     private lazy var planCellReg = UICollectionView.CellRegistration<TimelinePlanBlockCell, TimelinePlanBlockItem> { [weak self] cell, _, item in
+        cell.isDragged = { [weak self] in self?.activeDrag?.lineID == $0 }
         cell.configure(item: item, isSelectedForResize: self?.selectedResizeLineID == item.lineID)
         cell.onToggleComplete = { [weak self] in self?.planActions.toggleCompletion(item.lineID) }
         cell.contentView.accessibilityCustomActionsBlock = { [weak self] in
@@ -63,7 +64,7 @@ final class DayTimelineViewController: UIViewController,
     private var unfinishedLines: [PageLine] = []
     private var selectedResizeLineID: UUID?
     private var activeResize: (lineID: UUID, dayKey: String, edge: TimelineResizeOverlayView.Edge, initial: DateInterval, current: DateInterval)?
-    private var activeDrag: (sessionID: ObjectIdentifier, origin: CGPoint, moved: Bool)?
+    private var activeDrag: (lineID: UUID, sessionID: ObjectIdentifier, origin: CGPoint, moved: Bool)?
     private var activeDrop: (payload: TimelineDragPayload, viewPoint: CGPoint, lastStart: Date)?
     private var selectedAXColumn: DayTimelineColumnMode = .planOnly
     private var needsInitialScroll = true
@@ -531,7 +532,7 @@ final class DayTimelineViewController: UIViewController,
         guard !resizeOverlay.hitsHandle(atSuperviewPoint: touch) else { return [] }
         let item = planItems[ip.item]
         setSelectedLine(item.lineID)
-        activeDrag = (ObjectIdentifier(session as AnyObject), touch, false)
+        activeDrag = (item.lineID, ObjectIdentifier(session as AnyObject), touch, false)
         let f = layout.layoutAttributesForItem(at: ip)?.frame ?? .zero
         let mins = max(TimelineDateMath.minimumBlockMinutes, Int((item.placement.fullInterval.duration / 60).rounded()))
         let payload = TimelineDragPayload(source: .pageLine(lineID: item.lineID, durationMinutes: mins, grabOffsetY: min(max(0, touch.y - f.minY), max(0, f.height))), grabOffsetX: min(max(0, touch.x - f.minX), max(0, f.width)), canReturnToInbox: store.canReturnLineToInbox(lineID: item.lineID))

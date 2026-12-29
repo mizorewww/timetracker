@@ -40,7 +40,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     static let standardTextLeading: CGFloat = standardCapsuleX + standardCapsuleWidth + 10
 
     var onToggleComplete: (() -> Void)?
+    var isDragged: ((UUID) -> Bool)?
     private(set) var lineID: UUID?
+    private var dragState = UICollectionViewCell.DragState.none
 
     private let capsuleView = UIView()
     private let fillView = UIView()
@@ -88,14 +90,13 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        metaLabel.alpha = 1
         contentView.accessibilityCustomActionsBlock = nil
     }
 
-    /// The card under the finger must not show the time it came from.
+    /// The drag stays with the place in the list, where another day has another block.
     override func dragStateDidChange(_ dragState: UICollectionViewCell.DragState) {
-        super.dragStateDidChange(dragState)
-        metaLabel.alpha = dragState == .none ? 1 : 0
+        self.dragState = dragState
+        super.dragStateDidChange(lineID.flatMap { isDragged?($0) } == true ? dragState : .none)
     }
 
     func setCheckboxHidden(_ hidden: Bool) { checkboxButton.isHidden = hidden }
@@ -104,6 +105,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
     func configure(item: TimelinePlanBlockItem, isSelectedForResize: Bool) {
         lineID = item.lineID
+        dragStateDidChange(dragState)
         let p = item.presentation
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
         let style: UIFont.TextStyle = lanes > 2 && narrow ? .caption2 : .caption1

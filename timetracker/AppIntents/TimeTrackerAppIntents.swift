@@ -180,7 +180,8 @@ struct LiveActivityUndoTimerIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).undo(change, source: .widget)
-        SystemActionEffects.apply(events: outcome.events)
+        // Force a Live Activity update even on a no-op so an expired Undo button clears at once.
+        SystemActionEffects.apply(events: outcome.events, forcedSinks: [.liveActivity])
         return .result()
     }
 }

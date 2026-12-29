@@ -244,6 +244,11 @@ final class TaskPickerViewController: SearchableListViewController {
         }
         showEmptyState(sections.isEmpty ? emptyState(mode: mode) : nil)
         if let footer = footer(mode), sections.isEmpty == false { sections[sections.count - 1].footer = footer }
+        if mode == .timer {
+            for index in sections.indices where ["running", "quick", "suggestions", "search"].contains(sections[index].id) {
+                sections[index].separatesRows = true
+            }
+        }
         return sections
     }
 
@@ -347,7 +352,7 @@ final class TaskPickerViewController: SearchableListViewController {
             onDismiss: onDismiss,
             onSelect: { [weak self, context, onDismiss] chosenTaskID in
                 guard let self, didClassify == false, navigationController?.isBeingDismissed != true else { return }
-                let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+                let host = toastHostBelowSheet
                 if context.classifyRunningSegment(segmentID, to: chosenTaskID, toastIn: host) {
                     didClassify = true
                     onDismiss()
@@ -362,7 +367,7 @@ final class TaskPickerViewController: SearchableListViewController {
         var draft = initial
         draft.title = title
         guard let taskID = context.feedbackRouter.perform({
-            try store.saveTaskDraft(draft, from: initial, returnDestination: nil, selectsSavedTask: false)
+            try store.saveTaskDraft(draft, from: initial, returnDestination: nil, selectsSavedTask: false).taskID
         }) else {
             return nil
         }

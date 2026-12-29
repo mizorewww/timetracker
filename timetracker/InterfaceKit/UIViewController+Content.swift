@@ -33,7 +33,11 @@ extension UIView {
     var containsFirstResponder: Bool { firstResponder != nil }
 
     var firstResponder: UIView? {
-        isFirstResponder ? self : subviews.lazy.compactMap(\.firstResponder).first
+        if isFirstResponder { return self }
+        for view in subviews {
+            if let responder = view.firstResponder { return responder }
+        }
+        return nil
     }
 
     /// The first view of this type below this one, such as the content of a cell.

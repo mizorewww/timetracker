@@ -155,7 +155,7 @@ enum CommandLineValidation {
                 try require((0 ... 127).contains(rule.weekdayMask), "taskRecurrenceRules", rule.id, "weekdayMask must be in 0...127")
                 try require(TimeZone(identifier: rule.timeZoneIdentifier) != nil, "taskRecurrenceRules", rule.id, "unknown timeZoneIdentifier \"\(rule.timeZoneIdentifier)\"")
                 try require(!generatedIDs.contains(rule.templateTaskID), "taskRecurrenceRules", rule.id, "generated daily occurrence cannot have a recurrence rule")
-                try require(!activeWork.contains(rule.templateTaskID), "taskRecurrenceRules", rule.id, TaskRecurrenceMutationError.templateHasActiveWork.localizedDescription)
+                try require(!rule.isEnabled || !activeWork.contains(rule.templateTaskID), "taskRecurrenceRules", rule.id, TaskRecurrenceMutationError.templateHasActiveWork.localizedDescription)
             }
             for occ in occs where touchedOccs.contains(occ.id) {
                 if let rule = ruleByID[occ.ruleID] { try require(rule.templateTaskID == occ.templateTaskID, "taskRecurrenceOccurrences", occ.id, "templateTaskID does not match rule") }

@@ -16360,19 +16360,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Existing quantity progress will be cleared. This cannot be undone."
+            "value": "Existing quantity progress will be cleared."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已有数量进度将被清空，且无法撤销。"
+            "value": "已有数量进度将被清空。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已有數量進度將被清除，且無法復原。"
+            "value": "已有數量進度將被清除。"
           }
         }
       }
@@ -16613,19 +16613,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This quantity progress entry will be deleted. This cannot be undone."
+            "value": "This quantity progress entry will be deleted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此数量进度记录将被删除，且无法撤销。"
+            "value": "此数量进度记录将被删除。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此數量進度記錄將被刪除，且無法復原。"
+            "value": "此數量進度記錄將被刪除。"
           }
         }
       }
@@ -21883,6 +21883,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "記錄「%@」的數量"
+          }
+        }
+      }
+    },
+    "undo.quantity.recordedToastFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logged quantity for “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已记录“%@”的数量"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已記錄「%@」的數量"
           }
         }
       }

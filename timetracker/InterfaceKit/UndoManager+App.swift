@@ -134,6 +134,11 @@ extension UndoManager {
 }
 
 extension UIViewController {
+    /// Where a sheet that is about to close shows what it did.
+    var toastHostBelowSheet: UIViewController {
+        (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+    }
+
     /// Drills down through container controllers to the active visible page
     /// so toasts and notices respect its safe area and bottom bar.
     var visibleToastHost: UIViewController {
@@ -300,11 +305,11 @@ extension SceneContext {
         // Clearing the goal deletes its amounts, which the draft does not hold.
         let clearedEntryIDs = stored.quantityGoal != nil && savedDraft.quantityGoal == nil
             ? Set(store.taskQuantityEntries.filter { $0.taskID == stored.taskID }.map(\.id)) : []
-        guard feedbackRouter.perform({
+        guard let saved = feedbackRouter.perform({
             try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
-        }) != nil else { return false }
+        }) else { return false }
         recordTaskSaveUndo(
-            from: stored, to: savedDraft, name: name, clearedEntryIDs: clearedEntryIDs,
+            from: stored, to: savedDraft, name: name, clearedEntryIDs: clearedEntryIDs, endedDay: saved.endedDay,
             toastIn: host, toastMessage: toastMessage
         )
         return true
@@ -317,13 +322,14 @@ extension SceneContext {
         to savedDraft: TaskEditorDraft,
         name: String,
         clearedEntryIDs: Set<UUID> = [],
+        endedDay: EndedRecurrenceDay? = nil,
         toastIn host: UIViewController? = nil,
         toastMessage: String? = nil
     ) {
         guard savedDraft.hasChanges(from: stored) else { return }
         registerUndo(name: name, toastIn: host, message: toastMessage) {
             try $0.saveTaskDraft(
-                stored, from: savedDraft, selectsSavedTask: false, restoringEntryIDs: clearedEntryIDs
+                stored, from: savedDraft, selectsSavedTask: false, restoringEntryIDs: clearedEntryIDs, restoringDay: endedDay
             )
             return true
         }

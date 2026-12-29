@@ -124,7 +124,7 @@ final class TaskCategoryEditorViewController: EditorViewController {
             guard let self,
                   let change = context.feedbackRouter.perform({ try self.context.store.deleteTaskCategory(baseline: baseline) })
             else { return }
-            let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+            let host = toastHostBelowSheet
             let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), categoryTitle)
             let actionName = String(format: AppStrings.localized("undo.category.deletedFormat"), categoryTitle)
             context.registerUndo(name: actionName, toastIn: host, message: message) {

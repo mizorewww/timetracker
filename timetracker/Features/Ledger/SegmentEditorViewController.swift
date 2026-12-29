@@ -123,7 +123,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         let taskTitle = initialDraft.taskID.map { context.store.taskDisplay(for: $0).title } ?? ""
         let name = String(format: AppStrings.localized("undo.record.deletedFormat"), taskTitle)
         let toastMessage = String(format: AppStrings.localized("undo.record.deletedToastFormat"), taskTitle)
-        let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+        let host = toastHostBelowSheet
         let deleted = context.performRecordChange(
             name: name,
             toastIn: host,

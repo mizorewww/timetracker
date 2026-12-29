@@ -86,7 +86,7 @@ extension TaskAttributeContext {
 
         let isGenerated = store.isGeneratedRecurrenceTask(taskID: taskID)
         let summary = store.recurrenceSummary(forTemplateTaskID: taskID)
-        let isRecurrenceBlocked = summary == nil && store.taskHasActiveWork(taskID: taskID)
+        let isRecurrenceBlocked = summary?.isEnabled != true && store.taskHasActiveWork(taskID: taskID)
         let isLatestSettled = summary.map { summary in
             summary.isLatestOccurrenceSkipped
                 || summary.latestOccurrenceTaskID.flatMap(store.task)?.isCompleted == true

@@ -184,7 +184,7 @@ class PageEditorViewController: ListViewController {
 
     var supportsIndentation: Bool { false }
     var showsAttributeChipsForEditingTask: Bool { false }
-    var documentVerticalInsets: (top: CGFloat, bottom: CGFloat)? { nil }
+    var documentVerticalInsets: (top: CGFloat?, bottom: CGFloat?)? { nil }
     /// Shown in an "Undid / Redid" notice only when a body edit is undone while this page is off screen.
     var pageUndoNoticeName: String? { nil }
 
@@ -469,7 +469,7 @@ class PageEditorViewController: ListViewController {
         context.undoManager?.removeAllActions(withTarget: pageUndoTarget)
     }
 
-    private var isVisibleOnScreen: Bool {
+    var isVisibleOnScreen: Bool {
         guard isViewLoaded, let window = view.window else { return false }
         var ancestor: UIView? = view
         while let current = ancestor {
@@ -584,7 +584,10 @@ class PageEditorViewController: ListViewController {
         guard let line = lines.first(where: { $0.id == id }) else { return }
         // Outdenting a nested task does not delete or convert it; only converting a top-level task to text checks protection.
         if line.kind == .task, line.parentID == nil, !canConvertOrRemoveLine(line) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            // Once, while Delete is held down.
+            if context.feedbackRouter.current == nil {
+                context.feedbackRouter.present(ProjectPageMutationError.cannotRemoveTaskWithContent)
+            }
             return
         }
         guard let r = lines.mergingUp(lineID: id) else { return }

@@ -23,23 +23,24 @@ extension TimeTrackerStore {
         from stored: TaskEditorDraft,
         returnDestination: DesktopDestination? = nil,
         selectsSavedTask: Bool = true,
-        restoringEntryIDs: Set<UUID> = []
-    ) throws -> UUID {
-        let taskID = try performStoreCommand(
-            eventsForOutcome: { _ in [.tasksChanged, .checklistChanged] },
+        restoringEntryIDs: Set<UUID> = [],
+        restoringDay: EndedRecurrenceDay? = nil
+    ) throws -> SavedTask {
+        let saved = try performStoreCommand(
+            eventsForOutcome: { $0.endedDay != nil || restoringDay != nil ? [.fullSync] : [.tasksChanged, .checklistChanged] },
             onError: handleStoreScopedTaskLifecycleError,
             command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
-                .save(draft: draft, from: stored, restoringEntryIDs: restoringEntryIDs)
+                .save(draft: draft, from: stored, restoringEntryIDs: restoringEntryIDs, restoringDay: restoringDay)
             }
         )
         if selectsSavedTask {
-            selectedTaskID = taskID
-            createdTaskID = taskID
+            selectedTaskID = saved.taskID
+            createdTaskID = saved.taskID
         }
         if let returnDestination {
             desktopDestination = returnDestination
         }
-        return taskID
+        return saved
     }
 
     func archiveTasks(taskIDs: [UUID]) throws {

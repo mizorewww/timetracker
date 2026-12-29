@@ -511,6 +511,8 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     }
 
     private func write(field: DatabaseField<Model>, value: JSONValue, to model: Model, id: UUID) throws {
+        // A date that reads the same keeps its fraction of a millisecond.
+        guard field.read(model) != value else { return }
         do { try field.write?(model, value) }
         catch let error as DatabaseFieldError {
             throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(error.field): \(error.reason).")

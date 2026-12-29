@@ -18,7 +18,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     var allowsFullLeadingSwipe: Bool { false }
     /// For pages that show the time or something that runs.
     private(set) lazy var clock = PageClock { [weak self] in self?.reload() }
-    private(set) lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
+    private(set) lazy var collectionView: UICollectionView = ListCollectionView(
+        frame: .zero,
+        collectionViewLayout: makeLayout()
+    )
     private lazy var dataSource = makeDataSource()
     private var sections: [String: ListSection] = [:]
     private var rows: [String: ListRow] = [:]
@@ -295,6 +298,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     private func apply(_ newSections: [ListSection]) {
         guard isHoldingUpdates == false else { return }
+        let newSections = newSections.flatMap(\.cards)
         let oldRows = rows
         let newRows = Dictionary(uniqueKeysWithValues: newSections.flatMap(\.rows).map { ($0.id, $0) })
 
@@ -407,6 +411,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                 if appearance == .insetGrouped {
                     section.contentInsets.leading = covered.leading + margins.leading + spare
                     section.contentInsets.trailing = covered.trailing + margins.trailing + spare
+                    if let top = sectionModel?.verticalInsets?.top { section.contentInsets.top = top }
+                    if let bottom = sectionModel?.verticalInsets?.bottom { section.contentInsets.bottom = bottom }
                 } else if appearance == .plain {
                     // Text to write in, with room to tap below its last line.
                     section.contentInsets.top = sectionModel?.verticalInsets?.top ?? 20
@@ -904,5 +910,18 @@ private final class RowCell: UICollectionViewListCell {
         separatorLeading = separatorLayoutGuide.leadingAnchor
             .constraint(equalTo: layoutMarginsGuide.leadingAnchor)
         separatorLeading?.isActive = true
+    }
+}
+
+/// Leaves the touches around a tab bar and the bar above it to them. A tap that just
+/// misses those would open the row below, or start a line there.
+final class ListCollectionView: UICollectionView {
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard super.point(inside: point, with: event) else { return false }
+        guard point.y >= bounds.maxY - safeAreaInsets.bottom,
+              let tabs = sequence(first: self as UIResponder, next: \.next).lazy
+                  .compactMap({ $0 as? UIViewController }).first?.tabBarController
+        else { return true }
+        return tabs.tabBar.isHidden || tabs.tabBar.frame.midY < tabs.view.bounds.midY
     }
 }

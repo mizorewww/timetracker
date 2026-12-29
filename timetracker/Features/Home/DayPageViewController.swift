@@ -97,8 +97,15 @@ final class DayPageViewController: PageEditorViewController {
                     details.append(parent)
                 }
             }
+            if !isCompleted, let workTask, store.isSkipped(workTask) {
+                details.append(AppStrings.localized("project.occurrences.status.skipped"))
+            }
             if isStep, workTask?.isCompleted == true { details.append(AppStrings.localized("page.meta.wholeTaskDone")) }
-            if let mins = line.minutes, mins > 0 {
+            if let plan = store.plannedInterval(for: line) {
+                details.append(TimelinePlanActions.timeRangeText(
+                    fullInterval: plan, dayInterval: TimelineDateMath.dayInterval(for: selectedDay)
+                ))
+            } else if let mins = line.minutes, mins > 0 {
                 details.append(String(
                     format: AppStrings.localized("page.meta.dayEstimateFormat"),
                     DurationFormatter.compact(mins * 60)
@@ -168,7 +175,7 @@ final class DayPageViewController: PageEditorViewController {
                 self?.presentEstimateAlert(for: line.id)
             },
             RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [store] in
-                store.openTaskDetail(taskID, in: .today)
+                store.openTaskDetail(store.pageLine(id: line.id).flatMap(store.pageTaskID) ?? taskID, in: .today)
             },
         ]
         if line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) {

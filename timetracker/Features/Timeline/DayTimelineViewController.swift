@@ -339,7 +339,7 @@ final class DayTimelineViewController: UIViewController,
     private func configureTray(due: [TaskNode], unscheduled: [PageLine], calendar: Calendar) {
         let unscheduledChips: [TimelineTrayView.StripItem] = unscheduled.map { line in
             let p = TimelineLinePresentation(line: line, store: store)
-            return .chip(.init(id: "timeline.tray.unscheduled.\(line.id.uuidString)", symbolName: p.symbolName, title: p.title, tint: p.accentColor, isCompleted: p.isCompleted, payload: TimelineDragPayload(source: .pageLine(lineID: line.id, durationMinutes: p.minutes, grabOffsetY: nil))))
+            return .chip(.init(id: "timeline.tray.unscheduled.\(line.id.uuidString)", symbolName: p.symbolName, title: p.title, tint: p.accentColor, isCompleted: p.isCompleted, isStruck: p.isCompleted && p.stepText == nil, payload: TimelineDragPayload(source: .pageLine(lineID: line.id, durationMinutes: p.minutes, grabOffsetY: nil))))
         }
         let allDayChips: [TimelineTrayView.StripItem] = due.map { task in
             let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)

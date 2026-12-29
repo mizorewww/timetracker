@@ -128,10 +128,15 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         let isOneDay = Calendar.current.isDate(item.placement.fullInterval.start, inSameDayAs: item.placement.fullInterval.end)
         metaLabel.numberOfLines = narrow && !isOneDay ? 2 : 1
         let titleStyle: UIFont.TextStyle = narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline
-        titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection))
+        titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
         let note = NSMutableAttributedString()
         if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: Theme.runningTime])) }
-        if let step = p.stepText { note.append(NSAttributedString(string: (note.length > 0 ? " · " : "") + step, attributes: [.font: Theme.font(style, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel])) }
+        if let step = p.stepText {
+            let font = Theme.font(style, compatibleWith: traitCollection)
+            if note.length > 0 { note.append(.strikethrough(" · ", completed: false, font: font, color: .secondaryLabel)) }
+            // With a step of its own the day has only that step done, not the task.
+            note.append(.strikethrough(step, completed: p.isCompleted, font: font, color: .secondaryLabel))
+        }
         noteLabel.attributedText = note
         noteLabel.isHidden = note.length == 0
 

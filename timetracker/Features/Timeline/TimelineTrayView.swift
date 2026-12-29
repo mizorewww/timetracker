@@ -7,6 +7,7 @@ struct TimelineTrayChip: Equatable {
     let title: String
     let tint: UIColor
     var isCompleted = false
+    var isStruck = false
     let payload: TimelineDragPayload
 }
 
@@ -243,7 +244,7 @@ final class TimelineTrayView: UIView,
                 content.directionalLayoutMargins = .init(top: 0, leading: 10, bottom: 0, trailing: 10)
                 content.image = UIImage(systemName: chip.symbolName, withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium))
                 content.imageProperties.tintColor = chip.isCompleted ? chip.tint.withAlphaComponent(0.5) : chip.tint
-                content.attributedText = .strikethrough(chip.title, completed: chip.isCompleted, font: Theme.font(.subheadline, weight: .medium, compatibleWith: traitCollection))
+                content.attributedText = .strikethrough(chip.title, completed: chip.isStruck, font: Theme.font(.subheadline, weight: .medium, compatibleWith: traitCollection), color: chip.isCompleted ? .secondaryLabel : .label)
                 bg.backgroundColor = .secondarySystemBackground
                 bg.cornerRadius = 10
                 bg.backgroundInsets = .init(top: 4, leading: 0, bottom: 4, trailing: 0)

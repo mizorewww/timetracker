@@ -139,6 +139,7 @@ final class HomeViewController: UIViewController {
         dayPage.view.isHidden = showsTimeline
         timeline.view.isHidden = !isWide && !showsTimeline
         setContentScrollView(showsTimeline ? timeline.collectionView : dayPage.collectionView, for: .bottom)
+        updateWeekStrip()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -249,9 +250,10 @@ final class HomeViewController: UIViewController {
         dayPage.scrollToSection("records")
     }
 
-    /// On a phone held sideways the keyboard leaves room for the text or the week, not both.
+    /// On a phone held sideways there is room for the week or for what is below it,
+    /// be it the text above a keyboard or the timeline.
     private func updateWeekStrip() {
-        let hides = isWriting && traitCollection.verticalSizeClass == .compact
+        let hides = traitCollection.verticalSizeClass == .compact && (isWriting || dayPage.view.isHidden)
         guard hides != weekStrip.view.isHidden else { return }
         let list = dayPage.collectionView
         weekStrip.view.isHidden = hides

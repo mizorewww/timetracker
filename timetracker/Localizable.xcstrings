@@ -10794,19 +10794,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task has details or tracked time. Use Delete from the menu to remove it."
+            "value": "This task has dates, notes, subtasks or tracked time, so it can’t become text. To delete it, use its menu."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该任务包含日期、备注、子任务或计时等数据，请从菜单中删除。"
+            "value": "这个任务有日期、备注、子任务或计时，不能变成正文。要删除，请用它的菜单。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務包含日期、備註、子任務或計時等資料，請從選單中刪除。"
+            "value": "這個任務有日期、備註、子任務或計時，不能變成內文。要刪除，請用它的選單。"
           }
         }
       }

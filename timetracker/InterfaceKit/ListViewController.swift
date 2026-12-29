@@ -184,6 +184,13 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         clock.stop()
     }
 
+    // MARK: - Undo
+
+    /// The page takes a shake or ⌘Z while no text has the caret. Without its own input view a menu would bring the keyboard up.
+    override var canBecomeFirstResponder: Bool { true }
+    override var inputView: UIView? { noInputView }
+    private let noInputView = UIView()
+
     // MARK: - Multi-Select (System Editing Mode)
 
     func setMultiSelecting(_ editing: Bool, initialRowID: String? = nil, animated: Bool = true) {

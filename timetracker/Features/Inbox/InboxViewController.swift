@@ -18,10 +18,6 @@ final class InboxViewController: ListViewController {
         title = AppStrings.inbox
     }
 
-    override var canBecomeFirstResponder: Bool {
-        true
-    }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         liftsRows = true

@@ -112,16 +112,12 @@ class PageEditorViewController: ListViewController {
     }()
 
     override var undoManager: UndoManager? { pageUndoManager }
-    /// The page takes undo while no line has the caret. Without its own input view a menu would bring the keyboard up.
-    override var canBecomeFirstResponder: Bool { true }
-    override var inputView: UIView? { noInputView }
     /// A closing sheet asks for this; the caret stays in the line that has it.
     @discardableResult
     override func becomeFirstResponder() -> Bool {
         editingLine.flatMap(textView(for:))?.becomeFirstResponder() ?? super.becomeFirstResponder()
     }
 
-    private let noInputView = UIView()
     private var isBlankPlaceholder: Bool { saved.isEmpty && lines.count == 1 && lines[0].isEmptyDraft }
 
     init(context: SceneContext, appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {

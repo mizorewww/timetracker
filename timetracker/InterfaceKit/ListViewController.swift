@@ -81,6 +81,45 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
     }
 
+    /// Floats above the safe area or the keyboard. The list scrolls below it.
+    var bottomBar: UIView? {
+        didSet {
+            guard bottomBar !== oldValue, isViewLoaded else { return }
+            oldValue?.removeInteraction(bottomBarEdge)
+            oldValue?.removeFromSuperview()
+            view.setNeedsLayout()
+            showBottomBar()
+        }
+    }
+
+    /// Keeps the bar readable above the rows, the way the system's own bars are.
+    private lazy var bottomBarEdge: UIScrollEdgeElementContainerInteraction = {
+        let interaction = UIScrollEdgeElementContainerInteraction()
+        interaction.scrollView = collectionView
+        interaction.edge = .bottom
+        return interaction
+    }()
+
+    private func showBottomBar() {
+        guard let bottomBar else { return }
+        view.addSubview(bottomBar)
+        bottomBar.addInteraction(bottomBarEdge)
+        bottomBar.snp.makeConstraints { make in
+            make.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
+            make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide)
+            make.bottom.lessThanOrEqualTo(view.keyboardLayoutGuide.snp.top)
+            make.bottom.equalTo(view.safeAreaLayoutGuide).priority(.high)
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let height = bottomBar?.frame.height ?? 0
+        guard collectionView.contentInset.bottom != height else { return }
+        collectionView.contentInset.bottom = height
+        collectionView.verticalScrollIndicatorInsets.bottom = height
+    }
+
     /// Drags a row by touch.
     private let press = UILongPressGestureRecognizer()
 
@@ -110,6 +149,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             gesture.delegate = self
             collectionView.addGestureRecognizer(gesture)
         }
+        showBottomBar()
     }
 
     override func viewWillAppear(_ animated: Bool) {

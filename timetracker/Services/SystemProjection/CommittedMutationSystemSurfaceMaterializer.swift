@@ -15,6 +15,7 @@ nonisolated enum CommittedMutationLiveActivityProjection:
         focusEndBySessionID: [UUID: Date],
         indexes: TaskTreeIndexes,
         titleSnapshotBySessionID: [UUID: String] = [:],
+        previousTaskID: UUID? = nil,
         previousTaskTitle: String? = nil,
         now: Date
     ) -> Self {
@@ -34,6 +35,7 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             colorHex: display.visual.colorHex,
             startedAt: segment.startedAt,
             endsAt: focusEndBySessionID[segment.sessionID],
+            previousTaskID: previousTaskID,
             previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title)
         ))
     }
@@ -59,9 +61,6 @@ nonisolated struct CommittedMutationSystemProjectionMaterialization:
 /// allowing a cached generation to cross container boundaries.
 @ModelActor
 actor CommittedMutationSystemSurfaceMaterializer {
-    /// Usage ranking for compact surfaces considers this many recent days.
-    static let activityWindowDays = 90
-
     func materialize(
         now: Date = Date(),
         calendar: Calendar = .current
@@ -110,8 +109,6 @@ actor CommittedMutationSystemSurfaceMaterializer {
             pinnedTaskIDs: quickStartTaskIDs,
             excluding: activeTaskIDs,
             now: now,
-            hours: 24,
-            limit: 8,
             calendar: calendar
         )
         let rankedTaskIDs = TaskUsageRankingService.rank(
@@ -186,6 +183,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             focusEndBySessionID: focusEndBySessionID,
             indexes: tree,
             titleSnapshotBySessionID: titleSnapshotBySessionID,
+            previousTaskID: previousTimer?.taskID,
             previousTaskTitle: previousTimer?.title,
             now: now
         )
@@ -219,7 +217,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
     ) throws -> [TimeSegment] {
         let windowStart = calendar.date(
             byAdding: .day,
-            value: -Self.activityWindowDays,
+            value: -TaskUsageRankingService.historyWindowDays,
             to: calendar.startOfDay(for: now)
         ) ?? now
         // A clock of another device may be ahead, so a running segment can
@@ -244,21 +242,11 @@ actor CommittedMutationSystemSurfaceMaterializer {
             predicate: #Predicate { dayKeys.contains($0.dayKey) }
         ))
         .visibleDeduplicatedByID()
-        return lines.compactMap { line in
-            guard line.kind == .task,
-                  let taskID = line.taskID,
-                  taskByID[taskID] != nil,
-                  line.isCompleted(taskByID: taskByID) == false
-            else {
-                return nil
-            }
-            return RankingPlannedTask(
-                taskID: latestDailyTaskIDs[taskID] ?? taskID,
-                dayKey: line.dayKey,
-                startsAt: line.startsAt,
-                minutes: line.minutes
-            )
-        }
+        return RankingPlannedTask.from(
+            lines: lines,
+            taskByID: taskByID,
+            latestTaskID: { latestDailyTaskIDs[$0] ?? $0 }
+        )
     }
 
     private func previousTimerSnapshot(

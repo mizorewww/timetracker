@@ -17,6 +17,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         guard let previous = recent.filter({ $0.taskID == taskID })
             .max(by: { ($0.endedAt ?? .distantFuture) < ($1.endedAt ?? .distantFuture) }),
             let previousEnd = previous.endedAt,
+            previousEnd <= now,
             // Nothing else was tracked in between.
             recent.allSatisfy({ ($0.endedAt ?? .distantFuture) <= previousEnd }),
             now.timeIntervalSince(previousEnd) < TimerRapidRestartPolicy.maximumGap,

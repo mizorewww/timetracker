@@ -58,11 +58,16 @@ struct StoreScopedSegmentCommandCoordinator {
     /// segment whose abutting edge matches the exact boundary timestamp.
     func moveBoundary(
         segmentID: UUID,
+        fallbackTaskID: UUID? = nil,
         edge: SegmentBoundaryEdge,
         to date: Date
     ) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
-            guard let target = try ledger.time.readableSegments(ledger.time.segments(ids: [segmentID])).first else {
+            guard let target = try ledger.time.resolveReadableSegment(
+                id: segmentID,
+                fallbackTaskID: fallbackTaskID,
+                at: ledger.now
+            ) else {
                 throw SegmentMutationError.staleDraft
             }
 
@@ -149,10 +154,17 @@ struct StoreScopedSegmentCommandCoordinator {
         }
     }
 
-    func setNote(segmentID: UUID, note: String?) throws -> LedgerCommandResult {
+    func setNote(
+        segmentID: UUID,
+        fallbackTaskID: UUID? = nil,
+        note: String?
+    ) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
-            guard let segment = try ledger.time.segments(ids: [segmentID]).first,
-                  let session = try ledger.time.session(id: segment.sessionID)
+            guard let segment = try ledger.time.resolveReadableSegment(
+                id: segmentID,
+                fallbackTaskID: fallbackTaskID,
+                at: ledger.now
+            ), let session = try ledger.time.session(id: segment.sessionID)
             else {
                 throw SegmentMutationError.staleDraft
             }

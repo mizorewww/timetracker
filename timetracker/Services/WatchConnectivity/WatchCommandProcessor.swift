@@ -56,74 +56,127 @@ struct WatchCommandProcessor {
     ) -> Set<StoreDomainEvent> {
         var seen = Set(WatchProcessedCommandStore.load(defaults: processedIDDefaults))
         var events: Set<StoreDomainEvent> = []
-        var newlyProcessed: [UUID] = []
+        var segmentAliases: [UUID: UUID] = [:]
 
         for command in commands {
             guard seen.insert(command.id).inserted else { continue }
             let effectiveNow = min(command.issuedAt, now)
             do {
-                try events.formUnion(execute(command, at: effectiveNow))
+                try events.formUnion(execute(command, at: effectiveNow, aliases: &segmentAliases))
+                WatchProcessedCommandStore.record([command.id], defaults: processedIDDefaults)
+            } catch where Self.isBusinessRejection(error) {
+                Self.logger.notice(
+                    "Watch command \(command.id.uuidString, privacy: .public) rejected: \(error.localizedDescription, privacy: .public)"
+                )
+                WatchProcessedCommandStore.record([command.id], defaults: processedIDDefaults)
             } catch {
+                // Storage/infrastructure failures stop immediately so this and
+                // later commands remain pending for redelivery.
                 Self.logger.error(
                     "Watch command \(command.id.uuidString, privacy: .public) failed: \(error.localizedDescription, privacy: .public)"
                 )
+                break
             }
-            newlyProcessed.append(command.id)
         }
-
-        WatchProcessedCommandStore.record(newlyProcessed, defaults: processedIDDefaults)
         return events
+    }
+
+    /// Errors thrown when a command is semantically invalid for the current
+    /// store state; unlike save/storage errors, retrying them will not help.
+    static func isBusinessRejection(_ error: Error) -> Bool {
+        error is SystemActionCommandError
+            || error is TimeTrackingRepositoryError
+            || error is SegmentMutationError
+            || error is StoreScopedInboxMutationError
+            || error is MissingNameError
+            || error is TaskRepositoryError
+            || error is TaskRecurrenceMutationError
     }
 
     private func execute(
         _ command: WatchTimerCommand,
-        at effectiveNow: Date
+        at effectiveNow: Date,
+        aliases: inout [UUID: UUID]
     ) throws -> Set<StoreDomainEvent> {
         switch command.action {
         case let .start(taskID, alongside):
             let timer = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { effectiveNow })
+            let outcome: LedgerCommandResult
             if let taskID {
                 do {
-                    return try timer.start(
+                    outcome = try timer.start(
                         taskID: taskID,
                         source: .watch,
                         movesToToday: true,
                         alongside: alongside,
                         segmentID: command.id
-                    ).events
+                    )
                 } catch SystemActionCommandError.taskNotFound {
-                    return try timer.start(
+                    outcome = try timer.start(
                         taskID: TimeSession.unassignedTaskID,
                         source: .watch,
                         movesToToday: false,
                         alongside: alongside,
                         segmentID: command.id
-                    ).events
+                    )
                 }
+            } else {
+                outcome = try timer.start(
+                    taskID: TimeSession.unassignedTaskID,
+                    source: .watch,
+                    movesToToday: false,
+                    alongside: alongside,
+                    segmentID: command.id
+                )
             }
-            return try timer.start(
-                taskID: TimeSession.unassignedTaskID,
+            if let resolvedID = outcome.segmentID, resolvedID != command.id {
+                aliases[command.id] = resolvedID
+            }
+            return outcome.events
+
+        case let .stop(segmentID, taskID):
+            let timer = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { effectiveNow })
+            let resolvedTarget = aliases[segmentID] ?? segmentID
+            let outcome = try timer.stop(segmentID: resolvedTarget, fallbackTaskID: taskID)
+            if let resolvedID = outcome.segmentID, resolvedID != segmentID {
+                aliases[segmentID] = resolvedID
+            }
+            return outcome.events
+
+        case let .undoStart(segmentID):
+            let timer = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { effectiveNow })
+            return try timer.undoStart(
+                segmentID: segmentID,
                 source: .watch,
-                movesToToday: false,
-                alongside: alongside,
-                segmentID: command.id
+                replacementID: command.id
             ).events
 
-        case let .stop(segmentID):
-            let timer = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { effectiveNow })
-            return try timer.stop(segmentID: segmentID).events
-
-        case .goBack:
-            let timer = StoreScopedTimerCommandCoordinator(session: session, nowProvider: { effectiveNow })
-            return try timer.goBack(source: .watch, segmentID: command.id).events
-
-        case let .moveBoundary(segmentID, edge, date):
+        case let .moveBoundary(segmentID, taskID, edge, date):
             let segments = StoreScopedSegmentCommandCoordinator(session: session, nowProvider: { effectiveNow })
-            return try segments.moveBoundary(segmentID: segmentID, edge: edge, to: date).events
+            let resolvedTarget = aliases[segmentID] ?? segmentID
+            let outcome = try segments.moveBoundary(
+                segmentID: resolvedTarget,
+                fallbackTaskID: taskID,
+                edge: edge,
+                to: date
+            )
+            if let resolvedID = outcome.segmentID, resolvedID != segmentID {
+                aliases[segmentID] = resolvedID
+            }
+            return outcome.events
 
-        case let .setNote(segmentID, text):
+        case let .setNote(segmentID, taskID, text):
             let segments = StoreScopedSegmentCommandCoordinator(session: session, nowProvider: { effectiveNow })
-            return try segments.setNote(segmentID: segmentID, note: text).events
+            let resolvedTarget = aliases[segmentID] ?? segmentID
+            let outcome = try segments.setNote(
+                segmentID: resolvedTarget,
+                fallbackTaskID: taskID,
+                note: text
+            )
+            if let resolvedID = outcome.segmentID, resolvedID != segmentID {
+                aliases[segmentID] = resolvedID
+            }
+            return outcome.events
 
         case let .addInboxItem(text):
             let inbox = StoreScopedInboxCommandCoordinator(session: session)

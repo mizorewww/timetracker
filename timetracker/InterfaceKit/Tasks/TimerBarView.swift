@@ -13,12 +13,12 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     private static let bodyVerticalInset: CGFloat = 6
 
     private enum UndoAction: Equatable {
-        case goBack(expiresAt: Date)
+        case undoStart(segmentID: UUID, expiresAt: Date)
         case undoClassification(segmentID: UUID, expiresAt: Date)
 
         var expiresAt: Date {
             switch self {
-            case let .goBack(expiresAt), let .undoClassification(_, expiresAt):
+            case let .undoStart(_, expiresAt), let .undoClassification(_, expiresAt):
                 expiresAt
             }
         }
@@ -83,10 +83,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         return twoLineHeight > bounds.height + 0.5
     }
 
-    var isVisible: Bool {
-        currentMode != .hidden
-    }
-
     init(context: SceneContext) {
         self.context = context
         super.init(frame: .zero)
@@ -132,6 +128,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     @objc private func handleDidBecomeActive() {
+        finalizeExpiredPostStopIfNeeded(now: Date())
         refresh()
     }
 
@@ -159,7 +156,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             // Keep editing state intact while still in the same post-stop prompt.
         } else if wasEditing {
             isEditingNote = false
-            store.isEditingRecentlyStoppedNote = false
             noteField.resignFirstResponder()
             onDidEndInlineEditing?()
         }
@@ -181,7 +177,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     ) -> Mode {
         if let latest = activeSegments.first {
             let display = store.display(for: latest)
-            let endsAt = store.focusRun(of: latest)?.phaseDeadline
+            let focusRun = store.focusRun(of: latest)
+            let endsAt = focusRun?.phaseDeadline
+            let isFocus = latest.source == .pomodoro || focusRun != nil
             let undoAction: UndoAction? = if let recentlyClassified,
                                              recentlyClassified.segmentID == latest.id,
                                              latest.taskID != TimeSession.unassignedTaskID,
@@ -191,8 +189,11 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                     segmentID: latest.id,
                     expiresAt: recentlyClassified.classifiedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow)
                 )
-            } else if TimerGoBackPolicy.mode(latestActiveStartedAt: latest.startedAt, now: now) == .undo {
-                .goBack(expiresAt: latest.startedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow))
+            } else if TimerGoBackPolicy.canUndo(startedAt: latest.startedAt, isFocus: isFocus, now: now) {
+                .undoStart(
+                    segmentID: latest.id,
+                    expiresAt: latest.startedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+                )
             } else {
                 nil
             }
@@ -207,16 +208,13 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 undoAction: undoAction
             )
         }
-        if let stopped = recentlyStopped {
-            if store.ledgerDomainStore.segment(for: stopped.segmentID) == nil {
-                store.finishRecentlyStoppedTimer(saveDraft: false)
-            } else if isEditingNote == false, now >= stopped.stoppedAt.addingTimeInterval(Self.postStopTimeout) {
-                store.finishRecentlyStoppedTimer(saveDraft: true)
-            } else {
-                return .recentlyStopped(stopped)
-            }
+        if let stopped = recentlyStopped,
+           store.ledgerDomainStore.segment(for: stopped.segmentID) != nil,
+           isEditingNote || now < stopped.stoppedAt.addingTimeInterval(Self.postStopTimeout)
+        {
+            return .recentlyStopped(stopped)
         }
-        if let previous = previousTimer ?? store.previousTimer {
+        if let previous = previousTimer {
             return .idle(previous)
         }
         return .hidden
@@ -513,8 +511,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             } else {
                 context.presentationRouter.present(.startTaskPicker)
             }
-        case let .recentlyStopped(stopped):
-            beginInlineEditing(for: stopped)
+        case .recentlyStopped:
+            beginInlineEditing()
         case .idle:
             context.presentationRouter.present(.startTaskPicker)
         }
@@ -524,9 +522,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         guard case let .running(_, _, _, _, _, _, _, undoAction?) = currentMode else { return }
         TaskTimerButton.playFeedback()
         switch undoAction {
-        case .goBack:
+        case let .undoStart(segmentID, _):
             context.feedbackRouter.perform {
-                _ = try context.store.goBack()
+                _ = try context.store.undoStart(segmentID: segmentID)
             }
         case let .undoClassification(segmentID, _):
             guard var draft = store.segmentEditorDraft(for: segmentID) else { return }
@@ -547,10 +545,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             context.stop(segment)
         case .recentlyStopped:
             finishInlineEditing(save: isEditingNote)
-        case .idle:
-            context.feedbackRouter.perform {
-                _ = try context.store.goBack()
-            }
+        case let .idle(previous):
+            context.start(taskID: previous.taskID, movesToToday: true)
         }
     }
 
@@ -576,10 +572,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
     // MARK: - Inline Note Editing
 
-    private func beginInlineEditing(for _: RecentlyStoppedTimer) {
+    private func beginInlineEditing() {
         guard isEditingNote == false else { return }
         isEditingNote = true
-        store.isEditingRecentlyStoppedNote = true
         noteField.text = store.recentlyStoppedDraftNote
         onWillBeginInlineEditing?()
         applyCurrentMode()
@@ -589,7 +584,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     private func finishInlineEditing(save: Bool) {
         let wasEditing = isEditingNote
         isEditingNote = false
-        store.isEditingRecentlyStoppedNote = false
         if wasEditing {
             noteField.resignFirstResponder()
             if save {
@@ -613,9 +607,30 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
     // MARK: - Timed Refresh
 
+    private func finalizeExpiredPostStopIfNeeded(now: Date) {
+        guard let stopped = store.recentlyStoppedTimer else { return }
+        if store.ledgerDomainStore.segment(for: stopped.segmentID) == nil {
+            store.finishRecentlyStoppedTimer(saveDraft: false)
+        } else if isEditingNote == false, now >= stopped.stoppedAt.addingTimeInterval(Self.postStopTimeout) {
+            store.finishRecentlyStoppedTimer(saveDraft: true)
+        }
+    }
+
     private func scheduleNextRefresh(for mode: Mode, now: Date) {
         scheduledRefresh?.cancel()
         scheduledRefresh = nil
+
+        if case .recentlyStopped = mode {
+            // Handled by the timed wake below.
+        } else if store.recentlyStoppedTimer != nil {
+            // Finalize an expired or deleted post-stop prompt outside `updateProperties()`.
+            scheduledRefresh = Task { @MainActor [weak self] in
+                guard let self, Task.isCancelled == false else { return }
+                finalizeExpiredPostStopIfNeeded(now: Date())
+                refresh()
+            }
+            return
+        }
 
         let wakeDate: Date? = switch mode {
         case .hidden:
@@ -629,10 +644,11 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         }
         guard let wakeDate else { return }
         let delay = max(0.05, wakeDate.timeIntervalSince(now))
-        scheduledRefresh = Task { [weak self] in
+        scheduledRefresh = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(delay))
-            guard Task.isCancelled == false else { return }
-            self?.refresh()
+            guard let self, Task.isCancelled == false else { return }
+            finalizeExpiredPostStopIfNeeded(now: Date())
+            refresh()
         }
     }
 }

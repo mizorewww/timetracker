@@ -45,17 +45,10 @@ struct WatchSmartStackTimerView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button(intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString)) {
-                Image(systemName: "stop.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 34, height: 34)
-                    .background(Color.red, in: Circle())
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "live.action.stop"))
+            CircularStopButton(
+                intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString),
+                accessibilityLabel: String(localized: "live.action.stop")
+            )
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -66,41 +59,48 @@ struct LiveActivityActionButtons: View {
     let state: TimeTrackingActivityAttributes.ContentState
     let isStale: Bool
 
-    private var isUndo: Bool {
+    private var canUndo: Bool {
         isStale == false
-            && TimerGoBackPolicy.mode(latestActiveStartedAt: state.startedAt, now: Date()) == .undo
-    }
-
-    private var showsGoBack: Bool {
-        isUndo || state.previousTaskTitle != nil
+            && TimerGoBackPolicy.canUndo(
+                startedAt: state.startedAt,
+                isFocus: state.endsAt != nil,
+                now: Date()
+            )
     }
 
     var body: some View {
         HStack(spacing: 8) {
-            if showsGoBack {
-                Button(intent: GoBackTimerIntent()) {
-                    Label(
-                        String(localized: isUndo ? "live.action.undo" : "live.action.previous"),
-                        systemImage: "arrow.uturn.backward"
-                    )
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(.white.opacity(0.18), in: Capsule())
-                    .contentShape(Capsule())
+            if canUndo {
+                Button(intent: LiveActivityUndoStartIntent(segmentID: state.segmentID.uuidString)) {
+                    Label(String(localized: "live.action.undo"), systemImage: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 30)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bordered)
+                .tint(.white)
+                .buttonBorderShape(.capsule)
+                .frame(minHeight: 44)
+            } else if let previousTaskID = state.previousTaskID {
+                Button(intent: WidgetStartTimerIntent(taskID: previousTaskID.uuidString)) {
+                    Label(String(localized: "live.action.previous"), systemImage: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.bordered)
+                .tint(.white)
+                .buttonBorderShape(.capsule)
+                .frame(minHeight: 44)
             }
 
             Button(intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString)) {
                 Label(String(localized: "live.action.stop"), systemImage: "stop.fill")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Color.red, in: Capsule())
-                    .contentShape(Capsule())
+                    .frame(maxWidth: .infinity, minHeight: 30)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+            .buttonBorderShape(.capsule)
+            .frame(minHeight: 44)
         }
     }
 }

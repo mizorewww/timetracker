@@ -49,7 +49,7 @@ struct WatchAndQuantityCommandTests {
             now: now
         )
 
-        let stop = WatchTimerCommand(id: UUID(), issuedAt: now, action: .stop(segmentID: startID))
+        let stop = WatchTimerCommand(id: UUID(), issuedAt: now, action: .stop(segmentID: startID, taskID: task.id))
         let stopped = processor.process([stop], now: now)
         let repeated = processor.process([stop], now: now)
 

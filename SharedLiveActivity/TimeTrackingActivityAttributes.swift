@@ -11,7 +11,8 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     var startedAt: Date
     /// When a focus ends. The app may not run then to stop the timer.
     var endsAt: Date?
-    /// Previous eligible task title for the Go Back button (nil if none).
+    /// Previous eligible task for the Previous button (nil if none).
+    var previousTaskID: UUID? = nil
     var previousTaskTitle: String? = nil
 }
 

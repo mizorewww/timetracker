@@ -114,7 +114,7 @@ struct CommittedMutationSystemSurfaceMaterializerTests {
         let recentTask = TaskNode(title: "Recent", parentID: nil, deviceID: "fixture")
         context.insert(staleTask)
         context.insert(recentTask)
-        let windowDays = CommittedMutationSystemSurfaceMaterializer.activityWindowDays
+        let windowDays = TaskUsageRankingService.historyWindowDays
         let staleStart = now.addingTimeInterval(-Double(windowDays + 30) * 86400)
         for offset in 0 ..< 3 {
             insertClosedSegment(

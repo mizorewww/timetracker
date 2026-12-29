@@ -1,20 +1,13 @@
 import Foundation
 
-/// Decides whether going back undoes a timer started moments ago or resumes
-/// the previous task. Shared by the app, Watch, and widgets.
+/// Decides whether a running timer can still be undone. Shared by the app,
+/// Watch, and Live Activity.
 nonisolated enum TimerGoBackPolicy {
     static let undoWindow: TimeInterval = 60
 
-    enum Mode: Equatable, Sendable {
-        /// The newest running timer started less than `undoWindow` ago.
-        case undo
-        /// Start the most recently ended eligible task.
-        case resumePrevious
-    }
-
-    static func mode(latestActiveStartedAt: Date?, now: Date) -> Mode {
-        guard let startedAt = latestActiveStartedAt else { return .resumePrevious }
+    static func canUndo(startedAt: Date?, isFocus: Bool = false, now: Date) -> Bool {
+        guard isFocus == false, let startedAt else { return false }
         let elapsed = now.timeIntervalSince(startedAt)
-        return elapsed >= 0 && elapsed < undoWindow ? .undo : .resumePrevious
+        return elapsed >= 0 && elapsed < undoWindow
     }
 }

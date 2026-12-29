@@ -56,14 +56,15 @@ struct SmallWidgetContent: View {
                 .lineLimit(2)
                 .privacySensitive()
 
-                WidgetGoBackButton {
+                WidgetStartButton(taskID: previous.taskID) {
                     Label(localized("widget.action.continue"), systemImage: "play.fill")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color(hex: previous.colorHex) ?? .accentColor, in: Capsule())
-                        .contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, minHeight: 30)
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(Color(hex: previous.colorHex) ?? .accentColor)
+                .buttonBorderShape(.capsule)
+                .frame(minHeight: 44)
                 .accessibilityLabel(
                     Text(String.localizedStringWithFormat(
                         localized("widget.action.continueFormat"),
@@ -98,6 +99,7 @@ struct SmallWidgetContent: View {
                             .contentShape(Rectangle())
                             .privacySensitive()
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel(
                         Text(String.localizedStringWithFormat(
                             localized("widget.action.startTaskFormat"),
@@ -124,16 +126,7 @@ struct ActiveTimerContent: View {
             HStack(spacing: 6) {
                 TaskGlyph(iconName: timer.iconName, colorHex: timer.colorHex)
                 Spacer(minLength: 0)
-                WidgetStopButton(segmentID: timer.id) {
-                    Image(systemName: "stop.fill")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(Color.red, in: Circle())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text(localized("widget.action.stop")))
+                WidgetStopCircleButton(segmentID: timer.id)
             }
 
             Text(timer.title)

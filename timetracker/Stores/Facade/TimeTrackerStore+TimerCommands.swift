@@ -3,8 +3,8 @@ import SwiftData
 
 extension TimeTrackerStore {
     @discardableResult
-    func startTask(_ task: TaskNode, alongside: Bool = false) throws -> Bool {
-        let didStart = try startTask(taskID: task.id, alongside: alongside)
+    func startTask(_ task: TaskNode, movesToToday: Bool = false, alongside: Bool = false) throws -> Bool {
+        let didStart = try startTask(taskID: task.id, movesToToday: movesToToday, alongside: alongside)
         if didStart {
             selectTask(task.id, revealInToday: false)
         }
@@ -31,11 +31,11 @@ extension TimeTrackerStore {
     }
 
     @discardableResult
-    func goBack(source: TimeSessionSource = .timer) throws -> UUID? {
+    func undoStart(segmentID: UUID, source: TimeSessionSource = .timer) throws -> UUID? {
         finishRecentlyStoppedTimer(saveDraft: true)
         recentlyClassifiedSegment = nil
         return try performLedgerCommand {
-            try StoreScopedTimerCommandCoordinator(session: $0).goBack(source: source)
+            try StoreScopedTimerCommandCoordinator(session: $0).undoStart(segmentID: segmentID, source: source)
         }.segmentID
     }
 
@@ -63,6 +63,7 @@ extension TimeTrackerStore {
     }
 
     func recordRecentlyStopped(segmentID: UUID) {
+        finishRecentlyStoppedTimer(saveDraft: true)
         guard activeSegments.isEmpty,
               let segment = ledgerDomainStore.segment(for: segmentID)
         else {
@@ -71,7 +72,6 @@ extension TimeTrackerStore {
         let display = display(for: segment)
         let initialNote = UserText.note(ledgerDomainStore.session(for: segment.sessionID)?.note) ?? ""
         recentlyStoppedDraftNote = initialNote
-        isEditingRecentlyStoppedNote = false
         recentlyStoppedTimer = RecentlyStoppedTimer(
             segmentID: segment.id,
             taskID: segment.taskID,
@@ -90,7 +90,6 @@ extension TimeTrackerStore {
         let draft = recentlyStoppedDraftNote
         recentlyStoppedTimer = nil
         recentlyStoppedDraftNote = ""
-        isEditingRecentlyStoppedNote = false
         guard saveDraft,
               UserText.note(draft) != UserText.note(stopped.initialNote)
         else {

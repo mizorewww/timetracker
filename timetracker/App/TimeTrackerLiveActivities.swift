@@ -112,9 +112,11 @@ final class LiveActivityCoordinator {
         }
 
         let now = Date()
-        let staleDate: Date? = TimerGoBackPolicy.mode(latestActiveStartedAt: timer.startedAt, now: now) == .undo
-            ? timer.startedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow)
-            : nil
+        let staleDate: Date? = TimerGoBackPolicy.canUndo(
+            startedAt: timer.startedAt,
+            isFocus: timer.endsAt != nil,
+            now: now
+        ) ? timer.startedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow) : nil
         let content = ActivityContent(state: timer, staleDate: staleDate)
         let running = activities.filter { [.pending, .active, .stale].contains($0.activityState) }
         // One that the system ended stays on the Lock Screen for hours.

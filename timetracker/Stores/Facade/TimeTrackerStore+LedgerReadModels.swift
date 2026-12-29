@@ -1,6 +1,6 @@
 import Foundation
 
-/// The task `goBack` would resume or restore, for UI surfaces.
+/// The most recently ended eligible timer, for UI surfaces.
 struct PreviousTimer: Equatable, Sendable {
     let segmentID: UUID
     let taskID: UUID
@@ -83,28 +83,6 @@ extension TimeTrackerStore {
         return value
     }
 
-    func allowedBoundaryRange(
-        for segmentID: UUID,
-        edge: SegmentBoundaryEdge,
-        now: Date = Date()
-    ) -> ClosedRange<Date>? {
-        _ = analyticsRevision
-        guard let target = ledgerDomainStore.segmentSnapshotByID[segmentID],
-              ledgerDomainStore.isReadable(target)
-        else {
-            return nil
-        }
-        let items = ledgerDomainStore.readableSnapshots.map {
-            SegmentBoundaryItem(id: $0.id, startedAt: $0.startedAt, endedAt: $0.endedAt)
-        }
-        return SegmentBoundaryPolicy.allowedRange(
-            for: SegmentBoundaryItem(id: target.id, startedAt: target.startedAt, endedAt: target.endedAt),
-            edge: edge,
-            among: items,
-            now: now
-        )
-    }
-
     func taskDisplay(for taskID: UUID, titleSnapshot: String? = nil) -> TrackedTaskDisplay {
         TrackedTaskDisplay.resolve(
             taskID: taskID,
@@ -123,10 +101,6 @@ extension TimeTrackerStore {
 
     func displayTitle(for segment: TimeSegment) -> String {
         display(for: segment).title
-    }
-
-    func displayPath(for segment: TimeSegment) -> String {
-        display(for: segment).path
     }
 
     func segmentEditorDraft(for segment: TimeSegment) -> SegmentEditorDraft? {

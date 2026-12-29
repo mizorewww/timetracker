@@ -89,13 +89,18 @@ extension SceneContext {
     }
 
     /// Starts any recordable task (including `TimeSession.unassignedTaskID`).
-    func start(taskID: UUID, alongside: Bool = false, onStart: @escaping () -> Void = {}) {
+    func start(
+        taskID: UUID,
+        movesToToday: Bool = false,
+        alongside: Bool = false,
+        onStart: @escaping () -> Void = {}
+    ) {
         let start = { [feedbackRouter, store] in
             let didStart = feedbackRouter.perform {
                 if let task = store.task(for: taskID) {
-                    try store.startTask(task, alongside: alongside)
+                    try store.startTask(task, movesToToday: movesToToday, alongside: alongside)
                 } else {
-                    try store.startTask(taskID: taskID, alongside: alongside)
+                    try store.startTask(taskID: taskID, movesToToday: movesToToday, alongside: alongside)
                 }
             }
             if didStart == true { onStart() }

@@ -139,25 +139,25 @@
         }
       }
     },
-    "Resume the previous timer, or undo one started moments ago.": {
+    "Resume the most recently stopped timer.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resume the previous timer, or undo one started moments ago."
+            "value": "Resume the most recently stopped timer."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续上一个计时，或撤销刚刚开始的计时。"
+            "value": "继续最近停止的计时。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "繼續上一個計時，或撤銷剛剛開始的計時。"
+            "value": "繼續最近停止的計時。"
           }
         }
       }
@@ -457,6 +457,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "標題"
+          }
+        }
+      }
+    },
+    "Undo Timer Start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo Timer Start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销开始计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤銷開始計時"
           }
         }
       }
@@ -11267,6 +11290,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "已結束的記錄不能重新開始，請新增計時。"
+          }
+        }
+      }
+    },
+    "segment.error.cannotUndoFocus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus sessions cannot be undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专注记录不能撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專注記錄不能撤銷。"
           }
         }
       }

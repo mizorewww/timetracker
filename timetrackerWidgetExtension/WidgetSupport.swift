@@ -7,8 +7,6 @@ func localized(_ key: String) -> String {
 }
 
 enum WidgetDeepLinks {
-    nonisolated static let goBack = URL(string: "timetracker://timer/goback")!
-
     nonisolated static func startTimer(taskID: UUID) -> URL {
         URL(
             string: "timetracker://timer/start?taskID=\(taskID.uuidString)&source=widget"
@@ -93,22 +91,9 @@ struct WidgetStopTimerIntent: AppIntent {
     }
 }
 
-struct GoBackTimerIntent: AppIntent {
-    static var title: LocalizedStringResource = "widget.action.continuePrevious"
-    static var openAppWhenRun = false
-    static var isDiscoverable = false
-
-    init() {}
-
-    func perform() async throws -> some IntentResult {
-        .result()
-    }
-}
-
 #if !targetEnvironment(macCatalyst)
 extension WidgetStartTimerIntent: LiveActivityIntent {}
 extension WidgetStopTimerIntent: LiveActivityIntent {}
-extension GoBackTimerIntent: LiveActivityIntent {}
 #endif
 
 // MARK: - Interactive / Deep-Link Button Wrappers
@@ -120,39 +105,26 @@ struct WidgetStartButton<Label: View>: View {
     var body: some View {
         #if targetEnvironment(macCatalyst)
         Button(intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.startTimer(taskID: taskID)), label: label)
-            .buttonStyle(.plain)
         #else
         Button(intent: WidgetStartTimerIntent(taskID: taskID.uuidString), label: label)
-            .buttonStyle(.plain)
         #endif
     }
 }
 
-struct WidgetStopButton<Label: View>: View {
+struct WidgetStopCircleButton: View {
     let segmentID: UUID
-    @ViewBuilder let label: () -> Label
 
     var body: some View {
         #if targetEnvironment(macCatalyst)
-        Button(intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.stopTimer(segmentID: segmentID)), label: label)
-            .buttonStyle(.plain)
+        CircularStopButton(
+            intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.stopTimer(segmentID: segmentID)),
+            accessibilityLabel: localized("widget.action.stop")
+        )
         #else
-        Button(intent: WidgetStopTimerIntent(segmentID: segmentID.uuidString), label: label)
-            .buttonStyle(.plain)
-        #endif
-    }
-}
-
-struct WidgetGoBackButton<Label: View>: View {
-    @ViewBuilder let label: () -> Label
-
-    var body: some View {
-        #if targetEnvironment(macCatalyst)
-        Button(intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.goBack), label: label)
-            .buttonStyle(.plain)
-        #else
-        Button(intent: GoBackTimerIntent(), label: label)
-            .buttonStyle(.plain)
+        CircularStopButton(
+            intent: WidgetStopTimerIntent(segmentID: segmentID.uuidString),
+            accessibilityLabel: localized("widget.action.stop")
+        )
         #endif
     }
 }

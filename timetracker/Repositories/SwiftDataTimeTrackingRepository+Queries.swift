@@ -133,24 +133,19 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         )
     }
 
-    /// Earliest readable segment start in `(date, ceiling]`. Capping at wall
-    /// clock `Date()` keeps a clock-skewed future record from another device
-    /// from closing a normal live start.
-    func earliestSegmentStart(after date: Date, upTo ceiling: Date = Date()) throws -> Date? {
-        guard ceiling > date else { return nil }
-        return try firstReadableSegment(
-            descriptor: FetchDescriptor<TimeSegment>(
-                predicate: #Predicate {
-                    $0.deletedAt == nil && $0.startedAt > date && $0.startedAt <= ceiling
-                },
-                sortBy: [
-                    SortDescriptor(\.startedAt, order: .forward),
-                    SortDescriptor(\.id, order: .forward),
-                ]
-            ),
-            matching: { $0.startedAt > date && $0.startedAt <= ceiling },
-            sort: { DatedIdentityOrder.oldestFirst($0.startOrderKey, $1.startOrderKey) }
-        )?.startedAt
+    /// Resolves `segmentID`, or when absent and `fallbackTaskID` is given,
+    /// falls back to the newest readable segment of that task running at `date`.
+    func resolveReadableSegment(
+        id segmentID: UUID,
+        fallbackTaskID: UUID? = nil,
+        at date: Date
+    ) throws -> TimeSegment? {
+        if let direct = try readableSegments(segments(ids: [segmentID])).first {
+            return direct
+        }
+        guard let fallbackTaskID else { return nil }
+        return try readableSegments(segmentsRunning(at: date))
+            .first { $0.taskID == fallbackTaskID }
     }
 
     /// Latest readable segment that ended before `date` (or at/before `date`
@@ -161,26 +156,16 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         matching accept: (TimeSegment) throws -> Bool = { _ in true }
     ) throws -> TimeSegment? {
         let fallback = Date.distantFuture
-        let sortBy = [
-            SortDescriptor(\TimeSegment.endedAt, order: .reverse),
-            SortDescriptor(\TimeSegment.startedAt, order: .reverse),
-            SortDescriptor(\TimeSegment.id, order: .forward),
-        ]
-        let descriptor: FetchDescriptor<TimeSegment> = if inclusive {
-            FetchDescriptor(
-                predicate: #Predicate {
-                    $0.deletedAt == nil && $0.endedAt != nil && ($0.endedAt ?? fallback) <= date
-                },
-                sortBy: sortBy
-            )
-        } else {
-            FetchDescriptor(
-                predicate: #Predicate {
-                    $0.deletedAt == nil && $0.endedAt != nil && ($0.endedAt ?? fallback) < date
-                },
-                sortBy: sortBy
-            )
-        }
+        let descriptor = FetchDescriptor<TimeSegment>(
+            predicate: #Predicate {
+                $0.deletedAt == nil && $0.endedAt != nil && ($0.endedAt ?? fallback) <= date
+            },
+            sortBy: [
+                SortDescriptor(\TimeSegment.endedAt, order: .reverse),
+                SortDescriptor(\TimeSegment.startedAt, order: .reverse),
+                SortDescriptor(\TimeSegment.id, order: .forward),
+            ]
+        )
         return try firstReadableSegment(
             descriptor: descriptor,
             matching: { segment in
@@ -198,7 +183,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     }
 
     /// Latest readable ended segment at or before `date` whose task is trackable
-    /// and not in `excludingTaskIDs` — the candidate `goBack` resumes.
+    /// and not in `excludingTaskIDs` — the previous timer to resume.
     func previousTrackableEndedSegment(
         before date: Date,
         excludingTaskIDs: Set<UUID>,
@@ -214,21 +199,26 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         }
     }
 
-    /// Earliest readable segment that started strictly after `date`, scanning in
-    /// bounded batches rather than loading all history.
+    /// Earliest readable segment that started strictly after `date` (and at or
+    /// before `ceiling` when given), scanning in bounded batches.
     func earliestReadableStartedSegment(
         after date: Date,
+        upTo ceiling: Date? = nil,
         matching accept: (TimeSegment) throws -> Bool = { _ in true }
     ) throws -> TimeSegment? {
-        try firstReadableSegment(
+        if let ceiling, ceiling <= date { return nil }
+        let upper = ceiling ?? Date.distantFuture
+        return try firstReadableSegment(
             descriptor: FetchDescriptor<TimeSegment>(
-                predicate: #Predicate { $0.deletedAt == nil && $0.startedAt > date },
+                predicate: #Predicate {
+                    $0.deletedAt == nil && $0.startedAt > date && $0.startedAt <= upper
+                },
                 sortBy: [
                     SortDescriptor(\.startedAt, order: .forward),
                     SortDescriptor(\.id, order: .forward),
                 ]
             ),
-            matching: { $0.startedAt > date },
+            matching: { $0.startedAt > date && $0.startedAt <= upper },
             sort: { DatedIdentityOrder.oldestFirst($0.startOrderKey, $1.startOrderKey) },
             accept: accept
         )

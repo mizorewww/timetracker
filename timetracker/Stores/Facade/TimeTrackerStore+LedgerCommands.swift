@@ -30,13 +30,6 @@ extension TimeTrackerStore {
         }
     }
 
-    func moveSegmentBoundary(segmentID: UUID, edge: SegmentBoundaryEdge, to date: Date) throws {
-        try performRecordCommand {
-            try StoreScopedSegmentCommandCoordinator(session: $0)
-                .moveBoundary(segmentID: segmentID, edge: edge, to: date)
-        }
-    }
-
     func setSegmentNote(_ segmentID: UUID, note: String?) throws {
         try performRecordCommand {
             try StoreScopedSegmentCommandCoordinator(session: $0)

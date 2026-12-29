@@ -4,7 +4,6 @@ struct WatchAllTasksView: View {
     @Environment(\.dismiss) private var dismiss
 
     let store: WatchAppStore
-    @State private var longPressedTask: WatchRecentTaskSnapshot?
 
     private var snapshot: WatchStateSnapshot {
         store.snapshot
@@ -41,15 +40,15 @@ struct WatchAllTasksView: View {
                         isRunning: activeTaskIDs.contains(task.taskID),
                         hasActiveTimers: hasActiveTimers,
                         showPath: true,
-                        isDialogPresented: longPressedTask != nil,
-                        onTap: {
+                        onSwitch: {
                             if activeTaskIDs.contains(task.taskID) == false {
                                 store.startTask(task.taskID, alongside: false)
                             }
                             dismiss()
                         },
-                        onLongPress: {
-                            longPressedTask = task
+                        onRunAlongside: {
+                            store.startTask(task.taskID, alongside: true)
+                            dismiss()
                         }
                     )
                 }
@@ -57,24 +56,5 @@ struct WatchAllTasksView: View {
         }
         .navigationTitle("watch.tasks.all")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(
-            longPressedTask?.title ?? "",
-            isPresented: Binding(
-                get: { longPressedTask != nil },
-                set: { if !$0 { longPressedTask = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            if let task = longPressedTask {
-                Button("watch.action.switch") {
-                    store.startTask(task.taskID, alongside: false)
-                    dismiss()
-                }
-                Button("watch.action.runAlongside") {
-                    store.startTask(task.taskID, alongside: true)
-                    dismiss()
-                }
-            }
-        }
     }
 }

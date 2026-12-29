@@ -93,29 +93,6 @@
         }
       }
     },
-    "widget.action.continuePrevious": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue Previous Timer"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "继续上一个计时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "繼續上一個計時"
-          }
-        }
-      }
-    },
     "widget.action.open": {
       "extractionState": "manual",
       "localizations": {

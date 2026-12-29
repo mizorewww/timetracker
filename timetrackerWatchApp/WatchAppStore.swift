@@ -6,6 +6,7 @@ import WatchConnectivity
 
 struct WatchBoundaryUndo: Equatable {
     let segmentID: UUID
+    let taskID: UUID
     let edge: SegmentBoundaryEdge
     let originalDate: Date
     let newDate: Date
@@ -45,25 +46,27 @@ final class WatchAppStore: NSObject {
         enqueue(.start(taskID: taskID, alongside: alongside))
     }
 
-    func stopTimer(segmentID: UUID) {
+    func stopTimer(segmentID: UUID, taskID: UUID) {
         lastBoundaryEdit = nil
-        enqueue(.stop(segmentID: segmentID))
+        enqueue(.stop(segmentID: segmentID, taskID: taskID))
     }
 
-    func goBack() {
+    func undoStart(segmentID: UUID) {
         lastBoundaryEdit = nil
-        enqueue(.goBack)
+        enqueue(.undoStart(segmentID: segmentID))
     }
 
     func moveBoundary(
         segmentID: UUID,
+        taskID: UUID,
         edge: SegmentBoundaryEdge,
         originalDate: Date,
         to newDate: Date
     ) {
-        enqueue(.moveBoundary(segmentID: segmentID, edge: edge, to: newDate))
+        enqueue(.moveBoundary(segmentID: segmentID, taskID: taskID, edge: edge, to: newDate))
         lastBoundaryEdit = WatchBoundaryUndo(
             segmentID: segmentID,
+            taskID: taskID,
             edge: edge,
             originalDate: originalDate,
             newDate: newDate
@@ -73,12 +76,14 @@ final class WatchAppStore: NSObject {
     func undoLastBoundaryEdit() {
         guard let edit = lastBoundaryEdit else { return }
         lastBoundaryEdit = nil
-        enqueue(.moveBoundary(segmentID: edit.segmentID, edge: edit.edge, to: edit.originalDate))
+        enqueue(.moveBoundary(segmentID: edit.segmentID, taskID: edit.taskID, edge: edit.edge, to: edit.originalDate))
     }
 
-    func setNote(segmentID: UUID, text: String) {
+    func setNote(segmentID: UUID, taskID: UUID, text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty == false else { return }
         lastBoundaryEdit = nil
-        enqueue(.setNote(segmentID: segmentID, text: text))
+        enqueue(.setNote(segmentID: segmentID, taskID: taskID, text: trimmed))
     }
 
     func addInboxItem(text: String) {

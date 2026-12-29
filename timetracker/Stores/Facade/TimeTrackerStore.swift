@@ -77,7 +77,6 @@ final class TimeTrackerStore {
     /// `TimerBarView`, so tapping Undo within 60s reverts the classification.
     var recentlyClassifiedSegment: RecentlyClassifiedSegment?
     @ObservationIgnored var recentlyStoppedDraftNote = ""
-    @ObservationIgnored var isEditingRecentlyStoppedNote = false
     var selectedTaskID: UUID?
     /// The task chosen on the Focus page, which the menu command uses too. An
     /// earlier day of a daily task was meant as such; any other day moves on.

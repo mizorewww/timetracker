@@ -6,7 +6,6 @@ enum AppDeepLinkAction: Equatable {
     case startTimerPicker
     case startTimer(UUID, source: TimeSessionSource)
     case stopTimer(AppDeepLinkStopTarget?)
-    case goBackTimer
     case newTask
     case newInboxItem
     case openTask(UUID)
@@ -47,8 +46,6 @@ struct AppDeepLinkRouter {
             return ids[0].map { .stopTimer(.task($0)) }
         case ("timer", "stop", ["segmentID"]):
             return ids[0].map { .stopTimer(.segment($0)) }
-        case ("timer", "goback", []):
-            return .goBackTimer
         case ("task", "new", []):
             return .newTask
         case ("inbox", "new", []):

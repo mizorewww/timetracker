@@ -84,13 +84,18 @@ final class LedgerTransaction {
         try time.stopSegment(segmentID: segment.id)
     }
 
+    /// Commands within this window of wall clock count as live and also close
+    /// clock-skewed future active segments; older commands are late replays and
+    /// leave segments started at or after `now` untouched.
+    private static let liveCommandThreshold: TimeInterval = 5
+
     /// Makes room for a timer on `taskID`: a task runs at most once, and other
-    /// tasks stop unless `alongside` is true. Never touches segments that
-    /// started at or after `now`.
+    /// tasks stop unless `alongside` is true.
     func stopOthers(than kept: TimeSegment?, for taskID: UUID, alongside: Bool = false) throws {
+        let isLive = Date().timeIntervalSince(now) <= Self.liveCommandThreshold
         for segment in try time.activeSegments()
             where segment.id != kept?.id
-            && segment.startedAt < now
+            && (isLive || segment.startedAt < now)
             && (segment.taskID == taskID || alongside == false)
         {
             try stop(segment)

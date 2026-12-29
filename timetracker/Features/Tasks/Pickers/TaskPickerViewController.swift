@@ -199,7 +199,11 @@ final class TaskPickerViewController: SearchableListViewController {
         var rows: [ListRow] = []
         let now = max(clock.now, Date())
         let isUndoWindow = store.activeSegments.first.map {
-            TimerGoBackPolicy.mode(latestActiveStartedAt: $0.startedAt, now: now) == .undo
+            TimerGoBackPolicy.canUndo(
+                startedAt: $0.startedAt,
+                isFocus: $0.source == .pomodoro || store.focusRun(of: $0) != nil,
+                now: now
+            )
         } ?? false
 
         if let previous = store.previousTimer {
@@ -209,7 +213,7 @@ final class TaskPickerViewController: SearchableListViewController {
                     id: "quick.goBack",
                     title: title
                 ) { [weak self] in
-                    self?.runGoBack()
+                    self?.runStartPrevious(previous.taskID)
                 }
                 goBackRow = goBackRow.icon("arrow.uturn.backward.circle.fill", .tintColor)
                 rows.append(goBackRow)
@@ -265,13 +269,11 @@ final class TaskPickerViewController: SearchableListViewController {
         }
     }
 
-    private func runGoBack() {
+    private func runStartPrevious(_ taskID: UUID) {
         guard navigationController?.isBeingDismissed != true else { return }
         savePreviousNoteIfNeeded()
         TaskTimerButton.playFeedback()
-        if context.feedbackRouter.perform({ try store.goBack() }) != nil {
-            onDismiss()
-        }
+        context.start(taskID: taskID, movesToToday: true, alongside: false, onStart: onDismiss)
     }
 
     private func startUnassigned(alongside: Bool) {

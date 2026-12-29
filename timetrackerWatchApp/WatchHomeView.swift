@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WatchBoundaryEditTarget: Identifiable, Equatable {
     let segmentID: UUID
+    let taskID: UUID
     let edge: SegmentBoundaryEdge
 
     var id: String {
@@ -29,8 +30,7 @@ struct WatchHomeView: View {
     let store: WatchAppStore
 
     @State private var editingTarget: WatchBoundaryEditTarget?
-    @State private var longPressedTask: WatchRecentTaskSnapshot?
-    @State private var goBackReferenceDate = Date()
+    @State private var undoReferenceDate = Date()
 
     private var snapshot: WatchStateSnapshot {
         store.snapshot
@@ -81,13 +81,12 @@ struct WatchHomeView: View {
                                 isRunning: activeTaskIDs.contains(task.taskID),
                                 hasActiveTimers: hasActiveTimers,
                                 showPath: false,
-                                isDialogPresented: longPressedTask != nil,
-                                onTap: {
+                                onSwitch: {
                                     guard activeTaskIDs.contains(task.taskID) == false else { return }
                                     store.startTask(task.taskID, alongside: false)
                                 },
-                                onLongPress: {
-                                    longPressedTask = task
+                                onRunAlongside: {
+                                    store.startTask(task.taskID, alongside: true)
                                 }
                             )
                         }
@@ -95,11 +94,13 @@ struct WatchHomeView: View {
                 }
 
                 Section {
-                    Button {
-                        store.startTask(nil, alongside: false)
-                    } label: {
-                        Label("watch.action.trackNow", systemImage: "plus.circle")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    if activeTaskIDs.contains(UnassignedTask.id) == false {
+                        Button {
+                            store.startTask(nil, alongside: false)
+                        } label: {
+                            Label("watch.action.trackNow", systemImage: "plus.circle")
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
                     }
 
                     TextFieldLink(prompt: Text("watch.inbox.prompt")) {
@@ -132,15 +133,15 @@ struct WatchHomeView: View {
                 }
             }
             .listSectionSpacing(.compact)
-            .task(id: goBackTaskKey) {
-                goBackReferenceDate = Date()
-                guard let latest = snapshot.latestActiveTimer else { return }
+            .task(id: undoTaskKey) {
+                undoReferenceDate = Date()
+                guard let latest = snapshot.latestActiveTimer, latest.endsAt == nil else { return }
                 let remaining = latest.startedAt
                     .addingTimeInterval(TimerGoBackPolicy.undoWindow + 0.1)
                     .timeIntervalSinceNow
                 guard remaining > 0 else { return }
                 try? await Task.sleep(for: .seconds(remaining))
-                goBackReferenceDate = Date()
+                undoReferenceDate = Date()
             }
             .sheet(item: $editingTarget) { target in
                 WatchBoundaryEditorView(
@@ -149,29 +150,13 @@ struct WatchHomeView: View {
                     onSave: { originalDate, newDate in
                         store.moveBoundary(
                             segmentID: target.segmentID,
+                            taskID: target.taskID,
                             edge: target.edge,
                             originalDate: originalDate,
                             to: newDate
                         )
                     }
                 )
-            }
-            .confirmationDialog(
-                longPressedTask?.title ?? "",
-                isPresented: Binding(
-                    get: { longPressedTask != nil },
-                    set: { if !$0 { longPressedTask = nil } }
-                ),
-                titleVisibility: .visible
-            ) {
-                if let task = longPressedTask {
-                    Button("watch.action.switch") {
-                        store.startTask(task.taskID, alongside: false)
-                    }
-                    Button("watch.action.runAlongside") {
-                        store.startTask(task.taskID, alongside: true)
-                    }
-                }
             }
         }
     }
@@ -184,11 +169,11 @@ struct WatchHomeView: View {
         ForEach(timers) { timer in
             Section {
                 WatchActiveTimerHeaderRow(timer: timer, isCompact: isMultiple) {
-                    editingTarget = WatchBoundaryEditTarget(segmentID: timer.id, edge: .start)
+                    editingTarget = WatchBoundaryEditTarget(segmentID: timer.id, taskID: timer.taskID, edge: .start)
                 }
 
                 Button(role: .destructive) {
-                    store.stopTimer(segmentID: timer.id)
+                    store.stopTimer(segmentID: timer.id, taskID: timer.taskID)
                 } label: {
                     Text("watch.action.stop")
                         .font(.headline)
@@ -200,28 +185,36 @@ struct WatchHomeView: View {
         }
 
         if let latest = snapshot.latestActiveTimer {
-            goBackSection(latestActive: latest)
+            undoOrBackSection(latestActive: latest)
         }
     }
 
-    private var goBackTaskKey: String {
+    private var undoTaskKey: String {
         guard let latest = snapshot.latestActiveTimer else { return "none" }
         return "\(latest.id.uuidString)-\(latest.startedAt.timeIntervalSinceReferenceDate)"
     }
 
     @ViewBuilder
-    private func goBackSection(latestActive: WatchActiveTimerSnapshot) -> some View {
-        let mode = TimerGoBackPolicy.mode(latestActiveStartedAt: latestActive.startedAt, now: goBackReferenceDate)
-        if mode == .undo {
+    private func undoOrBackSection(latestActive: WatchActiveTimerSnapshot) -> some View {
+        if TimerGoBackPolicy.canUndo(
+            startedAt: latestActive.startedAt,
+            isFocus: latestActive.endsAt != nil,
+            now: undoReferenceDate
+        ) {
             Section {
-                Button(action: store.goBack) {
+                Button {
+                    store.undoStart(segmentID: latestActive.id)
+                } label: {
                     Label("watch.action.undo", systemImage: "arrow.uturn.backward")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
             }
-        } else if let previous = snapshot.goBackResumeCandidate {
+        } else if let previous = snapshot.previousResumeCandidate {
             Section {
-                Button(action: store.goBack) {
+                Button {
+                    let taskID = previous.taskID == UnassignedTask.id ? nil : previous.taskID
+                    store.startTask(taskID, alongside: false)
+                } label: {
                     Label {
                         Text(String.localizedStringWithFormat(
                             String(localized: "watch.action.backToFormat"),
@@ -273,7 +266,7 @@ struct WatchHomeView: View {
                 }
 
                 Button {
-                    editingTarget = WatchBoundaryEditTarget(segmentID: lastEnded.id, edge: .end)
+                    editingTarget = WatchBoundaryEditTarget(segmentID: lastEnded.id, taskID: lastEnded.taskID, edge: .end)
                 } label: {
                     WatchLastEndedRow(segment: lastEnded)
                 }
@@ -281,7 +274,7 @@ struct WatchHomeView: View {
                 TextFieldLink(prompt: Text("watch.resumeNote.prompt")) {
                     WatchResumeNoteLabel(note: lastEnded.note)
                 } onSubmit: { text in
-                    store.setNote(segmentID: lastEnded.id, text: text)
+                    store.setNote(segmentID: lastEnded.id, taskID: lastEnded.taskID, text: text)
                 }
             }
         } else if store.hasReceivedSnapshot == false {
@@ -484,14 +477,14 @@ struct WatchTaskActionRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     @State private var suppressNextTap = false
+    @State private var showsOptions = false
 
     let task: WatchRecentTaskSnapshot
     let isRunning: Bool
     let hasActiveTimers: Bool
     let showPath: Bool
-    let isDialogPresented: Bool
-    let onTap: () -> Void
-    let onLongPress: () -> Void
+    let onSwitch: () -> Void
+    let onRunAlongside: () -> Void
 
     private var tint: Color {
         Color(hex: task.colorHex) ?? .blue
@@ -507,7 +500,7 @@ struct WatchTaskActionRow: View {
                 suppressNextTap = false
                 return
             }
-            onTap()
+            onSwitch()
         } label: {
             content
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -520,10 +513,10 @@ struct WatchTaskActionRow: View {
                 .onEnded { _ in
                     guard hasActiveTimers, isRunning == false else { return }
                     suppressNextTap = true
-                    onLongPress()
+                    showsOptions = true
                 }
         )
-        .onChange(of: isDialogPresented) { _, presented in
+        .onChange(of: showsOptions) { _, presented in
             if presented == false {
                 suppressNextTap = false
             }
@@ -531,9 +524,17 @@ struct WatchTaskActionRow: View {
         .onDisappear {
             suppressNextTap = false
         }
+        .confirmationDialog(
+            task.title,
+            isPresented: $showsOptions,
+            titleVisibility: .visible
+        ) {
+            Button("watch.action.switch", action: onSwitch)
+            Button("watch.action.runAlongside", action: onRunAlongside)
+        }
         .accessibilityAction(named: Text("watch.action.runAlongside")) {
             if hasActiveTimers, isRunning == false {
-                onLongPress()
+                showsOptions = true
             }
         }
     }

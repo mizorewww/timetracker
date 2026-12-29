@@ -50,14 +50,14 @@ struct StartTimerIntent: AppIntent {
 
 struct GoBackTimerIntent: AppIntent {
     static var title: LocalizedStringResource = "Continue Previous Timer"
-    static var description = IntentDescription("Resume the previous timer, or undo one started moments ago.")
+    static var description = IntentDescription("Resume the most recently stopped timer.")
     static var openAppWhenRun = false
 
     @MainActor
     func perform() async throws -> some IntentResult {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).goBack(source: .shortcut)
+        ).startPrevious(source: .shortcut)
         SystemActionEffects.apply(events: outcome.events)
         return .result()
     }
@@ -154,6 +154,28 @@ struct WidgetStopTimerIntent: AppIntent {
     }
 }
 
+/// Live Activity undo button intent: undoes a specific timer started moments ago.
+struct LiveActivityUndoStartIntent: AppIntent {
+    static var title: LocalizedStringResource = "Undo Timer Start"
+    static var openAppWhenRun = false
+    static var isDiscoverable = false
+
+    @Parameter(title: "Segment ID")
+    var segmentID: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard let uuid = UUID(uuidString: segmentID) else {
+            throw SystemActionCommandError.taskNotFound
+        }
+        let outcome = try StoreScopedTimerCommandCoordinator(
+            session: StoreMutationSession(container: SystemActionContextProvider.container)
+        ).undoStart(segmentID: uuid, source: .widget)
+        SystemActionEffects.apply(events: outcome.events)
+        return .result()
+    }
+}
+
 /// Opens the focused Inbox quick-capture sheet from the widget or Control Center.
 struct OpenInboxCaptureIntent: AppIntent {
     static var title: LocalizedStringResource = "Capture to Inbox"
@@ -186,9 +208,9 @@ struct OpenWidgetLinkIntent: AppIntent {
 
 #if !targetEnvironment(macCatalyst)
 extension StartTimerIntent: LiveActivityIntent {}
-extension GoBackTimerIntent: LiveActivityIntent {}
 extension WidgetStartTimerIntent: LiveActivityIntent {}
 extension WidgetStopTimerIntent: LiveActivityIntent {}
+extension LiveActivityUndoStartIntent: LiveActivityIntent {}
 #endif
 
 struct ActiveTimerAppEntity: AppEntity, Identifiable {

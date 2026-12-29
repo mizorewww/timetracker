@@ -68,7 +68,7 @@ extension TimeTrackerStore {
         _ = taskReadModelRevision
         _ = pageLinesRevision
         let candidates = suggestedTasks.map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
-        let windowStart = now.addingTimeInterval(-TaskUsageRankingService.historyWindowDays * 86400)
+        let windowStart = now.addingTimeInterval(-Double(TaskUsageRankingService.historyWindowDays) * 86400)
         let starts: [RankingStartEvent] = ledgerDomainStore.segmentSnapshotByID.values.compactMap { snapshot in
             guard snapshot.startedAt <= now,
                   snapshot.startedAt >= windowStart,
@@ -82,20 +82,11 @@ extension TimeTrackerStore {
             )
         }
         let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
-        let planned: [RankingPlannedTask] = visiblePageLines(forDayKey: todayKey).compactMap { line in
-            guard line.kind == .task,
-                  let taskID = line.taskID,
-                  isPageLineCompleted(line) == false
-            else {
-                return nil
-            }
-            return RankingPlannedTask(
-                taskID: latestTaskID(for: taskID),
-                dayKey: line.dayKey,
-                startsAt: line.startsAt,
-                minutes: line.minutes
-            )
-        }
+        let planned = RankingPlannedTask.from(
+            lines: visiblePageLines(forDayKey: todayKey),
+            taskByID: taskByID,
+            latestTaskID: latestTaskID(for:)
+        )
         let ids = TaskUsageRankingService.rank(
             candidates: candidates,
             starts: starts,

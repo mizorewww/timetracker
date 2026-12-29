@@ -5,6 +5,7 @@ enum SegmentMutationError: LocalizedError, Equatable {
     case inconsistentSession
     case activeTimerStartInFuture
     case boundaryOutOfRange
+    case cannotUndoFocus
 
     var errorDescription: String? {
         switch self {
@@ -16,6 +17,8 @@ enum SegmentMutationError: LocalizedError, Equatable {
             AppStrings.localized("segment.error.startNotFuture")
         case .boundaryOutOfRange:
             AppStrings.localized("segment.error.boundaryOutOfRange")
+        case .cannotUndoFocus:
+            AppStrings.localized("segment.error.cannotUndoFocus")
         }
     }
 }

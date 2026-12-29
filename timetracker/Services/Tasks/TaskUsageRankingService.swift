@@ -15,23 +15,45 @@ nonisolated struct RankingPlannedTask: Equatable, Sendable {
     let dayKey: String
     let startsAt: Date?
     let minutes: Int?
+
+    static func from(
+        lines: [PageLine],
+        taskByID: [UUID: TaskNode],
+        latestTaskID: (UUID) -> UUID
+    ) -> [Self] {
+        lines.compactMap { line in
+            guard line.kind == .task,
+                  let taskID = line.taskID,
+                  taskByID[taskID] != nil,
+                  line.isCompleted(taskByID: taskByID) == false
+            else {
+                return nil
+            }
+            return Self(
+                taskID: latestTaskID(taskID),
+                dayKey: line.dayKey,
+                startsAt: line.startsAt,
+                minutes: line.minutes
+            )
+        }
+    }
 }
 
 /// Pure device-local ranking shared by Quick Start, the task picker, widgets,
 /// and the Watch snapshot.
 nonisolated enum TaskUsageRankingService {
-    static let historyWindowDays: Double = 90
+    static let historyWindowDays = 90
     static let defaultFallbackLimit = 4
 
     static func rank(
         candidates: [RankingCandidateTask],
         starts: [RankingStartEvent],
         planned: [RankingPlannedTask],
-        pinnedTaskIDs: [UUID] = [],
-        excluding excludedIDs: Set<UUID> = [],
+        pinnedTaskIDs: [UUID],
+        excluding excludedIDs: Set<UUID>,
         now: Date,
-        calendar: Calendar = .current,
-        limit: Int? = nil,
+        calendar: Calendar,
+        limit: Int?,
         fallbackLimit: Int? = defaultFallbackLimit
     ) -> [UUID] {
         if let limit, limit <= 0 { return [] }
@@ -66,7 +88,7 @@ nonisolated enum TaskUsageRankingService {
         for start in sortedStarts {
             defer { prevTaskID = start.taskID }
             let days = now.timeIntervalSince(start.startedAt) / 86400
-            guard days >= 0, days <= historyWindowDays, eligibleByID[start.taskID] != nil, pinnedSet.contains(start.taskID) == false else { continue }
+            guard days >= 0, days <= Double(historyWindowDays), eligibleByID[start.taskID] != nil, pinnedSet.contains(start.taskID) == false else { continue }
 
             let startHour = hourOfDay(for: start.startedAt, calendar: calendar)
             let rawDiff = abs(nowHour - startHour)
@@ -121,19 +143,19 @@ nonisolated enum TaskUsageRankingService {
         return limit.map { Array(combined.prefix($0)) } ?? combined
     }
 
-    /// Top `limit` suggestions for `now` and each of the next `hours` whole
-    /// hours, merging adjacent identical lists.
+    /// Top 8 suggestions for `now` and each of the next 24 whole hours,
+    /// merging adjacent identical lists.
     static func hourlySuggestions(
         candidates: [RankingCandidateTask],
         starts: [RankingStartEvent],
         planned: [RankingPlannedTask],
-        pinnedTaskIDs: [UUID] = [],
-        excluding excludedIDs: Set<UUID> = [],
+        pinnedTaskIDs: [UUID],
+        excluding excludedIDs: Set<UUID>,
         now: Date,
-        hours: Int = 24,
-        limit: Int = 8,
-        calendar: Calendar = .current
+        calendar: Calendar
     ) -> [SystemSurfaceSuggestionSlot] {
+        let hours = 24
+        let limit = 8
         let nextHour = calendar.nextDate(
             after: now,
             matching: DateComponents(minute: 0, second: 0),
@@ -141,8 +163,8 @@ nonisolated enum TaskUsageRankingService {
         ) ?? now.addingTimeInterval(3600)
 
         var dates = [now]
-        dates.reserveCapacity(1 + max(0, hours))
-        for offset in 0 ..< max(0, hours) {
+        dates.reserveCapacity(1 + hours)
+        for offset in 0 ..< hours {
             if let hourDate = calendar.date(byAdding: .hour, value: offset, to: nextHour) {
                 dates.append(hourDate)
             }

@@ -61,18 +61,9 @@ struct MediumWidgetContent: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
 
-                WidgetStopButton(segmentID: timer.id) {
-                    Image(systemName: "stop.fill")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(Color.red, in: Circle())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text(localized("widget.action.stop")))
+                WidgetStopCircleButton(segmentID: timer.id)
             } else if let previous = snapshot.previousTimer {
-                WidgetGoBackButton {
+                WidgetStartButton(taskID: previous.taskID) {
                     HStack(spacing: 8) {
                         Image(systemName: "play.circle.fill")
                             .font(.title3)
@@ -89,6 +80,7 @@ struct MediumWidgetContent: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             } else {
                 HStack(spacing: 8) {
                     Image(systemName: "timer")
@@ -107,13 +99,12 @@ struct MediumWidgetContent: View {
             Button(intent: OpenInboxCaptureIntent()) {
                 Image(systemName: "tray.and.arrow.down")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 34, height: 34)
-                    .background(.quaternary, in: Circle())
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                    .frame(width: 20, height: 20)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
             .accessibilityLabel(Text(localized("widget.control.inboxCapture")))
         }
     }
@@ -157,6 +148,7 @@ struct MediumWidgetContent: View {
                     .background(.quaternary.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel(
                     Text(String.localizedStringWithFormat(
                         localized("widget.action.startTaskFormat"),

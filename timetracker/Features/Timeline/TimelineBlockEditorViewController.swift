@@ -280,17 +280,17 @@ final class TimelineBlockEditorViewController: EditorViewController {
         case let .editLine(lineID, displayedDay, _):
             let oldTitle = initialDraft.title
             let renamed = store.pageLine(id: lineID) != nil && trimmed != oldTitle && !trimmed.isEmpty
-            if renamed, !actions.rename(lineID, to: trimmed) { return }
+            if renamed, !actions.rename(lineID, from: oldTitle, to: trimmed) { return }
             let planUndo = store.pageLine(id: lineID) != nil ? actions.perform { try self.store.planPageLine(lineID: lineID, dayKey: dayKey, startsAt: start, minutes: minutes) } : nil
             if renamed || planUndo != nil {
-                let moved = planUndo.map { $0.line.dayKey != dayKey || $0.line.startsAt != start } ?? false
-                let msg: String = if start == nil, planUndo?.line.startsAt != nil { AppStrings.localized("timeline.undo.unscheduled") }
+                let moved = planUndo.map { $0.before.dayKey != dayKey || $0.before.startsAt != start } ?? false
+                let msg: String = if start == nil, planUndo?.before.startsAt != nil { AppStrings.localized("timeline.undo.unscheduled") }
                 else if moved { actions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: start, currentDay: displayedDay) }
                 else if planUndo != nil { String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(minutes * 60)) }
                 else { AppStrings.localized("timeline.undo.updated") }
                 receipt = (msg, planUndo.flatMap(actions.undoDay(for:)) ?? initialDraft.day, { [actions] in
                     if let planUndo { actions.apply(planUndo) }
-                    if renamed { actions.rename(lineID, to: oldTitle) }
+                    if renamed { actions.rename(lineID, from: trimmed, to: oldTitle) }
                 })
             } else {
                 receipt = nil

@@ -89,12 +89,12 @@ final class TimelinePlanActions {
         return undo
     }
 
-    func apply(_ change: PlanChange) { _ = context.feedbackRouter.perform { try self.store.applyPlanChange(change) } }
+    func apply(_ change: PlanChange) { _ = context.feedbackRouter.perform { try self.store.undoPlanChange(change) } }
     func receipt(for undo: PlanChange, message: String) -> TimelineUndoReceipt { (message, undoDay(for: undo), { [weak self] in self?.apply(undo) }) }
 
     func undoDay(for change: PlanChange) -> Date? {
         let cal = Calendar.current
-        return change.line.startsAt.map { cal.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: change.line.dayKey, timeZone: cal.timeZone)
+        return change.before.startsAt.map { cal.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: change.before.dayKey, timeZone: cal.timeZone)
     }
 
     @discardableResult
@@ -108,14 +108,15 @@ final class TimelinePlanActions {
         guard let line = store.pageLine(id: lineID) else { return nil }
         return perform {
             try self.store.savePageLines(page: .day(line.dayKey), from: [self.editorLine(line)], to: [], editing: nil)
-            return PlanChange(line: .init(line, isDeleted: false), task: nil, inboxItem: nil)
+            return PlanChange(lineID: lineID, before: .init(line, isDeleted: false), after: .init(line, isDeleted: true))
         }
     }
 
     @discardableResult
-    func rename(_ lineID: UUID, to title: String) -> Bool {
+    func rename(_ lineID: UUID, from oldTitle: String, to title: String) -> Bool {
         guard let line = store.pageLine(id: lineID) else { return false }
         let old = editorLine(line)
+        guard old.text == oldTitle else { return false }
         var new = old
         new.text = title
         return context.feedbackRouter.perform { try self.store.savePageLines(page: .day(line.dayKey), from: [old], to: [new], editing: nil) } != nil

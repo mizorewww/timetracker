@@ -21,8 +21,6 @@ extension TimeTrackerStore {
         return DateInterval(start: startsAt, duration: TimeInterval(resolvedPlannedMinutes(for: line) * 60))
     }
 
-    /// Shared query deciding whether returning `lineID` to Inbox converts a
-    /// lonely task into an `InboxItem` instead of merely unlinking the line.
     func canReturnLineToInbox(lineID: UUID) -> Bool {
         _ = pageLinesRevision
         _ = taskReadModelRevision
@@ -127,10 +125,9 @@ extension TimeTrackerStore {
         }?.change
     }
 
-    @discardableResult
-    func applyPlanChange(_ change: PlanChange) throws -> PlanChange? {
-        try performStoreCommand(eventsForOutcome: { $0?.events ?? [] }) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).applyPlanChange(change)
-        }?.inverse
+    func undoPlanChange(_ change: PlanChange) throws {
+        _ = try performStoreCommand(eventsForOutcome: { $0 }) { session in
+            try StoreScopedPageLineCommandCoordinator(session: session).undoPlanChange(change)
+        }
     }
 }

@@ -154,23 +154,32 @@ struct WidgetStopTimerIntent: AppIntent {
     }
 }
 
-/// Live Activity undo button intent: undoes a specific timer started moments ago.
-struct LiveActivityUndoStartIntent: AppIntent {
-    static var title: LocalizedStringResource = "Undo Timer Start"
+/// Live Activity undo button intent: undoes the latest start or stop change.
+struct LiveActivityUndoTimerIntent: AppIntent {
+    static var title: LocalizedStringResource = "Undo Timer Change"
     static var openAppWhenRun = false
     static var isDiscoverable = false
 
     @Parameter(title: "Segment ID")
     var segmentID: String
 
+    @Parameter(title: "Change Kind")
+    var changeKind: String
+
     @MainActor
     func perform() async throws -> some IntentResult {
-        guard let uuid = UUID(uuidString: segmentID) else {
+        guard let uuid = UUID(uuidString: segmentID),
+              let kind = LiveActivityTimer.UndoKind(rawValue: changeKind)
+        else {
             throw SystemActionCommandError.taskNotFound
+        }
+        let change: TimerChange = switch kind {
+        case .start: .start(segmentID: uuid)
+        case .stop: .stop(segmentID: uuid)
         }
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).undo(.start(segmentID: uuid), source: .widget)
+        ).undo(change, source: .widget)
         SystemActionEffects.apply(events: outcome.events)
         return .result()
     }
@@ -210,7 +219,7 @@ struct OpenWidgetLinkIntent: AppIntent {
 extension StartTimerIntent: LiveActivityIntent {}
 extension WidgetStartTimerIntent: LiveActivityIntent {}
 extension WidgetStopTimerIntent: LiveActivityIntent {}
-extension LiveActivityUndoStartIntent: LiveActivityIntent {}
+extension LiveActivityUndoTimerIntent: LiveActivityIntent {}
 #endif
 
 struct ActiveTimerAppEntity: AppEntity, Identifiable {

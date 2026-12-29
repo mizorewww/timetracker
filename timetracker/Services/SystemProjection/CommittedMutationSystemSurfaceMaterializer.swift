@@ -26,10 +26,25 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             parentPath: indexes.taskParentPathByID[segment.taskID],
             titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
         )
-        let undoUntil: Date? = if case let (.start(segmentID), date)? = latestTimerChange,
-                                  segmentID == segment.id
-        {
-            date.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+        let endsAt = focusEndBySessionID[segment.sessionID]
+        // Focus timers are never undone from the Live Activity.
+        let undo: LiveActivityTimer.Undo? = if endsAt == nil, let latestTimerChange {
+            switch latestTimerChange.change {
+            case let .start(segmentID) where segmentID == segment.id:
+                .init(
+                    kind: .start,
+                    segmentID: segmentID,
+                    until: latestTimerChange.date.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+                )
+            case let .stop(segmentID):
+                .init(
+                    kind: .stop,
+                    segmentID: segmentID,
+                    until: latestTimerChange.date.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+                )
+            default:
+                nil
+            }
         } else {
             nil
         }
@@ -40,11 +55,11 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             iconName: display.visual.symbolName,
             colorHex: display.visual.colorHex,
             startedAt: segment.startedAt,
-            endsAt: focusEndBySessionID[segment.sessionID],
+            endsAt: endsAt,
             previousTaskID: previousTaskID,
             previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title),
             otherRunningCount: running.count > 1 ? running.count - 1 : nil,
-            undoUntil: undoUntil
+            undo: undo
         ))
     }
 }

@@ -59,45 +59,79 @@ struct LiveActivityActionButtons: View {
     let state: TimeTrackingActivityAttributes.ContentState
     let isStale: Bool
 
-    private var canUndo: Bool {
-        guard isStale == false, let undoUntil = state.undoUntil else { return false }
-        return Date() < undoUntil
+    private var activeUndo: LiveActivityTimer.Undo? {
+        guard isStale == false, let undo = state.undo, Date() < undo.until else { return nil }
+        return undo
     }
 
     var body: some View {
+        // Three fixed slots keep Previous and Stop from jumping into Undo's place on expiry.
         HStack(spacing: 8) {
-            if canUndo {
-                Button(intent: LiveActivityUndoStartIntent(segmentID: state.segmentID.uuidString)) {
-                    Label(String(localized: "live.action.undo"), systemImage: "arrow.uturn.backward")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 30)
+            Group {
+                if let undo = activeUndo {
+                    actionButton(
+                        title: String(localized: "live.action.undo"),
+                        systemImage: "arrow.uturn.backward",
+                        intent: LiveActivityUndoTimerIntent(undo: undo)
+                    )
+                    .buttonStyle(.bordered)
+                    .tint(.white)
+                } else {
+                    emptySlot
                 }
-                .buttonStyle(.bordered)
-                .tint(.white)
-                .buttonBorderShape(.capsule)
-                .frame(minHeight: 44)
-            } else if let previousTaskID = state.previousTaskID {
-                Button(intent: WidgetStartTimerIntent(taskID: previousTaskID.uuidString)) {
-                    Label(String(localized: "live.action.previous"), systemImage: "arrow.uturn.backward")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                }
-                .buttonStyle(.bordered)
-                .tint(.white)
-                .buttonBorderShape(.capsule)
-                .frame(minHeight: 44)
             }
+            .frame(maxWidth: .infinity)
 
-            Button(intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString)) {
-                Label(String(localized: "live.action.stop"), systemImage: "stop.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 30)
+            Group {
+                if let previousTaskID = state.previousTaskID {
+                    actionButton(
+                        title: String(localized: "live.action.previous"),
+                        systemImage: "arrow.left.arrow.right",
+                        intent: WidgetStartTimerIntent(taskID: previousTaskID.uuidString)
+                    )
+                    .buttonStyle(.bordered)
+                    .tint(.white)
+                } else {
+                    emptySlot
+                }
             }
+            .frame(maxWidth: .infinity)
+
+            actionButton(
+                title: String(localized: "live.action.stop"),
+                systemImage: "stop.fill",
+                intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString)
+            )
             .buttonStyle(.borderedProminent)
             .tint(.red)
-            .buttonBorderShape(.capsule)
-            .frame(minHeight: 44)
+            .frame(maxWidth: .infinity)
         }
+    }
+
+    private var emptySlot: some View {
+        Color.clear
+            .frame(height: 44)
+            .accessibilityHidden(true)
+    }
+
+    private func actionButton<Intent: AppIntent>(
+        title: String,
+        systemImage: String,
+        intent: Intent
+    ) -> some View {
+        Button(intent: intent) {
+            ViewThatFits(in: .horizontal) {
+                Label(title, systemImage: systemImage)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Image(systemName: systemImage)
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 30)
+        }
+        .buttonBorderShape(.capsule)
+        .accessibilityLabel(title)
+        .frame(maxWidth: .infinity, minHeight: 44)
     }
 }
 

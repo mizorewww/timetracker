@@ -91,9 +91,31 @@ struct WidgetStopTimerIntent: AppIntent {
     }
 }
 
-#if !targetEnvironment(macCatalyst)
+// An intent running in the widget extension process cannot open the database,
+// and on Mac a widget's LiveActivityIntent is not yet confirmed to run in the app process.
+#if targetEnvironment(macCatalyst)
+enum WidgetTimerIntents {
+    static func start(taskID: UUID) -> OpenWidgetLinkIntent {
+        OpenWidgetLinkIntent(link: WidgetDeepLinks.startTimer(taskID: taskID))
+    }
+
+    static func stop(segmentID: UUID) -> OpenWidgetLinkIntent {
+        OpenWidgetLinkIntent(link: WidgetDeepLinks.stopTimer(segmentID: segmentID))
+    }
+}
+#else
 extension WidgetStartTimerIntent: LiveActivityIntent {}
 extension WidgetStopTimerIntent: LiveActivityIntent {}
+
+enum WidgetTimerIntents {
+    static func start(taskID: UUID) -> WidgetStartTimerIntent {
+        WidgetStartTimerIntent(taskID: taskID.uuidString)
+    }
+
+    static func stop(segmentID: UUID) -> WidgetStopTimerIntent {
+        WidgetStopTimerIntent(segmentID: segmentID.uuidString)
+    }
+}
 #endif
 
 // MARK: - Interactive / Deep-Link Button Wrappers
@@ -103,11 +125,7 @@ struct WidgetStartButton<Label: View>: View {
     @ViewBuilder let label: () -> Label
 
     var body: some View {
-        #if targetEnvironment(macCatalyst)
-        Button(intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.startTimer(taskID: taskID)), label: label)
-        #else
-        Button(intent: WidgetStartTimerIntent(taskID: taskID.uuidString), label: label)
-        #endif
+        Button(intent: WidgetTimerIntents.start(taskID: taskID), label: label)
     }
 }
 
@@ -115,16 +133,9 @@ struct WidgetStopCircleButton: View {
     let segmentID: UUID
 
     var body: some View {
-        #if targetEnvironment(macCatalyst)
         CircularStopButton(
-            intent: OpenWidgetLinkIntent(link: WidgetDeepLinks.stopTimer(segmentID: segmentID)),
+            intent: WidgetTimerIntents.stop(segmentID: segmentID),
             accessibilityLabel: localized("widget.action.stop")
         )
-        #else
-        CircularStopButton(
-            intent: WidgetStopTimerIntent(segmentID: segmentID.uuidString),
-            accessibilityLabel: localized("widget.action.stop")
-        )
-        #endif
     }
 }

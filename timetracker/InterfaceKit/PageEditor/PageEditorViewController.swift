@@ -103,7 +103,7 @@ class PageEditorViewController: ListViewController {
     }()
 
     private lazy var editingToolbar: UIToolbar = {
-        let bar = PageEditorToolbar()
+        let bar = BottomToolbar()
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
@@ -754,17 +754,5 @@ class PageEditorViewController: ListViewController {
         case .heading, .text: .init(top: 0, leading: 16, bottom: 0, trailing: 16)
         case .task: line.task?.isNext == true ? .init(top: 18, leading: 28, bottom: 18, trailing: 28) : .init(top: 0, leading: 12, bottom: 0, trailing: 12)
         }
-    }
-}
-
-/// Takes every tap on it and in the gap around it. A toolbar passes on those between
-/// its buttons, and the row below would open.
-private final class PageEditorToolbar: UIToolbar {
-    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
-        bounds.insetBy(dx: 0, dy: -8).contains(point)
-    }
-
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        super.hitTest(point, with: event) ?? (self.point(inside: point, with: event) ? self : nil)
     }
 }

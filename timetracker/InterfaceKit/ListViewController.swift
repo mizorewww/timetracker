@@ -14,6 +14,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     let listAppearance: UICollectionLayoutListConfiguration.Appearance
     var showsSeparators: Bool { true }
+    /// Off where the system's back swipe begins on the same side.
+    var allowsFullLeadingSwipe: Bool { false }
     /// For pages that show the time or something that runs.
     private(set) lazy var clock = PageClock { [weak self] in self?.reload() }
     private(set) lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
@@ -23,7 +25,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// Updates wait while a context menu is open or a row is dragged, so the
     /// row cannot move away.
     private var isHoldingUpdates = false
-    private var activeDragPayload: Any?
     private(set) var isMultiSelecting = false
     private(set) var selectedEditingRowIDs: Set<String> = []
 
@@ -616,8 +617,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             if let tint = action.tint { contextual.backgroundColor = tint }
             return contextual
         })
-        // The start side is where the system's back swipe begins.
-        configuration.performsFirstActionWithFullSwipe = side == \.trailingSwipe && first.allowsFullSwipe && first.isDestructive == false
+        configuration.performsFirstActionWithFullSwipe = (side == \.trailingSwipe || allowsFullLeadingSwipe)
+            && first.allowsFullSwipe && first.isDestructive == false
         return configuration
     }
 
@@ -643,33 +644,22 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             && isEditingCell(at: indexPath) == false
     }
 
-    /// Returns a drag payload if the row at `indexPath` can be dragged.
-    /// By default, rows in sections with `onReorder` drag within their section.
-    func dragPayload(at indexPath: IndexPath, inSection sectionID: String) -> Any? {
-        canDrag(at: indexPath) ? sectionID : nil
-    }
+    /// Called when a finger lifts a row.
+    func willDragRow(_: String) {}
 
-    /// Decides whether `payload` may drop at `destination` and optionally what
-    /// to run when it lands. Returning `nil` rejects the drop. A `nil` `perform`
-    /// lets the diffable data source handle same-section reordering.
-    func dropAction(
-        for payload: Any,
-        at _: IndexPath,
-        inSection sectionID: String
-    ) -> (intent: UICollectionViewDropProposal.Intent, perform: (() -> Void)?)? {
-        guard let source = payload as? String, sectionID == source else { return nil }
-        return (.insertAtDestinationIndexPath, nil)
+    /// Rows stay in their section, or in one of the same group.
+    private func canMoveRows(from source: String, to destination: String) -> Bool {
+        source == destination
+            || sections[source]?.reorderGroup != nil && sections[source]?.reorderGroup == sections[destination]?.reorderGroup
     }
 
     func collectionView(
         _: UICollectionView, itemsForBeginning _: any UIDragSession, at indexPath: IndexPath
     ) -> [UIDragItem] {
-        guard collectionView.isEditing == false,
-              let sectionID = dataSource.sectionIdentifier(for: indexPath.section),
-              let payload = dragPayload(at: indexPath, inSection: sectionID)
-        else { return [] }
+        guard canDrag(at: indexPath), let id = dataSource.itemIdentifier(for: indexPath) else { return [] }
+        willDragRow(id)
         let item = UIDragItem(itemProvider: NSItemProvider())
-        item.localObject = payload
+        item.localObject = dataSource.sectionIdentifier(for: indexPath.section)
         return [item]
     }
 
@@ -677,13 +667,11 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         true
     }
 
-    func collectionView(_: UICollectionView, dragSessionWillBegin session: any UIDragSession) {
-        activeDragPayload = session.items.first?.localObject
+    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
         isHoldingUpdates = true
     }
 
     func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) {
-        activeDragPayload = nil
         isHoldingUpdates = false
         reload()
     }
@@ -696,23 +684,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         _: UICollectionView, dropSessionDidUpdate session: any UIDropSession,
         withDestinationIndexPath destination: IndexPath?
     ) -> UICollectionViewDropProposal {
-        guard let payload = session.localDragSession?.items.first?.localObject ?? activeDragPayload,
-              let destination,
-              let sectionID = dataSource.sectionIdentifier(for: destination.section),
-              let action = dropAction(for: payload, at: destination, inSection: sectionID)
+        guard let source = session.localDragSession?.items.first?.localObject as? String,
+              let target = destination.flatMap({ dataSource.sectionIdentifier(for: $0.section) }),
+              canMoveRows(from: source, to: target)
         else { return UICollectionViewDropProposal(operation: .cancel) }
-        return UICollectionViewDropProposal(operation: .move, intent: action.intent)
+        return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
     }
 
-    /// The data source moves the row and reports it as `didReorder` when
-    /// `dropAction` leaves `perform` nil.
-    func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
-        guard let payload = coordinator.items.first?.dragItem.localObject ?? activeDragPayload,
-              let destination = coordinator.destinationIndexPath,
-              let sectionID = dataSource.sectionIdentifier(for: destination.section)
-        else { return }
-        dropAction(for: payload, at: destination, inSection: sectionID)?.perform?()
-    }
+    /// The data source moves the row and reports it as `didReorder`.
+    func collectionView(_: UICollectionView, performDropWith _: any UICollectionViewDropCoordinator) {}
 
     @objc private func dragRow(_ gesture: UIGestureRecognizer) {
         let location = gesture.location(in: collectionView)
@@ -765,15 +745,25 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     // MARK: - UICollectionViewDelegate
 
-    /// A dragged row stays among the reorderable rows of its section.
+    /// A dragged row stays among the reorderable rows of a section it may be in.
     func collectionView(
         _: UICollectionView,
         targetIndexPathForMoveOfItemFromOriginalIndexPath original: IndexPath,
         atCurrentIndexPath _: IndexPath,
         toProposedIndexPath proposed: IndexPath
     ) -> IndexPath {
-        guard let sectionID = dataSource.sectionIdentifier(for: original.section), let section = sections[sectionID],
-              let first = section.rows.firstIndex(where: \.isReorderable),
+        guard let sectionID = dataSource.sectionIdentifier(for: original.section), let section = sections[sectionID]
+        else { return original }
+        if proposed.section != original.section,
+           let targetID = dataSource.sectionIdentifier(for: proposed.section), let target = sections[targetID],
+           canMoveRows(from: sectionID, to: targetID)
+        {
+            // A section without such rows takes it below its title row.
+            let first = target.rows.firstIndex(where: \.isReorderable) ?? min(1, target.rows.count)
+            let end = target.rows.lastIndex(where: \.isReorderable).map { $0 + 1 } ?? first
+            return IndexPath(item: min(max(proposed.item, first), end), section: proposed.section)
+        }
+        guard let first = section.rows.firstIndex(where: \.isReorderable),
               let last = section.rows.lastIndex(where: \.isReorderable)
         else { return original }
         let item = proposed.section == original.section

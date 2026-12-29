@@ -113,4 +113,7 @@ struct ListSection {
     /// Makes the section's rows draggable; receives every row ID in its new
     /// order.
     var onReorder: (([String]) -> Void)?
+    /// Rows can also be dragged between sections with the same group. Both then
+    /// receive their new rows.
+    var reorderGroup: String?
 }

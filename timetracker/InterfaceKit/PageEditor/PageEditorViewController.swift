@@ -312,14 +312,8 @@ class PageEditorViewController: ListViewController {
         return section
     }
 
-    override func dragPayload(at indexPath: IndexPath, inSection sectionID: String) -> Any? {
-        guard let payload = super.dragPayload(at: indexPath, inSection: sectionID) else { return nil }
-        if sectionID == Self.documentSectionID, lines.indices.contains(indexPath.item) {
-            draggingLineID = lines[indexPath.item].id
-        } else {
-            draggingLineID = nil
-        }
-        return payload
+    override func willDragRow(_ rowID: String) {
+        draggingLineID = Self.lineID(from: rowID)
     }
 
     // MARK: - Three Core Functions & Undo

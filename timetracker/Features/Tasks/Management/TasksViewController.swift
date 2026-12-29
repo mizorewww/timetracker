@@ -1,41 +1,16 @@
 import UIKit
 
 /// The Projects list: quiet flat list inspired by Superlist / Things.
-/// Top to bottom: Search, Favorites (`quickStartTaskIDs`), collapsible category
-/// groups (root tasks only, inline "+ New Project", collapsed "Completed n"),
-/// and Uncategorized last. Supports native drag & drop for tasks and categories
-/// alongside context menus, swipes, and undo toasts.
+/// Top to bottom: Search, Favorites (`quickStartTaskIDs`), a collapsible section
+/// for each category (root tasks only, inline "+ New Project", collapsed
+/// "Completed n"), and Uncategorized last.
 final class TasksViewController: SearchableListViewController {
     private enum SectionID {
         static let favorites = "favorites"
-        static let projects = "projects"
         static let search = "search"
     }
 
-    private enum ProjectItem: Equatable {
-        case categoryHeader(sectionID: String, categoryID: UUID?, title: String)
-        case openTask(taskID: UUID, categoryID: UUID?)
-        case inlineAdd(sectionID: String, categoryID: UUID?)
-        case completedToggle(sectionID: String, categoryID: UUID?, count: Int)
-        case completedTask(taskID: UUID, categoryID: UUID?)
-
-        var categoryID: UUID? {
-            switch self {
-            case let .categoryHeader(_, categoryID, _),
-                 let .openTask(_, categoryID),
-                 let .inlineAdd(_, categoryID),
-                 let .completedToggle(_, categoryID, _),
-                 let .completedTask(_, categoryID):
-                categoryID
-            }
-        }
-    }
-
-    private enum DragPayload {
-        case task(taskID: UUID, sourceCategoryID: UUID?, sourceRowIndex: Int)
-        case category(categoryID: UUID, sourceRowIndex: Int)
-        case favorite(displayTaskID: UUID, favoriteTaskID: UUID, sourceRowIndex: Int)
-    }
+    private static let favoriteRowPrefix = "fav."
 
     private let context: SceneContext
     private var store: TimeTrackerStore { context.store }
@@ -44,10 +19,6 @@ final class TasksViewController: SearchableListViewController {
     private var expandedCompletedSectionIDs: Set<String> = []
     private var inlineAddSectionID: String?
     private var revealedTaskID: UUID?
-
-    /// Mirrors the currently rendered `"projects"` rows for exact drag/drop mapping.
-    private var renderedProjectItems: [ProjectItem] = []
-    private var renderedFavoriteTargets: [TaskRowActionTarget] = []
 
     private lazy var addButton: UIBarButtonItem = {
         let button = UIBarButtonItem(image: UIImage(systemName: "plus"), menu: UIMenu(children: [
@@ -67,6 +38,7 @@ final class TasksViewController: SearchableListViewController {
 
     override var supportsMultiSelect: Bool { true }
     override var showsSeparators: Bool { false }
+    override var allowsFullLeadingSwipe: Bool { true }
 
     init(context: SceneContext) {
         self.context = context
@@ -105,7 +77,7 @@ final class TasksViewController: SearchableListViewController {
     override func didToggleEditingRow(_ rowID: String, isSelected: Bool) {
         guard let id = Self.taskID(fromRowID: rowID) else { return }
         let raw = id.uuidString
-        let fav = "fav.\(raw)"
+        let fav = Self.favoriteRowPrefix + raw
         let sibling = rowID == fav ? raw : (rowID == raw ? fav : nil)
         if let sibling {
             setEditingRowSelected(sibling, isSelected: isSelected)
@@ -131,8 +103,8 @@ final class TasksViewController: SearchableListViewController {
     }
 
     private static func taskID(fromRowID rowID: String) -> UUID? {
-        if rowID.hasPrefix("fav.") {
-            return UUID(uuidString: String(rowID.dropFirst(4)))
+        if rowID.hasPrefix(favoriteRowPrefix) {
+            return UUID(uuidString: String(rowID.dropFirst(favoriteRowPrefix.count)))
         }
         if rowID.hasPrefix("search.") {
             return UUID(uuidString: String(rowID.dropFirst(7)))
@@ -160,8 +132,6 @@ final class TasksViewController: SearchableListViewController {
     override func makeSections() -> [ListSection] {
         // Running timers tick in the list; keep the clock live only when needed.
         clock.refresh(isLive: store.activeSegments.isEmpty == false)
-        renderedProjectItems = []
-        renderedFavoriteTargets = []
 
         if query.isEmpty == false {
             return makeSearchSections()
@@ -178,18 +148,14 @@ final class TasksViewController: SearchableListViewController {
 
         var listSections: [ListSection] = []
         if favorites.isEmpty == false {
-            renderedFavoriteTargets = favorites
             listSections.append(makeFavoritesSection(targets: favorites))
         }
 
-        let projectsSection = makeProjectsSection(
-            categorySections: categorySections,
-            hasFavoritesAbove: favorites.isEmpty == false
-        )
-        if projectsSection.rows.isEmpty == false {
-            listSections.append(projectsSection)
+        return listSections + categorySections.map { section in
+            makeCategorySection(
+                section, isFirstGroup: favorites.isEmpty && section.id == categorySections.first?.id
+            )
         }
-        return listSections
     }
 
     // MARK: - Search & Empty State
@@ -240,110 +206,71 @@ final class TasksViewController: SearchableListViewController {
     // MARK: - Favorites Section
 
     private func makeFavoritesSection(targets: [TaskRowActionTarget]) -> ListSection {
-        let rows = targets.enumerated().map { index, target in
-            var row = projectRow(
+        let rows = targets.map { target in
+            projectRow(
                 for: target,
-                rowID: "fav.\(target.displayTask.id.uuidString)",
+                rowID: Self.favoriteRowPrefix + target.displayTask.id.uuidString,
                 showsParentPath: false,
                 categoryID: store.effectiveCategory(for: target.displayTask)?.id
             )
-            row.accessibilityCustomActions = reorderAccessibilityActions(
-                at: index,
-                count: targets.count
-            ) { [weak self] targetIndex in
-                self?.moveFavorite(from: index, to: targetIndex, targets: targets) ?? false
-            }
-            return row
         }
         return ListSection(
             id: SectionID.favorites,
             headerConfiguration: SectionHeaderView.configuration(
                 title: AppStrings.localized("tasks.favorites")
             ),
-            rows: rows
+            rows: rows,
+            onReorder: { [weak self] in self?.reorderFavorites($0, targets: targets) }
         )
     }
 
-    // MARK: - Projects Section (Categories + Root Tasks + Inline Add + Completed)
+    // MARK: - Category Sections (Root Tasks + Inline Add + Completed)
 
-    private func makeProjectsSection(
-        categorySections: [TaskTreeSection],
-        hasFavoritesAbove: Bool
-    ) -> ListSection {
-        var rows: [ListRow] = []
-        var items: [ProjectItem] = []
-
-        for (groupIndex, section) in categorySections.enumerated() {
-            let isExpanded = collapsedSectionIDs.contains(section.id) == false
-            let isFirstGroup = groupIndex == 0 && hasFavoritesAbove == false
-
-            items.append(.categoryHeader(sectionID: section.id, categoryID: section.categoryID, title: section.title))
-            rows.append(categoryHeaderRow(
-                section: section,
-                isExpanded: isExpanded,
-                isFirstGroup: isFirstGroup,
-                categoryIndex: groupIndex
-            ))
-
-            guard isExpanded else { continue }
-
+    private func makeCategorySection(_ section: TaskTreeSection, isFirstGroup: Bool) -> ListSection {
+        let isExpanded = collapsedSectionIDs.contains(section.id) == false
+        var rows = [categoryHeaderRow(
+            section: section,
+            isExpanded: isExpanded,
+            isFirstGroup: isFirstGroup
+        )]
+        if isExpanded {
             let partition = store.partitionedRootTasks(in: section)
-            let openIDs = partition.openRootTaskIDs
-            for (openIndex, taskID) in openIDs.enumerated() {
-                guard let task = store.task(for: taskID) else { continue }
-                let target = store.rowActionTarget(for: task)
-                items.append(.openTask(taskID: taskID, categoryID: section.categoryID))
-                var row = projectRow(
-                    for: target,
-                    rowID: taskID.uuidString,
-                    showsParentPath: false,
-                    categoryID: section.categoryID
-                )
-                row.accessibilityCustomActions = reorderAccessibilityActions(
-                    at: openIndex,
-                    count: openIDs.count
-                ) { [weak self] targetIndex in
-                    var next = openIDs
-                    next.swapAt(openIndex, targetIndex)
-                    return self?.reorderOpenTasksWithUndo(categoryID: section.categoryID, previous: openIDs, next: next) ?? false
-                }
-                rows.append(row)
-            }
-
-            items.append(.inlineAdd(sectionID: section.id, categoryID: section.categoryID))
+            rows += partition.openRootTaskIDs.compactMap { rootTaskRow($0, in: section) }
             rows.append(inlineAddRow(sectionID: section.id, categoryID: section.categoryID))
 
             let completedIDs = partition.completedRootTaskIDs
             if completedIDs.isEmpty == false {
                 let isShowingCompleted = expandedCompletedSectionIDs.contains(section.id)
-                items.append(.completedToggle(
-                    sectionID: section.id,
-                    categoryID: section.categoryID,
-                    count: completedIDs.count
-                ))
                 rows.append(completedToggleRow(
                     sectionID: section.id,
                     count: completedIDs.count,
                     isExpanded: isShowingCompleted
                 ))
                 if isShowingCompleted {
-                    for taskID in completedIDs {
-                        guard let task = store.task(for: taskID) else { continue }
-                        let target = store.rowActionTarget(for: task)
-                        items.append(.completedTask(taskID: taskID, categoryID: section.categoryID))
-                        rows.append(projectRow(
-                            for: target,
-                            rowID: taskID.uuidString,
-                            showsParentPath: false,
-                            categoryID: section.categoryID
-                        ))
+                    rows += completedIDs.compactMap { id in
+                        var row = rootTaskRow(id, in: section)
+                        row?.isReorderable = false
+                        return row
                     }
                 }
             }
         }
+        return ListSection(
+            id: section.id,
+            rows: rows,
+            onReorder: { [weak self] in self?.didReorder($0, in: section, isExpanded: isExpanded) },
+            reorderGroup: "projects"
+        )
+    }
 
-        renderedProjectItems = items
-        return ListSection(id: SectionID.projects, rows: rows)
+    private func rootTaskRow(_ taskID: UUID, in section: TaskTreeSection) -> ListRow? {
+        guard let task = store.task(for: taskID) else { return nil }
+        return projectRow(
+            for: store.rowActionTarget(for: task),
+            rowID: taskID.uuidString,
+            showsParentPath: false,
+            categoryID: section.categoryID
+        )
     }
 
     // MARK: - Row Builders
@@ -351,8 +278,7 @@ final class TasksViewController: SearchableListViewController {
     private func categoryHeaderRow(
         section: TaskTreeSection,
         isExpanded: Bool,
-        isFirstGroup: Bool,
-        categoryIndex: Int
+        isFirstGroup: Bool
     ) -> ListRow {
         let menu = categoryActions(section)
         let content = ProjectCategoryHeaderContent(
@@ -386,26 +312,14 @@ final class TasksViewController: SearchableListViewController {
             },
             background: { _ in .clear() }
         )
-        if let categoryID = section.categoryID {
-            let ordered = store.taskCategories.map(\.id)
-            if ordered.indices.contains(categoryIndex), ordered[categoryIndex] == categoryID {
-                row.accessibilityCustomActions = reorderAccessibilityActions(
-                    at: categoryIndex,
-                    count: ordered.count
-                ) { [weak self] targetIndex in
-                    var next = ordered
-                    next.swapAt(categoryIndex, targetIndex)
-                    return self?.reorderCategoriesWithUndo(previous: ordered, next: next) ?? false
-                }
-            }
-        }
+        row.isReorderable = false
         return row
     }
 
     private func inlineAddRow(sectionID: String, categoryID: UUID?) -> ListRow {
         let isEditing = inlineAddSectionID == sectionID
         let rowID = "add.\(sectionID)"
-        return ListRow(
+        var row = ListRow(
             id: rowID,
             content: isEditing,
             configuration: { [weak self] _ in
@@ -427,6 +341,8 @@ final class TasksViewController: SearchableListViewController {
                 self?.beginInlineProjectCreation(in: sectionID)
             }
         )
+        row.isReorderable = false
+        return row
     }
 
     private func completedToggleRow(sectionID: String, count: Int, isExpanded: Bool) -> ListRow {
@@ -452,6 +368,7 @@ final class TasksViewController: SearchableListViewController {
                 self?.reload()
             }
         )
+        row.isReorderable = false
         row.accessibilityHint = AppStrings.localized(isExpanded ? "tasks.collapse" : "tasks.expand")
         return row
     }
@@ -725,6 +642,7 @@ final class TasksViewController: SearchableListViewController {
         }]
         guard let category = section.categoryID.flatMap(store.taskCategory) else { return actions }
         let router = context.presentationRouter
+        actions += categoryMoveActions(category.id)
         actions += [
             RowAction(
                 title: AppStrings.localized("tasks.category.renameAndIcon"),
@@ -741,6 +659,20 @@ final class TasksViewController: SearchableListViewController {
             },
         ]
         return actions
+    }
+
+    private func categoryMoveActions(_ categoryID: UUID) -> [RowAction] {
+        let ordered = store.taskCategories.map(\.id)
+        guard let index = ordered.firstIndex(of: categoryID) else { return [] }
+        return [("list.moveUp", "arrow.up", index - 1), ("list.moveDown", "arrow.down", index + 1)]
+            .filter { ordered.indices.contains($0.2) }
+            .map { key, symbol, target in
+                RowAction(title: AppStrings.localized(key), symbol: symbol) { [weak self] in
+                    var next = ordered
+                    next.swapAt(index, target)
+                    self?.reorderCategoriesWithUndo(previous: ordered, next: next)
+                }
+            }
     }
 
     private func addProject(categoryID: UUID?) {
@@ -763,27 +695,29 @@ final class TasksViewController: SearchableListViewController {
         }
     }
 
-    // MARK: - VoiceOver Reorder Actions
+    // MARK: - Reordering
 
-    private func reorderAccessibilityActions(
-        at index: Int,
-        count: Int,
-        move: @escaping (_ toIndex: Int) -> Bool
-    ) -> [UIAccessibilityCustomAction] {
-        [("list.moveUp", index - 1), ("list.moveDown", index + 1)].compactMap { key, target in
-            guard (0 ..< count).contains(target) else { return nil }
-            return UIAccessibilityCustomAction(name: AppStrings.localized(key)) { _ in move(target) }
+    /// A task that comes from another category moves here. The section it left also gets its new rows and has nothing to do.
+    private func didReorder(_ rowIDs: [String], in section: TaskTreeSection, isExpanded: Bool) {
+        let previous = store.partitionedRootTasks(in: section).openRootTaskIDs
+        let next = rowIDs.compactMap(UUID.init).filter { store.task(for: $0)?.isCompleted == false }
+        if let moved = next.first(where: { previous.contains($0) == false }).flatMap(store.task) {
+            _ = TaskActions.move(
+                tasks: [moved],
+                to: .root(categoryID: section.categoryID),
+                orderedDestinationIDs: isExpanded ? next : nil,
+                in: context,
+                presenter: self
+            )
+        } else if next.count == previous.count {
+            reorderTasksWithUndo(categoryID: section.categoryID, previous: previous, next: next)
         }
     }
 
-    // MARK: - Reorder Helpers with Undo
-
-    @discardableResult
-    private func reorderOpenTasksWithUndo(categoryID: UUID?, previous: [UUID], next: [UUID]) -> Bool {
+    private func reorderTasksWithUndo(categoryID: UUID?, previous: [UUID], next: [UUID]) {
         guard next != previous, context.feedbackRouter.perform({
             try store.reorderRootTasks(categoryID: categoryID, orderedIDs: next)
-        }) != nil else { return false }
-        UISelectionFeedbackGenerator().selectionChanged()
+        }) != nil else { return }
         UndoToast.show(
             in: self,
             message: AppStrings.localized("tasks.undo.reordered"),
@@ -793,15 +727,12 @@ final class TasksViewController: SearchableListViewController {
                 try context.store.reorderRootTasks(categoryID: categoryID, orderedIDs: previous)
             }
         }
-        return true
     }
 
-    @discardableResult
-    private func reorderCategoriesWithUndo(previous: [UUID], next: [UUID]) -> Bool {
-        guard next != previous, context.feedbackRouter.perform({
+    private func reorderCategoriesWithUndo(previous: [UUID], next: [UUID]) {
+        guard context.feedbackRouter.perform({
             try store.reorderTaskCategories(orderedCategoryIDs: next)
-        }) != nil else { return false }
-        UISelectionFeedbackGenerator().selectionChanged()
+        }) != nil else { return }
         UndoToast.show(
             in: self,
             message: AppStrings.localized("tasks.undo.categoriesReordered"),
@@ -811,24 +742,17 @@ final class TasksViewController: SearchableListViewController {
                 try context.store.reorderTaskCategories(orderedCategoryIDs: previous)
             }
         }
-        return true
     }
 
-    @discardableResult
-    private func moveFavorite(from sourceIndex: Int, to destinationIndex: Int, targets: [TaskRowActionTarget]) -> Bool {
-        guard sourceIndex != destinationIndex,
-              targets.indices.contains(sourceIndex),
-              destinationIndex >= 0,
-              destinationIndex < targets.count
-        else { return false }
+    private func reorderFavorites(_ rowIDs: [String], targets: [TaskRowActionTarget]) {
         let previousIDs = store.quickStartTaskIDs
-        var reordered = targets.map(\.favoriteTaskID)
-        let moved = reordered.remove(at: sourceIndex)
-        reordered.insert(moved, at: destinationIndex)
-        let hidden = previousIDs.filter { reordered.contains($0) == false }
-        let nextIDs = reordered + hidden
-        guard nextIDs != previousIDs, context.feedbackRouter.perform({ try store.setQuickStartTaskIDs(nextIDs) }) != nil else { return false }
-        UISelectionFeedbackGenerator().selectionChanged()
+        let reordered = rowIDs.compactMap(Self.taskID).compactMap { id in
+            targets.first { $0.displayTask.id == id }?.favoriteTaskID
+        }
+        let nextIDs = reordered + previousIDs.filter { reordered.contains($0) == false }
+        guard nextIDs != previousIDs,
+              context.feedbackRouter.perform({ try store.setQuickStartTaskIDs(nextIDs) }) != nil
+        else { return }
         UndoToast.show(
             in: self,
             message: AppStrings.localized("tasks.undo.reordered"),
@@ -836,153 +760,5 @@ final class TasksViewController: SearchableListViewController {
         ) { [context] in
             context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) }
         }
-        return true
-    }
-
-    // MARK: - Drag & Drop
-
-    override func dragPayload(at indexPath: IndexPath, inSection sectionID: String) -> Any? {
-        guard query.isEmpty, inlineAddSectionID == nil else { return nil }
-        switch sectionID {
-        case SectionID.favorites:
-            guard renderedFavoriteTargets.indices.contains(indexPath.item) else { return nil }
-            let target = renderedFavoriteTargets[indexPath.item]
-            return DragPayload.favorite(
-                displayTaskID: target.displayTask.id,
-                favoriteTaskID: target.favoriteTaskID,
-                sourceRowIndex: indexPath.item
-            )
-        case SectionID.projects:
-            guard renderedProjectItems.indices.contains(indexPath.item) else { return nil }
-            switch renderedProjectItems[indexPath.item] {
-            case let .openTask(taskID, categoryID):
-                return DragPayload.task(taskID: taskID, sourceCategoryID: categoryID, sourceRowIndex: indexPath.item)
-            case let .categoryHeader(_, categoryID?, _):
-                // Uncategorized (categoryID == nil) always stays last.
-                guard store.taskCategories.count > 1 else { return nil }
-                return DragPayload.category(categoryID: categoryID, sourceRowIndex: indexPath.item)
-            default:
-                return nil
-            }
-        default:
-            return nil
-        }
-    }
-
-    override func dropAction(
-        for payload: Any,
-        at destination: IndexPath,
-        inSection sectionID: String
-    ) -> (intent: UICollectionViewDropProposal.Intent, perform: (() -> Void)?)? {
-        guard let payload = payload as? DragPayload else { return nil }
-        switch payload {
-        case let .favorite(_, _, sourceRowIndex):
-            guard sectionID == SectionID.favorites else { return nil }
-            return (.insertAtDestinationIndexPath, { [weak self] in
-                guard let self else { return }
-                let clamped = min(destination.item, max(0, renderedFavoriteTargets.count - 1))
-                moveFavorite(from: sourceRowIndex, to: clamped, targets: renderedFavoriteTargets)
-            })
-
-        case let .category(categoryID, sourceRowIndex):
-            guard sectionID == SectionID.projects else { return nil }
-            let remaining = projectItemsRemoving(sourceRowIndex: sourceRowIndex)
-            if let uncategorizedIndex = remaining.firstIndex(where: {
-                if case .categoryHeader(_, nil, _) = $0 { return true }
-                return false
-            }), destination.item > uncategorizedIndex {
-                return nil
-            }
-            return (.insertAtDestinationIndexPath, { [weak self] in
-                self?.performCategoryDrop(categoryID: categoryID, sourceRowIndex: sourceRowIndex, destRow: destination.item)
-            })
-
-        case let .task(taskID, sourceCategoryID, sourceRowIndex):
-            guard sectionID == SectionID.projects else { return nil }
-            return (.insertAtDestinationIndexPath, { [weak self] in
-                self?.performTaskDrop(
-                    taskID: taskID,
-                    sourceCategoryID: sourceCategoryID,
-                    sourceRowIndex: sourceRowIndex,
-                    destRow: destination.item
-                )
-            })
-        }
-    }
-
-    private func projectItemsRemoving(sourceRowIndex: Int) -> [ProjectItem] {
-        var items = renderedProjectItems
-        if items.indices.contains(sourceRowIndex) {
-            items.remove(at: sourceRowIndex)
-        }
-        return items
-    }
-
-    private func performCategoryDrop(categoryID: UUID, sourceRowIndex: Int, destRow: Int) {
-        let currentOrder = store.taskCategories.map(\.id)
-        guard currentOrder.contains(categoryID) else { return }
-
-        let items = projectItemsRemoving(sourceRowIndex: sourceRowIndex)
-        let dest = max(0, min(destRow, items.count))
-        let insertIndex = items.prefix(dest).count {
-            if case .categoryHeader(_, _?, _) = $0 { return true }
-            return false
-        }
-
-        var nextOrder = currentOrder.filter { $0 != categoryID }
-        nextOrder.insert(categoryID, at: max(0, min(insertIndex, nextOrder.count)))
-        reorderCategoriesWithUndo(previous: currentOrder, next: nextOrder)
-    }
-
-    private func performTaskDrop(
-        taskID: UUID,
-        sourceCategoryID: UUID?,
-        sourceRowIndex: Int,
-        destRow: Int
-    ) {
-        let items = projectItemsRemoving(sourceRowIndex: sourceRowIndex)
-        guard items.isEmpty == false else { return }
-
-        let dest = max(0, min(destRow, items.count))
-        let anchor = dest > 0 ? items[dest - 1] : items[0]
-        let targetCategoryID = anchor.categoryID
-        let currentTargetOpen = openTaskIDs(in: targetCategoryID)
-
-        let isCollapsedTargetHeader: Bool = if case let .categoryHeader(sectionID, _, _) = anchor {
-            collapsedSectionIDs.contains(sectionID)
-        } else {
-            false
-        }
-
-        let insertIndex = items.prefix(dest).count {
-            if case let .openTask(_, catID) = $0 { return catID == targetCategoryID }
-            return false
-        }
-        var nextTargetOpen = currentTargetOpen.filter { $0 != taskID }
-        nextTargetOpen.insert(taskID, at: max(0, min(insertIndex, nextTargetOpen.count)))
-
-        if sourceCategoryID == targetCategoryID {
-            guard isCollapsedTargetHeader == false else { return }
-            reorderOpenTasksWithUndo(categoryID: targetCategoryID, previous: currentTargetOpen, next: nextTargetOpen)
-            return
-        }
-
-        guard let movedTask = store.task(for: taskID) else { return }
-        if TaskActions.move(
-            tasks: [movedTask],
-            to: .root(categoryID: targetCategoryID),
-            orderedDestinationIDs: isCollapsedTargetHeader ? nil : nextTargetOpen,
-            in: context,
-            presenter: self
-        ) {
-            UISelectionFeedbackGenerator().selectionChanged()
-        }
-    }
-
-    private func openTaskIDs(in categoryID: UUID?) -> [UUID] {
-        guard let section = store.taskTreeReadIndex.sections.first(where: { $0.categoryID == categoryID }) else {
-            return []
-        }
-        return store.partitionedRootTasks(in: section).openRootTaskIDs
     }
 }

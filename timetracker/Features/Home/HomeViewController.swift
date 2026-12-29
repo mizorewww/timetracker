@@ -64,8 +64,8 @@ final class HomeViewController: UIViewController {
         dayPage.didMove(toParent: self)
 
         weekStrip.snp.makeConstraints { make in
-            make.top.equalTo(mainColumn.safeAreaLayoutGuide.snp.top)
-            make.horizontalEdges.equalToSuperview()
+            // Not below a sidebar.
+            make.top.horizontalEdges.equalTo(mainColumn.safeAreaLayoutGuide)
         }
         dayPage.view.snp.makeConstraints { make in
             make.top.equalTo(weekStrip.snp.bottom)

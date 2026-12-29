@@ -53,6 +53,7 @@ nonisolated struct TaskRecurrenceService {
             ) > 0
             if hasGeneratedOccurrences {
                 if current.isEnabled {
+                    try takeOverCompletionOfLastDay(by: templateTaskID)
                     current.isEnabled = false
                     current.markMutated(at: dominatingDate, deviceID: deviceID)
                 }
@@ -127,6 +128,18 @@ nonisolated struct TaskRecurrenceService {
             }
         }
         return try generateToday(rule, templates: templates, isStart: startsRepeating)
+    }
+
+    /// A task that stops repeating is as done as its last day was.
+    private func takeOverCompletionOfLastDay(by templateTaskID: UUID) throws {
+        let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+        guard let day = try taskRepository.recurrenceFacts().latestOccurrence(of: templateTaskID),
+              let latest = try taskRepository.task(id: day.generatedTaskID),
+              let template = try taskRepository.task(id: templateTaskID),
+              template.completedAt != latest.completedAt
+        else { return }
+        template.completedAt = latest.completedAt
+        template.markMutated(at: now, deviceID: deviceID)
     }
 
     /// Marks or unmarks the latest occurrence of a rule as skipped without

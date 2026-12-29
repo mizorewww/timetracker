@@ -307,7 +307,7 @@ final class PageLineView: UIView {
             completionBottom = make.bottom.lessThanOrEqualToSuperview().constraint
         }
 
-        attributeChipsView.contentInsets = .init(top: 2, leading: 4, bottom: 6, trailing: 4)
+        attributeChipsView.scrollsToScreenEdges = true
 
         outerStack.axis = .vertical
         outerStack.spacing = 2
@@ -335,7 +335,9 @@ final class PageLineView: UIView {
         case .task:
             completionButton.updateTraitsIfNeeded()
             let circle = completionButton.intrinsicContentSize
-            contentLeading?.update(offset: indent + circle.width + 4)
+            let leading = indent + circle.width + 4
+            contentLeading?.update(offset: leading)
+            attributeChipsView.contentInsets = .init(top: 2, leading: leading, bottom: 6, trailing: 0)
             completionBottom?.activate()
             let margin = isNext ? 0 : max(0, floor((circle.height - lineH) / 2))
             textColumn.directionalLayoutMargins = .init(top: margin, leading: 0, bottom: margin, trailing: 0)

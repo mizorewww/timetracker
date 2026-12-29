@@ -156,7 +156,7 @@ class PageEditorViewController: ListViewController {
         bottomBar = isEditing ? editingToolbar : nil
         onEditingChange?(isEditing)
         // The bar takes room from the list.
-        if let editingLine { DispatchQueue.main.async { [weak self] in self?.textView(for: editingLine)?.revealCaret() } }
+        if let editingLine { DispatchQueue.main.async { [weak self] in self?.revealLine(editingLine) } }
     }
 
     // MARK: - Subclass Hooks
@@ -342,6 +342,12 @@ class PageEditorViewController: ListViewController {
         adopt()
         remember(created)
         reload()
+        // A line that just became a task has attributes now.
+        if created.isEmpty == false, let editingLine {
+            DispatchQueue.main.async { [weak self] in
+                if self?.editingLine == editingLine { self?.revealLine(editingLine) }
+            }
+        }
         return true
     }
 
@@ -470,7 +476,7 @@ class PageEditorViewController: ListViewController {
         // Wait one runloop turn so the text view finishes placing its caret and the
         // keyboard layout guide updates the list bounds before revealing the caret.
         DispatchQueue.main.async { [weak self] in
-            self?.textView(for: id)?.revealCaret()
+            self?.revealLine(id)
         }
     }
 
@@ -655,7 +661,17 @@ class PageEditorViewController: ListViewController {
         guard let view = textView(for: id) else { return }
         if !view.isFirstResponder { view.becomeFirstResponder() }
         view.setCaret(utf16Offset: offset)
-        view.revealCaret()
+        revealLine(id)
+    }
+
+    /// Keeps the caret clear of the bars, and the attributes below the text with it.
+    private func revealLine(_ id: UUID) {
+        updatePropertiesIfNeeded()
+        collectionView.layoutIfNeeded()
+        if showsAttributeChipsForEditingTask, let cell = cell(forRow: Self.rowPrefix + id.uuidString) {
+            collectionView.scrollRectToVisible(cell.frame.insetBy(dx: 0, dy: -8), animated: false)
+        }
+        textView(for: id)?.revealCaret()
     }
 
     private func textView(for id: UUID) -> PageTextView? {

@@ -175,12 +175,12 @@ final class ProjectHeaderView: UIView {
         titleContainer.addSubview(symbolButton)
 
         completionButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(12)
+            make.leading.equalToSuperview()
             completionCenterY = make.centerY.equalTo(titleView.snp.top).constraint
             make.bottom.lessThanOrEqualToSuperview()
         }
         symbolButton.snp.makeConstraints { make in
-            make.trailing.equalToSuperview().inset(12)
+            make.trailing.equalToSuperview()
             make.top.greaterThanOrEqualToSuperview()
             make.centerY.equalTo(completionButton).priority(.high)
             make.bottom.lessThanOrEqualToSuperview()
@@ -192,7 +192,8 @@ final class ProjectHeaderView: UIView {
             make.trailing.equalTo(symbolButton.snp.leading).offset(-8)
         }
 
-        chipsView.contentInsets = .init(top: 6, leading: 16, bottom: 6, trailing: 16)
+        chipsView.contentInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
+        chipsView.scrollsToScreenEdges = true
 
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
         elapsedLabel.textColor = .systemRed
@@ -203,20 +204,20 @@ final class ProjectHeaderView: UIView {
         timerContainer.addSubview(timerRow)
         timerRow.snp.makeConstraints { make in
             make.top.bottom.equalToSuperview().inset(4)
-            make.leading.equalToSuperview().offset(16)
-            make.trailing.lessThanOrEqualToSuperview().inset(16)
+            make.leading.equalToSuperview()
+            make.trailing.lessThanOrEqualToSuperview()
         }
 
         notesView.placeholder = AppStrings.localized("project.notes.placeholder")
         notesView.accessibilityLabel = AppStrings.localized("editor.task.notes")
         notesView.accessibilityIdentifier = "project.header.notes.field"
-        notesView.pin(to: notesContainer, insets: .init(top: 6, leading: 16, bottom: 6, trailing: 16))
+        notesView.pin(to: notesContainer, insets: .init(top: 6, leading: 0, bottom: 6, trailing: 0))
 
         separator.backgroundColor = .separator
         separatorContainer.addSubview(separator)
         separator.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(8)
-            make.horizontalEdges.equalToSuperview().inset(16)
+            make.horizontalEdges.equalToSuperview()
             make.bottom.equalToSuperview()
             separatorHeight = make.height.equalTo(1 / max(traitCollection.displayScale, 1)).constraint
         }

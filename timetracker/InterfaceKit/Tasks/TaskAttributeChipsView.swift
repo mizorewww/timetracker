@@ -35,6 +35,11 @@ final class TaskAttributeChipsView: UIView {
         }
     }
 
+    /// On a page without cards the row runs on below the page's margins.
+    var scrollsToScreenEdges = false {
+        didSet { scrollView.clipsToBounds = !scrollsToScreenEdges }
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         scrollView.showsHorizontalScrollIndicator = false

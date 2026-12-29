@@ -111,12 +111,12 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
 
         metaLabel.attributedText = meta(item, style: style)
-        var titleAttrs: [NSAttributedString.Key: Any] = [
+        titleLabel.attributedText = NSAttributedString(string: p.title, attributes: [
             .font: Theme.font(narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline, weight: .semibold, compatibleWith: traitCollection),
             .foregroundColor: p.isCompleted ? UIColor.secondaryLabel : .label,
-        ]
-        if p.isCompleted { titleAttrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
-        titleLabel.attributedText = NSAttributedString(string: p.title, attributes: titleAttrs)
+            // Written out, or the label keeps the line of its last text.
+            .strikethroughStyle: p.isCompleted ? NSUnderlineStyle.single.rawValue : 0,
+        ])
         let note = NSMutableAttributedString()
         if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: UIColor.systemRed])) }
         if let step = p.stepText { note.append(NSAttributedString(string: (note.length > 0 ? " · " : "") + step, attributes: [.font: Theme.font(style, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel])) }

@@ -152,11 +152,12 @@ final class TimelinePlanActions {
         func add(_ key: String, _ symbol: String, destructive: Bool = false, _ run: @escaping () -> Void) {
             list.append(RowAction(title: AppStrings.localized(key), symbol: symbol, isDestructive: destructive, handler: run))
         }
-        if let taskID, store.task(for: taskID) != nil {
-            let running = store.activeSegment(for: taskID) != nil
+        let task = store.pageLine(id: lineID).flatMap(store.workTask)
+        let running = task.map { store.activeSegment(for: $0.id) != nil } == true
+        if let task, running || store.isTaskAvailableForTracking(task) {
             add(running ? "timer.action.stop" : "task.action.startTimer", running ? "stop.fill" : "play.fill") { [self] in
                 TaskTimerButton.playFeedback()
-                context.toggleTimer(for: taskID)
+                context.toggleTimer(for: task.id)
             }
         }
         if let onEditTime {

@@ -43,7 +43,7 @@ extension TimeTrackerStore {
     func isPageLineCompleted(_ line: PageLine) -> Bool {
         _ = pageLinesRevision
         _ = taskReadModelRevision
-        return line.isCompleted(taskByID: taskByID)
+        return line.isCompleted(taskByID: taskByID, recurrence: taskDomainStore.recurrence)
     }
 
     @discardableResult

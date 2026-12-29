@@ -25,12 +25,14 @@ struct TaskActions {
         let store = context.store
         let router = context.presentationRouter
         let taskID = task.id
-        let isAvailableForTracking = store.isTaskAvailableForTracking(task)
+        // Timing and completing a repeating task is about its latest occurrence.
+        let actionTask = store.rowActionTarget(for: task).actionTask
+        let isAvailableForTracking = store.isTaskAvailableForTracking(actionTask)
         let isVisible = store.isTaskVisible(task)
 
         var timer: RowAction?
         var alongside: RowAction?
-        if let segment = store.activeSegment(for: taskID) {
+        if let segment = store.activeSegment(for: actionTask.id) {
             timer = RowAction(
                 title: AppStrings.localized("timer.action.stop"),
                 symbol: "stop.fill",
@@ -41,7 +43,7 @@ struct TaskActions {
                 context.stop(segment)
             }
         } else if isAvailableForTracking {
-            let kind = store.timerActionKind(for: task)
+            let kind = store.timerActionKind(for: actionTask)
             let switches = kind == .switchTimer
             timer = RowAction(
                 title: AppStrings.localized(switches ? "home.switchTimer" : "task.action.startTimer"),
@@ -51,11 +53,11 @@ struct TaskActions {
                 tint: .tintColor
             ) {
                 TaskTimerButton.playFeedback()
-                context.start(task)
+                context.start(actionTask)
             }
             if switches {
                 alongside = TaskTimerButton.startAlongsideAction {
-                    context.start(task, alongside: true)
+                    context.start(actionTask, alongside: true)
                 }
             }
         }
@@ -72,12 +74,12 @@ struct TaskActions {
         let addTime = isAvailableForTracking ? RowAction(
             title: AppStrings.addTime,
             symbol: "calendar.badge.plus"
-        ) { router.presentManualTime(taskID: taskID, using: store) } : nil
+        ) { router.presentManualTime(taskID: actionTask.id, using: store) } : nil
 
         let isArchiveBlocked = store.hasActiveTimer(inTaskSubtree: taskID)
         let completion = isVisible ? RowAction(
-            title: AppStrings.localized(task.isCompleted ? "task.action.reopen" : "task.action.complete"),
-            symbol: task.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
+            title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
+            symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
         ) { [weak presenter] in
             Self.toggleCompleted([task], in: context, presenter: presenter)
         } : nil
@@ -270,9 +272,8 @@ struct TaskActions {
     static func toggleFavorite(_ target: TaskRowActionTarget, in context: SceneContext, presenter: UIViewController) {
         let previousIDs = context.store.quickStartTaskIDs
         let isFavorited = context.store.isFavorited(target)
-        let nextIDs = isFavorited
-            ? previousIDs.filter { $0 != target.favoriteTaskID && $0 != target.displayTask.id }
-            : previousIDs + [target.favoriteTaskID]
+        let taskID = context.store.latestTaskID(for: target.displayTask.id)
+        let nextIDs = isFavorited ? previousIDs.filter { $0 != taskID } : previousIDs + [taskID]
         guard context.feedbackRouter.perform({ try context.store.setQuickStartTaskIDs(nextIDs) }) != nil else { return }
         UndoToast.show(
             in: presenter,

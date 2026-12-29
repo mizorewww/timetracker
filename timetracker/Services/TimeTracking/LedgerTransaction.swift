@@ -72,7 +72,7 @@ final class LedgerTransaction {
         guard hasOccurrence || hasRule else { return taskID }
         let recurrence = TaskRecurrenceService(context: context, deviceID: time.deviceID, now: now)
         try events.formUnion(recurrence.generateToday())
-        return try recurrence.latestTaskID(for: taskID)
+        return try tasks.recurrenceFacts(at: now).workTaskID(for: taskID)
     }
 
     /// Stops a running segment together with the Pomodoro run that owns it. A

@@ -71,6 +71,7 @@ final class DayPageViewController: PageEditorViewController {
                 return PageEditorLine(id: line.id, kind: line.kind, text: line.text, sortOrder: line.sortOrder)
             }
             let task = line.taskID.flatMap(store.task(for:))
+            let workTask = store.workTask(of: line)
             let isStep = line.hasCustomStep
             let isCompleted = store.isPageLineCompleted(line)
             let isNext = line.id == nextUpID
@@ -84,7 +85,7 @@ final class DayPageViewController: PageEditorViewController {
                     details.append(parent)
                 }
             }
-            if isStep, task?.isCompleted == true { details.append(AppStrings.localized("page.meta.wholeTaskDone")) }
+            if isStep, workTask?.isCompleted == true { details.append(AppStrings.localized("page.meta.wholeTaskDone")) }
             if let mins = line.minutes, mins > 0 {
                 details.append(String(
                     format: AppStrings.localized("page.meta.dayEstimateFormat"),
@@ -96,7 +97,7 @@ final class DayPageViewController: PageEditorViewController {
                     DurationFormatter.compact(max(1, secs / 60) * 60)
                 ))
             }
-            if let task, let last = store.lastStopped(forTaskID: task.id) {
+            if let workTask, let last = store.lastStopped(forTaskID: workTask.id) {
                 if let note = last.note {
                     details.append(String(format: AppStrings.localized("page.meta.lastNoteFormat"), note))
                 } else if isNext {
@@ -108,7 +109,7 @@ final class DayPageViewController: PageEditorViewController {
             }
 
             let timer = taskTimerState(
-                for: task,
+                for: workTask,
                 isCompleted: isCompleted,
                 runningIdentifierPrefix: "home.activeTimer.task."
             )
@@ -128,6 +129,10 @@ final class DayPageViewController: PageEditorViewController {
         }
     }
 
+    override func workTask(of line: PageEditorLine) -> TaskNode? {
+        store.pageLine(id: line.id).flatMap(store.workTask)
+    }
+
     override func save(from old: [PageEditorLine], to new: [PageEditorLine], editing: UUID?, discarding: Set<UUID>) -> Set<UUID>? {
         let key = dayKey
         return context.feedbackRouter.perform {
@@ -138,7 +143,7 @@ final class DayPageViewController: PageEditorViewController {
     override func actions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, let taskID = line.taskID else { return [] }
         var items: [RowAction] = []
-        if line.task?.timerKind == .switchTimer, let task = store.task(for: taskID) {
+        if line.task?.timerKind == .switchTimer, let task = workTask(of: line) {
             items.append(TaskTimerButton.startAlongsideAction { [context] in
                 context.start(task, alongside: true)
             })
@@ -154,14 +159,14 @@ final class DayPageViewController: PageEditorViewController {
                 store.openTaskDetail(taskID, in: .today)
             },
         ]
-        if line.isStep, let task = store.task(for: taskID) {
+        if line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) {
             let completeWhole = task.isCompleted == false
             items.append(RowAction(
                 title: AppStrings.localized(completeWhole ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
                 symbol: completeWhole ? "checkmark.circle" : "arrow.uturn.backward.circle"
             ) { [weak self] in
                 self?.setCompletionWithUndo(isCompleted: completeWhole) {
-                    try $0.setTaskCompleted(taskID: taskID, isCompleted: $1)
+                    try $0.setTaskCompleted(taskID: task.id, isCompleted: $1)
                 }
             })
         }

@@ -89,18 +89,17 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let tree = catalog.tree
         let activeSegments = readableSegments.filter { $0.endedAt == nil }
         let activeTaskIDs = Set(activeSegments.map(\.taskID))
-        let latestRecurrenceTaskIDs = catalog.latestRecurrenceTaskIDByEarlierID
         let quickStartTaskIDs = quickStartTaskIDs(
             preferences: preferences
-        ).map { latestRecurrenceTaskIDs[$0] ?? $0 }
+        ).map { catalog.recurrence.workTaskID(for: $0) }
         let availableTasks = catalog.trackableTasks.filter {
-            latestRecurrenceTaskIDs[$0.id] == nil || activeTaskIDs.contains($0.id)
+            catalog.recurrence.workTaskID(for: $0.id) == $0.id || activeTaskIDs.contains($0.id)
         }
         let availableTaskByID = availableTasks.latestByID()
         let candidates = availableTasks.map { RankingCandidateTask(id: $0.id, updatedAt: $0.updatedAt) }
         let starts = readableSegments.map { segment in
             RankingStartEvent(
-                taskID: latestRecurrenceTaskIDs[segment.taskID] ?? segment.taskID,
+                taskID: catalog.recurrence.workTaskID(for: segment.taskID),
                 startedAt: segment.startedAt
             )
         }
@@ -108,7 +107,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             now: now,
             calendar: calendar,
             taskByID: tree.taskByID,
-            latestRecurrenceTaskIDs: latestRecurrenceTaskIDs
+            recurrence: catalog.recurrence
         )
 
         // A task that starts later is not suggested, unless it was pinned.
@@ -293,7 +292,6 @@ actor CommittedMutationSystemSurfaceMaterializer {
         for rule in activeRules {
             guard catalog.visibleTaskIDs.contains(rule.templateTaskID),
                   let template = catalog.tree.taskByID[rule.templateTaskID],
-                  template.isCompleted == false,
                   let templateRemindAt = template.remindAt,
                   let schedule = TaskRecurrenceSchedule(rule: rule)
             else {
@@ -390,7 +388,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         now: Date,
         calendar: Calendar,
         taskByID: [UUID: TaskNode],
-        latestRecurrenceTaskIDs: [UUID: UUID]
+        recurrence: TaskRecurrenceFacts
     ) throws -> [RankingPlannedTask] {
         let todayKey = TaskRecurrenceDayKey.value(for: now, timeZone: calendar.timeZone)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86400)
@@ -403,7 +401,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         return RankingPlannedTask.from(
             lines: lines,
             taskByID: taskByID,
-            latestTaskID: { latestRecurrenceTaskIDs[$0] ?? $0 }
+            recurrence: recurrence
         )
     }
 

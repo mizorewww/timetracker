@@ -202,15 +202,19 @@ class PageEditorViewController: ListViewController {
     func openTask(_: PageEditorLine) {}
     func pickExistingTask(then _: @escaping (UUID, String) -> Void) {}
 
+    /// The task the timer and the tick of a line act on.
+    func workTask(of line: PageEditorLine) -> TaskNode? {
+        line.taskID.flatMap(store.task(for:)).map { store.rowActionTarget(for: $0).actionTask }
+    }
+
     func toggleTimer(_ line: PageEditorLine) {
-        guard let taskID = line.taskID, let task = store.task(for: taskID) else { return }
-        let actionTask = store.rowActionTarget(for: task).actionTask
-        context.toggleTimer(for: actionTask.id)
+        guard let task = workTask(of: line) else { return }
+        context.toggleTimer(for: task.id)
     }
 
     func startTimerAlongside(_ line: PageEditorLine) {
-        guard let taskID = line.taskID, let task = store.task(for: taskID) else { return }
-        context.start(store.rowActionTarget(for: task).actionTask, alongside: true)
+        guard let task = workTask(of: line) else { return }
+        context.start(task, alongside: true)
     }
 
     // MARK: - Shared Helpers

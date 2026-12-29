@@ -263,7 +263,8 @@ final class DayTimelineViewController: UIViewController,
         )
 
         // A task planned twice runs in the block of now, not in both.
-        let running = Dictionary(grouping: scheduled.filter { $0.taskID.flatMap(store.activeSegment(for:)) != nil }, by: \.taskID)
+        let runningTaskID: (PageLine) -> UUID? = { self.store.workTask(of: $0).flatMap { self.store.activeSegment(for: $0.id)?.taskID } }
+        let running = Dictionary(grouping: scheduled.filter { runningTaskID($0) != nil }, by: runningTaskID)
         let runningLineIDs = Set(running.values.compactMap { lines in lines.first { (store.plannedInterval(for: $0)?.end ?? now) > now } ?? lines.last }.map(\.id))
         planItems = g.planPlacements.compactMap { p in
             guard let line = scheduled.first(where: { $0.id == p.id }) else { return nil }
@@ -281,7 +282,7 @@ final class DayTimelineViewController: UIViewController,
             return TimelineActualSegmentItem(title: entry.title, startedAt: running ? (seg?.startedAt ?? entry.startedAt) : entry.startedAt, endedAt: running ? nil : entry.endedAt, accentColor: UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue, placement: p)
         }
 
-        let unfinished: (PageLine) -> Bool = { !self.store.isPageLineCompleted($0) && ($0.taskID.map { self.store.activeSegment(for: $0) == nil } ?? true) }
+        let unfinished: (PageLine) -> Bool = { !self.store.isPageLineCompleted($0) && runningTaskID($0) == nil }
         unfinishedLines = hasActual
             ? scheduled.filter { unfinished($0) && (store.plannedInterval(for: $0)?.end ?? .distantFuture) <= now } + (relation == .past ? unscheduled.filter(unfinished) : [])
             : []

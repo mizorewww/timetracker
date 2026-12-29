@@ -173,7 +173,7 @@ extension AppPresentationRouter {
     @discardableResult
     func presentManualTime(taskID: UUID? = nil, using store: TimeTrackerStore) -> Bool {
         // A task that no longer takes time leaves the choice open.
-        let target = taskID ?? store.openTask?.id ?? store.defaultTask?.id
+        let target = taskID ?? store.openWorkTask?.id ?? store.defaultTask?.id
         return present(.manualTime(ManualTimeDraft(
             taskID: target.flatMap { store.canRecordTime(forTaskID: $0) ? $0 : nil }
         )))

@@ -15,12 +15,7 @@ struct TaskStore {
         categories = try repository.categories()
         categoryAssignments = try repository.categoryAssignments()
         let taskIDs = Set(tasks.map(\.id))
-        recurrence = try TaskRecurrenceFacts(
-            taskIDs: taskIDs,
-            deletedTaskIDs: repository.deletedTaskIDs(),
-            rules: repository.taskRecurrenceRules(),
-            occurrences: repository.taskRecurrenceOccurrences()
-        )
+        recurrence = try repository.recurrenceFacts(tasks: tasks)
 
         quantityGoals = try repository.taskQuantityGoals().filter { taskIDs.contains($0.taskID) }
         let goalIDs = Set(quantityGoals.map(\.id))

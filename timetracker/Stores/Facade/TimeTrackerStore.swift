@@ -139,8 +139,6 @@ final class TimeTrackerStore {
         TodayHeatmapRecurrenceProjection()
     var visibleTaskIDs: Set<UUID> = []
     var trackableTaskIDs: Set<UUID> = []
-    /// Earlier occurrences of repeating tasks, each mapped to its latest one.
-    var latestRecurrenceTaskIDByEarlierID: [UUID: UUID] = [:]
     @ObservationIgnored var trackableTasksCache: (revision: UInt64, tasks: [TaskNode])?
     @ObservationIgnored var scheduledSyncRefreshTask: Task<Void, Never>?
     @ObservationIgnored var pendingSyncActivity: SyncActivityOutcome?

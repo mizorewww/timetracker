@@ -118,7 +118,9 @@ struct StoreScopedPageLineCommandCoordinator {
             guard let line = try visibleLine(id: lineID, context: context), line.kind == .task else { return [] }
             let now = Date(), deviceID = DeviceIdentity.current
             let repo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            if let taskID = line.taskID, !line.hasCustomStep {
+            let recurrence = try repo.recurrenceFacts()
+            let workTaskID = line.workTaskID(in: recurrence)
+            if let taskID = workTaskID, !line.keepsOwnCompletion(in: recurrence) {
                 return try repo.setTaskCompleted(taskID: taskID, isCompleted: isCompleted) ? [.tasksChanged] : []
             }
             var events: Set<StoreDomainEvent> = []
@@ -127,7 +129,7 @@ struct StoreScopedPageLineCommandCoordinator {
                 line.markMutated(at: now, deviceID: deviceID)
                 events.insert(.pageLinesChanged)
             }
-            if !isCompleted, let taskID = line.taskID,
+            if !isCompleted, let taskID = workTaskID,
                try repo.setTaskCompleted(taskID: taskID, isCompleted: false)
             {
                 events.insert(.tasksChanged)

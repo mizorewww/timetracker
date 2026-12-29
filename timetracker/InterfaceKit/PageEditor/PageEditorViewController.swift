@@ -12,7 +12,6 @@ class PageEditorViewController: ListViewController {
         let showPlaceholder: Bool
         let showChips: Bool
         let chipsRevision: UInt64
-        let leadingTitles: [String]
         let trailingTitles: [String]
         let menuTitles: [String]
         let swapTitles: [String]
@@ -165,12 +164,12 @@ class PageEditorViewController: ListViewController {
     @discardableResult func save(from _: [PageEditorLine], to _: [PageEditorLine], editing _: UUID?, discarding _: Set<UUID>) -> Set<UUID>? { [] }
     func actions(for _: PageEditorLine) -> [RowAction] { [] }
     func toolbarAction(for _: PageEditorLine) -> RowAction? { nil }
-    func leadingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func canConvertOrRemoveLine(_: PageEditorLine) -> Bool { true }
     func attributeChips(for _: PageEditorLine) -> PageLineAttributeChips? { nil }
     func reorderLines(_ ids: [UUID], movedID _: UUID?) -> [PageEditorLine] { lines.reordered(ids) }
     func toggleCompletion(_: PageEditorLine) {}
+    func openTask(_: PageEditorLine) {}
     func pickExistingTask(then _: @escaping (UUID, String) -> Void) {}
 
     func toggleTimer(_ line: PageEditorLine) {
@@ -241,7 +240,6 @@ class PageEditorViewController: ListViewController {
         let rows = lines.map { line -> ListRow in
             let depth = depths[line.id] ?? 0
             let menu = isBlank ? [] : actions(for: line)
-            let leading = isBlank ? [] : leadingSwipeActions(for: line)
             let trailing = isBlank ? [] : trailingSwipeActions(for: line)
             let swaps = line.task?.isNext == true && line.task?.runningSince == nil ? swapOptions(excluding: line.id) : []
             let showChips = showsAttributeChipsForEditingTask
@@ -257,7 +255,6 @@ class PageEditorViewController: ListViewController {
                     showPlaceholder: isBlank,
                     showChips: showChips,
                     chipsRevision: showChips ? chipsRevision : 0,
-                    leadingTitles: leading.map(\.title),
                     trailingTitles: trailing.map(\.title),
                     menuTitles: menu.map(\.title),
                     swapTitles: swaps.map(\.title)
@@ -294,7 +291,6 @@ class PageEditorViewController: ListViewController {
                 }
             }
             row.menu = menu
-            row.leadingSwipe = leading
             row.trailingSwipe = trailing
             if supportsMultiSelect, line.kind == .task, line.taskID != nil, !line.isBlank {
                 row.isSelectableInEditingMode = true

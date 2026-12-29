@@ -464,7 +464,6 @@ final class ProjectPageViewController: PageEditorViewController {
         )
         let rowID = "\(Self.completedRowPrefix)\(task.id.uuidString)"
         let menu = taskRowMenuActions(for: task, rowID: rowID)
-        let leading = [openRowAction(for: task.id)]
         let trailing = taskRowTrailingSwipeActions(for: task)
 
         var row = ListRow(
@@ -489,7 +488,6 @@ final class ProjectPageViewController: PageEditorViewController {
         row.isReorderable = false
         row.isSelectableInEditingMode = true
         row.editingAccessibilityLabel = task.title
-        row.leadingSwipe = leading
         row.trailingSwipe = trailing
         row.menu = menu
         return row
@@ -653,6 +651,10 @@ final class ProjectPageViewController: PageEditorViewController {
         TaskActions.toggleCompleted([task], in: context, presenter: self)
     }
 
+    override func openTask(_ line: PageEditorLine) {
+        if let id = line.taskID { openSubtask(id) }
+    }
+
     override func attributeChips(for line: PageEditorLine) -> PageLineAttributeChips? {
         guard line.kind == .task,
               let id = line.taskID,
@@ -677,11 +679,6 @@ final class ProjectPageViewController: PageEditorViewController {
     override func actions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, let id = line.taskID, let task = store.task(for: id) else { return [] }
         return taskRowMenuActions(for: task, rowID: Self.rowID(for: line.id))
-    }
-
-    override func leadingSwipeActions(for line: PageEditorLine) -> [RowAction] {
-        guard line.kind == .task, let id = line.taskID, store.task(for: id) != nil else { return [] }
-        return [openRowAction(for: id)]
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
@@ -778,18 +775,6 @@ final class ProjectPageViewController: PageEditorViewController {
         action(self, latest)
     }
 
-    private func openRowAction(for subtaskID: UUID) -> RowAction {
-        RowAction(
-            title: AppStrings.localized("page.menu.openTask"),
-            swipeTitle: AppStrings.localized("project.swipe.open"),
-            symbol: "arrow.up.forward.square",
-            allowsFullSwipe: true,
-            tint: UIColor(resource: .accent)
-        ) { [weak self] in
-            self?.openSubtask(subtaskID)
-        }
-    }
-
     private func taskRowTrailingSwipeActions(for task: TaskNode) -> [RowAction] {
         let isBlocked = store.hasActiveTimer(inTaskSubtree: task.id)
         let delete = RowAction(
@@ -824,7 +809,12 @@ final class ProjectPageViewController: PageEditorViewController {
         let isBlocked = store.hasActiveTimer(inTaskSubtree: task.id)
 
         var items: [RowAction] = [
-            openRowAction(for: task.id),
+            RowAction(
+                title: AppStrings.localized("page.menu.openTask"),
+                symbol: "arrow.up.forward.square"
+            ) { [weak self] in
+                self?.openSubtask(task.id)
+            },
             RowAction(
                 title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
                 symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"

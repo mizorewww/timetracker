@@ -11,7 +11,6 @@ struct TimelineDragPayload: Equatable {
     }
 
     let source: Source
-    var grabOffsetX: CGFloat = 0
     var canReturnToInbox = false
 
     var durationMinutes: Int {
@@ -27,10 +26,37 @@ struct TimelineDragPayload: Equatable {
 
     static func from(_ session: any UIDropSession) -> Self? { session.items.first?.localObject as? Self }
 
-    func makeDragItem(title: String) -> UIDragItem {
+    static let cardWidth: CGFloat = 160
+
+    func makeDragItem(title: String, symbolName: String, tint: UIColor) -> UIDragItem {
         let item = UIDragItem(itemProvider: NSItemProvider(object: title as NSString))
         item.localObject = self
+        item.previewProvider = { Self.card(title: title, symbolName: symbolName, tint: tint) }
         return item
+    }
+
+    /// Lies above the finger, so that the day or the time that it points at can be seen.
+    private static func card(title: String, symbolName: String, tint: UIColor) -> UIDragPreview {
+        var content = UIListContentConfiguration.cell()
+        content.text = title
+        content.textProperties.font = Theme.font(.subheadline, weight: .medium)
+        content.textProperties.numberOfLines = 1
+        content.image = UIImage(systemName: symbolName)
+        content.imageProperties.tintColor = tint
+        content.imageProperties.maximumSize = CGSize(width: 20, height: 20)
+        content.imageToTextPadding = 6
+        content.directionalLayoutMargins = .init(top: 0, leading: 10, bottom: 0, trailing: 10)
+        let card = content.makeContentView()
+        card.backgroundColor = .secondarySystemBackground
+        card.maximumContentSizeCategory = .extraExtraLarge
+        card.frame = CGRect(x: 0, y: 0, width: cardWidth, height: 40)
+        // The finger holds the middle of the preview, and only its top is drawn.
+        let holder = UIView(frame: CGRect(x: 0, y: 0, width: cardWidth, height: 2 * (40 + 20)))
+        holder.addSubview(card)
+        let parameters = UIDragPreviewParameters()
+        parameters.backgroundColor = .clear
+        parameters.visiblePath = UIBezierPath(roundedRect: card.frame, cornerRadius: 10)
+        return UIDragPreview(view: holder, parameters: parameters)
     }
 }
 

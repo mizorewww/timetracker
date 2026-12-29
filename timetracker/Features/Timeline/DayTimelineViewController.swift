@@ -540,8 +540,8 @@ final class DayTimelineViewController: UIViewController,
         activeDrag = (item.lineID, ObjectIdentifier(session as AnyObject), touch, false)
         let f = layout.layoutAttributesForItem(at: ip)?.frame ?? .zero
         let mins = max(TimelineDateMath.minimumBlockMinutes, Int((item.placement.fullInterval.duration / 60).rounded()))
-        let payload = TimelineDragPayload(source: .pageLine(lineID: item.lineID, durationMinutes: mins, grabOffsetY: min(max(0, touch.y - f.minY), max(0, f.height))), grabOffsetX: min(max(0, touch.x - f.minX), max(0, f.width)), canReturnToInbox: store.canReturnLineToInbox(lineID: item.lineID))
-        return [payload.makeDragItem(title: item.presentation.title)]
+        let payload = TimelineDragPayload(source: .pageLine(lineID: item.lineID, durationMinutes: mins, grabOffsetY: min(max(0, touch.y - f.minY), max(0, f.height))), canReturnToInbox: store.canReturnLineToInbox(lineID: item.lineID))
+        return [payload.makeDragItem(title: item.presentation.title, symbolName: item.presentation.symbolName, tint: item.presentation.accentColor)]
     }
 
     /// The banner would catch what is dropped on it.
@@ -603,7 +603,7 @@ final class DayTimelineViewController: UIViewController,
         let loc = view.convert(drop.viewPoint, to: collectionView)
         drop.lastStart = snappedDropStart(for: drop.payload, at: loc, in: g)
         activeDrop = drop
-        showPlaceholder(for: DateInterval(start: drop.lastStart, duration: TimeInterval(drop.payload.durationMinutes * 60)), ignoringLineID: drop.payload.draggedLineID, in: g, cardLeftX: loc.x - drop.payload.grabOffsetX)
+        showPlaceholder(for: DateInterval(start: drop.lastStart, duration: TimeInterval(drop.payload.durationMinutes * 60)), ignoringLineID: drop.payload.draggedLineID, in: g, cardLeftX: loc.x - TimelineDragPayload.cardWidth / 2)
     }
 
     private func snappedDropStart(for payload: TimelineDragPayload, at location: CGPoint, in g: DayTimelineGeometry) -> Date {

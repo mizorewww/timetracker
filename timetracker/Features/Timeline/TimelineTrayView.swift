@@ -174,13 +174,11 @@ final class TimelineTrayView: UIView,
         return false
     }
 
-    func collectionView(_ cv: UICollectionView, itemsForBeginning session: any UIDragSession, at ip: IndexPath) -> [UIDragItem] {
+    func collectionView(_: UICollectionView, itemsForBeginning _: any UIDragSession, at ip: IndexPath) -> [UIDragItem] {
         guard case let .chip(chip) = activeItems[ip.item] else { return [] }
         var payload = chip.payload
-        let frame = cv.layoutAttributesForItem(at: ip)?.frame ?? .zero
-        payload.grabOffsetX = min(max(0, session.location(in: cv).x - frame.minX), max(0, frame.width))
         if let lineID = payload.draggedLineID { payload.canReturnToInbox = canReturnToInbox?(lineID) ?? false }
-        return [payload.makeDragItem(title: chip.title)]
+        return [payload.makeDragItem(title: chip.title, symbolName: chip.symbolName, tint: chip.tint)]
     }
 
     func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) { UndoToast.dismiss(in: window) }

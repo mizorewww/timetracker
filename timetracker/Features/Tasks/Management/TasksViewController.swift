@@ -10,7 +10,7 @@ final class TasksViewController: SearchableListViewController {
         static let search = "search"
     }
 
-    private static let favoriteRowPrefix = "fav."
+    private nonisolated static let favoriteRowPrefix = "fav."
 
     private let context: SceneContext
     private var store: TimeTrackerStore { context.store }
@@ -110,7 +110,7 @@ final class TasksViewController: SearchableListViewController {
         return result
     }
 
-    private static func taskID(fromRowID rowID: String) -> UUID? {
+    private nonisolated static func taskID(fromRowID rowID: String) -> UUID? {
         if rowID.hasPrefix(favoriteRowPrefix) {
             return UUID(uuidString: String(rowID.dropFirst(favoriteRowPrefix.count)))
         }

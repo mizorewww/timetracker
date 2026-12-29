@@ -335,11 +335,6 @@ extension TimeTrackerStore {
         quickStartTaskIDs.contains(latestTaskID(for: target.displayTask.id))
     }
 
-    func validParentTasks(for taskID: UUID?) -> [TaskNode] {
-        let ownIDs = taskID.map { TaskTreeService.subtreeIDs(of: $0, tasks: tasks) } ?? []
-        return visibleTasks.filter { ownIDs.contains($0.id) == false }
-    }
-
     /// In the order of the tree.
     private var visibleTasks: [TaskNode] {
         taskTreeReadIndex.searchEntries.compactMap { taskByID[$0.taskID] }

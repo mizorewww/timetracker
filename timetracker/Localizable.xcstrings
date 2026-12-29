@@ -9638,29 +9638,6 @@
         }
       }
     },
-    "persistence.openDataFolderFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The data folder could not be opened in Finder. Copy the diagnostics for the store location."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法在访达中打开数据文件夹。请复制诊断信息以查看存储位置。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法在 Finder 中開啟資料夾。請複製診斷資訊以查看儲存位置。"
-          }
-        }
-      }
-    },
     "persistence.openSettings": {
       "extractionState": "manual",
       "localizations": {
@@ -9680,29 +9657,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟設定"
-          }
-        }
-      }
-    },
-    "persistence.openSettingsFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings could not be opened. Open Settings from the Home Screen and check iCloud access for Time Tracker."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法打开设置。请从主屏幕打开“设置”，并检查时间追踪的 iCloud 访问权限。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法開啟設定。請從主畫面開啟「設定」，並檢查時間追蹤的 iCloud 存取權限。"
           }
         }
       }
@@ -17730,29 +17684,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增分類"
-          }
-        }
-      }
-    },
-    "taskCategory.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Category"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分类"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分類"
           }
         }
       }

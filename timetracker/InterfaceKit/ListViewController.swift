@@ -193,6 +193,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
         willChangeMultiSelecting(editing)
         isMultiSelecting = editing
+        // The actions take the place of the tabs, as in the system's apps.
+        tabBarController?.setTabBarHidden(editing, animated: animated)
         if editing {
             selectedEditingRowIDs = []
             collectionView.isEditing = true

@@ -69,7 +69,6 @@ final class DayTimelineViewController: UIViewController,
     private var selectedAXColumn: DayTimelineColumnMode = .planOnly
     private var needsInitialScroll = true
     private var lastBoundsWidth: CGFloat = 0
-    private var lastVerticalSizeClass: UIUserInterfaceSizeClass?
 
     init(context: SceneContext) {
         self.context = context
@@ -177,11 +176,18 @@ final class DayTimelineViewController: UIViewController,
         if width > 0, abs(width - lastBoundsWidth) > 0.5 {
             lastBoundsWidth = width
             rebuildSnapshot()
-            // A phone that was turned shows other hours.
-            if traitCollection.verticalSizeClass != lastVerticalSizeClass, geometry?.nowLineY != nil { needsInitialScroll = true }
-            lastVerticalSizeClass = traitCollection.verticalSizeClass
         }
         scrollToDefaultPositionIfNeeded()
+    }
+
+    /// A phone that was turned shows other hours.
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        guard geometry?.nowLineY != nil, coordinator.targetTransform != .identity else { return }
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.needsInitialScroll = true
+            self?.scrollToDefaultPositionIfNeeded()
+        }
     }
 
     override func updateProperties() {

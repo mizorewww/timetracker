@@ -19533,19 +19533,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a duration of at least 1 minute."
+            "value": "At least 1 minute"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写至少 1 分钟的时长。"
+            "value": "至少 1 分钟"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請填寫至少 1 分鐘的時長。"
+            "value": "至少 1 分鐘"
           }
         }
       }

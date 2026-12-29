@@ -126,8 +126,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
         let startTitle = AppStrings.localized("timeline.editor.hasStartTime")
         let durTitle = AppStrings.localized("timeline.editor.duration")
         let cap = TaskEstimatePolicy.minuteRange.upperBound
-        let endCaption: String? = resolvedStart.flatMap { start in
-            guard draft.durationMinutes >= 1 else { return nil }
+        // Beside the field, where the edge of the sheet or the keyboard does not cover it.
+        let durationCaption: String? = draft.durationMinutes < 1 ? AppStrings.localized("timeline.editor.invalidDuration") : resolvedStart.map { start in
             let end = start.addingTimeInterval(TimeInterval(draft.durationMinutes * 60))
             let text = cal.isDate(end, inSameDayAs: draft.day) ? TimeDisplayFormatter.hourMinute(end, calendar: cal) : TimelinePlanActions.relativeDayTime(end, relativeTo: draft.day, calendar: cal)
             return String(format: AppStrings.localized("timeline.editor.endsAtFormat"), text)
@@ -164,7 +164,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
                     self?.reload()
                 }
             }),
-            .control(id: "duration", title: durTitle, subtitle: endCaption, make: { () -> UIStackView in
+            .control(id: "duration", title: durTitle, subtitle: durationCaption, make: { () -> UIStackView in
                 let (field, unit, stepper) = (FormTextField(), UILabel(), UIStepper())
                 field.keyboardType = .numberPad
                 field.maximumDigits = 4
@@ -201,7 +201,6 @@ final class TimelineBlockEditorViewController: EditorViewController {
             }),
         ]
 
-        if draft.durationMinutes < 1 { timeRows.append(.message(id: "durationError", text: AppStrings.localized("timeline.editor.invalidDuration"), color: .systemRed)) }
         if isPastViolation { timeRows.append(.message(id: "pastError", text: AppStrings.localized("timeline.editor.pastTimeError"), color: .systemRed)) }
         if let start = resolvedStart, draft.durationMinutes >= 1 {
             let conflicts = store.scheduledPageLines(overlapping: DateInterval(start: start, duration: TimeInterval(draft.durationMinutes * 60)))

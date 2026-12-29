@@ -13,6 +13,7 @@ final class PageLineView: UIView {
     private let reasonLabel = UILabel()
     private let prominentTimerButton = TaskTimerButton()
     private let swapButton = PressableButton(type: .system)
+    private let moreButton = PressableButton(type: .system)
     private let nextActionsRow = UIStackView()
     private let nextActionsContainer = UIStackView()
     private let elapsedLabel = ElapsedTimeLabel()
@@ -36,7 +37,7 @@ final class PageLineView: UIView {
         super.init(frame: frame)
         setUp()
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
-        tap.cancelsTouchesInView = false
+        tap.delegate = self
         addGestureRecognizer(tap)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (v: Self, _) in v.updateForContentSize() }
         updateForContentSize()
@@ -110,6 +111,7 @@ final class PageLineView: UIView {
             var actions: [UIView] = [prominentTimerButton]
             if task.runningSince != nil { actions.append(elapsedLabel) }
             if !swapOptions.isEmpty { actions.append(swapButton) }
+            actions.append(moreButton)
             setArranged(actions, in: nextActionsRow)
         } else {
             setArranged([], in: nextActionsRow)
@@ -174,21 +176,30 @@ final class PageLineView: UIView {
         elapsedLabel.textColor = .systemRed
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
 
-        var swap = UIButton.Configuration.gray()
-        swap.cornerStyle = .capsule
-        swap.title = AppStrings.localized("page.menu.swapNextUp")
-        swap.image = UIImage(systemName: "chevron.up.chevron.down")
-        swap.imagePlacement = .trailing; swap.imagePadding = 5
-        swap.contentInsets = .init(top: 10, leading: 14, bottom: 10, trailing: 14)
-        swap.baseForegroundColor = .label
-        swap.preferredSymbolConfigurationForImage = .init(textStyle: .caption2, scale: .small)
-        swap.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { var o = $0; o.font = Theme.font(.subheadline, weight: .medium); return o }
-        swapButton.configuration = swap
+        swapButton.configuration = Self.capsuleButtonConfiguration(
+            title: AppStrings.localized("page.menu.swapNextUp"),
+            symbol: "chevron.up.chevron.down"
+        )
         swapButton.showsMenuAsPrimaryAction = true
         swapButton.accessibilityIdentifier = "home.nextUp.swap"
         swapButton.setContentHuggingPriority(.required, for: .horizontal)
         swapButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         swapButton.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
+
+        moreButton.configuration = Self.capsuleButtonConfiguration(symbol: "ellipsis")
+        moreButton.showsMenuAsPrimaryAction = true
+        moreButton.accessibilityLabel = AppStrings.localized("common.more")
+        moreButton.accessibilityIdentifier = "home.nextUp.more"
+        moreButton.setContentHuggingPriority(.required, for: .horizontal)
+        moreButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        moreButton.snp.makeConstraints { make in
+            make.width.greaterThanOrEqualTo(Theme.minimumTarget)
+            make.height.greaterThanOrEqualTo(Theme.minimumTarget)
+        }
+        moreButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            guard let self, let id = lineID else { return completion([]) }
+            completion(editor?.menuElements(for: id) ?? [])
+        }])
 
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleCompletion($1) } } }
         let onTimer: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleTimer($1) } } }
@@ -249,18 +260,45 @@ final class PageLineView: UIView {
         let lineH = font(for: kind, isNext: isNext).lineHeight
         completionCenterY?.update(offset: floor(lineH / 2))
 
-        if kind == .task {
+        switch kind {
+        case .task:
             completionButton.updateTraitsIfNeeded()
             let circle = completionButton.intrinsicContentSize
             contentLeading?.update(offset: circle.width + 4)
             completionBottom?.activate()
             let margin = isNext ? 0 : max(0, floor((circle.height - lineH) / 2))
             textColumn.directionalLayoutMargins = .init(top: margin, leading: 0, bottom: margin, trailing: 0)
-        } else {
+        case .heading:
             contentLeading?.update(offset: 0)
             completionBottom?.deactivate()
-            textColumn.directionalLayoutMargins = .zero
+            textColumn.directionalLayoutMargins = .init(top: 14, leading: 0, bottom: 4, trailing: 0)
+        case .text:
+            contentLeading?.update(offset: 0)
+            completionBottom?.deactivate()
+            textColumn.directionalLayoutMargins = .init(top: 5, leading: 0, bottom: 5, trailing: 0)
         }
+    }
+
+    private static func capsuleButtonConfiguration(title: String? = nil, symbol: String) -> UIButton.Configuration {
+        var config = UIButton.Configuration.gray()
+        config.cornerStyle = .capsule
+        config.title = title
+        config.image = UIImage(systemName: symbol)
+        config.imagePlacement = .trailing
+        config.imagePadding = title == nil ? 0 : 5
+        config.contentInsets = title == nil
+            ? .init(top: 10, leading: 12, bottom: 10, trailing: 12)
+            : .init(top: 10, leading: 14, bottom: 10, trailing: 14)
+        config.baseForegroundColor = .label
+        config.preferredSymbolConfigurationForImage = title == nil
+            ? .init(textStyle: .subheadline, scale: .medium)
+            : .init(textStyle: .caption2, scale: .small)
+        if title != nil {
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+                var o = $0; o.font = Theme.font(.subheadline, weight: .medium); return o
+            }
+        }
+        return config
     }
 
     private func font(for kind: PageLineKind, isNext: Bool) -> UIFont {
@@ -269,5 +307,21 @@ final class PageLineView: UIView {
         case .text: Theme.font(.body)
         case .task: isNext ? Theme.font(.headline, weight: .semibold) : Theme.font(.body)
         }
+    }
+}
+
+extension PageLineView: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var view = touch.view
+        while let current = view, current !== self {
+            if current is UIControl { return false }
+            view = current.superview
+        }
+        if textView.isFirstResponder,
+           touch.view?.isDescendant(of: textView) == true || textView.bounds.contains(touch.location(in: textView))
+        {
+            return false
+        }
+        return true
     }
 }

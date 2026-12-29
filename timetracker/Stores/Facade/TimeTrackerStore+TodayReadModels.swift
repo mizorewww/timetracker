@@ -70,16 +70,16 @@ extension TimeTrackerStore {
         )
     }
 
-    /// Note saved on the most recent ended session for this task.
-    func lastStoppedNote(forTaskID taskID: UUID) -> String? {
+    /// End time and optional note of the most recent ended session for this task.
+    func lastStopped(forTaskID taskID: UUID) -> (endedAt: Date, note: String?)? {
         _ = analyticsRevision
-        let ended = ledgerDomainStore.readableSnapshots(forTaskID: taskID)
+        let latest = ledgerDomainStore.readableSnapshots(forTaskID: taskID)
             .compactMap { snapshot -> (endedAt: Date, sessionID: UUID)? in
                 guard let endedAt = snapshot.endedAt else { return nil }
                 return (endedAt, snapshot.sessionID)
             }
-            .sorted { $0.endedAt > $1.endedAt }
-        guard let latest = ended.first else { return nil }
-        return UserText.note(ledgerDomainStore.session(for: latest.sessionID)?.note)
+            .max { $0.endedAt < $1.endedAt }
+        guard let latest else { return nil }
+        return (latest.endedAt, UserText.note(ledgerDomainStore.session(for: latest.sessionID)?.note))
     }
 }

@@ -49,7 +49,7 @@ extension [PageEditorLine] {
 
         let (head, tail, loc, end) = Self.slice(line.text, removing: utf16Range)
         if loc == 0, end == 0, !line.isBlank {
-            next.insert(PageEditorLine(id: UUID(), kind: line.kind == .heading ? .text : line.kind, text: "", sortOrder: 0), at: index)
+            next.insert(PageEditorLine(id: UUID(), kind: .text, text: "", sortOrder: 0), at: index)
             next.assignSortOrder(at: index)
             return EditResult(lines: next, focus: (line.id, 0))
         }

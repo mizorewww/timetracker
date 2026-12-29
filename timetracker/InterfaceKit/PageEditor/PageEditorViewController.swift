@@ -43,37 +43,48 @@ class PageEditorViewController: ListViewController {
         return control
     }()
 
-    private lazy var moreItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: nil)
-        item.accessibilityLabel = AppStrings.localized("common.more")
-        item.accessibilityIdentifier = "page.toolbar.more"
-        item.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
-            guard let self, let line = lines.first(where: { $0.id == self.editingLine }) else { return completion([]) }
-            completion(RowAction.menu(actions(for: line))?.children ?? [])
-        }])
-        return item
-    }()
+    private var secondaryToolbarHandler: (() -> Void)?
 
-    private lazy var insertTaskItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(title: AppStrings.localized("page.toolbar.existingTask"), primaryAction: UIAction { [weak self] _ in self?.insertExistingTask() })
+    private lazy var secondaryToolbarItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(
+            title: AppStrings.localized("page.toolbar.existingTask"),
+            style: .plain,
+            target: self,
+            action: #selector(runSecondaryToolbarAction)
+        )
         item.accessibilityIdentifier = "page.toolbar.existingTask"
         return item
     }()
 
-    private(set) lazy var accessoryToolbar: UIToolbar = {
+    private(set) lazy var accessoryToolbar: UIView = {
         let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 48))
-        bar.autoresizingMask = .flexibleWidth
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
         kind.hidesSharedBackground = true
-        bar.items = [kind, insertTaskItem, moreItem, .flexibleSpace(), dismiss]
+        bar.items = [kind, secondaryToolbarItem, .flexibleSpace(), dismiss]
         bar.sizeToFit()
-        return bar
+        bar.autoresizingMask = [.flexibleWidth, .flexibleBottomMargin]
+        let container = UIInputView(
+            frame: CGRect(x: 0, y: 0, width: bar.bounds.width, height: bar.bounds.height + 8),
+            inputViewStyle: .default
+        )
+        container.autoresizingMask = .flexibleWidth
+        container.addSubview(bar)
+        return container
     }()
 
     override var undoManager: UndoManager? { pageUndoManager }
+    /// The page takes undo while no line has the caret. Without its own input view a menu would bring the keyboard up.
     override var canBecomeFirstResponder: Bool { true }
+    override var inputView: UIView? { noInputView }
+    /// A closing sheet asks for this; the caret stays in the line that has it.
+    @discardableResult
+    override func becomeFirstResponder() -> Bool {
+        editingLine.flatMap(textView(for:))?.becomeFirstResponder() ?? super.becomeFirstResponder()
+    }
+
+    private let noInputView = UIView()
     private var isBlankPlaceholder: Bool { saved.isEmpty && lines.count == 1 && lines[0].isEmptyDraft }
 
     override func viewDidLoad() {
@@ -87,7 +98,12 @@ class PageEditorViewController: ListViewController {
     }
 
     /// The app may have been stopped with the caret still in a new task.
-    override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); settle() }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        becomeFirstResponder()
+        settle()
+    }
+
     override func viewWillDisappear(_ animated: Bool) { super.viewWillDisappear(animated); settle() }
     @objc private func handleWillResignActive() { settle() }
 
@@ -96,6 +112,7 @@ class PageEditorViewController: ListViewController {
     func storedLines() -> [PageEditorLine] { [] }
     @discardableResult func save(from _: [PageEditorLine], to _: [PageEditorLine], editing _: UUID?, discarding _: Set<UUID>) -> Set<UUID>? { [] }
     func actions(for _: PageEditorLine) -> [RowAction] { [] }
+    func toolbarAction(for _: PageEditorLine) -> RowAction? { nil }
     func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func toggleCompletion(_: PageEditorLine) {}
     func toggleTimer(_: PageEditorLine) {}
@@ -290,6 +307,11 @@ class PageEditorViewController: ListViewController {
         scrollToRow(Self.rowPrefix + candidateID.uuidString, at: .centeredVertically, animated: true)
     }
 
+    func menuElements(for id: UUID) -> [UIMenuElement] {
+        guard let line = lines.first(where: { $0.id == id }) else { return [] }
+        return RowAction.menu(actions(for: line))?.children ?? []
+    }
+
     @objc private func handleTapOnBlank(_ gesture: UITapGestureRecognizer) {
         if let first = lines.first,
            let firstFrame = cell(forRow: Self.rowPrefix + first.id.uuidString)?.frame,
@@ -319,15 +341,28 @@ class PageEditorViewController: ListViewController {
         if next != lines { edit(next, focus: (id, textView(for: id)?.selectedRange.location ?? 0)) }
     }
 
+    @objc private func runSecondaryToolbarAction() {
+        if let handler = secondaryToolbarHandler {
+            handler()
+        } else {
+            insertExistingTask()
+        }
+    }
+
     private func insertExistingTask() {
-        let anchorID = editingLine; settle()
+        let anchorID = editingLine
+        // A closing sheet gives the caret back to the line that had it, not to the new one.
+        view.endEditing(true); settle()
         pickExistingTask { [weak self] taskID, title in
             guard let self else { return }
             if let existing = lines.first(where: { $0.taskID == taskID }) {
                 scrollToRow(Self.rowPrefix + existing.id.uuidString, at: .centeredVertically, animated: true)
                 return
             }
-            commit { $0.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID) }
+            let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)
+            let focus: (UUID, Int)? = anchorID == nil ? nil
+                : next.first(where: { $0.taskID == taskID }).map { ($0.id, ($0.text as NSString).length) }
+            edit(next, focus: focus)
         }
     }
 
@@ -348,9 +383,15 @@ class PageEditorViewController: ListViewController {
         guard let id = editingLine, let line = lines.first(where: { $0.id == id }) else { return }
         let idx = switch line.kind { case .text: 0; case .heading: 1; case .task: 2 }
         if kindControl.selectedSegmentIndex != idx { kindControl.selectedSegmentIndex = idx }
-        // Both do not fit beside the kinds. A linked task has its own actions instead.
-        moreItem.isHidden = line.taskID == nil
-        insertTaskItem.isHidden = line.taskID != nil
+        if let action = toolbarAction(for: line) {
+            secondaryToolbarItem.title = action.title
+            secondaryToolbarItem.accessibilityIdentifier = "page.toolbar.lineAction"
+            secondaryToolbarHandler = action.handler
+        } else {
+            secondaryToolbarItem.title = AppStrings.localized("page.toolbar.existingTask")
+            secondaryToolbarItem.accessibilityIdentifier = "page.toolbar.existingTask"
+            secondaryToolbarHandler = nil
+        }
     }
 
     private func swapOptions(excluding lineID: UUID) -> [(id: UUID, title: String)] {
@@ -363,8 +404,7 @@ class PageEditorViewController: ListViewController {
 
     private static func insets(for line: PageEditorLine) -> NSDirectionalEdgeInsets {
         switch line.kind {
-        case .heading: .init(top: 14, leading: 16, bottom: 4, trailing: 16)
-        case .text: .init(top: 5, leading: 16, bottom: 5, trailing: 16)
+        case .heading, .text: .init(top: 0, leading: 16, bottom: 0, trailing: 16)
         case .task: line.task?.isNext == true ? .init(top: 18, leading: 28, bottom: 18, trailing: 28) : .init(top: 0, leading: 12, bottom: 0, trailing: 12)
         }
     }

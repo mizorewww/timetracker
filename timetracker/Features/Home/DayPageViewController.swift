@@ -90,13 +90,26 @@ final class DayPageViewController: PageEditorViewController {
                     details.append(parent)
                 }
             }
-            if let mins = line.minutes.flatMap({ $0 > 0 ? $0 : nil })
-                ?? task?.estimatedSeconds.flatMap({ $0 > 0 ? max(1, $0 / 60) : nil })
-            {
-                details.append(String(format: AppStrings.localized("page.meta.estimateFormat"), DurationFormatter.compact(mins * 60)))
+            if let mins = line.minutes, mins > 0 {
+                details.append(String(
+                    format: AppStrings.localized("page.meta.dayEstimateFormat"),
+                    DurationFormatter.compact(mins * 60)
+                ))
+            } else if let secs = task?.estimatedSeconds, secs > 0 {
+                details.append(String(
+                    format: AppStrings.localized("page.meta.estimateFormat"),
+                    DurationFormatter.compact(max(1, secs / 60) * 60)
+                ))
             }
-            if let task, let note = store.lastStoppedNote(forTaskID: task.id) {
-                details.append(String(format: AppStrings.localized("page.meta.lastNoteFormat"), note))
+            if let task, let last = store.lastStopped(forTaskID: task.id) {
+                if let note = last.note {
+                    details.append(String(format: AppStrings.localized("page.meta.lastNoteFormat"), note))
+                } else if isNext {
+                    let stamp = Calendar.current.isDateInToday(last.endedAt)
+                        ? TimeDisplayFormatter.hourMinute(last.endedAt)
+                        : TimeDisplayFormatter.monthDayHourMinute(last.endedAt)
+                    details.append(String(format: AppStrings.localized("page.meta.lastStoppedFormat"), stamp))
+                }
             }
 
             let active = task.flatMap { store.activeSegment(for: $0.id) }
@@ -143,9 +156,9 @@ final class DayPageViewController: PageEditorViewController {
             items.append(RowAction(
                 title: AppStrings.localized(completeWhole ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
                 symbol: completeWhole ? "checkmark.circle" : "arrow.uturn.backward.circle"
-            ) { [context] in
-                context.feedbackRouter.perform {
-                    try context.store.setTaskCompleted(taskID: taskID, isCompleted: completeWhole)
+            ) { [weak self] in
+                self?.setCompletionWithUndo(isCompleted: completeWhole) {
+                    try $0.setTaskCompleted(taskID: taskID, isCompleted: $1)
                 }
             })
         }
@@ -157,6 +170,13 @@ final class DayPageViewController: PageEditorViewController {
             self?.commit { $0.removing(lineID: line.id) }
         })
         return items
+    }
+
+    override func toolbarAction(for line: PageEditorLine) -> RowAction? {
+        guard line.kind == .task, line.taskID != nil else { return nil }
+        return RowAction(title: AppStrings.localized("page.menu.editStep"), symbol: "pencil.line") { [weak self] in
+            self?.presentStepAlert(for: line.id)
+        }
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
@@ -179,7 +199,10 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func toggleCompletion(_ line: PageEditorLine) {
-        setCompletedWithUndo(lineID: line.id, isCompleted: !(line.task?.isCompleted ?? false))
+        let lineID = line.id
+        setCompletionWithUndo(isCompleted: !(line.task?.isCompleted ?? false)) {
+            try $0.setPageLineCompleted(lineID: lineID, isCompleted: $1)
+        }
     }
 
     override func toggleTimer(_ line: PageEditorLine) {
@@ -197,7 +220,6 @@ final class DayPageViewController: PageEditorViewController {
     // MARK: - Alerts & Undoable Field Edits
 
     private func presentStepAlert(for lineID: UUID) {
-        view.endEditing(true)
         settle()
         let row = store.visiblePageLines(forDayKey: dayKey).first { $0.id == lineID }
         let current = row?.text ?? ""
@@ -222,7 +244,6 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     private func presentEstimateAlert(for lineID: UUID) {
-        view.endEditing(true)
         settle()
         let row = store.visiblePageLines(forDayKey: dayKey).first { $0.id == lineID }
         let current = row?.minutes
@@ -262,9 +283,13 @@ final class DayPageViewController: PageEditorViewController {
         present(alert, animated: true)
     }
 
-    private func setCompletedWithUndo(lineID: UUID, isCompleted: Bool) {
-        context.feedbackRouter.perform { try store.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
-        recordUndo { ($0 as? DayPageViewController)?.setCompletedWithUndo(lineID: lineID, isCompleted: !isCompleted) }
+    private func setCompletionWithUndo(
+        isCompleted: Bool,
+        apply: @escaping (TimeTrackerStore, Bool) throws -> Void
+    ) {
+        let store = store
+        guard context.feedbackRouter.perform({ try apply(store, isCompleted) }) != nil else { return }
+        recordUndo { ($0 as? DayPageViewController)?.setCompletionWithUndo(isCompleted: !isCompleted, apply: apply) }
     }
 
     private func setMinutesWithUndo(lineID: UUID, previous: Int?, next: Int?) {

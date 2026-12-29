@@ -44,7 +44,7 @@ extension StoreScopedPageLineCommandCoordinator {
             for oldLine in old where newByID[oldLine.id] == nil {
                 if oldLine.kind == .task {
                     if let task = allTasksByID[oldLine.id], task.deletedAt == nil {
-                        if try hasProtectedContent(task, liveTasksByID: liveTasksByID, context: context) {
+                        if try hasProtectedContent(task, context: context) {
                             throw ProjectPageMutationError.cannotRemoveTaskWithContent
                         }
                         task.markDeleted(at: now, deviceID: deviceID)
@@ -64,7 +64,7 @@ extension StoreScopedPageLineCommandCoordinator {
                       let task = allTasksByID[taskID],
                       task.deletedAt == nil
                 else { continue }
-                if try hasProtectedContent(task, liveTasksByID: liveTasksByID, context: context) {
+                if try hasProtectedContent(task, context: context) {
                     throw ProjectPageMutationError.cannotRemoveTaskWithContent
                 }
                 task.markDeleted(at: now, deviceID: deviceID)
@@ -93,10 +93,11 @@ extension StoreScopedPageLineCommandCoordinator {
                     let targetParentID = line.parentID ?? projectID
 
                     if let task = allTasksByID[line.id] {
-                        let wasDeleted = task.deletedAt != nil
+                        // Only what was edited here is written, unless the line is new or back as a task.
+                        let base = task.deletedAt == nil && prev?.kind == .task ? prev : nil
                         var changed = false
 
-                        if wasDeleted {
+                        if task.deletedAt != nil {
                             let currentNodes = Array(liveTasksByID.values)
                             guard taskRepo.canReceiveSubtasks(targetParentID, in: currentNodes) else {
                                 throw TaskRepositoryError.invalidMove
@@ -106,16 +107,12 @@ extension StoreScopedPageLineCommandCoordinator {
                             changed = true
                         }
 
-                        let titleEdited = wasDeleted || prev == nil || prev?.kind != .task
-                            || UserText.singleLine(prev?.text ?? "") != cleaned
-                        if titleEdited, task.title != cleaned {
+                        if base.map({ UserText.singleLine($0.text) }) != cleaned, task.title != cleaned {
                             task.title = cleaned
                             changed = true
                         }
 
-                        let parentEdited = wasDeleted || prev == nil || prev?.kind != .task
-                            || prev?.parentID != line.parentID
-                        if parentEdited, task.parentID != targetParentID {
+                        if base == nil || base?.parentID != line.parentID, task.parentID != targetParentID {
                             let currentNodes = Array(liveTasksByID.values)
                             guard taskRepo.canMove(nodeID: task.id, to: targetParentID, nodes: currentNodes) else {
                                 throw TaskRepositoryError.invalidMove
@@ -124,9 +121,7 @@ extension StoreScopedPageLineCommandCoordinator {
                             changed = true
                         }
 
-                        let orderEdited = wasDeleted || prev == nil || prev?.kind != .task
-                            || prev?.sortOrder != line.sortOrder
-                        if orderEdited, task.sortOrder != line.sortOrder {
+                        if base?.sortOrder != line.sortOrder, task.sortOrder != line.sortOrder {
                             task.sortOrder = line.sortOrder
                             changed = true
                         }
@@ -153,7 +148,7 @@ extension StoreScopedPageLineCommandCoordinator {
                 } else {
                     // Task converted to text/heading: verify no protected content, then tombstone TaskNode.
                     if let liveTask = allTasksByID[line.id], liveTask.deletedAt == nil {
-                        if try hasProtectedContent(liveTask, liveTasksByID: liveTasksByID, context: context) {
+                        if try hasProtectedContent(liveTask, context: context) {
                             throw ProjectPageMutationError.cannotRemoveTaskWithContent
                         }
                         liveTask.markDeleted(at: now, deviceID: deviceID)
@@ -162,10 +157,10 @@ extension StoreScopedPageLineCommandCoordinator {
                     }
 
                     if let row = allPageLinesByID[line.id] {
-                        let wasDeleted = row.deletedAt != nil
+                        let base = row.deletedAt == nil ? prev : nil
                         var changed = false
 
-                        if wasDeleted {
+                        if row.deletedAt != nil {
                             row.deletedAt = nil
                             changed = true
                         }
@@ -178,20 +173,17 @@ extension StoreScopedPageLineCommandCoordinator {
                             changed = true
                         }
 
-                        let kindEdited = wasDeleted || prev == nil || prev?.kind != line.kind
-                        if kindEdited, row.kind != line.kind {
+                        if base?.kind != line.kind, row.kind != line.kind {
                             row.kind = line.kind
                             changed = true
                         }
 
-                        let textEdited = wasDeleted || prev == nil || prev?.text != line.text
-                        if textEdited, row.text != line.text {
+                        if base?.text != line.text, row.text != line.text {
                             row.text = line.text
                             changed = true
                         }
 
-                        let orderEdited = wasDeleted || prev == nil || prev?.sortOrder != line.sortOrder
-                        if orderEdited, row.sortOrder != line.sortOrder {
+                        if base?.sortOrder != line.sortOrder, row.sortOrder != line.sortOrder {
                             row.sortOrder = line.sortOrder
                             changed = true
                         }
@@ -221,15 +213,16 @@ extension StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    private func hasProtectedContent(
-        _ task: TaskNode,
-        liveTasksByID: [UUID: TaskNode],
-        context: ModelContext
-    ) throws -> Bool {
+    /// Whether removing the line of a task would take more than its title with it.
+    func hasProtectedContent(_ task: TaskNode, context: ModelContext) throws -> Bool {
         let taskID = task.id
         if UserText.note(task.notes) != nil { return true }
         if task.remindAt != nil || task.startDayKey != nil || task.dueAt != nil { return true }
-        if liveTasksByID.values.contains(where: { $0.parentID == taskID }) { return true }
+
+        let hasSubtasks = try context.fetch(
+            FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID })
+        ).visibleDeduplicatedByID().isEmpty == false
+        if hasSubtasks { return true }
 
         let hasTime = try context.fetch(
             FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == taskID })

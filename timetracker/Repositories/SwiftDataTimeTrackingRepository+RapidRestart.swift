@@ -91,4 +91,87 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         previousSession.markDeleted(at: now, deviceID: deviceID)
         return (segment, previous)
     }
+
+    /// Single source of truth for the latest undoable timer start or stop at `now`.
+    /// Evaluated at `now` (not live `activeSegments()`) so offline replays with past
+    /// timestamps see the state that existed when the command was issued.
+    func latestTimerChange(at now: Date) throws -> (change: TimerChange, date: Date)? {
+        let running = try readableSegments(segmentsRunning(at: now))
+            .filter { $0.source != .manual }
+
+        var latestStart: (segment: TimeSegment, date: Date)?
+        for segment in running {
+            let startDate = try effectiveStartDate(of: segment, now: now)
+            if let current = latestStart {
+                if DatedIdentityOrder.newestFirst((startDate, segment.id), (current.date, current.segment.id)) {
+                    latestStart = (segment, startDate)
+                }
+            } else {
+                latestStart = (segment, startDate)
+            }
+        }
+
+        let latestStop = try latestReadableEndedSegment(
+            before: now,
+            inclusive: true,
+            matching: { $0.source != .manual }
+        )
+
+        if let stop = latestStop, let stopDate = stop.endedAt,
+           latestStart.map({ stopDate > $0.date }) ?? true
+        {
+            // Do not fall back to an earlier change if the latest one cannot be undone.
+            guard TimerGoBackPolicy.canUndo(startedAt: stopDate, now: now),
+                  try isFocusSegment(stop) == false,
+                  running.contains(where: { $0.taskID == stop.taskID }) == false,
+                  try isTrackableTask(id: stop.taskID)
+            else {
+                return nil
+            }
+            return (.stop(segmentID: stop.id), stopDate)
+        }
+
+        guard let start = latestStart,
+              TimerGoBackPolicy.canUndo(startedAt: start.date, now: now),
+              try isFocusSegment(start.segment) == false
+        else {
+            return nil
+        }
+        return (.start(segmentID: start.segment.id), start.date)
+    }
+
+    /// The same change under the record that stands for it now: resuming a timer
+    /// replaces its record, and that must not hide what was done to it before.
+    func current(_ change: TimerChange) throws -> TimerChange {
+        var id = change.segmentID
+        while true {
+            let next = TimerRapidRestartPolicy.replacementSegmentID(predecessorSegmentID: id)
+            guard try hasAnySegment(id: next) else { break }
+            id = next
+        }
+        return switch change {
+        case .start: .start(segmentID: id)
+        case .stop: .stop(segmentID: id)
+        }
+    }
+
+    func isFocusSegment(_ segment: TimeSegment) throws -> Bool {
+        if segment.source == .pomodoro { return true }
+        let pomodoro = SwiftDataPomodoroRepository(
+            context: context,
+            timeRepository: self,
+            deviceID: deviceID,
+            nowProvider: nowProvider
+        )
+        return try pomodoro.openRuns(sessionID: segment.sessionID).isEmpty == false
+    }
+
+    private func effectiveStartDate(of segment: TimeSegment, now: Date) throws -> Date {
+        if TimerGoBackPolicy.canUndo(startedAt: segment.createdAt, now: now),
+           try stoppedTimer(continuedBy: segment) != nil
+        {
+            return segment.createdAt
+        }
+        return segment.startedAt
+    }
 }

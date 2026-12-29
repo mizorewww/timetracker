@@ -75,9 +75,6 @@ final class TimeTrackerStore {
     var recentlyStoppedTimer: RecentlyStoppedTimer?
     /// The last stop made here, also while another timer goes on.
     @ObservationIgnored var lastStop: (taskID: UUID, date: Date)?
-    /// In-memory record of an unassigned running segment just classified from
-    /// `TimerBarView`, so tapping Undo within 60s reverts the classification.
-    var recentlyClassifiedSegment: RecentlyClassifiedSegment?
     @ObservationIgnored var recentlyStoppedDraftNote = ""
     var selectedTaskID: UUID?
     /// The task chosen on the Focus page, which the menu command uses too. An

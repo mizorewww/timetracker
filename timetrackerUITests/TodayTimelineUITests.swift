@@ -11,18 +11,17 @@ final class TodayTimelineUITests: XCTestCase {
     func testTodayTimelineRendersDemoBars() {
         let app = launchDemoApp()
 
-        // Today's sections load lazily; scroll until the timeline is built.
-        let chart = app.descendants(matching: .any)["home.timeline.chart"]
-        let home = app.descendants(matching: .any)["home.view"]
-        for _ in 0 ..< 8 where chart.waitForExistence(timeout: 2) == false {
-            home.swipeUp()
+        // A wide window shows the timeline beside the diary, without the switch.
+        let modes = app.segmentedControls["home.modeSwitch"]
+        if modes.waitForExistence(timeout: 5) {
+            modes.buttons.element(boundBy: 1).tap()
         }
-        XCTAssertTrue(chart.exists, "Today's timeline chart never rendered.")
+        let canvas = app.descendants(matching: .any)["timeline.canvas"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10), "Today's timeline never rendered.")
         let bar = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'timeline.bar.'"))
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'timeline.actual.'"))
             .firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "Demo data produced no timeline bars.")
-        home.swipeUp()
         attachScreenshot(app, named: "Today timeline")
     }
 }

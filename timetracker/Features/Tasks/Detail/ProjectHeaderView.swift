@@ -24,7 +24,6 @@ final class ProjectHeaderView: UIView {
         let notes: String
         let showsNotes: Bool
         weak var presenter: UIViewController?
-        weak var undoManager: UndoManager?
         let onToggleCompletion: () -> Void
         let onTitleBegin: () -> Void
         let onTitleChange: (String) -> Void
@@ -102,7 +101,6 @@ final class ProjectHeaderView: UIView {
             content.onToggleCompletion()
         }
 
-        titleView.pageUndoManager = content.undoManager
         titleView.onBeginEditing = content.onTitleBegin
         titleView.onChange = content.onTitleChange
         titleView.onReturn = { _ in content.onTitleReturn() }
@@ -139,7 +137,6 @@ final class ProjectHeaderView: UIView {
             timerRow.setArranged([])
         }
 
-        notesView.pageUndoManager = content.undoManager
         notesView.onBeginEditing = content.onNotesBegin
         notesView.onChange = content.onNotesChange
         notesView.onEndEditing = content.onNotesEnd

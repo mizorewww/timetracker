@@ -34,7 +34,7 @@ final class TimelineChartView: WidthSizedView {
     override func sizeDidChange() {
         let line = TimelineBarView.font.lineHeight.rounded(.up)
         let previousHeight = height(forWidth: 0)
-        timeline = TimelineLayout(entries: entries, minimumBar: line + 10, breakExtent: line + 18)
+        timeline = TimelineLayout(entries: entries, minimumBar: TimelineBarView.minimumHeight + 2, breakExtent: line + 18)
         let hour = Theme.font(.footnote, monospacedDigits: true)
         let boundary = Theme.font(.footnote, weight: .semibold, monospacedDigits: true)
         let marks = timeline.ticks(spacing: hour.lineHeight * 2)
@@ -123,14 +123,19 @@ final class TimelineChartView: WidthSizedView {
     }
 }
 
-/// Icon and title at the top of the bar, or only the icon where the title has
-/// no room.
+/// Icon and title side by side at the top of the bar, or the title below the
+/// icon where the bar is narrow.
 private final class TimelineBarView: UIView {
     static var font: UIFont {
         Theme.font(.caption2, weight: .medium)
     }
 
     private static let iconExtent: CGFloat = 12
+
+    /// Easy to hit, and high enough for the icon above two lines of the title.
+    static var minimumHeight: CGFloat {
+        max(Theme.minimumTarget, iconExtent + (font.lineHeight * 2).rounded(.up) + 8)
+    }
 
     private let icon = UIImageView()
     private let title = UILabel()
@@ -173,21 +178,25 @@ private final class TimelineBarView: UIView {
 
     func show(_ entry: AnalyticsTimelineEntry, frame: CGRect) {
         self.frame = frame
+        title.text = entry.title
         let extent = Self.iconExtent
         let titleHeight = title.font.lineHeight
-        let titleWidth = frame.width - extent - 20
-        let hasTitle = titleWidth >= 40
-        let midY = min(titleHeight / 2 + 6, frame.height / 2)
-        icon.frame = CGRect(
-            x: hasTitle ? 8 : (frame.width - extent) / 2, y: midY - extent / 2, width: extent, height: extent
-        )
-        title.isHidden = hasTitle == false
-        title.frame = CGRect(x: icon.frame.maxX + 5, y: midY - titleHeight / 2, width: titleWidth, height: titleHeight)
+        let isNarrow = frame.width < 96
+        title.numberOfLines = isNarrow ? 2 : 1
+        title.textAlignment = isNarrow ? .center : .natural
+        if isNarrow {
+            icon.frame = CGRect(x: (frame.width - extent) / 2, y: 4, width: extent, height: extent)
+            let width = frame.width - 6
+            let height = title.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+            title.frame = CGRect(x: 3, y: icon.frame.maxY + 2, width: width, height: height)
+        } else {
+            icon.frame = CGRect(x: 8, y: 6 + (titleHeight - extent) / 2, width: extent, height: extent)
+            title.frame = CGRect(x: icon.frame.maxX + 5, y: 6, width: frame.width - extent - 20, height: titleHeight)
+        }
         guard entry != self.entry else { return }
         self.entry = entry
         backgroundColor = UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue
         icon.image = UIImage(systemName: entry.visual.symbolName)
-        title.text = entry.title
         accessibilityLabel = entry.title
         let start = TimeDisplayFormatter.hourMinute(entry.startedAt)
         let end = TimeDisplayFormatter.hourMinute(entry.endedAt)

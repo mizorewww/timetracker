@@ -5,6 +5,7 @@ import WidgetKit
 
 struct ActiveTimerWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetContentMargins) private var contentMargins
     let entry: ActiveTimerEntry
 
     var body: some View {
@@ -24,16 +25,24 @@ struct ActiveTimerWidgetView: View {
             }
         } else {
             WidgetUnavailableContent()
+                .padding(contentMargins)
         }
     }
 }
 
 struct SmallWidgetContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.widgetContentMargins) private var contentMargins
     let snapshot: WidgetSnapshot
     let date: Date
 
     var body: some View {
+        smallBody
+            .padding(contentMargins)
+    }
+
+    @ViewBuilder
+    private var smallBody: some View {
         if let timer = snapshot.activeTimers.current {
             ActiveTimerContent(
                 timer: timer,

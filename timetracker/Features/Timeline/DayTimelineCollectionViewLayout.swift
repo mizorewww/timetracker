@@ -3,22 +3,19 @@ import UIKit
 /// Custom `UICollectionViewLayout` positioning plan blocks, gaps, actual
 /// segments, hour ticks, and the current-time line.
 final class DayTimelineCollectionViewLayout: UICollectionViewLayout {
-    enum Section: Int, CaseIterable {
-        case planBlocks, planGaps, actualSegments, untrackedGaps
-    }
+    enum Section: Int, CaseIterable { case planBlocks, planGaps, actualSegments, untrackedGaps }
 
     static let axisLineKind = "timeline.axisLine"
-    static let topInset: CGFloat = 14
-    static let bottomInset: CGFloat = 36
+    static let topInset: CGFloat = 24
+    static let bottomInset: CGFloat = 44
 
     var geometry: DayTimelineGeometry? { didSet { if oldValue != geometry { invalidateLayout() } } }
-    var columnMetrics = DayTimelineColumnMetrics(totalWidth: 320, gutterWidth: 52, mode: .both) {
+    var columnMetrics = DayTimelineColumnMetrics(totalWidth: 0, gutterWidth: 52, mode: .both, actualLanes: 1) {
         didSet { if oldValue != columnMetrics { invalidateLayout() } }
     }
 
     var hourTickHeight: CGFloat = 24
     var nowLineHeight: CGFloat = 28
-    var resizingOverride: (lineID: UUID, bottomY: CGFloat)? { didSet { invalidateLayout() } }
 
     private var itemAttrs: [IndexPath: UICollectionViewLayoutAttributes] = [:]
     private var axisAttrs: [IndexPath: UICollectionViewLayoutAttributes] = [:]
@@ -30,40 +27,32 @@ final class DayTimelineCollectionViewLayout: UICollectionViewLayout {
         super.prepare()
         itemAttrs.removeAll(keepingCapacity: true)
         axisAttrs.removeAll(keepingCapacity: true)
-        guard let cv = collectionView, let geometry else {
+        guard let cv = collectionView, cv.bounds.width > 0, let geometry else {
             contentSize = .zero
             return
         }
-        let width = cv.bounds.width
-        contentSize = CGSize(width: width, height: max(Self.topInset + geometry.contentHeight + Self.bottomInset, cv.bounds.height))
+        contentSize = CGSize(width: cv.bounds.width, height: max(Self.topInset + geometry.contentHeight + Self.bottomInset, cv.bounds.height))
 
         if let plan = columnMetrics.plan {
-            for (i, p) in geometry.planPlacements.prefix(cv.numberOfItems(inSection: Section.planBlocks.rawValue)).enumerated() {
-                let laneW = (plan.width - CGFloat(p.laneCount - 1) * 4) / CGFloat(p.laneCount)
-                let topY = Self.topInset + p.span.lowerBound
-                let isResizing = resizingOverride?.lineID == p.id
-                let bottomY = isResizing ? max(topY + Theme.minimumTarget, resizingOverride!.bottomY) : (Self.topInset + p.span.upperBound)
-                add(.planBlocks, i, z: isResizing ? 30 : 10, CGRect(x: (plan.x + CGFloat(p.lane) * (laneW + 4)).rounded(.toNearestOrAwayFromZero), y: topY, width: laneW, height: bottomY - topY))
-            }
+            addLaned(geometry.planPlacements.prefix(cv.numberOfItems(inSection: 0)).map { ($0.span, $0.lane, $0.laneCount) }, .planBlocks, span: plan, gap: 4, insetY: 0)
             addGaps(geometry.planGaps, .planGaps, in: cv, span: plan, z: 2)
         }
-
         if let actual = columnMetrics.actual {
-            for (i, p) in geometry.actualPlacements.prefix(cv.numberOfItems(inSection: Section.actualSegments.rawValue)).enumerated() {
-                let laneW = (actual.width - CGFloat(p.laneCount - 1) * 3) / CGFloat(p.laneCount)
-                add(.actualSegments, i, z: 10, CGRect(x: (actual.x + CGFloat(p.lane) * (laneW + 3)).rounded(.toNearestOrAwayFromZero), y: Self.topInset + p.span.lowerBound + 1, width: laneW, height: max(1, p.span.upperBound - p.span.lowerBound - 2)))
-            }
+            addLaned(geometry.actualPlacements.prefix(cv.numberOfItems(inSection: 2)).map { ($0.span, $0.lane, $0.laneCount) }, .actualSegments, span: actual, gap: 3, insetY: 1)
             addGaps(geometry.untrackedGaps, .untrackedGaps, in: cv, span: actual, z: 1)
         }
-
         for (i, line) in geometry.axisLines.enumerated() {
             let ip = IndexPath(item: i, section: 0)
             let attrs = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.axisLineKind, with: ip)
             let h = line.isNow ? nowLineHeight : hourTickHeight
-            attrs.frame = CGRect(x: 0, y: Self.topInset + line.y - h / 2, width: width, height: h)
-            attrs.zIndex = line.isNow ? 50 : -10
+            attrs.frame = CGRect(x: 0, y: Self.topInset + line.y - h / 2, width: cv.bounds.width, height: h)
+            attrs.zIndex = line.isNow ? 5 : -10
             axisAttrs[ip] = attrs
         }
+    }
+
+    func frameForPlanBlock(lineID: UUID) -> CGRect? {
+        geometry?.planPlacements.firstIndex { $0.id == lineID }.flatMap { itemAttrs[IndexPath(item: $0, section: 0)]?.frame }
     }
 
     override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
@@ -73,7 +62,6 @@ final class DayTimelineCollectionViewLayout: UICollectionViewLayout {
     override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? { itemAttrs[indexPath] }
     override func layoutAttributesForSupplementaryView(ofKind kind: String, at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? { kind == Self.axisLineKind ? axisAttrs[indexPath] : nil }
     override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool { collectionView.map { abs($0.bounds.width - newBounds.width) > 0.5 } ?? false }
-
     func axisY(fromCollectionY y: CGFloat) -> CGFloat { y - Self.topInset }
     func collectionY(fromAxisY y: CGFloat) -> CGFloat { y + Self.topInset }
 
@@ -83,6 +71,13 @@ final class DayTimelineCollectionViewLayout: UICollectionViewLayout {
         attrs.frame = frame
         attrs.zIndex = z
         itemAttrs[ip] = attrs
+    }
+
+    private func addLaned(_ items: [(span: ClosedRange<CGFloat>, lane: Int, laneCount: Int)], _ section: Section, span: DayTimelineColumnMetrics.Span, gap: CGFloat, insetY: CGFloat) {
+        for (i, p) in items.enumerated() {
+            let w = (span.width - CGFloat(p.laneCount - 1) * gap) / CGFloat(p.laneCount)
+            add(section, i, z: 10, CGRect(x: (span.x + CGFloat(p.lane) * (w + gap)).rounded(.toNearestOrAwayFromZero), y: Self.topInset + p.span.lowerBound + insetY, width: w, height: max(1, p.span.upperBound - p.span.lowerBound - insetY * 2)))
+        }
     }
 
     private func addGaps(_ gaps: [DayTimelineGeometry.GapPlacement], _ section: Section, in cv: UICollectionView, span: DayTimelineColumnMetrics.Span, z: Int) {

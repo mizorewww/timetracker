@@ -194,7 +194,7 @@ final class InboxViewController: ListViewController {
                     isCompleted: nextCompleted == false,
                     completedAt: previousCompletedAt
                 )
-            }
+            } == true
         }
     }
 
@@ -210,7 +210,7 @@ final class InboxViewController: ListViewController {
             message: String(format: AppStrings.localized("tasks.undo.deletedFormat"), itemTitle),
             actionName: AppStrings.delete
         ) { [context] in
-            context.feedbackRouter.perform { try context.store.restoreDeletedInboxItem(itemID: itemID) }
+            context.feedbackRouter.perform { try context.store.restoreDeletedInboxItem(itemID: itemID) } == true
         }
     }
 
@@ -269,7 +269,7 @@ final class InboxViewController: ListViewController {
         ) { [context] in
             context.feedbackRouter.perform {
                 try context.store.undoRouteInboxItem(itemID: baseline.itemID, outcome: outcome)
-            }
+            } != nil
         }
         return true
     }

@@ -92,6 +92,11 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
     }
 
+    /// A message above the bar for a few seconds. The rows make room for it.
+    weak var bottomMessage: UIView? {
+        didSet { if bottomMessage !== oldValue { viewIfLoaded?.setNeedsLayout() } }
+    }
+
     /// The page without the bar, for what else floats at the bottom.
     let areaAboveBottomBar = UILayoutGuide()
 
@@ -125,7 +130,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let height = bottomBar.map { $0.frame.height + Self.bottomBarSpacing } ?? 0
+        let height = [bottomBar, bottomMessage].compactMap(\.self).reduce(0) { $0 + $1.bounds.height + Self.bottomBarSpacing }
         guard collectionView.contentInset.bottom != height else { return }
         collectionView.contentInset.bottom = height
         collectionView.verticalScrollIndicatorInsets.bottom = height
@@ -172,13 +177,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         super.viewDidDisappear(animated)
         clock.stop()
     }
-
-    // MARK: - Undo
-
-    /// The page takes a shake or ⌘Z while no text has the caret. Without its own input view a menu would bring the keyboard up.
-    override var canBecomeFirstResponder: Bool { true }
-    override var inputView: UIView? { noInputView }
-    private let noInputView = UIView()
 
     // MARK: - Multi-Select (System Editing Mode)
 

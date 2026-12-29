@@ -215,50 +215,8 @@ extension StoreScopedPageLineCommandCoordinator {
 
     /// Whether removing the line of a task would take more than its title with it.
     func hasProtectedContent(_ task: TaskNode, context: ModelContext) throws -> Bool {
-        let taskID = task.id
-        if UserText.note(task.notes) != nil { return true }
-        if task.remindAt != nil || task.startDayKey != nil || task.dueAt != nil { return true }
-
-        let hasSubtasks = try context.fetch(
-            FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID })
-        ).visibleDeduplicatedByID().isEmpty == false
-        if hasSubtasks { return true }
-
-        let hasTime = try context.fetch(
-            FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == taskID })
-        ).visibleDeduplicatedByID().isEmpty == false
-        if hasTime { return true }
-
-        let hasActivePomodoro = try context.fetch(
-            FetchDescriptor<PomodoroRun>(predicate: #Predicate { $0.taskID == taskID })
-        ).visibleDeduplicatedByID().contains(where: \.isOpen)
-        if hasActivePomodoro { return true }
-
-        let hasChecklist = try context.fetch(
-            FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID })
-        ).visibleDeduplicatedByID().isEmpty == false
-        if hasChecklist { return true }
-
-        let hasQuantityGoal = try context.fetch(
-            FetchDescriptor<TaskQuantityGoal>(predicate: #Predicate { $0.taskID == taskID })
-        ).visibleDeduplicatedByID().isEmpty == false
-        if hasQuantityGoal { return true }
-
-        let hasQuantityEntries = try context.fetch(
-            FetchDescriptor<TaskQuantityEntry>(predicate: #Predicate { $0.taskID == taskID })
-        ).visibleDeduplicatedByID().isEmpty == false
-        if hasQuantityEntries { return true }
-
-        let hasRecurrenceRule = try context.fetch(
-            FetchDescriptor<TaskRecurrenceRule>(predicate: #Predicate { $0.templateTaskID == taskID })
-        ).visibleDeduplicatedByID().isEmpty == false
-        if hasRecurrenceRule { return true }
-
-        let isGenerated = try context.fetch(
-            FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.generatedTaskID == taskID })
-        ).visibleDeduplicatedByID().isEmpty == false
-        if isGenerated { return true }
-
-        return false
+        try UserText.note(task.notes) != nil
+            || task.remindAt != nil || task.startDayKey != nil || task.dueAt != nil
+            || StoreScopedInboxCommandCoordinator.hasWork(taskID: task.id, context: context)
     }
 }

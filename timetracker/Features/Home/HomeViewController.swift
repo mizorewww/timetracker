@@ -32,7 +32,14 @@ final class HomeViewController: UIViewController {
     private var scrolledForWeek: CGFloat = 0
 
     private var store: TimeTrackerStore { context.store }
-    override var undoManager: UndoManager? { dayPage.undoManager }
+
+    /// The visible child page that should host bottom undo notices, or nil when
+    /// wide layout centers notices on `HomeViewController` itself.
+    var activeToastHost: UIViewController? {
+        if dayPage.bottomBar != nil { return dayPage }
+        guard !isWide else { return nil }
+        return modeControl.selectedSegmentIndex == 1 ? timeline : dayPage
+    }
 
     init(context: SceneContext) {
         self.context = context
@@ -69,6 +76,7 @@ final class HomeViewController: UIViewController {
         dayPage.onToggleRecords = { [weak self] in self?.toggleRecordsExpanded() }
         weekStrip.canDrop = { [weak self] in self?.timeline.canAcceptDayDrop($0) ?? false }
         weekStrip.onDrop = { [weak self] in self?.timeline.acceptDayDrop($0, on: $1) }
+        timeline.onSelectDay = { [weak self] in self?.selectDay($0) }
         for (symbol, title) in [
             ("list.bullet.rectangle", "today.mode.diary"), ("calendar.day.timeline.left", "today.mode.timeline"),
         ] {
@@ -152,6 +160,8 @@ final class HomeViewController: UIViewController {
         guard hasRoom != isWide else { return }
         updateBar(isShared: hasRoom)
         if hasRoom {
+            // It is inside of the columns already, where a stack view leaves it in its place.
+            timeline.view.removeFromSuperview()
             columns.addArrangedSubview(timeline.view)
             timeline.view.snp.remakeConstraints {
                 $0.width.equalTo(view.safeAreaLayoutGuide).multipliedBy(0.44).priority(.high)

@@ -75,6 +75,20 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             name: UIApplication.didBecomeActiveNotification,
             object: nil
         )
+        if let undoManager = context.undoManager {
+            for name: Notification.Name in [
+                .NSUndoManagerDidCloseUndoGroup,
+                .NSUndoManagerDidUndoChange,
+                .NSUndoManagerDidRedoChange,
+            ] {
+                NotificationCenter.default.addObserver(
+                    self,
+                    selector: #selector(handleUndoManagerChange),
+                    name: name,
+                    object: undoManager
+                )
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -90,6 +104,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         super.didMoveToWindow()
         if window != nil {
             updateLineLayout(force: false)
+            if currentMode.undoAction != nil {
+                UndoToast.dismissActionToasts(in: window)
+            }
         }
     }
 
@@ -103,11 +120,20 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         refresh()
     }
 
+    @objc private func handleUndoManagerChange() {
+        refresh()
+    }
+
     /// Reads observable store properties and updates the bar. Returns whether
     /// the bar should be shown in the shell.
     @discardableResult
     func refresh(now: Date = Date()) -> Bool {
-        let mode = TimerBarMode.resolve(store: store, isEditingNote: isEditingNote, now: now)
+        let mode = TimerBarMode.resolve(
+            store: store,
+            undoManager: context.undoManager ?? window?.undoManager,
+            isEditingNote: isEditingNote,
+            now: now
+        )
         if case .recentlyStopped = mode {
             // Keep editing state intact while still in the same post-stop prompt.
         } else if isEditingNote {
@@ -117,6 +143,10 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         }
 
         currentMode = mode
+        if mode.undoAction != nil {
+            // Ensure at most one Undo button is on screen at a time.
+            UndoToast.dismissActionToasts(in: window)
+        }
         applyCurrentMode(now: now)
         scheduleNextRefresh(for: mode, now: now)
         return mode != .hidden
@@ -318,25 +348,30 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             bodyControl.accessibilityValueBlock = nil
             bodyControl.accessibilityValue = nil
 
-        case let .running(_, _, title, visual, startedAt, endsAt, otherRunningCount, undoAction):
-            let hasUndo = undoAction != nil
+        case let .running(running):
+            let hasUndo = running.undoAction != nil
             let showsElapsed = (singleLine && hasUndo) == false
-            let showsMore = otherRunningCount > 0
+            let showsMore = running.otherRunningCount > 0
 
             bodyControl.hide(when: false)
             noteField.hide(when: true)
-            iconView.configure(visual)
+            iconView.configure(running.visual)
             iconView.hide(when: singleLine)
-            titleLabel.text = title
+            titleLabel.text = running.title
             if showsElapsed {
-                elapsedLabel.configure(startedAt: startedAt, endedAt: endsAt)
+                elapsedLabel.configure(startedAt: running.startedAt, endedAt: running.endsAt)
             } else {
                 elapsedLabel.stop()
             }
             elapsedLabel.hide(when: showsElapsed == false)
-            if showsMore {
-                let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
-                detailLabel.text = singleLine ? " +\(otherRunningCount)" : " · \(more)"
+            let stoppedTitle = running.stoppedTitle(in: store)
+            undoButton.accessibilityValue = stoppedTitle
+            if let stoppedTitle, singleLine == false {
+                detailLabel.text = " · \(stoppedTitle)"
+                detailLabel.hide(when: false)
+            } else if showsMore {
+                let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), running.otherRunningCount)
+                detailLabel.text = singleLine ? " +\(running.otherRunningCount)" : " · \(more)"
                 detailLabel.hide(when: false)
             } else {
                 detailLabel.text = nil
@@ -350,18 +385,18 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 tint: .systemRed,
                 label: AppStrings.localized("timer.action.stop")
             )
-            bodyControl.accessibilityLabel = title
+            bodyControl.accessibilityLabel = running.title
             bodyControl.accessibilityValue = nil
             bodyControl.accessibilityValueBlock = {
-                let elapsed = ElapsedTimeLabel.formattedText(startedAt: startedAt, endedAt: endsAt)
-                if otherRunningCount > 0 {
-                    let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
+                let elapsed = ElapsedTimeLabel.formattedText(startedAt: running.startedAt, endedAt: running.endsAt)
+                if running.otherRunningCount > 0 {
+                    let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), running.otherRunningCount)
                     return "\(elapsed), \(more)"
                 }
                 return elapsed
             }
-            bodyControl.largeContentTitle = title
-            bodyControl.largeContentImage = UIImage(systemName: visual.symbolName)
+            bodyControl.largeContentTitle = running.title
+            bodyControl.largeContentImage = UIImage(systemName: running.visual.symbolName)
 
         case let .recentlyStopped(stopped):
             elapsedLabel.stop()
@@ -454,18 +489,25 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     private func handleUndoTap() {
-        guard case let .running(_, _, _, _, _, _, _, undoAction?) = currentMode else { return }
+        guard case let .running(running) = currentMode, let undoAction = running.undoAction else { return }
         TaskTimerButton.playFeedback()
+        let undoManager = context.undoManager ?? window?.undoManager
         switch undoAction {
-        case let .undoStart(segmentID, _):
-            context.feedbackRouter.perform {
-                _ = try context.store.undoStart(segmentID: segmentID)
+        case let .timer(change, matchesUndoTop, _):
+            if matchesUndoTop, let undoManager {
+                undoManager.performWithoutFeedback {
+                    undoManager.undo()
+                }
+            } else {
+                context.feedbackRouter.perform {
+                    _ = try context.store.undoTimerChange(change)
+                }
             }
-        case let .undoClassification(segmentID, _):
-            guard var draft = store.segmentEditorDraft(for: segmentID) else { return }
-            draft.taskID = TimeSession.unassignedTaskID
-            if context.feedbackRouter.perform({ try context.store.commitSegmentDraft(draft) }) != nil {
-                store.recentlyClassifiedSegment = nil
+        case .classification:
+            if let undoManager, undoManager.topClassifiedSegmentID != nil {
+                undoManager.performWithoutFeedback {
+                    undoManager.undo()
+                }
             }
         }
     }
@@ -475,8 +517,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         switch currentMode {
         case .hidden:
             break
-        case let .running(segmentID, _, _, _, _, _, _, _):
-            guard let segment = store.activeSegments.first(where: { $0.id == segmentID }) else { return }
+        case let .running(running):
+            guard let segment = store.activeSegments.first(where: { $0.id == running.segmentID }) else { return }
             context.toggleTimer(for: segment.taskID)
         case let .recentlyStopped(stopped):
             if isEditingNote {

@@ -134,15 +134,6 @@ final class HomeSupplementarySectionsBuilder {
                     subtitle: AppStrings.localized("empty.noTodaySegments.description"),
                     symbol: "clock"
                 )]
-            } else {
-                rows.insert(ListRow(id: "timeline.chart", configuration: { [context] _ in
-                    ViewConfiguration<TimelineChartView> { chart in
-                        chart.configure(snapshot.timeline) {
-                            context.presentationRouter.presentEditSegment($0, using: context.store)
-                        }
-                        chart.accessibilityIdentifier = "home.timeline.chart"
-                    }
-                }), at: 0)
             }
         }
         return ListSection(
@@ -180,10 +171,19 @@ final class HomeSupplementarySectionsBuilder {
         let suggested = store.quickStartTasks(limit: limit)
         let pinnedIDs = store.quickStartTaskIDs
         if let quickStartCache, quickStartCache.pinnedIDs == pinnedIDs {
-            let tasks = quickStartCache.taskIDs
-                .compactMap { store.task(for: store.latestTaskID(for: $0)) }
-                .filter(store.isTaskAvailableForTracking)
-            if tasks.count == suggested.count { return tasks }
+            // Keep surviving tasks in their existing slots; only vacated slots take replacements.
+            let previousIDs = quickStartCache.taskIDs.map(store.latestTaskID(for:))
+            let stillAvailable = previousIDs.filter { id in
+                store.task(for: id).map(store.isTaskAvailableForTracking) == true
+            }
+            let needed = max(0, suggested.count - stillAvailable.count)
+            let additions = suggested.map(\.id)
+                .filter { stillAvailable.contains($0) == false }
+                .prefix(needed)
+            let targetIDs = Array(stillAvailable.prefix(suggested.count)) + additions
+            let orderedIDs = targetIDs.keepingPlaces(of: previousIDs)
+            self.quickStartCache = (pinnedIDs, orderedIDs)
+            return orderedIDs.compactMap(store.task(for:))
         }
         quickStartCache = (pinnedIDs, suggested.map(\.id))
         return suggested

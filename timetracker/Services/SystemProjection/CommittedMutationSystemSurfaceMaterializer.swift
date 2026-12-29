@@ -15,6 +15,7 @@ nonisolated enum CommittedMutationLiveActivityProjection:
         titleSnapshotBySessionID: [UUID: String] = [:],
         previousTaskID: UUID? = nil,
         previousTaskTitle: String? = nil,
+        latestTimerChange: (change: TimerChange, date: Date)? = nil,
         now: Date
     ) -> Self {
         let running = activeSegments.filter { $0.startedAt <= now }
@@ -25,6 +26,13 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             parentPath: indexes.taskParentPathByID[segment.taskID],
             titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
         )
+        let undoUntil: Date? = if case let (.start(segmentID), date)? = latestTimerChange,
+                                  segmentID == segment.id
+        {
+            date.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+        } else {
+            nil
+        }
         return .active(LiveActivityTimer(
             segmentID: segment.id,
             taskTitle: SystemSurfaceLimits.title(display.title),
@@ -35,7 +43,8 @@ nonisolated enum CommittedMutationLiveActivityProjection:
             endsAt: focusEndBySessionID[segment.sessionID],
             previousTaskID: previousTaskID,
             previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title),
-            otherRunningCount: running.count > 1 ? running.count - 1 : nil
+            otherRunningCount: running.count > 1 ? running.count - 1 : nil,
+            undoUntil: undoUntil
         ))
     }
 }
@@ -182,6 +191,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             trackableTaskIDs: Set(catalog.trackableTasks.map(\.id)),
             processedCommandIDs: processedCommandIDs
         )
+        let latestTimerChange = try ledger.latestTimerChange(at: now)
         let liveActivity = CommittedMutationLiveActivityProjection.materialize(
             activeSegments: activeSegments,
             focusEndBySessionID: focusEndBySessionID,
@@ -189,6 +199,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             titleSnapshotBySessionID: titleSnapshotBySessionID,
             previousTaskID: previousTimer?.taskID,
             previousTaskTitle: previousTimer?.title,
+            latestTimerChange: latestTimerChange,
             now: now
         )
         let reminders = try taskReminders(catalog: catalog, now: now, calendar: calendar)

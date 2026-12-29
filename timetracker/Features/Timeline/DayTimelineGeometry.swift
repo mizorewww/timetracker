@@ -5,32 +5,25 @@ nonisolated enum TimelineDayRelation: Equatable, Sendable {
     case past, today, future
 
     init(day: Date, today: Date, calendar: Calendar = .current) {
-        let d = calendar.startOfDay(for: day)
-        let t = calendar.startOfDay(for: today)
+        let (d, t) = (calendar.startOfDay(for: day), calendar.startOfDay(for: today))
         self = d < t ? .past : (d > t ? .future : .today)
     }
 }
 
-nonisolated enum DayTimelineColumnMode: Equatable, Sendable {
-    case both, planOnly, actualOnly
-}
+nonisolated enum DayTimelineColumnMode: Equatable, Sendable { case both, planOnly, actualOnly }
 
-/// Pure geometry for one day's timeline, reusing `TimelineLaneAssigner` and
-/// `TimelineElasticAxis` from `TimelineLayout.swift`.
+/// Pure geometry for one day's timeline, using `TimelineElasticAxis` as the
+/// sole conversion between time and vertical points.
 nonisolated struct DayTimelineGeometry: Equatable, Sendable {
     static let pointsPerHour: CGFloat = 88
     static let pointsPerSecond: CGFloat = pointsPerHour / 3600
-    static let minimumCapsuleHeight: CGFloat = 6
-    static let capsuleIconThresholdHeight: CGFloat = 22
     static let narrowLaneWidthThreshold: CGFloat = 164
 
     struct PlanPlacement: Equatable, Sendable {
         let id: UUID
         let fullInterval: DateInterval
         let span: ClosedRange<CGFloat>
-        let lane: Int
-        let laneCount: Int
-        let capsuleHeight: CGFloat
+        let lane, laneCount: Int
         let isNarrowConflict: Bool
         var isConflicting: Bool { laneCount > 1 }
     }
@@ -39,8 +32,7 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
         let id: UUID
         let interval: DateInterval
         let span: ClosedRange<CGFloat>
-        let lane: Int
-        let laneCount: Int
+        let lane, laneCount: Int
     }
 
     struct GapPlacement: Equatable, Sendable {
@@ -64,52 +56,40 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
     let untrackedGaps: [GapPlacement]
     let axisLines: [AxisLine]
     let nowLineY: CGFloat?
-
     var contentHeight: CGFloat { axis.length }
 
     init(
-        dayInterval: DateInterval,
-        now: Date,
-        dayRelation: TimelineDayRelation,
-        planItems: [(id: UUID, interval: DateInterval)],
-        actualItems: [(id: UUID, interval: DateInterval)],
-        planColumnWidth: CGFloat,
-        minimumRowHeight: CGFloat,
-        conflictMinimumRowHeight: CGFloat,
-        nowTickAvoidance: CGFloat
+        dayInterval: DateInterval, now: Date, dayRelation: TimelineDayRelation,
+        planItems: [(id: UUID, interval: DateInterval, hasStep: Bool)], actualItems: [(id: UUID, interval: DateInterval)],
+        planColumnWidth: CGFloat, minimumRowHeight: CGFloat, stepExtraHeight: CGFloat,
+        conflictMinimumRowHeight: CGFloat, nowTickAvoidance: CGFloat
     ) {
         self.dayInterval = dayInterval
-        let sortedPlans: [(id: UUID, full: DateInterval, clipped: DateInterval)] = planItems.compactMap { id, full in
-            let s = max(full.start, dayInterval.start)
-            let e = min(full.end, dayInterval.end)
-            return e > s ? (id, full, DateInterval(start: s, end: e)) : nil
+        let plans: [(id: UUID, full: DateInterval, clipped: DateInterval, hasStep: Bool)] = planItems.compactMap { id, full, hasStep in
+            let (s, e) = (max(full.start, dayInterval.start), min(full.end, dayInterval.end))
+            return e > s ? (id, full, DateInterval(start: s, end: e), hasStep) : nil
         }
         .sorted { ($0.clipped.start, $0.clipped.end, $0.id) < ($1.clipped.start, $1.clipped.end, $1.id) }
-        let sortedActuals = dayRelation == .future ? [] : actualItems.sorted { ($0.interval.start, $0.interval.end, $0.id) < ($1.interval.start, $1.interval.end, $1.id) }
+        let actuals = dayRelation == .future ? [] : actualItems.sorted { ($0.interval.start, $0.interval.end, $0.id) < ($1.interval.start, $1.interval.end, $1.id) }
 
-        let (planLanes, planClusterGaps) = TimelineLaneAssigner.assign(sortedPlans.map(\.clipped))
-        let (actualLanes, _) = TimelineLaneAssigner.assign(sortedActuals.map(\.interval))
+        let (planLanes, planClusterGaps) = TimelineLaneAssigner.assign(plans.map(\.clipped))
+        let (actualLanes, _) = TimelineLaneAssigner.assign(actuals.map(\.interval))
         let narrow = planLanes.map { $0.laneCount > 1 && (planColumnWidth / CGFloat($0.laneCount)) < Self.narrowLaneWidthThreshold }
 
-        let anchors = [dayInterval.start, dayInterval.end]
-            + sortedPlans.flatMap { [$0.clipped.start, $0.clipped.end] }
-            + sortedActuals.flatMap { [$0.interval.start, $0.interval.end] }
-        let minSpans = zip(sortedPlans, narrow).map { ($0.clipped, $1 ? conflictMinimumRowHeight : minimumRowHeight) }
-            + sortedActuals.map { ($0.interval, minimumRowHeight) }
-        let axis = TimelineElasticAxis(anchorDates: anchors, pointsPerSecond: Self.pointsPerSecond, minimumSpans: minSpans)
+        let axis = TimelineElasticAxis(
+            anchorDates: [dayInterval.start, dayInterval.end] + plans.flatMap { [$0.clipped.start, $0.clipped.end] } + actuals.flatMap { [$0.interval.start, $0.interval.end] },
+            pointsPerSecond: Self.pointsPerSecond,
+            minimumSpans: zip(plans, narrow).map { item, isNarrow in
+                (item.clipped, isNarrow ? conflictMinimumRowHeight : (minimumRowHeight + (item.hasStep ? stepExtraHeight : 0)))
+            } + actuals.map { ($0.interval, minimumRowHeight) }
+        )
         self.axis = axis
 
-        planPlacements = zip(zip(sortedPlans, planLanes), narrow).map { pair, isNarrow in
-            let (item, place) = pair
-            let span = axis.span(of: item.clipped)
-            let spanH = span.upperBound - span.lowerBound
-            let natural = CGFloat(item.clipped.duration) * Self.pointsPerSecond
-            let capH = max(Self.minimumCapsuleHeight, natural < (isNarrow ? conflictMinimumRowHeight : minimumRowHeight) ? min(natural, spanH) : spanH)
-            return PlanPlacement(id: item.id, fullInterval: item.full, span: span, lane: place.lane, laneCount: place.laneCount, capsuleHeight: capH, isNarrowConflict: isNarrow)
+        planPlacements = plans.indices.map { i in
+            let (item, place) = (plans[i], planLanes[i])
+            return PlanPlacement(id: item.id, fullInterval: item.full, span: axis.span(of: item.clipped), lane: place.lane, laneCount: place.laneCount, isNarrowConflict: narrow[i])
         }
-        actualPlacements = zip(sortedActuals, actualLanes).map {
-            ActualPlacement(id: $0.id, interval: $0.interval, span: axis.span(of: $0.interval), lane: $1.lane, laneCount: $1.laneCount)
-        }
+        actualPlacements = zip(actuals, actualLanes).map { ActualPlacement(id: $0.id, interval: $0.interval, span: axis.span(of: $0.interval), lane: $1.lane, laneCount: $1.laneCount) }
 
         let clampedNow = (dayRelation == .today && dayInterval.contains(now)) ? now : nil
         let nowY = clampedNow.map(axis.position(of:))
@@ -120,8 +100,7 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
             return GapPlacement(interval: interval, span: axis.span(of: interval), showsLabel: showsLabel && interval.duration >= 60)
         }
 
-        var pGaps: [GapPlacement] = []
-        if let first = sortedPlans.first?.clipped.start, let clampedNow, first.timeIntervalSince(clampedNow) >= 60 { pGaps.append(gap(clampedNow, first)) }
+        var pGaps = (plans.first?.clipped.start).flatMap { first in clampedNow.flatMap { first.timeIntervalSince($0) >= 60 ? [gap($0, first)] : nil } } ?? []
         for g in planClusterGaps {
             pGaps.append(contentsOf: clampedNow.flatMap { g.start < $0 && $0 < g.end ? [gap(g.start, $0, showsLabel: false), gap($0, g.end)] : nil } ?? [gap(g.start, g.end)])
         }
@@ -130,13 +109,11 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
         var uGaps: [GapPlacement] = []
         if dayRelation != .future {
             let pastEnd = dayRelation == .today ? min(now, dayInterval.end) : dayInterval.end
-            let covered = Self.mergedIntervals(sortedActuals.compactMap {
-                let s = max($0.interval.start, dayInterval.start)
-                let e = min($0.interval.end, pastEnd)
-                return e > s ? DateInterval(start: s, end: e) : nil
-            })
             var cursor = dayInterval.start
-            for block in covered {
+            for block in Self.mergedIntervals(actuals.compactMap {
+                let (s, e) = (max($0.interval.start, dayInterval.start), min($0.interval.end, pastEnd))
+                return e > s ? DateInterval(start: s, end: e) : nil
+            }) {
                 if block.start.timeIntervalSince(cursor) >= 60 { uGaps.append(gap(cursor, block.start)) }
                 cursor = max(cursor, block.end)
             }
@@ -144,16 +121,43 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
         }
         untrackedGaps = uGaps
 
-        var lines = stride(from: dayInterval.start, to: dayInterval.end, by: 3600).map { tickDate in
-            let y = axis.position(of: tickDate)
-            return AxisLine(date: tickDate, y: y, isNow: false, hidesLabel: nowY.map { abs(y - $0) < nowTickAvoidance } ?? false)
-        }
-        if let clampedNow, let nowY { lines.append(AxisLine(date: clampedNow, y: nowY, isNow: true, hidesLabel: false)) }
-        axisLines = lines
+        axisLines = stride(from: dayInterval.start, to: dayInterval.end, by: 3600).map { d in
+            let y = axis.position(of: d)
+            return AxisLine(date: d, y: y, isNow: false, hidesLabel: nowY.map { abs(y - $0) < nowTickAvoidance } ?? false)
+        } + (clampedNow.flatMap { n in nowY.map { [AxisLine(date: n, y: $0, isNow: true, hidesLabel: false)] } } ?? [])
     }
 
     func hasPlanConflict(for candidate: DateInterval, ignoringLineID: UUID? = nil) -> Bool {
         planPlacements.contains { $0.id != ignoringLineID && $0.fullInterval.start < candidate.end && candidate.start < $0.fullInterval.end }
+    }
+
+    func suggestedTapSlot(at tappedDate: Date) -> (startsAt: Date, defaultMinutes: Int) {
+        let t = min(max(tappedDate, dayInterval.start), dayInterval.end)
+        let start = max(dayInterval.start, planPlacements.filter { $0.fullInterval.end <= t }.map(\.fullInterval.end).max() ?? dayInterval.start)
+        let end = min(dayInterval.end, planPlacements.filter { $0.fullInterval.start >= t }.map(\.fullInterval.start).min() ?? dayInterval.end)
+        var startsAt = start
+        if end.timeIntervalSince(start) >= 900 {
+            let snapped = TimelineDateMath.snapped(t, within: dayInterval, stepMinutes: 15)
+            let candidate = snapped < start
+                ? TimelineDateMath.snappedUp(start, stepMinutes: 15)
+                : (snapped >= end ? Date(timeIntervalSinceReferenceDate: floor((end.timeIntervalSinceReferenceDate - 1) / 900) * 900) : snapped)
+            if candidate >= start, candidate < end { startsAt = candidate }
+        }
+        let floored = Int(floor(max(0, end.timeIntervalSince(startsAt)) / 300)) * 5
+        return (startsAt, min(TimelineDateMath.defaultBlockMinutes, max(TimelineDateMath.minimumBlockMinutes, floored)))
+    }
+
+    func resizedInterval(initial: DateInterval, movesStart: Bool, dy: CGFloat) -> DateInterval {
+        guard abs(dy) >= 4 else { return initial }
+        let minDur = TimeInterval(TimelineDateMath.minimumBlockMinutes * 60)
+        if movesStart {
+            let moved = TimelineDateMath.snapped(axis.date(at: axis.position(of: initial.start) + dy), within: dayInterval)
+            let upper = min(initial.end.addingTimeInterval(-minDur), dayInterval.end.addingTimeInterval(-minDur))
+            return DateInterval(start: min(max(moved, dayInterval.start), upper), end: initial.end)
+        }
+        let moved = TimelineDateMath.snapped(axis.date(at: axis.position(of: initial.end) + dy), within: dayInterval, allowsEnd: true)
+        let lower = max(initial.start.addingTimeInterval(minDur), dayInterval.start.addingTimeInterval(minDur))
+        return DateInterval(start: initial.start, end: min(max(moved, lower), dayInterval.end))
     }
 
     static func firstFreeSlot(durationMinutes: Int, earliestStart: Date, within dayInterval: DateInterval, busyIntervals: [DateInterval]) -> Date? {
@@ -177,12 +181,8 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
     }
 }
 
-/// Shared horizontal column geometry (~64% Plan / ~36% Actual side-by-side, or single full-width column).
 nonisolated struct DayTimelineColumnMetrics: Equatable, Sendable {
-    struct Span: Equatable, Sendable {
-        let x: CGFloat
-        let width: CGFloat
-    }
+    struct Span: Equatable, Sendable { let x, width: CGFloat }
 
     let gutterWidth: CGFloat
     let mode: DayTimelineColumnMode
@@ -190,14 +190,16 @@ nonisolated struct DayTimelineColumnMetrics: Equatable, Sendable {
     let actual: Span?
     let dividerX: CGFloat?
 
-    init(totalWidth: CGFloat, gutterWidth: CGFloat, mode: DayTimelineColumnMode) {
+    /// Records of the same time get a lane each that a finger can hit, up to half of the width.
+    init(totalWidth: CGFloat, gutterWidth: CGFloat, mode: DayTimelineColumnMode, actualLanes: Int) {
         self.gutterWidth = gutterWidth
         self.mode = mode
-        let contentW = max(120, totalWidth - gutterWidth - 8)
-        let usable = max(100, contentW - 8)
-        let planW = (usable * 0.64).rounded(.down)
-        plan = mode == .actualOnly ? nil : Span(x: gutterWidth, width: mode == .both ? planW : contentW)
-        actual = mode == .planOnly ? nil : Span(x: mode == .both ? (gutterWidth + planW + 8) : gutterWidth, width: mode == .both ? (usable - planW) : contentW)
-        dividerX = mode == .both ? (gutterWidth + planW + 4) : nil
+        let contentW = totalWidth - gutterWidth - 8
+        let usable = contentW - 8
+        let actualW = min(max(usable * 0.36, CGFloat(actualLanes) * Theme.minimumTarget), usable * 0.5)
+        let planW = (usable - actualW).rounded(.down)
+        plan = contentW > 0 && mode != .actualOnly ? Span(x: gutterWidth, width: mode == .both ? planW : contentW) : nil
+        actual = contentW > 0 && mode != .planOnly ? Span(x: mode == .both ? (gutterWidth + planW + 8) : gutterWidth, width: mode == .both ? (usable - planW) : contentW) : nil
+        dividerX = contentW > 0 && mode == .both ? (gutterWidth + planW + 4) : nil
     }
 }

@@ -26,11 +26,22 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
         var shown = old?.suggestedTasks(at: generatedAt).prefix(Self.tileCount).map(\.taskID) ?? []
         for index in suggestions.indices {
             let ranked = suggestions[index].taskIDs
-            let chosen = ranked.prefix(Self.tileCount)
-            var new = chosen.filter { shown.contains($0) == false }
-            shown = shown.compactMap { chosen.contains($0) ? $0 : new.isEmpty ? nil : new.removeFirst() } + new
+            shown = ranked.prefix(Self.tileCount).keepingPlaces(of: shown)
             result.suggestions[index].taskIDs = shown + ranked.dropFirst(Self.tileCount)
         }
         return result
+    }
+}
+
+nonisolated extension Sequence where Element: Equatable {
+    /// Keeps elements from `previous` that also appear in `self` at their
+    /// original positions, filling vacated slots in order with new elements
+    /// from `self` and appending any remaining new elements.
+    func keepingPlaces(of previous: [Element]) -> [Element] {
+        let chosen = Array(self)
+        var replacements = chosen.filter { previous.contains($0) == false }
+        return previous.compactMap {
+            chosen.contains($0) ? $0 : replacements.isEmpty ? nil : replacements.removeFirst()
+        } + replacements
     }
 }

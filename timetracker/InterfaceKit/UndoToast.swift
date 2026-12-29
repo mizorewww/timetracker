@@ -1,61 +1,78 @@
 import SnapKit
 import UIKit
 
-/// App-wide bottom undo banner that also registers the undo closure with the
-/// presenting controller's `UndoManager`.
+/// App-wide bottom undo banner that registers the undo closure on the window's
+/// `UndoManager`, plus buttonless notices for Cmd+Z / shake confirmation.
 @MainActor
 enum UndoToast {
+    /// Keyed by window when attached (falling back to host view) so each window
+    /// displays at most one toast at a time.
     private static let activeToasts = NSMapTable<UIView, UndoToastView>.weakToWeakObjects()
 
-    /// Registers `undo` on `viewController.undoManager` and shows a bottom
+    /// Registers `undo` on the window's `UndoManager` and shows a bottom
     /// dismissible toast with an Undo button. When `onOpen` is provided,
     /// tapping the message area runs it and dismisses the toast.
     static func show(
         in viewController: UIViewController,
-        undoHost: UIViewController? = nil,
         message: String,
         actionName: String? = nil,
         onOpen: (() -> Void)? = nil,
-        undo: @escaping () -> Void
+        undo: @escaping () -> Bool
     ) {
-        let undoController = undoHost ?? viewController
-        let entry = UndoToastEntry(undoManager: undoController.undoManager, undo: undo)
-        if let undoManager = undoController.undoManager {
-            let wasDisabled = undoManager.isUndoRegistrationEnabled == false
-            let manualGroup = undoManager.groupsByEvent == false
-            if wasDisabled { undoManager.enableUndoRegistration() }
-            if manualGroup { undoManager.beginUndoGrouping() }
-            undoManager.registerUndo(withTarget: entry) { _ in
-                // UndoManager does not retain its target; capture `entry`
-                // strongly so ⌘Z / shake after dismissal never hits a freed object.
-                entry.performFromUndoManager()
-            }
-            if let actionName {
-                undoManager.setActionName(actionName)
-            }
-            if manualGroup { undoManager.endUndoGrouping() }
-            if wasDisabled { undoManager.disableUndoRegistration() }
+        let undoManager = viewController.viewIfLoaded?.window?.undoManager ?? viewController.undoManager
+        let entry = UndoToastEntry(undoManager: undoManager, undo: undo)
+        undoManager?.record(
+            name: actionName ?? message,
+            owner: entry,
+            retainOwner: true
+        ) {
+            entry.performFromUndoManager()
         }
-
-        guard let hostView = viewController.viewIfLoaded else { return }
-        if undoController.canBecomeFirstResponder, hostView.containsFirstResponder == false {
-            undoController.becomeFirstResponder()
-        }
-        activeToasts.object(forKey: hostView)?.dismiss(animated: true)
 
         let toast = UndoToastView(message: message, onOpen: onOpen) {
             entry.performFromButton()
         }
         entry.toast = toast
-        activeToasts.setObject(toast, forKey: hostView)
-        let area = (viewController as? ListViewController)?.areaAboveBottomBar ?? hostView.safeAreaLayoutGuide
-        toast.present(in: hostView, inside: area) { [weak hostView, weak toast] in
-            guard let hostView, let toast else { return }
-            if activeToasts.object(forKey: hostView) === toast {
-                activeToasts.removeObject(forKey: hostView)
+        present(toast, in: viewController, announcement: message)
+    }
+
+    /// Shows a buttonless notice (e.g. "Undid: Archive") without registering undo.
+    static func showNotice(
+        in viewController: UIViewController,
+        message: String
+    ) {
+        let toast = UndoToastView(message: message, onOpen: nil, onUndo: nil)
+        present(toast, in: viewController, announcement: message)
+    }
+
+    /// Dismisses any visible toast that has an Undo button in `window`, leaving
+    /// buttonless confirmation notices on screen.
+    static func dismissActionToasts(in window: UIWindow?) {
+        guard let window, let toast = activeToasts.object(forKey: window), toast.hasUndoButton else { return }
+        toast.dismiss(animated: true)
+    }
+
+    private static func present(
+        _ toast: UndoToastView,
+        in viewController: UIViewController,
+        announcement: String
+    ) {
+        guard let hostView = viewController.viewIfLoaded else { return }
+        let key: UIView = hostView.window ?? hostView
+        activeToasts.object(forKey: key)?.dismiss(animated: true)
+        activeToasts.setObject(toast, forKey: key)
+
+        let list = viewController as? ListViewController
+        let area = list?.areaAboveBottomBar ?? hostView.safeAreaLayoutGuide
+        toast.present(in: hostView, inside: area) { [weak key, weak toast, weak list] in
+            guard let key, let toast else { return }
+            if list?.bottomMessage === toast { list?.bottomMessage = nil }
+            if activeToasts.object(forKey: key) === toast {
+                activeToasts.removeObject(forKey: key)
             }
         }
-        UIAccessibility.post(notification: .announcement, argument: message)
+        list?.bottomMessage = toast
+        UIAccessibility.post(notification: .announcement, argument: announcement)
     }
 }
 
@@ -63,31 +80,45 @@ enum UndoToast {
 private final class UndoToastEntry {
     private weak var undoManager: UndoManager?
     weak var toast: UndoToastView?
-    private var handler: (() -> Void)?
+    private var handler: (() -> Bool)?
 
-    init(undoManager: UndoManager?, undo: @escaping () -> Void) {
+    init(undoManager: UndoManager?, undo: @escaping () -> Bool) {
         self.undoManager = undoManager
         handler = undo
     }
 
     func performFromButton() {
-        undoManager?.removeAllActions(withTarget: self)
+        guard let undoManager else {
+            _ = runOnce()
+            return
+        }
+        // When this entry is at the top of the stack, go through UndoManager so
+        // notifications fire cleanly without showing a redundant notice toast.
+        if undoManager.canUndo, undoManager.topRetainedOwner === self {
+            undoManager.performWithoutFeedback {
+                undoManager.undo()
+            }
+        } else {
+            undoManager.removeAllActions(withTarget: self)
+            _ = runOnce()
+        }
+    }
+
+    func performFromUndoManager() -> Bool {
         runOnce()
     }
 
-    func performFromUndoManager() {
-        runOnce()
-    }
-
-    private func runOnce() {
-        guard let handler else { return }
+    private func runOnce() -> Bool {
+        guard let handler else { return false }
         self.handler = nil
         toast?.dismiss(animated: true)
-        handler()
+        return handler()
     }
 }
 
 private final class UndoToastView: UIView {
+    let hasUndoButton: Bool
+
     private let surface = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
     private let stack = UIStackView()
     private let messageLabel = UILabel()
@@ -96,8 +127,11 @@ private final class UndoToastView: UIView {
     private var onDismissed: (() -> Void)?
     private var isDismissing = false
 
-    init(message: String, onOpen: (() -> Void)? = nil, onUndo: @escaping () -> Void) {
+    init(message: String, onOpen: (() -> Void)?, onUndo: (() -> Void)?) {
+        hasUndoButton = onUndo != nil
         super.init(frame: .zero)
+        // Cap the banner so text and button stay side-by-side even at huge AX sizes.
+        maximumContentSizeCategory = .accessibilityMedium
         accessibilityIdentifier = "undo.toast"
 
         layer.shadowColor = UIColor.black.cgColor
@@ -114,32 +148,13 @@ private final class UndoToastView: UIView {
         messageLabel.text = message
         messageLabel.font = .preferredFont(forTextStyle: .subheadline)
         messageLabel.textColor = .label
-        messageLabel.numberOfLines = 0
+        messageLabel.numberOfLines = 2
+        messageLabel.lineBreakMode = .byTruncatingTail
         messageLabel.adjustsFontForContentSizeCategory = true
-        messageLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        messageLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        var buttonConfiguration = UIButton.Configuration.tinted()
-        buttonConfiguration.cornerStyle = .capsule
-        buttonConfiguration.title = AppStrings.localized("common.undo")
-        buttonConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
-        buttonConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-            var attributes = incoming
-            attributes.font = Theme.font(.subheadline, weight: .semibold)
-            return attributes
-        }
-        undoButton.configuration = buttonConfiguration
-        undoButton.accessibilityIdentifier = "undo.toast.button"
-        undoButton.setContentHuggingPriority(.required, for: .horizontal)
-        undoButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        undoButton.snp.makeConstraints { make in
-            make.height.greaterThanOrEqualTo(Theme.minimumTarget)
-            make.width.greaterThanOrEqualTo(Theme.minimumTarget)
-        }
-        undoButton.addAction(UIAction { _ in
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            onUndo()
-        }, for: .primaryActionTriggered)
-
+        stack.axis = .horizontal
+        stack.alignment = .center
         stack.spacing = 12
         if let onOpen {
             let openControl = UIControl()
@@ -170,13 +185,44 @@ private final class UndoToastView: UIView {
             }, for: .touchUpInside)
             stack.addArrangedSubview(openControl)
         } else {
-            // A stack view gives a text of several lines and the button beside it the same width, unless a view holds the text.
+            // Wrap the label so multi-line text yields width to the trailing Undo button.
             let area = UIView()
+            area.setContentHuggingPriority(.fittingSizeLevel, for: .horizontal)
+            area.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             messageLabel.pin(to: area)
             stack.addArrangedSubview(area)
         }
-        stack.addArrangedSubview(undoButton)
-        stack.pin(to: surface.contentView, insets: NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 10))
+
+        if let onUndo {
+            var buttonConfiguration = UIButton.Configuration.tinted()
+            buttonConfiguration.cornerStyle = .capsule
+            buttonConfiguration.title = AppStrings.localized("common.undo")
+            buttonConfiguration.titleLineBreakMode = .byClipping
+            buttonConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
+            buttonConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var attributes = incoming
+                attributes.font = Theme.font(.subheadline, weight: .semibold)
+                return attributes
+            }
+            undoButton.configuration = buttonConfiguration
+            undoButton.accessibilityIdentifier = "undo.toast.button"
+            undoButton.setContentHuggingPriority(.required, for: .horizontal)
+            undoButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+            undoButton.snp.makeConstraints { make in
+                make.height.greaterThanOrEqualTo(Theme.minimumTarget)
+                make.width.greaterThanOrEqualTo(Theme.minimumTarget)
+            }
+            undoButton.addAction(UIAction { _ in
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                onUndo()
+            }, for: .primaryActionTriggered)
+            stack.addArrangedSubview(undoButton)
+        }
+
+        let insets = hasUndoButton
+            ? NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 10)
+            : NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
+        stack.pin(to: surface.contentView, insets: insets)
 
         let swipeDown = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipeDown))
         swipeDown.direction = .down
@@ -185,7 +231,6 @@ private final class UndoToastView: UIView {
         registerForTraitChanges([
             UITraitUserInterfaceStyle.self,
             UITraitDisplayScale.self,
-            UITraitPreferredContentSizeCategory.self,
         ]) { (view: Self, _) in
             view.updateAppearance()
         }
@@ -201,7 +246,7 @@ private final class UndoToastView: UIView {
         dismissTask?.cancel()
     }
 
-    /// Stays inside `area`, which ends above the page's own bar.
+    /// Stays above `area`, safe area, and the keyboard (including candidate bar changes).
     func present(in hostView: UIView, inside area: UILayoutGuide, onDismissed: @escaping () -> Void) {
         self.onDismissed = onDismissed
         hostView.addSubview(self)
@@ -210,10 +255,15 @@ private final class UndoToastView: UIView {
             make.leading.greaterThanOrEqualTo(hostView.safeAreaLayoutGuide).inset(16)
             make.trailing.lessThanOrEqualTo(hostView.safeAreaLayoutGuide).inset(16)
             make.width.lessThanOrEqualTo(520)
-            make.bottom.lessThanOrEqualTo(hostView.safeAreaLayoutGuide).inset(12)
+            make.bottom.lessThanOrEqualTo(hostView.safeAreaLayoutGuide.snp.bottom).offset(-12)
+            // Use negative offset against `.top`; SnapKit `.inset` on `.top` evaluates to +12.
             make.bottom.lessThanOrEqualTo(hostView.keyboardLayoutGuide.snp.top).offset(-12)
-            make.bottom.lessThanOrEqualTo(area).inset(12)
-            make.bottom.equalTo(hostView.safeAreaLayoutGuide).inset(12).priority(.high)
+            if let window = hostView.window {
+                // Window's keyboard guide is initialized at launch even when `hostView` never touched its own.
+                make.bottom.lessThanOrEqualTo(window.keyboardLayoutGuide.snp.top).offset(-12)
+            }
+            make.bottom.lessThanOrEqualTo(area.snp.bottom).offset(-12)
+            make.bottom.equalTo(hostView.safeAreaLayoutGuide.snp.bottom).offset(-12).priority(.high)
         }
 
         if UIAccessibility.isReduceMotionEnabled {
@@ -232,7 +282,7 @@ private final class UndoToastView: UIView {
             }
         }
 
-        let durationSeconds = UIAccessibility.isVoiceOverRunning ? 10 : 5
+        let durationSeconds = UIAccessibility.isVoiceOverRunning ? 20 : 10
         dismissTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(durationSeconds))
             guard Task.isCancelled == false else { return }
@@ -280,8 +330,5 @@ private final class UndoToastView: UIView {
     private func updateAppearance() {
         surface.layer.borderWidth = 1 / max(traitCollection.displayScale, 1)
         surface.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
-        let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        stack.axis = isLarge ? .vertical : .horizontal
-        stack.alignment = isLarge ? .fill : .center
     }
 }

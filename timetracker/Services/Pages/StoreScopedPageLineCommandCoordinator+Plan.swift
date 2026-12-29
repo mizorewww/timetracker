@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Pure date helpers for day-timeline scheduling.
+/// Pure date & default-duration helpers for day-timeline scheduling.
 nonisolated enum TimelineDateMath {
     static let defaultBlockMinutes = 30
     static let minimumBlockMinutes = 5
@@ -11,38 +11,48 @@ nonisolated enum TimelineDateMath {
         calendar.dateInterval(of: .day, for: day)!
     }
 
+    /// Single source of truth for planned block duration in minutes:
+    /// requested -> existing -> task estimate -> 30 min default.
+    static func resolvedMinutes(
+        requested: Int? = nil,
+        existing: Int? = nil,
+        taskEstimatedSeconds: Int?
+    ) -> Int {
+        let cap = TaskEstimatePolicy.minuteRange.upperBound
+        if let requested, requested > 0 { return min(requested, cap) }
+        if let existing, existing > 0 { return min(existing, cap) }
+        if let seconds = taskEstimatedSeconds, seconds > 0 { return min(max(1, seconds / 60), cap) }
+        return defaultBlockMinutes
+    }
+
     /// Moves `date` onto `targetDay` preserving local wall-clock hour/minute/second
-    /// via Calendar so DST transitions never drift by an hour.
+    /// via Calendar so DST transitions never drift or drop a skipped hour.
     static func movingTimeOfDay(
         _ date: Date,
         toDay targetDay: Date,
         calendar: Calendar = .current
     ) -> Date {
-        let day = calendar.dateComponents([.year, .month, .day], from: targetDay)
         let time = calendar.dateComponents([.hour, .minute, .second], from: date)
-        let combined = DateComponents(
-            calendar: calendar,
-            timeZone: calendar.timeZone,
-            year: day.year,
-            month: day.month,
-            day: day.day,
-            hour: time.hour,
-            minute: time.minute,
-            second: time.second
-        )
-        return calendar.date(from: combined) ?? calendar.startOfDay(for: targetDay)
+        return calendar.date(
+            bySettingHour: time.hour ?? 0,
+            minute: time.minute ?? 0,
+            second: time.second ?? 0,
+            of: targetDay,
+            matchingPolicy: .nextTimePreservingSmallerComponents
+        ) ?? calendar.startOfDay(for: targetDay)
     }
 
     /// Snaps `date` to the nearest `stepMinutes` boundary inside `dayInterval`.
     static func snapped(
         _ date: Date,
         within dayInterval: DateInterval,
-        stepMinutes: Int = snapStepMinutes
+        stepMinutes: Int = snapStepMinutes,
+        allowsEnd: Bool = false
     ) -> Date {
         let step = TimeInterval(stepMinutes * 60)
         let snapped = (date.timeIntervalSince(dayInterval.start) / step).rounded() * step
-        let clamped = min(max(0, snapped), max(0, dayInterval.duration - step))
-        return dayInterval.start.addingTimeInterval(clamped)
+        let upper = allowsEnd ? dayInterval.duration : max(0, dayInterval.duration - step)
+        return dayInterval.start.addingTimeInterval(min(max(0, snapped), upper))
     }
 
     /// Snaps `date` up (ceiling) to the next `stepMinutes` boundary.
@@ -52,37 +62,9 @@ nonisolated enum TimelineDateMath {
     }
 }
 
-/// Shared rule deciding whether a planned task line converts back into an
-/// `InboxItem` (lonely task) or merely removes its schedule line.
-/// Shared by both `StoreScopedPageLineCommandCoordinator` and UI queries.
-nonisolated enum PlanTaskReturnPolicy {
-    struct Connections {
-        let hasCategory: Bool
-        let hasChildren: Bool
-        let hasChecklist: Bool
-        let hasRecords: Bool
-        let hasOtherLines: Bool
-    }
-
-    static func isLonely(_ task: TaskNode, connections: Connections) -> Bool {
-        task.parentID == nil
-            && task.dueAt == nil
-            && (task.startDayKey?.isEmpty ?? true)
-            && task.remindAt == nil
-            && !connections.hasCategory
-            && !connections.hasChildren
-            && !connections.hasChecklist
-            && !connections.hasRecords
-            && !connections.hasOtherLines
-    }
-}
-
-/// Reversible minimal snapshot for any timeline planning command.
-/// Every planning command returns the pre-edit `PlanChange`; `applyPlanChange(_:)`
-/// restores it and returns the inverse `PlanChange` for Redo.
+/// What one planning command changed, so undo can put back that and nothing else.
 nonisolated struct PlanChange: Equatable, Sendable {
-    struct LineState: Equatable, Sendable {
-        let id: UUID
+    struct Line: Equatable, Sendable {
         let dayKey: String
         let startsAt: Date?
         let minutes: Int?
@@ -90,7 +72,6 @@ nonisolated struct PlanChange: Equatable, Sendable {
         let isDeleted: Bool
 
         init(_ line: PageLine, isDeleted: Bool? = nil) {
-            id = line.id
             dayKey = line.dayKey
             startsAt = line.startsAt
             minutes = line.minutes
@@ -99,17 +80,38 @@ nonisolated struct PlanChange: Equatable, Sendable {
         }
     }
 
-    struct SoftDeleteState: Equatable, Sendable {
-        let id: UUID
-        let isDeleted: Bool
+    enum Task: Equatable, Sendable {
+        case created(UUID, fromInboxItem: UUID?)
+        case returnedToInbox(UUID, item: UUID, itemRevision: UUID)
     }
 
-    let line: LineState
-    let task: SoftDeleteState?
-    let inboxItem: SoftDeleteState?
+    let lineID: UUID
+    let before: Line
+    let after: Line
+    var task: Task?
 }
 
 extension StoreScopedPageLineCommandCoordinator {
+    /// Whether the line's task can go back to the inbox. The command and the UI ask this same question.
+    static func canReturnLineToInbox(lineID: UUID, in context: ModelContext) throws -> Bool {
+        let taskRepo = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+        return try returnableLine(id: lineID, taskRepo: taskRepo, context: context) != nil
+    }
+
+    private static func returnableLine(
+        id: UUID,
+        taskRepo: SwiftDataTaskRepository,
+        context: ModelContext
+    ) throws -> (line: PageLine, task: TaskNode)? {
+        guard let line = try planVisibleLine(id: id, context: context),
+              line.kind == .task,
+              line.hasCustomStep == false || line.completedAt == nil,
+              let task = try line.taskID.flatMap({ try taskRepo.task(id: $0) }),
+              try isLonelyTask(task, excludingLineID: line.id, taskRepo: taskRepo, context: context)
+        else { return nil }
+        return (line, task)
+    }
+
     /// Schedules, moves, resizes, moves across days, or unschedules a task line.
     func planLine(
         lineID: UUID,
@@ -118,14 +120,14 @@ extension StoreScopedPageLineCommandCoordinator {
         minutes: Int?
     ) throws -> PlanChange? {
         try session.withFreshMutationContext { context in
-            guard let line = try planVisibleLine(id: lineID, context: context),
+            guard let line = try Self.planVisibleLine(id: lineID, context: context),
                   line.kind == .task
             else { return nil }
 
             let deviceID = DeviceIdentity.current
             let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            let before = PlanChange.LineState(line, isDeleted: false)
-            let resolvedMinutes = try resolveMinutes(
+            let before = PlanChange.Line(line)
+            let resolvedMinutes = try resolveStoredMinutes(
                 requested: minutes,
                 existing: line.minutes,
                 startsAt: startsAt,
@@ -145,7 +147,19 @@ extension StoreScopedPageLineCommandCoordinator {
             line.startsAt = startsAt
             line.minutes = resolvedMinutes
             line.markMutated(at: Date(), deviceID: deviceID)
-            return PlanChange(line: before, task: nil, inboxItem: nil)
+            return PlanChange(lineID: line.id, before: before, after: PlanChange.Line(line))
+        }
+    }
+
+    /// Removes a task line from its day in one transaction and returns a reversible `PlanChange`.
+    func removePlannedLine(lineID: UUID) throws -> PlanChange? {
+        try session.withFreshMutationContext { context in
+            guard let line = try Self.planVisibleLine(id: lineID, context: context),
+                  line.kind == .task
+            else { return nil }
+            let before = PlanChange.Line(line)
+            line.markDeleted(at: Date(), deviceID: DeviceIdentity.current)
+            return PlanChange(lineID: line.id, before: before, after: PlanChange.Line(line))
         }
     }
 
@@ -165,13 +179,12 @@ extension StoreScopedPageLineCommandCoordinator {
             var events: Set<StoreDomainEvent> = [.pageLinesChanged]
 
             let resolvedTaskID: UUID
-            let createdTaskState: PlanChange.SoftDeleteState?
+            var created: PlanChange.Task?
             if let existingTaskID = taskID {
                 guard try taskRepo.task(id: existingTaskID) != nil else {
                     throw StoreScopedInboxMutationError.taskUnavailable
                 }
                 resolvedTaskID = existingTaskID
-                createdTaskState = nil
             } else {
                 let task = try taskRepo.createTask(
                     title: title ?? "",
@@ -179,36 +192,21 @@ extension StoreScopedPageLineCommandCoordinator {
                     iconName: TaskVisualPresentation.newTaskSymbolName
                 )
                 resolvedTaskID = task.id
-                createdTaskState = .init(id: task.id, isDeleted: true)
+                created = .created(task.id, fromInboxItem: nil)
                 events.insert(.tasksChanged)
             }
 
-            let resolvedMinutes = try resolveMinutes(
-                requested: minutes,
-                existing: nil,
-                startsAt: startsAt,
-                taskID: resolvedTaskID,
-                taskRepo: taskRepo
-            )
-            let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
-            let line = PageLine(
+            let line = try insertPlannedLine(
                 dayKey: dayKey,
-                kind: .task,
-                text: UserText.singleLine(stepText ?? ""),
                 taskID: resolvedTaskID,
+                stepText: stepText ?? "",
                 startsAt: startsAt,
-                minutes: resolvedMinutes,
-                sortOrder: SortOrderPolicy.after(dayLines.map(\.sortOrder).max()),
-                deviceID: deviceID
+                minutes: minutes,
+                deviceID: deviceID,
+                taskRepo: taskRepo,
+                context: context
             )
-            context.insert(line)
-
-            let undoChange = PlanChange(
-                line: PlanChange.LineState(line, isDeleted: true),
-                task: createdTaskState,
-                inboxItem: nil
-            )
-            return (undoChange, events)
+            return (Self.insertion(of: line, task: created), events)
         }
     }
 
@@ -229,7 +227,6 @@ extension StoreScopedPageLineCommandCoordinator {
                 throw StoreScopedInboxMutationError.inboxChanged
             }
 
-            let now = Date()
             let deviceID = DeviceIdentity.current
             let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             let task = try StoreScopedInboxCommandCoordinator.createTask(
@@ -237,65 +234,38 @@ extension StoreScopedPageLineCommandCoordinator {
                 titleOverride: titleOverride,
                 repository: taskRepo
             )
-            item.markDeleted(at: now, deviceID: deviceID)
+            item.markDeleted(at: Date(), deviceID: deviceID)
 
-            let resolvedMinutes = try resolveMinutes(
-                requested: minutes,
-                existing: nil,
-                startsAt: startsAt,
-                taskID: task.id,
-                taskRepo: taskRepo
-            )
-            let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
-            let line = PageLine(
+            let line = try insertPlannedLine(
                 dayKey: dayKey,
-                kind: .task,
-                text: "",
                 taskID: task.id,
+                stepText: "",
                 startsAt: startsAt,
-                minutes: resolvedMinutes,
-                sortOrder: SortOrderPolicy.after(dayLines.map(\.sortOrder).max()),
-                deviceID: deviceID
+                minutes: minutes,
+                deviceID: deviceID,
+                taskRepo: taskRepo,
+                context: context
             )
-            context.insert(line)
-
-            let undoChange = PlanChange(
-                line: PlanChange.LineState(line, isDeleted: true),
-                task: .init(id: task.id, isDeleted: true),
-                inboxItem: .init(id: item.id, isDeleted: false)
+            return (
+                Self.insertion(of: line, task: .created(task.id, fromInboxItem: item.id)),
+                [.inboxChanged, .tasksChanged, .pageLinesChanged]
             )
-            return (undoChange, [.inboxChanged, .tasksChanged, .pageLinesChanged])
         }
     }
 
-    /// Removes the line in one transaction. Only a lonely task (no parent,
-    /// category, children, checklist, records, other lines, due date, start
-    /// day, or reminder) becomes an `InboxItem` and has its `TaskNode` removed;
-    /// otherwise only this schedule line is removed and the task stays intact.
+    /// Turns a task that has nothing but this line back into an inbox item. The
+    /// step of the day goes into its notes. Any other task stays where it is.
     func returnLineToInbox(
         lineID: UUID
     ) throws -> (change: PlanChange, events: Set<StoreDomainEvent>)? {
         try session.withFreshMutationContext { context in
-            guard let line = try planVisibleLine(id: lineID, context: context),
-                  line.kind == .task
-            else { return nil }
-
             let now = Date()
             let deviceID = DeviceIdentity.current
             let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            let beforeLine = PlanChange.LineState(line, isDeleted: false)
-            let task = try line.taskID.flatMap { try taskRepo.task(id: $0) }
+            guard let (line, task) = try Self.returnableLine(id: lineID, taskRepo: taskRepo, context: context) else { return nil }
 
+            let before = PlanChange.Line(line)
             line.markDeleted(at: now, deviceID: deviceID)
-
-            guard let task,
-                  try PlanTaskReturnPolicy.isLonely(
-                      task,
-                      connections: taskConnections(for: task.id, excludingLineID: line.id, taskRepo: taskRepo, context: context)
-                  )
-            else {
-                return (PlanChange(line: beforeLine, task: nil, inboxItem: nil), [.pageLinesChanged])
-            }
 
             let cleanedTitle = try UserText.name(task.title, of: .inboxItem)
             let openInbox = try context.fetch(FetchDescriptor<InboxItem>())
@@ -317,85 +287,126 @@ extension StoreScopedPageLineCommandCoordinator {
             context.insert(inboxItem)
             task.markDeleted(at: now, deviceID: deviceID)
 
-            let undoChange = PlanChange(
-                line: beforeLine,
-                task: .init(id: task.id, isDeleted: false),
-                inboxItem: .init(id: inboxItem.id, isDeleted: true)
+            return (
+                PlanChange(
+                    lineID: line.id, before: before, after: PlanChange.Line(line),
+                    task: .returnedToInbox(task.id, item: inboxItem.id, itemRevision: inboxItem.clientMutationID)
+                ),
+                [.pageLinesChanged, .tasksChanged, .inboxChanged]
             )
-            return (undoChange, [.pageLinesChanged, .tasksChanged, .inboxChanged])
         }
     }
 
-    /// Applies `change` (Undo or Redo) in one transaction and returns the
-    /// inverse `PlanChange` for the opposite direction.
-    func applyPlanChange(
-        _ change: PlanChange
-    ) throws -> (inverse: PlanChange, events: Set<StoreDomainEvent>)? {
+    /// Puts back what `change` did. Whatever was edited afterwards stays as it is.
+    func undoPlanChange(_ change: PlanChange) throws -> Set<StoreDomainEvent> {
         try session.withFreshMutationContext { context in
             let now = Date()
             let deviceID = DeviceIdentity.current
-            let lineID = change.line.id
+            let lineID = change.lineID
             guard let line = try context.fetch(
                 FetchDescriptor<PageLine>(predicate: #Predicate { $0.id == lineID })
-            ).deduplicatedByID().first else { return nil }
+            ).deduplicatedByID().first else { return [] }
 
-            let inverseLine = PlanChange.LineState(line)
-            line.dayKey = change.line.dayKey
-            line.startsAt = change.line.startsAt
-            line.minutes = change.line.minutes
-            line.sortOrder = change.line.sortOrder
-            if change.line.isDeleted {
-                line.markDeleted(at: now, deviceID: deviceID)
-            } else {
-                line.deletedAt = nil
-                line.markMutated(at: now, deviceID: deviceID)
-            }
-
-            var events: Set<StoreDomainEvent> = [.pageLinesChanged]
-
-            var inverseTask: PlanChange.SoftDeleteState?
-            if let targetTask = change.task {
-                let taskID = targetTask.id
-                if let task = try context.fetch(
-                    FetchDescriptor<TaskNode>(predicate: #Predicate { $0.id == taskID })
-                ).deduplicatedByID().first {
-                    inverseTask = .init(id: taskID, isDeleted: task.deletedAt != nil)
-                    if targetTask.isDeleted {
-                        task.markDeleted(at: now, deviceID: deviceID)
-                    } else {
-                        task.deletedAt = nil
-                        task.markMutated(at: now, deviceID: deviceID)
+            var events: Set<StoreDomainEvent> = []
+            let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+            switch change.task {
+            case let .created(taskID, itemID):
+                // A task that got something of its own stays, and only leaves the day.
+                if let task = try taskRepo.task(id: taskID),
+                   try Self.isLonelyTask(task, excludingLineID: lineID, taskRepo: taskRepo, context: context)
+                {
+                    if let itemID {
+                        guard let item = try Self.inboxItem(id: itemID, context: context), item.deletedAt != nil else {
+                            throw StoreScopedInboxMutationError.inboxChanged
+                        }
+                        restore(item, now: now, deviceID: deviceID)
+                        events.insert(.inboxChanged)
                     }
+                    task.markDeleted(at: now, deviceID: deviceID)
                     events.insert(.tasksChanged)
                 }
+            case let .returnedToInbox(taskID, itemID, itemRevision):
+                guard let item = try Self.inboxItem(id: itemID, context: context), item.clientMutationID == itemRevision,
+                      let task = try context.fetch(
+                          FetchDescriptor<TaskNode>(predicate: #Predicate { $0.id == taskID })
+                      ).deduplicatedByID().first
+                else { throw StoreScopedInboxMutationError.inboxChanged }
+                item.markDeleted(at: now, deviceID: deviceID)
+                restore(task, now: now, deviceID: deviceID)
+                events.formUnion([.inboxChanged, .tasksChanged])
+            case nil: break
             }
 
-            var inverseInbox: PlanChange.SoftDeleteState?
-            if let targetInbox = change.inboxItem {
-                let itemID = targetInbox.id
-                if let item = try context.fetch(
-                    FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == itemID })
-                ).deduplicatedByID().first {
-                    inverseInbox = .init(id: itemID, isDeleted: item.deletedAt != nil)
-                    if targetInbox.isDeleted {
-                        item.markDeleted(at: now, deviceID: deviceID)
-                    } else {
-                        item.deletedAt = nil
-                        item.isCompleted = false
-                        item.completedAt = nil
-                        item.markMutated(at: now, deviceID: deviceID)
-                    }
-                    events.insert(.inboxChanged)
-                }
+            let (before, after, current) = (change.before, change.after, PlanChange.Line(line))
+            var changed = false
+            // The day and the time say where the line is, so they only go back together.
+            if before.dayKey != after.dayKey || before.startsAt != after.startsAt,
+               current.dayKey == after.dayKey, current.startsAt == after.startsAt
+            {
+                line.dayKey = before.dayKey
+                line.startsAt = before.startsAt
+                if current.sortOrder == after.sortOrder { line.sortOrder = before.sortOrder }
+                changed = true
             }
-
-            return (PlanChange(line: inverseLine, task: inverseTask, inboxItem: inverseInbox), events)
+            if before.minutes != after.minutes, current.minutes == after.minutes {
+                line.minutes = before.minutes
+                changed = true
+            }
+            if before.isDeleted != after.isDeleted, current.isDeleted == after.isDeleted {
+                line.deletedAt = before.isDeleted ? now : nil
+                changed = true
+            }
+            guard changed else { return events }
+            line.markMutated(at: now, deviceID: deviceID)
+            if line.deletedAt != nil { line.deletedAt = line.updatedAt }
+            return events.union([.pageLinesChanged])
         }
     }
 
     // MARK: - Private Helpers
 
-    private func planVisibleLine(id: UUID, context: ModelContext) throws -> PageLine? {
+    private func insertPlannedLine(
+        dayKey: String,
+        taskID: UUID,
+        stepText: String,
+        startsAt: Date?,
+        minutes: Int?,
+        deviceID: String,
+        taskRepo: SwiftDataTaskRepository,
+        context: ModelContext
+    ) throws -> PageLine {
+        let resolvedMinutes = try resolveStoredMinutes(
+            requested: minutes, existing: nil, startsAt: startsAt, taskID: taskID, taskRepo: taskRepo
+        )
+        let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
+        let line = PageLine(
+            dayKey: dayKey,
+            kind: .task,
+            text: UserText.singleLine(stepText),
+            taskID: taskID,
+            startsAt: startsAt,
+            minutes: resolvedMinutes,
+            sortOrder: SortOrderPolicy.after(dayLines.map(\.sortOrder).max()),
+            deviceID: deviceID
+        )
+        context.insert(line)
+        return line
+    }
+
+    private static func insertion(of line: PageLine, task: PlanChange.Task?) -> PlanChange {
+        PlanChange(lineID: line.id, before: PlanChange.Line(line, isDeleted: true), after: PlanChange.Line(line), task: task)
+    }
+
+    private func restore(_ model: some SoftDeletablePersistentUUIDModel, now: Date, deviceID: String) {
+        model.deletedAt = nil
+        model.markMutated(at: now, deviceID: deviceID)
+    }
+
+    private static func inboxItem(id: UUID, context: ModelContext) throws -> InboxItem? {
+        try context.fetch(FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == id })).deduplicatedByID().first
+    }
+
+    private static func planVisibleLine(id: UUID, context: ModelContext) throws -> PageLine? {
         try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.id == id }))
             .visibleDeduplicatedByID()
             .first
@@ -407,7 +418,7 @@ extension StoreScopedPageLineCommandCoordinator {
             .sorted { ($0.sortOrder, $0.createdAt, $0.id) < ($1.sortOrder, $1.createdAt, $1.id) }
     }
 
-    private func resolveMinutes(
+    private func resolveStoredMinutes(
         requested: Int?,
         existing: Int?,
         startsAt: Date?,
@@ -418,37 +429,28 @@ extension StoreScopedPageLineCommandCoordinator {
         guard startsAt != nil else {
             return requested.flatMap { $0 > 0 ? min($0, cap) : nil }
         }
-        if let requested, requested > 0 { return min(requested, cap) }
-        if let existing, existing > 0 { return min(existing, cap) }
-        if let taskID, let seconds = try taskRepo.task(id: taskID)?.estimatedSeconds, seconds > 0 {
-            return max(1, seconds / 60)
-        }
-        return TimelineDateMath.defaultBlockMinutes
+        let estimate = try taskID.flatMap { try taskRepo.task(id: $0)?.estimatedSeconds }
+        return TimelineDateMath.resolvedMinutes(requested: requested, existing: existing, taskEstimatedSeconds: estimate)
     }
 
-    private func taskConnections(
-        for taskID: UUID,
+    /// Open, and nothing would be lost with it but this line.
+    private static func isLonelyTask(
+        _ task: TaskNode,
         excludingLineID: UUID,
         taskRepo: SwiftDataTaskRepository,
         context: ModelContext
-    ) throws -> PlanTaskReturnPolicy.Connections {
-        let hasCategory = try taskRepo.categoryID(forRootTaskID: taskID) != nil
-        let hasChildren = try !context.fetch(FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID }))
-            .visibleDeduplicatedByID().isEmpty
-        let hasChecklist = try !context.fetch(FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID }))
-            .visibleDeduplicatedByID().isEmpty
-        let hasSegments = try !context.fetch(FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == taskID }))
-            .visibleDeduplicatedByID().isEmpty
-        let hasSessions = try hasSegments || (!context.fetch(FetchDescriptor<TimeSession>(predicate: #Predicate { $0.taskID == taskID }))
-            .visibleDeduplicatedByID().isEmpty)
-        let hasOtherLines = try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID }))
+    ) throws -> Bool {
+        guard task.isCompleted == false,
+              task.parentID == nil,
+              task.dueAt == nil,
+              task.startDayKey?.isEmpty ?? true,
+              task.remindAt == nil
+        else { return false }
+
+        let taskID = task.id
+        if try taskRepo.categoryID(forRootTaskID: taskID) != nil { return false }
+        if try StoreScopedInboxCommandCoordinator.hasWork(taskID: taskID, context: context) { return false }
+        return try !context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID }))
             .visibleDeduplicatedByID().contains { $0.id != excludingLineID }
-        return .init(
-            hasCategory: hasCategory,
-            hasChildren: hasChildren,
-            hasChecklist: hasChecklist,
-            hasRecords: hasSessions,
-            hasOtherLines: hasOtherLines
-        )
     }
 }

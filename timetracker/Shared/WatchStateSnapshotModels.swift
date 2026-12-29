@@ -96,6 +96,32 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
         return recentEndedSegments.first(where: { $0.id == segmentID })?.title
     }
 
+    /// Whether starting `timer` is still the latest undoable change at `now`.
+    func canUndoStart(of timer: WatchActiveTimerSnapshot, now: Date) -> Bool {
+        Self.canUndoStart(
+            of: timer,
+            activeTimers: activeTimers,
+            recentEndedSegments: recentEndedSegments,
+            now: now
+        )
+    }
+
+    private static func canUndoStart(
+        of timer: WatchActiveTimerSnapshot,
+        activeTimers: [WatchActiveTimerSnapshot],
+        recentEndedSegments: [WatchEndedSegmentSnapshot],
+        now: Date
+    ) -> Bool {
+        guard TimerGoBackPolicy.canUndo(startedAt: timer.startedAt, isFocus: timer.endsAt != nil, now: now) else {
+            return false
+        }
+        let hasLaterStop = recentEndedSegments.contains {
+            $0.isManual == false && $0.endedAt > timer.startedAt && $0.endedAt <= now
+        }
+        guard hasLaterStop == false else { return false }
+        return activeTimers.contains { $0.id != timer.id && $0.startedAt > timer.startedAt } == false
+    }
+
     /// Shows the commands the iPhone has not handled yet, also those given
     /// before this snapshot was made. The iPhone settles the rare cases.
     func applying(
@@ -161,7 +187,7 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
             case let .undoStart(segmentID):
                 guard knownIDs.contains(command.id) == false,
                       let current = active.first(where: { $0.id == segmentID }),
-                      TimerGoBackPolicy.canUndo(startedAt: current.startedAt, isFocus: current.endsAt != nil, now: t)
+                      Self.canUndoStart(of: current, activeTimers: active, recentEndedSegments: ended, now: t)
                 else { continue }
                 let switchTime = current.startedAt
                 active.removeAll { $0.id == current.id }

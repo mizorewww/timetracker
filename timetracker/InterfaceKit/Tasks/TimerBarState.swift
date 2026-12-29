@@ -7,33 +7,48 @@ enum TimerBarMode: Equatable {
     static let postStopTimeout: TimeInterval = 5 * 60
 
     enum UndoAction: Equatable {
-        case undoStart(segmentID: UUID, expiresAt: Date)
-        case undoClassification(segmentID: UUID, expiresAt: Date)
+        case timer(TimerChange, matchesUndoTop: Bool, expiresAt: Date)
+        case classification(segmentID: UUID, expiresAt: Date)
 
         var expiresAt: Date {
             switch self {
-            case let .undoStart(_, expiresAt), let .undoClassification(_, expiresAt):
+            case let .timer(_, _, expiresAt), let .classification(_, expiresAt):
                 expiresAt
             }
         }
     }
 
+    struct Running: Equatable {
+        let segmentID: UUID
+        let taskID: UUID
+        let title: String
+        let visual: TaskVisualPresentation
+        let startedAt: Date
+        let endsAt: Date?
+        let otherRunningCount: Int
+        let undoAction: UndoAction?
+
+        /// What Undo brings back while another timer is shown.
+        @MainActor
+        func stoppedTitle(in store: TimeTrackerStore) -> String? {
+            guard case let .timer(.stop(id), _, _) = undoAction, let segment = store.ledgerDomainStore.segment(for: id)
+            else { return nil }
+            return String(format: AppStrings.localized("timerBar.stoppedTitleFormat"), store.display(for: segment).title)
+        }
+    }
+
     case hidden
-    case running(
-        segmentID: UUID,
-        taskID: UUID,
-        title: String,
-        visual: TaskVisualPresentation,
-        startedAt: Date,
-        endsAt: Date?,
-        otherRunningCount: Int,
-        undoAction: UndoAction?
-    )
+    case running(Running)
     case recentlyStopped(RecentlyStoppedTimer)
     case idle(PreviousTimer)
 
+    var undoAction: UndoAction? {
+        if case let .running(running) = self { running.undoAction } else { nil }
+    }
+
     static func resolve(
         store: TimeTrackerStore,
+        undoManager: UndoManager?,
         isEditingNote: Bool,
         now: Date
     ) -> Self {
@@ -42,28 +57,21 @@ enum TimerBarMode: Equatable {
         _ = store.taskReadModelRevision
         let activeSegments = store.activeSegments
         let recentlyStopped = store.recentlyStoppedTimer
-        let recentlyClassified = store.recentlyClassifiedSegment
         let previousTimer = store.previousTimer
+
+        undoManager?.pruneStaleTimerActions(using: store, now: now)
 
         if let latest = activeSegments.current {
             let display = store.display(for: latest)
             let focusRun = store.focusRun(of: latest)
             let endsAt = focusRun?.phaseDeadline
-            let undoAction: UndoAction? = if let recentlyClassified,
-                                             recentlyClassified.segmentID == latest.id,
-                                             latest.taskID != TimeSession.unassignedTaskID,
-                                             now.timeIntervalSince(recentlyClassified.classifiedAt) < TimerGoBackPolicy.undoWindow
-            {
-                .undoClassification(
-                    segmentID: latest.id,
-                    expiresAt: recentlyClassified.classifiedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow)
-                )
-            } else if let deadline = store.undoStartDeadline(for: latest, now: now) {
-                .undoStart(segmentID: latest.id, expiresAt: deadline)
-            } else {
-                nil
-            }
-            return .running(
+            let undoAction = resolveUndoAction(
+                store: store,
+                activeSegments: activeSegments,
+                undoManager: undoManager,
+                now: now
+            )
+            return .running(Running(
                 segmentID: latest.id,
                 taskID: latest.taskID,
                 title: display.title,
@@ -72,7 +80,7 @@ enum TimerBarMode: Equatable {
                 endsAt: endsAt,
                 otherRunningCount: max(0, activeSegments.count - 1),
                 undoAction: undoAction
-            )
+            ))
         }
         if let stopped = recentlyStopped,
            store.ledgerDomainStore.segment(for: stopped.segmentID) != nil,
@@ -86,12 +94,55 @@ enum TimerBarMode: Equatable {
         return .hidden
     }
 
+    private static func resolveUndoAction(
+        store: TimeTrackerStore,
+        activeSegments: [TimeSegment],
+        undoManager: UndoManager?,
+        now: Date
+    ) -> UndoAction? {
+        let topDate = undoManager?.topRecordedAt
+        let topTimerChange = undoManager?.topTimerChange
+        let topClassifiedSegmentID = undoManager?.topClassifiedSegmentID
+
+        if let latestChange = store.latestTimerChange(at: now) {
+            if let topTimerChange, store.isLatestTimerChange(topTimerChange, at: now) {
+                return .timer(
+                    latestChange.change,
+                    matchesUndoTop: true,
+                    expiresAt: latestChange.date.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+                )
+            }
+            // Show undo for changes from widgets, Lock Screen, or Watch unless a
+            // newer action already sits on the window's undo stack.
+            if topDate == nil || latestChange.date > topDate! {
+                return .timer(
+                    latestChange.change,
+                    matchesUndoTop: false,
+                    expiresAt: latestChange.date.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+                )
+            }
+        }
+
+        if let segmentID = topClassifiedSegmentID,
+           let classifiedAt = topDate,
+           TimerGoBackPolicy.canUndo(startedAt: classifiedAt, now: now),
+           activeSegments.contains(where: { $0.id == segmentID && $0.taskID != TimeSession.unassignedTaskID })
+        {
+            return .classification(
+                segmentID: segmentID,
+                expiresAt: classifiedAt.addingTimeInterval(TimerGoBackPolicy.undoWindow)
+            )
+        }
+
+        return nil
+    }
+
     func nextRefreshDate(isEditingNote: Bool, now: Date) -> Date? {
         switch self {
         case .hidden:
             nil
-        case let .running(_, _, _, _, _, _, _, undoAction):
-            undoAction?.expiresAt
+        case let .running(running):
+            running.undoAction?.expiresAt
         case let .recentlyStopped(stopped):
             isEditingNote ? nil : stopped.stoppedAt.addingTimeInterval(Self.postStopTimeout)
         case let .idle(previous):

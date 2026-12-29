@@ -86,7 +86,6 @@ final class PageLineView: UIView {
         let task = line.kind == .task ? line.task : nil
         isNext = task?.isNext == true
 
-        textView.pageUndoManager = editor.undoManager
         textView.placeholder = showPlaceholder ? AppStrings.localized("page.placeholder.writeSomething") : nil
         let kindKey = switch line.kind { case .heading: "page.toolbar.heading"; case .text: "page.toolbar.text"; case .task: "page.toolbar.task" }
         textView.accessibilityLabel = AppStrings.localized(kindKey)

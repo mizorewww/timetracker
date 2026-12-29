@@ -196,7 +196,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         noteField.font = Theme.font(.subheadline)
         noteField.adjustsFontForContentSizeCategory = true
         noteField.textColor = .label
-        noteField.placeholder = AppStrings.localized("timerBar.notePlaceholder")
         noteField.returnKeyType = .done
         noteField.clearButtonMode = .never
         noteField.borderStyle = .none
@@ -281,6 +280,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         textStack.axis = singleLine ? .horizontal : .vertical
         textStack.spacing = singleLine ? 8 : 1
         textStack.alignment = singleLine ? .center : .fill
+        // In one line the title gives way to how many more run.
+        detailLabel.setContentCompressionResistancePriority(singleLine ? .required : .defaultLow, for: .horizontal)
         configureUndoButton(singleLine: singleLine)
         applyCurrentMode()
     }
@@ -320,7 +321,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case let .running(_, _, title, visual, startedAt, endsAt, otherRunningCount, undoAction):
             let hasUndo = undoAction != nil
             let showsElapsed = (singleLine && hasUndo) == false
-            let showsMore = singleLine == false && otherRunningCount > 0
+            let showsMore = otherRunningCount > 0
 
             bodyControl.hide(when: false)
             noteField.hide(when: true)
@@ -335,7 +336,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             elapsedLabel.hide(when: showsElapsed == false)
             if showsMore {
                 let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
-                detailLabel.text = " · \(more)"
+                detailLabel.text = singleLine ? " +\(otherRunningCount)" : " · \(more)"
                 detailLabel.hide(when: false)
             } else {
                 detailLabel.text = nil
@@ -377,6 +378,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
             bodyControl.hide(when: isEditingNote)
             noteField.hide(when: isEditingNote == false)
+            noteField.placeholder = String(format: AppStrings.localized("timerBar.notePlaceholderFormat"), stopped.title)
 
             if isEditingNote {
                 configurePrimaryButton(
@@ -474,17 +476,16 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case .hidden:
             break
         case let .running(segmentID, _, _, _, _, _, _, _):
-            guard let segment = store.activeSegments.first(where: { $0.id == segmentID }),
-                  context.isDoubleTap(onTimerOf: segment.taskID) == false else { return }
-            context.stop(segment)
+            guard let segment = store.activeSegments.first(where: { $0.id == segmentID }) else { return }
+            context.toggleTimer(for: segment.taskID)
         case let .recentlyStopped(stopped):
             if isEditingNote {
                 finishInlineEditing(save: true)
-            } else if context.isDoubleTap(onTimerOf: stopped.taskID) == false {
-                context.start(taskID: stopped.taskID, movesToToday: true)
+            } else {
+                context.toggleTimer(for: stopped.taskID, movesToToday: true)
             }
         case let .idle(previous):
-            context.start(taskID: previous.taskID, movesToToday: true)
+            context.toggleTimer(for: previous.taskID, movesToToday: true)
         }
     }
 

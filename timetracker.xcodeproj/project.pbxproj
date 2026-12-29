@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		F10000000000000000000001 /* MarkdownView in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000003 /* MarkdownView */; };
 		F60000000000000000000001 /* SnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = F60000000000000000000003 /* SnapKit */; };
 		E20000000000000000000001 /* timetrackerLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E20000000000000000000002 /* timetrackerLiveActivityExtension.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E40100000000000000000001 /* SharedLiveActivity/TimeTrackingActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E40100000000000000000000 /* SharedLiveActivity/TimeTrackingActivityAttributes.swift */; };
@@ -190,7 +189,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F10000000000000000000001 /* MarkdownView in Frameworks */,
 				F60000000000000000000001 /* SnapKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -296,7 +294,6 @@
 			);
 			name = timetracker;
 			packageProductDependencies = (
-				F10000000000000000000003 /* MarkdownView */,
 				F60000000000000000000003 /* SnapKit */,
 			);
 			productName = timetracker;
@@ -459,7 +456,6 @@
 			mainGroup = D41D8E852F9CC4B50024913B;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				F10000000000000000000002 /* XCRemoteSwiftPackageReference "MarkdownView" */,
 				F60000000000000000000002 /* XCRemoteSwiftPackageReference "SnapKit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -1225,14 +1221,6 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		F10000000000000000000002 /* XCRemoteSwiftPackageReference "MarkdownView" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Lakr233/MarkdownView";
-			requirement = {
-				kind = exactVersion;
-				version = 4.9.4;
-			};
-		};
 		F60000000000000000000002 /* XCRemoteSwiftPackageReference "SnapKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SnapKit/SnapKit";
@@ -1244,11 +1232,6 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		F10000000000000000000003 /* MarkdownView */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = F10000000000000000000002 /* XCRemoteSwiftPackageReference "MarkdownView" */;
-			productName = MarkdownView;
-		};
 		F60000000000000000000003 /* SnapKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F60000000000000000000002 /* XCRemoteSwiftPackageReference "SnapKit" */;

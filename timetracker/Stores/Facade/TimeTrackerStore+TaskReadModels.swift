@@ -28,8 +28,6 @@ struct TaskRowActionTarget {
     let displayTask: TaskNode
     /// The task that starting/stopping a timer and completing act on.
     let actionTask: TaskNode
-    /// Non-nil when the row represents a repeating task (enabled or disabled).
-    let recurrenceTemplateID: UUID?
     /// True only when repeating is actively enabled.
     let isRepeating: Bool
 
@@ -52,7 +50,7 @@ extension TimeTrackerStore {
     func isTaskRecurrenceTemplate(_ task: TaskNode) -> Bool {
         _ = taskReadModelRevision
         return incompleteRecurrenceTemplateTaskIDs.contains(task.id) ||
-            taskRecurrenceRules.contains { $0.templateTaskID == task.id }
+            taskRecurrenceRules.contains { $0.templateTaskID == task.id && $0.isEnabled }
     }
 
     func isGeneratedRecurrenceTask(taskID: UUID) -> Bool {
@@ -109,8 +107,20 @@ extension TimeTrackerStore {
             summaryText: schedule.summaryText(),
             isEnabled: rule.isEnabled,
             latestOccurrenceTaskID: latest?.generatedTaskID,
+            latestOccurrenceDayKey: latest?.occurrenceDayKey,
             isLatestOccurrenceSkipped: latest?.skippedAt != nil
         )
+    }
+
+    /// For a repeating task or its latest day. A day that is done is not skipped.
+    func occurrenceSkip(for task: TaskNode) -> TaskOccurrenceSkip? {
+        let templateID = taskRecurrenceOccurrences.first { $0.generatedTaskID == task.id }?.templateTaskID ?? task.id
+        guard let summary = recurrenceSummary(forTemplateTaskID: templateID), summary.isEnabled,
+              let latest = summary.latestOccurrenceTaskID.flatMap(self.task),
+              task.id == templateID || task.id == latest.id,
+              summary.isLatestOccurrenceSkipped || latest.isCompleted == false
+        else { return nil }
+        return TaskOccurrenceSkip(taskID: latest.id, isSkipped: summary.isLatestOccurrenceSkipped)
     }
 
     /// The pinned tasks, including any this device has not received yet.
@@ -322,7 +332,6 @@ extension TimeTrackerStore {
             return TaskRowActionTarget(
                 displayTask: task,
                 actionTask: task,
-                recurrenceTemplateID: nil,
                 isRepeating: false
             )
         }
@@ -334,7 +343,6 @@ extension TimeTrackerStore {
         return TaskRowActionTarget(
             displayTask: template,
             actionTask: actionTask,
-            recurrenceTemplateID: template.id,
             isRepeating: isRepeating
         )
     }

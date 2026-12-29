@@ -12,7 +12,6 @@ class PageEditorViewController: ListViewController {
         let showPlaceholder: Bool
         let showChips: Bool
         let chipsRevision: UInt64
-        let leadingTitles: [String]
         let trailingTitles: [String]
         let menuTitles: [String]
         let swapTitles: [String]
@@ -112,16 +111,12 @@ class PageEditorViewController: ListViewController {
     }()
 
     override var undoManager: UndoManager? { pageUndoManager }
-    /// The page takes undo while no line has the caret. Without its own input view a menu would bring the keyboard up.
-    override var canBecomeFirstResponder: Bool { true }
-    override var inputView: UIView? { noInputView }
     /// A closing sheet asks for this; the caret stays in the line that has it.
     @discardableResult
     override func becomeFirstResponder() -> Bool {
         editingLine.flatMap(textView(for:))?.becomeFirstResponder() ?? super.becomeFirstResponder()
     }
 
-    private let noInputView = UIView()
     private var isBlankPlaceholder: Bool { saved.isEmpty && lines.count == 1 && lines[0].isEmptyDraft }
 
     init(context: SceneContext, appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
@@ -132,7 +127,6 @@ class PageEditorViewController: ListViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.selfSizingInvalidation = .enabledIncludingConstraints
-        liftsRows = true
         let blankView = UIView()
         blankView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapOnBlank(_:))))
         collectionView.backgroundView = blankView
@@ -156,7 +150,19 @@ class PageEditorViewController: ListViewController {
         bottomBar = isEditing ? editingToolbar : nil
         onEditingChange?(isEditing)
         // The bar takes room from the list.
-        if let editingLine { DispatchQueue.main.async { [weak self] in self?.textView(for: editingLine)?.revealCaret() } }
+        if let editingLine { DispatchQueue.main.async { [weak self] in self?.revealLine(editingLine) } }
+    }
+
+    /// A row above that grows must not push the caret below the bar.
+    override func updateProperties() {
+        super.updateProperties()
+        guard let editingLine else { return }
+        let height = collectionView.contentSize.height
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            collectionView.layoutIfNeeded()
+            if collectionView.contentSize.height != height { textView(for: editingLine)?.revealCaret() }
+        }
     }
 
     // MARK: - Subclass Hooks
@@ -169,18 +175,17 @@ class PageEditorViewController: ListViewController {
     @discardableResult func save(from _: [PageEditorLine], to _: [PageEditorLine], editing _: UUID?, discarding _: Set<UUID>) -> Set<UUID>? { [] }
     func actions(for _: PageEditorLine) -> [RowAction] { [] }
     func toolbarAction(for _: PageEditorLine) -> RowAction? { nil }
-    func leadingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func canConvertOrRemoveLine(_: PageEditorLine) -> Bool { true }
     func attributeChips(for _: PageEditorLine) -> PageLineAttributeChips? { nil }
-    func reorderLines(_ ids: [UUID], movedID _: UUID?) -> [PageEditorLine] { lines.reordered(ids) }
     func toggleCompletion(_: PageEditorLine) {}
+    func openTask(_: PageEditorLine) {}
     func pickExistingTask(then _: @escaping (UUID, String) -> Void) {}
 
     func toggleTimer(_ line: PageEditorLine) {
         guard let taskID = line.taskID, let task = store.task(for: taskID) else { return }
         let actionTask = store.rowActionTarget(for: task).actionTask
-        context.toggleTimer(for: actionTask)
+        context.toggleTimer(for: actionTask.id)
     }
 
     func startTimerAlongside(_ line: PageEditorLine) {
@@ -245,7 +250,6 @@ class PageEditorViewController: ListViewController {
         let rows = lines.map { line -> ListRow in
             let depth = depths[line.id] ?? 0
             let menu = isBlank ? [] : actions(for: line)
-            let leading = isBlank ? [] : leadingSwipeActions(for: line)
             let trailing = isBlank ? [] : trailingSwipeActions(for: line)
             let swaps = line.task?.isNext == true && line.task?.runningSince == nil ? swapOptions(excluding: line.id) : []
             let showChips = showsAttributeChipsForEditingTask
@@ -261,12 +265,11 @@ class PageEditorViewController: ListViewController {
                     showPlaceholder: isBlank,
                     showChips: showChips,
                     chipsRevision: showChips ? chipsRevision : 0,
-                    leadingTitles: leading.map(\.title),
                     trailingTitles: trailing.map(\.title),
                     menuTitles: menu.map(\.title),
                     swapTitles: swaps.map(\.title)
                 ),
-                configuration: { [weak self] _ in
+                configuration: { [weak self] state in
                     ViewConfiguration<PageLineView>(insets: Self.insets(for: line)) { view in
                         guard let self else { return }
                         // The cell also asks again between two reloads, when more has been typed.
@@ -281,6 +284,7 @@ class PageEditorViewController: ListViewController {
                             showPlaceholder: isBlank,
                             swapOptions: swaps,
                             attributeChips: chips,
+                            isSelecting: state.isEditing,
                             editor: self
                         )
                     }
@@ -297,7 +301,6 @@ class PageEditorViewController: ListViewController {
                 }
             }
             row.menu = menu
-            row.leadingSwipe = leading
             row.trailingSwipe = trailing
             if supportsMultiSelect, line.kind == .task, line.taskID != nil, !line.isBlank {
                 row.isSelectableInEditingMode = true
@@ -309,20 +312,14 @@ class PageEditorViewController: ListViewController {
             guard let self else { return }
             let moved = draggingLineID
             draggingLineID = nil
-            commit { _ in self.reorderLines(rowIDs.compactMap(Self.lineID(from:)), movedID: moved) }
+            commit { $0.reordered(rowIDs.compactMap(Self.lineID(from:)), movedID: moved) }
         })
         section.verticalInsets = documentVerticalInsets
         return section
     }
 
-    override func dragPayload(at indexPath: IndexPath, inSection sectionID: String) -> Any? {
-        guard let payload = super.dragPayload(at: indexPath, inSection: sectionID) else { return nil }
-        if sectionID == Self.documentSectionID, lines.indices.contains(indexPath.item) {
-            draggingLineID = lines[indexPath.item].id
-        } else {
-            draggingLineID = nil
-        }
-        return payload
+    override func willDragRow(_ rowID: String) {
+        draggingLineID = Self.lineID(from: rowID)
     }
 
     // MARK: - Three Core Functions & Undo
@@ -342,6 +339,12 @@ class PageEditorViewController: ListViewController {
         adopt()
         remember(created)
         reload()
+        // A line that just became a task has attributes now.
+        if created.isEmpty == false, let editingLine {
+            DispatchQueue.main.async { [weak self] in
+                if self?.editingLine == editingLine { self?.revealLine(editingLine) }
+            }
+        }
         return true
     }
 
@@ -470,7 +473,7 @@ class PageEditorViewController: ListViewController {
         // Wait one runloop turn so the text view finishes placing its caret and the
         // keyboard layout guide updates the list bounds before revealing the caret.
         DispatchQueue.main.async { [weak self] in
-            self?.textView(for: id)?.revealCaret()
+            self?.revealLine(id)
         }
     }
 
@@ -605,8 +608,8 @@ class PageEditorViewController: ListViewController {
         if let current = lines.first(where: { $0.id == id }), current.kind == .task, chosen != .task,
            !canConvertOrRemoveLine(current)
         {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             updateToolbarKind()
+            context.feedbackRouter.present(ProjectPageMutationError.cannotRemoveTaskWithContent)
             return
         }
         var next = lines.settingKind(chosen, for: id)
@@ -660,7 +663,17 @@ class PageEditorViewController: ListViewController {
         guard let view = textView(for: id) else { return }
         if !view.isFirstResponder { view.becomeFirstResponder() }
         view.setCaret(utf16Offset: offset)
-        view.revealCaret()
+        revealLine(id)
+    }
+
+    /// Keeps the caret clear of the bars, and the attributes below the text with it.
+    private func revealLine(_ id: UUID) {
+        updatePropertiesIfNeeded()
+        collectionView.layoutIfNeeded()
+        if showsAttributeChipsForEditingTask, let cell = cell(forRow: Self.rowPrefix + id.uuidString) {
+            collectionView.scrollRectToVisible(cell.frame.insetBy(dx: 0, dy: -8), animated: false)
+        }
+        textView(for: id)?.revealCaret()
     }
 
     private func textView(for id: UUID) -> PageTextView? {

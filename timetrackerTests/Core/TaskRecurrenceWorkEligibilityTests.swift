@@ -67,7 +67,7 @@ struct TaskRecurrenceWorkEligibilityTests {
     }
 
     @Test
-    func pausedRuleAndStagedOccurrenceStillProtectTemplateFromDirectWork() throws {
+    func aTaskThatNoLongerRepeatsIsDirectWorkUnlessItsRuleIsMissing() throws {
         let fixture = try makeFixture()
         let context = ModelContext(fixture.container)
         let repository = SwiftDataTaskRepository(
@@ -78,7 +78,7 @@ struct TaskRecurrenceWorkEligibilityTests {
         rule.isEnabled = false
         try context.save()
 
-        #expect(try repository.directWorkTask(id: fixture.templateTaskID) == nil)
+        #expect(try repository.directWorkTask(id: fixture.templateTaskID)?.id == fixture.templateTaskID)
         rule.deletedAt = fixture.now
         try context.save()
         // Occurrence still claims the template even after the rule is tombstoned.

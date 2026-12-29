@@ -11,6 +11,8 @@ final class ProjectHeaderView: UIView {
         let taskID: UUID
         let title: String
         let isCompleted: Bool
+        /// Which day of a repeating task this is.
+        let occurrenceText: String?
         let visual: TaskVisualPresentation
         let attributeValues: TaskAttributeValues
         let attributeContext: TaskAttributeContext
@@ -27,7 +29,7 @@ final class ProjectHeaderView: UIView {
         let onTitleEnd: () -> Void
         let onSymbolTap: () -> Void
         let onAttributesChange: (TaskAttributeValues) -> Void
-        let onSkipLatestOccurrence: (UUID) -> Void
+        let onToggleSkip: (TaskOccurrenceSkip) -> Void
         let onTimerTap: () -> Void
         let onStartAlongside: () -> Void
         let onNotesBegin: () -> Void
@@ -40,6 +42,7 @@ final class ProjectHeaderView: UIView {
     private let completionButton = CompletionButton()
     private let titleView = PageTextView(isInteractiveWhenIdle: true)
     private let symbolButton = PressableButton(type: .system)
+    private let occurrenceLabel = UILabel()
     private let chipsView = TaskAttributeChipsView()
     private let timerContainer = UIView()
     private let timerRow = UIStackView()
@@ -107,7 +110,7 @@ final class ProjectHeaderView: UIView {
 
         chipsView.presenter = content.presenter
         chipsView.onChange = content.onAttributesChange
-        chipsView.onSkipLatestOccurrence = content.onSkipLatestOccurrence
+        chipsView.onToggleSkip = content.onToggleSkip
         chipsView.configure(values: content.attributeValues, context: content.attributeContext)
 
         if let timerKind = content.timerKind {
@@ -116,15 +119,15 @@ final class ProjectHeaderView: UIView {
             timerButton.onStartAlongside = content.onStartAlongside
             if let startedAt = content.runningSince {
                 elapsedLabel.configure(startedAt: startedAt, endedAt: nil)
-                setArranged([timerButton, elapsedLabel], in: timerRow)
+                timerRow.setArranged([timerButton, elapsedLabel])
             } else {
                 elapsedLabel.stop()
-                setArranged([timerButton], in: timerRow)
+                timerRow.setArranged([timerButton])
             }
         } else {
             elapsedLabel.stop()
             timerButton.onTap = nil
-            setArranged([], in: timerRow)
+            timerRow.setArranged([])
         }
 
         notesView.pageUndoManager = content.undoManager
@@ -138,11 +141,12 @@ final class ProjectHeaderView: UIView {
             struckThrough: false
         )
 
+        occurrenceLabel.text = content.occurrenceText
         var arranged: [UIView] = [titleContainer, chipsView]
         if content.timerKind != nil { arranged.append(timerContainer) }
         if content.showsNotes { arranged.append(notesContainer) }
         arranged.append(separatorContainer)
-        setArranged(arranged, in: stack)
+        stack.setArranged(arranged)
         updateMetrics()
     }
 
@@ -175,24 +179,36 @@ final class ProjectHeaderView: UIView {
         titleContainer.addSubview(symbolButton)
 
         completionButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(12)
+            make.leading.equalToSuperview()
             completionCenterY = make.centerY.equalTo(titleView.snp.top).constraint
             make.bottom.lessThanOrEqualToSuperview()
         }
         symbolButton.snp.makeConstraints { make in
-            make.trailing.equalToSuperview().inset(12)
+            make.trailing.equalToSuperview()
             make.top.greaterThanOrEqualToSuperview()
             make.centerY.equalTo(completionButton).priority(.high)
             make.bottom.lessThanOrEqualToSuperview()
         }
         titleView.snp.makeConstraints { make in
             titleTopMargin = make.top.equalToSuperview().offset(8).constraint
-            titleBottomMargin = make.bottom.equalToSuperview().inset(6).constraint
             make.leading.equalTo(completionButton.snp.trailing).offset(4)
             make.trailing.equalTo(symbolButton.snp.leading).offset(-8)
         }
 
-        chipsView.contentInsets = .init(top: 6, leading: 16, bottom: 6, trailing: 16)
+        occurrenceLabel.font = .preferredFont(forTextStyle: .subheadline)
+        occurrenceLabel.textColor = .secondaryLabel
+        occurrenceLabel.adjustsFontForContentSizeCategory = true
+        occurrenceLabel.numberOfLines = 0
+        titleContainer.addSubview(occurrenceLabel)
+        occurrenceLabel.snp.makeConstraints { make in
+            make.top.equalTo(titleView.snp.bottom)
+            make.horizontalEdges.equalTo(titleView)
+            titleBottomMargin = make.bottom.equalToSuperview().inset(6).constraint
+        }
+
+        // A tap that misses here would complete the task or start its timer.
+        chipsView.contentInsets = .init(top: 12, leading: 0, bottom: 12, trailing: 0)
+        chipsView.scrollsToScreenEdges = true
 
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
         elapsedLabel.textColor = .systemRed
@@ -203,20 +219,20 @@ final class ProjectHeaderView: UIView {
         timerContainer.addSubview(timerRow)
         timerRow.snp.makeConstraints { make in
             make.top.bottom.equalToSuperview().inset(4)
-            make.leading.equalToSuperview().offset(16)
-            make.trailing.lessThanOrEqualToSuperview().inset(16)
+            make.leading.equalToSuperview()
+            make.trailing.lessThanOrEqualToSuperview()
         }
 
         notesView.placeholder = AppStrings.localized("project.notes.placeholder")
         notesView.accessibilityLabel = AppStrings.localized("editor.task.notes")
         notesView.accessibilityIdentifier = "project.header.notes.field"
-        notesView.pin(to: notesContainer, insets: .init(top: 6, leading: 16, bottom: 6, trailing: 16))
+        notesView.pin(to: notesContainer, insets: .init(top: 6, leading: 0, bottom: 6, trailing: 0))
 
         separator.backgroundColor = .separator
         separatorContainer.addSubview(separator)
         separator.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(8)
-            make.horizontalEdges.equalToSuperview().inset(16)
+            make.horizontalEdges.equalToSuperview()
             make.bottom.equalToSuperview()
             separatorHeight = make.height.equalTo(1 / max(traitCollection.displayScale, 1)).constraint
         }
@@ -254,18 +270,6 @@ final class ProjectHeaderView: UIView {
         titleBottomMargin?.update(inset: verticalMargin)
 
         separatorHeight?.update(offset: 1 / max(traitCollection.displayScale, 1))
-    }
-
-    private func setArranged(_ views: [UIView], in target: UIStackView) {
-        guard target.arrangedSubviews != views else { return }
-        for view in target.arrangedSubviews where !views.contains(view) {
-            target.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-        for (index, view) in views.enumerated() {
-            if target.arrangedSubviews.indices.contains(index), target.arrangedSubviews[index] === view { continue }
-            target.insertArrangedSubview(view, at: index)
-        }
     }
 }
 

@@ -237,19 +237,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "+%d more running"
+            "value": "+%d more"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "另有 %d 个正在运行"
+            "value": "还有 %d 个"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "另有 %d 個正在執行"
+            "value": "還有 %d 個"
           }
         }
       }

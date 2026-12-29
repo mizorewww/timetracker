@@ -254,18 +254,9 @@ extension [PageEditorLine] {
         return next
     }
 
-    /// One line moved on a flat page; the others keep their `sortOrder`.
-    func reordered(_ ids: [UUID]) -> [PageEditorLine] {
-        guard case let .insert(destination, id, _)? = ids.difference(from: map(\.id)).insertions.first,
-              let source = firstIndex(where: { $0.id == id }), indices.contains(destination)
-        else { return self }
-        return relocated(from: source, to: destination)
-    }
-
-    /// Hierarchical drag reorder on a project page: the moved row's descendants
-    /// follow it, and the new `parentID` is decided by the lines immediately
-    /// above and below the drop point.
-    func reorderedHierarchical(_ ids: [UUID], movedID: UUID? = nil) -> [PageEditorLine] {
+    /// A line dragged to another place: its descendants follow it, and the lines
+    /// above and below the drop point decide its new `parentID`.
+    func reordered(_ ids: [UUID], movedID: UUID? = nil) -> [PageEditorLine] {
         guard ids.count == count else { return self }
         let targetID: UUID
         if let movedID, contains(where: { $0.id == movedID }) {

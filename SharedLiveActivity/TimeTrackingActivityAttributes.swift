@@ -14,6 +14,8 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     /// Previous eligible task for the Previous button (nil if none).
     var previousTaskID: UUID? = nil
     var previousTaskTitle: String? = nil
+    /// How many more timers run at the same time.
+    var otherRunningCount: Int? = nil
 }
 
 #if !targetEnvironment(macCatalyst)

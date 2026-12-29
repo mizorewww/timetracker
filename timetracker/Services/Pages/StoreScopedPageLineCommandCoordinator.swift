@@ -103,23 +103,11 @@ struct StoreScopedPageLineCommandCoordinator {
                 }
             }
 
-            // Delete newly created tasks on Undo only when they have no time, notes, subtasks, or checklist items.
+            // Undo takes back a task it created, unless something was added to it since.
             for taskID in discarding {
-                guard let node = try taskRepo.task(id: taskID) else { continue }
-                let hasNotes = UserText.note(node.notes) != nil
-                let hasTime = try !context.fetch(
-                    FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == taskID })
-                ).visibleDeduplicatedByID().isEmpty
-                let hasSubtasks = try !context.fetch(
-                    FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID })
-                ).visibleDeduplicatedByID().isEmpty
-                let hasChecklist = try !context.fetch(
-                    FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID })
-                ).visibleDeduplicatedByID().isEmpty
-                if !hasNotes, !hasTime, !hasSubtasks, !hasChecklist {
-                    node.markDeleted(at: now, deviceID: deviceID)
-                    events.insert(.tasksChanged)
-                }
+                guard let node = try taskRepo.task(id: taskID), try !hasProtectedContent(node, context: context) else { continue }
+                node.markDeleted(at: now, deviceID: deviceID)
+                events.insert(.tasksChanged)
             }
             return (events, createdTaskIDs)
         }

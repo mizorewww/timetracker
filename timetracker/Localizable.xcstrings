@@ -6913,13 +6913,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务及相同单位子任务每天记录的任务量。颜色深浅表示相对于各任务目标的进度；峰值为 %@。"
+            "value": "此任务及相同单位子任务每天记录的数量。颜色深浅表示相对于各任务目标的进度；峰值为 %@。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務及相同單位子任務每天記錄的任務量。顏色深淺表示相對於各任務目標的進度；峰值為 %@。"
+            "value": "此任務及相同單位子任務每天記錄的數量。顏色深淺表示相對於各任務目標的進度；峰值為 %@。"
           }
         }
       }
@@ -6982,13 +6982,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按天相加此任务及相同单位子任务记录的任务量；颜色深浅表示相对于各任务目标的进度。"
+            "value": "按天相加此任务及相同单位子任务记录的数量；颜色深浅表示相对于各任务目标的进度。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按天相加此任務及相同單位子任務記錄的任務量；顏色深淺表示相對於各任務目標的進度。"
+            "value": "按天相加此任務及相同單位子任務記錄的數量；顏色深淺表示相對於各任務目標的進度。"
           }
         }
       }
@@ -7005,13 +7005,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任务量"
+            "value": "数量"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "任務量"
+            "value": "數量"
           }
         }
       }
@@ -11087,29 +11087,6 @@
         }
       }
     },
-    "project.swipe.open": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開啟"
-          }
-        }
-      }
-    },
     "project.timeAndRecords.title": {
       "extractionState": "manual",
       "localizations": {
@@ -11129,6 +11106,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "時間與記錄"
+          }
+        }
+      }
+    },
+    "project.undo.attributeFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@"
           }
         }
       }
@@ -11198,29 +11198,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已取消跳過"
-          }
-        }
-      }
-    },
-    "project.undo.updatedAttribute": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Updated"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已更新"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已更新"
           }
         }
       }
@@ -16182,13 +16159,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任务量进度"
+            "value": "数量进度"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "任務量進度"
+            "value": "數量進度"
           }
         }
       }
@@ -16274,13 +16251,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任务量进度"
+            "value": "数量进度"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "任務量進度"
+            "value": "數量進度"
           }
         }
       }
@@ -16366,13 +16343,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已有任务量进度将被清空，且无法撤销。"
+            "value": "已有数量进度将被清空，且无法撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已有任務量進度將被清除，且無法復原。"
+            "value": "已有數量進度將被清除，且無法復原。"
           }
         }
       }
@@ -16389,13 +16366,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭任务量目标？"
+            "value": "关闭数量目标？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "關閉任務量目標？"
+            "value": "關閉數量目標？"
           }
         }
       }
@@ -16412,13 +16389,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任务量"
+            "value": "数量"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "任務量"
+            "value": "數量"
           }
         }
       }
@@ -16481,13 +16458,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "记录进度后不能更改单位。如需更换单位，请关闭任务量目标并清空已有进度。"
+            "value": "记录进度后不能更改单位。如需更换单位，请关闭数量目标并清空已有进度。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "記錄進度後不能更改單位。如需更換單位，請關閉任務量目標並清除已有進度。"
+            "value": "記錄進度後不能更改單位。如需更換單位，請關閉數量目標並清除已有進度。"
           }
         }
       }
@@ -16619,13 +16596,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务量进度记录将被删除，且无法撤销。"
+            "value": "此数量进度记录将被删除，且无法撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務量進度記錄將被刪除，且無法復原。"
+            "value": "此數量進度記錄將被刪除，且無法復原。"
           }
         }
       }
@@ -16734,13 +16711,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务量目标已在其他位置更改。请查看最新目标后重试。"
+            "value": "此数量目标已在其他位置更改。请查看最新目标后重试。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務量目標已在其他位置變更。請查看最新目標後再試一次。"
+            "value": "此數量目標已在其他位置變更。請查看最新目標後再試一次。"
           }
         }
       }
@@ -16757,13 +16734,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务已不再包含任务量目标。"
+            "value": "此任务已不再包含数量目标。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務已不再包含任務量目標。"
+            "value": "此任務已不再包含數量目標。"
           }
         }
       }
@@ -16803,13 +16780,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务目前不能记录任务量进度。"
+            "value": "此任务目前不能记录数量进度。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務目前不能記錄任務量進度。"
+            "value": "此任務目前不能記錄數量進度。"
           }
         }
       }
@@ -16849,13 +16826,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任务量进度仍在同步。请等待最新数据到达后重试。"
+            "value": "数量进度仍在同步。请等待最新数据到达后重试。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "任務量進度仍在同步。請等待最新資料到達後重試。"
+            "value": "數量進度仍在同步。請等待最新資料到達後重試。"
           }
         }
       }
@@ -16895,13 +16872,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已有进度时不能更改单位。请先关闭任务量，并确认清空已有进度。"
+            "value": "已有进度时不能更改单位。请先关闭数量，并确认清空已有进度。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已有進度時不能更改單位。請先關閉任務量，並確認清除已有進度。"
+            "value": "已有進度時不能更改單位。請先關閉數量，並確認清除已有進度。"
           }
         }
       }
@@ -16918,13 +16895,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入任务量单位。"
+            "value": "请输入数量单位。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請輸入任務量單位。"
+            "value": "請輸入數量單位。"
           }
         }
       }
@@ -20737,6 +20714,29 @@
         }
       }
     },
+    "timerBar.notePlaceholderFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: where to pick up next"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：下次从哪继续"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：下次從哪繼續"
+          }
+        }
+      }
+    },
     "timerBar.resumeTitleFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -21055,52 +21055,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "這天的紀錄 · %@"
-          }
-        }
-      }
-    },
-    "today.week.next": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next Week"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一周"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一週"
-          }
-        }
-      }
-    },
-    "today.week.previous": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previous Week"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一周"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一週"
           }
         }
       }

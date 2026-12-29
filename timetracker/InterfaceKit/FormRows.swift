@@ -78,6 +78,31 @@ extension ListRow {
         )
     }
 
+    /// "3 completed", which shows or hides those rows.
+    static func completedToggle(
+        id: String, count: Int, isExpanded: Bool, onSelect: @escaping () -> Void
+    ) -> ListRow {
+        let title = String.localizedStringWithFormat(AppStrings.localized("tasks.completed.countFormat"), count)
+        var row = ListRow(
+            id: id,
+            content: [title, isExpanded.description],
+            configuration: { state in
+                var config = UIListContentConfiguration.cell()
+                config.text = title
+                config.textProperties.font = .preferredFont(forTextStyle: .subheadline)
+                config.textProperties.color = .secondaryLabel
+                config.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
+                return config.updated(for: state)
+            },
+            isExpanded: isExpanded,
+            background: { _ in .clear() },
+            onSelect: onSelect
+        )
+        row.isReorderable = false
+        row.accessibilityHint = AppStrings.localized(isExpanded ? "tasks.collapse" : "tasks.expand")
+        return row
+    }
+
     static func toggle(
         id: String,
         title: String,

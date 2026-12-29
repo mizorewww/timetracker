@@ -165,33 +165,25 @@ final class ProjectPageViewController: PageEditorViewController {
     private func saveHeaderNow() -> Bool {
         pendingHeaderSave?.cancel()
         pendingHeaderSave = nil
-        guard let task = store.task(for: taskID), store.isTaskDetailRouteValid(taskID) else { return true }
+        guard store.task(for: taskID) != nil, store.isTaskDetailRouteValid(taskID) else { return true }
+        let title = editingTitleText.map(UserText.singleLine)
+        guard title?.isEmpty != true else { return false }
+        return editTask { draft in
+            if let title { draft.title = title }
+            if let editingNotesText, UserText.note(editingNotesText) != UserText.note(draft.notes) {
+                draft.notes = UserText.note(editingNotesText) ?? ""
+            }
+        }
+    }
 
+    /// Changes fields of the page's task and saves them, if any are different.
+    @discardableResult
+    private func editTask(_ change: (inout TaskEditorDraft) -> Void) -> Bool {
+        guard let task = store.task(for: taskID) else { return false }
         let stored = store.editorDraft(for: task)
         var draft = stored
-        var changed = false
-
-        if let editingTitleText {
-            let cleaned = UserText.singleLine(editingTitleText)
-            if cleaned.isEmpty {
-                return false
-            }
-            if cleaned != stored.title {
-                draft.title = cleaned
-                changed = true
-            }
-        }
-
-        if let editingNotesText {
-            let normalizedNew = UserText.note(editingNotesText) ?? ""
-            let normalizedOld = UserText.note(stored.notes) ?? ""
-            if normalizedNew != normalizedOld {
-                draft.notes = normalizedNew
-                changed = true
-            }
-        }
-
-        guard changed else { return true }
+        change(&draft)
+        guard draft != stored else { return true }
         return context.feedbackRouter.perform {
             try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
         } != nil
@@ -329,6 +321,7 @@ final class ProjectPageViewController: PageEditorViewController {
             taskID: task.id,
             title: titleText,
             isCompleted: actionTask.isCompleted,
+            occurrenceText: occurrenceText(for: task),
             visual: visual,
             attributeValues: TaskAttributeValues(draft: draft),
             attributeContext: TaskAttributeContext(draft: draft, store: store),
@@ -366,12 +359,10 @@ final class ProjectPageViewController: PageEditorViewController {
             onAttributesChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: task.id)
             },
-            onSkipLatestOccurrence: { [weak self] occurrenceID in
-                self?.setOccurrenceSkipped(taskID: occurrenceID, isSkipped: true)
-            },
+            onToggleSkip: { [weak self] in self?.toggleSkip($0) },
             onTimerTap: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
-                context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask)
+                context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask.id)
             },
             onStartAlongside: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
@@ -418,30 +409,14 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func completedSection() -> ListSection {
-        let countTitle = String.localizedStringWithFormat(
-            AppStrings.localized("tasks.completed.countFormat"),
-            hiddenCompletedTasks.count
-        )
-        var toggleRow = ListRow(
+        let toggleRow = ListRow.completedToggle(
             id: "project.completed.toggle",
-            content: [countTitle, isCompletedExpanded.description],
-            configuration: { state in
-                var config = UIListContentConfiguration.cell()
-                config.text = countTitle
-                config.textProperties.font = .preferredFont(forTextStyle: .subheadline)
-                config.textProperties.color = .secondaryLabel
-                config.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
-                return config.updated(for: state)
-            },
-            isExpanded: isCompletedExpanded,
-            background: { _ in .clear() },
-            onSelect: { [weak self] in
-                self?.isCompletedExpanded.toggle()
-                self?.reload()
-            }
-        )
-        toggleRow.isReorderable = false
-        toggleRow.accessibilityHint = AppStrings.localized(isCompletedExpanded ? "tasks.collapse" : "tasks.expand")
+            count: hiddenCompletedTasks.count,
+            isExpanded: isCompletedExpanded
+        ) { [weak self] in
+            self?.isCompletedExpanded.toggle()
+            self?.reload()
+        }
 
         var rows = [toggleRow]
         if isCompletedExpanded {
@@ -464,7 +439,6 @@ final class ProjectPageViewController: PageEditorViewController {
         )
         let rowID = "\(Self.completedRowPrefix)\(task.id.uuidString)"
         let menu = taskRowMenuActions(for: task, rowID: rowID)
-        let leading = [openRowAction(for: task.id)]
         let trailing = taskRowTrailingSwipeActions(for: task)
 
         var row = ListRow(
@@ -489,7 +463,6 @@ final class ProjectPageViewController: PageEditorViewController {
         row.isReorderable = false
         row.isSelectableInEditingMode = true
         row.editingAccessibilityLabel = task.title
-        row.leadingSwipe = leading
         row.trailingSwipe = trailing
         row.menu = menu
         return row
@@ -639,10 +612,6 @@ final class ProjectPageViewController: PageEditorViewController {
         }
     }
 
-    override func reorderLines(_ ids: [UUID], movedID: UUID?) -> [PageEditorLine] {
-        lines.reorderedHierarchical(ids, movedID: movedID)
-    }
-
     override func canConvertOrRemoveLine(_ line: PageEditorLine) -> Bool {
         guard let id = line.taskID, let task = store.task(for: id) else { return true }
         return store.taskHasEditorProtectedContent(task) == false
@@ -651,6 +620,10 @@ final class ProjectPageViewController: PageEditorViewController {
     override func toggleCompletion(_ line: PageEditorLine) {
         guard let id = line.taskID, let task = store.task(for: id) else { return }
         TaskActions.toggleCompleted([task], in: context, presenter: self)
+    }
+
+    override func openTask(_ line: PageEditorLine) {
+        if let id = line.taskID { openSubtask(id) }
     }
 
     override func attributeChips(for line: PageEditorLine) -> PageLineAttributeChips? {
@@ -668,20 +641,13 @@ final class ProjectPageViewController: PageEditorViewController {
             onChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: id)
             },
-            onSkipLatestOccurrence: { [weak self] occurrenceID in
-                self?.setOccurrenceSkipped(taskID: occurrenceID, isSkipped: true)
-            }
+            onToggleSkip: { [weak self] in self?.toggleSkip($0) }
         )
     }
 
     override func actions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, let id = line.taskID, let task = store.task(for: id) else { return [] }
         return taskRowMenuActions(for: task, rowID: Self.rowID(for: line.id))
-    }
-
-    override func leadingSwipeActions(for line: PageEditorLine) -> [RowAction] {
-        guard line.kind == .task, let id = line.taskID, store.task(for: id) != nil else { return [] }
-        return [openRowAction(for: id)]
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
@@ -765,29 +731,12 @@ final class ProjectPageViewController: PageEditorViewController {
     /// latest `TaskNode` for `targetID` if it still exists.
     private func performAfterSettling(
         on targetID: UUID,
-        savesAll: Bool = false,
         _ action: (ProjectPageViewController, TaskNode) -> Void
     ) {
         view.endEditing(true)
-        if savesAll {
-            _ = saveNow()
-        } else {
-            settle()
-        }
+        saveNow()
         guard let latest = store.task(for: targetID) else { return }
         action(self, latest)
-    }
-
-    private func openRowAction(for subtaskID: UUID) -> RowAction {
-        RowAction(
-            title: AppStrings.localized("page.menu.openTask"),
-            swipeTitle: AppStrings.localized("project.swipe.open"),
-            symbol: "arrow.up.forward.square",
-            allowsFullSwipe: true,
-            tint: UIColor(resource: .accent)
-        ) { [weak self] in
-            self?.openSubtask(subtaskID)
-        }
     }
 
     private func taskRowTrailingSwipeActions(for task: TaskNode) -> [RowAction] {
@@ -824,7 +773,12 @@ final class ProjectPageViewController: PageEditorViewController {
         let isBlocked = store.hasActiveTimer(inTaskSubtree: task.id)
 
         var items: [RowAction] = [
-            openRowAction(for: task.id),
+            RowAction(
+                title: AppStrings.localized("page.menu.openTask"),
+                symbol: "arrow.up.forward.square"
+            ) { [weak self] in
+                self?.openSubtask(task.id)
+            },
             RowAction(
                 title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
                 symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
@@ -841,14 +795,7 @@ final class ProjectPageViewController: PageEditorViewController {
             },
         ]
 
-        if let skip = skipActionState(for: task) {
-            items.append(RowAction(
-                title: AppStrings.localized(skip.isSkipped ? "project.menu.undoSkip" : "task.attr.repeat.skipThis"),
-                symbol: skip.isSkipped ? "arrow.uturn.backward" : "forward.end"
-            ) { [weak self] in
-                self?.setOccurrenceSkipped(taskID: skip.occurrenceTaskID, isSkipped: skip.isSkipped == false)
-            })
-        }
+        if let skip = skipAction(for: task) { items.append(skip) }
 
         items += [
             RowAction(
@@ -883,7 +830,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     func openSubtask(_ subtaskID: UUID) {
-        performAfterSettling(on: subtaskID, savesAll: true) { page, latest in
+        performAfterSettling(on: subtaskID) { page, latest in
             page.store.openTaskDetail(latest.id, in: page.returnDestination, fromTask: page.taskID)
         }
     }
@@ -904,23 +851,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private func toggleFavorite() {
         guard let task = store.task(for: taskID) else { return }
-        let target = store.rowActionTarget(for: task)
-        let previousIDs = store.quickStartTaskIDs
-        let isFavorited = store.isFavorited(target)
-        let nextIDs: [UUID] = if isFavorited {
-            previousIDs.filter { $0 != target.favoriteTaskID && $0 != target.displayTask.id }
-        } else {
-            previousIDs + [target.favoriteTaskID]
-        }
-        guard context.feedbackRouter.perform({ try store.setQuickStartTaskIDs(nextIDs) }) != nil else { return }
-        let messageKey = isFavorited ? "tasks.undo.unfavoritedFormat" : "tasks.undo.favoritedFormat"
-        UndoToast.show(
-            in: self,
-            message: String(format: AppStrings.localized(messageKey), target.displayTask.title),
-            actionName: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite")
-        ) { [context] in
-            context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) }
-        }
+        TaskActions.toggleFavorite(store.rowActionTarget(for: task), in: context, presenter: self)
     }
 
     private var headerMenuElements: [UIMenuElement] {
@@ -965,14 +896,7 @@ final class ProjectPageViewController: PageEditorViewController {
             self?.toggleHideCompleted()
         })
 
-        if let skip = skipActionState(for: task) {
-            items.append(RowAction(
-                title: AppStrings.localized(skip.isSkipped ? "project.menu.undoSkip" : "task.attr.repeat.skipThis"),
-                symbol: skip.isSkipped ? "arrow.uturn.backward" : "forward.end"
-            ) { [weak self] in
-                self?.setOccurrenceSkipped(taskID: skip.occurrenceTaskID, isSkipped: skip.isSkipped == false)
-            })
-        }
+        if let skip = skipAction(for: task) { items.append(skip) }
 
         if store.isTaskAvailableForTracking(actionTask) {
             let targetID = actionTask.id
@@ -980,7 +904,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 title: AppStrings.addTime,
                 symbol: "calendar.badge.plus"
             ) { [weak self] in
-                self?.performAfterSettling(on: targetID, savesAll: true) { page, latest in
+                self?.performAfterSettling(on: targetID) { page, latest in
                     page.context.presentationRouter.presentManualTime(taskID: latest.id, using: page.store)
                 }
             })
@@ -990,7 +914,7 @@ final class ProjectPageViewController: PageEditorViewController {
             title: AppStrings.localized("tasks.action.move"),
             symbol: "folder"
         ) { [weak self] in
-            self?.performAfterSettling(on: task.id, savesAll: true) { page, latest in
+            self?.performAfterSettling(on: task.id) { page, latest in
                 TaskActions.presentMove(
                     for: [latest],
                     currentCategoryID: page.store.effectiveCategory(for: latest)?.id,
@@ -1074,13 +998,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func restoreHeaderTitle(_ targetTitle: String, current: String) {
-        guard let task = store.task(for: taskID) else { return }
-        let stored = store.editorDraft(for: task)
-        var draft = stored
-        draft.title = targetTitle
-        guard context.feedbackRouter.perform({
-            try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
-        }) != nil else { return }
+        guard editTask({ $0.title = targetTitle }) else { return }
         registerHeaderTitleUndo(from: targetTitle, to: current)
     }
 
@@ -1108,13 +1026,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func restoreHeaderNotes(_ targetNotes: String, current: String) {
-        guard let task = store.task(for: taskID) else { return }
-        let stored = store.editorDraft(for: task)
-        var draft = stored
-        draft.notes = targetNotes
-        guard context.feedbackRouter.perform({
-            try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
-        }) != nil else { return }
+        guard editTask({ $0.notes = targetNotes }) else { return }
         isAddingNotes = UserText.note(targetNotes) != nil
         registerHeaderNotesUndo(from: targetNotes, to: current)
     }
@@ -1125,20 +1037,12 @@ final class ProjectPageViewController: PageEditorViewController {
         guard let task = store.task(for: taskID) else { return }
         let draft = store.editorDraft(for: task)
         let picker = SymbolPickerViewController(symbolName: draft.iconName, colorHex: draft.colorHex) { [weak self] symbol, color in
-            self?.applySymbol(iconName: symbol, colorHex: color)
+            self?.editTask {
+                $0.iconName = symbol
+                $0.colorHex = color
+            }
         }
         show(picker, sender: nil)
-    }
-
-    private func applySymbol(iconName: String, colorHex: String) {
-        guard let task = store.task(for: taskID) else { return }
-        let stored = store.editorDraft(for: task)
-        var draft = stored
-        draft.iconName = iconName
-        draft.colorHex = colorHex
-        _ = context.feedbackRouter.perform {
-            try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
-        }
     }
 
     private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID targetTaskID: UUID) {
@@ -1159,48 +1063,25 @@ final class ProjectPageViewController: PageEditorViewController {
         }
     }
 
-    func setOccurrenceSkipped(taskID occurrenceTaskID: UUID, isSkipped: Bool) {
-        guard context.feedbackRouter.perform({
-            try store.setOccurrenceSkipped(taskID: occurrenceTaskID, isSkipped: isSkipped)
-        }) != nil else { return }
-        let message = AppStrings.localized(isSkipped ? "project.undo.skipped" : "project.undo.unskipped")
-        UndoToast.show(
-            in: self,
-            message: message,
-            actionName: AppStrings.localized(isSkipped ? "task.attr.repeat.skipThis" : "project.menu.undoSkip")
-        ) { [context] in
-            context.feedbackRouter.perform {
-                try context.store.setOccurrenceSkipped(taskID: occurrenceTaskID, isSkipped: isSkipped == false)
-            }
+    func skipAction(for task: TaskNode) -> RowAction? {
+        store.occurrenceSkip(for: task).map { skip in
+            RowAction(title: skip.actionTitle, symbol: skip.actionSymbol) { [weak self] in self?.toggleSkip(skip) }
         }
     }
 
-    private func skipActionState(for task: TaskNode) -> (occurrenceTaskID: UUID, isSkipped: Bool)? {
-        if let summary = store.recurrenceSummary(forTemplateTaskID: task.id),
-           summary.isEnabled,
-           let latestID = summary.latestOccurrenceTaskID,
-           let latestTask = store.task(for: latestID)
-        {
-            if summary.isLatestOccurrenceSkipped {
-                return (latestID, true)
-            }
-            if latestTask.isCompleted == false {
-                return (latestID, false)
-            }
-            return nil
-        }
-        if let occurrence = store.taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == task.id }),
-           let summary = store.recurrenceSummary(forTemplateTaskID: occurrence.templateTaskID),
-           summary.latestOccurrenceTaskID == task.id
-        {
-            if summary.isLatestOccurrenceSkipped {
-                return (task.id, true)
-            }
-            if task.isCompleted == false {
-                return (task.id, false)
+    private func toggleSkip(_ skip: TaskOccurrenceSkip) {
+        guard context.feedbackRouter.perform({
+            try store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped == false)
+        }) != nil else { return }
+        UndoToast.show(
+            in: self,
+            message: AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped"),
+            actionName: skip.actionTitle
+        ) { [context] in
+            context.feedbackRouter.perform {
+                try context.store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
             }
         }
-        return nil
     }
 
     static func completedTimestampText(_ date: Date) -> String {
@@ -1210,37 +1091,33 @@ final class ProjectPageViewController: PageEditorViewController {
         return String(format: AppStrings.localized("project.completedAtFormat"), dayText, timeText)
     }
 
+    /// A date says by itself which one it is. The other values need the name of the attribute.
     private static func attributeUndoMessage(
         from previous: TaskAttributeValues,
         to next: TaskAttributeValues
     ) -> String {
-        let now = Date()
+        func named(_ nameKey: String, _ value: String?) -> String {
+            String(
+                format: AppStrings.localized("project.undo.attributeFormat"),
+                AppStrings.localized(nameKey),
+                value ?? AppStrings.localized("project.undo.clearedAttribute")
+            )
+        }
         if previous.startDayKey != next.startDayKey {
-            if let text = TaskAttributeFormatter.startDayText(dayKey: next.startDayKey, now: now) { return text }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return TaskAttributeFormatter.startDayText(dayKey: next.startDayKey) ?? named("task.attr.start", nil)
         }
         if previous.dueAt != next.dueAt {
-            if let dueAt = next.dueAt { return TaskAttributeFormatter.dueText(date: dueAt, now: now) }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return next.dueAt.map { TaskAttributeFormatter.dueText(date: $0) } ?? named("task.attr.due", nil)
         }
         if previous.remindAt != next.remindAt {
-            if let remindAt = next.remindAt { return TaskAttributeFormatter.remindText(date: remindAt, now: now) }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return next.remindAt.map { TaskAttributeFormatter.remindText(date: $0) } ?? named("task.attr.remind", nil)
         }
         if previous.recurrence != next.recurrence {
-            if let text = TaskAttributeFormatter.recurrenceText(draft: next.recurrence) { return text }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return named("task.attr.repeat", TaskAttributeFormatter.recurrenceText(draft: next.recurrence))
         }
         if previous.estimatedMinutes != next.estimatedMinutes {
-            if let text = TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes) { return text }
-            return AppStrings.localized("project.undo.clearedAttribute")
+            return named("task.attr.estimate", TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes))
         }
-        if previous.quantityGoal != next.quantityGoal {
-            if let goal = next.quantityGoal {
-                return TaskAttributeFormatter.quantityText(goal: goal)
-            }
-            return AppStrings.localized("project.undo.clearedAttribute")
-        }
-        return AppStrings.localized("project.undo.updatedAttribute")
+        return named("task.attr.quantity", next.quantityGoal.map { TaskAttributeFormatter.quantityText(goal: $0) })
     }
 }

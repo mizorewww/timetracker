@@ -257,5 +257,20 @@ nonisolated struct TaskRecurrenceSummary: Equatable, Sendable {
     let summaryText: String
     let isEnabled: Bool
     let latestOccurrenceTaskID: UUID?
+    let latestOccurrenceDayKey: String?
     let isLatestOccurrenceSkipped: Bool
+}
+
+/// The latest day of a repeating task, which can be skipped or taken back.
+nonisolated struct TaskOccurrenceSkip: Equatable, Sendable {
+    let taskID: UUID
+    let isSkipped: Bool
+
+    var actionTitle: String {
+        AppStrings.localized(isSkipped ? "project.menu.undoSkip" : "task.attr.repeat.skipThis")
+    }
+
+    var actionSymbol: String {
+        isSkipped ? "arrow.uturn.backward" : "forward.end"
+    }
 }

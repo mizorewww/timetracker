@@ -23,10 +23,11 @@ struct ProjectListRowContent: Hashable {
     let visual: TaskVisualPresentation
     /// Shown only in search results so nested matches name their project.
     var parentPath: String?
+    var dates: String?
+    var isOverdue = false
     var isRepeating = false
     var isCompleted = false
     var trailing: Trailing = .none
-    var accessibilityLabel: String
     var accessibilityValue: String?
     var accessibilityHint: String?
 }
@@ -40,6 +41,7 @@ final class ProjectListRowView: UIView {
     private let icon = IconView(.title3)
     private let titleLabel = UILabel()
     private let pathLabel = UILabel()
+    private let datesLabel = UILabel()
     private let textStack = UIStackView()
     private let summaryStack = UIStackView()
     private let accessoryStack = UIStackView()
@@ -50,7 +52,9 @@ final class ProjectListRowView: UIView {
     private let timerButton = TaskTimerButton()
     private let mainStack = UIStackView()
 
+    private var summaryFullWidth: Constraint?
     private var shown: ProjectListRowContent?
+    private var isSelecting = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -69,8 +73,10 @@ final class ProjectListRowView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(_ content: ProjectListRowContent) {
-        guard content != shown else { return }
+    /// While rows are selected a tap anywhere selects, so the timer button is away.
+    func configure(_ content: ProjectListRowContent, isSelecting: Bool) {
+        guard content != shown || isSelecting != self.isSelecting else { return }
+        self.isSelecting = isSelecting
         let sameTask = shown?.taskID == content.taskID
         shown = content
 
@@ -81,10 +87,13 @@ final class ProjectListRowView: UIView {
             applyTitle(content)
             pathLabel.text = content.parentPath
             pathLabel.hide(when: content.parentPath == nil)
+            datesLabel.text = content.dates
+            datesLabel.textColor = content.isOverdue ? .systemRed : .secondaryLabel
+            datesLabel.hide(when: content.dates == nil)
 
             configureTrailing(content)
 
-            summaryStack.accessibilityLabel = content.accessibilityLabel
+            summaryStack.accessibilityLabel = content.title
             summaryStack.accessibilityValueBlock = { [weak self] in
                 guard let self, elapsedLabel.isHidden == false else { return content.accessibilityValue }
                 return [content.accessibilityValue, elapsedLabel.text].compactMap(\.self).joined(separator: ", ")
@@ -109,13 +118,17 @@ final class ProjectListRowView: UIView {
 
         pathLabel.font = .preferredFont(forTextStyle: .caption1)
         pathLabel.textColor = .secondaryLabel
-        pathLabel.adjustsFontForContentSizeCategory = true
-        pathLabel.lineBreakMode = .byTruncatingTail
+        datesLabel.font = .preferredFont(forTextStyle: .footnote)
+        for label in [pathLabel, datesLabel] {
+            label.adjustsFontForContentSizeCategory = true
+            label.lineBreakMode = .byTruncatingTail
+        }
 
         textStack.axis = .vertical
         textStack.spacing = 2
         textStack.addArrangedSubview(titleLabel)
         textStack.addArrangedSubview(pathLabel)
+        textStack.addArrangedSubview(datesLabel)
 
         summaryStack.axis = .horizontal
         summaryStack.spacing = 12
@@ -164,6 +177,10 @@ final class ProjectListRowView: UIView {
         mainStack.addArrangedSubview(summaryStack)
         mainStack.addArrangedSubview(accessoryStack)
         mainStack.pin(to: self)
+        // With the buttons below, nothing else gives the title its width.
+        summaryStack.snp.makeConstraints { make in
+            summaryFullWidth = make.width.equalTo(mainStack).constraint
+        }
     }
 
     private func applyTitle(_ content: ProjectListRowContent) {
@@ -175,7 +192,9 @@ final class ProjectListRowView: UIView {
         )
         if content.isRepeating {
             attributed.append(NSAttributedString(string: " ", attributes: [.font: font]))
-            let symbolConfig = UIImage.SymbolConfiguration(textStyle: .footnote)
+            let symbolConfig = UIImage.SymbolConfiguration(
+                font: .preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
+            )
             if let image = UIImage(systemName: "repeat", withConfiguration: symbolConfig)?
                 .withTintColor(.secondaryLabel, renderingMode: .alwaysOriginal)
             {
@@ -197,13 +216,13 @@ final class ProjectListRowView: UIView {
             elapsedLabel.stop()
         case let .timer(kind):
             elapsedLabel.stop()
-            timerButton.configure(kind: kind, taskTitle: content.title)
-            timerButton.hide(when: false)
+            timerButton.configure(kind: kind, taskTitle: content.title, style: .quiet)
+            timerButton.hide(when: isSelecting)
         case let .running(startedAt):
             elapsedLabel.configure(startedAt: startedAt, endedAt: nil)
             elapsedLabel.hide(when: false)
-            timerButton.configure(kind: .stop, taskTitle: content.title)
-            timerButton.hide(when: false)
+            timerButton.configure(kind: .stop, taskTitle: content.title, style: .quiet)
+            timerButton.hide(when: isSelecting)
         case let .subtasks(label, hasRunningDescendant):
             elapsedLabel.stop()
             runningDot.hide(when: hasRunningDescendant == false)
@@ -226,13 +245,15 @@ final class ProjectListRowView: UIView {
         let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         titleLabel.numberOfLines = isLarge ? 0 : 2
         pathLabel.numberOfLines = isLarge ? 0 : 1
+        datesLabel.numberOfLines = isLarge ? 0 : 1
+        summaryFullWidth?.isActive = isLarge
         mainStack.axis = isLarge ? .vertical : .horizontal
         mainStack.alignment = isLarge ? .leading : .center
         summaryStack.alignment = isLarge ? .top : .center
     }
 }
 
-// MARK: - Category Header Cell View (draggable in Projects list)
+// MARK: - Category Header Cell View
 
 struct ProjectCategoryHeaderContent: Hashable {
     let sectionID: String
@@ -306,6 +327,9 @@ final class ProjectCategoryHeaderCellView: UIView {
         rowStack.spacing = 4
         rowStack.addArrangedSubview(headerTapArea)
         rowStack.addArrangedSubview(menuButton)
+        headerTapArea.snp.makeConstraints { make in
+            make.height.greaterThanOrEqualTo(Theme.minimumTarget)
+        }
 
         containerStack.axis = .vertical
         containerStack.spacing = 10

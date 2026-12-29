@@ -8,7 +8,7 @@ struct PageLineAttributeChips {
     let context: TaskAttributeContext
     weak var presenter: UIViewController?
     let onChange: (TaskAttributeValues) -> Void
-    let onSkipLatestOccurrence: (UUID) -> Void
+    let onToggleSkip: (TaskOccurrenceSkip) -> Void
 }
 
 /// Content view for one `PageEditorLine` inside `ViewConfiguration<PageLineView>`.
@@ -33,7 +33,9 @@ final class PageLineView: UIView {
     private let nextActionsContainer = UIStackView()
     private let elapsedLabel = ElapsedTimeLabel()
     private let compactTimerButton = TaskTimerButton()
-    private let trailingTimerStack = UIStackView()
+    /// Opens the page of the task that is being edited, as in Reminders.
+    private let openButton = UIButton(type: .detailDisclosure)
+    private let trailingStack = UIStackView()
     private let textColumn = UIStackView()
     /// Text column and (for normal task rows) the timer controls.
     private let contentRow = UIStackView()
@@ -49,6 +51,8 @@ final class PageLineView: UIView {
     private var lineID: UUID?
     private var kind: PageLineKind = .text
     private var depth = 0
+    /// The list then shows a circle of its own, which must not be mixed up with the one that completes.
+    private var isSelecting = false
     private var isNext = false
 
     override init(frame: CGRect) {
@@ -70,12 +74,14 @@ final class PageLineView: UIView {
         showPlaceholder: Bool,
         swapOptions: [(id: UUID, title: String)],
         attributeChips: PageLineAttributeChips? = nil,
+        isSelecting: Bool = false,
         editor: PageEditorViewController
     ) {
         let isSame = lineID == line.id
         lineID = line.id
         kind = line.kind
         self.depth = max(0, depth)
+        self.isSelecting = isSelecting
         self.editor = editor
         let task = line.kind == .task ? line.task : nil
         isNext = task?.isNext == true
@@ -106,7 +112,7 @@ final class PageLineView: UIView {
             }
         }
 
-        completionButton.isHidden = line.kind != .task
+        completionButton.isHidden = line.kind != .task || isSelecting
         if line.kind == .task {
             completionButton.configure(
                 isCompleted: isDone, colorHex: task?.colorHex ?? ChecklistVisualSanitizer.defaultColor,
@@ -132,10 +138,9 @@ final class PageLineView: UIView {
         }
 
         var showNextActions = false
-        var showCompactTimer = false
         if isNext, let task, let timerKind = task.timerKind {
             showNextActions = true
-            setArranged([], in: trailingTimerStack)
+            trailingStack.setArranged([])
             prominentTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .prominent)
             prominentTimerButton.accessibilityIdentifier = task.runningIdentifier ?? "home.nextUp.timer"
             swapButton.menu = swapOptions.isEmpty ? nil : UIMenu(children: swapOptions.map { opt in
@@ -147,19 +152,18 @@ final class PageLineView: UIView {
             if task.runningSince != nil { actions.append(elapsedLabel) }
             if !swapOptions.isEmpty { actions.append(swapButton) }
             actions.append(moreButton)
-            setArranged(actions, in: nextActionsRow)
+            nextActionsRow.setArranged(actions)
         } else {
-            setArranged([], in: nextActionsRow)
+            nextActionsRow.setArranged([])
             swapButton.menu = nil
-            if let task, let timerKind = task.timerKind {
-                showCompactTimer = true
+            var items: [UIView] = attributeChips == nil ? [] : [openButton]
+            if isSelecting == false, let task, let timerKind = task.timerKind {
                 compactTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .quiet)
                 compactTimerButton.accessibilityIdentifier = task.runningIdentifier
-                let items: [UIView] = task.runningSince != nil ? [elapsedLabel, compactTimerButton] : [compactTimerButton]
-                setArranged(items, in: trailingTimerStack)
-            } else {
-                setArranged([], in: trailingTimerStack)
+                if task.runningSince != nil { items.append(elapsedLabel) }
+                items.append(compactTimerButton)
             }
+            trailingStack.setArranged(items)
         }
 
         var columnViews: [UIView] = []
@@ -168,19 +172,19 @@ final class PageLineView: UIView {
         if !details.isEmpty { columnViews.append(detailsLabel) }
         if !reason.isEmpty { columnViews.append(reasonLabel) }
         if showNextActions { columnViews.append(nextActionsContainer) }
-        setArranged(columnViews, in: textColumn)
+        textColumn.setArranged(columnViews)
 
-        setArranged(showCompactTimer ? [textColumn, trailingTimerStack] : [textColumn], in: contentRow)
+        contentRow.setArranged(trailingStack.arrangedSubviews.isEmpty ? [textColumn] : [textColumn, trailingStack])
 
         if let attributeChips {
             attributeChipsView.presenter = attributeChips.presenter
             attributeChipsView.onChange = attributeChips.onChange
-            attributeChipsView.onSkipLatestOccurrence = attributeChips.onSkipLatestOccurrence
+            attributeChipsView.onToggleSkip = attributeChips.onToggleSkip
             attributeChipsView.configure(values: attributeChips.values, context: attributeChips.context)
-            setArranged([topContainer, attributeChipsView], in: outerStack)
+            outerStack.setArranged([topContainer, attributeChipsView])
         } else {
             // Keep callbacks intact if a picker sheet is still finishing after focus left.
-            setArranged([topContainer], in: outerStack)
+            outerStack.setArranged([topContainer])
         }
 
         updateForContentSize()
@@ -206,18 +210,6 @@ final class PageLineView: UIView {
             scene.open(url, options: nil, completionHandler: nil)
         } else {
             UIApplication.shared.open(url)
-        }
-    }
-
-    private func setArranged(_ views: [UIView], in stack: UIStackView) {
-        guard stack.arrangedSubviews != views else { return }
-        for view in stack.arrangedSubviews where !views.contains(view) {
-            stack.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-        for (index, view) in views.enumerated() {
-            if stack.arrangedSubviews.indices.contains(index), stack.arrangedSubviews[index] === view { continue }
-            stack.insertArrangedSubview(view, at: index)
         }
     }
 
@@ -260,6 +252,13 @@ final class PageLineView: UIView {
             completion(editor?.menuElements(for: id) ?? [])
         }])
 
+        openButton.accessibilityLabel = AppStrings.localized("page.menu.openTask")
+        openButton.accessibilityIdentifier = "page.line.open"
+        openButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        openButton.snp.makeConstraints { make in
+            make.width.height.greaterThanOrEqualTo(Theme.minimumTarget)
+        }
+        openButton.onlyAction(for: .primaryActionTriggered) { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.openTask($1) } } }
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleCompletion($1) } } }
         let onTimer: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleTimer($1) } } }
         let onStartAlongside: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.startTimerAlongside($1) } } }
@@ -278,9 +277,9 @@ final class PageLineView: UIView {
         nextActionsContainer.directionalLayoutMargins = .init(top: 8, leading: 0, bottom: 0, trailing: 0)
         nextActionsContainer.addArrangedSubview(nextActionsRow)
 
-        trailingTimerStack.spacing = 6; trailingTimerStack.alignment = .center
-        trailingTimerStack.setContentHuggingPriority(.required, for: .horizontal)
-        trailingTimerStack.setContentCompressionResistancePriority(.required, for: .horizontal)
+        trailingStack.spacing = 6; trailingStack.alignment = .center
+        trailingStack.setContentHuggingPriority(.required, for: .horizontal)
+        trailingStack.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         textColumn.axis = .vertical; textColumn.spacing = 4
         textColumn.isLayoutMarginsRelativeArrangement = true; textColumn.insetsLayoutMarginsFromSafeArea = false
@@ -307,7 +306,7 @@ final class PageLineView: UIView {
             completionBottom = make.bottom.lessThanOrEqualToSuperview().constraint
         }
 
-        attributeChipsView.contentInsets = .init(top: 2, leading: 4, bottom: 6, trailing: 4)
+        attributeChipsView.scrollsToScreenEdges = true
 
         outerStack.axis = .vertical
         outerStack.spacing = 2
@@ -335,7 +334,9 @@ final class PageLineView: UIView {
         case .task:
             completionButton.updateTraitsIfNeeded()
             let circle = completionButton.intrinsicContentSize
-            contentLeading?.update(offset: indent + circle.width + 4)
+            let leading = indent + (isSelecting ? 0 : circle.width + 4)
+            contentLeading?.update(offset: leading)
+            attributeChipsView.contentInsets = .init(top: 2, leading: leading, bottom: 6, trailing: 0)
             completionBottom?.activate()
             let margin = isNext ? 0 : max(0, floor((circle.height - lineH) / 2))
             textColumn.directionalLayoutMargins = .init(top: margin, leading: 0, bottom: margin, trailing: 0)
@@ -397,10 +398,10 @@ extension PageLineView: UIGestureRecognizerDelegate {
         // A tap that just misses a button does not start editing.
         let point = touch.location(in: topContainer)
         let actions = nextActionsRow.convert(nextActionsRow.bounds, to: topContainer)
-        let timer = trailingTimerStack.convert(trailingTimerStack.bounds, to: topContainer)
+        let timer = trailingStack.convert(trailingStack.bounds, to: topContainer)
         if kind == .task, point.x < contentRow.frame.minX
             || (nextActionsContainer.superview != nil && point.y >= actions.minY)
-            || (trailingTimerStack.superview != nil && point.x >= timer.minX)
+            || (trailingStack.superview != nil && point.x >= timer.minX)
         {
             return false
         }

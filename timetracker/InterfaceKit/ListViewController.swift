@@ -5,7 +5,7 @@ import UIKit
 /// `makeSections()`; reading an `@Observable` value there refreshes the list
 /// when it changes. Call `reload()` after changing local state.
 class ListViewController: UIViewController, UICollectionViewDelegate, UICollectionViewDragDelegate,
-    UICollectionViewDropDelegate, UIGestureRecognizerDelegate
+    UICollectionViewDropDelegate
 {
     private typealias DataSource = UICollectionViewDiffableDataSource<String, String>
     private typealias Snapshot = NSDiffableDataSourceSnapshot<String, String>
@@ -14,6 +14,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     let listAppearance: UICollectionLayoutListConfiguration.Appearance
     var showsSeparators: Bool { true }
+    /// Off where the system's back swipe begins on the same side.
+    var allowsFullLeadingSwipe: Bool { false }
     /// For pages that show the time or something that runs.
     private(set) lazy var clock = PageClock { [weak self] in self?.reload() }
     private(set) lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
@@ -23,10 +25,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// Updates wait while a context menu is open or a row is dragged, so the
     /// row cannot move away.
     private var isHoldingUpdates = false
-    private var activeDragPayload: Any?
     private(set) var isMultiSelecting = false
     private(set) var selectedEditingRowIDs: Set<String> = []
-    private var bottomBarBeforeMultiSelect: UIView?
 
     /// Subclasses that allow multi-select return true and mark selectable rows
     /// with `ListRow.isSelectableInEditingMode`.
@@ -78,16 +78,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         isScrollingToTop = false
     }
 
-    /// For rows with both an order and a menu: a finger held still opens the
-    /// menu, one that moves drags the row.
-    var liftsRows = false {
-        didSet {
-            collectionView.dragInteractionEnabled = liftsRows
-            collectionView.dragDelegate = liftsRows ? self : nil
-            collectionView.dropDelegate = liftsRows ? self : nil
-        }
-    }
-
     /// Keeps the bar off the timer or the keyboard below it.
     private static let bottomBarSpacing: CGFloat = 8
 
@@ -123,6 +113,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         collectionView.bottomEdgeEffect.style = bottomBar == nil ? .automatic : .hard
         guard let bottomBar else { return }
         bottomBar.addInteraction(bottomBarEdge)
+        // The undo message pulls towards the bottom and would flatten the bar.
+        bottomBar.setContentCompressionResistancePriority(.required, for: .vertical)
         bottomBar.snp.makeConstraints { make in
             make.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
             make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).offset(-Self.bottomBarSpacing)
@@ -139,12 +131,12 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         collectionView.verticalScrollIndicatorInsets.bottom = height
     }
 
-    /// Drags a row by touch.
-    private let press = UILongPressGestureRecognizer()
-
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.delegate = self
+        collectionView.dragDelegate = self
+        collectionView.dropDelegate = self
+        collectionView.dragInteractionEnabled = true
         collectionView.allowsMultipleSelectionDuringEditing = true
         collectionView.keyboardDismissMode = .interactive
         // Arrow keys walk through the sidebar's pages; elsewhere a row acts, so
@@ -160,15 +152,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             make.bottom.equalTo(view.keyboardLayoutGuide.snp.top)
         }
         setContentScrollView(collectionView)
-        press.addTarget(self, action: #selector(dragRow))
-        // The mouse scrolls without dragging, so it moves a row at once.
-        let drag = UIPanGestureRecognizer(target: self, action: #selector(dragRow))
-        press.allowedTouchTypes = [UITouch.TouchType.direct, .pencil].map { $0.rawValue as NSNumber }
-        drag.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
-        for gesture in [press, drag] {
-            gesture.delegate = self
-            collectionView.addGestureRecognizer(gesture)
-        }
         view.addLayoutGuide(areaAboveBottomBar)
         showBottomBar()
     }
@@ -190,6 +173,13 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         clock.stop()
     }
 
+    // MARK: - Undo
+
+    /// The page takes a shake or ⌘Z while no text has the caret. Without its own input view a menu would bring the keyboard up.
+    override var canBecomeFirstResponder: Bool { true }
+    override var inputView: UIView? { noInputView }
+    private let noInputView = UIView()
+
     // MARK: - Multi-Select (System Editing Mode)
 
     func setMultiSelecting(_ editing: Bool, initialRowID: String? = nil, animated: Bool = true) {
@@ -204,7 +194,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         willChangeMultiSelecting(editing)
         isMultiSelecting = editing
         if editing {
-            bottomBarBeforeMultiSelect = bottomBar
             selectedEditingRowIDs = []
             collectionView.isEditing = true
             if let initialRowID, rows[initialRowID]?.isSelectableInEditingMode == true {
@@ -218,8 +207,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                 collectionView.deselectItem(at: indexPath, animated: animated)
             }
             collectionView.isEditing = false
-            bottomBar = bottomBarBeforeMultiSelect
-            bottomBarBeforeMultiSelect = nil
+            bottomBar = nil
             synchronizeSelection()
         }
         didChangeMultiSelecting(editing)
@@ -610,21 +598,12 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             if let tint = action.tint { contextual.backgroundColor = tint }
             return contextual
         })
-        // The start side is where the system's back swipe begins.
-        configuration.performsFirstActionWithFullSwipe = side == \.trailingSwipe && first.allowsFullSwipe && first.isDestructive == false
+        configuration.performsFirstActionWithFullSwipe = (side == \.trailingSwipe || allowsFullLeadingSwipe)
+            && first.allowsFullSwipe && first.isDestructive == false
         return configuration
     }
 
     // MARK: - Dragging rows
-
-    /// A long press drags a row, like the reorder control some rows show.
-    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        guard liftsRows == false,
-              collectionView.isEditing == false,
-              let indexPath = collectionView.indexPathForItem(at: gesture.location(in: collectionView))
-        else { return false }
-        return canDrag(at: indexPath)
-    }
 
     private func isEditingCell(at indexPath: IndexPath) -> Bool {
         collectionView.cellForItem(at: indexPath)?.containsFirstResponder == true
@@ -637,33 +616,22 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             && isEditingCell(at: indexPath) == false
     }
 
-    /// Returns a drag payload if the row at `indexPath` can be dragged.
-    /// By default, rows in sections with `onReorder` drag within their section.
-    func dragPayload(at indexPath: IndexPath, inSection sectionID: String) -> Any? {
-        canDrag(at: indexPath) ? sectionID : nil
-    }
+    /// Called when a finger lifts a row.
+    func willDragRow(_: String) {}
 
-    /// Decides whether `payload` may drop at `destination` and optionally what
-    /// to run when it lands. Returning `nil` rejects the drop. A `nil` `perform`
-    /// lets the diffable data source handle same-section reordering.
-    func dropAction(
-        for payload: Any,
-        at _: IndexPath,
-        inSection sectionID: String
-    ) -> (intent: UICollectionViewDropProposal.Intent, perform: (() -> Void)?)? {
-        guard let source = payload as? String, sectionID == source else { return nil }
-        return (.insertAtDestinationIndexPath, nil)
+    /// Rows stay in their section, or in one of the same group.
+    private func canMoveRows(from source: String, to destination: String) -> Bool {
+        source == destination
+            || sections[source]?.reorderGroup != nil && sections[source]?.reorderGroup == sections[destination]?.reorderGroup
     }
 
     func collectionView(
         _: UICollectionView, itemsForBeginning _: any UIDragSession, at indexPath: IndexPath
     ) -> [UIDragItem] {
-        guard collectionView.isEditing == false,
-              let sectionID = dataSource.sectionIdentifier(for: indexPath.section),
-              let payload = dragPayload(at: indexPath, inSection: sectionID)
-        else { return [] }
+        guard canDrag(at: indexPath), let id = dataSource.itemIdentifier(for: indexPath) else { return [] }
+        willDragRow(id)
         let item = UIDragItem(itemProvider: NSItemProvider())
-        item.localObject = payload
+        item.localObject = dataSource.sectionIdentifier(for: indexPath.section)
         return [item]
     }
 
@@ -671,13 +639,11 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         true
     }
 
-    func collectionView(_: UICollectionView, dragSessionWillBegin session: any UIDragSession) {
-        activeDragPayload = session.items.first?.localObject
+    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
         isHoldingUpdates = true
     }
 
     func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) {
-        activeDragPayload = nil
         isHoldingUpdates = false
         reload()
     }
@@ -690,47 +656,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         _: UICollectionView, dropSessionDidUpdate session: any UIDropSession,
         withDestinationIndexPath destination: IndexPath?
     ) -> UICollectionViewDropProposal {
-        guard let payload = session.localDragSession?.items.first?.localObject ?? activeDragPayload,
-              let destination,
-              let sectionID = dataSource.sectionIdentifier(for: destination.section),
-              let action = dropAction(for: payload, at: destination, inSection: sectionID)
+        guard let source = session.localDragSession?.items.first?.localObject as? String,
+              let target = destination.flatMap({ dataSource.sectionIdentifier(for: $0.section) }),
+              canMoveRows(from: source, to: target)
         else { return UICollectionViewDropProposal(operation: .cancel) }
-        return UICollectionViewDropProposal(operation: .move, intent: action.intent)
+        return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
     }
 
-    /// The data source moves the row and reports it as `didReorder` when
-    /// `dropAction` leaves `perform` nil.
-    func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
-        guard let payload = coordinator.items.first?.dragItem.localObject ?? activeDragPayload,
-              let destination = coordinator.destinationIndexPath,
-              let sectionID = dataSource.sectionIdentifier(for: destination.section)
-        else { return }
-        dropAction(for: payload, at: destination, inSection: sectionID)?.perform?()
-    }
-
-    @objc private func dragRow(_ gesture: UIGestureRecognizer) {
-        let location = gesture.location(in: collectionView)
-        switch gesture.state {
-        case .began:
-            guard let indexPath = collectionView.indexPathForItem(at: location),
-                  collectionView.beginInteractiveMovementForItem(at: indexPath) else { return }
-            isHoldingUpdates = true
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        case .changed:
-            collectionView.updateInteractiveMovementTargetPosition(
-                CGPoint(x: collectionView.bounds.midX, y: location.y)
-            )
-        case .ended:
-            isHoldingUpdates = false
-            collectionView.endInteractiveMovement()
-            // Catches up with what changed meanwhile, or undoes a refused move.
-            reload()
-        default:
-            isHoldingUpdates = false
-            collectionView.cancelInteractiveMovement()
-            reload()
-        }
-    }
+    /// The data source moves the row and reports it as `didReorder`.
+    func collectionView(_: UICollectionView, performDropWith _: any UICollectionViewDropCoordinator) {}
 
     /// Dragging for VoiceOver.
     private func reorderingActions(rowID: String) -> [UIAccessibilityCustomAction] {
@@ -759,15 +693,25 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     // MARK: - UICollectionViewDelegate
 
-    /// A dragged row stays among the reorderable rows of its section.
+    /// A dragged row stays among the reorderable rows of a section it may be in.
     func collectionView(
         _: UICollectionView,
         targetIndexPathForMoveOfItemFromOriginalIndexPath original: IndexPath,
         atCurrentIndexPath _: IndexPath,
         toProposedIndexPath proposed: IndexPath
     ) -> IndexPath {
-        guard let sectionID = dataSource.sectionIdentifier(for: original.section), let section = sections[sectionID],
-              let first = section.rows.firstIndex(where: \.isReorderable),
+        guard let sectionID = dataSource.sectionIdentifier(for: original.section), let section = sections[sectionID]
+        else { return original }
+        if proposed.section != original.section,
+           let targetID = dataSource.sectionIdentifier(for: proposed.section), let target = sections[targetID],
+           canMoveRows(from: sectionID, to: targetID)
+        {
+            // A section without such rows takes it below its title row.
+            let first = target.rows.firstIndex(where: \.isReorderable) ?? min(1, target.rows.count)
+            let end = target.rows.lastIndex(where: \.isReorderable).map { $0 + 1 } ?? first
+            return IndexPath(item: min(max(proposed.item, first), end), section: proposed.section)
+        }
+        guard let first = section.rows.firstIndex(where: \.isReorderable),
               let last = section.rows.lastIndex(where: \.isReorderable)
         else { return original }
         let item = proposed.section == original.section
@@ -854,15 +798,11 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
               let id = dataSource.itemIdentifier(for: indexPath),
               let row = rows[id]
         else { return nil }
-        let isTouch = collectionView.panGestureRecognizer.numberOfTouches > 0 || press.numberOfTouches > 0
-        let actions = liftsRows && isTouch ? row.menu : row.contextMenu
-        guard actions.isEmpty == false,
-              // A finger held on such a row drags it.
-              liftsRows || canReorder(id) == false || press.numberOfTouches == 0
-        else { return nil }
+        // A finger held on a row without a menu only drags it.
+        let isTouch = collectionView.panGestureRecognizer.numberOfTouches > 0
+        guard (isTouch && canReorder(id) ? row.menu : row.contextMenu).isEmpty == false else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
-            guard let row = self?.rows[id] else { return nil }
-            return RowAction.menu(self?.liftsRows == true && isTouch ? row.menu : row.contextMenu)
+            self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }
         }
     }
 

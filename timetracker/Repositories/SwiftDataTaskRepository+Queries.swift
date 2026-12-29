@@ -17,7 +17,7 @@ nonisolated extension SwiftDataTaskRepository {
     /// Resolves admission for one concrete work target without materializing
     /// unrelated task, recurrence, or occurrence rows.
     func directWorkTask(id: UUID) throws -> TaskNode? {
-        guard let task = try task(id: id), task.isCompleted == false else { return nil }
+        guard let task = try task(id: id) else { return nil }
 
         var branch = [task]
         while let parentID = branch.last?.parentID, branch.contains(where: { $0.id == parentID }) == false,
@@ -25,12 +25,14 @@ nonisolated extension SwiftDataTaskRepository {
         {
             branch.append(parent)
         }
-        guard TaskTrackingAvailabilityService.visibleTaskIDs(tasks: branch).contains(id),
-              try taskRecurrenceRules(taskID: id).isEmpty,
-              try taskRecurrenceOccurrences(templateTaskID: id).isEmpty,
-              try taskRecurrenceOccurrences(generatedTaskID: id).allSatisfy({ $0.skippedAt == nil })
-        else { return nil }
-        return task
+        let rules = try taskRecurrenceRules(taskID: id)
+        // The rule of these occurrences has not synced yet.
+        if rules.isEmpty, try taskRecurrenceOccurrences(templateTaskID: id).isEmpty == false { return nil }
+        return try TaskTrackingAvailabilityService.directWorkTaskIDs(
+            tasks: branch,
+            recurrenceRules: rules,
+            recurrenceOccurrences: taskRecurrenceOccurrences(generatedTaskID: id)
+        ).contains(id) ? task : nil
     }
 
     func deletedTaskIDs() throws -> Set<UUID> {

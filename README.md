@@ -131,7 +131,7 @@ This is a personal project with one maintainer. If you find a problem, open an [
 
 ## Acknowledgments
 
-- [SnapKit](https://github.com/SnapKit/SnapKit) and [MarkdownView](https://github.com/Lakr233/MarkdownView)
+- [SnapKit](https://github.com/SnapKit/SnapKit)
 - [FlowDown](https://github.com/Lakr233/FlowDown), the design reference for the interface and animations
 
 ## License

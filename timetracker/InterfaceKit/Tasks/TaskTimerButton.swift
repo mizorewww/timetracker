@@ -257,7 +257,8 @@ final class TaskTimerButton: PressableButton {
     static func startAlongsideAction(_ onAlongside: @escaping () -> Void) -> RowAction {
         RowAction(
             title: AppStrings.localized("timer.action.startAlongside"),
-            symbol: "plus.circle"
+            symbol: "plus.circle",
+            group: .timer
         ) {
             playFeedback()
             onAlongside()
@@ -273,7 +274,8 @@ final class TaskTimerButton: PressableButton {
         [
             RowAction(
                 title: TaskTimerActionKind.switchTimer.title,
-                symbol: TaskTimerActionKind.switchTimer.labeledSystemImage
+                symbol: TaskTimerActionKind.switchTimer.labeledSystemImage,
+                group: .timer
             ) {
                 playFeedback()
                 onSwitch()

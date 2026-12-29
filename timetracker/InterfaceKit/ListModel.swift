@@ -3,10 +3,16 @@ import UIKit
 /// One action offered by a row. The same value feeds context menus, swipe
 /// actions and VoiceOver, so they cannot drift apart.
 struct RowAction {
+    enum Group {
+        case timer
+        case standard
+    }
+
     let title: String
     /// A shorter title where space is tight, such as on a swipe button.
     var swipeTitle: String?
     var symbol: String?
+    var group: Group = .standard
     var isDestructive = false
     var isEnabled = true
     /// Destructive actions never run on a full swipe.
@@ -25,10 +31,15 @@ struct RowAction {
         ) { _ in handler() }
     }
 
-    /// Destructive actions go in their own final section.
+    /// Timer actions get their own leading inline section so mis-taps never hit
+    /// completion or management actions; destructive actions go in their own final section.
     static func menu(_ actions: [RowAction]) -> UIMenu? {
         guard actions.isEmpty == false else { return nil }
-        let groups = [actions.filter { !$0.isDestructive }, actions.filter(\.isDestructive)]
+        let groups = [
+            actions.filter { !$0.isDestructive && $0.group == .timer },
+            actions.filter { !$0.isDestructive && $0.group == .standard },
+            actions.filter(\.isDestructive),
+        ]
         return UIMenu(children: groups.filter { !$0.isEmpty }.map { group in
             UIMenu(options: .displayInline, children: group.map(\.menuElement))
         })

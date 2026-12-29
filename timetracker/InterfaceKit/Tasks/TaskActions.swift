@@ -34,6 +34,7 @@ struct TaskActions {
             timer = RowAction(
                 title: AppStrings.localized("timer.action.stop"),
                 symbol: "stop.fill",
+                group: .timer,
                 tint: .systemRed
             ) {
                 TaskTimerButton.playFeedback()
@@ -46,6 +47,7 @@ struct TaskActions {
                 title: AppStrings.localized(switches ? "home.switchTimer" : "task.action.startTimer"),
                 swipeTitle: switches ? kind.title : AppStrings.localized("task.swipe.start"),
                 symbol: kind.labeledSystemImage,
+                group: .timer,
                 tint: .tintColor
             ) {
                 TaskTimerButton.playFeedback()

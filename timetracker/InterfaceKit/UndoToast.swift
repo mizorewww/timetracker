@@ -291,7 +291,7 @@ private final class UndoToastView: UIView {
             }
         }
 
-        let durationSeconds = UIAccessibility.isVoiceOverRunning ? 20 : 10
+        let durationSeconds = UIAccessibility.isVoiceOverRunning ? 20 : (hasUndoButton ? 10 : 4)
         dismissTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(durationSeconds))
             guard Task.isCancelled == false else { return }

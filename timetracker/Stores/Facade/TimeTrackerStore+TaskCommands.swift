@@ -39,29 +39,23 @@ extension TimeTrackerStore {
         return taskID
     }
 
-    func archiveSelectedTask(taskID: UUID? = nil) throws {
-        let targetID = taskID ?? selectedTaskID
-        guard let targetID else { return }
-        let wasSelected = selectedTaskID == targetID
-        try archiveTasks(taskIDs: [targetID])
-        if wasSelected {
-            selectedTaskID = suggestedTasks.first { $0.id != targetID }?.id
-        }
-    }
-
     func archiveTasks(taskIDs: [UUID]) throws {
+        let selected = selectedTaskID
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
             command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).archive(taskIDs: taskIDs) }
         )
+        if let selected, visibleTaskIDs.contains(selected) == false {
+            selectedTaskID = suggestedTasks.first?.id
+        }
     }
 
-    func unarchiveTask(taskID: UUID) throws {
+    func unarchiveTasks(taskIDs: [UUID]) throws {
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
-            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).unarchive(taskID: taskID) }
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).unarchive(taskIDs: taskIDs) }
         )
         // A repeating task may have missed its current occurrence while archived.
         materializeCurrentTaskRecurrences()

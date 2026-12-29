@@ -160,7 +160,7 @@ extension AppCommand {
             router.present(.taskCategoryEditor(TaskCategoryEditorDraft()))
         case .archiveSelectedTask:
             guard let task = store.openTask else { return }
-            router.archiveTask(task.id, using: store)
+            router.archiveTasks([task.id], using: store)
         case .showToday, .showInbox, .showTasks, .showPomodoro, .showAnalytics:
             guard let destination else { return }
             store.chooseDestination(destination)

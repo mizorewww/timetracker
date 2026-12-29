@@ -24,6 +24,13 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// row cannot move away.
     private var isHoldingUpdates = false
     private var activeDragPayload: Any?
+    private(set) var isMultiSelecting = false
+    private(set) var selectedEditingRowIDs: Set<String> = []
+    private var bottomBarBeforeMultiSelect: UIView?
+
+    /// Subclasses that allow multi-select return true and mark selectable rows
+    /// with `ListRow.isSelectableInEditingMode`.
+    var supportsMultiSelect: Bool { false }
 
     init(appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
         listAppearance = appearance
@@ -133,6 +140,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.delegate = self
+        collectionView.allowsMultipleSelectionDuringEditing = true
         collectionView.keyboardDismissMode = .interactive
         // Arrow keys walk through the sidebar's pages; elsewhere a row acts, so
         // it waits for the space bar.
@@ -165,10 +173,75 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         clock.start()
     }
 
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isMultiSelecting, isMovingFromParent || isBeingDismissed {
+            setMultiSelecting(false, animated: false)
+        }
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         clock.stop()
     }
+
+    // MARK: - Multi-Select (System Editing Mode)
+
+    func setMultiSelecting(_ editing: Bool, initialRowID: String? = nil, animated: Bool = true) {
+        guard editing != isMultiSelecting else {
+            if editing, let initialRowID, rows[initialRowID]?.isSelectableInEditingMode == true {
+                selectedEditingRowIDs.insert(initialRowID)
+                didToggleEditingRow(initialRowID, isSelected: true)
+                synchronizeEditingSelection()
+            }
+            return
+        }
+        willChangeMultiSelecting(editing)
+        isMultiSelecting = editing
+        if editing {
+            bottomBarBeforeMultiSelect = bottomBar
+            selectedEditingRowIDs = []
+            collectionView.isEditing = true
+            if let initialRowID, rows[initialRowID]?.isSelectableInEditingMode == true {
+                selectedEditingRowIDs.insert(initialRowID)
+                didToggleEditingRow(initialRowID, isSelected: true)
+            }
+            synchronizeEditingSelection()
+        } else {
+            selectedEditingRowIDs = []
+            for indexPath in collectionView.indexPathsForSelectedItems ?? [] {
+                collectionView.deselectItem(at: indexPath, animated: animated)
+            }
+            collectionView.isEditing = false
+            bottomBar = bottomBarBeforeMultiSelect
+            bottomBarBeforeMultiSelect = nil
+            synchronizeSelection()
+        }
+        didChangeMultiSelecting(editing)
+        if editing {
+            editingSelectionDidChange()
+        }
+    }
+
+    func setEditingRowSelected(_ rowID: String, isSelected: Bool) {
+        guard isMultiSelecting, rows[rowID]?.isSelectableInEditingMode == true else { return }
+        if isSelected {
+            selectedEditingRowIDs.insert(rowID)
+            if let indexPath = dataSource.indexPath(for: rowID) {
+                collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
+            }
+        } else {
+            selectedEditingRowIDs.remove(rowID)
+            if let indexPath = dataSource.indexPath(for: rowID) {
+                collectionView.deselectItem(at: indexPath, animated: false)
+            }
+        }
+    }
+
+    func willChangeMultiSelecting(_: Bool) {}
+    func didChangeMultiSelecting(_: Bool) {}
+    func didToggleEditingRow(_: String, isSelected _: Bool) {}
+    func editingSelectionDidChange() {}
 
     override func updateProperties() {
         super.updateProperties()
@@ -228,6 +301,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             guard let old = oldRows[id], let new = newRows[id] else { return false }
             return new.content == nil || new.content != old.content || new.isStale != old.isStale
                 || new.isExpanded != old.isExpanded
+                || new.isSelectableInEditingMode != old.isSelectableInEditingMode
         })
         // Rows without a `content` value refresh every time, so they say
         // nothing about whether the list looks different.
@@ -263,6 +337,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }
 
     private func synchronizeSelection() {
+        guard collectionView.isEditing == false else {
+            synchronizeEditingSelection()
+            return
+        }
         let selected = Set(rows.values.filter(\.isSelected).compactMap { dataSource.indexPath(for: $0.id) })
         let current = Set(collectionView.indexPathsForSelectedItems ?? [])
         collectionView.allowsMultipleSelection = selected.count > 1
@@ -272,6 +350,19 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         for indexPath in selected.subtracting(current) {
             collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
         }
+    }
+
+    private func synchronizeEditingSelection() {
+        selectedEditingRowIDs = selectedEditingRowIDs.filter { rows[$0]?.isSelectableInEditingMode == true }
+        let desiredPaths = Set(selectedEditingRowIDs.compactMap { dataSource.indexPath(for: $0) })
+        let currentPaths = Set(collectionView.indexPathsForSelectedItems ?? [])
+        for indexPath in currentPaths.subtracting(desiredPaths) {
+            collectionView.deselectItem(at: indexPath, animated: false)
+        }
+        for indexPath in desiredPaths.subtracting(currentPaths) {
+            collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
+        }
+        editingSelectionDidChange()
     }
 
     // MARK: - Layout and cells
@@ -291,10 +382,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                 configuration.footerMode = sectionModel.footer == nil ? .none : .supplementary
             }
             configuration.leadingSwipeActionsConfigurationProvider = { [weak self] in
-                self?.swipeActions(at: $0, side: \.leadingSwipe)
+                self?.collectionView.isEditing == true ? nil : self?.swipeActions(at: $0, side: \.leadingSwipe)
             }
             configuration.trailingSwipeActionsConfigurationProvider = { [weak self] in
-                self?.swipeActions(at: $0, side: \.trailingSwipe)
+                self?.collectionView.isEditing == true ? nil : self?.swipeActions(at: $0, side: \.trailingSwipe)
             }
             let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
             if listAppearance == .insetGrouped {
@@ -375,6 +466,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                 at: 0
             )
         }
+        if row.isSelectableInEditingMode {
+            accessories.insert(.multiselect(displayed: .whenEditing), at: 0)
+        }
         if let isExpanded = row.isExpanded {
             cell.chevron.setExpanded(isExpanded, animated: cell.shownRowID == rowID)
             accessories.append(.customView(configuration: .init(customView: cell.chevron, placement: .trailing())))
@@ -427,6 +521,24 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                 if state.isSelected { background.backgroundColor = .quaternarySystemFill }
                 cell.backgroundConfiguration = background
                 cell.contentView.alpha = row.isStale ? 0.35 : 1
+                cell.contentView.isUserInteractionEnabled = state.isEditing == false
+                if state.isEditing, row.isSelectableInEditingMode {
+                    cell.isAccessibilityElement = true
+                    cell.accessibilityLabel = row.editingAccessibilityLabel
+                    cell.accessibilityTraits = state.isSelected ? [.button, .selected] : [.button]
+                    cell.accessibilityCustomActions = []
+                } else {
+                    cell.isAccessibilityElement = false
+                    cell.accessibilityLabel = nil
+                    cell.accessibilityTraits.remove(.selected)
+                    if row.onSelect == nil {
+                        cell.accessibilityTraits.remove(.button)
+                    } else {
+                        cell.accessibilityTraits.insert(.button)
+                    }
+                    cell.accessibilityCustomActions = row.accessibilityCustomActions
+                        + (self?.reorderingActions(rowID: rowID) ?? [])
+                }
             }
             // A reused cell takes on its new row at once; only the same row
             // moves from old content to new.
@@ -488,6 +600,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// A long press drags a row, like the reorder control some rows show.
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         guard liftsRows == false,
+              collectionView.isEditing == false,
               let indexPath = collectionView.indexPathForItem(at: gesture.location(in: collectionView))
         else { return false }
         return canDrag(at: indexPath)
@@ -499,7 +612,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     /// In a row that is being edited, dragging selects text.
     private func canDrag(at indexPath: IndexPath) -> Bool {
-        dataSource.itemIdentifier(for: indexPath).map(canReorder) == true && isEditingCell(at: indexPath) == false
+        collectionView.isEditing == false
+            && dataSource.itemIdentifier(for: indexPath).map(canReorder) == true
+            && isEditingCell(at: indexPath) == false
     }
 
     /// Returns a drag payload if the row at `indexPath` can be dragged.
@@ -523,7 +638,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     func collectionView(
         _: UICollectionView, itemsForBeginning _: any UIDragSession, at indexPath: IndexPath
     ) -> [UIDragItem] {
-        guard let sectionID = dataSource.sectionIdentifier(for: indexPath.section),
+        guard collectionView.isEditing == false,
+              let sectionID = dataSource.sectionIdentifier(for: indexPath.section),
               let payload = dragPayload(at: indexPath, inSection: sectionID)
         else { return [] }
         let item = UIDragItem(itemProvider: NSItemProvider())
@@ -616,7 +732,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }
 
     private func canReorder(_ id: String) -> Bool {
-        rows[id]?.isReorderable == true && section(ofRow: id)?.onReorder != nil
+        collectionView.isEditing == false
+            && rows[id]?.isReorderable == true
+            && section(ofRow: id)?.onReorder != nil
     }
 
     // MARK: - UICollectionViewDelegate
@@ -647,19 +765,58 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         return row.actsOnFocus && row.isSelected == false
     }
 
-    func collectionView(_: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
-        row(at: indexPath)?.onSelect != nil
+    func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
+        if collectionView.isEditing {
+            return row(at: indexPath)?.isSelectableInEditingMode == true
+        }
+        return row(at: indexPath)?.onSelect != nil
     }
 
     /// Taps only run the row's action; the highlight follows `isSelected`.
-    func collectionView(_: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
+    func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
+        if collectionView.isEditing {
+            return row(at: indexPath)?.isSelectableInEditingMode == true
+        }
         row(at: indexPath)?.onSelect?()
         return false
     }
 
-    func collectionView(_: UICollectionView, shouldDeselectItemAt indexPath: IndexPath) -> Bool {
+    func collectionView(_ collectionView: UICollectionView, shouldDeselectItemAt indexPath: IndexPath) -> Bool {
+        if collectionView.isEditing {
+            return true
+        }
         row(at: indexPath)?.onSelect?()
         return false
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        guard collectionView.isEditing, let id = dataSource.itemIdentifier(for: indexPath) else { return }
+        selectedEditingRowIDs.insert(id)
+        didToggleEditingRow(id, isSelected: true)
+        editingSelectionDidChange()
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
+        guard collectionView.isEditing, let id = dataSource.itemIdentifier(for: indexPath) else { return }
+        selectedEditingRowIDs.remove(id)
+        didToggleEditingRow(id, isSelected: false)
+        editingSelectionDidChange()
+    }
+
+    func collectionView(
+        _: UICollectionView,
+        shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath
+    ) -> Bool {
+        supportsMultiSelect && row(at: indexPath)?.isSelectableInEditingMode == true
+    }
+
+    func collectionView(
+        _: UICollectionView,
+        didBeginMultipleSelectionInteractionAt _: IndexPath
+    ) {
+        if isMultiSelecting == false {
+            setMultiSelecting(true, animated: true)
+        }
     }
 
     private func row(at indexPath: IndexPath) -> ListRow? {
@@ -671,7 +828,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
         point _: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let indexPath = indexPaths.first,
+        guard collectionView.isEditing == false,
+              let indexPath = indexPaths.first,
               isEditingCell(at: indexPath) == false,
               let id = dataSource.itemIdentifier(for: indexPath),
               let row = rows[id]

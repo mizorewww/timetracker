@@ -17987,6 +17987,29 @@
         }
       }
     },
+    "tasks.action.select": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇"
+          }
+        }
+      }
+    },
     "tasks.action.unfavorite": {
       "extractionState": "manual",
       "localizations": {
@@ -18144,6 +18167,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "完成於 %@"
+          }
+        }
+      }
+    },
+    "tasks.delete.confirm.countTitleFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %d Tasks?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除 %d 个任务？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除 %d 個任務？"
           }
         }
       }
@@ -18539,6 +18585,29 @@
         }
       }
     },
+    "tasks.selection.countFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Selected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选 %d 项"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已選 %d 項"
+          }
+        }
+      }
+    },
     "tasks.subtaskProgressFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -18608,6 +18677,29 @@
         }
       }
     },
+    "tasks.undo.archivedCountFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archived %d tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已归档 %d 个任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已封存 %d 個任務"
+          }
+        }
+      }
+    },
     "tasks.undo.archivedFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -18654,6 +18746,29 @@
         }
       }
     },
+    "tasks.undo.completedCountFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed %d tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 %d 个任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 %d 個任務"
+          }
+        }
+      }
+    },
     "tasks.undo.completedFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -18673,6 +18788,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "已完成「%@」"
+          }
+        }
+      }
+    },
+    "tasks.undo.deletedCountFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted %d tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除 %d 个任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已刪除 %d 個任務"
           }
         }
       }
@@ -18719,6 +18857,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "已收藏「%@」"
+          }
+        }
+      }
+    },
+    "tasks.undo.movedCountFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved %1$d tasks to %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已将 %1$d 个任务移到“%2$@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已將 %1$d 個任務移至「%2$@」"
           }
         }
       }

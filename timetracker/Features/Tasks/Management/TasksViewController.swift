@@ -49,17 +49,29 @@ final class TasksViewController: SearchableListViewController {
     private var renderedProjectItems: [ProjectItem] = []
     private var renderedFavoriteTargets: [TaskRowActionTarget] = []
 
+    private lazy var addButton: UIBarButtonItem = {
+        let button = UIBarButtonItem(image: UIImage(systemName: "plus"), menu: UIMenu(children: [
+            // Built when the menu opens, so an update never replaces an open one.
+            UIDeferredMenuElement.uncached { [weak self] in $0(self?.addMenuElements ?? []) },
+        ]))
+        button.accessibilityLabel = AppStrings.localized("tasks.add")
+        return button
+    }()
+
+    private lazy var multiSelectToolbar = TaskMultiSelectToolbar(
+        context: context,
+        presenter: self,
+        selectedTasks: { [weak self] in self?.selectedMultiSelectTasks() ?? [] },
+        onExit: { [weak self] in self?.setMultiSelecting(false) }
+    )
+
+    override var supportsMultiSelect: Bool { true }
     override var showsSeparators: Bool { false }
 
     init(context: SceneContext) {
         self.context = context
         super.init(appearance: .plain)
         title = AppStrings.tasks
-        let addButton = UIBarButtonItem(image: UIImage(systemName: "plus"), menu: UIMenu(children: [
-            // Built when the menu opens, so an update never replaces an open one.
-            UIDeferredMenuElement.uncached { [weak self] in $0(self?.addMenuElements ?? []) },
-        ]))
-        addButton.accessibilityLabel = AppStrings.localized("tasks.add")
         navigationItem.rightBarButtonItem = addButton
         installSearch(prompt: AppStrings.localized("tasks.searchPrompt"))
     }
@@ -69,6 +81,63 @@ final class TasksViewController: SearchableListViewController {
         view.backgroundColor = .systemBackground
         collectionView.backgroundColor = .systemBackground
         liftsRows = true
+    }
+
+    override func willChangeMultiSelecting(_ isMultiSelecting: Bool) {
+        guard isMultiSelecting else { return }
+        view.endEditing(true)
+        if inlineAddSectionID != nil {
+            inlineAddSectionID = nil
+            reload()
+        }
+    }
+
+    override func didChangeMultiSelecting(_ isMultiSelecting: Bool) {
+        if isMultiSelecting {
+            navigationItem.rightBarButtonItem = multiSelectToolbar.doneItem
+            bottomBar = multiSelectToolbar.bar
+        } else {
+            title = AppStrings.tasks
+            navigationItem.rightBarButtonItem = addButton
+        }
+    }
+
+    override func didToggleEditingRow(_ rowID: String, isSelected: Bool) {
+        guard let id = Self.taskID(fromRowID: rowID) else { return }
+        let raw = id.uuidString
+        let fav = "fav.\(raw)"
+        let sibling = rowID == fav ? raw : (rowID == raw ? fav : nil)
+        if let sibling {
+            setEditingRowSelected(sibling, isSelected: isSelected)
+        }
+    }
+
+    override func editingSelectionDidChange() {
+        guard isMultiSelecting else { return }
+        multiSelectToolbar.update()
+    }
+
+    private func selectedMultiSelectTasks() -> [TaskNode] {
+        var seen = Set<UUID>()
+        var result: [TaskNode] = []
+        for rowID in selectedEditingRowIDs {
+            guard let id = Self.taskID(fromRowID: rowID),
+                  seen.insert(id).inserted,
+                  let task = store.task(for: id)
+            else { continue }
+            result.append(task)
+        }
+        return result
+    }
+
+    private static func taskID(fromRowID rowID: String) -> UUID? {
+        if rowID.hasPrefix("fav.") {
+            return UUID(uuidString: String(rowID.dropFirst(4)))
+        }
+        if rowID.hasPrefix("search.") {
+            return UUID(uuidString: String(rowID.dropFirst(7)))
+        }
+        return UUID(uuidString: rowID)
     }
 
     override func updateProperties() {
@@ -447,7 +516,7 @@ final class TasksViewController: SearchableListViewController {
             accessibilityHint: AppStrings.localized("tasks.openDetail")
         )
 
-        let actions = rowActions(for: target, currentCategoryID: categoryID)
+        let actions = rowActions(for: target, currentCategoryID: categoryID, rowID: rowID)
         var row = ListRow(
             id: rowID,
             content: [AnyHashable(content), actions.leading.map(\.title), actions.trailing.map(\.title)],
@@ -480,6 +549,8 @@ final class TasksViewController: SearchableListViewController {
                 store.openTaskDetail(displayTask.id)
             }
         )
+        row.isSelectableInEditingMode = true
+        row.editingAccessibilityLabel = identity.title
         row.leadingSwipe = actions.leading
         row.trailingSwipe = actions.trailing
         row.menu = actions.menu
@@ -538,7 +609,8 @@ final class TasksViewController: SearchableListViewController {
 
     private func rowActions(
         for target: TaskRowActionTarget,
-        currentCategoryID: UUID?
+        currentCategoryID: UUID?,
+        rowID: String
     ) -> (leading: [RowAction], trailing: [RowAction], menu: [RowAction]) {
         let displayTask = target.displayTask
         let actionTask = target.actionTask
@@ -560,7 +632,14 @@ final class TasksViewController: SearchableListViewController {
             symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
         ) { [weak self] in
             guard let self else { return }
-            TaskActions.toggleCompleted(actionTask, in: context, presenter: self)
+            TaskActions.toggleCompleted([actionTask], in: context, presenter: self)
+        }
+
+        let selectAction = RowAction(
+            title: AppStrings.localized("tasks.action.select"),
+            symbol: "checkmark.square"
+        ) { [weak self] in
+            self?.setMultiSelecting(true, initialRowID: rowID)
         }
 
         let moveAction = RowAction(
@@ -568,7 +647,7 @@ final class TasksViewController: SearchableListViewController {
             symbol: "folder"
         ) { [weak self] in
             guard let self else { return }
-            TaskActions.presentMove(for: displayTask, currentCategoryID: currentCategoryID, in: context, presenter: self)
+            TaskActions.presentMove(for: [displayTask], currentCategoryID: currentCategoryID, in: context, presenter: self)
         }
 
         let archiveAction = RowAction(
@@ -579,7 +658,7 @@ final class TasksViewController: SearchableListViewController {
             tint: .systemIndigo
         ) { [weak self] in
             guard let self else { return }
-            TaskActions.archive(displayTask, in: context, presenter: self)
+            TaskActions.archive([displayTask], in: context, presenter: self)
         }
 
         let deleteAction = RowAction(
@@ -591,12 +670,12 @@ final class TasksViewController: SearchableListViewController {
             tint: .systemRed
         ) { [weak self] in
             guard let self else { return }
-            TaskActions.confirmDelete(displayTask, in: context, presenter: self)
+            TaskActions.confirmDelete([displayTask], in: context, presenter: self)
         }
 
         let leading = [favoriteAction]
         let trailing = [deleteAction, archiveAction].filter(\.isEnabled)
-        let menu = [completeAction, favoriteAction, moveAction, archiveAction, deleteAction]
+        let menu = [completeAction, selectAction, favoriteAction, moveAction, archiveAction, deleteAction]
         return (leading, trailing, menu)
     }
 
@@ -888,9 +967,9 @@ final class TasksViewController: SearchableListViewController {
             return
         }
 
+        guard let movedTask = store.task(for: taskID) else { return }
         if TaskActions.move(
-            taskID: taskID,
-            taskTitle: store.task(for: taskID)?.title ?? "",
+            tasks: [movedTask],
             to: .root(categoryID: targetCategoryID),
             orderedDestinationIDs: isCollapsedTargetHeader ? nil : nextTargetOpen,
             in: context,

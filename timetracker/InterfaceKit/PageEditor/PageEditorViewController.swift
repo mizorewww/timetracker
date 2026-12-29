@@ -287,6 +287,10 @@ class PageEditorViewController: ListViewController {
             row.menu = menu
             row.leadingSwipe = leading
             row.trailingSwipe = trailing
+            if supportsMultiSelect, line.kind == .task, line.taskID != nil, !line.isBlank {
+                row.isSelectableInEditingMode = true
+                row.editingAccessibilityLabel = line.text
+            }
             return row
         }
         var section = ListSection(id: Self.documentSectionID, rows: rows, appearance: .plain, onReorder: isBlank ? nil : { [weak self] rowIDs in
@@ -523,7 +527,17 @@ class PageEditorViewController: ListViewController {
         return RowAction.menu(actions(for: line))?.children ?? []
     }
 
+    override func willChangeMultiSelecting(_ isMultiSelecting: Bool) {
+        guard isMultiSelecting else { return }
+        let hadEditingLine = editingLine != nil
+        view.endEditing(true)
+        editingLine = nil
+        settle()
+        if hadEditingLine { reload() }
+    }
+
     @objc private func handleTapOnBlank(_ gesture: UITapGestureRecognizer) {
+        guard isMultiSelecting == false else { return }
         let point = gesture.location(in: collectionView)
         guard let docSection = documentSectionIndex() else { return }
         if docSection > 0, let first = lines.first,
@@ -663,7 +677,11 @@ class PageEditorViewController: ListViewController {
         lines.compactMap { $0.id != lineID && $0.kind == .task && $0.taskID != nil && $0.task?.isCompleted == false ? ($0.id, $0.text) : nil }
     }
 
-    private nonisolated static func lineID(from rowID: String) -> UUID? {
+    nonisolated static func rowID(for lineID: UUID) -> String {
+        rowPrefix + lineID.uuidString
+    }
+
+    nonisolated static func lineID(from rowID: String) -> UUID? {
         rowID.hasPrefix(rowPrefix) ? UUID(uuidString: String(rowID.dropFirst(rowPrefix.count))) : nil
     }
 

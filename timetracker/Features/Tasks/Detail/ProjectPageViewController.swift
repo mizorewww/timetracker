@@ -8,6 +8,7 @@ final class ProjectPageViewController: PageEditorViewController {
     private static let headerSectionID = "project.header"
     private static let headerRowID = "project.header.row"
     private static let completedSectionID = "project.completed"
+    private static let completedRowPrefix = "project.completed."
     private static let hideCompletedDefaultsKey = "project.hideCompletedTaskIDs"
 
     let taskID: UUID
@@ -59,6 +60,14 @@ final class ProjectPageViewController: PageEditorViewController {
         return item
     }()
 
+    private lazy var multiSelectToolbar = TaskMultiSelectToolbar(
+        context: context,
+        presenter: self,
+        selectedTasks: { [weak self] in self?.selectedMultiSelectTasks() ?? [] },
+        onExit: { [weak self] in self?.setMultiSelecting(false) }
+    )
+
+    override var supportsMultiSelect: Bool { true }
     override var supportsIndentation: Bool { true }
     override var showsAttributeChipsForEditingTask: Bool { true }
     override var documentVerticalInsets: (top: CGFloat, bottom: CGFloat)? { (top: 4, bottom: 48) }
@@ -215,6 +224,52 @@ final class ProjectPageViewController: PageEditorViewController {
         }
     }
 
+    override func willChangeMultiSelecting(_ isMultiSelecting: Bool) {
+        if isMultiSelecting {
+            _ = saveHeaderNow()
+            _ = saveChecklistNow()
+        }
+        super.willChangeMultiSelecting(isMultiSelecting)
+    }
+
+    override func didChangeMultiSelecting(_ isMultiSelecting: Bool) {
+        if isMultiSelecting {
+            navigationItem.hidesBackButton = true
+            navigationItem.rightBarButtonItems = [multiSelectToolbar.doneItem]
+            bottomBar = multiSelectToolbar.bar
+        } else {
+            title = nil
+            navigationItem.hidesBackButton = false
+            navigationItem.rightBarButtonItems = [moreItem, favoriteItem]
+        }
+    }
+
+    override func editingSelectionDidChange() {
+        guard isMultiSelecting else { return }
+        multiSelectToolbar.update()
+    }
+
+    private func selectedMultiSelectTasks() -> [TaskNode] {
+        var seen = Set<UUID>()
+        var result: [TaskNode] = []
+        for rowID in selectedEditingRowIDs {
+            guard let id = Self.subtaskID(fromRowID: rowID),
+                  seen.insert(id).inserted,
+                  let task = store.task(for: id)
+            else { continue }
+            result.append(task)
+        }
+        return result
+    }
+
+    private static func subtaskID(fromRowID rowID: String) -> UUID? {
+        if let id = lineID(from: rowID) { return id }
+        if rowID.hasPrefix(completedRowPrefix) {
+            return UUID(uuidString: String(rowID.dropFirst(completedRowPrefix.count)))
+        }
+        return nil
+    }
+
     // MARK: - Sections
 
     override func makeSections() -> [ListSection] {
@@ -272,8 +327,7 @@ final class ProjectPageViewController: PageEditorViewController {
             undoManager: undoManager,
             onToggleCompletion: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
-                let latestAction = store.rowActionTarget(for: latest).actionTask
-                TaskActions.toggleCompleted(latestAction, in: context, presenter: self)
+                TaskActions.toggleCompleted([latest], in: context, presenter: self)
             },
             onTitleBegin: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
@@ -395,12 +449,13 @@ final class ProjectPageViewController: PageEditorViewController {
             colorHex: task.colorHex ?? ChecklistVisualSanitizer.defaultColor,
             completedText: completedText
         )
-        let menu = taskRowMenuActions(for: task)
+        let rowID = "\(Self.completedRowPrefix)\(task.id.uuidString)"
+        let menu = taskRowMenuActions(for: task, rowID: rowID)
         let leading = [openRowAction(for: task.id)]
         let trailing = taskRowTrailingSwipeActions(for: task)
 
         var row = ListRow(
-            id: "project.completed.\(task.id.uuidString)",
+            id: rowID,
             content: [AnyHashable(content), menu.map(\.title)],
             configuration: { [weak self] _ in
                 ViewConfiguration<ProjectCompletedRowView>(
@@ -409,7 +464,7 @@ final class ProjectPageViewController: PageEditorViewController {
                     view.configure(content)
                     view.onToggle = {
                         guard let self, let latest = self.store.task(for: task.id) else { return }
-                        TaskActions.toggleCompleted(self.store.rowActionTarget(for: latest).actionTask, in: self.context, presenter: self)
+                        TaskActions.toggleCompleted([latest], in: self.context, presenter: self)
                     }
                 }
             },
@@ -419,6 +474,8 @@ final class ProjectPageViewController: PageEditorViewController {
             }
         )
         row.isReorderable = false
+        row.isSelectableInEditingMode = true
+        row.editingAccessibilityLabel = task.title
         row.leadingSwipe = leading
         row.trailingSwipe = trailing
         row.menu = menu
@@ -580,8 +637,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func toggleCompletion(_ line: PageEditorLine) {
         guard let id = line.taskID, let task = store.task(for: id) else { return }
-        let target = store.rowActionTarget(for: task)
-        TaskActions.toggleCompleted(target.actionTask, in: context, presenter: self)
+        TaskActions.toggleCompleted([task], in: context, presenter: self)
     }
 
     override func attributeChips(for line: PageEditorLine) -> PageLineAttributeChips? {
@@ -607,7 +663,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func actions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, let id = line.taskID, let task = store.task(for: id) else { return [] }
-        return taskRowMenuActions(for: task)
+        return taskRowMenuActions(for: task, rowID: Self.rowID(for: line.id))
     }
 
     override func leadingSwipeActions(for line: PageEditorLine) -> [RowAction] {
@@ -692,6 +748,23 @@ final class ProjectPageViewController: PageEditorViewController {
         return details
     }
 
+    /// Ends inline editing, flushes pending changes, and runs `action` with the
+    /// latest `TaskNode` for `targetID` if it still exists.
+    private func performAfterSettling(
+        on targetID: UUID,
+        savesAll: Bool = false,
+        _ action: (ProjectPageViewController, TaskNode) -> Void
+    ) {
+        view.endEditing(true)
+        if savesAll {
+            _ = saveNow()
+        } else {
+            settle()
+        }
+        guard let latest = store.task(for: targetID) else { return }
+        action(self, latest)
+    }
+
     private func openRowAction(for subtaskID: UUID) -> RowAction {
         RowAction(
             title: AppStrings.localized("page.menu.openTask"),
@@ -714,10 +787,9 @@ final class ProjectPageViewController: PageEditorViewController {
             allowsFullSwipe: false,
             tint: .systemRed
         ) { [weak self] in
-            guard let self, let latest = store.task(for: task.id) else { return }
-            view.endEditing(true)
-            settle()
-            TaskActions.confirmDelete(latest, in: context, presenter: self)
+            self?.performAfterSettling(on: task.id) { page, latest in
+                TaskActions.confirmDelete([latest], in: page.context, presenter: page)
+            }
         }
         let move = RowAction(
             title: AppStrings.localized("tasks.action.move"),
@@ -726,15 +798,14 @@ final class ProjectPageViewController: PageEditorViewController {
             allowsFullSwipe: false,
             tint: .systemIndigo
         ) { [weak self] in
-            guard let self, let latest = store.task(for: task.id) else { return }
-            view.endEditing(true)
-            settle()
-            TaskActions.presentMove(for: latest, currentCategoryID: nil, in: context, presenter: self)
+            self?.performAfterSettling(on: task.id) { page, latest in
+                TaskActions.presentMove(for: [latest], in: page.context, presenter: page)
+            }
         }
         return [delete, move].filter(\.isEnabled)
     }
 
-    private func taskRowMenuActions(for task: TaskNode) -> [RowAction] {
+    private func taskRowMenuActions(for task: TaskNode, rowID: String) -> [RowAction] {
         let target = store.rowActionTarget(for: task)
         let actionTask = target.actionTask
         let isBlocked = store.hasActiveTimer(inTaskSubtree: task.id)
@@ -745,10 +816,15 @@ final class ProjectPageViewController: PageEditorViewController {
                 title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
                 symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
             ) { [weak self] in
-                guard let self, let latest = store.task(for: task.id) else { return }
-                view.endEditing(true)
-                settle()
-                TaskActions.toggleCompleted(store.rowActionTarget(for: latest).actionTask, in: context, presenter: self)
+                self?.performAfterSettling(on: task.id) { page, latest in
+                    TaskActions.toggleCompleted([latest], in: page.context, presenter: page)
+                }
+            },
+            RowAction(
+                title: AppStrings.localized("tasks.action.select"),
+                symbol: "checkmark.square"
+            ) { [weak self] in
+                self?.setMultiSelecting(true, initialRowID: rowID)
             },
         ]
 
@@ -766,20 +842,18 @@ final class ProjectPageViewController: PageEditorViewController {
                 title: AppStrings.localized("tasks.action.move"),
                 symbol: "folder"
             ) { [weak self] in
-                guard let self, let latest = store.task(for: task.id) else { return }
-                view.endEditing(true)
-                settle()
-                TaskActions.presentMove(for: latest, currentCategoryID: nil, in: context, presenter: self)
+                self?.performAfterSettling(on: task.id) { page, latest in
+                    TaskActions.presentMove(for: [latest], in: page.context, presenter: page)
+                }
             },
             RowAction(
                 title: AppStrings.localized("task.action.archive"),
                 symbol: "archivebox",
                 isEnabled: isBlocked == false
             ) { [weak self] in
-                guard let self, let latest = store.task(for: task.id) else { return }
-                view.endEditing(true)
-                settle()
-                TaskActions.archive(latest, in: context, presenter: self)
+                self?.performAfterSettling(on: task.id) { page, latest in
+                    TaskActions.archive([latest], in: page.context, presenter: page)
+                }
             },
             RowAction(
                 title: AppStrings.delete,
@@ -787,19 +861,18 @@ final class ProjectPageViewController: PageEditorViewController {
                 isDestructive: true,
                 isEnabled: isBlocked == false
             ) { [weak self] in
-                guard let self, let latest = store.task(for: task.id) else { return }
-                view.endEditing(true)
-                settle()
-                TaskActions.confirmDelete(latest, in: context, presenter: self)
+                self?.performAfterSettling(on: task.id) { page, latest in
+                    TaskActions.confirmDelete([latest], in: page.context, presenter: page)
+                }
             },
         ]
         return items
     }
 
-    private func openSubtask(_ subtaskID: UUID) {
-        view.endEditing(true)
-        _ = saveNow()
-        store.openTaskDetail(subtaskID, in: returnDestination, fromTask: taskID)
+    func openSubtask(_ subtaskID: UUID) {
+        performAfterSettling(on: subtaskID, savesAll: true) { page, latest in
+            page.store.openTaskDetail(latest.id, in: page.returnDestination, fromTask: page.taskID)
+        }
     }
 
     // MARK: - Header Actions, Nav Bar & Undo
@@ -861,6 +934,16 @@ final class ProjectPageViewController: PageEditorViewController {
             self?.beginAddingChecklist()
         })
 
+        let hasSelectableSubtasks = lines.contains { $0.kind == .task && $0.taskID != nil && !$0.isBlank }
+            || (isHidingCompleted && isCompletedExpanded && hiddenCompletedTasks.isEmpty == false)
+        items.append(RowAction(
+            title: AppStrings.localized("tasks.action.select"),
+            symbol: "checkmark.square",
+            isEnabled: hasSelectableSubtasks
+        ) { [weak self] in
+            self?.setMultiSelecting(true)
+        })
+
         let hiding = isHidingCompleted
         items.append(RowAction(
             title: AppStrings.localized(hiding ? "project.menu.showCompleted" : "project.menu.hideCompleted"),
@@ -884,10 +967,9 @@ final class ProjectPageViewController: PageEditorViewController {
                 title: AppStrings.addTime,
                 symbol: "calendar.badge.plus"
             ) { [weak self] in
-                guard let self else { return }
-                view.endEditing(true)
-                _ = saveNow()
-                context.presentationRouter.presentManualTime(taskID: targetID, using: store)
+                self?.performAfterSettling(on: targetID, savesAll: true) { page, latest in
+                    page.context.presentationRouter.presentManualTime(taskID: latest.id, using: page.store)
+                }
             })
         }
 
@@ -895,15 +977,14 @@ final class ProjectPageViewController: PageEditorViewController {
             title: AppStrings.localized("tasks.action.move"),
             symbol: "folder"
         ) { [weak self] in
-            guard let self, let latest = store.task(for: taskID) else { return }
-            view.endEditing(true)
-            _ = saveNow()
-            TaskActions.presentMove(
-                for: latest,
-                currentCategoryID: store.effectiveCategory(for: latest)?.id,
-                in: context,
-                presenter: self
-            )
+            self?.performAfterSettling(on: task.id, savesAll: true) { page, latest in
+                TaskActions.presentMove(
+                    for: [latest],
+                    currentCategoryID: page.store.effectiveCategory(for: latest)?.id,
+                    in: page.context,
+                    presenter: page
+                )
+            }
         })
 
         let popToastHost = navigationController ?? self
@@ -916,7 +997,7 @@ final class ProjectPageViewController: PageEditorViewController {
         ) { [weak self, weak popToastHost, weak popUndoHost] in
             guard let self, let latest = store.task(for: taskID) else { return }
             view.endEditing(true)
-            TaskActions.archive(latest, in: context, presenter: popToastHost ?? self, undoHost: popUndoHost)
+            TaskActions.archive([latest], in: context, presenter: popToastHost ?? self, undoHost: popUndoHost)
         })
 
         items.append(RowAction(
@@ -928,7 +1009,7 @@ final class ProjectPageViewController: PageEditorViewController {
             guard let self, let latest = store.task(for: taskID) else { return }
             view.endEditing(true)
             TaskActions.confirmDelete(
-                latest,
+                [latest],
                 in: context,
                 presenter: self,
                 toastHost: popToastHost,
@@ -1065,7 +1146,7 @@ final class ProjectPageViewController: PageEditorViewController {
         }
     }
 
-    private func setOccurrenceSkipped(taskID occurrenceTaskID: UUID, isSkipped: Bool) {
+    func setOccurrenceSkipped(taskID occurrenceTaskID: UUID, isSkipped: Bool) {
         guard context.feedbackRouter.perform({
             try store.setOccurrenceSkipped(taskID: occurrenceTaskID, isSkipped: isSkipped)
         }) != nil else { return }
@@ -1109,7 +1190,7 @@ final class ProjectPageViewController: PageEditorViewController {
         return nil
     }
 
-    private static func completedTimestampText(_ date: Date) -> String {
+    static func completedTimestampText(_ date: Date) -> String {
         let now = Date()
         let dayText = TaskAttributeFormatter.shortDayLabel(for: date, now: now)
         let timeText = TimeDisplayFormatter.hourMinute(date, locale: AppStrings.resolvedLocale)

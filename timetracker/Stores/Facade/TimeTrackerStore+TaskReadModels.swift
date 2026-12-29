@@ -273,14 +273,18 @@ extension TimeTrackerStore {
         )
     }
 
-    /// How many non-generated subtasks and readable time records would be
-    /// hidden when deleting `taskID`.
-    func taskDeletionImpact(for taskID: UUID) -> TaskDeletionImpact {
+    /// How many additional non-generated subtasks and readable time records
+    /// would be hidden when deleting `taskIDs`.
+    func taskDeletionImpact(for taskIDs: [UUID]) -> TaskDeletionImpact {
         _ = taskReadModelRevision
         _ = analyticsRevision
-        let branchIDs = taskAndDescendantIDs(for: taskID)
+        let uniqueIDs = Set(taskIDs)
+        guard uniqueIDs.isEmpty == false else {
+            return TaskDeletionImpact(subtaskCount: 0, timeRecordCount: 0)
+        }
+        let branchIDs = TaskTreeService.withDescendants(uniqueIDs, childrenByParentID: childrenByParentID)
         let subtaskCount = branchIDs
-            .subtracting([taskID])
+            .subtracting(uniqueIDs)
             .filter { isGeneratedRecurrenceTask(taskID: $0) == false }
             .count
         let timeRecordCount = ledgerDomainStore.segments(forTaskIDs: branchIDs).count

@@ -37,17 +37,32 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         }
     }
 
-    /// Returns whether the task was archived before.
-    func unarchive(taskID: UUID, now: Date = Date()) throws -> Bool {
-        try session.withFreshMutationContext { context in
+    /// Unarchives one or more tasks in a single transaction. Returns whether at
+    /// least one task was archived before.
+    func unarchive(taskIDs: [UUID], now: Date = Date()) throws -> Bool {
+        let uniqueIDs = Set(taskIDs)
+        guard uniqueIDs.isEmpty == false else { return false }
+        return try session.withFreshMutationContext { context in
             let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
             let tasks = try taskRepository.allNodes()
-            guard let task = tasks.first(where: { $0.id == taskID }) else {
-                throw TaskLifecycleMutationError.taskNotFound
+            let taskByID = tasks.latestByID()
+            let targets = try uniqueIDs.map { id -> TaskNode in
+                guard let task = taskByID[id] else {
+                    throw TaskLifecycleMutationError.taskNotFound
+                }
+                return task
             }
-            guard task.isArchivedForLifecycle else { return false }
-            try Self.validateUnarchive(taskID: taskID, tasks: tasks)
-            try taskRepository.unarchiveTask(taskID: taskID, now: now)
+            let archived = targets.filter(\.isArchivedForLifecycle)
+            guard archived.isEmpty == false else { return false }
+
+            let restoringIDs = Set(archived.map(\.id))
+            for task in archived {
+                try Self.validateUnarchive(taskID: task.id, tasks: tasks, restoringIDs: restoringIDs)
+            }
+            for task in archived {
+                task.archivedAt = nil
+                task.markMutated(at: now, deviceID: DeviceIdentity.current)
+            }
             return true
         }
     }
@@ -61,9 +76,11 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         }
     }
 
-    static func validateUnarchive(taskID: UUID, tasks: [TaskNode]) throws {
+    static func validateUnarchive(taskID: UUID, tasks: [TaskNode], restoringIDs: Set<UUID> = []) throws {
         let ancestorIDs = TaskTreeService.ancestorIDs(of: taskID, parentIDs: TaskTreeService.parentIDs(of: tasks))
-        guard tasks.contains(where: { ancestorIDs.contains($0.id) && $0.isArchivedForLifecycle }) == false else {
+        guard tasks.contains(where: {
+            ancestorIDs.contains($0.id) && $0.isArchivedForLifecycle && restoringIDs.contains($0.id) == false
+        }) == false else {
             throw TaskLifecycleMutationError.archivedAncestorMustRestoreFirst
         }
     }

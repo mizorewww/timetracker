@@ -100,12 +100,6 @@ nonisolated extension SwiftDataTaskRepository {
         node.markMutated(at: now, deviceID: deviceID)
     }
 
-    func unarchiveTask(taskID: UUID, now: Date = Date()) throws {
-        guard let node = try task(id: taskID), node.isArchivedForLifecycle else { return }
-        node.archivedAt = nil
-        node.markMutated(at: now, deviceID: deviceID)
-    }
-
     @discardableResult
     func updateTaskTitle(taskID: UUID, title: String, now: Date = Date()) throws -> Bool {
         let title = try UserText.name(title, of: .task)

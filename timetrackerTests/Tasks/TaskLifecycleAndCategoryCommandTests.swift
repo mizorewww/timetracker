@@ -39,7 +39,7 @@ struct TaskLifecycleAndCategoryCommandTests {
 
         _ = try lifecycle.archive(taskIDs: [created.id])
         #expect(try lifecycle.archive(taskIDs: [created.id]) == false)
-        _ = try lifecycle.unarchive(taskID: created.id)
+        _ = try lifecycle.unarchive(taskIDs: [created.id])
 
         let restored = try task(created.id, in: context.container)
         #expect(restored.archivedAt == nil)
@@ -67,7 +67,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         try store.startTask(top)
         #expect(store.hasActiveTimer(inTaskSubtree: below.id) == false)
 
-        try store.archiveSelectedTask(taskID: below.id)
+        try store.archiveTasks(taskIDs: [below.id])
 
         #expect(store.visibleTaskIDs == [top.id])
         let timer = StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container))
@@ -273,7 +273,7 @@ struct TaskLifecycleAndCategoryCommandTests {
             return true
         }
 
-        router.archiveTask(created.id, using: store)
+        router.archiveTasks([created.id], using: store)
 
         #expect(archivedWhenSaved == false)
         #expect(try task(created.id, in: context.container).archivedAt != nil)
@@ -294,7 +294,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         router.registerOpenTaskDetailSave(id: detail, taskID: edited.id) { false }
 
         for taskID in [edited.id, parent.id, other.id] {
-            router.archiveTask(taskID, using: store)
+            router.archiveTasks([taskID], using: store)
         }
 
         #expect(try task(edited.id, in: context.container).archivedAt == nil)
@@ -303,7 +303,7 @@ struct TaskLifecycleAndCategoryCommandTests {
         #expect(router.feedbackRouter.current != nil)
 
         router.unregisterOpenTaskDetailSave(id: detail)
-        router.archiveTask(edited.id, using: store)
+        router.archiveTasks([edited.id], using: store)
         #expect(try task(edited.id, in: context.container).archivedAt != nil)
     }
 

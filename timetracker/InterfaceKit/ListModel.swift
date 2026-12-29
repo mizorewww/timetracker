@@ -59,6 +59,10 @@ struct ListRow {
     var actsOnFocus = true
     /// Whether the row can be dragged in a section with `onReorder`.
     var isReorderable = true
+    /// Whether the row can be chosen in system editing / multi-select mode.
+    var isSelectableInEditingMode = false
+    /// VoiceOver label spoken for the whole row while multi-selecting.
+    var editingAccessibilityLabel: String?
     /// Dims the row and takes it out of reach while its content belongs to
     /// something no longer selected. The next content replaces it in place.
     var isStale = false

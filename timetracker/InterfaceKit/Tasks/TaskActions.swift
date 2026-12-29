@@ -81,7 +81,7 @@ struct TaskActions {
             title: AppStrings.localized(task.isCompleted ? "task.action.reopen" : "task.action.complete"),
             symbol: task.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
         ) { [weak presenter] in
-            Self.toggleCompleted(task, in: context, presenter: presenter)
+            Self.toggleCompleted([task], in: context, presenter: presenter)
         } : nil
 
         let archive = isVisible && (isArchiveBlocked == false || showsBlockedArchive) ? RowAction(
@@ -91,7 +91,7 @@ struct TaskActions {
             allowsFullSwipe: false,
             tint: .tintColor
         ) { [weak presenter] in
-            Self.archive(task, in: context, presenter: presenter)
+            Self.archive([task], in: context, presenter: presenter)
         } : nil
 
         menu = [timer, alongside, completion, subtask, addTime, archive].compactMap(\.self)
@@ -101,30 +101,35 @@ struct TaskActions {
 
     // MARK: - Shared Undoable Commands
 
+    /// Completes the tasks that are still open, or reopens one that is not. A
+    /// repeating task stands for its latest occurrence.
     @MainActor
     static func toggleCompleted(
-        _ task: TaskNode,
+        _ tasks: [TaskNode],
         in context: SceneContext,
-        presenter: UIViewController?
+        presenter: UIViewController?,
+        onPerformed: (() -> Void)? = nil
     ) {
-        let taskID = task.id
-        let taskTitle = task.title
-        let previousCompletedAt = task.completedAt
-        let nextCompleted = task.isCompleted == false
+        let targets = uniqueTasks(tasks.map { context.store.rowActionTarget(for: $0).actionTask })
+        let completes = targets.contains { $0.isCompleted == false }
+        let changed = targets.filter { $0.isCompleted != completes }
+        guard let first = changed.first else { return }
+        let ids = changed.map(\.id), title = first.title, previousCompletedAt = first.completedAt
         guard context.feedbackRouter.perform({
-            try context.store.setTasksCompleted(taskIDs: [taskID], isCompleted: nextCompleted)
-        }) != nil, let presenter else { return }
-        let messageKey = nextCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"
+            try context.store.setTasksCompleted(taskIDs: ids, isCompleted: completes)
+        }) != nil else { return }
+        onPerformed?()
+        guard let presenter else { return }
         UndoToast.show(
             in: presenter,
-            message: String(format: AppStrings.localized(messageKey), taskTitle),
-            actionName: AppStrings.localized(nextCompleted ? "task.action.complete" : "task.action.reopen")
+            message: ids.count == 1
+                ? String(format: AppStrings.localized(completes ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
+                : String.localizedStringWithFormat(AppStrings.localized("tasks.undo.completedCountFormat"), ids.count),
+            actionName: AppStrings.localized(completes ? "task.action.complete" : "task.action.reopen")
         ) {
             context.feedbackRouter.perform {
                 try context.store.setTasksCompleted(
-                    taskIDs: [taskID],
-                    isCompleted: nextCompleted == false,
-                    completedAt: previousCompletedAt
+                    taskIDs: ids, isCompleted: completes == false, completedAt: previousCompletedAt
                 )
             }
         }
@@ -132,35 +137,47 @@ struct TaskActions {
 
     @MainActor
     static func archive(
-        _ task: TaskNode,
+        _ tasks: [TaskNode],
         in context: SceneContext,
         presenter: UIViewController?,
-        undoHost: UIViewController? = nil
+        undoHost: UIViewController? = nil,
+        onPerformed: (() -> Void)? = nil
     ) {
-        let taskID = task.id
-        let taskTitle = task.title
-        guard context.presentationRouter.archiveTask(taskID, using: context.store), let presenter else { return }
+        let unique = uniqueTasks(tasks)
+        guard unique.isEmpty == false else { return }
+        let topLevel = topLevelTasks(from: unique, in: context.store)
+        let archiveIDs = topLevel.map(\.id)
+        guard context.presentationRouter.archiveTasks(archiveIDs, using: context.store) else { return }
+        onPerformed?()
+        guard let presenter else { return }
+        let message = if unique.count == 1 {
+            String(format: AppStrings.localized("tasks.undo.archivedFormat"), unique[0].title)
+        } else {
+            String.localizedStringWithFormat(AppStrings.localized("tasks.undo.archivedCountFormat"), unique.count)
+        }
         UndoToast.show(
             in: presenter,
             undoHost: undoHost,
-            message: String(format: AppStrings.localized("tasks.undo.archivedFormat"), taskTitle),
+            message: message,
             actionName: AppStrings.localized("task.action.archive")
         ) {
-            context.feedbackRouter.perform { try context.store.unarchiveTask(taskID: taskID) }
+            context.feedbackRouter.perform { try context.store.unarchiveTasks(taskIDs: archiveIDs) }
         }
     }
 
     @MainActor
     static func confirmDelete(
-        _ task: TaskNode,
+        _ tasks: [TaskNode],
         in context: SceneContext,
         presenter: UIViewController,
         toastHost: UIViewController? = nil,
-        undoHost: UIViewController? = nil
+        undoHost: UIViewController? = nil,
+        onPerformed: (() -> Void)? = nil
     ) {
-        let taskID = task.id
-        let taskTitle = task.title
-        let impact = context.store.taskDeletionImpact(for: taskID)
+        let unique = uniqueTasks(tasks)
+        guard unique.isEmpty == false else { return }
+        let topLevelIDs = topLevelTasks(from: unique, in: context.store).map(\.id)
+        let impact = context.store.taskDeletionImpact(for: unique.map(\.id))
         let message = switch (impact.subtaskCount, impact.timeRecordCount) {
         case let (subtasks, records) where subtasks > 0 && records > 0:
             String.localizedStringWithFormat(
@@ -181,20 +198,35 @@ struct TaskActions {
         default:
             AppStrings.localized("tasks.delete.confirm.undoableOnly")
         }
+        let title = if unique.count == 1 {
+            String(format: AppStrings.localized("common.deleteNamedFormat"), unique[0].title)
+        } else {
+            String.localizedStringWithFormat(
+                AppStrings.localized("tasks.delete.confirm.countTitleFormat"),
+                unique.count
+            )
+        }
+        let undoMessage = if unique.count == 1 {
+            String(format: AppStrings.localized("tasks.undo.deletedFormat"), unique[0].title)
+        } else {
+            String.localizedStringWithFormat(AppStrings.localized("tasks.undo.deletedCountFormat"), unique.count)
+        }
         presenter.confirm(
-            title: String(format: AppStrings.localized("common.deleteNamedFormat"), taskTitle),
+            title: title,
             message: message,
             actionTitle: AppStrings.delete
         ) { [weak presenter, weak toastHost, weak undoHost] in
             context.presentationRouter.saveOpenTaskDetail()
             let deletedAt: Date? = context.feedbackRouter.perform {
-                try context.store.deleteTasks(taskIDs: [taskID])
+                try context.store.deleteTasks(taskIDs: topLevelIDs)
             } ?? nil
-            guard let deletedAt, let host = toastHost ?? presenter else { return }
+            guard let deletedAt else { return }
+            onPerformed?()
+            guard let host = toastHost ?? presenter else { return }
             UndoToast.show(
                 in: host,
                 undoHost: undoHost,
-                message: String(format: AppStrings.localized("tasks.undo.deletedFormat"), taskTitle),
+                message: undoMessage,
                 actionName: AppStrings.delete
             ) {
                 context.feedbackRouter.perform { try context.store.restoreDeletedTasks(deletedAt: deletedAt) }
@@ -204,31 +236,38 @@ struct TaskActions {
 
     @MainActor
     static func presentMove(
-        for task: TaskNode,
-        currentCategoryID: UUID?,
+        for tasks: [TaskNode],
+        currentCategoryID: UUID? = nil,
         in context: SceneContext,
-        presenter: UIViewController
+        presenter: UIViewController,
+        onPerformed: (() -> Void)? = nil
     ) {
-        let taskID = task.id
-        let taskTitle = task.title
-        let currentDestination: TaskMoveDestination = if let parentID = task.parentID {
-            .parent(parentID)
-        } else {
-            .root(categoryID: currentCategoryID)
+        let unique = uniqueTasks(tasks)
+        guard unique.isEmpty == false else { return }
+        let topLevel = topLevelTasks(from: unique, in: context.store)
+        let currentDestination = commonDestination(
+            for: topLevel,
+            singleTaskCategoryID: unique.count == 1 ? currentCategoryID : nil,
+            store: context.store
+        )
+        let excludedIDs = topLevel.reduce(into: Set<UUID>()) { result, task in
+            result.formUnion(TaskTreeService.subtreeIDs(of: task.id, tasks: context.store.tasks))
         }
-        let excludedIDs = TaskTreeService.subtreeIDs(of: taskID, tasks: context.store.tasks)
         context.presentationRouter.present(.taskLocationPicker(TaskLocationPickerPresentation(
             title: AppStrings.localized("tasks.action.move.title"),
             currentDestination: currentDestination,
             excludedTaskIDs: excludedIDs
         ) { [weak presenter] destination in
-            guard destination != currentDestination else { return true }
+            if let currentDestination, destination == currentDestination {
+                onPerformed?()
+                return true
+            }
             return move(
-                taskID: taskID,
-                taskTitle: taskTitle,
+                tasks: unique,
                 to: destination,
                 in: context,
-                presenter: presenter
+                presenter: presenter,
+                onPerformed: onPerformed
             )
         }))
     }
@@ -236,21 +275,24 @@ struct TaskActions {
     @MainActor
     @discardableResult
     static func move(
-        taskID: UUID,
-        taskTitle: String,
+        tasks: [TaskNode],
         to destination: TaskMoveDestination,
         orderedDestinationIDs: [UUID]? = nil,
         in context: SceneContext,
-        presenter: UIViewController?
+        presenter: UIViewController?,
+        onPerformed: (() -> Void)? = nil
     ) -> Bool {
+        let unique = uniqueTasks(tasks)
+        guard unique.isEmpty == false else { return false }
         let snapshot: TaskMoveUndoSnapshot? = context.feedbackRouter.perform {
             try context.store.moveTasks(
-                taskIDs: [taskID],
+                taskIDs: unique.map(\.id),
                 to: destination,
                 orderedDestinationIDs: orderedDestinationIDs
             )
         }
         guard let snapshot, snapshot.isEmpty == false else { return false }
+        onPerformed?()
         guard let presenter else { return true }
         let destinationName: String = switch destination {
         case let .root(categoryID):
@@ -259,13 +301,52 @@ struct TaskActions {
         case let .parent(parentID):
             context.store.task(for: parentID)?.title ?? ""
         }
+        let message = if unique.count == 1 {
+            String(format: AppStrings.localized("tasks.undo.movedFormat"), unique[0].title, destinationName)
+        } else {
+            String.localizedStringWithFormat(
+                AppStrings.localized("tasks.undo.movedCountFormat"),
+                unique.count,
+                destinationName
+            )
+        }
         UndoToast.show(
             in: presenter,
-            message: String(format: AppStrings.localized("tasks.undo.movedFormat"), taskTitle, destinationName),
+            message: message,
             actionName: AppStrings.localized("tasks.action.move.title")
         ) {
             context.feedbackRouter.perform { try context.store.restoreTaskMove(snapshot) }
         }
         return true
+    }
+
+    private static func uniqueTasks(_ tasks: [TaskNode]) -> [TaskNode] {
+        var seen = Set<UUID>()
+        return tasks.filter { seen.insert($0.id).inserted }
+    }
+
+    private static func topLevelTasks(from tasks: [TaskNode], in store: TimeTrackerStore) -> [TaskNode] {
+        let selectedIDs = Set(tasks.map(\.id))
+        return tasks.filter { task in
+            store.ancestorTaskIDs(for: task.id).contains(where: selectedIDs.contains) == false
+        }
+    }
+
+    private static func commonDestination(
+        for topLevel: [TaskNode],
+        singleTaskCategoryID: UUID?,
+        store: TimeTrackerStore
+    ) -> TaskMoveDestination? {
+        guard let first = topLevel.first else { return nil }
+        if topLevel.count == 1 {
+            if let parentID = first.parentID { return .parent(parentID) }
+            return .root(categoryID: singleTaskCategoryID ?? store.effectiveCategory(for: first)?.id)
+        }
+        let parentIDs = Set(topLevel.map(\.parentID))
+        guard parentIDs.count == 1 else { return nil }
+        if let parentID = first.parentID { return .parent(parentID) }
+        let categoryIDs = Set(topLevel.map { store.effectiveCategory(for: $0)?.id })
+        guard categoryIDs.count == 1 else { return nil }
+        return .root(categoryID: categoryIDs.first ?? nil)
     }
 }

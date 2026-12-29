@@ -103,7 +103,7 @@ struct TaskRecurrenceWorkEligibilityTests {
         try store.configureIfNeeded(context: context)
         #expect(store.tasks.contains { $0.parentID == template.id } == false)
 
-        try store.unarchiveTask(taskID: template.id)
+        try store.unarchiveTasks(taskIDs: [template.id])
 
         #expect(store.tasks.filter { $0.parentID == template.id }.count == 1)
     }

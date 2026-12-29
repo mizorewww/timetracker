@@ -127,25 +127,25 @@ extension AppPresentationRouter {
         _ = openTaskDetailSave?.save()
     }
 
-    /// Archives a task after saving the open task detail's pending edit, so a
+    /// Archives tasks after saving the open task detail's pending edit, so a
     /// debounced edit is not left behind on a task that stops accepting edits.
-    /// When that edit cannot be saved and belongs to the archived task or one
-    /// of its descendants, it stays in the detail and the archive is not
+    /// When that edit cannot be saved and belongs to an archived task or one of
+    /// its descendants, it stays in the detail and the archive is not
     /// performed; an unsaved edit on an unrelated task does not block it.
     @discardableResult
-    func archiveTask(_ taskID: UUID, using store: TimeTrackerStore) -> Bool {
-        if let openTaskDetailSave,
-           openTaskDetailSave.save() == false,
-           openTaskDetailSave.taskID == taskID ||
-           store.ancestorTaskIDs(for: openTaskDetailSave.taskID).contains(taskID)
-        {
-            feedbackRouter.present(
-                title: AppStrings.localized("task.autosave.failed"),
-                message: AppStrings.localized("task.autosave.archiveBlocked")
-            )
-            return false
+    func archiveTasks(_ taskIDs: [UUID], using store: TimeTrackerStore) -> Bool {
+        if let openTaskDetailSave, openTaskDetailSave.save() == false {
+            let openTaskID = openTaskDetailSave.taskID
+            let branch = [openTaskID] + store.ancestorTaskIDs(for: openTaskID)
+            guard Set(taskIDs).isDisjoint(with: branch) else {
+                feedbackRouter.present(
+                    title: AppStrings.localized("task.autosave.failed"),
+                    message: AppStrings.localized("task.autosave.archiveBlocked")
+                )
+                return false
+            }
         }
-        return feedbackRouter.perform { try store.archiveSelectedTask(taskID: taskID) } != nil
+        return feedbackRouter.perform { try store.archiveTasks(taskIDs: taskIDs) } != nil
     }
 
     @discardableResult

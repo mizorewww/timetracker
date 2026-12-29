@@ -192,9 +192,10 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 }
                 stepper.value = Double(max(5, draft.durationMinutes))
                 stepper.onlyAction(for: .valueChanged) { [weak self, weak stepper, weak field] in
-                    field?.resignFirstResponder()
+                    // Read first: closing the keyboard updates the row, which sets the stepper back.
                     if let stepper { self?.draft.durationMinutes = Int(stepper.value) }
                     self?.userEditedDuration = true
+                    field?.resignFirstResponder()
                     self?.reload()
                 }
             }),

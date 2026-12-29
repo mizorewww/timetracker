@@ -167,6 +167,8 @@ final class HomeViewController: UIViewController {
         guard hasRoom != isWide else { return }
         updateBar(isShared: hasRoom)
         if hasRoom {
+            // It is inside of the columns already, where a stack view leaves it in its place.
+            timeline.view.removeFromSuperview()
             columns.addArrangedSubview(timeline.view)
             timeline.view.snp.remakeConstraints {
                 $0.width.equalTo(view.safeAreaLayoutGuide).multipliedBy(0.44).priority(.high)

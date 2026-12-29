@@ -73,12 +73,4 @@ extension TimeTrackerStore {
             )
         }
     }
-
-    func setPageLineMinutes(lineID: UUID, minutes: Int?) throws {
-        try performStoreCommand(eventsForOutcome: { $0 ? [.pageLinesChanged] : [] }) { session in
-            try StoreScopedPageLineCommandCoordinator(session: session).setMinutes(
-                lineID: lineID, minutes: minutes
-            )
-        }
-    }
 }

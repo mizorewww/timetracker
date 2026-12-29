@@ -12,14 +12,12 @@ nonisolated enum TimelineDateMath {
     }
 
     /// Single source of truth for planned block duration in minutes:
-    /// requested -> existing -> task estimate -> 30 min default.
+    /// what was chosen -> task estimate -> 30 min default.
     static func resolvedMinutes(
-        requested: Int? = nil,
         existing: Int? = nil,
         taskEstimatedSeconds: Int?
     ) -> Int {
         let cap = TaskEstimatePolicy.minuteRange.upperBound
-        if let requested, requested > 0 { return min(requested, cap) }
         if let existing, existing > 0 { return min(existing, cap) }
         if let seconds = taskEstimatedSeconds, seconds > 0 { return min(max(1, seconds / 60), cap) }
         return defaultBlockMinutes
@@ -129,7 +127,6 @@ extension StoreScopedPageLineCommandCoordinator {
             let before = PlanChange.Line(line)
             let resolvedMinutes = try resolveStoredMinutes(
                 requested: minutes,
-                existing: line.minutes,
                 startsAt: startsAt,
                 taskID: line.taskID,
                 taskRepo: taskRepo
@@ -379,7 +376,7 @@ extension StoreScopedPageLineCommandCoordinator {
         context: ModelContext
     ) throws -> PageLine {
         let resolvedMinutes = try resolveStoredMinutes(
-            requested: minutes, existing: nil, startsAt: startsAt, taskID: taskID, taskRepo: taskRepo
+            requested: minutes, startsAt: startsAt, taskID: taskID, taskRepo: taskRepo
         )
         let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
         let line = PageLine(
@@ -423,7 +420,6 @@ extension StoreScopedPageLineCommandCoordinator {
 
     private func resolveStoredMinutes(
         requested: Int?,
-        existing: Int?,
         startsAt: Date?,
         taskID: UUID?,
         taskRepo: SwiftDataTaskRepository
@@ -433,7 +429,7 @@ extension StoreScopedPageLineCommandCoordinator {
             return requested.flatMap { $0 > 0 ? min($0, cap) : nil }
         }
         let estimate = try taskID.flatMap { try taskRepo.task(id: $0)?.estimatedSeconds }
-        return TimelineDateMath.resolvedMinutes(requested: requested, existing: existing, taskEstimatedSeconds: estimate)
+        return TimelineDateMath.resolvedMinutes(existing: requested, taskEstimatedSeconds: estimate)
     }
 
     /// Open, and nothing would be lost with it but this line and `notes`.

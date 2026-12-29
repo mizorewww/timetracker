@@ -187,13 +187,12 @@ final class DayPageViewController: PageEditorViewController {
                 }
             })
         }
-        let removeName = String(format: AppStrings.localized("undo.editor.removeFromDayFormat"), line.task?.title ?? line.text)
         items.append(RowAction(
             title: AppStrings.localized("page.menu.removeFromToday"),
             symbol: "minus.circle",
             isDestructive: true
         ) { [weak self] in
-            self?.commit(name: removeName) { $0.removing(lineID: line.id) }
+            self?.removeFromDay(line)
         })
         return items
     }
@@ -206,19 +205,17 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
-        guard line.kind == .task else {
+        guard line.kind == .task, line.taskID != nil else {
             // It can be undone, so a full swipe is enough.
             return [RowAction(title: AppStrings.delete, symbol: "trash", tint: .systemRed) { [weak self] in
                 self?.commit(name: AppStrings.localized("undo.editor.deleteLine")) { $0.removing(lineID: line.id) }
             }]
         }
-        let removeName = String(format: AppStrings.localized("undo.editor.removeFromDayFormat"), line.task?.title ?? line.text)
         let remove = RowAction(
             title: AppStrings.localized("page.menu.removeFromToday"),
             swipeTitle: AppStrings.localized("page.swipe.remove"),
             symbol: "minus.circle", isDestructive: true
-        ) { [weak self] in self?.commit(name: removeName) { $0.removing(lineID: line.id) } }
-        guard line.taskID != nil else { return [remove] }
+        ) { [weak self] in self?.removeFromDay(line) }
         return [
             remove,
             RowAction(
@@ -291,22 +288,33 @@ final class DayPageViewController: PageEditorViewController {
             keyboard: .numberPad
         ) { [weak self] raw in
             let parsed = raw?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty.flatMap(Int.init)
-            self?.setMinutesWithUndo(lineID: lineID, previous: current, next: parsed, taskTitle: taskTitle ?? "")
+            self?.setMinutes(parsed, lineID: lineID)
         }
     }
 
-    private func setMinutesWithUndo(lineID: UUID, previous: Int?, next: Int?, taskTitle: String) {
-        guard previous != next, context.feedbackRouter.perform({ try store.setPageLineMinutes(lineID: lineID, minutes: next) }) != nil else {
-            return
-        }
+    private func setMinutes(_ minutes: Int?, lineID: UUID) {
+        guard let line = store.pageLine(id: lineID) else { return }
         let name = String(
             format: AppStrings.localized("undo.page.dayEstimateFormat"),
             Self.undoDayText(for: selectedDay),
-            taskTitle
+            line.taskID.flatMap(store.task(for:))?.title ?? ""
         )
-        context.registerUndo(name: name) {
-            try $0.setPageLineMinutes(lineID: lineID, minutes: previous)
-            return true
+        plan(name: name) {
+            try $0.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: line.startsAt, minutes: minutes)
         }
+    }
+
+    private func removeFromDay(_ line: PageEditorLine) {
+        // The list may not drop the row that has the keyboard.
+        if editingLine == line.id { view.endEditing(true) }
+        settle()
+        plan(name: String(format: AppStrings.localized("undo.timeline.removedFormat"), line.task?.title ?? line.text)) {
+            try $0.removePlannedPageLine(lineID: line.id)
+        }
+    }
+
+    private func plan(name: String, _ command: (TimeTrackerStore) throws -> PlanChange?) {
+        guard let change = context.feedbackRouter.perform({ try command(store) }) ?? nil else { return }
+        context.registerUndo(name: name) { try $0.undoPlanChange(change) }
     }
 }

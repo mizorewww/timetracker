@@ -135,17 +135,6 @@ struct StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    func setMinutes(lineID: UUID, minutes: Int?) throws -> Bool {
-        try session.withFreshMutationContext { context in
-            guard let line = try visibleLine(id: lineID, context: context) else { return false }
-            let normalized = minutes.flatMap { $0 > 0 ? min($0, TaskEstimatePolicy.minuteRange.upperBound) : nil }
-            guard line.minutes != normalized else { return false }
-            line.minutes = normalized
-            line.markMutated(at: Date(), deviceID: DeviceIdentity.current)
-            return true
-        }
-    }
-
     private func fetchLines(for page: PageTarget, context: ModelContext) throws -> [PageLine] {
         switch page {
         case let .day(key): try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.dayKey == key }))

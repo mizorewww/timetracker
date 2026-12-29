@@ -32,7 +32,7 @@ class PageEditorViewController: ListViewController {
     private(set) var lines: [PageEditorLine] = []
     private var saved: [PageEditorLine] = []
     private var isDirty = false
-    private var editingLine: UUID? {
+    private(set) var editingLine: UUID? {
         didSet {
             guard editingLine != oldValue else { return }
             if editingLine != nil { needsRevealEditingLine = true }

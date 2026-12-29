@@ -21473,29 +21473,6 @@
         }
       }
     },
-    "undo.editor.removeFromDayFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove “%@”"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除“%@”"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除「%@」"
-          }
-        }
-      }
-    },
     "undo.editor.type": {
       "extractionState": "manual",
       "localizations": {

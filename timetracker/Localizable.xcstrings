@@ -8235,6 +8235,29 @@
         }
       }
     },
+    "page.menu.completeWholeTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete Whole Task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成整个任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成整個任務"
+          }
+        }
+      }
+    },
     "page.menu.editEstimate": {
       "extractionState": "manual",
       "localizations": {
@@ -8327,6 +8350,29 @@
         }
       }
     },
+    "page.menu.reopenWholeTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen Whole Task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复整个任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復整個任務"
+          }
+        }
+      }
+    },
     "page.menu.swapNextUp": {
       "extractionState": "manual",
       "localizations": {
@@ -8346,6 +8392,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "換一項"
+          }
+        }
+      }
+    },
+    "page.meta.estimateFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est. %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预计 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預計 %@"
           }
         }
       }

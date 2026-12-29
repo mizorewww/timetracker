@@ -43,16 +43,16 @@ final class DayPageViewController: PageEditorViewController {
         var result = [documentSection()]
 
         if showsSupplementarySections {
-            let bg = UIColor.secondarySystemBackground
-            if !visibleLines.contains(where: { $0.kind == .task && $0.taskID != nil }) {
-                result.append(supplementaryBuilder.quickStartSection(limit: 4, backgroundColor: bg))
-            }
-            result.append(supplementaryBuilder.recordsSection(
-                snapshot: snapshot, isExpanded: isRecordsExpanded, presenter: self, backgroundColor: bg
-            ) { [weak self] in self?.onToggleRecords?() })
-            if let countdowns = supplementaryBuilder.countdownsSection(backgroundColor: bg) {
-                result.append(countdowns)
-            }
+            let hasTaskLines = visibleLines.contains { $0.kind == .task && $0.taskID != nil }
+            result += supplementaryBuilder.sections(
+                for: selectedDay,
+                snapshot: snapshot,
+                hasTaskLines: hasTaskLines,
+                quickStartLimit: 4,
+                isRecordsExpanded: isRecordsExpanded,
+                presenter: self,
+                backgroundColor: .secondarySystemBackground
+            ) { [weak self] in self?.onToggleRecords?() }
         }
         return result
     }
@@ -93,7 +93,7 @@ final class DayPageViewController: PageEditorViewController {
             if let mins = line.minutes.flatMap({ $0 > 0 ? $0 : nil })
                 ?? task?.estimatedSeconds.flatMap({ $0 > 0 ? max(1, $0 / 60) : nil })
             {
-                details.append(DurationFormatter.compact(mins * 60))
+                details.append(String(format: AppStrings.localized("page.meta.estimateFormat"), DurationFormatter.compact(mins * 60)))
             }
             if let task, let note = store.lastStoppedNote(forTaskID: task.id) {
                 details.append(String(format: AppStrings.localized("page.meta.lastNoteFormat"), note))
@@ -126,12 +126,8 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func actions(for line: PageEditorLine) -> [RowAction] {
-        guard line.kind == .task, let taskID = line.taskID else {
-            return [RowAction(title: AppStrings.delete, symbol: "trash", isDestructive: true) { [weak self] in
-                self?.commit { $0.removing(lineID: line.id) }
-            }]
-        }
-        return [
+        guard line.kind == .task, let taskID = line.taskID else { return [] }
+        var items = [
             RowAction(title: AppStrings.localized("page.menu.editStep"), symbol: "pencil.line") { [weak self] in
                 self?.presentStepAlert(for: line.id)
             },
@@ -141,10 +137,26 @@ final class DayPageViewController: PageEditorViewController {
             RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [store] in
                 store.openTaskDetail(taskID, in: .today)
             },
-            RowAction(title: AppStrings.localized("page.menu.removeFromToday"), symbol: "minus.circle", isDestructive: true) { [weak self] in
-                self?.commit { $0.removing(lineID: line.id) }
-            },
         ]
+        if line.isStep, let task = store.task(for: taskID) {
+            let completeWhole = task.isCompleted == false
+            items.append(RowAction(
+                title: AppStrings.localized(completeWhole ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
+                symbol: completeWhole ? "checkmark.circle" : "arrow.uturn.backward.circle"
+            ) { [context] in
+                context.feedbackRouter.perform {
+                    try context.store.setTaskCompleted(taskID: taskID, isCompleted: completeWhole)
+                }
+            })
+        }
+        items.append(RowAction(
+            title: AppStrings.localized("page.menu.removeFromToday"),
+            symbol: "minus.circle",
+            isDestructive: true
+        ) { [weak self] in
+            self?.commit { $0.removing(lineID: line.id) }
+        })
+        return items
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
@@ -192,6 +204,7 @@ final class DayPageViewController: PageEditorViewController {
         let fallback = row?.taskID.flatMap(store.task(for:))?.title ?? ""
         presentFieldAlert(
             title: AppStrings.localized("page.stepEditor.title"),
+            message: fallback.nilIfEmpty,
             text: current,
             placeholder: AppStrings.localized("page.stepEditor.placeholder"),
             clearTitle: current.isEmpty ? nil : AppStrings.localized("page.stepEditor.clear"),
@@ -211,9 +224,12 @@ final class DayPageViewController: PageEditorViewController {
     private func presentEstimateAlert(for lineID: UUID) {
         view.endEditing(true)
         settle()
-        let current = store.visiblePageLines(forDayKey: dayKey).first { $0.id == lineID }?.minutes
+        let row = store.visiblePageLines(forDayKey: dayKey).first { $0.id == lineID }
+        let current = row?.minutes
+        let taskTitle = row?.taskID.flatMap(store.task(for:))?.title
         presentFieldAlert(
             title: AppStrings.localized("page.estimateEditor.title"),
+            message: taskTitle?.nilIfEmpty,
             text: current.map(String.init) ?? "",
             placeholder: AppStrings.localized("page.estimateEditor.placeholder"),
             clearTitle: current == nil ? nil : AppStrings.localized("page.estimateEditor.clear"),
@@ -225,10 +241,10 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     private func presentFieldAlert(
-        title: String, text: String, placeholder: String, clearTitle: String?,
+        title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
         keyboard: UIKeyboardType, onSave: @escaping (String?) -> Void
     ) {
-        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addTextField { field in
             field.text = text
             field.placeholder = placeholder

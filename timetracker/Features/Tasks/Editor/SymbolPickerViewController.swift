@@ -137,7 +137,7 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
     // MARK: - Color Bar
 
     private func setUpColorBar() {
-        colorBar.backgroundColor = .secondarySystemGroupedBackground
+        colorBar.backgroundColor = Theme.background
         view.addSubview(colorBar)
         colorBar.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide.snp.top)

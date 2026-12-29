@@ -120,6 +120,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
         guard let bottomBar else { return }
         bottomBar.addInteraction(bottomBarEdge)
+        // The undo message pulls towards the bottom and would flatten the bar.
+        bottomBar.setContentCompressionResistancePriority(.required, for: .vertical)
         bottomBar.snp.makeConstraints { make in
             make.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
             make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).offset(-Self.bottomBarSpacing)

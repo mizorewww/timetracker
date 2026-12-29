@@ -51,7 +51,7 @@ final class WeekStripViewController: UIPageViewController, UIPageViewControllerD
         }
     }
 
-    private var height: CGFloat { traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 88 : 72 }
+    private var height: CGFloat { traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 92 : 76 }
 
     func configure(_ days: Days) {
         self.days = days

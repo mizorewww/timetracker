@@ -214,7 +214,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         undoButton.showsLargeContentViewer = true
         undoButton.scalesLargeContentImage = true
         undoButton.largeContentTitle = AppStrings.localized("timerBar.undo")
-        undoButton.setContentHuggingPriority(.required, for: .horizontal)
+        // It may grow to its minimum width.
+        undoButton.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         undoButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         undoButton.addAction(UIAction { [weak self] _ in self?.handleUndoTap() }, for: .primaryActionTriggered)
         undoButton.isHidden = true
@@ -285,19 +286,14 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     private func configureUndoButton(singleLine: Bool) {
-        var config = UIButton.Configuration.tinted()
+        var config = singleLine ? UIButton.Configuration.plain() : .tinted()
         config.cornerStyle = .capsule
         if singleLine {
-            config.title = nil
             config.image = UIImage(systemName: "arrow.uturn.backward")
-            config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
-            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20)
-            // Keep the visible capsule compact while the full 72pt x bar-height frame takes touches.
-            config.background.backgroundInsets = NSDirectionalEdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16)
-            undoButton.largeContentImage = UIImage(systemName: "arrow.uturn.backward")
+            config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
+            undoButton.largeContentImage = config.image
         } else {
             config.title = AppStrings.localized("timerBar.undo")
-            config.image = nil
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var outgoing = incoming
                 outgoing.font = Theme.font(.caption1, weight: .semibold)
@@ -390,9 +386,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 )
             } else {
                 configurePrimaryButton(
-                    symbol: "xmark",
-                    tint: .secondaryLabel,
-                    label: AppStrings.localized("timerBar.skip")
+                    symbol: "play.fill",
+                    tint: UIColor(resource: .accent),
+                    label: String(format: AppStrings.localized("timerBar.resumeTitleFormat"), stopped.title)
                 )
             }
             bodyControl.accessibilityLabel = stoppedTitle
@@ -478,10 +474,15 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case .hidden:
             break
         case let .running(segmentID, _, _, _, _, _, _, _):
-            guard let segment = store.activeSegments.first(where: { $0.id == segmentID }) else { return }
+            guard let segment = store.activeSegments.first(where: { $0.id == segmentID }),
+                  context.isDoubleTap(onTimerOf: segment.taskID) == false else { return }
             context.stop(segment)
-        case .recentlyStopped:
-            finishInlineEditing(save: isEditingNote)
+        case let .recentlyStopped(stopped):
+            if isEditingNote {
+                finishInlineEditing(save: true)
+            } else if context.isDoubleTap(onTimerOf: stopped.taskID) == false {
+                context.start(taskID: stopped.taskID, movesToToday: true)
+            }
         case let .idle(previous):
             context.start(taskID: previous.taskID, movesToToday: true)
         }

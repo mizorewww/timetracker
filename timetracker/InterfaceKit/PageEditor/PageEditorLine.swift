@@ -158,8 +158,9 @@ extension [PageEditorLine] {
         if line.taskID == nil || !head.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             next[index].text = head
         }
+        // Text follows a heading; a list of tasks goes on.
         let created = PageEditorLine(
-            id: UUID(), kind: line.kind, text: tail, sortOrder: 0,
+            id: UUID(), kind: line.kind == .heading ? .text : line.kind, text: tail, sortOrder: 0,
             parentID: line.kind == .task ? line.parentID : nil
         )
         let insertAt = next.subtreeRange(at: index).upperBound

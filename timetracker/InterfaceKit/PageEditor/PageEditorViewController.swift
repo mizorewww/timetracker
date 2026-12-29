@@ -644,6 +644,11 @@ class PageEditorViewController: ListViewController {
         }
     }
 
+    /// Puts the caret back where it is now, for when the page moves to another shell.
+    func caretKeeper() -> (() -> Void)? {
+        caret(in: lines).map { caret in { [weak self] in self?.focusLine(caret.id, offset: caret.offset) } }
+    }
+
     private func focusLine(_ id: UUID, offset: Int) {
         let rowID = Self.rowPrefix + id.uuidString
         // A row that grew may have pushed this one out of sight. The list then hides its cell, which cannot take the caret.

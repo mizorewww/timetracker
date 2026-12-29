@@ -135,7 +135,7 @@ struct WatchHomeView: View {
             .listSectionSpacing(.compact)
             .task(id: undoTaskKey) {
                 undoReferenceDate = Date()
-                guard let latest = snapshot.latestActiveTimer, latest.endsAt == nil else { return }
+                guard let latest = snapshot.activeTimers.current, latest.endsAt == nil else { return }
                 let remaining = latest.startedAt
                     .addingTimeInterval(TimerGoBackPolicy.undoWindow + 0.1)
                     .timeIntervalSinceNow
@@ -184,13 +184,13 @@ struct WatchHomeView: View {
             }
         }
 
-        if let latest = snapshot.latestActiveTimer {
+        if let latest = snapshot.activeTimers.current {
             undoOrBackSection(latestActive: latest)
         }
     }
 
     private var undoTaskKey: String {
-        guard let latest = snapshot.latestActiveTimer else { return "none" }
+        guard let latest = snapshot.activeTimers.current else { return "none" }
         return "\(latest.id.uuidString)-\(latest.startedAt.timeIntervalSinceReferenceDate)"
     }
 

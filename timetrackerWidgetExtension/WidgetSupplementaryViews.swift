@@ -15,12 +15,7 @@ struct MediumWidgetContent: View {
     }
 
     private var regularContent: some View {
-        let excludedTaskID: UUID? = snapshot.activeTimers.isEmpty ? snapshot.previousTimer?.taskID : nil
-        let suggested = Array(
-            snapshot.suggestedTasks(at: date)
-                .filter { $0.taskID != excludedTaskID }
-                .prefix(4)
-        )
+        let suggested = Array(snapshot.suggestedTasks(at: date).prefix(WidgetSnapshot.tileCount))
         return VStack(spacing: 12) {
             topRow
 
@@ -39,7 +34,7 @@ struct MediumWidgetContent: View {
 
     private var topRow: some View {
         HStack(spacing: 0) {
-            if let timer = snapshot.activeTimers.first {
+            if let timer = snapshot.activeTimers.current {
                 HStack(spacing: 8) {
                     TaskGlyph(iconName: timer.iconName, colorHex: timer.colorHex)
                     VStack(alignment: .leading, spacing: 1) {

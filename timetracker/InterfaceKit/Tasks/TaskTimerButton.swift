@@ -73,8 +73,17 @@ extension TimeTrackerStore {
 }
 
 extension SceneContext {
-    /// Stops the task's running timer, or starts (or switches to) the task.
+    /// Start and stop are one button, so the second half of a double tap would
+    /// take back the first. Only for buttons: a command is never dropped.
+    func isDoubleTap(onTimerOf taskID: UUID) -> Bool {
+        let stopped = store.recentlyStoppedTimer.flatMap { $0.taskID == taskID ? $0.stoppedAt : nil }
+        guard let changed = store.activeSegment(for: taskID)?.createdAt ?? stopped else { return false }
+        return (0 ..< 1).contains(Date().timeIntervalSince(changed))
+    }
+
+    /// For the button of a task: stops its running timer, or starts (or switches to) the task.
     func toggleTimer(for task: TaskNode) {
+        guard isDoubleTap(onTimerOf: task.id) == false else { return }
         if let segment = store.activeSegment(for: task.id) {
             stop(segment)
         } else {

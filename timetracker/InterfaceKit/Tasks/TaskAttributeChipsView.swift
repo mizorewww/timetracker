@@ -711,7 +711,7 @@ final class TaskAttributeChipsView: UIView {
             let candidate = TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unit)
             let error = TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate)
             saveAction.isEnabled = error == nil
-            alert?.message = rawTarget.isEmpty ? explanation : error?.localizedDescription ?? explanation
+            alert?.message = rawTarget.isEmpty && unit.isEmpty ? explanation : error?.localizedDescription ?? explanation
         }
 
         alert.addTextField { field in

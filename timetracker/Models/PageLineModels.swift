@@ -35,6 +35,7 @@ final class PageLine {
         kind: PageLineKind = .text,
         text: String = "",
         taskID: UUID? = nil,
+        startsAt: Date? = nil,
         minutes: Int? = nil,
         reason: String? = nil,
         completedAt: Date? = nil,
@@ -46,6 +47,7 @@ final class PageLine {
         kindRaw = kind.rawValue
         self.text = text
         self.taskID = taskID
+        self.startsAt = startsAt
         self.minutes = minutes
         self.reason = reason
         self.completedAt = completedAt

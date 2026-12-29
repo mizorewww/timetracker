@@ -3,11 +3,13 @@ import UIKit
 
 /// Horizontal week-aligned paging `UICollectionView`.
 /// Swiping snaps to week boundaries and selects the same weekday in the landed week.
-final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewDelegate {
+final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDropDelegate {
     private static let halfSpanWeeks = 2600
     private static let totalWeeks = halfSpanWeeks * 2 + 1
 
     var onSelectDay: ((Date) -> Void)?
+    var canDrop: ((any UIDropSession) -> Bool)?
+    var onDrop: ((any UIDropSession, Date) -> Void)?
 
     private let collectionView: UICollectionView
     private let bottomHairline = UIView()
@@ -33,6 +35,9 @@ final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewD
         collectionView.scrollsToTop = false
         collectionView.dataSource = self
         collectionView.delegate = self
+        collectionView.dropDelegate = self
+        // Holding a dragged item over a day shows that day.
+        collectionView.isSpringLoaded = true
         collectionView.register(WeekDayCell.self, forCellWithReuseIdentifier: WeekDayCell.reuseID)
 
         bottomHairline.backgroundColor = .separator
@@ -108,6 +113,23 @@ final class WeekStripView: UIView, UICollectionViewDataSource, UICollectionViewD
     func collectionView(_: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         UISelectionFeedbackGenerator().selectionChanged()
         onSelectDay?(date(forItem: indexPath.item))
+    }
+
+    func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool {
+        canDrop?(session) ?? false
+    }
+
+    func collectionView(
+        _: UICollectionView, dropSessionDidUpdate _: any UIDropSession, withDestinationIndexPath destination: IndexPath?
+    ) -> UICollectionViewDropProposal {
+        destination == nil
+            ? .init(operation: .cancel)
+            : .init(operation: .move, intent: .insertIntoDestinationIndexPath)
+    }
+
+    func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
+        guard let destination = coordinator.destinationIndexPath else { return }
+        onDrop?(coordinator.session, date(forItem: destination.item))
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { selectLandedWeek(scrollView) }
@@ -232,6 +254,15 @@ private final class WeekDayCell: UICollectionViewCell {
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func updateConfiguration(using state: UICellConfigurationState) {
+        var background = UIBackgroundConfiguration.clear()
+        if state.cellDropState == .targeted {
+            background.backgroundColor = UIColor.tintColor.withAlphaComponent(0.18)
+            background.cornerRadius = 12
+        }
+        backgroundConfiguration = background
+    }
 
     func configure(
         weekday: String, dayNumber: Int, fullDate: Date, isToday: Bool,

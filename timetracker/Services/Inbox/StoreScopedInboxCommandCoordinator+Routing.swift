@@ -37,6 +37,27 @@ nonisolated struct InboxManualRouteOutcome: Equatable, Sendable {
 }
 
 extension StoreScopedInboxCommandCoordinator {
+    /// Shared task creation for turning an inbox item into a task (used both by
+    /// manual Inbox routing and scheduling an inbox item onto the day timeline).
+    nonisolated static func createTask(
+        from item: InboxItem,
+        proposedTaskID: UUID = UUID(),
+        titleOverride: String? = nil,
+        parentID: UUID? = nil,
+        categoryID: UUID? = nil,
+        repository: SwiftDataTaskRepository
+    ) throws -> TaskNode {
+        try repository.createTask(
+            proposedID: proposedTaskID,
+            title: titleOverride ?? item.title,
+            parentID: parentID,
+            categoryID: categoryID,
+            colorHex: nil,
+            iconName: TaskVisualPresentation.newTaskSymbolName,
+            notes: item.notes
+        )
+    }
+
     /// Creates the destination and removes the inbox item in one save. Without
     /// a destination the item becomes a task outside all categories.
     func route(
@@ -52,13 +73,11 @@ extension StoreScopedInboxCommandCoordinator {
             let now = Date()
             let repository = SwiftDataTaskRepository(context: context)
             func createTask(parentID: UUID? = nil, categoryID: UUID? = nil) throws -> InboxManualRouteOutcome {
-                let task = try repository.createTask(
-                    title: item.title,
+                let task = try Self.createTask(
+                    from: item,
                     parentID: parentID,
                     categoryID: categoryID,
-                    colorHex: nil,
-                    iconName: TaskVisualPresentation.newTaskSymbolName,
-                    notes: item.notes
+                    repository: repository
                 )
                 return InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
             }

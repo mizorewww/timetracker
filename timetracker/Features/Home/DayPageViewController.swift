@@ -1,12 +1,11 @@
 import UIKit
 
-/// The diary page of one day and, in a narrow window, Quick Start, the records
+/// The diary page of one day and Quick Start, the records
 /// of the day and the countdowns below it.
 final class DayPageViewController: PageEditorViewController {
     private let supplementaryBuilder: HomeSupplementarySectionsBuilder
 
     private(set) var selectedDay = Calendar.current.startOfDay(for: Date())
-    var showsSupplementarySections = true { didSet { if showsSupplementarySections != oldValue { reload() } } }
     var isRecordsExpanded = false { didSet { if isRecordsExpanded != oldValue { reload() } } }
     var onToggleRecords: (() -> Void)?
 
@@ -39,18 +38,16 @@ final class DayPageViewController: PageEditorViewController {
 
         var result = [documentSection()]
 
-        if showsSupplementarySections {
-            let hasTaskLines = visibleLines.contains { $0.kind == .task && $0.taskID != nil }
-            result += supplementaryBuilder.sections(
-                for: selectedDay,
-                snapshot: snapshot,
-                hasTaskLines: hasTaskLines,
-                quickStartLimit: 4,
-                isRecordsExpanded: isRecordsExpanded,
-                presenter: self,
-                backgroundColor: .secondarySystemBackground
-            ) { [weak self] in self?.onToggleRecords?() }
-        }
+        let hasTaskLines = visibleLines.contains { $0.kind == .task && $0.taskID != nil }
+        result += supplementaryBuilder.sections(
+            for: selectedDay,
+            snapshot: snapshot,
+            hasTaskLines: hasTaskLines,
+            quickStartLimit: 4,
+            isRecordsExpanded: isRecordsExpanded,
+            presenter: self,
+            backgroundColor: .secondarySystemBackground
+        ) { [weak self] in self?.onToggleRecords?() }
         return result
     }
 

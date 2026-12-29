@@ -237,7 +237,7 @@ extension ListRow {
     }
 
     /// The number pad has no key that closes it.
-    private static func doneBar(for field: UITextField) -> UIView {
+    static func doneBar(for field: UITextField) -> UIView {
         let bar = UIToolbar()
         bar.items = [.flexibleSpace(), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in
             field?.resignFirstResponder()

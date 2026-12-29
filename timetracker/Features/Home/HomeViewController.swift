@@ -2,7 +2,7 @@ import SnapKit
 import UIKit
 
 /// Shell of the Today tab: date title + 7-day week strip + `DayPageViewController`
-/// (plus `HomeSideListController` on wide iPad/Mac windows).
+/// or `DayTimelineViewController`, side by side in wide windows.
 final class HomeViewController: UIViewController {
     private static let maximumWidth: CGFloat = 1400
 
@@ -10,13 +10,17 @@ final class HomeViewController: UIViewController {
     private let dateTitleButton = DateTitleButton()
     private let weekStrip = WeekStripView()
     private let dayPage: DayPageViewController
-    private let side: HomeSideListController
+    private let timeline: DayTimelineViewController
+    private let body = UIView()
+    private let modeControl = UISegmentedControl()
     private let columns = UIStackView()
     private let settingsItem: UIBarButtonItem
     private lazy var todayItem = UIBarButtonItem(
         title: AppStrings.today,
         primaryAction: UIAction { [weak self] _ in self?.selectDay(Date()) }
     )
+
+    private lazy var modeItem = UIBarButtonItem(customView: modeControl)
 
     private var selectedDay = Calendar.current.startOfDay(for: Date())
     private var lastObservedToday = Calendar.current.startOfDay(for: Date())
@@ -29,7 +33,7 @@ final class HomeViewController: UIViewController {
     init(context: SceneContext) {
         self.context = context
         dayPage = DayPageViewController(context: context)
-        side = HomeSideListController(context: context)
+        timeline = DayTimelineViewController(context: context)
         settingsItem = UIBarButtonItem(
             title: AppStrings.settings,
             image: UIImage(systemName: "gearshape"),
@@ -54,20 +58,39 @@ final class HomeViewController: UIViewController {
 
         weekStrip.onSelectDay = { [weak self] in self?.selectDay($0) }
         dayPage.onToggleRecords = { [weak self] in self?.toggleRecordsExpanded() }
-        side.onToggleRecords = { [weak self] in self?.toggleRecordsExpanded() }
+        weekStrip.canDrop = { [weak self] in self?.timeline.canAcceptDayDrop($0) ?? false }
+        weekStrip.onDrop = { [weak self] in self?.timeline.acceptDayDrop($0, on: $1) }
+        for (symbol, title) in [
+            ("list.bullet.rectangle", "today.mode.diary"), ("calendar.day.timeline.left", "today.mode.timeline"),
+        ] {
+            let image = UIImage(systemName: symbol)
+            image?.accessibilityLabel = AppStrings.localized(title)
+            modeControl.insertSegment(with: image, at: modeControl.numberOfSegments, animated: false)
+        }
+        modeControl.selectedSegmentIndex = 0
+        modeControl.accessibilityIdentifier = "home.modeSwitch"
+        modeControl.addAction(UIAction { [weak self] _ in
+            self?.view.endEditing(true)
+            self?.dayPage.settle()
+            self?.showMode()
+        }, for: .valueChanged)
 
         let mainColumn = UIView()
         mainColumn.backgroundColor = .systemBackground
         mainColumn.addSubview(weekStrip)
-        addChild(dayPage)
-        mainColumn.addSubview(dayPage.view)
-        dayPage.didMove(toParent: self)
+        mainColumn.addSubview(body)
+        for page in [dayPage, timeline] {
+            addChild(page)
+            body.addSubview(page.view)
+            page.didMove(toParent: self)
+            page.view.snp.makeConstraints { $0.edges.equalToSuperview() }
+        }
 
         weekStrip.snp.makeConstraints { make in
             // Not below a sidebar.
             make.top.horizontalEdges.equalTo(mainColumn.safeAreaLayoutGuide)
         }
-        dayPage.view.snp.makeConstraints { make in
+        body.snp.makeConstraints { make in
             make.top.equalTo(weekStrip.snp.bottom)
             make.horizontalEdges.bottom.equalToSuperview()
         }
@@ -81,7 +104,16 @@ final class HomeViewController: UIViewController {
         // while the top stays anchored to the pinned week strip.
         dayPage.collectionView.topEdgeEffect.isHidden = true
         setContentScrollView(nil, for: .top)
-        setContentScrollView(dayPage.collectionView, for: .bottom)
+        showMode()
+    }
+
+    private var isWide: Bool { timeline.view.superview === columns }
+
+    private func showMode() {
+        let showsTimeline = !isWide && modeControl.selectedSegmentIndex == 1
+        dayPage.view.isHidden = showsTimeline
+        timeline.view.isHidden = !isWide && !showsTimeline
+        setContentScrollView(showsTimeline ? timeline.collectionView : dayPage.collectionView, for: .bottom)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -102,22 +134,20 @@ final class HomeViewController: UIViewController {
         columns.directionalLayoutMargins = .init(
             top: 0, leading: margin == 0 ? 0 : view.safeAreaInsets.left + margin, bottom: 0, trailing: margin
         )
-        guard hasRoom != (side.parent != nil) else { return }
-        dayPage.showsSupplementarySections = !hasRoom
+        guard hasRoom != isWide else { return }
         updateBar(isShared: hasRoom)
         if hasRoom {
-            addChild(side)
-            columns.addArrangedSubview(side.view)
-            side.didMove(toParent: self)
-            side.view.snp.makeConstraints {
-                $0.width.equalTo(view.safeAreaLayoutGuide).multipliedBy(0.38).priority(.high)
-                $0.width.lessThanOrEqualTo(Self.maximumWidth * 0.38)
+            columns.addArrangedSubview(timeline.view)
+            timeline.view.snp.remakeConstraints {
+                $0.width.equalTo(view.safeAreaLayoutGuide).multipliedBy(0.44).priority(.high)
+                $0.width.lessThanOrEqualTo(Self.maximumWidth * 0.44)
             }
         } else {
-            side.willMove(toParent: nil)
-            side.view.removeFromSuperview()
-            side.removeFromParent()
+            body.addSubview(timeline.view)
+            timeline.view.snp.remakeConstraints { $0.edges.equalToSuperview() }
         }
+        showMode()
+        updateNavigationItems()
         setNeedsUpdateProperties()
     }
 
@@ -152,17 +182,15 @@ final class HomeViewController: UIViewController {
         dayPage.show(selectedDay)
         dayPage.isRecordsExpanded = isRecordsExpanded
 
-        if side.parent != nil {
-            side.selectedDay = selectedDay
-            side.isRecordsExpanded = isRecordsExpanded
-        }
+        timeline.day = selectedDay
     }
 
     private func hasActivity(on day: Date, calendar: Calendar = .current, now: Date = Date()) -> Bool {
         let key = TaskRecurrenceDayKey.value(for: day, timeZone: calendar.timeZone)
         if store.hasPageActivity(forDayKey: key) { return true }
         guard let interval = calendar.dateInterval(of: .day, for: day) else { return false }
-        return !store.visibleSegments(overlapping: interval, now: now).isEmpty
+        return !store.scheduledPageLines(overlapping: interval).isEmpty
+            || !store.visibleSegments(overlapping: interval, now: now).isEmpty
     }
 
     func handleRetapTodayTab() {
@@ -185,8 +213,11 @@ final class HomeViewController: UIViewController {
 
     private func updateNavigationItems() {
         let isToday = Calendar.current.isDateInToday(selectedDay)
-        navigationItem.leftBarButtonItem = splitViewController == nil && !isToday ? todayItem : nil
-        navigationItem.rightBarButtonItem = splitViewController == nil ? settingsItem : (isToday ? nil : todayItem)
+        let isPhone = splitViewController == nil
+        navigationItem.leftBarButtonItem = isPhone && !isToday ? todayItem : nil
+        navigationItem.rightBarButtonItems = [
+            isPhone ? settingsItem : (isToday ? nil : todayItem), isWide ? nil : modeItem,
+        ].compactMap(\.self)
     }
 
     private func presentCalendarPicker() {
@@ -211,7 +242,7 @@ final class HomeViewController: UIViewController {
     }
 
     private func updateBar(isShared: Bool) {
-        side.collectionView.topEdgeEffect.isHidden = isShared
+        timeline.collectionView.topEdgeEffect.isHidden = isShared
         guard isShared else {
             navigationItem.standardAppearance = nil
             navigationItem.scrollEdgeAppearance = nil

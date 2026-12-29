@@ -123,6 +123,11 @@ extension TimeTrackerStore {
         )
     }
 
+    /// Whether the task is a skipped day of a repeating one.
+    func isSkipped(_ task: TaskNode) -> Bool {
+        taskDomainStore.recurrence.occurrence(ofTask: task.id)?.skippedAt != nil
+    }
+
     /// For a repeating task or its latest day. A day that is done is not skipped.
     func occurrenceSkip(for task: TaskNode) -> TaskOccurrenceSkip? {
         let templateID = taskDomainStore.recurrence.occurrence(ofTask: task.id)?.templateTaskID ?? task.id

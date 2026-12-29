@@ -97,6 +97,9 @@ final class DayPageViewController: PageEditorViewController {
                     details.append(parent)
                 }
             }
+            if !isCompleted, let workTask, store.isSkipped(workTask) {
+                details.append(AppStrings.localized("project.occurrences.status.skipped"))
+            }
             if isStep, workTask?.isCompleted == true { details.append(AppStrings.localized("page.meta.wholeTaskDone")) }
             if let mins = line.minutes, mins > 0 {
                 details.append(String(

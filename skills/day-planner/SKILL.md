@@ -70,18 +70,19 @@ JS
      today: day(today).map(l => ({ kind: l.kind, task: l.task, text: l.text, minutes: l.minutes, startsAt: l.startsAt, reason: l.reason, done: l.done })),
      usual: { minutes: median("minutes"), from: median("from"), to: median("to") }, // 最近一周有记录的日子，取中位数
      candidates: tasks.filter(t => !t.completed && !t.archived && !t.daily && !t.children.some(c => !c.completed && !c.archived) && (!t.startDay || t.startDay <= today) && isDue(t))
-       .map(t => ({ id: t.id, path: t.path, dueAt: t.dueAt, estimate: t.estimatedMinutes, lastTimes: (spent[root(t.id)] ?? []).slice(-5), lastNote: last[root(t.id)], goal: t.goal, notes: t.notes })),
+       .map(t => ({ id: t.id, path: t.path, dueAt: t.dueAt, estimate: t.estimatedMinutes, lastTimes: (spent[root(t.id)] ?? []).slice(-5), lastNote: last[root(t.id)], goal: t.goal, notes: t.notes,
+         later: db.pageLines.find(l => !l.projectID && l.dayKey > today && root(l.taskID) === root(t.id))?.dayKey })),
      countdown: db.countdownEvents.map(e => [e.title, e.date]),
      inbox: inbox.map(i => i.title),
    })
    JS
    ```
 
-2. 从候选里选，按这个次序：过期和今天到期的，目标里最要紧的那件，昨天没做完的，其余。不为了排满而加；吃饭这类只计时的活动不是待办，不写。昨天的纯文字行看不出做没做，在回复里提一句。收件箱里今天就得办、又能按「晚上」第 3 步直接变成任务的，和今天这一页放在同一次写入里；其余留到晚上。
+2. 从候选里选，按这个次序：过期和今天到期的，目标里最要紧的那件，昨天没做完的，其余。不为了排满而加；有 `later` 的已经排在那一天，不用再选；吃饭这类只计时的活动不是待办，不写。昨天的纯文字行看不出做没做，在回复里提一句。收件箱里今天就得办、又能按「晚上」第 3 步直接变成任务的，和今天这一页放在同一次写入里；过了今天就来不及的问题在回复里先问，其余留到晚上。
 3. 每行四样东西：
    - `task`：候选里的 `id`。App 只把挂着任务的行当作下一步，所以不要写成纯文字。
    - `text`：今天具体做哪一步，有 `lastNote` 就接着它写。今天一次就能做完的任务留空，拿不准就写第一步：App 会显示任务名，勾掉就是整个任务做完；写了 `text`，勾掉的只是这一步。
-   - `minutes`：`lastTimes` 的中位数，没有记录才用 `estimate`，都没有按 30。
+   - `minutes`：`lastTimes` 的中位数，没有记录才用 `estimate`，都没有按 30；没有记录又只写第一步的，估这一步。
    - `reason`：为什么是今天，一句话，说得出依据（截止日、目标、昨天剩下的）。
 
    只有必须在某个时刻做的才给 `startsAt`，并避开日历。日历上的会不抄进来。
@@ -95,7 +96,7 @@ JS
    tt js --dry-run <<'JS'
    const today = "2026-12-30"
    const plan = [
-     { task: "候选的 id", text: "从实验设置接着写 3.4 节", minutes: 130, reason: "后天要交初稿" },
+     { task: "候选的 id", text: "从第 5 题接着做", minutes: 50, reason: "周五交作业" },
    ]
    const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o.templateTaskID]))
    const root = id => repeats.get(id) ?? id
@@ -154,8 +155,8 @@ JS
 
 ## 每周：找反复出现的问题
 
-1. 读到昨天为止 28 天的事实、目标文件，还有没做完的任务和数量目标的进度（早上第 1 步的候选里有）。这个流程不写任何东西。
-2. 只报反复出现的：至少 4 次，并且不在同一周。够不上的不报，或者写明「只有 3 次，还看不出」。次数按有记录的日子算，并说明有几天没有记录。
+1. 读到昨天为止 28 天的事实、目标文件，任务（`tasks`，做完的也看），数量目标每次的进度（`db.taskQuantityEntries`，带日期），还有收件箱。这个流程不写任何东西。
+2. 只报反复出现的：至少 4 次，并且不全在同一周。够不上的不报，或者写明「只有 3 次，还看不出」。次数按有记录的日子算，并说明有几天没有记录；用脚本数，不要目测。吃饭这类只计时的活动不报，除非目标里提到；「未归类」照报。
 3. 每条结论标明是哪一种，不要混：
    - **事实**：记录里直接读到的。
    - **观察**：从多条事实数出来的，写清「12 次里有 9 次」。
@@ -163,8 +164,9 @@ JS
    - **价值**：什么更重要。只能引用本人在目标文件里或亲口说过的话，不能从记录里推出来。
 4. 事实和观察都带出处（日期、任务、行或记录的 id），并主动找反例，同样带出处。没找到就写「没找到反例」。
 
-   > **观察**：「第三章初稿」每次打算 90 分钟，18 次里有 14 次超时，实际中位数 138 分钟。出处：12-29 `ED35CBA1`、12-26 `3E91ADB8` 等 14 行。反例：12-28 `38DE6B18` 等 4 次只用了 80 分钟。
+   > **观察**：「练琴」每次打算 30 分钟，9 次里有 6 次不到 15 分钟。出处：3-14 `A1B2C3D4`、3-12 `B2C3D4E5` 等 6 行。反例：3-09 `C3D4E5F6` 等 3 次练满了。
    >
-   > **假设**：估时没算查文献的时间。下周把查文献单独计时，若写作本身仍超 90 分钟，这个猜测就不对。
+   > **假设**：练到一半被晚饭打断。下周挪到饭后，若仍不到 15 分钟，这个猜测就不对。
 
 5. 逐条对照目标，不受第 2 步的次数限制：目标原文、记录里的实际、建议。建议可以是改做法，也可以是改目标；要改目标就写出新的一句，本人同意了才改，而且只改同意的那一句。
+6. 回复：先说反复出现的，再说目标，最后是要本人决定的问题（编号）。收件箱里和目标有关的条目也列成问题。

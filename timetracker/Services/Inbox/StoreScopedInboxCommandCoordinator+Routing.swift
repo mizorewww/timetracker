@@ -169,6 +169,8 @@ extension StoreScopedInboxCommandCoordinator {
             || hasAny(ChecklistItem.self, where: #Predicate { $0.taskID == taskID })
             || hasAny(TaskQuantityGoal.self, where: #Predicate { $0.taskID == taskID })
             || hasAny(TaskQuantityEntry.self, where: #Predicate { $0.taskID == taskID })
+            || hasAny(TaskRecurrenceRule.self, where: #Predicate { $0.templateTaskID == taskID })
+            || hasAny(TaskRecurrenceOccurrence.self, where: #Predicate { $0.generatedTaskID == taskID })
             || hasAny(PageLine.self, where: #Predicate { $0.projectID == taskID })
     }
 

@@ -442,8 +442,6 @@ extension StoreScopedPageLineCommandCoordinator {
         let taskID = task.id
         if try taskRepo.categoryID(forRootTaskID: taskID) != nil { return false }
         if try StoreScopedInboxCommandCoordinator.hasWork(taskID: taskID, context: context) { return false }
-        if try !context.fetch(FetchDescriptor<TaskRecurrenceRule>(predicate: #Predicate { $0.templateTaskID == taskID }))
-            .visibleDeduplicatedByID().isEmpty { return false }
         return try !context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID }))
             .visibleDeduplicatedByID().contains { $0.id != excludingLineID }
     }

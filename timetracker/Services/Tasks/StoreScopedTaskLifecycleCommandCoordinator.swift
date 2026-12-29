@@ -12,6 +12,12 @@ nonisolated struct CompletionChange: Equatable, Sendable {
     }
 }
 
+/// A saved draft: its task, and the day that ended if the task stopped repeating.
+nonisolated struct SavedTask {
+    let taskID: UUID
+    let endedDay: EndedRecurrenceDay?
+}
+
 /// Serializes local task lifecycle changes with every timer admission for
 /// the same SwiftData store. The canonical subtree and active work set are
 /// fetched only after the shared store lock is held, and each transaction
@@ -437,14 +443,18 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
 
 extension StoreScopedTaskLifecycleCommandCoordinator {
     /// Applies the edits that lead from `stored` to `draft` to the task as it
-    /// is now. Returns the ID of the saved task.
+    /// is now. Undo passes the day that `draft` lets go on.
     func save(
         draft: TaskEditorDraft,
         from stored: TaskEditorDraft,
         restoringEntryIDs: Set<UUID> = [],
+        restoringDay: EndedRecurrenceDay? = nil,
         now: Date = Date()
-    ) throws -> UUID {
+    ) throws -> SavedTask {
         try session.withFreshMutationContext { context in
+            if let restoringDay {
+                try TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: now).restoreLastDay(restoringDay)
+            }
             let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
             let tasks = try taskRepository.allNodes()
             var draft = draft.normalized(over: stored)
@@ -497,7 +507,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 deviceID: DeviceIdentity.current,
                 now: now
             )
-            try TaskDraftProgressMutationService(context: context, deviceID: DeviceIdentity.current).apply(
+            let endedDay = try TaskDraftProgressMutationService(context: context, deviceID: DeviceIdentity.current).apply(
                 TaskProgressDraftPersistencePolicy.prepare(
                     quantityGoal: draft.quantityGoal, recurrence: draft.recurrence
                 ),
@@ -505,7 +515,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 restoringEntryIDs: restoringEntryIDs,
                 now: now
             )
-            return savedTaskID
+            return SavedTask(taskID: savedTaskID, endedDay: endedDay)
         }
     }
 

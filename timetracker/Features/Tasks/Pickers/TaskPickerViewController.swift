@@ -362,7 +362,7 @@ final class TaskPickerViewController: SearchableListViewController {
         var draft = initial
         draft.title = title
         guard let taskID = context.feedbackRouter.perform({
-            try store.saveTaskDraft(draft, from: initial, returnDestination: nil, selectsSavedTask: false)
+            try store.saveTaskDraft(draft, from: initial, returnDestination: nil, selectsSavedTask: false).taskID
         }) else {
             return nil
         }

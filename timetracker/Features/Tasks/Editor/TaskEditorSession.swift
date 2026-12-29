@@ -42,7 +42,7 @@ final class TaskEditorSession {
         let saved = draft.normalized(over: stored)
         let taskID = try store.saveTaskDraft(
             draft, from: stored, returnDestination: returnDestination, selectsSavedTask: selectsSavedTask
-        )
+        ).taskID
         stored = saved
         synchronize()
         return taskID

@@ -21887,6 +21887,29 @@
         }
       }
     },
+    "undo.quantity.recordedToastFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logged quantity for “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已记录“%@”的数量"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已記錄「%@」的數量"
+          }
+        }
+      }
+    },
     "undo.record.addedFormat": {
       "extractionState": "manual",
       "localizations": {

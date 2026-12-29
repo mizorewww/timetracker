@@ -347,7 +347,7 @@ final class TaskPickerViewController: SearchableListViewController {
             onDismiss: onDismiss,
             onSelect: { [weak self, context, onDismiss] chosenTaskID in
                 guard let self, didClassify == false, navigationController?.isBeingDismissed != true else { return }
-                let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+                let host = toastHostBelowSheet
                 if context.classifyRunningSegment(segmentID, to: chosenTaskID, toastIn: host) {
                     didClassify = true
                     onDismiss()

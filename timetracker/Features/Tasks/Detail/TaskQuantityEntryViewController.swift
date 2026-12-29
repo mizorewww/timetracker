@@ -110,10 +110,12 @@ final class TaskQuantityEntryViewController: EditorViewController {
             guard let change = context.feedbackRouter.perform({
                 try store.recordTaskQuantity(progress, amount: draft.amount, recordedAt: draft.recordedAt)
             }) else { return }
-            let name = String(format: AppStrings.localized("undo.quantity.recordedFormat"), taskTitle)
-            context.registerUndo(name: name, refusal: AppStrings.localized("undo.refused.recordChanged")) {
-                try $0.restoreTaskQuantityEntry(change)
-            }
+            context.registerUndo(
+                name: String(format: AppStrings.localized("undo.quantity.recordedFormat"), taskTitle),
+                toastIn: toastHostBelowSheet,
+                message: String(format: AppStrings.localized("undo.quantity.recordedToastFormat"), taskTitle),
+                refusal: AppStrings.localized("undo.refused.recordChanged")
+            ) { try $0.restoreTaskQuantityEntry(change) }
             dismiss(animated: true)
         }
     }
@@ -128,12 +130,11 @@ final class TaskQuantityEntryViewController: EditorViewController {
             guard let self,
                   let change = context.feedbackRouter.perform({ try context.store.deleteTaskQuantityEntry(entry) })
             else { return }
-            let host = (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
             let name = String(format: AppStrings.localized("undo.quantity.deletedFormat"), taskTitle)
             let toastMessage = String(format: AppStrings.localized("undo.quantity.deletedToastFormat"), taskTitle)
             context.registerUndo(
                 name: name,
-                toastIn: host,
+                toastIn: toastHostBelowSheet,
                 message: toastMessage,
                 refusal: AppStrings.localized("undo.refused.recordChanged")
             ) { try $0.restoreTaskQuantityEntry(change) }

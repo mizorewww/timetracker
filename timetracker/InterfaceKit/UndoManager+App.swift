@@ -134,6 +134,11 @@ extension UndoManager {
 }
 
 extension UIViewController {
+    /// Where a sheet that is about to close shows what it did.
+    var toastHostBelowSheet: UIViewController {
+        (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
+    }
+
     /// Drills down through container controllers to the active visible page
     /// so toasts and notices respect its safe area and bottom bar.
     var visibleToastHost: UIViewController {

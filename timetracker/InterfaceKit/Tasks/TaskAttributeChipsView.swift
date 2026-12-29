@@ -644,12 +644,11 @@ final class TaskAttributeChipsView: UIView {
         let existing = values.quantityGoal
         let hasProgress = context.hasQuantityProgress
 
+        let explanation = AppStrings.localized(
+            hasProgress ? "task.quantity.editor.unitLockedFooter" : "task.quantity.editor.footer"
+        )
         let alert = UIAlertController(
-            title: AppStrings.localized("task.quantity.editor.section"),
-            message: hasProgress
-                ? AppStrings.localized("task.quantity.editor.unitLockedFooter")
-                : AppStrings.localized("task.quantity.editor.footer"),
-            preferredStyle: .alert
+            title: AppStrings.localized("task.quantity.editor.section"), message: explanation, preferredStyle: .alert
         )
 
         var targetFieldRef: UITextField?
@@ -667,14 +666,16 @@ final class TaskAttributeChipsView: UIView {
             updateValues { $0.quantityGoal = candidate }
         }
 
-        let validate: () -> Void = {
+        let validate: () -> Void = { [weak alert] in
             let rawTarget = targetFieldRef?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let targetAmount = Int(rawTarget) ?? 0
             let unit = hasProgress
                 ? (existing?.unitLabel ?? "")
                 : UserText.singleLine(unitFieldRef?.text ?? "")
             let candidate = TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unit)
-            saveAction.isEnabled = TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate) == nil
+            let error = TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate)
+            saveAction.isEnabled = error == nil
+            alert?.message = rawTarget.isEmpty ? explanation : error?.localizedDescription ?? explanation
         }
 
         alert.addTextField { field in

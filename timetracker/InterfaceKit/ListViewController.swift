@@ -5,7 +5,7 @@ import UIKit
 /// `makeSections()`; reading an `@Observable` value there refreshes the list
 /// when it changes. Call `reload()` after changing local state.
 class ListViewController: UIViewController, UICollectionViewDelegate, UICollectionViewDragDelegate,
-    UICollectionViewDropDelegate, UIGestureRecognizerDelegate
+    UICollectionViewDropDelegate
 {
     private typealias DataSource = UICollectionViewDiffableDataSource<String, String>
     private typealias Snapshot = NSDiffableDataSourceSnapshot<String, String>
@@ -78,16 +78,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         isScrollingToTop = false
     }
 
-    /// For rows with both an order and a menu: a finger held still opens the
-    /// menu, one that moves drags the row.
-    var liftsRows = false {
-        didSet {
-            collectionView.dragInteractionEnabled = liftsRows
-            collectionView.dragDelegate = liftsRows ? self : nil
-            collectionView.dropDelegate = liftsRows ? self : nil
-        }
-    }
-
     /// Keeps the bar off the timer or the keyboard below it.
     private static let bottomBarSpacing: CGFloat = 8
 
@@ -141,12 +131,12 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         collectionView.verticalScrollIndicatorInsets.bottom = height
     }
 
-    /// Drags a row by touch.
-    private let press = UILongPressGestureRecognizer()
-
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.delegate = self
+        collectionView.dragDelegate = self
+        collectionView.dropDelegate = self
+        collectionView.dragInteractionEnabled = true
         collectionView.allowsMultipleSelectionDuringEditing = true
         collectionView.keyboardDismissMode = .interactive
         // Arrow keys walk through the sidebar's pages; elsewhere a row acts, so
@@ -162,15 +152,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             make.bottom.equalTo(view.keyboardLayoutGuide.snp.top)
         }
         setContentScrollView(collectionView)
-        press.addTarget(self, action: #selector(dragRow))
-        // The mouse scrolls without dragging, so it moves a row at once.
-        let drag = UIPanGestureRecognizer(target: self, action: #selector(dragRow))
-        press.allowedTouchTypes = [UITouch.TouchType.direct, .pencil].map { $0.rawValue as NSNumber }
-        drag.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
-        for gesture in [press, drag] {
-            gesture.delegate = self
-            collectionView.addGestureRecognizer(gesture)
-        }
         view.addLayoutGuide(areaAboveBottomBar)
         showBottomBar()
     }
@@ -624,15 +605,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     // MARK: - Dragging rows
 
-    /// A long press drags a row, like the reorder control some rows show.
-    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        guard liftsRows == false,
-              collectionView.isEditing == false,
-              let indexPath = collectionView.indexPathForItem(at: gesture.location(in: collectionView))
-        else { return false }
-        return canDrag(at: indexPath)
-    }
-
     private func isEditingCell(at indexPath: IndexPath) -> Bool {
         collectionView.cellForItem(at: indexPath)?.containsFirstResponder == true
     }
@@ -693,30 +665,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     /// The data source moves the row and reports it as `didReorder`.
     func collectionView(_: UICollectionView, performDropWith _: any UICollectionViewDropCoordinator) {}
-
-    @objc private func dragRow(_ gesture: UIGestureRecognizer) {
-        let location = gesture.location(in: collectionView)
-        switch gesture.state {
-        case .began:
-            guard let indexPath = collectionView.indexPathForItem(at: location),
-                  collectionView.beginInteractiveMovementForItem(at: indexPath) else { return }
-            isHoldingUpdates = true
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        case .changed:
-            collectionView.updateInteractiveMovementTargetPosition(
-                CGPoint(x: collectionView.bounds.midX, y: location.y)
-            )
-        case .ended:
-            isHoldingUpdates = false
-            collectionView.endInteractiveMovement()
-            // Catches up with what changed meanwhile, or undoes a refused move.
-            reload()
-        default:
-            isHoldingUpdates = false
-            collectionView.cancelInteractiveMovement()
-            reload()
-        }
-    }
 
     /// Dragging for VoiceOver.
     private func reorderingActions(rowID: String) -> [UIAccessibilityCustomAction] {
@@ -850,15 +798,11 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
               let id = dataSource.itemIdentifier(for: indexPath),
               let row = rows[id]
         else { return nil }
-        let isTouch = collectionView.panGestureRecognizer.numberOfTouches > 0 || press.numberOfTouches > 0
-        let actions = liftsRows && isTouch ? row.menu : row.contextMenu
-        guard actions.isEmpty == false,
-              // A finger held on such a row drags it.
-              liftsRows || canReorder(id) == false || press.numberOfTouches == 0
-        else { return nil }
+        // A finger held on a row without a menu only drags it.
+        let isTouch = collectionView.panGestureRecognizer.numberOfTouches > 0
+        guard (isTouch && canReorder(id) ? row.menu : row.contextMenu).isEmpty == false else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
-            guard let row = self?.rows[id] else { return nil }
-            return RowAction.menu(self?.liftsRows == true && isTouch ? row.menu : row.contextMenu)
+            self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }
         }
     }
 

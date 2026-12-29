@@ -20,7 +20,6 @@ final class InboxViewController: ListViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        liftsRows = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(saveTypedTitle), name: UIApplication.willResignActiveNotification, object: nil
         )

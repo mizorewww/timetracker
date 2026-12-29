@@ -52,7 +52,6 @@ final class TasksViewController: SearchableListViewController {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         collectionView.backgroundColor = .systemBackground
-        liftsRows = true
     }
 
     override func willChangeMultiSelecting(_ isMultiSelecting: Bool) {

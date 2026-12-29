@@ -127,7 +127,6 @@ class PageEditorViewController: ListViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.selfSizingInvalidation = .enabledIncludingConstraints
-        liftsRows = true
         let blankView = UIView()
         blankView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapOnBlank(_:))))
         collectionView.backgroundView = blankView

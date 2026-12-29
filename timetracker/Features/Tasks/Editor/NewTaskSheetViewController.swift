@@ -174,7 +174,8 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         titleField.pin(to: titleContainer, insets: NSDirectionalEdgeInsets(top: 18, leading: 16, bottom: 4, trailing: 16))
 
         chipsView.presenter = self
-        chipsView.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16)
+        // Far enough from Done below that a low tap on a chip does not create the task.
+        chipsView.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 16, bottom: 24, trailing: 16)
         chipsView.onChange = { [weak self] values in
             guard let self else { return }
             values.applying(to: &draft)
@@ -243,7 +244,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         let toolbarContainer = UIView()
         toolbarStack.pin(
             to: toolbarContainer,
-            insets: NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 12, trailing: 16)
+            insets: NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 12, trailing: 16)
         )
 
         cardStack.axis = .vertical
@@ -411,7 +412,9 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
                 from: initialDraft,
                 returnDestination: returnDestination
             ).taskID
-            context.recordTaskCreation(taskID: taskID, title: draft.title)
+            context.recordTaskCreation(
+                taskID: taskID, title: draft.title, toastIn: presentingViewController?.visibleToastHost
+            )
             dismiss(animated: true)
             if startsTimer,
                let task = store.task(for: taskID),

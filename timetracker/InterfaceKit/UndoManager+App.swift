@@ -337,10 +337,10 @@ extension SceneContext {
 
     /// Registers undo for a newly created task; refuses if time records or
     /// subtasks were added afterwards so undoing creation never hides user data.
-    func recordTaskCreation(taskID: UUID, title: String) {
+    func recordTaskCreation(taskID: UUID, title: String, toastIn host: UIViewController? = nil) {
         let cleanTitle = UserText.singleLine(title)
         let name = String(format: AppStrings.localized("undo.task.createdFormat"), cleanTitle)
-        undoManager?.record(name: name, owner: store) { [feedbackRouter, store] in
+        let step: () -> UndoStepOutcome = { [feedbackRouter, store] in
             guard store.task(for: taskID) != nil else {
                 return .refused(AppStrings.localized("undo.refused.itemChanged"))
             }
@@ -352,6 +352,12 @@ extension SceneContext {
                 return .failed
             }
             return deletedAt != nil ? .undone : .refused(AppStrings.localized("undo.refused.itemChanged"))
+        }
+        if let host {
+            let message = String(format: AppStrings.localized("tasks.undo.createdFormat"), cleanTitle)
+            UndoToast.show(in: host, message: message, actionName: name, undo: step)
+        } else {
+            undoManager?.record(name: name, owner: store, handler: step)
         }
     }
 

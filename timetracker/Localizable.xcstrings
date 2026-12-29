@@ -18815,6 +18815,29 @@
         }
       }
     },
+    "tasks.undo.createdFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已新建“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已新增「%@」"
+          }
+        }
+      }
+    },
     "tasks.undo.deletedCountFormat": {
       "extractionState": "manual",
       "localizations": {

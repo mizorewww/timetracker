@@ -144,7 +144,7 @@ extension ListRow {
             if picker.date != date { picker.date = date }
             picker.accessibilityLabel = title
             picker.onlyAction(for: .valueChanged) { [weak picker] in
-                if let picker { onChange(picker.date) }
+                if let picker { onChange(picker.date.keepingSeconds(of: date)) }
             }
         })
     }
@@ -599,5 +599,18 @@ final class FormTextView: UITextView, UITextViewDelegate {
 
     func textViewDidEndEditing(_: UITextView) {
         onEndEditing?()
+    }
+}
+
+private extension Date {
+    /// A picker cuts off the seconds, also when only the day was changed.
+    func keepingSeconds(of old: Date) -> Date {
+        let calendar = Calendar.current
+        let time = calendar.dateComponents([.hour, .minute], from: self)
+        guard time == calendar.dateComponents([.hour, .minute], from: old),
+              let start = calendar.dateInterval(of: .minute, for: self)?.start,
+              let oldStart = calendar.dateInterval(of: .minute, for: old)?.start
+        else { return self }
+        return start.addingTimeInterval(old.timeIntervalSince(oldStart))
     }
 }

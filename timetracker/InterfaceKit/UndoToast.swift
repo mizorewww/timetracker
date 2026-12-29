@@ -116,7 +116,7 @@ private final class UndoToastView: UIView {
         messageLabel.textColor = .label
         messageLabel.numberOfLines = 0
         messageLabel.adjustsFontForContentSizeCategory = true
-        messageLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        messageLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
 
         var buttonConfiguration = UIButton.Configuration.tinted()
         buttonConfiguration.cornerStyle = .capsule
@@ -170,7 +170,10 @@ private final class UndoToastView: UIView {
             }, for: .touchUpInside)
             stack.addArrangedSubview(openControl)
         } else {
-            stack.addArrangedSubview(messageLabel)
+            // A stack view gives a text of several lines and the button beside it the same width, unless a view holds the text.
+            let area = UIView()
+            messageLabel.pin(to: area)
+            stack.addArrangedSubview(area)
         }
         stack.addArrangedSubview(undoButton)
         stack.pin(to: surface.contentView, insets: NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 10))

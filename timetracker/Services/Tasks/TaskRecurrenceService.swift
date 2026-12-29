@@ -48,12 +48,12 @@ nonisolated struct TaskRecurrenceService {
 
         guard let draft, draft.isEnabled else {
             guard let current else { return [] }
-            let hasGeneratedOccurrences = try context.fetchCount(
+            if current.isEnabled { try endLastDay(of: templateTaskID) }
+            let hasGeneratedOccurrences = try context.fetch(
                 FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.ruleID == ruleID })
-            ) > 0
+            ).visibleDeduplicatedByID().isEmpty == false
             if hasGeneratedOccurrences {
                 if current.isEnabled {
-                    try takeOverCompletionOfLastDay(by: templateTaskID)
                     current.isEnabled = false
                     current.markMutated(at: dominatingDate, deviceID: deviceID)
                 }
@@ -72,6 +72,9 @@ nonisolated struct TaskRecurrenceService {
             throw TaskRecurrenceMutationError.invalidTimeZone
         }
 
+        if startsRepeating, try context.taskIDsWithActiveWork().contains(templateTaskID) {
+            throw TaskRecurrenceMutationError.templateHasActiveWork
+        }
         let templates = try Templates(context: context)
         let rule: TaskRecurrenceRule
         if let current {
@@ -97,9 +100,6 @@ nonisolated struct TaskRecurrenceService {
         } else {
             guard templates.eligibleTaskIDs.contains(templateTaskID) else {
                 throw TaskRecurrenceMutationError.templateUnavailable
-            }
-            guard try context.taskIDsWithActiveWork().contains(templateTaskID) == false else {
-                throw TaskRecurrenceMutationError.templateHasActiveWork
             }
             if let stored {
                 // Revive the tombstoned rule row in place with a strictly dominating timestamp.
@@ -130,16 +130,62 @@ nonisolated struct TaskRecurrenceService {
         return try generateToday(rule, templates: templates, isStart: startsRepeating)
     }
 
-    /// A task that stops repeating is as done as its last day was.
-    private func takeOverCompletionOfLastDay(by templateTaskID: UUID) throws {
+    /// A task that stops repeating is as done as its last day was. Today's goes
+    /// on as the task itself, so that no second one is left behind and every
+    /// page shows the same: its records keep everything but the task they name.
+    func endLastDay(of templateTaskID: UUID) throws {
         let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
         guard let day = try taskRepository.recurrenceFacts().latestOccurrence(of: templateTaskID),
-              let latest = try taskRepository.task(id: day.generatedTaskID),
-              let template = try taskRepository.task(id: templateTaskID),
-              template.completedAt != latest.completedAt
+              let task = try taskRepository.task(id: day.generatedTaskID),
+              let template = try taskRepository.task(id: templateTaskID)
         else { return }
-        template.completedAt = latest.completedAt
-        template.markMutated(at: now, deviceID: deviceID)
+        if template.completedAt != task.completedAt {
+            template.completedAt = task.completedAt
+            template.markMutated(at: now, deviceID: deviceID)
+        }
+
+        let dayTaskID = task.id
+        let today = TaskRecurrenceDayKey.value(for: now, timeZone: TimeZone(identifier: day.timeZoneIdentifier) ?? .current)
+        let isCurrent = try day.occurrenceDayKey >= today || context.taskIDsWithActiveWork().contains(dayTaskID)
+        // A day that was skipped, or edited on its own page, stays what it is.
+        let isUnedited = task.clientMutationID == dayTaskID
+            || (task.title == template.title && task.notes == template.notes && task.estimatedSeconds == template.estimatedSeconds
+                && task.dueAt == nil && task.remindAt == nil && task.startDayKey == nil && task.archivedAt == nil)
+        let goal = try taskRepository.taskQuantityGoals(taskID: dayTaskID).first
+        let templateGoal = try taskRepository.taskQuantityGoals(taskID: templateTaskID).first
+        let entries = try context.fetch(FetchDescriptor<TaskQuantityEntry>(predicate: #Predicate { $0.taskID == dayTaskID }))
+            .visibleDeduplicatedByID()
+        guard isCurrent, isUnedited, day.skippedAt == nil,
+              entries.isEmpty || (goal?.targetAmount == templateGoal?.targetAmount && goal?.unitLabel == templateGoal?.unitLabel)
+        else { return }
+
+        for entry in entries {
+            entry.taskID = templateTaskID
+            entry.quantityGoalID = TaskProgressIdentity.quantityGoalID(taskID: templateTaskID)
+            entry.markMutated(at: now, deviceID: deviceID)
+        }
+        try reassign(#Predicate<TimeSegment> { $0.taskID == dayTaskID }) { $0.taskID = templateTaskID }
+        try reassign(#Predicate<TimeSession> { $0.taskID == dayTaskID }) { $0.taskID = templateTaskID }
+        try reassign(#Predicate<PomodoroRun> { $0.taskID == dayTaskID }) { $0.taskID = templateTaskID }
+        try reassign(#Predicate<TaskNode> { $0.parentID == dayTaskID }) { $0.parentID = templateTaskID }
+        try reassign(#Predicate<ChecklistItem> { $0.taskID == dayTaskID }) { $0.taskID = templateTaskID }
+        try reassign(#Predicate<PageLine> { $0.taskID == dayTaskID }) { $0.taskID = templateTaskID }
+        try reassign(#Predicate<PageLine> { $0.projectID == dayTaskID }) { $0.projectID = templateTaskID }
+        try reassign(#Predicate<InboxItem> { $0.trackedTaskID == dayTaskID }) { $0.trackedTaskID = templateTaskID }
+        // Pins and the heat map.
+        try reassign(#Predicate<SyncedPreference> { $0.valueJSON.contains(dayTaskID.uuidString) }) {
+            $0.valueJSON = $0.valueJSON.replacingOccurrences(of: dayTaskID.uuidString, with: templateTaskID.uuidString)
+        }
+        goal?.markDeleted(at: now, deviceID: deviceID)
+        day.markDeleted(at: now, deviceID: deviceID)
+        task.markDeleted(at: now, deviceID: deviceID)
+    }
+
+    private func reassign<Model: PersistentModel & SoftDeletablePersistentUUIDModel>(_ rows: Predicate<Model>, _ change: (Model) -> Void) throws {
+        for row in try context.fetch(FetchDescriptor<Model>(predicate: rows)).visibleDeduplicatedByID() {
+            change(row)
+            row.markMutated(at: now, deviceID: deviceID)
+        }
     }
 
     /// Marks or unmarks the latest occurrence of a rule as skipped without
@@ -201,31 +247,38 @@ nonisolated struct TaskRecurrenceService {
         else {
             return []
         }
-        let occurrence = TaskRecurrenceOccurrence(
+        let new = TaskRecurrenceOccurrence(
             ruleID: rule.id,
             templateTaskID: template.id,
             occurrenceDayKey: dayKey,
             timeZoneIdentifier: rule.timeZoneIdentifier,
             deviceID: deviceID
         )
+        let taskID = new.generatedTaskID, occurrenceID = new.id
+        let stored = try context.fetch(
+            FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.id == occurrenceID })
+        ).deduplicatedByID().first
         // A deleted task of that day leaves its tombstone, so it stays deleted.
-        let taskID = occurrence.generatedTaskID
-        let occurrenceID = occurrence.id
+        // Only a day that ended with the repeating comes back with it.
+        let comesBack = isStart && stored?.deletedAt != nil
         guard templates.tasks.contains(where: { $0.id == taskID }) == false,
-              try context.fetchCount(
+              try comesBack || (stored == nil && context.fetchCount(
                   FetchDescriptor<TaskNode>(predicate: #Predicate { $0.id == taskID })
-              ) == 0,
-              try context.fetchCount(
-                  FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.id == occurrenceID })
-              ) == 0
+              ) == 0)
         else {
             return []
         }
 
-        occurrence.createdAt = startOfDay
-        occurrence.updatedAt = startOfDay
-        occurrence.clientMutationID = occurrence.id
-        context.insert(occurrence)
+        if comesBack, let stored {
+            stored.deletedAt = nil
+            stored.skippedAt = nil
+            stored.markMutated(at: now, deviceID: deviceID)
+        } else {
+            new.createdAt = startOfDay
+            new.updatedAt = startOfDay
+            new.clientMutationID = new.id
+            context.insert(new)
+        }
         let task = try SwiftDataTaskRepository(context: context, deviceID: deviceID).createGeneratedRecurrenceTask(
             id: taskID,
             template: template,
@@ -245,6 +298,16 @@ nonisolated struct TaskRecurrenceService {
         guard let source = try context.fetch(
             FetchDescriptor<TaskQuantityGoal>(predicate: #Predicate { $0.id == templateGoalID })
         ).visibleDeduplicatedByID().first else {
+            return
+        }
+        let goalID = TaskProgressIdentity.quantityGoalID(taskID: taskID)
+        if let stored = try context.fetch(
+            FetchDescriptor<TaskQuantityGoal>(predicate: #Predicate { $0.id == goalID })
+        ).deduplicatedByID().first {
+            stored.targetAmount = source.targetAmount
+            stored.unitLabel = source.unitLabel
+            stored.deletedAt = nil
+            stored.markMutated(at: now, deviceID: deviceID)
             return
         }
         let goal = TaskQuantityGoal(

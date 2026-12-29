@@ -179,16 +179,21 @@ nonisolated struct CommandLineService: Sendable {
             try extraEvents.formUnion(TaskRecurrenceService(context: context, deviceID: deviceID, now: now)
                 .generateToday(startedRuleIDs: startedRuleIDs))
             let afterGen = try captureWritableState(tables: genTables, context: context)
+            let uuid = { (value: JSONValue?) in value?.stringValue.flatMap(UUID.init(uuidString:)) }
+            // Undo also takes away the first day of a task that this script created or made repeat.
             let createdTasks = Set((upsertsByTable["tasks"] ?? []).filter { $0.before == nil }.map(\.id))
+                .union((afterGen["taskRecurrenceOccurrences"] ?? [:]).values.compactMap { row in
+                    uuid(row["ruleID"]).map(startedRuleIDs.contains) == true ? uuid(row["templateTaskID"]) : nil
+                })
             let keepInUndoTasks = Set((afterGen["tasks"] ?? [:]).compactMap { id, row -> UUID? in
                 guard beforeGen["tasks"]?[id] == nil else { return nil }
-                return row["parentID"]?.stringValue.flatMap(UUID.init(uuidString:)).map(createdTasks.contains) == true ? id : nil
+                return uuid(row["parentID"]).map(createdTasks.contains) == true ? id : nil
             })
             for (tbl, rows) in afterGen {
                 for (id, row) in rows where beforeGen[tbl]?[id] == nil {
                     if tbl == "tasks", keepInUndoTasks.contains(id) { continue }
-                    if tbl == "taskRecurrenceOccurrences", row["templateTaskID"]?.stringValue.flatMap(UUID.init(uuidString:)).map(createdTasks.contains) == true { continue }
-                    if tbl == "taskQuantityGoals", row["taskID"]?.stringValue.flatMap(UUID.init(uuidString:)).map(keepInUndoTasks.contains) == true { continue }
+                    if tbl == "taskRecurrenceOccurrences", uuid(row["templateTaskID"]).map(createdTasks.contains) == true { continue }
+                    if tbl == "taskQuantityGoals", uuid(row["taskID"]).map(keepInUndoTasks.contains) == true { continue }
                     preState[tbl, default: [:]][id] = row
                 }
             }

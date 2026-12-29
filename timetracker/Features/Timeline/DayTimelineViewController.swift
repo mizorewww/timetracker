@@ -253,7 +253,7 @@ final class DayTimelineViewController: UIViewController,
         let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both), actualLanes: actualLanes)
         let nowH = max(28, ceil(nowFont.lineHeight) + 8)
         // A task planned twice runs in the block of now, not in both.
-        let runningTaskID: (PageLine) -> UUID? = { self.store.workTask(of: $0).flatMap { self.store.activeSegment(for: $0.id)?.taskID } }
+        let runningTaskID: (PageLine) -> UUID? = relation != .today ? { _ in nil } : { self.store.workTask(of: $0).flatMap { self.store.activeSegment(for: $0.id)?.taskID } }
         let running = Dictionary(grouping: scheduled.filter { runningTaskID($0) != nil }, by: runningTaskID)
         let runningLineIDs = Set(running.values.compactMap { lines in lines.first { (store.plannedInterval(for: $0)?.end ?? now) > now } ?? lines.last }.map(\.id))
         let presentations = Dictionary(scheduled.map { ($0.id, TimelineLinePresentation(line: $0, store: store)) }) { first, _ in first }

@@ -109,6 +109,8 @@
   const idMap = rows => new Map((rows ?? []).map(r => [r.id, r]))
   const byID = (rows, id, map) => map ? map.get(id) : rows?.find(r => r.id === id)
   const nextSortOrder = rows => rows.reduce((m, r) => (typeof r.sortOrder === "number" && r.sortOrder > m ? r.sortOrder : m), 0) + SORT_STEP
+  // After the last subtask or line of text on the project page.
+  const endOf = parentID => nextSortOrder([...(db.tasks ?? []).filter(r => r.parentID === parentID), ...(db.pageLines ?? []).filter(r => parentID !== null && r.projectID === parentID)])
   const templateByGenerated = () => new Map((db.taskRecurrenceOccurrences ?? []).map(o => [o.generatedTaskID, o.templateTaskID]))
 
   // Which task a repeating one means: `TaskRecurrenceFacts.workTaskID` in the app is the same rule.
@@ -238,6 +240,7 @@
       const next = val ?? null
       if (next !== null && typeof next !== "string") fail("parentID: expected an ID or null")
       if (row.parentID === null && next !== null) db.taskCategoryAssignments = db.taskCategoryAssignments.filter(a => a.taskID !== row.id)
+      if (row.parentID !== next) row.sortOrder = endOf(next)
       row.parentID = next
     })
     rw(v, "categoryID",
@@ -399,7 +402,7 @@
   function addTask(values) {
     const order = ["title", "parentID", "categoryID", "notes", "estimatedMinutes", "dueAt", "remindAt", "startDay", "goal", "daily", "checklist", "completed", "archived"]
     checkFields(values, order, "addTask")
-    const row = { id: uuid(), title: "", parentID: null, sortOrder: nextSortOrder((db.tasks ?? []).filter(r => r.parentID === (values.parentID ?? null))), colorHex: null, iconName: null, estimatedSeconds: null, startDayKey: null, dueAt: null, remindAt: null, notes: null, completedAt: null, archivedAt: null }
+    const row = { id: uuid(), title: "", parentID: null, sortOrder: endOf(null), colorHex: null, iconName: null, estimatedSeconds: null, startDayKey: null, dueAt: null, remindAt: null, notes: null, completedAt: null, archivedAt: null }
     db.tasks.push(row)
     const view = makeTaskView(row)
     for (const k of order) if (Object.hasOwn(values, k) && values[k] !== undefined) view[k] = values[k]
@@ -731,7 +734,7 @@ you better than the commands below.
       const w = words[i]
       if (!w.startsWith("--") && !/^-[a-zA-Z]+$/.test(w)) { rest.push(w); continue }
       const name = w.startsWith("--") ? w.slice(2) : null
-      if (!name || !allowed.includes(name)) fail(`${cmdName}: 未知选项 ${w}。可用选项：${available}`)
+      if (!name || !allowed.includes(name)) fail(`${cmdName}: unknown option ${w}. Options: ${available}`)
       if (flags.includes(name)) options[name] = true
       else if (i + 1 < words.length) options[name] = words[++i]
       else fail(`--${name} needs a value`)

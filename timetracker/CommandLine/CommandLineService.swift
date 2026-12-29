@@ -173,7 +173,11 @@ nonisolated struct CommandLineService: Sendable {
         if upsertedByTable["taskRecurrenceRules"] != nil || unarchivedAny {
             let genTables: [any AnyDatabaseTable] = [DatabaseSchema.tasksTable, DatabaseSchema.taskRecurrenceOccurrencesTable, DatabaseSchema.taskQuantityGoalsTable]
             let beforeGen = try captureWritableState(tables: genTables, context: context)
-            try extraEvents.formUnion(TaskRecurrenceService(context: context, deviceID: deviceID, now: now).generateToday())
+            let startedRuleIDs = (upsertedByTable["taskRecurrenceRules"] ?? []).filter {
+                !isUndo && preState["taskRecurrenceRules"]?[$0]?["isEnabled"] != .bool(true)
+            }
+            try extraEvents.formUnion(TaskRecurrenceService(context: context, deviceID: deviceID, now: now)
+                .generateToday(startedRuleIDs: startedRuleIDs))
             let afterGen = try captureWritableState(tables: genTables, context: context)
             let createdTasks = Set((upsertsByTable["tasks"] ?? []).filter { $0.before == nil }.map(\.id))
             let keepInUndoTasks = Set((afterGen["tasks"] ?? [:]).compactMap { id, row -> UUID? in

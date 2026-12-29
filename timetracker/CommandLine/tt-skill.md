@@ -14,22 +14,22 @@ description: Read/edit Time Tracker on Mac via `tt`.
 ## Common workflows
 
 ```sh
-# 1. Query history (clips midnight; tt history <task> = all)
+# 1. Query history (clips midnight)
 tt js --read-only 'history({from:"2026-12-28",to:"2026-12-28"}).map(h=>[h.id.slice(0,8),h.path,h.minutes,h.note])'
 # 2. Add past record
 tt js 'addHistory({task:"Work / Paper",from:"2026-12-28T09:00",to:"2026-12-28T10:30",note:"Intro"})'
-# 3. Edit record; assign unassigned time
+# 3. Edit; assign unassigned time
 tt js 'const h=history({from:"2026-12-28",task:"Work / Paper"})[0];h.startedAt="2026-12-28T09:15";h.endedAt="2026-12-28T10:45";h.note="Done"'
 tt js 'history({task:"Unsorted"}).forEach(h=>h.taskID=task("Work / Paper").id)'
 # 4. Split record (note stays on first)
 tt js 'const h=history({from:"2026-12-28"}).find(x=>x.id.startsWith("A1B2")),t="2026-12-28T10:00",e=h.endedAt;h.endedAt=t;addHistory({task:"Work / Review",from:t,to:e})'
 # 5. Switch timer (parallel: {alongside:true} / --alongside)
 tt js 'start("Work / Paper")'
-# 6. Delete (cascades) / restore task
+# 6. Delete (cascades) / restore
 tt js 'const i=db.tasks.findIndex(t=>t.title==="Old");if(i>=0)db.tasks.splice(i,1)'
 tt js 'restore(trash.tasks.find(t=>t.title==="Old").id)'
 # 7. Inbox -> task
-tt js 'const i=inbox.find(x=>x.title.includes("买牛奶"));addTask({title:i.title,categoryID:category("Life").id});i.done=true'
+tt js 'const i=db.inboxItems.find(x=>x.title.includes("买牛奶"));addTask({title:i.title,notes:i.notes,categoryID:category("Life").id});db.inboxItems.splice(db.inboxItems.indexOf(i),1)'
 # 8. Quick Start manual pins (names/IDs)
 tt js 'quickStart=["Work / Paper","Reading"]'
 # 9. Day page
@@ -40,10 +40,11 @@ tt js 'const t=task("Reading"),g=db.taskQuantityGoals.find(x=>x.taskID===t.id);d
 
 ## Rules
 
-- **Return**: Returns last expression; top-level `return` wraps in a function. Mutation without `return` → `result: null`; use `return ...` to return too.
-- **Dates**: `Date`, ISO+offset/`Z`, or local (`2026-12-28T09:30`). **Record timestamps need time**; only `dueAt` (`23:59`) and `history` (`from` `00:00`, `to` inclusive) take `YYYY-MM-DD`. Local ISO+ms output; instant comparison.
-- **Timers**: `start` switches (stops others at same instant; `tt start` prints `Stopped  ...`); `{alongside:true}`/`--alongside` runs in parallel (`Still running: ...`). Unassigned time uses placeholder ID `00000000-0000-0000-0000-000000000000` or localized title (`"Unsorted"`/`"未归类"`) in `start/stop/history/addHistory` & history `taskID` (assign via `h.taskID`, even while running). Daily task start or `daily=true` generates today's instance.
-- **Quantities & completion**: `amount` increments (`1..1000000`); total: `goal.current`/`tt show`. Unit change with entries refused; deleting goal deletes entries. `done`/`isCompleted` sets `completedAt`.
+- **Return**: last expression. Mutation without `return` → `result: null`; use `return ...` to return too.
+- **Dates**: `Date`, ISO+offset/`Z`, or local (`2026-12-28T09:30`). **Record timestamps need time**; only `dueAt` (`23:59`) and `history` (`from` `00:00`, `to` inclusive) take `YYYY-MM-DD`. Local ISO+ms output.
+- **Timers**: `start` switches (stops others at same instant; `tt start` prints `Stopped  ...`); `{alongside:true}`/`--alongside` runs in parallel (`Still running: ...`). Unassigned time uses placeholder ID `00000000-0000-0000-0000-000000000000` or localized title (`"Unsorted"`/`"未归类"`) in `start/stop/history/addHistory` & history `taskID` (assign via `h.taskID`, even while running). `daily=true` creates today's instance.
+- **Repeating tasks**: `start`, `completed`, pins mean the latest instance; a day line means its day's.
+- **Quantities & completion**: `amount` increments (`1..1000000`); total: `goal.current`/`tt show`. Unit change with entries refused; deleting goal deletes entries. `done`/`isCompleted` sets `completedAt`; `done` on a line with a step (`text`) keeps the task open. `startsAt` must be on the line's day.
 
 ## Views & helpers
 
@@ -78,4 +79,4 @@ source: manual|timer|pomodoro|shortcut|watch|widget|liveActivity
 
 ## Output & exits
 
-Stdout: `{"result":...,"changes":["+ tasks ..."],"logs":[...]}` (live, `--dry-run`, `tt undo`). Stderr: `{"error":{"code","message","line"?}}`. Exits: `1` script/refused, `2` usage, `3` unavailable, `4` conflict (3× retry).
+Stdout: `{"result":...,"changes":["+ tasks ..."],"logs":[...]}`. Stderr: `{"error":{"code","message","line"?}}`. Exits: `1` script/refused, `2` usage, `3` unavailable, `4` conflict (3× retry).

@@ -4,29 +4,26 @@ import UIKit
 /// Local drag payload shared across the timeline, tray, and the week strip.
 struct TimelineDragPayload: Equatable {
     enum Source: Equatable {
-        case scheduledLine(lineID: UUID, durationMinutes: Int, grabOffsetY: CGFloat)
-        case unscheduledLine(lineID: UUID, durationMinutes: Int)
+        /// `grabOffsetY == nil` means an unscheduled line from the tray.
+        case pageLine(lineID: UUID, durationMinutes: Int, grabOffsetY: CGFloat?)
         case inboxItem(itemID: UUID)
         case dueTask(taskID: UUID, durationMinutes: Int)
     }
 
     let source: Source
+    var grabOffsetX: CGFloat = 0
     var canReturnToInbox = false
 
     var durationMinutes: Int {
         switch source {
-        case let .scheduledLine(_, m, _), let .unscheduledLine(_, m), let .dueTask(_, m): max(TimelineDateMath.minimumBlockMinutes, m)
+        case let .pageLine(_, m, _), let .dueTask(_, m): max(TimelineDateMath.minimumBlockMinutes, m)
         case .inboxItem: TimelineDateMath.defaultBlockMinutes
         }
     }
 
-    var grabOffsetY: CGFloat { if case let .scheduledLine(_, _, offset) = source { offset } else { 0 } }
-    var draggedLineID: UUID? {
-        switch source {
-        case let .scheduledLine(id, _, _), let .unscheduledLine(id, _): id
-        case .inboxItem, .dueTask: nil
-        }
-    }
+    var grabOffsetY: CGFloat { if case let .pageLine(_, _, y?) = source { y } else { 0 } }
+    var isScheduledLine: Bool { if case .pageLine(_, _, _?) = source { true } else { false } }
+    var draggedLineID: UUID? { if case let .pageLine(id, _, _) = source { id } else { nil } }
 
     static func from(_ session: any UIDropSession) -> Self? { session.items.first?.localObject as? Self }
 
@@ -43,7 +40,7 @@ struct TimelineLinePresentation: Equatable {
     let title: String
     let stepText: String?
     let editableText: String
-    let visual: TaskVisualPresentation
+    let symbolName: String
     let accentColor: UIColor
     let isCompleted: Bool
     let minutes: Int
@@ -51,10 +48,11 @@ struct TimelineLinePresentation: Equatable {
     @MainActor
     init(line: PageLine, store: TimeTrackerStore) {
         let task = line.taskID.flatMap(store.task(for:))
+        let visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
         title = task?.title ?? line.text
         stepText = line.hasCustomStep ? UserText.singleLine(line.text).nilIfEmpty : nil
         editableText = line.hasCustomStep ? line.text : title
-        visual = TaskVisualPresentation(iconName: task?.iconName, colorHex: task?.colorHex)
+        symbolName = visual.symbolName
         accentColor = UIColor.task(hex: visual.colorHex) ?? .systemBlue
         isCompleted = store.isPageLineCompleted(line)
         minutes = store.resolvedPlannedMinutes(for: line)
@@ -91,11 +89,7 @@ final class TimelinePlanActions {
 
     func apply(_ change: PlanChange) { _ = context.feedbackRouter.perform { try self.store.undoPlanChange(change) } }
     func receipt(for undo: PlanChange, message: String) -> TimelineUndoReceipt { (message, undoDay(for: undo), { [weak self] in self?.apply(undo) }) }
-
-    func undoDay(for change: PlanChange) -> Date? {
-        let cal = Calendar.current
-        return change.before.startsAt.map { cal.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: change.before.dayKey, timeZone: cal.timeZone)
-    }
+    func undoDay(for change: PlanChange) -> Date? { change.before.startsAt.map { Calendar.current.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: change.before.dayKey, timeZone: Calendar.current.timeZone) }
 
     @discardableResult
     func toggleCompletion(_ lineID: UUID) -> Bool {
@@ -104,18 +98,9 @@ final class TimelinePlanActions {
     }
 
     @discardableResult
-    func removeLine(_ lineID: UUID) -> PlanChange? {
-        guard let line = store.pageLine(id: lineID) else { return nil }
-        return perform {
-            try self.store.savePageLines(page: .day(line.dayKey), from: [self.editorLine(line)], to: [], editing: nil)
-            return PlanChange(lineID: lineID, before: .init(line, isDeleted: false), after: .init(line, isDeleted: true))
-        }
-    }
-
-    @discardableResult
     func rename(_ lineID: UUID, from oldTitle: String, to title: String) -> Bool {
         guard let line = store.pageLine(id: lineID) else { return false }
-        let old = editorLine(line)
+        let old = PageEditorLine(id: line.id, kind: line.kind, text: TimelineLinePresentation(line: line, store: store).editableText, sortOrder: line.sortOrder, taskID: line.taskID, isStep: line.hasCustomStep)
         guard old.text == oldTitle else { return false }
         var new = old
         new.text = title
@@ -166,7 +151,7 @@ final class TimelinePlanActions {
         func add(_ key: String, _ symbol: String, destructive: Bool = false, _ run: @escaping () -> Void) {
             list.append(RowAction(title: AppStrings.localized(key), symbol: symbol, isDestructive: destructive, handler: run))
         }
-        if isScheduled, let taskID, store.task(for: taskID) != nil {
+        if let taskID, store.task(for: taskID) != nil {
             let running = store.activeSegment(for: taskID) != nil
             add(running ? "timer.action.stop" : "task.action.startTimer", running ? "stop.fill" : "play.fill") { [self] in
                 TaskTimerButton.playFeedback()
@@ -175,7 +160,15 @@ final class TimelinePlanActions {
         }
         if let onEditTime {
             add("timeline.action.editTime", "clock", onEditTime)
-            add("timeline.action.moveTomorrow", "arrow.right.to.line") { [self] in moveTomorrow(lineID) }
+            add("timeline.action.moveTomorrow", "arrow.right.to.line") { [self] in
+                guard let line = store.pageLine(id: lineID) else { return }
+                let cal = Calendar.current
+                let base = line.startsAt.map { cal.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: line.dayKey, timeZone: cal.timeZone)!
+                let tomorrow = cal.date(byAdding: .day, value: 1, to: base)!
+                let moved = line.startsAt.map { TimelineDateMath.movingTimeOfDay($0, toDay: tomorrow, calendar: cal) }
+                let key = TaskRecurrenceDayKey.value(for: tomorrow, timeZone: cal.timeZone)
+                perform({ try self.store.planPageLine(lineID: lineID, dayKey: key, startsAt: moved, minutes: moved != nil ? self.store.resolvedPlannedMinutes(for: line) : line.minutes) }, message: targetMessage(key: "timeline.undo.movedFormat", dayKey: key, startsAt: moved, currentDay: base))
+            }
             if isScheduled { add("timeline.action.unschedule", "tray.and.arrow.up") { [self] in unschedule(lineID) } }
         }
         add(isCompleted ? "task.action.reopen" : "timeline.action.markComplete", isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle") { [self] in toggleCompletion(lineID) }
@@ -186,23 +179,9 @@ final class TimelinePlanActions {
             }
         }
         add("page.menu.removeFromToday", "minus.circle", destructive: true) { [self] in
-            if let undo = removeLine(lineID) { deliver(receipt(for: undo, message: AppStrings.localized("timeline.undo.removed"))) }
+            if let undo = perform({ try self.store.removePlannedPageLine(lineID: lineID) }) { deliver(receipt(for: undo, message: AppStrings.localized("timeline.undo.removed"))) }
         }
         return list
-    }
-
-    private func moveTomorrow(_ lineID: UUID) {
-        guard let line = store.pageLine(id: lineID) else { return }
-        let cal = Calendar.current
-        let base = line.startsAt.map { cal.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: line.dayKey, timeZone: cal.timeZone)!
-        let tomorrow = cal.date(byAdding: .day, value: 1, to: base)!
-        let moved = line.startsAt.map { TimelineDateMath.movingTimeOfDay($0, toDay: tomorrow, calendar: cal) }
-        let key = TaskRecurrenceDayKey.value(for: tomorrow, timeZone: cal.timeZone)
-        perform({ try self.store.planPageLine(lineID: lineID, dayKey: key, startsAt: moved, minutes: moved != nil ? self.store.resolvedPlannedMinutes(for: line) : line.minutes) }, message: targetMessage(key: "timeline.undo.movedFormat", dayKey: key, startsAt: moved, currentDay: base))
-    }
-
-    private func editorLine(_ line: PageLine) -> PageEditorLine {
-        PageEditorLine(id: line.id, kind: line.kind, text: TimelineLinePresentation(line: line, store: store).editableText, sortOrder: line.sortOrder, taskID: line.taskID, isStep: line.hasCustomStep)
     }
 
     static func timeRangeText(fullInterval: DateInterval, dayInterval: DateInterval, calendar: Calendar = .current) -> String {
@@ -211,9 +190,8 @@ final class TimelinePlanActions {
     }
 
     static func relativeDayPrefix(_ date: Date, relativeTo dayStart: Date, calendar: Calendar = .current) -> String {
-        if calendar.isDate(date, inSameDayAs: dayStart) { return AppStrings.today }
-        for (offset, key) in [(-1, "today.date.yesterday"), (1, "today.date.tomorrow")] {
-            if let d = calendar.date(byAdding: .day, value: offset, to: dayStart), calendar.isDate(date, inSameDayAs: d) { return AppStrings.localized(key) }
+        for (offset, label) in [(0, AppStrings.today), (-1, AppStrings.localized("today.date.yesterday")), (1, AppStrings.localized("today.date.tomorrow"))] {
+            if let d = calendar.date(byAdding: .day, value: offset, to: dayStart), calendar.isDate(date, inSameDayAs: d) { return label }
         }
         return date.formatted(Date.FormatStyle(calendar: calendar).month(.abbreviated).day())
     }

@@ -57,7 +57,7 @@ final class TimelineReplanViewController: ListViewController {
         }
         let subtitle = [timeText, item.presentation.stepText].compactMap(\.self).joined(separator: " · ")
 
-        var summary = ListRow.detail(id: "replan.item.\(item.lineID)", DetailRow(icon: .init(symbol: item.presentation.visual.symbolName, tint: item.presentation.accentColor), title: item.presentation.title, lines: [.caption(subtitle)]))
+        var summary = ListRow.detail(id: "replan.item.\(item.lineID)", DetailRow(icon: .init(symbol: item.presentation.symbolName, tint: item.presentation.accentColor), title: item.presentation.title, lines: [.caption(subtitle)]))
         summary.identifier = "timeline.replan.summary"
 
         var moveRow = ListRow.prominentButton(id: "replan.move.\(currentIndex)", title: moveTitle, symbol: "arrow.forward.circle.fill") { [weak self] in
@@ -89,7 +89,7 @@ final class TimelineReplanViewController: ListViewController {
                 if let self, actions.toggleCompletion(item.lineID) { advance { [actions] in actions.toggleCompletion(item.lineID) } }
             },
             row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
-                if let self, let undo = actions.removeLine(item.lineID) { advance { [actions] in actions.apply(undo) } }
+                if let self, let undo = actions.perform({ try self.store.removePlannedPageLine(lineID: item.lineID) }) { advance { [actions] in actions.apply(undo) } }
             },
         ]
         if store.canReturnLineToInbox(lineID: item.lineID) {

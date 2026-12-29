@@ -11,8 +11,8 @@ struct TimelineTrayChip: Equatable {
     var isTappable: Bool { payload != nil }
 }
 
-/// Single-row (~52 pt) fixed tray: horizontal `UICollectionView` (unscheduled
-/// first, then all-day), trailing unfinished button, and fixed rightmost Inbox toggle.
+/// Single-row fixed tray: horizontal `UICollectionView` (unscheduled first, then
+/// all-day), trailing unfinished button, and fixed rightmost Inbox toggle.
 final class TimelineTrayView: UIView,
     UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDragDelegate, UIDropInteractionDelegate
 {
@@ -23,39 +23,36 @@ final class TimelineTrayView: UIView,
 
     var onSelectChip: ((TimelineTrayChip) -> Void)?
     var accessibilityActionsForChip: ((TimelineTrayChip) -> [RowAction])?
+    var canReturnToInbox: ((UUID) -> Bool)?
     var onTapReplan: (() -> Void)?
     var onDragEnd: (() -> Void)?
     var onDrop: ((TimelineDragPayload, _ toInbox: Bool) -> Void)?
+    var onForbiddenInboxDrop: (() -> Void)?
 
     private let collectionView: UICollectionView
     private let emptyLabel = UILabel()
     private let unfinishedButton = UIButton(type: .system)
     private let inboxButton = UIButton(type: .system)
-    private let hairline = UIView()
-    private var itemReg: UICollectionView.CellRegistration<TrayItemCell, StripItem>!
+    private lazy var itemReg = UICollectionView.CellRegistration<TrayItemCell, StripItem> { [weak self] cell, _, item in
+        cell.configure(item, actionsProvider: { [weak self] chip in self?.accessibilityActionsForChip?(chip) ?? [] })
+    }
+
     private var mainItems: [StripItem] = []
     private var inboxItems: [StripItem] = []
     private var unfinishedCount = 0
-    private var isStripTargeted = false
-    private var isInboxTargeted = false
+    private var inboxDropOp: UIDropOperation = .cancel
     private var activeItems: [StripItem] { inboxButton.isSelected ? inboxItems : mainItems }
 
     override init(frame: CGRect) {
         let flow = UICollectionViewFlowLayout()
         flow.scrollDirection = .horizontal
         flow.estimatedItemSize = UICollectionViewFlowLayout.automaticSize
-        flow.minimumInteritemSpacing = 6
         flow.minimumLineSpacing = 6
         flow.sectionInset = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 8)
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: flow)
         super.init(frame: frame)
         backgroundColor = .systemBackground
         maximumContentSizeCategory = IconView.maximumContentSizeCategory
-
-        itemReg = .init { [weak self] cell, _, item in
-            let actions = if case let .chip(chip) = item { self?.accessibilityActionsForChip?(chip) ?? [] } else { [RowAction]() }
-            cell.configure(item, actions: actions)
-        }
         emptyLabel.textColor = .tertiaryLabel
         emptyLabel.textAlignment = .center
         collectionView.backgroundColor = .clear
@@ -65,9 +62,8 @@ final class TimelineTrayView: UIView,
         collectionView.layer.cornerRadius = 10
         collectionView.layer.cornerCurve = .continuous
         collectionView.accessibilityIdentifier = "timeline.tray.items"
-        collectionView.dataSource = self
-        collectionView.delegate = self
-        collectionView.dragDelegate = self
+        _ = itemReg
+        (collectionView.dataSource, collectionView.delegate, collectionView.dragDelegate) = (self, self, self)
         collectionView.dragInteractionEnabled = true
         collectionView.addInteraction(UIDropInteraction(delegate: self))
 
@@ -89,37 +85,35 @@ final class TimelineTrayView: UIView,
             b.snp.makeConstraints { $0.width.greaterThanOrEqualTo(Theme.minimumTarget) }
         }
         let row = UIStackView(arrangedSubviews: [collectionView, unfinishedButton, inboxButton])
-        row.spacing = 4
+        row.spacing = 8
         addSubview(row)
         row.snp.makeConstraints {
             $0.height.equalTo(Theme.minimumTarget)
-            $0.verticalEdges.equalToSuperview().inset(4)
+            $0.top.equalToSuperview().inset(8)
+            $0.bottom.equalToSuperview().inset(6)
             $0.leading.equalToSuperview()
             $0.trailing.equalToSuperview().inset(8)
         }
+        let hairline = UIView()
         hairline.backgroundColor = .separator
         addSubview(hairline)
+        hairline.snp.makeConstraints {
+            $0.horizontalEdges.bottom.equalToSuperview()
+            $0.height.equalTo(0.5)
+        }
         refreshView()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (v: Self, _) in
-            v.emptyLabel.font = Theme.font(.footnote, compatibleWith: v.traitCollection)
             v.collectionView.collectionViewLayout.invalidateLayout()
-            v.collectionView.reloadData()
+            v.refreshView()
         }
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        hairline.frame = CGRect(x: 0, y: bounds.height - 0.5, width: bounds.width, height: 0.5)
-    }
-
     func configure(main: [StripItem], inbox: [StripItem], unfinishedCount: Int) {
         guard main != mainItems || inbox != inboxItems || unfinishedCount != self.unfinishedCount else { return }
-        mainItems = main
-        inboxItems = inbox
-        self.unfinishedCount = unfinishedCount
+        (mainItems, inboxItems, self.unfinishedCount) = (main, inbox, unfinishedCount)
         refreshView()
     }
 
@@ -129,12 +123,17 @@ final class TimelineTrayView: UIView,
             applyCountButton(unfinishedButton, symbol: "calendar.badge.clock", count: unfinishedCount, tint: .systemOrange, tinted: true, bordered: false)
             unfinishedButton.accessibilityLabel = String(format: AppStrings.localized("timeline.tray.unfinishedFormat"), unfinishedCount)
         }
-        applyCountButton(inboxButton, symbol: inboxButton.isSelected ? "tray.fill" : "tray", count: inboxItems.count, tint: nil, tinted: inboxButton.isSelected || isInboxTargeted, bordered: isInboxTargeted)
-        inboxButton.accessibilityLabel = "\(AppStrings.inbox), \(inboxItems.count)"
+        updateInboxButton()
         emptyLabel.font = Theme.font(.footnote, compatibleWith: traitCollection)
         emptyLabel.text = AppStrings.localized(inboxButton.isSelected ? "timeline.tray.inbox.empty" : "timeline.tray.empty")
         emptyLabel.isHidden = !activeItems.isEmpty
         collectionView.reloadData()
+    }
+
+    private func updateInboxButton() {
+        let (forbidden, targeted) = (inboxDropOp == .forbidden, inboxDropOp == .move)
+        applyCountButton(inboxButton, symbol: forbidden ? "nosign" : (inboxButton.isSelected ? "tray.fill" : "tray"), count: inboxItems.count, tint: forbidden ? .secondaryLabel : nil, tinted: forbidden || inboxButton.isSelected || targeted, bordered: targeted)
+        inboxButton.accessibilityLabel = "\(AppStrings.inbox), \(inboxItems.count)"
     }
 
     private func applyCountButton(_ button: UIButton, symbol: String, count: Int, tint: UIColor?, tinted: Bool, bordered: Bool) {
@@ -151,18 +150,18 @@ final class TimelineTrayView: UIView,
         button.configuration = config
     }
 
-    private func setDropHighlight(inboxButton: Bool, active: Bool) {
-        if inboxButton {
-            guard isInboxTargeted != active else { return }
-            isInboxTargeted = active
-            applyCountButton(self.inboxButton, symbol: self.inboxButton.isSelected ? "tray.fill" : "tray", count: inboxItems.count, tint: nil, tinted: self.inboxButton.isSelected || active, bordered: active)
+    private func updateDropVisual(for interaction: UIDropInteraction, op: UIDropOperation) {
+        if interaction.view === inboxButton {
+            guard inboxDropOp != op else { return }
+            inboxDropOp = op
+            updateInboxButton()
         } else {
-            guard isStripTargeted != active else { return }
-            isStripTargeted = active
+            let targeted = op == .move
+            guard (collectionView.layer.borderWidth > 0) != targeted else { return }
             let color = UIColor.tintColor.resolvedColor(with: traitCollection)
-            collectionView.layer.borderWidth = active ? 1.5 : 0
-            collectionView.layer.borderColor = active ? color.cgColor : nil
-            collectionView.backgroundColor = active ? color.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.18 : 0.10) : .clear
+            collectionView.layer.borderWidth = targeted ? 1.5 : 0
+            collectionView.layer.borderColor = targeted ? color.cgColor : nil
+            collectionView.backgroundColor = targeted ? color.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.18 : 0.10) : .clear
         }
     }
 
@@ -175,34 +174,41 @@ final class TimelineTrayView: UIView,
         return false
     }
 
-    func collectionView(_: UICollectionView, itemsForBeginning _: any UIDragSession, at ip: IndexPath) -> [UIDragItem] {
-        guard case let .chip(chip) = activeItems[ip.item], let payload = chip.payload else { return [] }
+    func collectionView(_ cv: UICollectionView, itemsForBeginning session: any UIDragSession, at ip: IndexPath) -> [UIDragItem] {
+        guard case let .chip(chip) = activeItems[ip.item], var payload = chip.payload else { return [] }
+        let frame = cv.layoutAttributesForItem(at: ip)?.frame ?? .zero
+        payload.grabOffsetX = min(max(0, session.location(in: cv).x - frame.minX), max(0, frame.width))
+        if let lineID = payload.draggedLineID { payload.canReturnToInbox = canReturnToInbox?(lineID) ?? false }
         return [payload.makeDragItem(title: chip.title)]
     }
 
     func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) { onDragEnd?() }
 
     func dropInteraction(_: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { TimelineDragPayload.from(session)?.draggedLineID != nil }
-    func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit _: any UIDropSession) { setDropHighlight(inboxButton: interaction.view === inboxButton, active: false) }
-    func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd _: any UIDropSession) { setDropHighlight(inboxButton: interaction.view === inboxButton, active: false) }
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit _: any UIDropSession) { updateDropVisual(for: interaction, op: .cancel) }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd session: any UIDropSession) {
+        updateDropVisual(for: interaction, op: .cancel)
+        if interaction.view === inboxButton, let payload = TimelineDragPayload.from(session), !payload.canReturnToInbox,
+           inboxButton.bounds.contains(session.location(in: inboxButton))
+        {
+            onForbiddenInboxDrop?()
+        }
+    }
 
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: any UIDropSession) -> UIDropProposal {
-        let isInboxBtn = interaction.view === inboxButton
-        let toInbox = isInboxBtn || inboxButton.isSelected
+        let toInbox = interaction.view === inboxButton || inboxButton.isSelected
         let op: UIDropOperation = if let payload = TimelineDragPayload.from(session) {
-            if toInbox { payload.canReturnToInbox ? .move : .forbidden }
-            else if case .scheduledLine = payload.source { .move }
-            else { .cancel }
+            toInbox ? (payload.canReturnToInbox ? .move : .forbidden) : (payload.isScheduledLine ? .move : .cancel)
         } else { .forbidden }
-        setDropHighlight(inboxButton: isInboxBtn, active: op == .move)
+        updateDropVisual(for: interaction, op: op)
         return UIDropProposal(operation: op)
     }
 
     func dropInteraction(_ interaction: UIDropInteraction, performDrop session: any UIDropSession) {
-        let isInboxBtn = interaction.view === inboxButton
-        setDropHighlight(inboxButton: isInboxBtn, active: false)
+        updateDropVisual(for: interaction, op: .cancel)
         guard let payload = TimelineDragPayload.from(session) else { return }
-        let toInbox = isInboxBtn || inboxButton.isSelected
+        let toInbox = interaction.view === inboxButton || inboxButton.isSelected
         if toInbox ? payload.canReturnToInbox : (payload.draggedLineID != nil) { onDrop?(payload, toInbox) }
     }
 
@@ -213,21 +219,26 @@ final class TimelineTrayView: UIView,
             return fitted
         }
 
-        func configure(_ item: StripItem, actions: [RowAction]) {
+        override func prepareForReuse() {
+            super.prepareForReuse()
+            accessibilityCustomActionsBlock = nil
+        }
+
+        func configure(_ item: StripItem, actionsProvider: @escaping (TimelineTrayChip) -> [RowAction]) {
             isAccessibilityElement = true
             var content = UIListContentConfiguration.cell()
             content.axesPreservingSuperviewLayoutMargins = []
             content.imageToTextPadding = 5
             content.textProperties.numberOfLines = 1
             var bg = UIBackgroundConfiguration.clear()
+            accessibilityIdentifier = nil
+            accessibilityCustomActionsBlock = nil
             switch item {
             case let .label(text):
                 content.directionalLayoutMargins = .init(top: 0, leading: 2, bottom: 0, trailing: 2)
                 content.attributedText = NSAttributedString(string: text, attributes: [.font: Theme.font(.caption1, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel])
-                accessibilityIdentifier = nil
                 accessibilityLabel = text
                 accessibilityTraits = .header
-                accessibilityCustomActions = nil
             case let .chip(chip):
                 content.directionalLayoutMargins = .init(top: 0, leading: 10, bottom: 0, trailing: 10)
                 content.image = UIImage(systemName: chip.symbolName, withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium))
@@ -241,7 +252,7 @@ final class TimelineTrayView: UIView,
                 accessibilityIdentifier = chip.id
                 accessibilityLabel = chip.title
                 accessibilityTraits = chip.isTappable ? .button : .staticText
-                accessibilityCustomActions = actions.accessibilityCustomActions
+                if chip.isTappable { accessibilityCustomActionsBlock = { actionsProvider(chip).accessibilityCustomActions } }
             }
             contentConfiguration = content
             backgroundConfiguration = bg

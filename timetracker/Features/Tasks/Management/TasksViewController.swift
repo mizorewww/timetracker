@@ -636,7 +636,9 @@ final class TasksViewController: SearchableListViewController {
                 RowAction(title: AppStrings.localized(key), symbol: symbol) { [weak self] in
                     var next = ordered
                     next.swapAt(index, target)
-                    self?.reorderCategoriesWithUndo(previous: ordered, next: next)
+                    self?.reorder(from: ordered, to: next, message: "tasks.undo.categoriesReordered") {
+                        try $0.reorderTaskCategories(orderedCategoryIDs: $1)
+                    }
                 }
             }
     }
@@ -676,55 +678,31 @@ final class TasksViewController: SearchableListViewController {
                 presenter: self
             )
         } else if next.count == previous.count {
-            reorderTasksWithUndo(categoryID: section.categoryID, previous: previous, next: next)
-        }
-    }
-
-    private func reorderTasksWithUndo(categoryID: UUID?, previous: [UUID], next: [UUID]) {
-        guard next != previous, context.feedbackRouter.perform({
-            try store.reorderRootTasks(categoryID: categoryID, orderedIDs: next)
-        }) != nil else { return }
-        UndoToast.show(
-            in: self,
-            message: AppStrings.localized("tasks.undo.reordered"),
-            actionName: AppStrings.localized("tasks.undo.reordered")
-        ) { [context] in
-            context.feedbackRouter.perform {
-                try context.store.reorderRootTasks(categoryID: categoryID, orderedIDs: previous)
-            }
-        }
-    }
-
-    private func reorderCategoriesWithUndo(previous: [UUID], next: [UUID]) {
-        guard context.feedbackRouter.perform({
-            try store.reorderTaskCategories(orderedCategoryIDs: next)
-        }) != nil else { return }
-        UndoToast.show(
-            in: self,
-            message: AppStrings.localized("tasks.undo.categoriesReordered"),
-            actionName: AppStrings.localized("tasks.undo.categoriesReordered")
-        ) { [context] in
-            context.feedbackRouter.perform {
-                try context.store.reorderTaskCategories(orderedCategoryIDs: previous)
+            reorder(from: previous, to: next) {
+                try $0.reorderRootTasks(categoryID: section.categoryID, orderedIDs: $1)
             }
         }
     }
 
     private func reorderFavorites(_ rowIDs: [String], targets: [TaskRowActionTarget]) {
-        let previousIDs = store.quickStartTaskIDs
+        let previous = store.quickStartTaskIDs
         let reordered = rowIDs.compactMap(Self.taskID).compactMap { id in
             targets.first { $0.displayTask.id == id }?.favoriteTaskID
         }
-        let nextIDs = reordered + previousIDs.filter { reordered.contains($0) == false }
-        guard nextIDs != previousIDs,
-              context.feedbackRouter.perform({ try store.setQuickStartTaskIDs(nextIDs) }) != nil
-        else { return }
-        UndoToast.show(
-            in: self,
-            message: AppStrings.localized("tasks.undo.reordered"),
-            actionName: AppStrings.localized("tasks.undo.reordered")
-        ) { [context] in
-            context.feedbackRouter.perform { try context.store.setQuickStartTaskIDs(previousIDs) }
+        let next = reordered + previous.filter { reordered.contains($0) == false }
+        reorder(from: previous, to: next) { try $0.setQuickStartTaskIDs($1) }
+    }
+
+    private func reorder(
+        from previous: [UUID],
+        to next: [UUID],
+        message: String = "tasks.undo.reordered",
+        save: @escaping (TimeTrackerStore, [UUID]) throws -> Void
+    ) {
+        guard next != previous, context.feedbackRouter.perform({ try save(store, next) }) != nil else { return }
+        let message = AppStrings.localized(message)
+        UndoToast.show(in: self, message: message, actionName: message) { [context] in
+            context.feedbackRouter.perform { try save(context.store, previous) }
         }
     }
 }

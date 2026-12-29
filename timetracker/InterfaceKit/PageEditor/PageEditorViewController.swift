@@ -672,7 +672,7 @@ class PageEditorViewController: ListViewController {
         return indexPath.section
     }
 
-    /// A tap that just misses something below the document is not meant for it.
+    /// The space down to what follows the document still belongs to it.
     private func isInLaterSection(_ point: CGPoint, after docSection: Int) -> Bool {
         let nextSection = docSection + 1
         guard collectionView.numberOfSections > nextSection else { return false }
@@ -683,8 +683,7 @@ class PageEditorViewController: ListViewController {
             ? collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: nextSection))?.frame.minY
             : nil
         guard let minY = [headerY, firstCellY].compactMap(\.self).min() else { return false }
-        // A little above it still aims at the header.
-        return (minY - 32 ... max(minY, collectionView.contentSize.height)).contains(point.y)
+        return (minY ... max(minY, collectionView.contentSize.height)).contains(point.y)
     }
 
     private func didSelectKindSegment() {

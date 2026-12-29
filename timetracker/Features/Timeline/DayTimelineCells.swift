@@ -100,7 +100,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
     func setCheckboxHidden(_ hidden: Bool) { checkboxButton.isHidden = hidden }
 
-    private func updateBorderColor() { capsuleView.layer.borderColor = UIColor.systemRed.resolvedColor(with: traitCollection).cgColor }
+    private func updateBorderColor() { capsuleView.layer.borderColor = Theme.runningTime.resolvedColor(with: traitCollection).cgColor }
 
     func configure(item: TimelinePlanBlockItem, isSelectedForResize: Bool) {
         lineID = item.lineID
@@ -123,14 +123,10 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
 
         metaLabel.attributedText = meta(item, style: style)
-        titleLabel.attributedText = NSAttributedString(string: p.title, attributes: [
-            .font: Theme.font(narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline, weight: .semibold, compatibleWith: traitCollection),
-            .foregroundColor: p.isCompleted ? UIColor.secondaryLabel : .label,
-            // Written out, or the label keeps the line of its last text.
-            .strikethroughStyle: p.isCompleted ? NSUnderlineStyle.single.rawValue : 0,
-        ])
+        let titleStyle: UIFont.TextStyle = narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline
+        titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection))
         let note = NSMutableAttributedString()
-        if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: UIColor.systemRed])) }
+        if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: Theme.runningTime])) }
         if let step = p.stepText { note.append(NSAttributedString(string: (note.length > 0 ? " · " : "") + step, attributes: [.font: Theme.font(style, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel])) }
         noteLabel.attributedText = note
         noteLabel.isHidden = note.length == 0
@@ -278,7 +274,7 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         solidBar.layer.cornerCurve = .continuous
         titleLabel.textColor = .label
         titleLabel.numberOfLines = 0
-        runningDot.backgroundColor = .systemRed
+        runningDot.backgroundColor = Theme.runningTime
         runningDot.layer.cornerRadius = 3
         for v in [solidBar, titleLabel, runningDot, elapsedLabel] { contentView.addSubview(v) }
         isAccessibilityElement = true
@@ -301,7 +297,7 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         solidBar.backgroundColor = item.accentColor
         contentView.backgroundColor = UIColor { item.accentColor.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.22 : 0.12) }
         elapsedLabel.font = Theme.font(.caption2, weight: isRunning ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection)
-        elapsedLabel.textColor = isRunning ? .systemRed : .secondaryLabel
+        elapsedLabel.textColor = isRunning ? Theme.runningTime : .secondaryLabel
         elapsedLabel.configure(startedAt: item.startedAt, endedAt: item.endedAt)
         let start = TimeDisplayFormatter.hourMinute(item.placement.interval.start)
         let end = TimeDisplayFormatter.hourMinute(item.placement.interval.end)

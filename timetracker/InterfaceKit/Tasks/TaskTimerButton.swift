@@ -123,6 +123,8 @@ extension SceneContext {
 final class TaskTimerButton: PressableButton {
     enum Style {
         case iconOnly
+        /// A plain symbol without a circle, for compact inline rows.
+        case quiet
         /// A capsule with a title.
         case labeled
         /// A filled primary capsule.
@@ -169,6 +171,11 @@ final class TaskTimerButton: PressableButton {
                 configuration.image = configuration.image?.withTintColor(.systemGreen, renderingMode: .alwaysOriginal)
             }
             configuration.preferredSymbolConfigurationForImage = .init(textStyle: .title1)
+        case .quiet:
+            configuration = .bare
+            configuration.baseForegroundColor = kind == .stop ? .systemRed : .secondaryLabel
+            configuration.image = UIImage(systemName: kind.labeledSystemImage)
+            configuration.preferredSymbolConfigurationForImage = .init(textStyle: .body)
         case .labeled:
             configuration = .tinted()
             configuration.cornerStyle = .capsule

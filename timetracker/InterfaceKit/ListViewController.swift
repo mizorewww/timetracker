@@ -263,7 +263,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                     section.contentInsets.trailing = covered.trailing + margins.trailing + spare
                 } else if appearance == .plain {
                     // Text to write in, with room to tap below its last line.
-                    section.contentInsets.top = 8
+                    section.contentInsets.top = 20
                     section.contentInsets.bottom = 96
                     section.contentInsets.leading = covered.leading + spare
                     section.contentInsets.trailing = covered.trailing + spare
@@ -445,10 +445,13 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         return canDrag(at: indexPath)
     }
 
+    private func isEditingCell(at indexPath: IndexPath) -> Bool {
+        collectionView.cellForItem(at: indexPath)?.containsFirstResponder == true
+    }
+
     /// In a row that is being edited, dragging selects text.
     private func canDrag(at indexPath: IndexPath) -> Bool {
-        dataSource.itemIdentifier(for: indexPath).map(canReorder) == true
-            && collectionView.cellForItem(at: indexPath)?.containsFirstResponder == false
+        dataSource.itemIdentifier(for: indexPath).map(canReorder) == true && isEditingCell(at: indexPath) == false
     }
 
     func collectionView(
@@ -586,13 +589,19 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         point _: CGPoint
     ) -> UIContextMenuConfiguration? {
         guard let indexPath = indexPaths.first,
+              isEditingCell(at: indexPath) == false,
               let id = dataSource.itemIdentifier(for: indexPath),
-              rows[id]?.contextMenu.isEmpty == false,
+              let row = rows[id]
+        else { return nil }
+        let isTouch = collectionView.panGestureRecognizer.numberOfTouches > 0 || press.numberOfTouches > 0
+        let actions = liftsRows && isTouch ? row.menu : row.contextMenu
+        guard actions.isEmpty == false,
               // A finger held on such a row drags it.
               liftsRows || canReorder(id) == false || press.numberOfTouches == 0
         else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
-            self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }
+            guard let row = self?.rows[id] else { return nil }
+            return RowAction.menu(self?.liftsRows == true && isTouch ? row.menu : row.contextMenu)
         }
     }
 

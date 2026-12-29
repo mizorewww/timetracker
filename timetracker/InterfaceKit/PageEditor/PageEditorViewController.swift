@@ -20,6 +20,8 @@ class PageEditorViewController: ListViewController {
     private var pendingSave: Task<Void, Never>?
     private var typingLine: UUID?
     private var createdTaskIDs: Set<UUID> = []
+    /// What lines turned into text were, so that turning one back does not create a second task.
+    private var formerTasks: [UUID: PageEditorLine] = [:]
 
     /// Undo registration stays disabled except inside `recordUndo(_:)` so UIKit's
     /// built-in UITextView typing undo cannot register into this manager.
@@ -41,16 +43,31 @@ class PageEditorViewController: ListViewController {
         return control
     }()
 
+    private lazy var moreItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: nil)
+        item.accessibilityLabel = AppStrings.localized("common.more")
+        item.accessibilityIdentifier = "page.toolbar.more"
+        item.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            guard let self, let line = lines.first(where: { $0.id == self.editingLine }) else { return completion([]) }
+            completion(RowAction.menu(actions(for: line))?.children ?? [])
+        }])
+        return item
+    }()
+
+    private lazy var insertTaskItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(title: AppStrings.localized("page.toolbar.existingTask"), primaryAction: UIAction { [weak self] _ in self?.insertExistingTask() })
+        item.accessibilityIdentifier = "page.toolbar.existingTask"
+        return item
+    }()
+
     private(set) lazy var accessoryToolbar: UIToolbar = {
         let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 48))
         bar.autoresizingMask = .flexibleWidth
-        let insertTask = UIBarButtonItem(title: AppStrings.localized("page.toolbar.existingTask"), primaryAction: UIAction { [weak self] _ in self?.insertExistingTask() })
-        insertTask.accessibilityIdentifier = "page.toolbar.existingTask"
         let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
         kind.hidesSharedBackground = true
-        bar.items = [kind, insertTask, .flexibleSpace(), dismiss]
+        bar.items = [kind, insertTaskItem, moreItem, .flexibleSpace(), dismiss]
         bar.sizeToFit()
         return bar
     }()
@@ -64,7 +81,7 @@ class PageEditorViewController: ListViewController {
         collectionView.selfSizingInvalidation = .enabledIncludingConstraints
         liftsRows = true
         let blankView = UIView()
-        blankView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapOnBlank)))
+        blankView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapOnBlank(_:))))
         collectionView.backgroundView = blankView
         NotificationCenter.default.addObserver(self, selector: #selector(handleWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
     }
@@ -163,6 +180,7 @@ class PageEditorViewController: ListViewController {
         pendingSave?.cancel(); pendingSave = nil
         let before = lines
         recordUndo { $0.restore(before) }
+        for line in before where line.taskID != nil { formerTasks[line.id] = line }
 
         lines = new; editingLine = focus?.id; typingLine = nil; isDirty = true
         let cleaned = lines.cleaningEmptyDrafts(keeping: editingLine)
@@ -202,7 +220,7 @@ class PageEditorViewController: ListViewController {
         view.endEditing(true); editingLine = nil; typingLine = nil
         settle()
         pendingSave?.cancel(); pendingSave = nil
-        lines = []; saved = []; isDirty = false; createdTaskIDs = []
+        lines = []; saved = []; isDirty = false; createdTaskIDs = []; formerTasks = [:]
         pageUndoManager.removeAllActions()
         // Removing all actions turned registration on again.
         pageUndoManager.disableUndoRegistration()
@@ -224,7 +242,16 @@ class PageEditorViewController: ListViewController {
 
     // MARK: - Text, Toolbar & Drag Callbacks
 
-    func didBeginEditing(_ id: UUID) { editingLine = id; typingLine = nil; updateToolbarKind() }
+    func didBeginEditing(_ id: UUID) {
+        editingLine = id
+        typingLine = nil
+        updateToolbarKind()
+        // Wait one runloop turn so the text view finishes placing its caret and the
+        // keyboard layout guide updates the list bounds before revealing the caret.
+        DispatchQueue.main.async { [weak self] in
+            self?.textView(for: id)?.revealCaret()
+        }
+    }
 
     func didChangeText(_ text: String, for id: UUID) {
         guard let idx = lines.firstIndex(where: { $0.id == id }) else { return }
@@ -258,7 +285,19 @@ class PageEditorViewController: ListViewController {
         if let line = lines.first(where: { $0.id == id }) { action(self, line) }
     }
 
-    @objc private func handleTapOnBlank() {
+    func swapNext(currentID: UUID, with candidateID: UUID) {
+        commit { $0.moving(lineID: candidateID, before: currentID) }
+        scrollToRow(Self.rowPrefix + candidateID.uuidString, at: .centeredVertically, animated: true)
+    }
+
+    @objc private func handleTapOnBlank(_ gesture: UITapGestureRecognizer) {
+        if let first = lines.first,
+           let firstFrame = cell(forRow: Self.rowPrefix + first.id.uuidString)?.frame,
+           gesture.location(in: collectionView).y < firstFrame.minY
+        {
+            focusLine(first.id, offset: 0)
+            return
+        }
         if let last = lines.last, last.isEmptyDraft { focusLine(last.id, offset: 0); return }
         if isDirty { settle() }
         let (next, id) = lines.appendingEmptyTextLine()
@@ -270,14 +309,25 @@ class PageEditorViewController: ListViewController {
     private func didSelectKindSegment() {
         let kinds: [PageLineKind] = [.text, .heading, .task]
         guard let id = editingLine, kinds.indices.contains(kindControl.selectedSegmentIndex) else { return }
-        let next = lines.settingKind(kinds[kindControl.selectedSegmentIndex], for: id)
+        var next = lines.settingKind(kinds[kindControl.selectedSegmentIndex], for: id)
+        if let index = next.firstIndex(where: { $0.id == id }), next[index].kind == .task, next[index].taskID == nil,
+           let former = formerTasks[id]
+        {
+            next[index].taskID = former.taskID
+            next[index].isStep = former.isStep
+        }
         if next != lines { edit(next, focus: (id, textView(for: id)?.selectedRange.location ?? 0)) }
     }
 
     private func insertExistingTask() {
         let anchorID = editingLine; settle()
         pickExistingTask { [weak self] taskID, title in
-            self?.commit { $0.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID) }
+            guard let self else { return }
+            if let existing = lines.first(where: { $0.taskID == taskID }) {
+                scrollToRow(Self.rowPrefix + existing.id.uuidString, at: .centeredVertically, animated: true)
+                return
+            }
+            commit { $0.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID) }
         }
     }
 
@@ -298,6 +348,9 @@ class PageEditorViewController: ListViewController {
         guard let id = editingLine, let line = lines.first(where: { $0.id == id }) else { return }
         let idx = switch line.kind { case .text: 0; case .heading: 1; case .task: 2 }
         if kindControl.selectedSegmentIndex != idx { kindControl.selectedSegmentIndex = idx }
+        // Both do not fit beside the kinds. A linked task has its own actions instead.
+        moreItem.isHidden = line.taskID == nil
+        insertTaskItem.isHidden = line.taskID != nil
     }
 
     private func swapOptions(excluding lineID: UUID) -> [(id: UUID, title: String)] {
@@ -312,7 +365,7 @@ class PageEditorViewController: ListViewController {
         switch line.kind {
         case .heading: .init(top: 14, leading: 16, bottom: 4, trailing: 16)
         case .text: .init(top: 5, leading: 16, bottom: 5, trailing: 16)
-        case .task: line.task?.isNext == true ? .init(top: 18, leading: 28, bottom: 18, trailing: 28) : .init(top: 4, leading: 12, bottom: 4, trailing: 12)
+        case .task: line.task?.isNext == true ? .init(top: 18, leading: 28, bottom: 18, trailing: 28) : .init(top: 0, leading: 12, bottom: 0, trailing: 12)
         }
     }
 }

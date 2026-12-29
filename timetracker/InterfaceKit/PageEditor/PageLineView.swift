@@ -2,12 +2,13 @@ import SnapKit
 import UIKit
 
 /// Content view for one `PageEditorLine` inside `ViewConfiguration<PageLineView>`.
+/// Arranged subviews are added/removed rather than toggled with `isHidden` so
+/// `UIStackView` never retains stale zero-width constraints across animations.
 final class PageLineView: UIView {
     let textView = PageTextView()
 
-    private let eyebrowContainer = UIView()
-    private let completionSlot = UIView()
     private let completionButton = CompletionButton()
+    private let eyebrowLabel = UILabel()
     private let detailsLabel = UILabel()
     private let reasonLabel = UILabel()
     private let prominentTimerButton = TaskTimerButton()
@@ -18,21 +19,25 @@ final class PageLineView: UIView {
     private let compactTimerButton = TaskTimerButton()
     private let trailingTimerStack = UIStackView()
     private let textColumn = UIStackView()
-    /// The text and its timer, below each other at the largest text sizes.
+    /// Text column and (for normal task rows) the timer controls.
     private let contentRow = UIStackView()
-    private let mainRow = UIStackView()
 
-    private var completionTop: Constraint?
+    private var completionCenterY: Constraint?
+    private var completionBottom: Constraint?
+    private var contentLeading: Constraint?
+    private var textColumnFullWidth: Constraint?
+
     private weak var editor: PageEditorViewController?
     private var lineID: UUID?
     private var kind: PageLineKind = .text
     private var isNext = false
-    private var hasCompactTimer = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         setUp()
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTap(_:))))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
+        tap.cancelsTouchesInView = false
+        addGestureRecognizer(tap)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (v: Self, _) in v.updateForContentSize() }
         updateForContentSize()
     }
@@ -64,64 +69,101 @@ final class PageLineView: UIView {
             text: line.text, font: font(for: line.kind, isNext: isNext),
             color: isDone ? .secondaryLabel : .label, struckThrough: isDone
         )
-        eyebrowContainer.isHidden = !isNext
-        completionSlot.isHidden = line.kind != .task
+
+        completionButton.isHidden = line.kind != .task
         if line.kind == .task {
-            completionButton.configure(isCompleted: isDone, colorHex: task?.colorHex ?? ChecklistVisualSanitizer.defaultColor, animated: isSame && window != nil)
+            completionButton.configure(
+                isCompleted: isDone, colorHex: task?.colorHex ?? ChecklistVisualSanitizer.defaultColor,
+                animated: isSame && window != nil
+            )
             completionButton.accessibilityLabel = line.text.isEmpty ? AppStrings.localized("editor.checklist.completionControl") : line.text
         }
+
+        let isRunning = task?.runningSince != nil
+        eyebrowLabel.text = isRunning ? AppStrings.running : AppStrings.localized("page.nextUp.badge")
+        eyebrowLabel.textColor = isRunning ? .systemRed : UIColor(resource: .accent)
+
         let details = task?.details.joined(separator: " · ") ?? ""
-        detailsLabel.text = details; detailsLabel.isHidden = details.isEmpty
+        detailsLabel.text = details
         let reason = task?.reason ?? ""
-        reasonLabel.text = reason; reasonLabel.isHidden = reason.isEmpty
+        reasonLabel.text = reason
         reasonLabel.font = .preferredFont(forTextStyle: isNext ? .subheadline : .footnote)
+
         if let startedAt = task?.runningSince, task?.timerKind != nil {
-            elapsedLabel.configure(startedAt: startedAt, endedAt: nil); elapsedLabel.isHidden = false
+            elapsedLabel.configure(startedAt: startedAt, endedAt: nil)
         } else {
-            elapsedLabel.stop(); elapsedLabel.isHidden = true
+            elapsedLabel.stop()
         }
 
+        var showNextActions = false
+        var showCompactTimer = false
         if isNext, let task, let timerKind = task.timerKind {
+            showNextActions = true
+            setArranged([], in: trailingTimerStack)
             prominentTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .prominent)
             prominentTimerButton.accessibilityIdentifier = task.runningIdentifier ?? "home.nextUp.timer"
-            if elapsedLabel.superview !== nextActionsRow { nextActionsRow.insertArrangedSubview(elapsedLabel, at: 1) }
-            swapButton.isHidden = swapOptions.isEmpty
             swapButton.menu = swapOptions.isEmpty ? nil : UIMenu(children: swapOptions.map { opt in
                 UIAction(title: opt.title) { [weak self] _ in
-                    if let id = self?.lineID { self?.editor?.commit { $0.moving(lineID: opt.id, before: id) } }
+                    if let id = self?.lineID { self?.editor?.swapNext(currentID: id, with: opt.id) }
                 }
             })
-            nextActionsContainer.isHidden = false
-            hasCompactTimer = false
+            var actions: [UIView] = [prominentTimerButton]
+            if task.runningSince != nil { actions.append(elapsedLabel) }
+            if !swapOptions.isEmpty { actions.append(swapButton) }
+            setArranged(actions, in: nextActionsRow)
         } else {
-            nextActionsContainer.isHidden = true
+            setArranged([], in: nextActionsRow)
             swapButton.menu = nil
             if let task, let timerKind = task.timerKind {
-                hasCompactTimer = true
-                compactTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .iconOnly)
+                showCompactTimer = true
+                compactTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .quiet)
                 compactTimerButton.accessibilityIdentifier = task.runningIdentifier
-                if elapsedLabel.superview !== trailingTimerStack { trailingTimerStack.insertArrangedSubview(elapsedLabel, at: 0) }
+                let items: [UIView] = task.runningSince != nil ? [elapsedLabel, compactTimerButton] : [compactTimerButton]
+                setArranged(items, in: trailingTimerStack)
             } else {
-                hasCompactTimer = false
+                setArranged([], in: trailingTimerStack)
             }
         }
+
+        var columnViews: [UIView] = []
+        if isNext { columnViews.append(eyebrowLabel) }
+        columnViews.append(textView)
+        if !details.isEmpty { columnViews.append(detailsLabel) }
+        if !reason.isEmpty { columnViews.append(reasonLabel) }
+        if showNextActions { columnViews.append(nextActionsContainer) }
+        setArranged(columnViews, in: textColumn)
+
+        setArranged(showCompactTimer ? [textColumn, trailingTimerStack] : [textColumn], in: contentRow)
         updateForContentSize()
     }
 
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
-        guard !textView.isFirstResponder else { return }
+        let point = gesture.location(in: textView)
+        if textView.isFirstResponder {
+            guard !textView.bounds.contains(point) else { return }
+            textView.placeCaret(at: point)
+            return
+        }
         textView.becomeFirstResponder()
-        textView.placeCaret(at: gesture.location(in: textView))
+        textView.placeCaret(at: point)
+    }
+
+    private func setArranged(_ views: [UIView], in stack: UIStackView) {
+        guard stack.arrangedSubviews != views else { return }
+        for view in stack.arrangedSubviews where !views.contains(view) {
+            stack.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+        for (index, view) in views.enumerated() {
+            if stack.arrangedSubviews.indices.contains(index), stack.arrangedSubviews[index] === view { continue }
+            stack.insertArrangedSubview(view, at: index)
+        }
     }
 
     private func setUp() {
-        let eyebrow = UILabel()
-        eyebrow.text = AppStrings.localized("page.nextUp.badge")
-        eyebrow.font = Theme.font(.caption1, weight: .semibold)
-        eyebrow.textColor = UIColor(resource: .accent)
-        eyebrow.adjustsFontForContentSizeCategory = true
-        eyebrow.numberOfLines = 0
-        eyebrowContainer.addSubview(eyebrow)
+        eyebrowLabel.font = Theme.font(.caption1, weight: .semibold)
+        eyebrowLabel.adjustsFontForContentSizeCategory = true
+        eyebrowLabel.numberOfLines = 0
 
         for label in [detailsLabel, reasonLabel] {
             label.font = .preferredFont(forTextStyle: .footnote)
@@ -158,46 +200,39 @@ final class PageLineView: UIView {
         textView.onBackspaceAtStart = { [weak self] in if let id = self?.lineID { self?.editor?.didBackspaceAtStart(on: id) } }
         textView.onEndEditing = { [weak self] in if let id = self?.lineID { self?.editor?.didEndEditing(id) } }
 
-        completionSlot.addSubview(completionButton)
-        completionButton.setContentHuggingPriority(.required, for: .horizontal)
-        completionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        completionButton.snp.makeConstraints { make in
-            make.horizontalEdges.equalToSuperview()
-            completionTop = make.top.equalToSuperview().constraint
-            make.bottom.lessThanOrEqualToSuperview()
-        }
-
         nextActionsRow.spacing = 10
-        [prominentTimerButton, swapButton].forEach(nextActionsRow.addArrangedSubview)
         nextActionsContainer.axis = .vertical; nextActionsContainer.alignment = .leading
-        nextActionsContainer.addArrangedSubview(nextActionsRow)
         nextActionsContainer.isLayoutMarginsRelativeArrangement = true; nextActionsContainer.insetsLayoutMarginsFromSafeArea = false
         nextActionsContainer.directionalLayoutMargins = .init(top: 8, leading: 0, bottom: 0, trailing: 0)
+        nextActionsContainer.addArrangedSubview(nextActionsRow)
 
         trailingTimerStack.spacing = 6; trailingTimerStack.alignment = .center
         trailingTimerStack.setContentHuggingPriority(.required, for: .horizontal)
         trailingTimerStack.setContentCompressionResistancePriority(.required, for: .horizontal)
-        trailingTimerStack.addArrangedSubview(compactTimerButton)
 
         textColumn.axis = .vertical; textColumn.spacing = 4
         textColumn.isLayoutMarginsRelativeArrangement = true; textColumn.insetsLayoutMarginsFromSafeArea = false
-        [textView, detailsLabel, reasonLabel, nextActionsContainer].forEach(textColumn.addArrangedSubview)
+        textColumn.addArrangedSubview(textView)
 
         contentRow.spacing = 4
-        [textColumn, trailingTimerStack].forEach(contentRow.addArrangedSubview)
-        textColumn.snp.makeConstraints { $0.trailing.equalToSuperview().priority(.high) }
+        contentRow.addArrangedSubview(textColumn)
 
-        mainRow.alignment = .top; mainRow.spacing = 4
-        [completionSlot, contentRow].forEach(mainRow.addArrangedSubview)
+        addSubview(completionButton)
+        addSubview(contentRow)
 
-        let outer = UIStackView(arrangedSubviews: [eyebrowContainer, mainRow])
-        outer.axis = .vertical; outer.spacing = 2
-        outer.pin(to: self)
+        contentRow.snp.makeConstraints { make in
+            make.top.trailing.bottom.equalToSuperview()
+            contentLeading = make.leading.equalToSuperview().constraint
+        }
+        textColumn.snp.makeConstraints { make in
+            textColumnFullWidth = make.width.equalTo(contentRow).constraint
+        }
+        textColumnFullWidth?.deactivate()
 
-        eyebrow.snp.makeConstraints { make in
-            make.top.bottom.equalToSuperview()
-            make.leading.equalTo(textColumn.snp.leading).priority(.high)
-            make.trailing.lessThanOrEqualToSuperview()
+        completionButton.snp.makeConstraints { make in
+            make.leading.equalToSuperview()
+            completionCenterY = make.centerY.equalTo(textView.snp.top).constraint
+            completionBottom = make.bottom.lessThanOrEqualToSuperview().constraint
         }
     }
 
@@ -207,20 +242,24 @@ final class PageLineView: UIView {
         reasonLabel.numberOfLines = (isNext || isAX) ? 0 : 1
         nextActionsRow.axis = isAX ? .vertical : .horizontal
         nextActionsRow.alignment = isAX ? .leading : .center
-
         contentRow.axis = isAX ? .vertical : .horizontal
         contentRow.alignment = isAX ? .leading : .top
-        trailingTimerStack.isHidden = !hasCompactTimer
+        if isAX { textColumnFullWidth?.activate() } else { textColumnFullWidth?.deactivate() }
+
+        let lineH = font(for: kind, isNext: isNext).lineHeight
+        completionCenterY?.update(offset: floor(lineH / 2))
 
         if kind == .task {
             completionButton.updateTraitsIfNeeded()
-            let lineH = font(for: .task, isNext: isNext).lineHeight
-            let circleH = completionButton.intrinsicContentSize.height
-            textColumn.directionalLayoutMargins = .init(top: max(0, floor((circleH - lineH) / 2)), leading: 0, bottom: 0, trailing: 0)
-            completionTop?.update(offset: max(0, floor((lineH - circleH) / 2)))
+            let circle = completionButton.intrinsicContentSize
+            contentLeading?.update(offset: circle.width + 4)
+            completionBottom?.activate()
+            let margin = isNext ? 0 : max(0, floor((circle.height - lineH) / 2))
+            textColumn.directionalLayoutMargins = .init(top: margin, leading: 0, bottom: margin, trailing: 0)
         } else {
+            contentLeading?.update(offset: 0)
+            completionBottom?.deactivate()
             textColumn.directionalLayoutMargins = .zero
-            completionTop?.update(offset: 0)
         }
     }
 

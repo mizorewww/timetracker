@@ -203,7 +203,7 @@ struct ActivityIconView: View {
     let size: CGFloat
 
     var body: some View {
-        Image(systemName: state.iconName)
+        Image(systemName: TaskSymbolDefaults.resolvedIconName(state.iconName))
             .font(.system(size: size * 0.7, weight: .medium))
             .foregroundStyle(Color(hex: state.colorHex) ?? .blue)
             .frame(width: size, height: size)

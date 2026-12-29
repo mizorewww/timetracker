@@ -7,7 +7,7 @@ nonisolated struct TaskIdentityText: Equatable, Sendable {
 
 nonisolated struct TaskVisualPresentation: Hashable, Sendable {
     /// Of a task without its own. The checkmark of the checklist would look done.
-    static let newTaskSymbolName = "target"
+    static let newTaskSymbolName = TaskSymbolDefaults.defaultIconName
 
     let symbolName: String
     let colorHex: String

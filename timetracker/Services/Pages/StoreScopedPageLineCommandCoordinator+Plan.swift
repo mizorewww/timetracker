@@ -98,13 +98,22 @@ nonisolated struct PlanChange: Equatable, Sendable {
 extension StoreScopedPageLineCommandCoordinator {
     /// Whether the line's task can go back to the inbox. The command and the UI ask this same question.
     static func canReturnLineToInbox(lineID: UUID, in context: ModelContext) throws -> Bool {
-        guard let line = try planVisibleLine(id: lineID, context: context),
-              line.kind == .task,
-              let taskID = line.taskID
-        else { return false }
         let taskRepo = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
-        guard let task = try taskRepo.task(id: taskID) else { return false }
-        return try isLonelyTask(task, excludingLineID: line.id, taskRepo: taskRepo, context: context)
+        return try returnableLine(id: lineID, taskRepo: taskRepo, context: context) != nil
+    }
+
+    private static func returnableLine(
+        id: UUID,
+        taskRepo: SwiftDataTaskRepository,
+        context: ModelContext
+    ) throws -> (line: PageLine, task: TaskNode)? {
+        guard let line = try planVisibleLine(id: id, context: context),
+              line.kind == .task,
+              line.hasCustomStep == false || line.completedAt == nil,
+              let task = try line.taskID.flatMap({ try taskRepo.task(id: $0) }),
+              try isLonelyTask(task, excludingLineID: line.id, taskRepo: taskRepo, context: context)
+        else { return nil }
+        return (line, task)
     }
 
     /// Schedules, moves, resizes, moves across days, or unschedules a task line.
@@ -245,11 +254,7 @@ extension StoreScopedPageLineCommandCoordinator {
             let now = Date()
             let deviceID = DeviceIdentity.current
             let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            guard let line = try Self.planVisibleLine(id: lineID, context: context),
-                  line.kind == .task,
-                  let task = try line.taskID.flatMap({ try taskRepo.task(id: $0) }),
-                  try Self.isLonelyTask(task, excludingLineID: line.id, taskRepo: taskRepo, context: context)
-            else { return nil }
+            guard let (line, task) = try Self.returnableLine(id: lineID, taskRepo: taskRepo, context: context) else { return nil }
 
             let before = PlanChange.Line(line)
             line.markDeleted(at: now, deviceID: deviceID)
@@ -299,7 +304,7 @@ extension StoreScopedPageLineCommandCoordinator {
             switch change.task {
             case let .created(taskID, itemID):
                 // A task that got something of its own stays, and only leaves the day.
-                if let task = try taskRepo.task(id: taskID), task.completedAt == nil,
+                if let task = try taskRepo.task(id: taskID),
                    try Self.isLonelyTask(task, excludingLineID: lineID, taskRepo: taskRepo, context: context)
                 {
                     if let itemID {
@@ -420,13 +425,15 @@ extension StoreScopedPageLineCommandCoordinator {
         return TimelineDateMath.resolvedMinutes(requested: requested, existing: existing, taskEstimatedSeconds: estimate)
     }
 
+    /// Open, and nothing would be lost with it but this line.
     private static func isLonelyTask(
         _ task: TaskNode,
         excludingLineID: UUID,
         taskRepo: SwiftDataTaskRepository,
         context: ModelContext
     ) throws -> Bool {
-        guard task.parentID == nil,
+        guard task.isCompleted == false,
+              task.parentID == nil,
               task.dueAt == nil,
               task.startDayKey?.isEmpty ?? true,
               task.remindAt == nil

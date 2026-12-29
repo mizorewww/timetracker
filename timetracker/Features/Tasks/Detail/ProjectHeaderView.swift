@@ -206,7 +206,8 @@ final class ProjectHeaderView: UIView {
             titleBottomMargin = make.bottom.equalToSuperview().inset(6).constraint
         }
 
-        chipsView.contentInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
+        // A tap that misses here would complete the task or start its timer.
+        chipsView.contentInsets = .init(top: 12, leading: 0, bottom: 12, trailing: 0)
         chipsView.scrollsToScreenEdges = true
 
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)

@@ -401,7 +401,8 @@ extension PageLineView: UIGestureRecognizerDelegate {
         let timer = trailingStack.convert(trailingStack.bounds, to: topContainer)
         if kind == .task, point.x < contentRow.frame.minX
             || (nextActionsContainer.superview != nil && point.y >= actions.minY)
-            || (trailingStack.superview != nil && point.x >= timer.minX)
+            || (trailingStack.superview != nil
+                && (contentRow.axis == .vertical ? point.y >= timer.minY : point.x >= timer.minX))
         {
             return false
         }

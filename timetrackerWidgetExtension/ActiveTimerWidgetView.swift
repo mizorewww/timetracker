@@ -34,7 +34,7 @@ struct SmallWidgetContent: View {
     let date: Date
 
     var body: some View {
-        if let timer = snapshot.activeTimers.first {
+        if let timer = snapshot.activeTimers.current {
             ActiveTimerContent(
                 timer: timer,
                 count: snapshot.activeTimers.count

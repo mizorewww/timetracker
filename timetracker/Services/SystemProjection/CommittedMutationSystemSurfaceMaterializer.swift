@@ -8,8 +8,6 @@ nonisolated enum CommittedMutationLiveActivityProjection:
     case inactive
     case active(LiveActivityTimer)
 
-    /// Shows the newest-started running timer. `activeSegments` are ordered
-    /// newest-started first.
     static func materialize(
         activeSegments: [TimeSegment],
         focusEndBySessionID: [UUID: Date],
@@ -19,8 +17,7 @@ nonisolated enum CommittedMutationLiveActivityProjection:
         previousTaskTitle: String? = nil,
         now: Date
     ) -> Self {
-        let running = activeSegments.filter { $0.startedAt <= now }
-        guard let segment = running.first else { return .inactive }
+        guard let segment = activeSegments.filter({ $0.startedAt <= now }).current else { return .inactive }
         let display = TrackedTaskDisplay.resolve(
             taskID: segment.taskID,
             task: indexes.taskByID[segment.taskID],

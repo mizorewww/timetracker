@@ -118,6 +118,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             make.top.horizontalEdges.equalToSuperview()
             make.bottom.equalTo(bottomBar?.snp.top ?? view.snp.bottom)
         }
+        // Rows would show between the buttons of the bar.
+        collectionView.bottomEdgeEffect.style = bottomBar == nil ? .automatic : .hard
         guard let bottomBar else { return }
         bottomBar.addInteraction(bottomBarEdge)
         // The undo message pulls towards the bottom and would flatten the bar.

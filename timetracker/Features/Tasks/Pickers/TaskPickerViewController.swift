@@ -303,7 +303,7 @@ final class TaskPickerViewController: SearchableListViewController {
 
     private func runGoBack(to previous: PreviousTimer) {
         guard navigationController?.isBeingDismissed != true else { return }
-        if let current = store.activeSegments.first,
+        if let current = store.activeSegments.current,
            previous.endedAt == current.startedAt,
            store.undoStartDeadline(for: current, now: Date()) != nil
         {
@@ -538,7 +538,8 @@ final class TaskPickerViewController: SearchableListViewController {
 
     private func runTimerAction(_ taskID: UUID, alongside: Bool = false) {
         // A second tap while the sheet leaves would hit the row that moved there.
-        guard navigationController?.isBeingDismissed != true, let task = store.task(for: taskID) else { return }
+        guard navigationController?.isBeingDismissed != true, context.isDoubleTap(onTimerOf: taskID) == false,
+              let task = store.task(for: taskID) else { return }
         if let segment = store.activeSegment(for: taskID) {
             context.stop(segment)
         } else {
@@ -595,7 +596,8 @@ private extension TaskHierarchyPickerMode {
     var showsSuggestions: Bool {
         switch self {
         case .timer: true
-        case .singleSelection(_, .timeRecord), .singleSelection(_, .classifyRunningSegment): true
+        case .singleSelection(_, .timeRecord), .singleSelection(_, .classifyRunningSegment),
+             .singleSelection(_, .pageLineTask): true
         case .singleSelection, .multipleSelection, .location: false
         }
     }

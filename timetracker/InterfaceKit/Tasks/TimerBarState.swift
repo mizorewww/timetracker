@@ -45,7 +45,7 @@ enum TimerBarMode: Equatable {
         let recentlyClassified = store.recentlyClassifiedSegment
         let previousTimer = store.previousTimer
 
-        if let latest = activeSegments.first {
+        if let latest = activeSegments.current {
             let display = store.display(for: latest)
             let focusRun = store.focusRun(of: latest)
             let endsAt = focusRun?.phaseDeadline

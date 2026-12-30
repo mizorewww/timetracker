@@ -88,8 +88,10 @@
     Object.defineProperty(o, s.name, { get: refuse, set: refuse })
   }
 
+  const rowsRead = new Map()
   for (const s of readList) {
     const active = state.db[s.name], trashed = state.trash?.[s.name] ?? []
+    rowsRead.set(s.name, [...active])
     const oA = new Map(), oT = new Map()
     for (const r of active) { oA.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
     for (const r of trashed) { oT.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
@@ -626,9 +628,13 @@
         }
         if (!orig || Object.keys(after).length) changes.push({ table, id, before: orig ? before : null, after })
       }
-      for (const [id, orig] of origMap.entries()) {
+      for (const row of rowsRead.get(table)) {
+        const id = row.id, orig = origMap.get(id), before = {}
         if (seen.has(id)) continue
-        const before = {}
+        // The tick of a line can complete its task, which stays.
+        if (Object.hasOwn(orig, "completedAt") && !hasCompletion && !sameField("completedAt", orig.completedAt, row.completedAt)) {
+          fail(`${table} (${id}): completedAt was changed and the row was taken out. Set done or completed of its view, or do one of the two`)
+        }
         for (const f of writable) before[f] = orig[f]
         changes.push({ table, id, before, after: null })
       }
@@ -636,7 +642,8 @@
 
     const stopMap = new Map()
     for (const s of stops) stopMap.set(s.segmentID, { segmentID: s.segmentID, note: s.note ?? stopMap.get(s.segmentID)?.note ?? null })
-    const ticks = [...completions.values()].filter(c => db[c.table].some(r => r.id === c.id))
+    // What a script ticks and takes out was ticked first.
+    const ticks = [...completions.values()].filter(c => originalDB.get(c.table).has(c.id) || db[c.table].some(r => r.id === c.id))
     // Other rows go with a deleted one. The app checks that this script knew them.
     const known = changes.some(c => !c.after)
       ? { from: readFrom, to: readTo, versions: Object.fromEntries(readList.map(s => [s.name, Object.fromEntries([...originalDB.get(s.name)].map(([id, r]) => [id, r.updatedAt]))])) }

@@ -198,6 +198,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         if let point, let position = titleView.closestPosition(to: point) {
             titleView.selectedTextRange = titleView.textRange(from: position, to: position)
         }
+        titleView.revealCaret()
     }
 
     /// An item without a title goes away with the editing, so it gets no controls yet.

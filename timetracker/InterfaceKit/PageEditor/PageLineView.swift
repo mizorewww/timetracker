@@ -9,6 +9,7 @@ struct PageLineAttributeChips {
     weak var presenter: UIViewController?
     let onChange: (TaskAttributeValues) -> Void
     let onToggleSkip: (TaskOccurrenceSkip) -> Void
+    let onOpen: () -> Void
 }
 
 /// What the line with the caret shows below its text.
@@ -48,8 +49,6 @@ final class PageLineView: UIView {
     private let nextActionsContainer = UIStackView()
     private let elapsedLabel = ElapsedTimeLabel()
     private let compactTimerButton = TaskTimerButton()
-    /// Opens the page of the task that is being edited, as in Reminders.
-    private let openButton = UIButton(type: .detailDisclosure)
     private let trailingStack = UIStackView()
     private let textColumn = UIStackView()
     /// Text column and (for normal task rows) the timer controls.
@@ -127,12 +126,6 @@ final class PageLineView: UIView {
             color: isDone ? .secondaryLabel : .label, struckThrough: isDone,
             detectsLinks: line.kind == .text
         )
-        textView.accessibilityCustomActions = textView.detectedLinks().map { link in
-            UIAccessibilityCustomAction(name: link.title) { [weak self] _ in
-                self?.openURL(link.url)
-                return true
-            }
-        }
 
         completionButton.isHidden = line.kind != .task || isSelecting
         if line.kind == .task {
@@ -160,7 +153,7 @@ final class PageLineView: UIView {
         }
 
         var showNextActions = false
-        var trailingItems: [UIView] = chips == nil ? [] : [openButton]
+        var trailingItems: [UIView] = []
         if isNext, let task, let timerKind = task.timerKind {
             showNextActions = true
             prominentTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .prominent)
@@ -178,11 +171,14 @@ final class PageLineView: UIView {
         } else {
             nextActionsRow.setArranged([])
             swapButton.menu = nil
-            if isSelecting == false, let task, let timerKind = task.timerKind {
+            if let task, let timerKind = task.timerKind {
                 compactTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .quiet)
                 compactTimerButton.accessibilityIdentifier = task.runningIdentifier
                 if task.runningSince != nil { trailingItems.append(elapsedLabel) }
                 trailingItems.append(compactTimerButton)
+                // It keeps its place while rows are selected, so that none of them changes its height.
+                compactTimerButton.alpha = isSelecting ? 0 : 1
+                compactTimerButton.isUserInteractionEnabled = isSelecting == false
             }
         }
         trailingStack.setArranged(trailingItems)
@@ -202,6 +198,7 @@ final class PageLineView: UIView {
             attributeChipsView.presenter = attributeChips.presenter
             attributeChipsView.onChange = attributeChips.onChange
             attributeChipsView.onToggleSkip = attributeChips.onToggleSkip
+            attributeChipsView.onOpen = attributeChips.onOpen
             attributeChipsView.configure(values: attributeChips.values, context: attributeChips.context)
             outerStack.setArranged([topContainer, attributeChipsView])
         case let .fields(fields):
@@ -222,26 +219,19 @@ final class PageLineView: UIView {
     }
 
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
+        // The text of a task is written in place, what stands below it leads to its page.
+        if detailsLabel.superview != nil, detailsLabel.bounds.contains(gesture.location(in: detailsLabel)), let lineID {
+            editor?.performOnLine(lineID) { $0.openTask($1) }
+            return
+        }
         let point = gesture.location(in: textView)
         if textView.isFirstResponder {
             guard !textView.bounds.contains(point) else { return }
             textView.placeCaret(at: point)
             return
         }
-        if let url = textView.url(at: point) {
-            openURL(url)
-            return
-        }
         textView.becomeFirstResponder()
         textView.placeCaret(at: point)
-    }
-
-    private func openURL(_ url: URL) {
-        if let scene = window?.windowScene {
-            scene.open(url, options: nil, completionHandler: nil)
-        } else {
-            UIApplication.shared.open(url)
-        }
     }
 
     private func setUp() {
@@ -283,13 +273,6 @@ final class PageLineView: UIView {
             completion(editor?.menuElements(for: id) ?? [])
         }])
 
-        openButton.accessibilityLabel = AppStrings.localized("page.menu.openTask")
-        openButton.accessibilityIdentifier = "page.line.open"
-        openButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        openButton.snp.makeConstraints { make in
-            make.width.height.greaterThanOrEqualTo(Theme.minimumTarget)
-        }
-        openButton.onlyAction(for: .primaryActionTriggered) { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.openTask($1) } } }
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleCompletion($1) } } }
         let onTimer: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleTimer($1) } } }
         let onStartAlongside: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.startTimerAlongside($1) } } }
@@ -419,12 +402,14 @@ final class PageLineView: UIView {
 
 extension PageLineView: TrailingButtons {
     var trailingButtons: [UIControl] {
-        contentRow.axis == .vertical ? [] : trailingStack.arrangedSubviews.compactMap { $0 as? UIControl }
+        contentRow.axis == .vertical || isSelecting ? [] : trailingStack.arrangedSubviews.compactMap { $0 as? UIControl }
     }
 }
 
 extension PageLineView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        // The text itself takes a touch only while it is edited, or on a link.
+        if touch.view?.isDescendant(of: textView) == true { return false }
         var view = touch.view
         while let current = view, current !== self {
             if current is UIControl { return false }
@@ -447,11 +432,6 @@ extension PageLineView: UIGestureRecognizerDelegate {
         {
             return false
         }
-        if textView.isFirstResponder,
-           touch.view?.isDescendant(of: textView) == true || textView.bounds.contains(touch.location(in: textView))
-        {
-            return false
-        }
-        return true
+        return textView.isFirstResponder == false || textView.bounds.contains(touch.location(in: textView)) == false
     }
 }

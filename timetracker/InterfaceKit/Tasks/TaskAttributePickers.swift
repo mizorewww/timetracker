@@ -5,9 +5,10 @@ import UIKit
 
 @MainActor
 enum TaskAttributeSheetPresenter {
-    static func present(_ content: UIViewController, from presenter: UIViewController) {
+    static func present(_ content: TaskAttributeSheetViewController, from presenter: UIViewController) {
         let navigation = UINavigationController(rootViewController: content)
         navigation.modalPresentationStyle = .formSheet
+        navigation.presentationController?.delegate = content
         if let sheet = navigation.sheetPresentationController {
             let fit = UISheetPresentationController.Detent.custom(identifier: .init("attributePicker")) { context in
                 let contentHeight = content.preferredContentSize.height
@@ -41,14 +42,28 @@ enum TaskAttributeSheetPresenter {
     }
 }
 
-private extension UIViewController {
-    func setUpAttributeSheet(onDone: @escaping () -> Void) {
+/// A sheet that sets one attribute. Closing it in any way but Cancel keeps what was changed.
+class TaskAttributeSheetViewController: UIViewController, UIAdaptivePresentationControllerDelegate {
+    var isChanged = false
+
+    /// Hands over the value.
+    func save() {}
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
         view.backgroundColor = .systemBackground
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             systemItem: .cancel,
             primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
         )
-        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { _ in onDone() })
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
+            guard let self else { return }
+            dismiss(animated: true) { self.save() }
+        })
+    }
+
+    func presentationControllerDidDismiss(_: UIPresentationController) {
+        if isChanged { save() }
     }
 
     func scrollAttributeContent(_ content: UIView) {
@@ -66,7 +81,7 @@ private extension UIViewController {
 
 // MARK: - Start Day & Due Date Picker (UICalendarView + optional Time)
 
-final class TaskDateAttributePickerViewController: UIViewController, UICalendarSelectionSingleDateDelegate {
+final class TaskDateAttributePickerViewController: TaskAttributeSheetViewController, UICalendarSelectionSingleDateDelegate {
     private let includesTime: Bool
     private let onSelect: (Date) -> Void
 
@@ -77,7 +92,8 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
     private let timeSwitch = UISwitch()
     private let timePicker = UIDatePicker()
 
-    private var selectedDateComponents: DateComponents
+    /// Nothing is chosen until a day is tapped, so that choosing today shows.
+    private var selectedDay: DateComponents?
     private var isTimeEnabled: Bool
     private var selectedTimeDate: Date
 
@@ -93,7 +109,8 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
 
         let calendar = Calendar.current
         let baseDate = initialDate ?? Date()
-        selectedDateComponents = calendar.dateComponents([.year, .month, .day], from: baseDate)
+        selectedDay = initialDate == nil && initialTimeEnabled == false
+            ? nil : calendar.dateComponents([.year, .month, .day], from: baseDate)
         if includesTime {
             if let initialDate {
                 isTimeEnabled = initialTimeEnabled || TaskAttributeFormatter.hasExplicitDueTime(initialDate, calendar: calendar)
@@ -120,15 +137,15 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        setUpAttributeSheet { [weak self] in self?.commitSelection() }
+        navigationItem.rightBarButtonItem?.isEnabled = selectedDay != nil
 
         calendarView.calendar = .current
         calendarView.locale = AppStrings.resolvedLocale
         calendarView.fontDesign = .rounded
         let selection = UICalendarSelectionSingleDate(delegate: self)
-        selection.selectedDate = selectedDateComponents
+        selection.selectedDate = selectedDay
         calendarView.selectionBehavior = selection
-        calendarView.visibleDateComponents = selectedDateComponents
+        if let selectedDay { calendarView.visibleDateComponents = selectedDay }
 
         stack.axis = .vertical
         stack.spacing = 12
@@ -152,6 +169,7 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
             timePicker.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 selectedTimeDate = timePicker.date
+                isChanged = true
             }, for: .valueChanged)
 
             timeSwitch.isOn = isTimeEnabled
@@ -159,6 +177,12 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
             timeSwitch.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 isTimeEnabled = timeSwitch.isOn
+                if isTimeEnabled, selectedDay == nil {
+                    // A time needs a day.
+                    choose(Calendar.current.dateComponents([.year, .month, .day], from: Date()))
+                    selection.selectedDate = selectedDay
+                }
+                isChanged = selectedDay != nil
                 timePicker.hide(when: isTimeEnabled == false)
                 TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 380)
             }, for: .valueChanged)
@@ -188,18 +212,22 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
 
     func dateSelection(_ selection: UICalendarSelectionSingleDate, didSelectDate dateComponents: DateComponents?) {
         if let dateComponents {
-            selectedDateComponents = dateComponents
+            choose(dateComponents)
         } else {
             // The calendar clears a chosen day that is tapped again.
-            selection.selectedDate = selectedDateComponents
+            selection.selectedDate = selectedDay
         }
-        // A tap beside the sheet must not throw the choice away.
-        isModalInPresentation = true
     }
 
-    private func commitSelection() {
+    private func choose(_ day: DateComponents) {
+        selectedDay = day
+        isChanged = true
+        navigationItem.rightBarButtonItem?.isEnabled = true
+    }
+
+    override func save() {
         let calendar = Calendar.current
-        guard let day = calendar.date(from: selectedDateComponents) else { return }
+        guard let day = selectedDay.flatMap(calendar.date(from:)) else { return }
         let result: Date
         if includesTime {
             if isTimeEnabled {
@@ -216,9 +244,7 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
         } else {
             result = calendar.startOfDay(for: day)
         }
-        dismiss(animated: true) { [onSelect] in
-            onSelect(result)
-        }
+        onSelect(result)
     }
 
     private func updateTimeRowAxis() {
@@ -230,7 +256,7 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
 
 // MARK: - Reminder Date & Time Picker
 
-final class TaskReminderPickerViewController: UIViewController {
+final class TaskReminderPickerViewController: TaskAttributeSheetViewController {
     private let initialDate: Date
     private let onSelect: (Date) -> Void
     private let datePicker = UIDatePicker()
@@ -249,13 +275,12 @@ final class TaskReminderPickerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        setUpAttributeSheet { [weak self] in self?.commit() }
-
         datePicker.datePickerMode = .dateAndTime
         datePicker.preferredDatePickerStyle = .inline
         datePicker.date = initialDate
         datePicker.locale = AppStrings.resolvedLocale
         datePicker.accessibilityLabel = AppStrings.localized("task.attr.remind.pickTitle")
+        datePicker.onlyAction(for: .valueChanged) { [weak self] in self?.isChanged = true }
 
         scrollAttributeContent(datePicker)
     }
@@ -265,17 +290,14 @@ final class TaskReminderPickerViewController: UIViewController {
         TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: datePicker, minimumHeight: 400)
     }
 
-    private func commit() {
-        let chosen = datePicker.date
-        dismiss(animated: true) { [onSelect] in
-            onSelect(chosen)
-        }
+    override func save() {
+        onSelect(datePicker.date)
     }
 }
 
 // MARK: - Estimate Duration Picker (UIDatePicker .countDownTimer)
 
-final class TaskDurationPickerViewController: UIViewController {
+final class TaskDurationPickerViewController: TaskAttributeSheetViewController {
     private let initialMinutes: Int
     private let onSelect: (Int) -> Void
     private let picker = UIDatePicker()
@@ -295,12 +317,11 @@ final class TaskDurationPickerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        setUpAttributeSheet { [weak self] in self?.commit() }
-
         picker.datePickerMode = .countDownTimer
         picker.minuteInterval = 1
         picker.countDownDuration = TimeInterval(initialMinutes * 60)
         picker.accessibilityLabel = AppStrings.localized("task.attr.estimate.pickTitle")
+        picker.onlyAction(for: .valueChanged) { [weak self] in self?.isChanged = true }
 
         view.addSubview(picker)
         picker.snp.makeConstraints { make in
@@ -320,17 +341,14 @@ final class TaskDurationPickerViewController: UIViewController {
         picker.countDownDuration = TimeInterval(initialMinutes * 60)
     }
 
-    private func commit() {
-        let minutes = max(1, Int((picker.countDownDuration / 60).rounded()))
-        dismiss(animated: true) { [onSelect] in
-            onSelect(minutes)
-        }
+    override func save() {
+        onSelect(max(1, Int((picker.countDownDuration / 60).rounded())))
     }
 }
 
 // MARK: - Custom Recurrence Picker (UIPickerView + weekday checkboxes + next date)
 
-final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSource, UIPickerViewDelegate {
+final class CustomRecurrenceViewController: TaskAttributeSheetViewController, UIPickerViewDataSource, UIPickerViewDelegate {
     private static let intervalValues = Array(1 ... 99)
     private static let cadences: [TaskRecurrenceCadence] = [.daily, .weekly, .monthly]
     /// Display Monday through Sunday; bit index 0 is Sunday.
@@ -375,8 +393,6 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        setUpAttributeSheet { [weak self] in self?.commit() }
-
         picker.dataSource = self
         picker.delegate = self
         picker.selectRow(max(0, min(draft.interval - 1, Self.intervalValues.count - 1)), inComponent: 0, animated: false)
@@ -481,7 +497,7 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
         // Keep at least one weekday checked.
         guard next != 0 else { return }
         draft.weekdayMask = next
-        isModalInPresentation = true
+        isChanged = true
         UISelectionFeedbackGenerator().selectionChanged()
         refreshUI()
     }
@@ -516,12 +532,10 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
         TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 260)
     }
 
-    private func commit() {
+    override func save() {
         var result = draft.normalized()
         result.isEnabled = true
-        dismiss(animated: true) { [onSelect] in
-            onSelect(result)
-        }
+        onSelect(result)
     }
 
     // MARK: - UIPickerViewDataSource / UIPickerViewDelegate
@@ -561,8 +575,7 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
                 draft.weekdayMask = 0
             }
         }
-        // A tap beside the sheet must not throw the choice away.
-        isModalInPresentation = true
+        isChanged = true
         refreshUI()
     }
 }

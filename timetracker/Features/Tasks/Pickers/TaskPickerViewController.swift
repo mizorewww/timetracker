@@ -379,7 +379,7 @@ final class TaskPickerViewController: SearchableListViewController {
         }) else {
             return nil
         }
-        context.recordTaskCreation(taskID: taskID, title: title)
+        context.recordTaskCreation(taskID: taskID)
         return taskID
     }
 

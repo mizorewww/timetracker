@@ -26,7 +26,6 @@ final class ProjectHeaderView: UIView {
         let showsNotes: Bool
         weak var presenter: UIViewController?
         let onToggleCompletion: () -> Void
-        let onTitleBegin: () -> Void
         let onTitleChange: (String) -> Void
         let onTitleReturn: () -> Void
         let onTitleEnd: () -> Void
@@ -36,15 +35,14 @@ final class ProjectHeaderView: UIView {
         let addActions: [RowAction]
         let onTimerTap: () -> Void
         let onStartAlongside: () -> Void
-        let onNotesBegin: () -> Void
         let onNotesChange: (String) -> Void
         let onNotesEnd: () -> Void
     }
 
     /// Between the circle's hit area and the title.
     private static let titleSpacing: CGFloat = 4
-    /// The space that the circle and the timer button keep from the chips, and take as their own.
-    private static let reach: CGFloat = 16
+    /// Between the title, the chips and the timer button, so that a tap a little off meets none of the others.
+    private static let layerSpacing: CGFloat = 24
 
     private let stack = UIStackView()
     private let symbolContainer = UIView()
@@ -106,7 +104,6 @@ final class ProjectHeaderView: UIView {
             content.onToggleCompletion()
         }
 
-        titleView.onBeginEditing = content.onTitleBegin
         titleView.onChange = content.onTitleChange
         titleView.onReturn = { _ in content.onTitleReturn() }
         titleView.onEndEditing = content.onTitleEnd
@@ -143,7 +140,6 @@ final class ProjectHeaderView: UIView {
             timerRow.setArranged([])
         }
 
-        notesView.onBeginEditing = content.onNotesBegin
         notesView.onChange = content.onNotesChange
         notesView.onEndEditing = content.onNotesEnd
         notesView.apply(
@@ -162,26 +158,14 @@ final class ProjectHeaderView: UIView {
         updateMetrics()
     }
 
-    /// A tap that just misses the circle or the timer button must not open the menu of a chip.
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard let hit = super.hitTest(point, with: event) else { return nil }
-        let nearest = [completionButton, timerButton].first { button in
-            guard button.window != nil else { return false }
-            let place = button.convert(button.bounds, to: self)
-            let isBesideTitle = button === completionButton
-            return place.inset(by: .init(
-                top: -Self.reach, left: -Self.reach, bottom: -Self.reach, right: isBesideTitle ? 0 : -Self.reach
-            )).contains(point)
-        }
-        return nearest ?? hit
+    /// What changed elsewhere since the caret came, outside a refresh of the list.
+    func writePending() {
+        titleView.writePending()
+        notesView.writePending()
     }
 
     func focusNotes() {
         notesView.becomeFirstResponder()
-    }
-
-    func focusTitle() {
-        titleView.becomeFirstResponder()
     }
 
     private func setUp() {
@@ -239,7 +223,7 @@ final class ProjectHeaderView: UIView {
         timerRow.alignment = .center
         timerContainer.addSubview(timerRow)
         timerRow.snp.makeConstraints { make in
-            make.top.equalToSuperview().inset(Self.reach)
+            make.top.equalToSuperview().inset(Self.layerSpacing)
             make.bottom.equalToSuperview().inset(4)
             timerLeading = make.leading.equalTo(timerContainer.layoutMarginsGuide).constraint
             make.trailing.lessThanOrEqualTo(timerContainer.layoutMarginsGuide)
@@ -303,7 +287,7 @@ final class ProjectHeaderView: UIView {
 
         let titleLeading = completionButton.intrinsicContentSize.width + Self.titleSpacing
         symbolLeading?.update(offset: titleLeading)
-        chipsView.contentInsets = .init(top: Self.reach, leading: titleLeading, bottom: 12, trailing: 0)
+        chipsView.contentInsets = .init(top: Self.layerSpacing, leading: titleLeading, bottom: 0, trailing: 0)
         timerLeading?.update(offset: titleLeading)
         notesLeading?.update(offset: titleLeading)
 

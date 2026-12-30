@@ -18,9 +18,15 @@ final class TaskAttributeChipsView: UIView {
         }
     }
 
+    /// Opens the page of the task, for a row that is written in place.
+    var onOpen: (() -> Void)? {
+        didSet { openButton.hide(when: onOpen == nil) }
+    }
+
     private let scrollView = ChipRowView()
     private var stack: UIStackView { scrollView.stack }
 
+    private let openButton = UIButton(configuration: .tinted())
     private let addButton = UIButton(configuration: .tinted())
     private let startButton = UIButton(configuration: .tinted())
     private let dueButton = UIButton(configuration: .tinted())
@@ -75,21 +81,25 @@ final class TaskAttributeChipsView: UIView {
             stack.addArrangedSubview(button)
         }
         addButton.hide(when: true)
+        configureBaseChip(openButton)
+        openButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.onOpen?() }
+        openButton.accessibilityIdentifier = "page.line.open"
+        openButton.hide(when: true)
         configureBaseChip(quantityButton)
         quantityButton.addAction(UIAction { [weak self] _ in
             self?.presentQuantityEditor()
         }, for: .primaryActionTriggered)
         stack.addArrangedSubview(quantityButton)
         configureBaseChip(silencedButton)
+        silencedButton.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         silencedButton.addAction(UIAction { _ in
             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
         }, for: .primaryActionTriggered)
         silencedRow.addSubview(silencedButton)
         silencedButton.snp.makeConstraints { make in
-            make.top.equalToSuperview()
-            make.bottom.equalToSuperview().inset(6)
+            make.directionalVerticalEdges.equalToSuperview().inset(6)
             silencedLeading = make.leading.equalToSuperview().offset(contentInsets.leading).constraint
-            make.trailing.lessThanOrEqualToSuperview()
+            make.trailing.lessThanOrEqualToSuperview().inset(16)
         }
         // Also the answer to the system's question brings the app back here.
         NotificationCenter.default.addObserver(
@@ -220,6 +230,10 @@ final class TaskAttributeChipsView: UIView {
         let now = Date()
         Self.styleChip(addButton, symbol: "plus", shortName: AppStrings.localized("tasks.add"), valueText: nil)
         addButton.accessibilityValue = nil
+        Self.styleChip(
+            openButton, symbol: "arrow.up.forward.square", shortName: AppStrings.localized("page.chip.open"), valueText: nil
+        )
+        openButton.accessibilityValue = nil
 
         let startText = TaskAttributeFormatter.startDayText(dayKey: values.startDayKey, now: now)
         Self.styleChip(
@@ -253,6 +267,7 @@ final class TaskAttributeChipsView: UIView {
             shortName: AppStrings.localized("task.attr.remind.silenced"),
             valueText: nil
         )
+        silencedButton.configuration?.titleLineBreakMode = .byWordWrapping
         silencedButton.configuration?.baseForegroundColor = .systemOrange
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
@@ -300,10 +315,10 @@ final class TaskAttributeChipsView: UIView {
 
     /// What a task has is in view without scrolling.
     private func placeSetChipsFirst(_ chips: [(button: UIButton, isSet: Bool)]) {
-        let order = [addButton] + chips.filter(\.isSet).map(\.button) + chips.filter { $0.isSet == false }.map(\.button)
+        let order = [openButton, addButton] + chips.filter(\.isSet).map(\.button) + chips.filter { $0.isSet == false }.map(\.button)
         guard stack.arrangedSubviews != order else { return }
         stack.setArranged(order)
-        scrollView.setContentOffset(.zero, animated: window != nil)
+        scrollView.contentOffset = .zero
     }
 
     @objc private func checkNotifications() {
@@ -320,8 +335,16 @@ final class TaskAttributeChipsView: UIView {
         var next = values
         mutate(&next)
         guard next != values else { return }
+        let chips = [startButton, dueButton, remindButton, repeatButton, estimateButton, quantityButton]
+        let shown = chips.map(\.accessibilityValue)
         values = next
         refreshAppearance()
+        if let changed = zip(chips, shown).first(where: { $0.accessibilityValue != $1 })?.0 {
+            layoutIfNeeded()
+            scrollView.scrollRectToVisible(
+                scrollView.convert(changed.bounds, from: changed).insetBy(dx: -16, dy: 0), animated: true
+            )
+        }
         checkNotifications()
         onChange?(next)
     }

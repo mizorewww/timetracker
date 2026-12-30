@@ -521,6 +521,8 @@ extension StoreScopedPageLineCommandCoordinator {
         guard task.isCompleted == false, task.parentID == nil,
               try taskRepo.categoryID(forRootTaskID: task.id) == nil
         else { return false }
-        return try !hasProtectedContent(task, besides: excludingLineID, notes: notes, context: context)
+        var created = TaskEditorDraft(parentID: nil)
+        created.notes = notes ?? ""
+        return try !hasProtectedContent(task, besides: excludingLineID, created: created, context: context)
     }
 }

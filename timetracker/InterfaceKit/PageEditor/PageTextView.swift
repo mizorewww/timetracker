@@ -2,9 +2,8 @@ import SnapKit
 import UIKit
 
 /// Self-sizing text of a page: a line of the document, or the title or notes above it.
-/// A line owns its `isUserInteractionEnabled` lifecycle: enabled right before becoming
-/// first responder and disabled after resigning, so cell reconfiguration never disturbs
-/// editing or first responder state.
+/// A line takes touches only from right before it becomes first responder until it resigns, so
+/// cell reconfiguration never disturbs editing or first responder state.
 final class PageTextView: GrowingTextView {
     private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
@@ -33,16 +32,15 @@ final class PageTextView: GrowingTextView {
 
     /// What the list wants in the line that has the caret, until `writePending()`.
     private var pending: (text: String, font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool)?
+    private var hasLinks = false
     private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool, showingLinks: Bool)?
 
     /// Typing in a line is a step of the page and so of the window. The title and the
     /// notes keep what was typed, as every other field does.
     override var undoManager: UndoManager? { isInteractiveWhenIdle ? super.undoManager : next?.undoManager }
 
-    /// A line has `isUserInteractionEnabled` false while idle so taps and drags pass
-    /// through; keep `canBecomeFirstResponder` true so UIKit can restore focus
-    /// after an alert dismisses.
-    override var canBecomeFirstResponder: Bool { isEditable && !isHidden && window != nil }
+    /// Also while idle, so that UIKit can restore the focus after an alert.
+    override var canBecomeFirstResponder: Bool { !isHidden && window != nil }
 
     override var keyCommands: [UIKeyCommand]? {
         guard markedTextRange == nil else { return super.keyCommands }
@@ -81,17 +79,33 @@ final class PageTextView: GrowingTextView {
 
     @discardableResult
     override func becomeFirstResponder() -> Bool {
+        isEditable = true
         isUserInteractionEnabled = true
         let became = super.becomeFirstResponder()
-        if !became { isUserInteractionEnabled = isInteractiveWhenIdle }
+        if !became { updateIdleInteraction() }
         return became
     }
 
-    @discardableResult
-    override func resignFirstResponder() -> Bool {
-        let resigned = super.resignFirstResponder()
-        if resigned { isUserInteractionEnabled = isInteractiveWhenIdle }
-        return resigned
+    /// An idle line leaves everything to its row, except for its links, which are the text
+    /// view's own. Those only work in a text that cannot be edited.
+    private func updateIdleInteraction() {
+        isEditable = hasLinks == false
+        isUserInteractionEnabled = isInteractiveWhenIdle || hasLinks
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard isFirstResponder == false, hasLinks else { return super.point(inside: point, with: event) }
+        var isOnLink = false
+        attributedText.enumerateAttribute(.link, in: NSRange(location: 0, length: attributedText.length)) { link, range, stop in
+            guard link != nil,
+                  let start = position(from: beginningOfDocument, offset: range.location),
+                  let end = position(from: start, offset: range.length),
+                  let place = textRange(from: start, to: end)
+            else { return }
+            isOnLink = selectionRects(for: place).contains { $0.rect.contains(point) }
+            stop.pointee = ObjCBool(isOnLink)
+        }
+        return isOnLink
     }
 
     override func accessibilityActivate() -> Bool {
@@ -162,18 +176,17 @@ final class PageTextView: GrowingTextView {
         appliedStyle = (font, color, struckThrough, detectsLinks, showingLinks)
 
         let attributed = NSMutableAttributedString(string: value, attributes: baseAttributes)
+        hasLinks = false
         if showingLinks, let detector = Self.linkDetector, !value.isEmpty {
             let fullRange = NSRange(location: 0, length: attributed.length)
             for match in detector.matches(in: value, options: [], range: fullRange) {
                 guard let url = match.url else { continue }
-                attributed.addAttributes([
-                    .link: url,
-                    .foregroundColor: UIColor.tintColor,
-                    .underlineStyle: NSUnderlineStyle.single.rawValue,
-                ], range: match.range)
+                attributed.addAttributes([.link: url, .underlineStyle: NSUnderlineStyle.single.rawValue], range: match.range)
+                hasLinks = true
             }
         }
         attributedText = attributed
+        if isFirstResponder == false { updateIdleInteraction() }
         // Setting an empty text leaves the attributes of the row shown before.
         typingAttributes = baseAttributes
         let maxOffset = (value as NSString).length
@@ -184,36 +197,6 @@ final class PageTextView: GrowingTextView {
             selectedRange = NSRange(location: maxOffset, length: 0)
         }
         updatePlaceholderVisibility()
-    }
-
-    /// Returns the detected URL under `point` when idle (not editing).
-    func url(at point: CGPoint) -> URL? {
-        guard appliedStyle?.showingLinks == true,
-              !isFirstResponder,
-              bounds.contains(point),
-              attributedText.length > 0,
-              let charRange = characterRange(at: point)
-        else { return nil }
-        let rect = firstRect(for: charRange)
-        guard !rect.isNull, !rect.isInfinite, rect.insetBy(dx: -4, dy: -4).contains(point) else {
-            return nil
-        }
-        let offset = offset(from: beginningOfDocument, to: charRange.start)
-        guard offset >= 0, offset < attributedText.length else { return nil }
-        return attributedText.attribute(.link, at: offset, effectiveRange: nil) as? URL
-    }
-
-    /// Detected links for VoiceOver custom actions when idle.
-    func detectedLinks() -> [(title: String, url: URL)] {
-        guard appliedStyle?.showingLinks == true, attributedText.length > 0 else { return [] }
-        var links: [(String, URL)] = []
-        let ns = attributedText.string as NSString
-        attributedText.enumerateAttribute(.link, in: NSRange(location: 0, length: attributedText.length)) { value, range, _ in
-            if let url = value as? URL {
-                links.append((ns.substring(with: range), url))
-            }
-        }
-        return links
     }
 
     func setCaret(utf16Offset: Int) {
@@ -292,7 +275,7 @@ final class PageTextView: GrowingTextView {
     }
 
     override func textViewDidEndEditing(_ view: UITextView) {
-        isUserInteractionEnabled = isInteractiveWhenIdle
+        updateIdleInteraction()
         refreshLinkStyling()
         super.textViewDidEndEditing(view)
     }

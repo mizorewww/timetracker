@@ -6280,29 +6280,6 @@
         }
       }
     },
-    "forecast.reason.recurringTask": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A repeating task is forecast on the page of its latest occurrence."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重复任务的预测显示在最近一次生成的任务页面中。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重複任務的預測顯示在最近一次產生的任務頁面中。"
-          }
-        }
-      }
-    },
     "forecast.remaining": {
       "extractionState": "manual",
       "localizations": {
@@ -8764,6 +8741,29 @@
         }
       }
     },
+    "page.chip.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開"
+          }
+        }
+      }
+    },
     "page.estimateEditor.clear": {
       "extractionState": "manual",
       "localizations": {
@@ -10968,29 +10968,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增備註…"
-          }
-        }
-      }
-    },
-    "project.occurrences.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No occurrences yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂无记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暫無記錄"
           }
         }
       }
@@ -15641,29 +15618,6 @@
         }
       }
     },
-    "task.detail.analysisSubtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Includes this task and all subtasks."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "包含此任务和所有子任务。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "包含此任務和所有子任務。"
-          }
-        }
-      }
-    },
     "task.detail.childBranch": {
       "extractionState": "manual",
       "localizations": {
@@ -15779,29 +15733,6 @@
         }
       }
     },
-    "task.detail.heatmap.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Off by default. The selected task color becomes this Heatmap’s theme, and subtasks contribute to its daily activity."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "默认关闭。所选的任务颜色会成为此热力图的主题色，子任务活动也会计入。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "預設關閉。所選的任務顏色會成為此熱力圖的主題色，子任務活動也會計入。"
-          }
-        }
-      }
-    },
     "task.detail.heatmap.limitReached": {
       "extractionState": "manual",
       "localizations": {
@@ -15844,29 +15775,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "顏色刻度"
-          }
-        }
-      }
-    },
-    "task.detail.heatmap.recurringFooter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Work stays recorded on this occurrence. The heatmap belongs to the repeating template and combines every occurrence."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "工作仍记录在本次任务上；热力图归属于重复模板，并汇总每一次记录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "工作仍記錄在本次任務上；熱力圖歸屬於重複範本，並彙總每一次記錄。"
           }
         }
       }
@@ -15986,29 +15894,6 @@
         }
       }
     },
-    "task.detail.recentSubtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recent records from this task and its subtasks."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "来自此任务及其子任务的最近记录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "來自此任務及其子任務的最近記錄。"
-          }
-        }
-      }
-    },
     "task.error.invalidMove": {
       "extractionState": "manual",
       "localizations": {
@@ -16120,29 +16005,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "進度記錄"
-          }
-        }
-      }
-    },
-    "task.quantity.detail.occurrence": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scheduled Day"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "计划日期"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "計畫日期"
           }
         }
       }
@@ -16902,29 +16764,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "請輸入數量單位。"
-          }
-        }
-      }
-    },
-    "task.records.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No records yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "還沒有記錄"
           }
         }
       }
@@ -21577,13 +21416,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "调整“%@”的检查项顺序"
+            "value": "调整“%@”的清单项顺序"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "調整「%@」的檢查項順序"
+            "value": "調整「%@」的清單項順序"
           }
         }
       }
@@ -21611,232 +21450,209 @@
         }
       }
     },
-    "undo.editor.indent": {
+    "undo.editor.indentFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indent"
+            "value": "Indent “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缩进"
+            "value": "缩进“%@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "縮排"
+            "value": "縮排「%@」"
           }
         }
       }
     },
-    "undo.editor.makeHeading": {
+    "undo.editor.makeHeadingFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change to Heading"
+            "value": "Change “%@” to Heading"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成标题"
+            "value": "把“%@”改成标题"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成標題"
+            "value": "把「%@」改成標題"
           }
         }
       }
     },
-    "undo.editor.makeTask": {
+    "undo.editor.makeTaskFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change to Task"
+            "value": "Change “%@” to Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成任务"
+            "value": "把“%@”改成任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成任務"
+            "value": "把「%@」改成任務"
           }
         }
       }
     },
-    "undo.editor.makeText": {
+    "undo.editor.makeTextFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change to Text"
+            "value": "Change “%@” to Text"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成正文"
+            "value": "把“%@”改成正文"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成正文"
+            "value": "把「%@」改成正文"
           }
         }
       }
     },
-    "undo.editor.mergeLines": {
+    "undo.editor.mergeLinesFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merge Lines"
+            "value": "Merge Lines in “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "合并行"
+            "value": "合并“%@”里的两行"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "合併行"
+            "value": "合併「%@」裡的兩行"
           }
         }
       }
     },
-    "undo.editor.moveLine": {
+    "undo.editor.newLineFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Move Line"
+            "value": "New Line in “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "移动一行"
+            "value": "在“%@”里换行"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "移動一行"
+            "value": "在「%@」裡換行"
           }
         }
       }
     },
-    "undo.editor.newLine": {
+    "undo.editor.outdentFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New Line"
+            "value": "Outdent “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "换行"
+            "value": "减少“%@”的缩进"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "換行"
+            "value": "減少「%@」的縮排"
           }
         }
       }
     },
-    "undo.editor.outdent": {
+    "undo.editor.pasteFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outdent"
+            "value": "Paste in “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "减少缩进"
+            "value": "在“%@”里粘贴"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "減少縮排"
+            "value": "在「%@」裡貼上"
           }
         }
       }
     },
-    "undo.editor.paste": {
+    "undo.editor.typeFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste"
+            "value": "Typing in “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "粘贴"
+            "value": "在“%@”里输入"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "貼上"
-          }
-        }
-      }
-    },
-    "undo.editor.type": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Typing"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "輸入"
+            "value": "在「%@」裡輸入"
           }
         }
       }
@@ -22002,53 +21818,7 @@
         }
       }
     },
-    "undo.page.editNotes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit Notes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改备注"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改備註"
-          }
-        }
-      }
-    },
-    "undo.page.editTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit Title"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改标题"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改標題"
-          }
-        }
-      }
-    },
-    "undo.page.projectTextFormat": {
+    "undo.page.textFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -22376,19 +22146,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task already has time records or subtasks and can’t be undone"
+            "value": "Something has been written in this task, so it stays"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个任务已有时间记录或子任务，不能撤销"
+            "value": "里面已经写了内容，不能撤销新建"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個任務已有時間記錄或子任務，無法復原"
+            "value": "裡面已經寫了內容，無法復原新增"
           }
         }
       }

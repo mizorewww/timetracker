@@ -171,7 +171,13 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         }
 
         let titleContainer = UIView()
-        titleField.pin(to: titleContainer, insets: NSDirectionalEdgeInsets(top: 18, leading: 16, bottom: 4, trailing: 16))
+        let closeButton = UIButton(type: .close, primaryAction: UIAction { [weak self] _ in self?.handleEscape() })
+        closeButton.accessibilityIdentifier = "newTask.close.button"
+        closeButton.setContentHuggingPriority(.required, for: .horizontal)
+        let titleRow = UIStackView(arrangedSubviews: [titleField, closeButton])
+        titleRow.spacing = 12
+        titleRow.alignment = .center
+        titleRow.pin(to: titleContainer, insets: NSDirectionalEdgeInsets(top: 18, leading: 16, bottom: 4, trailing: 16))
 
         chipsView.presenter = self
         // Far enough from Done below that a low tap on a chip does not create the task.
@@ -412,9 +418,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
                 from: initialDraft,
                 returnDestination: returnDestination
             ).taskID
-            context.recordTaskCreation(
-                taskID: taskID, title: draft.title, toastIn: presentingViewController?.visibleToastHost
-            )
+            context.recordTaskCreation(taskID: taskID, toastIn: presentingViewController?.visibleToastHost)
             dismiss(animated: true)
             if startsTimer,
                let task = store.task(for: taskID),

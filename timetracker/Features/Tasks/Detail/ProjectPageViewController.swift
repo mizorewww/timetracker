@@ -9,6 +9,8 @@ final class ProjectPageViewController: PageEditorViewController {
     private static let headerRowID = "project.header.row"
     private static let completedSectionID = "project.completed"
     private static let completedRowPrefix = "project.completed."
+    /// Apart, the star and the menu are two targets and not one.
+    private static let barItemSpacing: CGFloat = 16
     private static let hideCompletedDefaultsKey = "project.hideCompletedTaskIDs"
 
     let taskID: UUID
@@ -24,10 +26,12 @@ final class ProjectPageViewController: PageEditorViewController {
     var isTimeAndRecordsExpanded = false
     var isPastOccurrencesExpanded = false
 
+    /// What was typed and is not saved yet.
     private var editingTitleText: String?
     private var editingNotesText: String?
-    private var titleStep: HeaderTextStep?
-    private var notesStep: HeaderTextStep?
+    /// The task before the title or the notes were typed in, which is one step once the editing ends.
+    private var draftBeforeTitle: TaskEditorDraft?
+    private var draftBeforeNotes: TaskEditorDraft?
     /// Done, with nothing left to do below them.
     private var finishedTasks: [TaskNode] = []
     private struct HeaderRowKey: Hashable {
@@ -72,10 +76,7 @@ final class ProjectPageViewController: PageEditorViewController {
     override var supportsIndentation: Bool { true }
     override var showsChipsForEditingTask: Bool { true }
     override var documentVerticalInsets: (top: CGFloat?, bottom: CGFloat?)? { (top: 4, bottom: 48) }
-    override var pageUndoNoticeName: String? {
-        let title = store.task(for: taskID)?.title ?? navigationItem.backButtonTitle ?? ""
-        return String(format: AppStrings.localized("undo.page.projectTextFormat"), title)
-    }
+    override var page: PageTarget { .project(taskID) }
 
     private var isHidingCompleted: Bool {
         get {
@@ -106,7 +107,7 @@ final class ProjectPageViewController: PageEditorViewController {
         view.backgroundColor = .systemBackground
         collectionView.accessibilityIdentifier = "task.detail"
         favoriteItem.accessibilityIdentifier = "project.nav.favorite"
-        navigationItem.rightBarButtonItems = [moreItem, favoriteItem, selectItem]
+        navigationItem.rightBarButtonItems = [moreItem, .fixedSpace(Self.barItemSpacing), favoriteItem, selectItem]
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -142,6 +143,11 @@ final class ProjectPageViewController: PageEditorViewController {
         super.updateProperties()
         updateTitle()
         selectItem.isHidden = hasSelectableSubtasks == false
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        cell(forRow: Self.headerRowID)?.firstDescendant(ProjectHeaderView.self)?.writePending()
     }
 
     func scrollViewDidScroll(_: UIScrollView) {
@@ -185,8 +191,9 @@ final class ProjectPageViewController: PageEditorViewController {
                 return false
             }
         }
-        if let title { titleStep?.after.title = title }
-        if let notes { notesStep?.after.notes = notes }
+        // From here on a field shows what is stored, which undo may change. A space at the end stays until then.
+        if editingTitleText == session.stored.title { editingTitleText = nil }
+        if editingNotesText == session.stored.notes { editingNotesText = nil }
         return true
     }
 
@@ -198,7 +205,7 @@ final class ProjectPageViewController: PageEditorViewController {
         } else {
             updateTitle()
             navigationItem.hidesBackButton = false
-            navigationItem.rightBarButtonItems = [moreItem, favoriteItem, selectItem]
+            navigationItem.rightBarButtonItems = [moreItem, .fixedSpace(Self.barItemSpacing), favoriteItem, selectItem]
         }
     }
 
@@ -233,8 +240,8 @@ final class ProjectPageViewController: PageEditorViewController {
     override func makeSections() -> [ListSection] {
         guard let task = store.task(for: taskID) else { return [] }
         let isLive = store.hasActiveTimer(inTaskSubtree: taskID)
+        clock.refresh(isLive: isLive, showsSeconds: isLive && store.liveWorkedSeconds(for: taskID, at: clock.now) < 60)
         let workedSeconds = store.liveWorkedSeconds(for: taskID, at: clock.now)
-        clock.refresh(isLive: isLive, showsSeconds: isLive && workedSeconds < 60)
 
         var sections: [ListSection] = [
             headerSection(for: task),
@@ -259,7 +266,7 @@ final class ProjectPageViewController: PageEditorViewController {
         if isTimeAndRecordsExpanded {
             lowerSections += quantitySections
             if let forecast = forecastSection { lowerSections.append(forecast) }
-            lowerSections += analyticsSections(task)
+            lowerSections += analyticsSections(task, workedSeconds: workedSeconds)
             lowerSections.append(heatmapSection(for: task))
         }
 
@@ -298,13 +305,9 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self, let latest = store.task(for: taskID) else { return }
                 TaskActions.toggleCompleted([latest], in: context, presenter: self)
             },
-            onTitleBegin: { [weak self] in
-                guard let self, let latest = store.task(for: taskID) else { return }
-                titleStep = HeaderTextStep(nameKey: "undo.page.editTitle", before: store.editorDraft(for: latest), page: self)
-                editingTitleText = latest.title
-            },
             onTitleChange: { [weak self] text in
                 guard let self else { return }
+                if draftBeforeTitle == nil { draftBeforeTitle = session.stored }
                 editingTitleText = text
                 settleSoon()
             },
@@ -332,13 +335,9 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self, let latest = store.task(for: taskID) else { return }
                 context.start(store.rowActionTarget(for: latest).actionTask, alongside: true)
             },
-            onNotesBegin: { [weak self] in
-                guard let self, let latest = store.task(for: taskID) else { return }
-                notesStep = HeaderTextStep(nameKey: "undo.page.editNotes", before: store.editorDraft(for: latest), page: self)
-                editingNotesText = latest.notes ?? ""
-            },
             onNotesChange: { [weak self] text in
                 guard let self else { return }
+                if draftBeforeNotes == nil { draftBeforeNotes = session.stored }
                 editingNotesText = text
                 settleSoon()
             },
@@ -485,17 +484,15 @@ final class ProjectPageViewController: PageEditorViewController {
                 palette.configure(colorHex: colorHex)
             })
         }
-        let footer = if isAvailable == false {
+        let reason: String? = if isAvailable == false {
             "unavailable"
-        } else if isLimitReached {
-            "limitReached"
         } else {
-            isOccurrence ? "recurringFooter" : "footer"
+            isLimitReached ? "limitReached" : nil
         }
         return ListSection(
             id: "heatmap",
             header: AppStrings.localized("task.detail.heatmap.title"),
-            footer: AppStrings.localized("task.detail.heatmap.\(footer)"),
+            footer: reason.map { AppStrings.localized("task.detail.heatmap.\($0)") },
             rows: rows
         )
     }
@@ -582,18 +579,6 @@ final class ProjectPageViewController: PageEditorViewController {
         return result
     }
 
-    override func save(
-        from old: [PageEditorLine],
-        to new: [PageEditorLine],
-        editing: UUID?,
-        discarding: Set<UUID>
-    ) -> Set<UUID>? {
-        let projectID = taskID
-        return context.feedbackRouter.perform {
-            try store.savePageLines(page: .project(projectID), from: old, to: new, editing: editing, discarding: discarding)
-        }
-    }
-
     override func canConvertOrRemoveLine(_ line: PageEditorLine) -> Bool {
         guard let id = line.taskID, let task = store.task(for: id) else { return true }
         return store.taskHasEditorProtectedContent(task) == false
@@ -623,7 +608,8 @@ final class ProjectPageViewController: PageEditorViewController {
             onChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: id)
             },
-            onToggleSkip: { [weak self] in self?.toggleSkip($0) }
+            onToggleSkip: { [weak self] in self?.toggleSkip($0) },
+            onOpen: { [weak self] in self?.openSubtask(id) }
         ))
     }
 
@@ -788,13 +774,15 @@ final class ProjectPageViewController: PageEditorViewController {
 
         var items = addActions(showsNotes: hasNotes)
 
-        let hiding = isHidingCompleted
-        items.append(RowAction(
-            title: AppStrings.localized(hiding ? "project.menu.showCompleted" : "project.menu.hideCompleted"),
-            symbol: hiding ? "eye" : "eye.slash"
-        ) { [weak self] in
-            self?.toggleHideCompleted()
-        })
+        if finishedTasks.isEmpty == false {
+            let hiding = isHidingCompleted
+            items.append(RowAction(
+                title: AppStrings.localized(hiding ? "project.menu.showCompleted" : "project.menu.hideCompleted"),
+                symbol: hiding ? "eye" : "eye.slash"
+            ) { [weak self] in
+                self?.toggleHideCompleted()
+            })
+        }
 
         if let skip = skipAction(for: task) { items.append(skip) }
 
@@ -851,30 +839,35 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private func finishTitleEditing() {
         saveTask()
-        titleStep?.finish()
-        titleStep = nil
         editingTitleText = nil
+        if let before = draftBeforeTitle {
+            draftBeforeTitle = nil
+            var after = before
+            after.title = session.stored.title
+            context.recordTaskSaveUndo(
+                from: before, to: after,
+                name: String(format: AppStrings.localized("undo.checklist.renamedFormat"), after.title)
+            )
+        }
         reload()
     }
 
     private func finishNotesEditing() {
         saveTask()
-        notesStep?.finish()
-        notesStep = nil
         editingNotesText = nil
-        if UserText.note(store.task(for: taskID)?.notes) == nil {
-            isAddingNotes = false
-        }
-        reload()
-    }
-
-    fileprivate func willUndoHeaderText() {
-        // Saves what is still being typed, and frees the field for the old text.
-        view.endEditing(true)
-    }
-
-    fileprivate func didUndoHeaderText() {
         isAddingNotes = false
+        if let before = draftBeforeNotes {
+            draftBeforeNotes = nil
+            var after = before
+            after.notes = session.stored.notes
+            context.recordTaskSaveUndo(
+                from: before, to: after,
+                name: String(
+                    format: AppStrings.localized("undo.task.attributeFormat"),
+                    after.title, AppStrings.localized("editor.task.notes")
+                )
+            )
+        }
         reload()
     }
 
@@ -985,47 +978,5 @@ final class ProjectPageViewController: PageEditorViewController {
             return named("task.attr.estimate", TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes))
         }
         return named("task.attr.quantity", next.quantityGoal.map { TaskAttributeFormatter.quantityText(goal: $0) })
-    }
-}
-
-/// Typing in the title or the notes, which is one step once the editing has ended and
-/// outlives the page. Until then the field takes back what was typed.
-@MainActor
-private final class HeaderTextStep {
-    private let nameKey: String
-    private let before: TaskEditorDraft
-    /// `before` with the text as it was last saved.
-    var after: TaskEditorDraft
-    private let context: SceneContext
-    private weak var page: ProjectPageViewController?
-
-    init(nameKey: String, before: TaskEditorDraft, page: ProjectPageViewController) {
-        self.nameKey = nameKey
-        self.before = before
-        after = before
-        context = page.context
-        self.page = page
-    }
-
-    func finish() {
-        guard after.hasChanges(from: before) else { return }
-        context.undoManager?.record(
-            name: AppStrings.localized(nameKey), owner: self, notifies: false, retainOwner: true
-        ) { [weak self] in self?.undo() ?? .failed }
-    }
-
-    private func undo() -> UndoStepOutcome {
-        let isOffScreen = page?.isVisibleOnScreen != true
-        page?.willUndoHeaderText()
-        guard context.feedbackRouter.perform({
-            try context.store.saveTaskDraft(before, from: after, selectsSavedTask: false)
-        }) != nil else { return .failed }
-        page?.didUndoHeaderText()
-        if isOffScreen {
-            context.undoManager?.postNotice(
-                actionName: String(format: AppStrings.localized("undo.page.projectTextFormat"), before.title), isRedo: false
-            )
-        }
-        return .undone
     }
 }

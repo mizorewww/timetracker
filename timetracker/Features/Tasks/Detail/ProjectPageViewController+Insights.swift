@@ -58,7 +58,8 @@ extension ProjectPageViewController {
     /// Collapsed-by-default "Time & Records" toggle row showing live cumulative duration.
     func timeAndRecordsToggleSection(workedSeconds: Int, isLive: Bool) -> ListSection {
         let title = AppStrings.localized("project.timeAndRecords.title")
-        let durationText = DurationFormatter.compact(workedSeconds)
+        // The page is updated once a minute, so the seconds of a running timer would stand still.
+        let durationText = workedSeconds >= (isLive ? 60 : 1) ? DurationFormatter.compact(workedSeconds) : ""
         var row = ListRow(
             id: "project.timeAndRecords.toggle",
             content: [title, durationText, isTimeAndRecordsExpanded.description, isLive.description],
@@ -98,9 +99,7 @@ extension ProjectPageViewController {
                 }
                 return lhs.id.uuidString > rhs.id.uuidString
             }
-        guard store.isTaskRecurrenceTemplate(task) || occurrences.isEmpty == false else {
-            return nil
-        }
+        guard occurrences.isEmpty == false else { return nil }
 
         let title = AppStrings.localized("project.occurrences.title")
         let countText = "\(occurrences.count)"
@@ -131,19 +130,7 @@ extension ProjectPageViewController {
             return ListSection(id: "project.occurrences", rows: [toggleRow])
         }
 
-        var rows = [toggleRow]
-        if occurrences.isEmpty {
-            var empty = ListRow.text(
-                id: "project.occurrences.empty",
-                title: AppStrings.localized("project.occurrences.empty"),
-                titleColor: .secondaryLabel
-            )
-            empty.isReorderable = false
-            rows.append(empty)
-        } else {
-            rows += occurrences.map(pastOccurrenceRow)
-        }
-        return ListSection(id: "project.occurrences", rows: rows)
+        return ListSection(id: "project.occurrences", rows: [toggleRow] + occurrences.map(pastOccurrenceRow))
     }
 
     /// The one of today is still to do, until it is done or skipped.
@@ -230,13 +217,15 @@ extension ProjectPageViewController {
                 text: TaskProgressDraftMutationError.incompleteQuantityGraph.localizedDescription
             )])]
         case let .available(detail):
-            let summary = ListSection(id: "quantity.summary", header: title, rows: summaryRows(detail))
-            guard detail.entries.isEmpty == false else { return [summary] }
-            return [summary, ListSection(
-                id: "quantity.history",
-                header: AppStrings.localized("task.quantity.detail.history"),
-                rows: detail.entries.map { entryRow($0, progress: detail.progress) }
-            )]
+            return [
+                // While it can be recorded, the progress stands in the row for that above.
+                ListSection(id: "quantity.summary", header: title, rows: detail.progress.isRecordingAllowed ? [] : summaryRows(detail)),
+                ListSection(
+                    id: "quantity.history",
+                    header: AppStrings.localized("task.quantity.detail.history"),
+                    rows: detail.entries.map { entryRow($0, progress: detail.progress) }
+                ),
+            ].filter { $0.rows.isEmpty == false }
         }
     }
 
@@ -264,29 +253,13 @@ extension ProjectPageViewController {
                 )
             )
         )]
-        switch detail.recurrenceRole {
-        case .ordinary:
-            break
-        case .template:
+        if case .template = detail.recurrenceRole {
             rows.append(.text(
                 id: "quantity.template",
                 title: AppStrings.localized("task.quantity.detail.template"),
                 symbol: "calendar.badge.clock",
                 titleColor: .secondaryLabel
             ))
-        case let .generated(occurrence):
-            rows.append(.text(
-                id: "quantity.occurrence",
-                title: AppStrings.localized("task.quantity.detail.occurrence"),
-                value: occurrence.formattedDateText()
-            ))
-        }
-        if progress.isRecordingAllowed {
-            rows.append(.button(
-                id: "quantity.record",
-                title: AppStrings.localized("task.quantity.detail.record"),
-                symbol: "plus.circle.fill"
-            ) { [weak self] in self?.editQuantity() })
         }
         return rows
     }
@@ -317,13 +290,13 @@ extension ProjectPageViewController {
 
 extension ProjectPageViewController {
     var forecastSection: ListSection? {
-        let item = store.forecastDisplayItem(for: taskID)
-        guard let rollup = item?.rollup ?? store.rollup(for: taskID) else { return nil }
+        guard let item = store.forecastDisplayItem(for: taskID) else { return nil }
+        let rollup = item.rollup
         func value(_ name: String, _ value: String) -> ListRow {
             .text(id: "forecast.\(name)", title: AppStrings.localized("forecast.\(name)"), value: value)
         }
         var rows: [ListRow] = []
-        if let item, item.taskID != taskID, let child = store.task(for: item.taskID) {
+        if item.taskID != taskID, let child = store.task(for: item.taskID) {
             rows.append(.text(
                 id: "forecast.child",
                 title: String(format: AppStrings.localized("forecast.showingChildFormat"), child.title),
@@ -331,15 +304,11 @@ extension ProjectPageViewController {
             ))
         }
         // The time worked stands in the row that opened these.
-        if item == nil {
-            rows.append(.text(id: "forecast.reason", title: rollup.reason, titleColor: .secondaryLabel))
-        } else {
-            rows += [
-                value("remaining", DurationFormatter.compact(rollup.remainingSeconds ?? 0)),
-                value("projectedDays", rollup.projectedDaysDisplayText),
-                value("confidence", rollup.confidence.displayName),
-            ]
+        if let remaining = rollup.remainingSeconds, remaining > 0 {
+            rows.append(value("remaining", DurationFormatter.compact(remaining)))
         }
+        if rollup.projectedDays != nil { rows.append(value("projectedDays", rollup.projectedDaysDisplayText)) }
+        rows.append(value("confidence", rollup.confidence.displayName))
         return ListSection(
             id: "forecast",
             headerConfiguration: SectionHeaderView.configuration(
@@ -347,52 +316,19 @@ extension ProjectPageViewController {
                 info: .forecast,
                 presenter: self
             ),
-            footer: store.task(for: taskID).map(store.isForecastOnLatestOccurrence) == true
-                ? AppStrings.localized("forecast.reason.recurringTask")
-                : item == nil ? nil : [rollup.reason, rollup.historicalPaceDisplayText]
-                .compactMap(\.self).joined(separator: "\n"),
+            footer: [rollup.reason, rollup.historicalPaceDisplayText].compactMap(\.self).joined(separator: "\n"),
             rows: rows
         )
     }
 
-    func analyticsSections(_ task: TaskNode) -> [ListSection] {
+    /// `workedSeconds` stands in the row that opened these. No number is written twice.
+    func analyticsSections(_ task: TaskNode, workedSeconds: Int) -> [ListSection] {
         let request = store.taskAnalyticsSnapshotRequest(
             for: task, range: range, referenceDate: clock.now, liveNow: clock.now
         )
-        guard let snapshot = store.taskAnalyticsSnapshot(for: request, now: clock.now) else { return [] }
-        return [
-            overviewSection(snapshot),
-            analysisSection(snapshot),
-            recordsSection(store.visibleRecentSegments(forTaskIDs: request.taskIDs)),
-        ]
-    }
-
-    private func overviewSection(_ snapshot: TaskAnalyticsSnapshot) -> ListSection {
-        // The same number twice says nothing new.
-        var rows = [rangeRow]
-        if snapshot.totals.grossSeconds != snapshot.totals.wallSeconds {
-            rows.append(timeRow(
-                "summary.gross", AppStrings.grossTime, snapshot.totals.grossSeconds,
-                symbol: "square.stack.3d.up", tint: Theme.grossTime
-            ))
-        }
-        rows.append(timeRow(
-            "summary.wall", AppStrings.wallTime, snapshot.totals.wallSeconds,
-            symbol: "clock", tint: Theme.wallTime
-        ))
-        if snapshot.directSeconds > 0, snapshot.descendantSeconds > 0 {
-            rows += [
-                timeRow(
-                    "summary.direct", AppStrings.localized("task.detail.direct"), snapshot.directSeconds,
-                    symbol: "smallcircle.filled.circle", tint: Theme.directTime
-                ),
-                timeRow(
-                    "summary.children", AppStrings.localized("task.detail.children"), snapshot.descendantSeconds,
-                    symbol: "point.3.connected.trianglepath.dotted", tint: Theme.subtaskTime
-                ),
-            ]
-        }
-        return ListSection(id: "summary", header: AppStrings.localized("analytics.summary.title"), rows: rows)
+        let records = store.visibleRecentSegments(forTaskIDs: request.taskIDs)
+        guard records.isEmpty == false, let snapshot = store.taskAnalyticsSnapshot(for: request, now: clock.now) else { return [] }
+        return [summarySection(snapshot, workedSeconds: workedSeconds), recordsSection(records)]
     }
 
     private func timeRow(
@@ -409,35 +345,42 @@ extension ProjectPageViewController {
         )
     }
 
-    private func analysisSection(_ snapshot: TaskAnalyticsSnapshot) -> ListSection {
-        var rows: [ListRow] = []
-        let total = snapshot.totals.grossSeconds
+    private func summarySection(_ snapshot: TaskAnalyticsSnapshot, workedSeconds: Int) -> ListSection {
+        let total = snapshot.totals.grossSeconds, direct = snapshot.directSeconds, children = snapshot.descendantSeconds
+        var rows = [rangeRow]
+        var shown = Set([workedSeconds, 0].map { DurationFormatter.compact($0) })
+        func add(_ name: String, _ title: String, _ seconds: Int, symbol: String, tint: UIColor) {
+            guard shown.insert(DurationFormatter.compact(seconds)).inserted else { return }
+            rows.append(timeRow(name, title, seconds, symbol: symbol, tint: tint))
+        }
         if total == 0 {
             rows.append(.empty(id: "analysis.empty", key: "task.detail.emptyRange", symbol: "chart.bar"))
-        } else {
-            let direct = snapshot.directSeconds, children = snapshot.descendantSeconds
-            if children > 0 {
-                rows.append(ListRow(id: "analysis.contribution", content: [direct, children], configuration: { _ in
-                    ViewConfiguration<TaskContributionView>(make: { TaskContributionView() }) {
-                        $0.configure(direct: direct, children: children)
-                    }
-                }))
-            }
-            // Not again what the summary above already says.
-            let shown = [total, snapshot.totals.wallSeconds, direct, children]
-            let average = snapshot.rhythm.averageSegmentSeconds, longest = snapshot.rhythm.longestContinuousSeconds
-            if average != longest, shown.contains(average) == false {
-                rows.append(timeRow(
-                    "analysis.average", AppStrings.localized("analytics.rhythm.averageSegment"),
-                    average, symbol: "timer", tint: .systemBlue
-                ))
-            }
-            if shown.contains(longest) == false {
-                rows.append(timeRow(
-                    "analysis.longest", AppStrings.localized("analytics.rhythm.longest"),
-                    longest, symbol: "arrow.left.and.right", tint: .systemIndigo
-                ))
-            }
+        }
+        add("summary.gross", AppStrings.grossTime, total, symbol: "square.stack.3d.up", tint: Theme.grossTime)
+        add("summary.wall", AppStrings.wallTime, snapshot.totals.wallSeconds, symbol: "clock", tint: Theme.wallTime)
+        if direct > 0, children > 0 {
+            rows.append(ListRow(id: "analysis.contribution", content: [direct, children], configuration: { _ in
+                ViewConfiguration<TaskContributionView>(make: { TaskContributionView() }) {
+                    $0.configure(direct: direct, children: children)
+                }
+            }))
+        }
+        // The rows by task further down hold the direct time, and that of a single subtask.
+        if snapshot.childBreakdown.count > 2 {
+            add(
+                "summary.children", AppStrings.localized("task.detail.children"), children,
+                symbol: "point.3.connected.trianglepath.dotted", tint: Theme.subtaskTime
+            )
+        }
+        add(
+            "analysis.longest", AppStrings.localized("analytics.rhythm.longest"), snapshot.rhythm.longestContinuousSeconds,
+            symbol: "arrow.left.and.right", tint: .systemIndigo
+        )
+        add(
+            "analysis.average", AppStrings.localized("analytics.rhythm.averageSegment"), snapshot.rhythm.averageSegmentSeconds,
+            symbol: "timer", tint: .systemBlue
+        )
+        if snapshot.quality.switchCount > 0 {
             rows.append(.detail(
                 id: "analysis.switches",
                 DetailRow(
@@ -447,23 +390,18 @@ extension ProjectPageViewController {
                     amount: snapshot.quality.switchCount
                 )
             ))
-            rows += (snapshot.childBreakdown.count > 1 ? snapshot.childBreakdown : []).map { item in
-                .detail(id: "analysis.child.\(item.id)", DetailRow(
-                    icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue),
-                    title: item.title,
-                    lines: [.caption(item.subtitle)],
-                    value: DurationFormatter.compact(item.grossSeconds),
-                    amount: item.grossSeconds,
-                    valueCaption: AnalyticsDistribution.percentage(item.grossSeconds, of: total)
-                ))
-            }
         }
-        return ListSection(
-            id: "analysis",
-            header: AppStrings.localized("task.detail.analysis"),
-            footer: AppStrings.localized("task.detail.analysisSubtitle"),
-            rows: rows
-        )
+        rows += (snapshot.childBreakdown.count > 1 ? snapshot.childBreakdown : []).map { item in
+            .detail(id: "analysis.child.\(item.id)", DetailRow(
+                icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue),
+                title: item.title,
+                lines: [.caption(item.subtitle)],
+                value: DurationFormatter.compact(item.grossSeconds),
+                amount: item.grossSeconds,
+                valueCaption: AnalyticsDistribution.percentage(item.grossSeconds, of: total)
+            ))
+        }
+        return ListSection(id: "summary", header: AppStrings.localized("analytics.summary.title"), rows: rows)
     }
 
     private var rangeRow: ListRow {
@@ -484,16 +422,15 @@ extension ProjectPageViewController {
     }
 
     private func recordsSection(_ records: [TimeSegment]) -> ListSection {
-        let empty = ListRow.empty(id: "history.empty", key: "task.records.empty", symbol: "clock")
-        return ListSection(
+        ListSection(
             id: "history",
             header: AppStrings.localized("task.detail.recentSessions"),
-            footer: AppStrings.localized("task.detail.recentSubtitle"),
-            rows: records.isEmpty ? [empty] : records.map(recordRow)
+            // The time of the only one is that of the row that opened these.
+            rows: records.map { recordRow($0, showsDuration: records.count > 1) }
         )
     }
 
-    private func recordRow(_ record: TimeSegment) -> ListRow {
+    private func recordRow(_ record: TimeSegment, showsDuration: Bool) -> ListRow {
         let seconds = TrackedTimePolicy.elapsedSeconds(
             startedAt: record.startedAt, endedAt: record.endedAt, now: clock.now
         )
@@ -504,7 +441,7 @@ extension ProjectPageViewController {
             DetailRow(
                 title: "\(TimeDisplayFormatter.monthDayHourMinute(record.startedAt)) – \(end)",
                 lines: task.map { [.caption(store.path(for: $0))] } ?? [],
-                value: DurationFormatter.compact(seconds),
+                value: showsDuration ? DurationFormatter.compact(seconds) : nil,
                 amount: seconds
             ),
             hint: AppStrings.localized("timeline.editSegment")

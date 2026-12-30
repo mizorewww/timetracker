@@ -17,14 +17,8 @@ nonisolated extension SwiftDataTaskRepository {
     /// Resolves admission for one concrete work target without materializing
     /// unrelated task, recurrence, or occurrence rows.
     func directWorkTask(id: UUID) throws -> TaskNode? {
-        guard let task = try task(id: id) else { return nil }
-
-        var branch = [task]
-        while let parentID = branch.last?.parentID, branch.contains(where: { $0.id == parentID }) == false,
-              let parent = try self.task(id: parentID)
-        {
-            branch.append(parent)
-        }
+        let branch = try lineage(of: id)
+        guard let task = branch.first else { return nil }
         let rules = try taskRecurrenceRules(taskID: id)
         // The rule of these occurrences has not synced yet.
         if rules.isEmpty, try taskRecurrenceOccurrences(templateTaskID: id).isEmpty == false { return nil }
@@ -33,6 +27,31 @@ nonisolated extension SwiftDataTaskRepository {
             recurrenceRules: rules,
             recurrenceOccurrences: taskRecurrenceOccurrences(generatedTaskID: id)
         ).contains(id) ? task : nil
+    }
+
+    func recordTaskRule() throws -> RecordTaskRule {
+        let tasks = try allNodes()
+        return try RecordTaskRule(taskByID: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }), recurrence: recurrenceFacts(tasks: tasks))
+    }
+
+    /// Why `directWorkTask` has none.
+    func trackingObstacle(id: UUID) throws -> TaskTrackingObstacle {
+        let branch = try lineage(of: id)
+        guard let task = branch.first else { return .deleted }
+        if branch.contains(where: \.isArchivedForLifecycle) { return .archived }
+        if task.isCompleted { return .completed }
+        return try taskRecurrenceOccurrences(generatedTaskID: id).contains { $0.skippedAt != nil } ? .skippedDay : .noTaskOnDay
+    }
+
+    /// The task and those above it.
+    private func lineage(of id: UUID) throws -> [TaskNode] {
+        var branch: [TaskNode] = []
+        var next: UUID? = id
+        while let id = next, branch.contains(where: { $0.id == id }) == false, let task = try task(id: id) {
+            branch.append(task)
+            next = task.parentID
+        }
+        return branch
     }
 
     func deletedTaskIDs() throws -> Set<UUID> {

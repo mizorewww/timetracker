@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct StoreScopedSegmentPomodoroMutationTests {
     @Test
-    func activeSessionRebindUpdatesEverySiblingAndLinkedRun() throws {
+    func aRunningRecordGivenToAnotherTaskLeavesItsSessionWithItsRun() throws {
         let context = try makeTestContext()
         let container = context.container
         let taskRepository = SwiftDataTaskRepository(context: context, deviceID: "fixture")
@@ -33,15 +33,19 @@ struct StoreScopedSegmentPomodoroMutationTests {
 
         let freshContext = ModelContext(container)
         let timeRepo = timeRepository(freshContext)
-        let segments = try timeRepo.segments(sessionIDs: [fixture.sessionID])
-        let session = try #require(try timeRepo.sessions(ids: [fixture.sessionID]).first)
+        let moved = try #require(try timeRepo.segments(ids: [fixture.activeSegmentID]).first)
+        let session = try #require(try timeRepo.sessions(ids: [moved.sessionID]).first)
         let run = try #require(try pomodoroRepository(freshContext).run(id: fixture.runID))
-        #expect(segments.count == 2)
-        #expect(segments.allSatisfy { $0.taskID == target.id })
+        #expect(moved.sessionID != fixture.sessionID)
+        #expect(moved.taskID == target.id)
+        #expect(try timeRepo.segments(sessionIDs: [fixture.sessionID]).map(\.taskID) == [source.id])
+        #expect(try timeRepo.sessions(ids: [fixture.sessionID]).map(\.taskID) == [source.id])
+        #expect(try timeRepo.sessions(ids: [fixture.sessionID]).first?.note == nil)
         #expect(session.taskID == target.id)
         #expect(session.titleSnapshot == target.title)
         #expect(session.note == "Rebound session")
         #expect(run.taskID == target.id)
+        #expect(run.sessionID == moved.sessionID)
         #expect(run.clientMutationID != fixture.originalRunMutationID)
         #expect(
             Set(outcome.events.compactMap(\.recordTaskID)) == [source.id, target.id]

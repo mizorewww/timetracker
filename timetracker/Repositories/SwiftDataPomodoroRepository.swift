@@ -164,13 +164,13 @@ final nonisolated class SwiftDataPomodoroRepository {
     }
 
     /// Takes over the task and start of the session after it was edited.
-    func followEditedSession(_ run: PomodoroRun, taskID: UUID) throws {
+    func followEditedSession(_ run: PomodoroRun) throws {
         guard let sessionID = run.sessionID,
               let session = try timeRepository.session(id: sessionID)
         else {
             return
         }
-        run.taskID = taskID
+        run.taskID = session.taskID
         run.startedAt = session.startedAt
         run.markMutated(at: nowProvider(), deviceID: deviceID)
     }

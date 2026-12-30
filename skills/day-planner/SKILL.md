@@ -40,7 +40,7 @@ for (const d = new Date(from + "T12:00"); d <= new Date(to + "T12:00"); d.setDat
     planned.add(t.id)
     return { line: l.id.slice(0, 8), task: t.path, step: l.text, startsAt: l.startsAt, planned: l.minutes, actual: Math.round(spent[t.id] ?? 0), done: l.done }
   })
-  out.push({ day: key, lines, records: records.map(h => ({ id: h.id.slice(0, 8), task: h.path, from: h.startedAt.slice(11, 16), minutes: Math.round(h.minutes), note: h.note, unplanned: !up(h.taskID).some(id => planned.has(id)) })) })
+  out.push({ day: key, lines, records: records.map(h => ({ id: h.id.slice(0, 8), task: h.path, from: h.startedAt.startsWith(key) ? h.startedAt.slice(11, 16) : h.startedAt.slice(5, 16), minutes: Math.round(h.minutes), note: h.note, unplanned: !up(h.taskID).some(id => planned.has(id)) })) })
 }
 out
 JS
@@ -58,19 +58,23 @@ JS
    const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o]))
    const root = id => repeats.get(id)?.templateTaskID ?? id // 重复任务每天各有一个 id，历史合在一起看
    const isDue = t => { const o = repeats.get(t.id); return !o || (o.occurrenceDayKey === today && !o.skippedAt) }
-   for (const h of history()) { const k = root(h.taskID); if (h.note) last[k] = h.note; (spent[k] ??= []).push([h.startedAt.slice(5, 10), Math.round(h.minutes)]) }
+   for (const h of history()) { // 暂停过的几段是同一次
+     const k = root(h.taskID), once = (spent[k] ??= {})[h.sessionID] ??= [h.startedAt.slice(5, 10), 0]
+     once[1] += h.minutes; if (h.note) last[k] = h.note
+   }
    const recent = {}
-   for (const h of history({ from: weekAgo })) {
-     const k = h.startedAt.slice(0, 10), d = recent[k] ??= { minutes: 0, from: h.startedAt.slice(11, 16) }
-     d.minutes += Math.round(h.minutes); d.to = h.endedAt?.slice(11, 16)
+   for (const h of history({ from: weekAgo }).filter(h => h.startedAt >= weekAgo)) { // 同时进行的只算一次
+     const k = h.startedAt.slice(0, 10), d = recent[k] ??= { minutes: 0, from: h.startedAt.slice(11, 16), end: 0 }
+     const end = Date.parse(h.endedAt ?? new Date()), added = end - Math.max(d.end, Date.parse(h.startedAt))
+     if (added > 0) { d.minutes += added / 60000; d.end = end; d.to = h.endedAt?.startsWith(k) ? h.endedAt.slice(11, 16) : "24:00" }
    }
    delete recent[today]
    const median = k => Object.values(recent).map(d => d[k]).sort((a, b) => a < b ? -1 : 1)[(Object.keys(recent).length - 1) >> 1]
    ;({
      today: day(today).map(l => ({ kind: l.kind, task: l.task, text: l.text, minutes: l.minutes, startsAt: l.startsAt, reason: l.reason, done: l.done })),
-     usual: { minutes: median("minutes"), from: median("from"), to: median("to") }, // 最近一周有记录的日子，取中位数
+     usual: { minutes: Math.round(median("minutes")), from: median("from"), to: median("to") }, // 最近一周有记录的日子，取中位数
      candidates: tasks.filter(t => !t.completed && !t.archived && !t.daily && !t.children.some(c => !c.completed && !c.archived) && (!t.startDay || t.startDay <= today) && isDue(t))
-       .map(t => ({ id: t.id, path: t.path, dueAt: t.dueAt, estimate: t.estimatedMinutes, lastTimes: (spent[root(t.id)] ?? []).slice(-5), lastNote: last[root(t.id)], goal: t.goal, notes: t.notes,
+       .map(t => ({ id: t.id, path: t.path, dueAt: t.dueAt, estimate: t.estimatedMinutes, lastTimes: Object.values(spent[root(t.id)] ?? {}).slice(-5).map(([day, m]) => [day, Math.round(m)]), lastNote: last[root(t.id)], goal: t.goal, notes: t.notes,
          later: db.pageLines.find(l => !l.projectID && l.dayKey > today && root(l.taskID) === root(t.id))?.dayKey })),
      countdown: db.countdownEvents.map(e => [e.title, e.date]),
      inbox: inbox.map(i => i.title),

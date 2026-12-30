@@ -318,7 +318,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             deviceID: deviceID
         )
         guard let task = try taskRepository.directWorkTask(id: taskID) else {
-            throw TimeTrackingRepositoryError.taskUnavailable
+            throw try TimeTrackingRepositoryError.taskUnavailable(taskRepository.trackingObstacle(id: taskID))
         }
         return task.title
     }

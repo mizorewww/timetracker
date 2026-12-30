@@ -228,13 +228,18 @@ final class CommandLineTransaction {
 
     /// A new task without a color gets the one that it would get in the app.
     private func colorTasks() throws {
-        var plain = Set((edits["tasks"] ?? []).filter { $0.isNew && !$0.sets("colorHex") }.map(\.id))
-        guard !plain.isEmpty else { return }
-        let nodes = try ledger.tasks.allNodes()
-        while let task = nodes.first(where: { task in plain.contains(task.id) && task.parentID.map(plain.contains) != true }) {
-            task.colorHex = SwiftDataTaskRepository.colorForNewTask(parentID: task.parentID, among: nodes.filter { !plain.contains($0.id) })
-            plain.remove(task.id)
+        let new = (edits["tasks"] ?? []).filter { $0.isNew && !$0.sets("colorHex") }.map(\.id)
+        guard !new.isEmpty else { return }
+        var plain = Set(new)
+        let nodes = try ledger.tasks.allNodes(), taskByID = nodes.latestByID()
+        var colored = nodes.filter { !plain.contains($0.id) }
+        func color(_ task: TaskNode) {
+            guard plain.remove(task.id) != nil else { return }
+            if let parent = task.parentID.flatMap({ taskByID[$0] }) { color(parent) }
+            task.colorHex = SwiftDataTaskRepository.colorForNewTask(parentID: task.parentID, among: colored)
+            colored.append(task)
         }
+        for id in new { if let task = taskByID[id] { color(task) } }
     }
 
     private func current(_ taskID: UUID) -> UUID { mergedTaskIDs[taskID] ?? taskID }

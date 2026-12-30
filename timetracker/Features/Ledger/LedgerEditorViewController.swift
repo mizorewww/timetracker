@@ -115,11 +115,14 @@ class LedgerEditorViewController: EditorViewController {
             DateInterval(start: segment.startedAt, end: max(segment.startedAt, segment.endedAt ?? now))
                 .intersection(with: interval).map { (segment: segment, shared: $0) }
         }.filter { $0.shared.duration >= 1 }
+        let isOneDay = Calendar.current.isDate(start, inSameDayAs: end)
         return overlaps.sorted { $0.shared.duration > $1.shared.duration }.prefix(3).map { segment, shared in
+            let endsSameDay = Calendar.current.isDate(shared.start, inSameDayAs: shared.end)
             let text = String(
                 format: AppStrings.localized("segment.overlapFormat"),
                 context.store.displayTitle(for: segment),
-                TimeDisplayFormatter.hourMinute(shared.start), TimeDisplayFormatter.hourMinute(shared.end),
+                isOneDay ? TimeDisplayFormatter.hourMinute(shared.start) : TimeDisplayFormatter.monthDayHourMinute(shared.start),
+                endsSameDay ? TimeDisplayFormatter.hourMinute(shared.end) : TimeDisplayFormatter.monthDayHourMinute(shared.end),
                 DurationFormatter.compact(Int(shared.duration))
             )
             return .message(

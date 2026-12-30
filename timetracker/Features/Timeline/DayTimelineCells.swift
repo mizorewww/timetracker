@@ -105,7 +105,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         lineID = item.lineID
         let p = item.presentation
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
-        let style: UIFont.TextStyle = lanes > 2 && narrow ? .caption2 : .caption1
+        let crowded = lanes >= 3 && narrow
+        let style: UIFont.TextStyle = .caption1
 
         // While it runs the color comes down from the top.
         let progress = item.progress ?? 1
@@ -124,7 +125,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         metaLabel.attributedText = meta(item, style: style)
         // The end may go below the start, but must be there.
         metaLabel.numberOfLines = narrow ? 2 : 1
-        let titleStyle: UIFont.TextStyle = narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline
+        metaLabel.adjustsFontSizeToFitWidth = !crowded
+        let titleStyle: UIFont.TextStyle = narrow ? .footnote : .subheadline
+        titleLabel.numberOfLines = crowded ? 4 : 2
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
         let note = NSMutableAttributedString()
         if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: Theme.runningTime])) }
@@ -323,8 +326,22 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         let x = barW + (isNarrow ? 3 : 5)
         let w = max(0, b.width - x - (isNarrow ? 1 : 4))
         let (lineH, durH) = (ceil(titleLabel.font.lineHeight), ceil(elapsedLabel.font.lineHeight))
-        elapsedLabel.isHidden = isNarrow || b.height < lineH + durH + 6
         runningDot.isHidden = !isRunning
+        if b.height < lineH + durH + 6 {
+            titleLabel.numberOfLines = 1
+            elapsedLabel.isHidden = false
+            let dotW: CGFloat = isRunning ? 8 : 0
+            let durW = min(max(0, w - dotW), ceil(elapsedLabel.sizeThatFits(CGSize(width: w, height: durH)).width))
+            let maxTitleW = max(0, w - dotW - durW - 4)
+            let titleW = min(maxTitleW, ceil(titleLabel.sizeThatFits(CGSize(width: maxTitleW, height: lineH)).width))
+            titleLabel.frame = CGRect(x: x, y: ((b.height - lineH) / 2).rounded(.down), width: titleW, height: lineH)
+            let durX = titleLabel.frame.maxX + (titleW > 0 ? 4 : 0)
+            runningDot.frame = CGRect(x: durX, y: (b.height - 6) / 2, width: 6, height: 6)
+            elapsedLabel.frame = CGRect(x: durX + dotW, y: ((b.height - durH) / 2).rounded(.down), width: durW, height: durH)
+            return
+        }
+        titleLabel.numberOfLines = 0
+        elapsedLabel.isHidden = isNarrow
         // The title takes the height that is left. Without room for the time the dot says that it runs.
         let titleH = max(0, b.height - 6 - (elapsedLabel.isHidden ? (isRunning ? 8 : 0) : durH + 1))
         titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(titleLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height, titleH))

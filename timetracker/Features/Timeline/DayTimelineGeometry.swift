@@ -61,8 +61,8 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
     init(
         dayInterval: DateInterval, now: Date, dayRelation: TimelineDayRelation,
         planItems: [(id: UUID, interval: DateInterval, hasNote: Bool)], actualItems: [(id: UUID, interval: DateInterval)],
-        planColumnWidth: CGFloat, minimumRowHeight: CGFloat, noteExtraHeight: CGFloat,
-        conflictMinimumRowHeight: CGFloat, nowTickAvoidance: CGFloat
+        planColumnWidth: CGFloat, minimumRowHeight: CGFloat, actualMinimumRowHeight: CGFloat, noteExtraHeight: CGFloat,
+        conflictMinimumRowHeight: (Int) -> CGFloat, nowTickAvoidance: CGFloat
     ) {
         self.dayInterval = dayInterval
         let plans: [(id: UUID, full: DateInterval, clipped: DateInterval, hasNote: Bool)] = planItems.compactMap { id, full, hasNote in
@@ -79,9 +79,10 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
         let axis = TimelineElasticAxis(
             anchorDates: [dayInterval.start, dayInterval.end] + plans.flatMap { [$0.clipped.start, $0.clipped.end] } + actuals.flatMap { [$0.interval.start, $0.interval.end] },
             pointsPerSecond: Self.pointsPerSecond,
-            minimumSpans: zip(plans, narrow).map { item, isNarrow in
-                (item.clipped, (isNarrow ? conflictMinimumRowHeight : minimumRowHeight) + (item.hasNote ? noteExtraHeight : 0))
-            } + actuals.map { ($0.interval, minimumRowHeight) }
+            minimumSpans: plans.indices.map { i in
+                let base = narrow[i] ? conflictMinimumRowHeight(planLanes[i].laneCount) : minimumRowHeight
+                return (plans[i].clipped, base + (plans[i].hasNote ? noteExtraHeight : 0))
+            } + actuals.map { ($0.interval, actualMinimumRowHeight) }
         )
         self.axis = axis
 
@@ -191,12 +192,13 @@ nonisolated struct DayTimelineColumnMetrics: Equatable, Sendable {
     let dividerX: CGFloat?
 
     /// Records of the same time get a lane each that a finger can hit, up to half of the width.
-    init(totalWidth: CGFloat, gutterWidth: CGFloat, mode: DayTimelineColumnMode, actualLanes: Int) {
+    init(totalWidth: CGFloat, gutterWidth: CGFloat, mode: DayTimelineColumnMode, actualLanes: Int, planLanes: Int = 1) {
         self.gutterWidth = gutterWidth
         self.mode = mode
         let contentW = totalWidth - gutterWidth - 8
         let usable = contentW - 8
-        let actualW = min(max(usable * 0.36, CGFloat(actualLanes) * Theme.minimumTarget), usable * 0.5)
+        let baseActual = planLanes >= 3 ? 72 : usable * 0.36
+        let actualW = min(max(baseActual, CGFloat(actualLanes) * Theme.minimumTarget), usable * 0.5)
         let planW = (usable - actualW).rounded(.down)
         plan = contentW > 0 && mode != .actualOnly ? Span(x: gutterWidth, width: mode == .both ? planW : contentW) : nil
         actual = contentW > 0 && mode != .planOnly ? Span(x: mode == .both ? (gutterWidth + planW + 8) : gutterWidth, width: mode == .both ? (usable - planW) : contentW) : nil

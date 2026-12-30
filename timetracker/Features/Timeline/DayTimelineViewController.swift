@@ -280,8 +280,11 @@ final class DayTimelineViewController: UIViewController,
         let gutterW = max(50, max(ceil(sample.size(withAttributes: [.font: tickFont]).width), ceil(sample.size(withAttributes: [.font: nowFont]).width) + 14) + 14)
         let showsToggle = view.traitCollection.preferredContentSizeCategory.isAccessibilityCategory && width < 520 && hasActual
         let actualLanes = TimelineLaneAssigner.assign(snap.timeline.entries.map(\.interval)).placements.map(\.laneCount).max() ?? 1
-        let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both), actualLanes: actualLanes)
+        let planIntervals = scheduled.compactMap { store.plannedInterval(for: $0)?.intersection(with: dayInterval) }.filter { $0.duration > 0 }
+        let planLanes = TimelineLaneAssigner.assign(planIntervals.sorted { ($0.start, $0.end) < ($1.start, $1.end) }).placements.map(\.laneCount).max() ?? 1
+        let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both), actualLanes: actualLanes, planLanes: planLanes)
         let nowH = max(28, ceil(nowFont.lineHeight) + 8)
+        let (tickH, footnoteH) = (ceil(tickFont.lineHeight), ceil(Theme.font(.footnote, weight: .semibold, compatibleWith: traits).lineHeight))
         // A task planned twice runs in the block of now, not in both.
         let runningTaskID: (PageLine) -> UUID? = relation != .today ? { _ in nil } : { self.store.workTask(of: $0).flatMap { self.store.activeSegment(for: $0.id)?.taskID } }
         let running = Dictionary(grouping: scheduled.filter { runningTaskID($0) != nil }, by: runningTaskID)
@@ -292,9 +295,10 @@ final class DayTimelineViewController: UIViewController,
             planItems: scheduled.compactMap { l in store.plannedInterval(for: l).map { (l.id, $0, presentations[l.id]?.stepText != nil || runningLineIDs.contains(l.id)) } },
             actualItems: hasActual ? snap.timeline.entries.map { ($0.id, $0.interval) } : [],
             planColumnWidth: metrics.plan?.width ?? width,
-            minimumRowHeight: max(Theme.minimumTarget, ceil(tickFont.lineHeight) + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
+            minimumRowHeight: max(Theme.minimumTarget, tickH + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
+            actualMinimumRowHeight: max(28, ceil(Theme.font(.caption1, weight: .medium, compatibleWith: traits).lineHeight) + 8),
             noteExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
-            conflictMinimumRowHeight: ceil(tickFont.lineHeight) + ceil(Theme.font(.footnote, weight: .semibold, compatibleWith: traits).lineHeight) * 2 + Theme.minimumTarget + 8,
+            conflictMinimumRowHeight: { $0 >= 3 ? tickH * 2 + footnoteH * 4 + Theme.minimumTarget + 10 : tickH + footnoteH * 2 + Theme.minimumTarget + 8 },
             nowTickAvoidance: max(18, nowH * 0.72)
         )
 

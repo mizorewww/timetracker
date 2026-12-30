@@ -72,6 +72,16 @@
   const dayKey = (v, f) => localISO(parseDate(v, f, "start")).slice(0, 10)
   const sameDate = (a, b) => a === b || (typeof a === "string" && typeof b === "string" && Date.parse(a) === Date.parse(b))
 
+  // A value that is set goes to the app even when it is the one that was read: what else the script
+  // changes can give it another meaning, and only the app knows.
+  const setFields = new WeakMap()
+  function track(row) {
+    const fields = new Set(), tracked = new Proxy(row, { set(target, f, value) { fields.add(f); target[f] = value; return true } })
+    setFields.set(tracked, fields)
+    return tracked
+  }
+  const isSet = (row, field) => setFields.get(row)?.has(field) === true
+
   // MARK: Raw database tables (`db` and `trash`)
 
   const schemaList = state?.schema ?? [], schemaByName = new Map(schemaList.map(s => [s.name, s]))
@@ -90,7 +100,7 @@
 
   const rowsRead = new Map()
   for (const s of readList) {
-    const active = state.db[s.name], trashed = state.trash?.[s.name] ?? []
+    const active = state.db[s.name].map(track), trashed = state.trash?.[s.name] ?? []
     rowsRead.set(s.name, [...active])
     const oA = new Map(), oT = new Map()
     for (const r of active) { oA.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
@@ -129,12 +139,6 @@
   // After the last subtask or line of text on the project page.
   const endOf = parentID => nextSortOrder([...db.tasks.filter(r => r.parentID === parentID), ...db.pageLines.filter(r => parentID !== null && r.projectID === parentID)])
   const templateByGenerated = () => new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o.templateTaskID]))
-
-  // A value given through a view goes to the app even when it is the one that was read: what else the
-  // script changes can give it another meaning, and only the app knows.
-  const asked = new WeakMap()
-  const ask = (row, field) => asked.set(row, new Set(asked.get(row)).add(field))
-  const isAsked = (row, field) => asked.get(row)?.has(field) === true
 
   // Rules stay in the app: it says which task a repeating one stands for and which lines are done, and
   // every tick is sent to it like `start` and `stop`. A script reads back what it ticked.
@@ -202,11 +206,10 @@
 
   function makeGoalView(row) {
     // Of a repeating task it is that of the latest day; the app gives that day what is changed here.
-    const v = {}, id = workID(row.taskID), shown = f => (isAsked(row, f) ? row : db.taskQuantityGoals.find(g => g.taskID === id) ?? row)[f]
-    const set = (f, value) => { row[f] = value; ask(row, f) }
+    const v = {}, id = workID(row.taskID), shown = f => (isSet(row, f) ? row : db.taskQuantityGoals.find(g => g.taskID === id) ?? row)[f]
     readOnly(v, "current", () => db.taskQuantityEntries.filter(x => x.taskID === id).reduce((s, x) => s + (x.amount ?? 0), 0))
-    rw(v, "targetAmount", () => shown("targetAmount"), n => set("targetAmount", Number.isInteger(n) ? n : fail("goal.targetAmount: expected a whole number")))
-    rw(v, "unitLabel", () => shown("unitLabel"), s => set("unitLabel", text(s, "goal.unitLabel")))
+    rw(v, "targetAmount", () => shown("targetAmount"), n => { row.targetAmount = Number.isInteger(n) ? n : fail("goal.targetAmount: expected a whole number") })
+    rw(v, "unitLabel", () => shown("unitLabel"), s => { row.unitLabel = text(s, "goal.unitLabel") })
     return sealView(v, "goal")
   }
 
@@ -230,8 +233,10 @@
     const rows = items.map(item => {
       const known = item && typeof item === "object" ? rowByView.get(item) : null
       if (known) {
-        if (Object.keys(place).some(f => known[f] !== place[f])) ask(known, "sortOrder")
-        return Object.assign(known, place)
+        const moved = Object.keys(place).filter(f => known[f] !== place[f])
+        for (const f of moved) known[f] = place[f]
+        if (moved.length) known.sortOrder = known.sortOrder // it stays where it is put
+        return known
       }
       const values = typeof item === "string" ? { [fields[0]]: item } : item
       checkFields(values, fields, what)
@@ -303,7 +308,7 @@
       val => {
         if (val == null) { db.taskQuantityGoals = db.taskQuantityGoals.filter(g => g.taskID !== row.id); return }
         checkFields(val, ["targetAmount", "unitLabel"], "goal")
-        const old = db.taskQuantityGoals.find(g => g.taskID === row.id), goal = old ?? { taskID: row.id }
+        const old = db.taskQuantityGoals.find(g => g.taskID === row.id), goal = old ?? track({ taskID: row.id })
         Object.assign(makeGoalView(goal), { targetAmount: val.targetAmount, unitLabel: val.unitLabel })
         if (!old) db.taskQuantityGoals.push(goal)
       }
@@ -337,6 +342,8 @@
     return sealView(v, "category")
   }
 
+  // A record that goes to another task leaves the others of its session, and then has a note of its own.
+  const notes = new Map()
   function makeHistoryEntry(seg, sessionMap, taskMap, occMap, fromMs = null, toMs = null) {
     const v = {}
     readOnly(v, "id", () => seg.id)
@@ -350,11 +357,12 @@
       return Math.round(Math.max(0, (toMs !== null ? Math.min(end, toMs) : end) - (fromMs !== null ? Math.max(start, fromMs) : start)) / 6000) / 10
     })
     readOnly(v, "source", () => seg.source)
-    rw(v, "note", () => byID(db.sessions, seg.sessionID, sessionMap)?.note ?? null, val => {
-      const session = byID(db.sessions, seg.sessionID, sessionMap)
+    rw(v, "note", () => notes.has(seg.id) ? notes.get(seg.id) : byID(db.sessions, seg.sessionID, sessionMap)?.note ?? null, val => {
+      const session = byID(db.sessions, seg.sessionID, sessionMap), note = (val == null || val === "") ? null : text(val, "note")
       if (!session) fail(`history entry ${seg.id}: owning session ${seg.sessionID} not found`)
-      ask(session, "note")
-      session.note = (val == null || val === "") ? null : text(val, "note")
+      const old = originalDB.get("segments").get(seg.id), isMoved = old && old.taskID !== seg.taskID
+      if (isMoved && (readFrom || readTo || db.segments.some(s => s !== seg && s.sessionID === seg.sessionID))) notes.set(seg.id, note)
+      else session.note = note
     })
     return sealView(v, "history")
   }
@@ -456,7 +464,7 @@
     const v = {}
     readOnly(v, "id", () => row.id)
     readOnly(v, "dayKey", () => row.dayKey)
-    rw(v, "kind", () => row.kind, val => { row.kind = lineKind(val); ask(row, "kind") })
+    rw(v, "kind", () => row.kind, val => { row.kind = lineKind(val) })
     rw(v, "text", () => row.text, val => { row.text = text(val ?? "", "text") })
     rw(v, "task", () => { const t = byID(db.tasks, row.taskID); return t ? pathOfRow(t) : null }, val => {
       row.taskID = val == null ? null : task(val).id
@@ -606,35 +614,36 @@
         if (row.id == null) row.id = assignID(table, row)
         else if (typeof row.id !== "string" || !row.id.trim()) fail(`${table}[${i}].id: expected a non-empty string`)
         const id = row.id
-        if (seen.has(id) || seen.has(keyOf(row))) fail(`${table} (${id}): there already is a row with ${s.uniqueFields.length ? `this ${s.uniqueFields.join(" and ")}` : "this id"}. Edit that one, or take it out first`)
-        seen.add(id); seen.add(keyOf(row))
+        if (seen.has(id.toUpperCase()) || seen.has(keyOf(row))) fail(`${table} (${id}): there already is a row with ${s.uniqueFields.length ? `this ${s.uniqueFields.join(" and ")}` : "this id"}. Edit that one, or take it out first`)
+        seen.add(id.toUpperCase()); seen.add(keyOf(row))
         const orig = origMap.get(id), trashed = orig ? null : trashMap.get(id), before = {}, after = {}
         const compare = f => {
           // A new row in the place of one with the same key starts from the defaults.
           const raw = row[f] === undefined && orig && !tracked ? (roSet.has(f) ? orig[f] : s.defaults[f]) : row[f]
-          if (f === "id" || (orig ? raw === orig[f] && !isAsked(row, f) && (raw === null || typeof raw !== "object") : raw === undefined)) return
+          const isGiven = isSet(row, f) && !roSet.has(f)
+          if (f === "id" || (orig ? raw === orig[f] && !isGiven && (raw === null || typeof raw !== "object") : raw === undefined)) return
           const value = norm(id, f, raw ?? null), was = orig ? orig[f] ?? null : trashed && roSet.has(f) ? trashed[f] : undefined
-          if (was !== undefined && !isAsked(row, f) && sameField(f, was, value)) return
+          if (was !== undefined && !isGiven && sameField(f, was, value)) return
           if (orig) before[f] = was
           after[f] = value
         }
         for (const f of s.fields) compare(f)
         for (const f in row) if (!known.has(f)) compare(f)
-        if (hasCompletion && Object.hasOwn(after, "isCompleted") !== Object.hasOwn(after, "completedAt")) { // one follows from the other
-          const f = Object.hasOwn(after, "isCompleted") ? "completedAt" : "isCompleted"
-          const value = f === "isCompleted" ? after.completedAt !== null : after.isCompleted ? nowISO : null
-          if (orig && !sameField(f, orig[f], value)) before[f] = orig[f]
-          if (!orig || f in before) after[f] = value
+        if (hasCompletion) { // one follows from the other
+          const old = orig ?? trashed, isNew = f => Object.hasOwn(after, f) && (old ? !sameField(f, old[f], after[f]) : Boolean(after[f]))
+          if (isNew("isCompleted") !== isNew("completedAt")) {
+            const f = isNew("isCompleted") ? "completedAt" : "isCompleted"
+            const value = f === "isCompleted" ? after.completedAt !== null : after.isCompleted ? nowISO : null
+            if (!orig || !sameField(f, orig[f], value)) { if (orig) before[f] = orig[f]; after[f] = value }
+          }
         }
         if (!orig || Object.keys(after).length) changes.push({ table, id, before: orig ? before : null, after })
       }
       for (const row of rowsRead.get(table)) {
         const id = row.id, orig = origMap.get(id), before = {}
-        if (seen.has(id)) continue
-        // The tick of a line can complete its task, which stays.
-        if (Object.hasOwn(orig, "completedAt") && !hasCompletion && !sameField("completedAt", orig.completedAt, row.completedAt)) {
-          fail(`${table} (${id}): completedAt was changed and the row was taken out. Set done or completed of its view, or do one of the two`)
-        }
+        if (seen.has(id.toUpperCase())) continue
+        const changed = writable.find(f => !sameField(f, orig[f], row[f] ?? null))
+        if (changed) fail(`${table} (${id}): ${changed} was changed and the row was taken out. Do one of the two`)
         for (const f of writable) before[f] = orig[f]
         changes.push({ table, id, before, after: null })
       }
@@ -648,7 +657,7 @@
     const known = changes.some(c => !c.after)
       ? { from: readFrom, to: readTo, versions: Object.fromEntries(readList.map(s => [s.name, Object.fromEntries([...originalDB.get(s.name)].map(([id, r]) => [id, r.updatedAt]))])) }
       : undefined
-    return [JSON.stringify({ changes, known, completions: ticks, stops: [...stopMap.values()], starts }), JSON.stringify(logs)]
+    return [JSON.stringify({ changes, known, completions: ticks, notes: [...notes].filter(([id]) => db.segments.some(s => s.id === id)).map(([segmentID, note]) => ({ segmentID, note })), stops: [...stopMap.values()], starts }), JSON.stringify(logs)]
   }
 
   // MARK: Commands for people

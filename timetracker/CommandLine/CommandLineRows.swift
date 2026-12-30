@@ -196,23 +196,9 @@ final class CommandLineRows {
         let descriptions = try Dictionary(grouping: changes, by: \.table).reduce(into: [:]) { result, item in
             result[item.key] = try table(item.key).descriptions(of: Set(item.value.map(\.id)), names: names, reader: reader)
         }
-        func text(_ value: JSONValue, isDate: Bool, table: String?) -> String {
-            switch value {
-            case .null: "null"
-            case let .bool(b): b ? "true" : "false"
-            case let .int(n): "\(n)"
-            case let .double(d): d.rounded() == d ? "\(Int(d))" : "\(d)"
-            case let .string(s) where isDate: CommandLineDate.short(s)
-            case let .string(s): UUID(uuidString: s).map { id in names.row(id, in: table ?? "tasks") ?? String(s.prefix(8)) } ?? s
-            case let .array(items) where items.allSatisfy { $0.stringValue != nil }: "[\(items.map { text($0, isDate: false, table: table) }.joined(separator: ", "))]"
-            default: (try? String(decoding: CommandLineCoding.encode(value), as: UTF8.self)) ?? ""
-            }
-        }
-
         return try changes.map { ch in
-            let table = try table(ch.table), dates = table.dateFieldNames, defaults = table.schemaDescriptor.defaults
-            let tables = Dictionary(uniqueKeysWithValues: table.references.map { ($0.field, $0.table) })
-            let value = { (field: String, row: Row?) in text(row?[field] ?? .null, isDate: dates.contains(field), table: tables[field]) }
+            let table = try table(ch.table), defaults = table.schemaDescriptor.defaults
+            let value = { (field: String, row: Row?) in Self.text(row?[field], of: field, in: table, names: names) }
             let sign = ch.before == nil ? "+" : (ch.after == nil ? "-" : "~")
             let head = [sign, ch.table, String(ch.id.uuidString.prefix(8)), descriptions[ch.table]?[ch.id]].compactMap(\.self).joined(separator: " ")
             let fields = (ch.after ?? [:]).keys.sorted().compactMap { field -> String? in
@@ -223,6 +209,21 @@ final class CommandLineRows {
             }
             let isGenerated = ch.before == nil && generated.contains(ch.table) && named?.contains(ch.id) == false
             return [head, fields.isEmpty ? nil : fields.joined(separator: ", "), isGenerated ? "(generated)" : nil].compactMap(\.self).joined(separator: "  ")
+        }
+    }
+
+    /// A value for people: a time without its zone, and the name of what an ID is of.
+    static func text(_ value: JSONValue?, of field: String, in table: any AnyDatabaseTable, names: RowNames) -> String {
+        switch value ?? .null {
+        case .null: "null"
+        case let .bool(b): b ? "true" : "false"
+        case let .int(n): "\(n)"
+        case let .double(d): d.rounded() == d ? "\(Int(d))" : "\(d)"
+        case let .string(s) where table.dateFieldNames.contains(field): CommandLineDate.short(s)
+        case let .string(s):
+            UUID(uuidString: s).map { id in names.row(id, in: table.references.first { $0.field == field }?.table ?? "tasks") ?? String(s.prefix(8)) } ?? s
+        case let .array(items) where items.allSatisfy { $0.stringValue != nil }: "[\(items.map { text($0, of: field, in: table, names: names) }.joined(separator: ", "))]"
+        case let value: (try? String(decoding: CommandLineCoding.encode(value), as: UTF8.self)) ?? ""
         }
     }
 

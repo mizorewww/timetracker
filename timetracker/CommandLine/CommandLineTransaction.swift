@@ -99,12 +99,24 @@ final class CommandLineTransaction {
         try complete(commit.completions)
         try skipDays(true)
         try recordTime()
+        for item in commit.notes { if let record = try ledger.time.segments(ids: [item.segmentID]).first { _ = try ledger.setNote(item.note, of: record) } }
         try recordAmounts()
 
         try archive()
         let present = try commit.known == nil ? [:] : rows.tables.reduce(into: [:]) { $0[$1.name] = try $1.liveIDs(reader: reader) }
         try delete()
         if let known = commit.known { try rows.checkCascade(deleted, present: present, known: known, versions: versions) }
+
+        try CommandLineValidation.validate(
+            fields: edits.mapValues { Dictionary(uniqueKeysWithValues: $0.map { ($0.id, Set($0.fields.keys)) }) }, before: rows.before, reader: reader
+        )
+        try checkResult(commit.changes.map { ch in
+            try RowChange(table: ch.table, id: ch.id, before: ch.before, after: ch.after.map { try CommandLineValidation.normalized($0, in: rows.table(ch.table), id: ch.id) })
+        })
+        for item in commit.notes + commit.stops.filter({ $0.note != nil }).map({ .init(segmentID: $0.segmentID, note: $0.note) }) {
+            guard let record = try ledger.time.segments(ids: [item.segmentID]).first, let session = try ledger.time.session(id: record.sessionID) else { continue }
+            if session.note != UserText.note(item.note) { throw refusal("segments", record.id, "its session cannot have two notes. Give one.") }
+        }
 
         for start in commit.starts {
             try refusing(name: "start \"\(RowNames(reader).task(start.taskID) ?? start.taskID.uuidString)\"") {
@@ -113,9 +125,6 @@ final class CommandLineTransaction {
                 )
             }
         }
-        try CommandLineValidation.validate(
-            fields: edits.mapValues { Dictionary(uniqueKeysWithValues: $0.map { ($0.id, Set($0.fields.keys)) }) }, before: rows.before, reader: reader
-        )
         return try finish(events: events, begun: begun, named: Set(edits.values.joined().map(\.id)))
     }
 
@@ -142,6 +151,7 @@ final class CommandLineTransaction {
             try table.checkUnique(touchedIDs: Set(back.map(\.id)), reader: reader)
         }
         _ = try updateBounds(records: Set(grouped["segments"]?.map(\.id) ?? []), sessions: Set(grouped["sessions"]?.map(\.id) ?? []))
+        try checkResult(changes)
         return try finish(named: nil)
     }
 
@@ -193,6 +203,56 @@ final class CommandLineTransaction {
         return { [context] table, id in
             if table == "tasks" { return taskByID[facts.actionTaskID(for: id)]?.isCompleted }
             return try StoreScopedPageLineCommandCoordinator.visibleLine(id: id, context: context)?.isCompleted(taskByID: taskByID, recurrence: facts)
+        }
+    }
+
+    /// Whatever was asked for is there now, or nothing is saved: a value that no
+    /// step took is not dropped in silence. A new row does not ask for `null`,
+    /// and one from the trash only for what it did not have there.
+    private func checkResult(_ changes: [RowChange]) throws {
+        let facts = try ledger.tasks.recurrenceFacts()
+        for (name, changes) in Dictionary(grouping: changes, by: \.table) {
+            let table = try rows.table(name), dates = table.dateFieldNames
+            let stored = try table.activeWritableRows(ids: Set(changes.map(\.id)), reader: reader)
+            for ch in changes {
+                guard let after = ch.after, let row = stored[ch.id] else {
+                    // A rule that ends is switched off when it has had days, and goes when it has not.
+                    let isEnding = name == "taskRecurrenceRules" && (ch.after == nil || ch.after?["isEnabled"] == .bool(false))
+                    if isEnding || (ch.after == nil && stored[ch.id] == nil) { continue }
+                    throw refusal(name, ch.id, ch.after == nil ? "it would still be there." : "it was changed, but would be deleted too. Do one of the two.")
+                }
+                for (field, value) in try table.normalized(after, id: ch.id).sorted(by: { $0.key < $1.key }) {
+                    if ch.before == nil, value == rows.trashed[name]?[ch.id]?[field] ?? .null { continue }
+                    if CommandLineRows.isEqual(row[field], value, isDate: dates.contains(field)) { continue }
+                    if try isConverted(field, value, in: row, of: ch, facts) { continue }
+                    let names = try RowNames(reader), text = { CommandLineRows.text($0, of: field, in: table, names: names) }
+                    throw refusal(name, ch.id, "\(field) was set to \(text(value)), but would be \(text(row[field])).")
+                }
+            }
+        }
+    }
+
+    /// Where the app keeps something else than it was given, on purpose.
+    private func isConverted(_ field: String, _ value: JSONValue, in row: Row, of ch: RowChange, _ facts: TaskRecurrenceFacts) throws -> Bool {
+        func isSameTask(_ value: JSONValue?, _ other: JSONValue?) -> Bool {
+            guard let id = value?.uuid, let other = other?.uuid else { return false }
+            return facts.repeatingTaskID(for: current(id)) == facts.repeatingTaskID(for: other)
+        }
+        func isTick(of taskID: UUID?) throws -> Bool { try taskID.flatMap(ledger.tasks.task(id:))?.completedAt.toJSON == value }
+        return switch (ch.table, field) {
+        // A repeating task stands for that of the day, and the last day for the task that stopped repeating.
+        case (_, "taskID"), (_, "parentID"), (_, "projectID"), (_, "trackedTaskID"): isSameTask(value, row[field])
+        case ("syncedPreferences", "value"): value.arrayValue.map { .array($0.map { $0.uuid.map { current($0).toJSON } ?? $0 }) == row[field] } ?? false
+        case ("taskQuantityEntries", "quantityGoalID"):
+            [ch.after?["taskID"]?.uuid, row["taskID"]?.uuid.map(facts.repeatingTaskID)].contains { $0.map { TaskProgressIdentity.quantityGoalID(taskID: $0).toJSON } == value }
+        // Its records are of several days, so each day has a session.
+        case ("segments", "sessionID"): ch.after?["taskID"] != row["taskID"] && isSameTask(ch.after?["taskID"], row["taskID"])
+        // The task that is done, not the one that repeats or the line.
+        case ("tasks", "completedAt"): try isTick(of: facts.actionTaskID(for: current(ch.id)))
+        case ("pageLines", "completedAt"): try isTick(of: StoreScopedPageLineCommandCoordinator.visibleLine(id: ch.id, context: context)?.workTaskID(in: facts))
+        // What has a time takes some.
+        case ("pageLines", "minutes"): value == .null && row["startsAt"] != .null
+        default: false
         }
     }
 
@@ -314,7 +374,6 @@ final class CommandLineTransaction {
             // A line that is given a task is a task line, and only such a line has a time.
             if line.taskID != nil, !asked.contains("kind") { line.kind = .task }
             if line.kind != .task {
-                try require(!edit.sets("startsAt") || edit.fields["startsAt"] == .null, "only a task line can have a time.")
                 line.startsAt = nil
             }
             if line.kind != .task || asked.contains("text") { line.dropWhatNoLongerApplies() }
@@ -591,12 +650,9 @@ final class CommandLineTransaction {
     private func recordAmounts() throws {
         let edited = edits["taskQuantityEntries"] ?? []
         guard !edited.isEmpty else { return }
-        edits["taskQuantityEntries"] = try edited.map { edit in
+        edits["taskQuantityEntries"] = edited.map { edit in
             guard let taskID = (edit.fields["taskID"] ?? edit.before?["taskID"])?.uuid ?? rows.before["taskQuantityEntries"]?[edit.id]?["taskID"]?.uuid else { return edit }
             let goalID = TaskProgressIdentity.quantityGoalID(taskID: taskID).toJSON
-            guard edit.fields["quantityGoalID"].map({ $0 == .null || $0 == goalID }) ?? true else {
-                throw refusal("taskQuantityEntries", edit.id, "quantityGoalID does not match its task. Leave it out.")
-            }
             return edit.isNew ? Edit(id: edit.id, before: nil, fields: edit.fields.merging(["quantityGoalID": goalID]) { $1 }, isNew: true) : edit
         }
         try put("taskQuantityEntries")
@@ -648,7 +704,7 @@ final class CommandLineTransaction {
         let named = deleted.filter { !["tasks", "segments", "taskRecurrenceRules"].contains($0.key) }
         for (name, ids) in named { try rows.table(name).applyDeletes(ids: ids, at: now, deviceID: deviceID, reader: reader) }
         for table in rows.tables where table.name != "segments" {
-            try table.deleteRows(of: named, except: Set((edits[table.name] ?? []).map(\.id)), at: now, deviceID: deviceID, reader: reader)
+            try table.deleteRows(of: named, at: now, deviceID: deviceID, reader: reader)
         }
     }
 }

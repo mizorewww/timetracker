@@ -247,6 +247,8 @@ nonisolated struct DatabaseField<Model> {
     let exportRead: (Model) -> ExportValue?
     let readUUID: ((Model) -> UUID?)?
     let write: ((Model, JSONValue) throws -> Void)?
+    /// How a value reads once it is stored.
+    var normalized: (JSONValue) throws -> JSONValue = { $0 }
 
     static func readOnly<Value: DatabaseColumnValue>(
         _ name: String, exportName: String? = nil, _ keyPath: KeyPath<Model, Value>
@@ -270,7 +272,8 @@ nonisolated struct DatabaseField<Model> {
             reference: refTable.map { DatabaseReference(field: name, table: $0, placeholder: placeholder) },
             read: { $0[keyPath: keyPath].toJSON }, exportRead: { $0[keyPath: keyPath].toExport },
             readUUID: refTable == nil ? nil : { $0[keyPath: keyPath].asUUID },
-            write: { model, json in model[keyPath: keyPath] = try Value.fromJSON(json, field: name) }
+            write: { model, json in model[keyPath: keyPath] = try Value.fromJSON(json, field: name) },
+            normalized: { try Value.fromJSON($0, field: name).toJSON }
         )
     }
 
@@ -397,6 +400,8 @@ nonisolated protocol AnyDatabaseTable: Sendable {
     func deterministicID(keyParts: [String]) -> UUID?
     func project(reader: DatabaseReader) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]])
     func activeWritableRows(ids: Set<UUID>?, reader: DatabaseReader) throws -> [UUID: [String: JSONValue]]
+    /// The values of a row, which are for fields that can be written, as they read once they are stored.
+    func normalized(_ row: [String: JSONValue], id: UUID) throws -> [String: JSONValue]
     /// Deleted rows, with when that was.
     func trashedRows(reader: DatabaseReader) throws -> [UUID: [String: JSONValue]]
     func exportRows(reader: DatabaseReader) throws -> [[String: ExportValue]]
@@ -415,7 +420,7 @@ nonisolated protocol AnyDatabaseTable: Sendable {
         _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
         protectedIDs: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader
     ) throws
-    func deleteRows(of parents: [String: Set<UUID>], except kept: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader) throws
+    func deleteRows(of parents: [String: Set<UUID>], at now: Date, deviceID: String, reader: DatabaseReader) throws
     func checkReferences(
         upsertedIDs: Set<UUID>, upsertedFields: [UUID: Set<String>],
         liveIDsFor: (String) throws -> Set<UUID>, reader: DatabaseReader
@@ -602,10 +607,10 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     }
 
     /// Deletes what goes with rows of other tables.
-    func deleteRows(of parents: [String: Set<UUID>], except kept: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader) throws {
+    func deleteRows(of parents: [String: Set<UUID>], at now: Date, deviceID: String, reader: DatabaseReader) throws {
         let owners = fields.compactMap { field in field.reference.flatMap { $0.cascades ? parents[$0.table] : nil }.map { (field, $0) } }
         guard owners.isEmpty == false else { return }
-        for row in try fetchWinners(reader: reader) where row.deletedAt == nil && !kept.contains(row.id) {
+        for row in try fetchWinners(reader: reader) where row.deletedAt == nil {
             if owners.contains(where: { field, ids in field.readUUID?(row).map(ids.contains) == true }) { row.markDeleted(at: now, deviceID: deviceID) }
         }
     }
@@ -641,11 +646,20 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         }
     }
 
+    func normalized(_ row: [String: JSONValue], id: UUID) throws -> [String: JSONValue] {
+        try fields.filter { !$0.isReadOnly }.reduce(into: [:]) { result, field in
+            if let value = row[field.name] { result[field.name] = try naming(id) { try field.normalized(value) } }
+        }
+    }
+
     private func write(field: DatabaseField<Model>, value: JSONValue, to model: Model, id: UUID) throws {
         // A date that reads the same keeps its fraction of a millisecond.
         guard field.read(model) != value else { return }
-        do { try field.write?(model, value) }
-        catch let error as DatabaseFieldError {
+        try naming(id) { try field.write?(model, value) }
+    }
+
+    private func naming<Result>(_ id: UUID, _ body: () throws -> Result) throws -> Result {
+        do { return try body() } catch let error as DatabaseFieldError {
             throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(error.field): \(error.reason).")
         }
     }

@@ -80,16 +80,23 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
         let alongside: Bool
     }
 
+    /// The note of one record, which moves to a session of its own.
+    struct RecordNote: Codable, Equatable, Sendable {
+        let segmentID: UUID
+        let note: String?
+    }
+
     let changes: [RowChange]
     /// Only when rows are deleted.
     var known: Known?
     var completions: [Completion] = []
+    var notes: [RecordNote] = []
     let stops: [TimerStop]
     let starts: [TimerStart]
     var isDryRun: Bool?
 
     var isEmpty: Bool {
-        changes.isEmpty && completions.isEmpty && stops.isEmpty && starts.isEmpty
+        changes.isEmpty && completions.isEmpty && notes.isEmpty && stops.isEmpty && starts.isEmpty
     }
 }
 

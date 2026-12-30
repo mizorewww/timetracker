@@ -437,13 +437,13 @@ struct TypingEcho {
 }
 
 extension UITextInput where Self: UIView {
-    /// Scrolls the enclosing list until the caret is clear of the keyboard.
+    /// Scrolls the enclosing list until the row of the caret is clear of the keyboard and the bars above it.
     func revealCaret() {
         var ancestor = superview
         while let view = ancestor, view is UICollectionView == false { ancestor = view.superview }
         guard let list = ancestor as? UICollectionView, let caret = selectedTextRange?.end else { return }
         list.layoutIfNeeded()
-        list.scrollRectToVisible(convert(caretRect(for: caret).insetBy(dx: 0, dy: -16), to: list), animated: false)
+        list.scrollRectToVisible(convert(caretRect(for: caret).insetBy(dx: 0, dy: -24), to: list), animated: false)
     }
 }
 

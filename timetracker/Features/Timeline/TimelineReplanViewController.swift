@@ -10,9 +10,7 @@ final class TimelineReplanViewController: ListViewController {
     private var currentIndex = 0
     private var store: TimeTrackerStore { actions.store }
 
-    private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in
-        self?.advance(name: nil) { .undone }
-    })
+    private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in self?.skip() })
 
     private lazy var undoBarItem = UIBarButtonItem(title: AppStrings.localized("common.undo"), primaryAction: UIAction { [weak self] _ in
         guard let undoManager = self?.actions.context.undoManager else { return }
@@ -86,11 +84,8 @@ final class TimelineReplanViewController: ListViewController {
         summary.identifier = "timeline.replan.summary"
 
         var moveRow = ListRow.prominentButton(id: "replan.move.\(currentIndex)", title: moveTitle, symbol: "arrow.forward.circle.fill") { [weak self] in
-            guard let self else { return }
             let dayKey = TaskRecurrenceDayKey.value(for: slot.day, timeZone: Calendar.current.timeZone)
-            if let undo = actions.perform({ try self.store.planPageLine(lineID: item.lineID, dayKey: dayKey, startsAt: slot.startsAt, minutes: item.presentation.minutes) }) {
-                advance(name: actions.undoText(item.lineID, "", "undo.timeline.movedFormat").name) { [actions] in actions.apply(undo) }
-            }
+            self?.resolve("undo.timeline.movedFormat") { try $0.planPageLine(lineID: item.lineID, dayKey: dayKey, startsAt: slot.startsAt, minutes: item.presentation.minutes) }
         }
         moveRow.identifier = "timeline.replan.moveFirstSlot"
         moveRow.background = { _ in .clear() }
@@ -104,28 +99,26 @@ final class TimelineReplanViewController: ListViewController {
         let resolveRows = [
             row("timeline.replan.pickTime", "timeline.replan.pickTime", "clock") { [weak self] in
                 guard let self else { return }
-                let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance(name: $0.text.name, undo: $0.undo) }
+                let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance($0) }
                 let nav = SheetNavigationController(rootViewController: editor)
                 nav.modalPresentationStyle = .formSheet
                 present(nav, animated: true)
             },
             row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
-                self?.complete(item.lineID)
+                guard let self else { return }
+                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return skip() }
+                if actions.toggleCompletion(item.lineID, onUndone: backToCurrentItem()) { advance() }
             },
         ]
         let removeRows = [
             row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
-                guard let self else { return }
-                let name = actions.undoText(item.lineID, "", "undo.timeline.removedFormat").name
-                if let undo = actions.perform({ try self.store.removePlannedPageLine(lineID: item.lineID) }) { advance(name: name) { [actions] in actions.apply(undo) } }
+                self?.resolve("undo.timeline.removedFormat") { try $0.removePlannedPageLine(lineID: item.lineID) }
             },
         ]
         // Last and apart, so that its coming and going moves nothing.
         let inboxRows = store.canReturnLineToInbox(lineID: item.lineID) ? [
             row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
-                guard let self else { return }
-                let name = actions.undoText(item.lineID, "", "undo.timeline.returnedToInboxFormat").name
-                if let undo = actions.perform({ try self.store.returnPageLineToInbox(lineID: item.lineID) }) { advance(name: name) { [actions] in actions.apply(undo) } }
+                self?.resolve("undo.timeline.returnedToInboxFormat") { try $0.returnPageLineToInbox(lineID: item.lineID) }
             },
         ] : []
         return [
@@ -136,27 +129,37 @@ final class TimelineReplanViewController: ListViewController {
         ] + (inboxRows.isEmpty ? [] : [ListSection(id: "inbox", rows: inboxRows)])
     }
 
-    private func complete(_ lineID: UUID) {
-        let router = actions.context.feedbackRouter
-        guard let line = store.pageLine(id: lineID), let change = router.perform({ try store.setPageLineCompleted(lineID: lineID, isCompleted: true) }) else { return }
-        advance(name: actions.completionName(line, isCompleted: true)) { [store] in
-            router.perform { try store.restoreCompletion(change) } != nil ? .undone : .failed
-        }
+    private func resolve(_ nameKey: String, _ command: (TimeTrackerStore) throws -> PlanChange?) {
+        actions.perform({ try command(store) }, undo: actions.undoText(items[currentIndex].lineID, "", nameKey)) { self.advance($0) }
     }
 
-    /// A step without a name wrote nothing and leaves the history with the sheet.
-    private func advance(name: String?, undo: @escaping () -> UndoStepOutcome) {
-        let index = currentIndex
-        actions.context.undoManager?.record(name: name, owner: name == nil ? self : store) { [weak self, actions, displayedDay] in
-            let outcome = undo()
-            guard outcome == .undone else { return outcome }
-            actions.timeline?.onSelectDay?(displayedDay)
-            self?.currentIndex = index
-            self?.reload()
-            return outcome
+    private func advance(_ receipt: TimelineUndoReceipt) {
+        actions.context.registerUndo(name: receipt.text.name, onUndone: backToCurrentItem(), receipt.undo)
+        advance()
+    }
+
+    /// Nothing was written, so the step leaves the history with the sheet.
+    private func skip() {
+        let back = backToCurrentItem()
+        actions.context.undoManager?.record(owner: self) {
+            back()
+            return .undone
         }
+        advance()
+    }
+
+    private func advance() {
         currentIndex += 1
         reload()
         scrollToTop()
+    }
+
+    private func backToCurrentItem() -> () -> Void {
+        let index = currentIndex
+        return { [weak self, actions, displayedDay] in
+            actions.timeline?.onSelectDay?(displayedDay)
+            self?.currentIndex = index
+            self?.reload()
+        }
     }
 }

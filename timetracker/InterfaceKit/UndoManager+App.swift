@@ -186,6 +186,7 @@ extension SceneContext {
         toastIn host: UIViewController? = nil,
         message: String? = nil,
         onOpen: (() -> Void)? = nil,
+        onUndone: (() -> Void)? = nil,
         refusal: String = AppStrings.localized("undo.refused.itemChanged"),
         _ undo: @escaping (TimeTrackerStore) throws -> Bool
     ) {
@@ -193,7 +194,9 @@ extension SceneContext {
             guard let didUndo = feedbackRouter.perform({ try undo(store) }) else {
                 return .failed
             }
-            return didUndo ? .undone : .refused(refusal)
+            guard didUndo else { return .refused(refusal) }
+            onUndone?()
+            return .undone
         }
         if let host {
             UndoToast.show(
@@ -278,12 +281,13 @@ extension SceneContext {
     func setCompletionWithUndo(
         isCompleted: Bool,
         name: String? = nil,
+        onUndone: (() -> Void)? = nil,
         apply: (TimeTrackerStore) throws -> CompletionChange
     ) -> Bool {
         guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
         guard change.lines.isEmpty == false || change.tasks.isEmpty == false else { return true }
         let actionName = name ?? AppStrings.localized(isCompleted ? "task.action.complete" : "task.action.reopen")
-        registerUndo(name: actionName) {
+        registerUndo(name: actionName, onUndone: onUndone) {
             try $0.restoreCompletion(change)
             return true
         }

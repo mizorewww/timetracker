@@ -472,10 +472,7 @@ final class DayTimelineViewController: UIViewController,
             if state == .ended, let finished, finished.current != finished.initial {
                 let mins = max(TimelineDateMath.minimumBlockMinutes, Int((finished.current.duration / 60).rounded()))
                 let msg = String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(mins * 60))
-                let text = planActions.undoText(finished.lineID, msg, "undo.timeline.resizedFormat")
-                if let undo = planActions.perform({ try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }) {
-                    planActions.showUndo(planActions.receipt(for: undo, text), reveals: false)
-                }
+                planActions.perform({ try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }, undo: planActions.undoText(finished.lineID, msg, "undo.timeline.resizedFormat")) { self.planActions.showUndo($0, reveals: false) }
             }
             rebuildSnapshot()
             if let fixed, let oldY, let newY = geometry?.axis.position(of: fixed) {

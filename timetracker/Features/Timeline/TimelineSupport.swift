@@ -10,8 +10,22 @@ struct TimelineDragPayload: Equatable {
         case dueTask(taskID: UUID, durationMinutes: Int)
     }
 
+    /// What the finger carries.
+    struct Card: Equatable {
+        let title: String
+        let symbolName: String
+        let tint: UIColor
+    }
+
     let source: Source
     var canReturnToInbox = false
+    private var card: Card?
+    private var day: String?
+
+    init(source: Source, canReturnToInbox: Bool = false) {
+        self.source = source
+        self.canReturnToInbox = canReturnToInbox
+    }
 
     var durationMinutes: Int {
         switch source {
@@ -30,33 +44,43 @@ struct TimelineDragPayload: Equatable {
 
     func makeDragItem(title: String, symbolName: String, tint: UIColor) -> UIDragItem {
         let item = UIDragItem(itemProvider: NSItemProvider(object: title as NSString))
-        item.localObject = self
-        item.previewProvider = { Self.card(title: title, symbolName: symbolName, tint: tint) }
+        let card = Card(title: title, symbolName: symbolName, tint: tint)
+        var payload = self
+        payload.card = card
+        item.localObject = payload
+        item.previewProvider = { Self.preview(of: card, text: title) }
         return item
     }
 
-    /// Lies above the finger, so that the day or the time that it points at can be seen.
-    private static func card(title: String, symbolName: String, tint: UIColor) -> UIDragPreview {
-        var content = UIListContentConfiguration.cell()
-        content.text = title
-        content.textProperties.font = Theme.font(.subheadline, weight: .medium)
-        content.textProperties.numberOfLines = 1
-        content.image = UIImage(systemName: symbolName)
-        content.imageProperties.tintColor = tint
-        content.imageProperties.maximumSize = CGSize(width: 20, height: 20)
-        content.imageToTextPadding = 6
-        content.directionalLayoutMargins = .init(top: 0, leading: 10, bottom: 0, trailing: 10)
-        let card = content.makeContentView()
-        card.backgroundColor = .secondarySystemBackground
-        card.maximumContentSizeCategory = .extraExtraLarge
-        card.frame = CGRect(x: 0, y: 0, width: cardWidth, height: 40)
-        // The finger holds the middle of the preview, and only its top is drawn.
-        let holder = UIView(frame: CGRect(x: 0, y: 0, width: cardWidth, height: 2 * (40 + 20)))
-        holder.addSubview(card)
+    /// The card lies over the days, so there it names the one that the finger is on.
+    /// The next day is entered before the last one is left.
+    static func hover(over day: String, isInside: Bool, in session: any UIDropSession) {
+        guard let item = session.items.first, var payload = from(session), let card = payload.card,
+              isInside || payload.day == day
+        else { return }
+        payload.day = isInside ? day : nil
+        item.localObject = payload
+        item.previewProvider = { preview(of: card, text: isInside ? day : card.title) }
+    }
+
+    /// The system puts it over the finger. Only one as low as this ends there,
+    /// so that the day or the time that the finger points at can be seen.
+    private static func preview(of card: Card, text title: String) -> UIDragPreview {
+        let font = Theme.font(.subheadline, weight: .medium, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
+        let text = NSMutableAttributedString()
+        if let icon = UIImage(systemName: card.symbolName, withConfiguration: UIImage.SymbolConfiguration(font: font)) {
+            text.append(NSAttributedString(attachment: NSTextAttachment(image: icon.withTintColor(card.tint))))
+        }
+        text.append(NSAttributedString(string: " \(title)", attributes: [.font: font, .foregroundColor: UIColor.label]))
+        let label = UILabel()
+        label.attributedText = text
+        label.textAlignment = .center
+        label.lineBreakMode = .byTruncatingTail
+        label.backgroundColor = .secondarySystemBackground
+        label.frame.size = CGSize(width: min(cardWidth, ceil(label.intrinsicContentSize.width) + 20), height: 24)
         let parameters = UIDragPreviewParameters()
-        parameters.backgroundColor = .clear
-        parameters.visiblePath = UIBezierPath(roundedRect: card.frame, cornerRadius: 10)
-        return UIDragPreview(view: holder, parameters: parameters)
+        parameters.visiblePath = UIBezierPath(roundedRect: label.bounds, cornerRadius: 8)
+        return UIDragPreview(view: label, parameters: parameters)
     }
 }
 
@@ -194,6 +218,17 @@ final class TimelinePlanActions {
         if isWithinToday, time == nil, key == "timeline.undo.addedFormat" { return AppStrings.localized("timeline.undo.addedUnscheduled") }
         let dayText = isWithinToday && time != nil ? nil : Self.relativeDayPrefix(day, relativeTo: today, calendar: cal)
         return String(format: AppStrings.localized(key), [dayText, time].compactMap(\.self).joined(separator: " "))
+    }
+
+    /// For a day without a time, where a task that is there already gets no second line.
+    func alreadyPlannedText(_ task: TaskNode, dayKey: String) -> String? {
+        let lines = store.visiblePageLines(forDayKey: dayKey).filter { $0.kind == .task && $0.taskID == task.id }
+        guard let line = lines.first(where: { $0.startsAt != nil }) ?? lines.first else { return nil }
+        let cal = Calendar.current
+        let day = Self.relativeDayPrefix(TaskRecurrenceDayKey.date(from: dayKey, timeZone: cal.timeZone) ?? Date(), relativeTo: cal.startOfDay(for: Date()))
+        let time = line.startsAt.map { TimeDisplayFormatter.hourMinute($0, calendar: cal) } ?? ""
+        let message = String(format: AppStrings.localized("timeline.notice.alreadyPlannedFormat"), day, time).trimmingCharacters(in: .whitespaces)
+        return String(format: AppStrings.localized("timeline.undo.titledFormat"), task.title, message)
     }
 
     func rowActions(

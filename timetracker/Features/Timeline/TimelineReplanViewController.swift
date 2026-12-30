@@ -38,8 +38,6 @@ final class TimelineReplanViewController: ListViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        // At the largest sizes the bar draws a subtitle that changes without its own limit.
-        navigationController?.navigationBar.maximumContentSizeCategory = .extraExtraLarge
         for ip in collectionView.indexPathsForSelectedItems ?? [] { collectionView.deselectItem(at: ip, animated: false) }
     }
 
@@ -51,7 +49,7 @@ final class TimelineReplanViewController: ListViewController {
     override func makeSections() -> [ListSection] {
         undoBarItem.isEnabled = currentIndex > 0
         guard items.indices.contains(currentIndex) else {
-            (navigationItem.title, navigationItem.subtitle) = (nil, nil)
+            (navigationItem.title, navigationItem.attributedSubtitle) = (nil, nil)
             navigationItem.rightBarButtonItems = [undoBarItem]
             var empty = UIContentUnavailableConfiguration.empty()
             empty.background.backgroundColor = .systemGroupedBackground
@@ -65,7 +63,14 @@ final class TimelineReplanViewController: ListViewController {
         navigationItem.rightBarButtonItems = [skipBarItem, undoBarItem]
         let item = items[currentIndex]
         navigationItem.title = item.presentation.title
-        navigationItem.subtitle = String(format: AppStrings.localized("timeline.replan.titleFormat"), currentIndex + 1, items.count)
+        // The bar limits the size of a plain subtitle only until it changes.
+        navigationItem.attributedSubtitle = AttributedString(
+            String(format: AppStrings.localized("timeline.replan.titleFormat"), currentIndex + 1, items.count),
+            attributes: AttributeContainer([
+                .font: Theme.font(.caption1, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)),
+                .foregroundColor: UIColor.secondaryLabel,
+            ])
+        )
 
         let slot = actions.firstFreeSlot(on: Date(), durationMinutes: item.presentation.minutes, ignoringLineID: item.lineID)
         let moveTitle = String(format: AppStrings.localized(slot.isToday ? "timeline.replan.moveTodayFormat" : "timeline.replan.moveTomorrowFormat"), TimeDisplayFormatter.hourMinute(slot.startsAt))

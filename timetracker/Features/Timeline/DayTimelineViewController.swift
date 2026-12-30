@@ -72,7 +72,6 @@ final class DayTimelineViewController: UIViewController,
     private var selectedAXColumn: DayTimelineColumnMode = .planOnly
     private var needsInitialScroll = true
     private var lastBoundsWidth: CGFloat = 0
-    private var lastVerticalSizeClass: UIUserInterfaceSizeClass?
 
     init(context: SceneContext) {
         self.context = context
@@ -180,11 +179,21 @@ final class DayTimelineViewController: UIViewController,
         if width > 0, abs(width - lastBoundsWidth) > 0.5 {
             lastBoundsWidth = width
             rebuildSnapshot()
-            // A phone that was turned shows other hours.
-            if traitCollection.verticalSizeClass != lastVerticalSizeClass, geometry?.nowLineY != nil { needsInitialScroll = true }
-            lastVerticalSizeClass = traitCollection.verticalSizeClass
         }
         scrollToDefaultPositionIfNeeded()
+    }
+
+    /// A phone that was turned shows other hours. Whoever looked at the current one goes on looking at it.
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        let shown = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
+        guard let nowY = geometry?.nowLineY.map(layout.collectionY(fromAxisY:)), shown.minY ... shown.maxY ~= nowY,
+              coordinator.targetTransform != .identity
+        else { return }
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.needsInitialScroll = true
+            self?.scrollToDefaultPositionIfNeeded()
+        }
     }
 
     override func updateProperties() {
@@ -230,6 +239,10 @@ final class DayTimelineViewController: UIViewController,
         case let .inboxItem(id):
             return planActions.perform({ try self.store.scheduleInboxItemOnTimeline(itemID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins) }, undo: added(store.inboxItems.first { $0.id == id }?.title)) != nil
         case let .dueTask(id, est):
+            if startsAt == nil, let task = store.task(for: id), let notice = planActions.alreadyPlannedText(task, dayKey: dayKey) {
+                UndoToast.showNotice(in: self, message: notice)
+                return false
+            }
             // It stays on the day it is due, so it may be dragged to the same day again.
             if let line = store.unscheduledTaskLines(forDayKey: dayKey).first(where: { $0.taskID == id }) {
                 return commitDrop(payload: .init(source: .pageLine(lineID: line.id, durationMinutes: est, grabOffsetY: nil)), dayKey: dayKey, startsAt: startsAt)

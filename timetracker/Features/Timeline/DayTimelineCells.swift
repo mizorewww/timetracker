@@ -41,7 +41,6 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     var onToggleComplete: (() -> Void)?
     var isDragged: ((UUID) -> Bool)?
     private(set) var lineID: UUID?
-    private var dragState = UICollectionViewCell.DragState.none
 
     private let capsuleView = UIView()
     private let fillView = UIView()
@@ -92,10 +91,10 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         contentView.accessibilityCustomActionsBlock = nil
     }
 
-    /// The drag stays with the place in the list, where another day has another block.
+    /// The system fades the place in the list, where another day has another block.
     override func dragStateDidChange(_ dragState: UICollectionViewCell.DragState) {
-        self.dragState = dragState
-        super.dragStateDidChange(lineID.flatMap { isDragged?($0) } == true ? dragState : .none)
+        super.dragStateDidChange(dragState)
+        if lineID.flatMap({ isDragged?($0) }) != true { alpha = 1 }
     }
 
     func setCheckboxHidden(_ hidden: Bool) { checkboxButton.isHidden = hidden }
@@ -104,7 +103,6 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
     func configure(item: TimelinePlanBlockItem, isSelectedForResize: Bool) {
         lineID = item.lineID
-        dragStateDidChange(dragState)
         let p = item.presentation
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
         let style: UIFont.TextStyle = lanes > 2 && narrow ? .caption2 : .caption1
@@ -124,9 +122,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
 
         metaLabel.attributedText = meta(item, style: style)
-        // One line gets smaller to fit. With the name of a day it takes two.
-        let isOneDay = Calendar.current.isDate(item.placement.fullInterval.start, inSameDayAs: item.placement.fullInterval.end)
-        metaLabel.numberOfLines = narrow && !isOneDay ? 2 : 1
+        // The end may go below the start, but must be there.
+        metaLabel.numberOfLines = narrow ? 2 : 1
         let titleStyle: UIFont.TextStyle = narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
         let note = NSMutableAttributedString()

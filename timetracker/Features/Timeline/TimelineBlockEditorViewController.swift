@@ -126,8 +126,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
         let startTitle = AppStrings.localized("timeline.editor.hasStartTime")
         let durTitle = AppStrings.localized("timeline.editor.duration")
         let cap = TaskEstimatePolicy.minuteRange.upperBound
-        let endCaption: String? = resolvedStart.flatMap { start in
-            guard draft.durationMinutes >= 1 else { return nil }
+        // Beside the field, where the edge of the sheet or the keyboard does not cover it.
+        let durationCaption: String? = draft.durationMinutes < 1 ? AppStrings.localized("timeline.editor.invalidDuration") : resolvedStart.map { start in
             let end = start.addingTimeInterval(TimeInterval(draft.durationMinutes * 60))
             let text = cal.isDate(end, inSameDayAs: draft.day) ? TimeDisplayFormatter.hourMinute(end, calendar: cal) : TimelinePlanActions.relativeDayTime(end, relativeTo: draft.day, calendar: cal)
             return String(format: AppStrings.localized("timeline.editor.endsAtFormat"), text)
@@ -164,7 +164,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
                     self?.reload()
                 }
             }),
-            .control(id: "duration", title: durTitle, subtitle: endCaption, make: { () -> UIStackView in
+            .control(id: "duration", title: durTitle, subtitle: durationCaption, make: { () -> UIStackView in
                 let (field, unit, stepper) = (FormTextField(), UILabel(), UIStepper())
                 field.keyboardType = .numberPad
                 field.maximumDigits = 4
@@ -201,7 +201,6 @@ final class TimelineBlockEditorViewController: EditorViewController {
             }),
         ]
 
-        if draft.durationMinutes < 1 { timeRows.append(.message(id: "durationError", text: AppStrings.localized("timeline.editor.invalidDuration"), color: .systemRed)) }
         if isPastViolation { timeRows.append(.message(id: "pastError", text: AppStrings.localized("timeline.editor.pastTimeError"), color: .systemRed)) }
         if let start = resolvedStart, draft.durationMinutes >= 1 {
             let conflicts = store.scheduledPageLines(overlapping: DateInterval(start: start, duration: TimeInterval(draft.durationMinutes * 60)))
@@ -221,7 +220,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
             ListSection(id: "schedule", header: AppStrings.localized("timeline.editor.scheduleSection"), rows: timeRows),
         ]
         let dismissThen: (@escaping () -> Void) -> Void = { [weak self] work in self?.dismiss(animated: true, completion: work) }
-        if let line = editedLine {
+        // The replan sheet has these itself and goes on to the next one.
+        if let line = editedLine, !disallowPast {
             let rows = actions.rowActions(
                 lineID: line.id, taskID: line.taskID, isCompleted: store.isPageLineCompleted(line), isScheduled: true,
                 onRemoved: { [onCommitted] receipt in dismissThen { onCommitted?(receipt) } },
@@ -267,6 +267,10 @@ final class TimelineBlockEditorViewController: EditorViewController {
 
         switch mode {
         case .create, .scheduleInbox:
+            if start == nil, let task = draft.selectedTaskID.flatMap(store.task(for:)), task.title == trimmed, let notice = actions.alreadyPlannedText(task, dayKey: dayKey) {
+                dismiss(animated: true) { [actions] in if let timeline = actions.timeline { UndoToast.showNotice(in: timeline, message: notice) } }
+                return
+            }
             let undo: PlanChange? = if case let .scheduleInbox(itemID, _, _) = mode {
                 actions.perform { try self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: start, minutes: minutes, titleOverride: trimmed.nilIfEmpty) }
             } else {
@@ -286,13 +290,13 @@ final class TimelineBlockEditorViewController: EditorViewController {
             let planUndo = actions.perform { try self.store.planPageLine(lineID: lineID, dayKey: dayKey, startsAt: start, minutes: minutes) }
             if renamed || planUndo != nil {
                 let moved = planUndo.map { $0.before.dayKey != dayKey || $0.before.startsAt != start } ?? false
-                let (msg, name) = (start == nil && planUndo?.before.startsAt != nil) ? (AppStrings.localized("timeline.undo.unscheduled"), "undo.timeline.unscheduledFormat")
+                let (msg, name) = (start == nil && planUndo?.before.startsAt != nil && planUndo?.before.dayKey == dayKey) ? (AppStrings.localized("timeline.undo.unscheduled"), "undo.timeline.unscheduledFormat")
                     : moved ? (actions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: start, from: initialDraft.day), "undo.timeline.movedFormat")
                     : planUndo != nil ? (String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(minutes * 60)), "undo.timeline.resizedFormat")
                     : (AppStrings.localized("timeline.undo.updated"), "undo.checklist.renamedFormat")
                 receipt = (lineID, actions.undoText(lineID, msg, name), planUndo.flatMap { actions.undoDay(for: $0.before) } ?? initialDraft.day, { [actions] in
-                    let outcome = planUndo.map(actions.apply) ?? .undone
-                    return !renamed || actions.rename(lineID, from: trimmed, to: oldTitle) ? outcome : .failed
+                    if renamed, !actions.rename(lineID, from: trimmed, to: oldTitle) { return .refused(AppStrings.localized("undo.refused.itemChanged")) }
+                    return planUndo.map(actions.apply) ?? .undone
                 })
             }
         }

@@ -285,13 +285,15 @@ final class DayPageViewController: PageEditorViewController {
         settle()
         let row = store.visiblePageLines(forDayKey: dayKey).first { $0.id == lineID }
         let current = row?.minutes
-        let taskTitle = row?.taskID.flatMap(store.task(for:))?.title
+        let task = row?.taskID.flatMap(store.task(for:))
+        // A line with a time always has a length: cleared, it takes the one of its task.
+        let cleared = row?.startsAt.map { _ in TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task?.estimatedSeconds) }
         presentFieldAlert(
             title: AppStrings.localized("page.estimateEditor.title"),
-            message: taskTitle?.nilIfEmpty,
+            message: task?.title.nilIfEmpty,
             text: current.map(String.init) ?? "",
             placeholder: AppStrings.localized("page.estimateEditor.placeholder"),
-            clearTitle: current == nil ? nil : AppStrings.localized("page.estimateEditor.clear"),
+            clearTitle: current == cleared ? nil : AppStrings.localized("page.estimateEditor.clear"),
             keyboard: .numberPad
         ) { [weak self] raw in
             let parsed = raw?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty.flatMap(Int.init)
@@ -315,13 +317,15 @@ final class DayPageViewController: PageEditorViewController {
         // The list may not drop the row that has the keyboard.
         if editingLine == line.id { view.endEditing(true) }
         settle()
-        plan(name: String(format: AppStrings.localized("undo.timeline.removedFormat"), line.task?.title ?? line.text)) {
+        let title = line.task?.title ?? line.text
+        let text = TimelineUndoText(title: title, message: AppStrings.localized("timeline.undo.removed"), nameKey: "undo.timeline.removedFormat")
+        plan(name: text.name, toast: text.banner) {
             try $0.removePlannedPageLine(lineID: line.id)
         }
     }
 
-    private func plan(name: String, _ command: (TimeTrackerStore) throws -> PlanChange?) {
+    private func plan(name: String, toast: String? = nil, _ command: (TimeTrackerStore) throws -> PlanChange?) {
         guard let change = context.feedbackRouter.perform({ try command(store) }) ?? nil else { return }
-        context.registerUndo(name: name) { try $0.undoPlanChange(change) }
+        context.registerUndo(name: name, toastIn: toast == nil ? nil : self, message: toast) { try $0.undoPlanChange(change) }
     }
 }

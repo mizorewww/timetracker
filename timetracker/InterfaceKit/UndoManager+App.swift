@@ -19,6 +19,8 @@ extension Notification.Name {
     /// Every step posts it after it ran, with the `"message"` to show in place of the last
     /// `UndoToast`. Without one that is only taken away.
     static let undoManagerDidRunStep = Self("timetracker.undo.didRunStep")
+    /// A step that is no typing is about to be recorded.
+    static let undoManagerWillRecordStep = Self("timetracker.undo.willRecordStep")
     /// The latest step waits to be shown in an `UndoToast` on whatever page is on screen.
     static let undoManagerDidRecordVisibleStep = Self("timetracker.undo.didRecordVisibleStep")
 }
@@ -69,6 +71,7 @@ extension UndoManager {
 
     /// Single registration entry point for the window's undo history.
     /// Registration stays disabled outside this call so system typing/paste never leak in.
+    /// What is being typed becomes a step before this one, unless this one is typing too (`allowsRedo`).
     @discardableResult
     func record(
         name: String? = nil,
@@ -78,6 +81,7 @@ extension UndoManager {
         retainOwner: Bool = false,
         handler: @escaping () -> UndoStepOutcome
     ) -> AnyObject {
+        if allowsRedo == false { NotificationCenter.default.post(name: .undoManagerWillRecordStep, object: self) }
         let wasDisabled = isUndoRegistrationEnabled == false
         let manualGroup = groupsByEvent == false
         if wasDisabled { enableUndoRegistration() }

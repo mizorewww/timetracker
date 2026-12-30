@@ -5,6 +5,7 @@ import UIKit
 final class InboxViewController: ListViewController {
     private let context: SceneContext
     private var showsCompleted = false
+    private var finishedPlaces = FinishedPlaces()
     /// Outlives the capture cell, which is reused when it scrolls away.
     private var captureDraft = ""
 
@@ -33,11 +34,16 @@ final class InboxViewController: ListViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         saveTypedTitle()
+        finishedPlaces.settle()
+        reload()
     }
 
     override func makeSections() -> [ListSection] {
-        let open = store.openInboxItems
-        let completed = store.completedInboxItems
+        var open: [InboxItem] = []
+        var completed: [InboxItem] = []
+        for item in store.inboxItems {
+            if finishedPlaces.isFinished(item.id, now: item.isCompleted) { completed.append(item) } else { open.append(item) }
+        }
         var sections = [ListSection(id: "capture", rows: [captureRow])]
 
         if open.isEmpty == false {
@@ -141,6 +147,7 @@ final class InboxViewController: ListViewController {
             allowsFullSwipe: false
         ) { [weak self] in self?.delete(item) }]
         row.menu = menu
+        row.isReorderable = item.isCompleted == false
         row.menuButtonTitle = item.title
         return row
     }
@@ -186,11 +193,6 @@ final class InboxViewController: ListViewController {
         guard context.feedbackRouter.perform({
             try self.store.setInboxItemCompleted(itemID: itemID, isCompleted: nextCompleted)
         }) == true else { return }
-        if nextCompleted, showsCompleted == false {
-            // Keep Completed visible so the moved row is also inspectable directly.
-            showsCompleted = true
-            reload()
-        }
         let messageKey = nextCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"
         let actionKey = nextCompleted ? "undo.task.completeFormat" : "undo.task.reopenFormat"
         let message = String(format: AppStrings.localized(messageKey), itemTitle)
@@ -220,7 +222,10 @@ final class InboxViewController: ListViewController {
 
     private func reorder(_ rowIDs: [String]) {
         let previousIDs = store.openInboxItems.map(\.id)
-        let itemIDs = rowIDs.compactMap { UUID(uuidString: String($0.dropFirst("item.".count))) }
+        let shownIDs = rowIDs.compactMap { UUID(uuidString: String($0.dropFirst("item.".count))) }
+        // Those that were ticked or opened again just now go where they belong.
+        let itemIDs = shownIDs.filter(previousIDs.contains) + previousIDs.filter { shownIDs.contains($0) == false }
+        finishedPlaces.settle()
         guard context.feedbackRouter.perform({ try store.reorderInboxItems(itemIDs) }) == true else { return }
         func title(_ rowID: String) -> String? {
             store.openInboxItems.first { rowID == "item.\($0.id.uuidString)" }?.title

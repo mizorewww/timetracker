@@ -897,10 +897,11 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
               let id = dataSource.itemIdentifier(for: indexPath),
               let row = rows[id]
         else { return nil }
-        // A finger held on a row that can be moved only moves it. A menu would open where
-        // the finger goes next and run whatever it is lifted on.
+        // A menu would open where a held finger goes next and run whatever it is lifted on. So
+        // touch gets none on a row that can be moved, or one that would start another timer.
         let isTouch = collectionView.panGestureRecognizer.numberOfTouches > 0
-        guard row.contextMenu.isEmpty == false, isTouch == false || canReorder(id) == false else { return nil }
+        let opensOnTouch = canReorder(id) == false && row.contextMenu.contains { $0.group == .timer } == false
+        guard row.contextMenu.isEmpty == false, isTouch == false || opensOnTouch else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
             self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }
         }
@@ -1007,5 +1008,21 @@ final class ListCollectionView: UICollectionView {
     /// button, which then completes the task or starts its timer.
     override func touchesShouldCancel(in view: UIView) -> Bool {
         view is UIButton || super.touchesShouldCancel(in: view)
+    }
+}
+
+/// Whether each row stood with the finished ones when its page was opened. A row that is ticked
+/// stays there until the page is left: what took its place would get a second tap.
+struct FinishedPlaces {
+    private var places: [UUID: Bool] = [:]
+
+    mutating func isFinished(_ id: UUID, now isFinished: Bool) -> Bool {
+        let place = places[id] ?? isFinished
+        places[id] = place
+        return place
+    }
+
+    mutating func settle() {
+        places = [:]
     }
 }

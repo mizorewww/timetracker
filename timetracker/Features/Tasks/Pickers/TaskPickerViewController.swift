@@ -454,7 +454,6 @@ final class TaskPickerViewController: SearchableListViewController {
         let accessibilityHint: String?
         let onTimer: () -> Void
         let onRowSelect: (() -> Void)?
-        var onStartAlongside: (() -> Void)?
         var menu: [RowAction] = []
         if mode != .timer {
             timer = nil
@@ -490,14 +489,11 @@ final class TaskPickerViewController: SearchableListViewController {
                     TaskTimerButton.playFeedback()
                     self?.runTimerAction(chosenID)
                 }
-                if isEnabled {
-                    onStartAlongside = { [weak self] in self?.runTimerAction(chosenID, alongside: true) }
-                    if store.timerPickerMode == .switchTimer {
-                        menu = TaskTimerButton.switchOrAlongsideActions(
-                            onSwitch: { [weak self] in self?.runTimerAction(chosenID, alongside: false) },
-                            onAlongside: { [weak self] in self?.runTimerAction(chosenID, alongside: true) }
-                        )
-                    }
+                if isEnabled, store.timerPickerMode == .switchTimer {
+                    menu = TaskTimerButton.switchOrAlongsideActions(
+                        onSwitch: { [weak self] in self?.runTimerAction(chosenID, alongside: false) },
+                        onAlongside: { [weak self] in self?.runTimerAction(chosenID, alongside: true) }
+                    )
                 }
             }
         }
@@ -554,7 +550,6 @@ final class TaskPickerViewController: SearchableListViewController {
                 self?.reload()
             },
             onTimer: onTimer,
-            onStartAlongside: onStartAlongside,
             onSelect: onRowSelect
         )
         row.menu = menu

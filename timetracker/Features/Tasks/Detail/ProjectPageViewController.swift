@@ -35,6 +35,7 @@ final class ProjectPageViewController: PageEditorViewController {
     private var plannedStarts: [UUID: [Date]] = [:]
     /// Done, with nothing left to do below them.
     private var finishedTasks: [TaskNode] = []
+    private var finishedPlaces = FinishedPlaces()
     /// What each task had when its chips were first shown here.
     private var attributesWhenOpened: [UUID: TaskAttributeValues] = [:]
     private struct HeaderRowKey: Hashable {
@@ -129,7 +130,11 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        settle()
+        if settle() {
+            finishedPlaces.settle()
+            adopt()
+            reload()
+        }
         let stack = navigationController?.viewControllers ?? []
         if stack.contains(self) == false || stack.last === self {
             context.presentationRouter.unregisterOpenTaskDetailSave(id: registrationID)
@@ -340,10 +345,6 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self, let latest = store.task(for: taskID) else { return }
                 context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask.id)
             },
-            onStartAlongside: { [weak self] in
-                guard let self, let latest = store.task(for: taskID) else { return }
-                context.start(store.rowActionTarget(for: latest).actionTask, alongside: true)
-            },
             onNotesChange: { [weak self] text in
                 guard let self else { return }
                 if draftBeforeNotes == nil { draftBeforeNotes = session.stored }
@@ -540,7 +541,8 @@ final class ProjectPageViewController: PageEditorViewController {
         var result: [PageEditorLine] = []
 
         func appendTask(_ node: TaskNode, parentLineID: UUID?) {
-            let isFinished = isTaskDone(node) && hasOpenDescendant(node) == false
+            var isFinished = isTaskDone(node) && hasOpenDescendant(node) == false
+            if hideCompleted { isFinished = finishedPlaces.isFinished(node.id, now: isFinished) }
             if isFinished { finished.append(node) }
             var line = makeEditorLine(for: node, parentLineID: parentLineID)
             line.isHidden = isFinished && hideCompleted
@@ -849,6 +851,7 @@ final class ProjectPageViewController: PageEditorViewController {
         view.endEditing(true)
         settle()
         isHidingCompleted.toggle()
+        finishedPlaces.settle()
         if isHidingCompleted == false { isCompletedExpanded = false }
         adopt()
         reload()

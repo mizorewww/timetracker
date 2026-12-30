@@ -36,7 +36,8 @@ final class HomeSupplementarySectionsBuilder {
         let today = calendar.startOfDay(for: Date())
         let targetDay = calendar.startOfDay(for: day)
         var result: [ListSection] = []
-        if calendar.isDate(targetDay, inSameDayAs: today), hasTaskLines == false {
+        let isToday = targetDay == today
+        if isToday, hasTaskLines == false {
             result.append(quickStartSection(limit: quickStartLimit, presenter: presenter, backgroundColor: backgroundColor))
         }
         if targetDay <= today {
@@ -48,7 +49,7 @@ final class HomeSupplementarySectionsBuilder {
                 onToggle: onToggleRecords
             ))
         }
-        if let countdowns = countdownsSection(from: targetDay, backgroundColor: backgroundColor) {
+        if let countdowns = countdownsSection(showsDaysLeft: isToday, backgroundColor: backgroundColor) {
             result.append(countdowns)
         }
         return result
@@ -69,7 +70,6 @@ final class HomeSupplementarySectionsBuilder {
                 minimumHeight: Theme.timerCardHeight,
                 actions: TaskActions(task: task, context: context, presenter: presenter),
                 onTimer: { [context] in context.toggleTimer(for: task.id) },
-                onStartAlongside: { [context] in context.start(task, alongside: true) },
                 onSelect: { [context] in
                     TaskTimerButton.playFeedback()
                     context.toggleTimer(for: task.id)
@@ -151,7 +151,8 @@ final class HomeSupplementarySectionsBuilder {
         )
     }
 
-    func countdownsSection(from day: Date, backgroundColor: UIColor? = nil) -> ListSection? {
+    /// On the page of another day only the dates: how far away they are would be read from today or from that day.
+    private func countdownsSection(showsDaysLeft: Bool, backgroundColor: UIColor? = nil) -> ListSection? {
         let events = store.countdownEvents
         guard events.isEmpty == false else { return nil }
         return ListSection(
@@ -162,7 +163,7 @@ final class HomeSupplementarySectionsBuilder {
                     icon: .init(symbol: "calendar", tint: .systemPurple),
                     title: event.title,
                     lines: [.caption(event.date.formatted(.dateTime.year().month(.wide).day()))],
-                    value: TimeDisplayFormatter.countdown(to: event.date, now: day)
+                    value: showsDaysLeft ? TimeDisplayFormatter.countdown(to: event.date) : nil
                 ))
             },
             backgroundColor: backgroundColor

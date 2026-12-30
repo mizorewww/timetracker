@@ -142,7 +142,13 @@ final class PageLineView: UIView {
         eyebrowLabel.textColor = isRunning ? .systemRed : UIColor(resource: .accent)
 
         let details = task?.details.joined(separator: " · ") ?? ""
-        detailsLabel.text = details
+        let styled = NSMutableAttributedString(string: details, attributes: [
+            .font: UIFont.preferredFont(forTextStyle: .footnote), .foregroundColor: UIColor.secondaryLabel,
+        ])
+        if let late = task?.lateDetail {
+            styled.addAttribute(.foregroundColor, value: UIColor.systemRed, range: (details as NSString).range(of: late))
+        }
+        detailsLabel.attributedText = styled
         let reason = task?.reason ?? ""
         reasonLabel.text = reason
         reasonLabel.font = .preferredFont(forTextStyle: isNext ? .subheadline : .footnote)
@@ -273,9 +279,7 @@ final class PageLineView: UIView {
 
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleCompletion($1) } } }
         let onTimer: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleTimer($1) } } }
-        let onStartAlongside: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.startTimerAlongside($1) } } }
         prominentTimerButton.onTap = onTimer; compactTimerButton.onTap = onTimer
-        prominentTimerButton.onStartAlongside = onStartAlongside; compactTimerButton.onStartAlongside = onStartAlongside
         textView.onBeginEditing = { [weak self] in if let id = self?.lineID { self?.editor?.didBeginEditing(id) } }
         textView.onChange = { [weak self] t in if let id = self?.lineID { self?.editor?.didChangeText(t, for: id) } }
         textView.onCompose = { [weak self] t in if let id = self?.lineID { self?.editor?.beginTypingStep(t, for: id) } }

@@ -7,6 +7,8 @@ struct PageEditorLine: Identifiable, Hashable {
         var isCompleted: Bool
         var colorHex: String?
         var details: [String]
+        /// The one of `details` that is overdue.
+        var lateDetail: String?
         var reason: String?
         var timerKind: TaskTimerActionKind?
         var runningSince: Date?

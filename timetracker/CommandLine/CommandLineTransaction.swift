@@ -78,6 +78,7 @@ final class CommandLineTransaction {
             }
             deleted[table] = Set(changes.filter { $0.after == nil }.map(\.id))
         }
+        let days = try changesDays ? recurrence.currentDays() : [:]
         for stop in commit.stops { _ = try StoreScopedTimerCommandCoordinator.stop(segmentID: stop.segmentID, note: stop.note, in: ledger) }
 
         for table in rows.tables where !time.union(["taskRecurrenceRules", "taskQuantityEntries"]).contains(table.name) { try put(table.name) }
@@ -86,9 +87,12 @@ final class CommandLineTransaction {
         try planLines()
 
         try events.formUnion(saveRules())
+        if changesDays { try events.formUnion(recurrence.generateToday(after: days)) }
 
+        // A day that was skipped cannot be done, nor the other way around.
+        try skipDays(false)
         try complete(commit.completions)
-        try skipDays()
+        try skipDays(true)
         try recordTime()
         try recordAmounts()
 
@@ -107,8 +111,10 @@ final class CommandLineTransaction {
         try CommandLineValidation.validate(
             fields: edits.mapValues { Dictionary(uniqueKeysWithValues: $0.map { ($0.id, Set($0.fields.keys)) }) }, before: rows.before, reader: reader
         )
-        return try finish(events: events, begun: begun)
+        return try finish(events: events, begun: begun, named: Set(edits.values.joined().map(\.id)))
     }
+
+    private var changesDays: Bool { edits["taskRecurrenceRules"] != nil || edits["tasks"] != nil }
 
     /// Puts back what `log` changed, unless a row of it is no longer as `log`
     /// left it, or a row was added to one that would go.
@@ -117,7 +123,10 @@ final class CommandLineTransaction {
         try rows.capture()
         for ch in changes { try rows.checkConflict(ch, since: "that write") }
         let grouped = Dictionary(grouping: changes, by: \.table)
-        deleted = try rows.withLaterRows(grouped.mapValues { Set($0.filter { $0.after == nil }.map(\.id)) }, besides: grouped.mapValues { Set($0.map(\.id)) })
+        let logged = grouped.mapValues { Set($0.map(\.id)) }
+        deleted = grouped.mapValues { Set($0.filter { $0.after == nil }.map(\.id)) }
+        deleted.merge(rows.laterDays(of: deleted, besides: logged)) { $0.union($1) }
+        try rows.checkAddedLater(to: deleted, besides: logged)
         for (name, ids) in deleted { try rows.table(name).applyDeletes(ids: ids, at: now, deviceID: deviceID, reader: reader) }
         for (name, changes) in grouped {
             let table = try rows.table(name), back = changes.compactMap { ch in ch.after.map { (id: ch.id, after: $0, isCreateOrRestore: ch.before == nil) } }
@@ -125,10 +134,10 @@ final class CommandLineTransaction {
             try table.checkUnique(touchedIDs: Set(back.map(\.id)), reader: reader)
         }
         _ = try updateBounds(records: Set(grouped["segments"]?.map(\.id) ?? []), sessions: Set(grouped["sessions"]?.map(\.id) ?? []))
-        return try finish()
+        return try finish(named: nil)
     }
 
-    private func finish(events: Set<StoreDomainEvent> = [], begun: Set<UUID> = []) throws -> Outcome {
+    private func finish(events: Set<StoreDomainEvent> = [], begun: Set<UUID> = [], named: Set<UUID>?) throws -> Outcome {
         for (taskID, timers) in try Dictionary(grouping: ledger.time.activeSegments(), by: \.taskID)
             where timers.count > 1 && timers.contains(where: { reader.changedIDs.contains($0.id) })
         {
@@ -139,7 +148,7 @@ final class CommandLineTransaction {
         if let latest = gone.compactMap(\.deletedAt).max() {
             for row in gone { (row.updatedAt, row.deletedAt) = (latest, latest) }
         }
-        let changes = try rows.changes(), named = Set(edits.values.joined().map(\.id))
+        let changes = try rows.changes()
         return try Outcome(
             changes: changes, lines: rows.lines(changes, named: named, begun: begun), events: rows.events(of: changes).union(ledger.events).union(events)
         )
@@ -225,30 +234,28 @@ final class CommandLineTransaction {
         let moved = tasks.filter { $0.sets("parentID") }, isBack = { (edit: Edit) in edit.fields["archivedAt"] == .null && edit.before?["archivedAt"] ?? .null != .null }
         guard !moved.isEmpty || !lines.isEmpty || tasks.contains(where: isBack) else { return }
         let nodes = try ledger.tasks.allNodes(), taskByID = nodes.latestByID()
-        func cycles() -> Set<UUID> {
-            let shown = TaskTreeService.parentIDs(of: nodes)
-            return Set(nodes.filter { task in shown[task.id] == nil && task.parentID.map { taskByID[$0] != nil } == true }.map(\.id))
-        }
-        let known = cycles()
-        for edit in moved where edit.before != nil {
-            guard taskByID[edit.id]?.isArchivedForLifecycle != true else { throw refusal("tasks", edit.id, TaskLifecycleMutationError.archivedCannotMove.localizedDescription) }
-            taskByID[edit.id]?.parentID = nil
-        }
+        // All leave before the first arrives, so that two can change places.
+        for edit in moved where edit.before != nil { taskByID[edit.id]?.parentID = nil }
         let visible = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: nodes)
-        for (table, field, edits) in [("tasks", "parentID", moved), ("pageLines", "projectID", lines)] {
-            for edit in edits {
-                let parentID = try refusing(table, edit.id) { try UUID?.fromJSON(edit.fields[field] ?? .null, field: field) }
-                if let parentID, taskByID[parentID] != nil, !visible.contains(parentID) {
-                    throw refusal(table, edit.id, TaskLifecycleMutationError.parentUnavailable.localizedDescription)
+        var parentIDs = TaskTreeService.parentIDs(of: nodes)
+        for edit in moved {
+            guard let task = taskByID[edit.id] else { continue }
+            try refusing("tasks", edit.id) {
+                let parentID = try UUID?.fromJSON(edit.fields["parentID"] ?? .null, field: "parentID")
+                // One that is not there is left to the check of references.
+                if parentID.map({ taskByID[$0] != nil }) ?? true {
+                    try SwiftDataTaskRepository.validateMove(task, to: parentID, visibleTaskIDs: visible, parentIDs: parentIDs)
                 }
-                guard table == "tasks", let task = taskByID[edit.id] else { continue }
-                task.parentID = parentID
+                (task.parentID, parentIDs[task.id]) = (parentID, parentID)
                 task.markMutated(at: now, deviceID: deviceID)
                 // Only a task at the top has a category.
                 if parentID != nil, edit.before?["parentID"] == .null { try ledger.tasks.setCategoryAssignment(categoryID: nil, forRootTaskID: task.id, now: now) }
             }
         }
-        if let id = cycles().subtracting(known).first { throw refusal("tasks", id, TaskRepositoryError.invalidMove.localizedDescription) }
+        for edit in lines {
+            guard let id = edit.fields["projectID"]?.uuid, taskByID[id] != nil, !visible.contains(id) else { continue }
+            throw refusal("pageLines", edit.id, TaskLifecycleMutationError.parentUnavailable.localizedDescription)
+        }
         for edit in tasks where isBack(edit) {
             try refusing("tasks", edit.id) { try StoreScopedTaskLifecycleCommandCoordinator.validateUnarchive(taskID: edit.id, tasks: nodes) }
         }
@@ -277,14 +284,13 @@ final class CommandLineTransaction {
             let asked = Set(edit.fields.keys), minutes = 1 ... TaskEstimatePolicy.minuteRange.upperBound
             try require(PageLineKind(rawValue: line.kindRaw) != nil, CommandLineValidation.unknown("kind", line.kindRaw, PageLineKind.self))
             try require(line.minutes.map(minutes.contains) ?? true, "minutes must be in \(minutes).")
-            // Only a task line has a task and a time, and only a step has a tick of its own.
-            if line.kind != .task, line.taskID != nil {
-                if asked.contains("kind") { line.taskID = nil } else { line.kind = .task }
-            }
+            // A line that is given a task is a task line, and only such a line has a time.
+            if line.taskID != nil, !asked.contains("kind") { line.kind = .task }
             if line.kind != .task {
                 try require(!edit.sets("startsAt") || edit.fields["startsAt"] == .null, "only a task line can have a time.")
                 line.startsAt = nil
-            } else if asked.contains("text"), !line.hasCustomStep { line.completedAt = nil }
+            }
+            if line.kind != .task || asked.contains("text") { line.dropWhatNoLongerApplies() }
             guard line.projectID == nil else { continue }
             try require(line.kind != .task || line.taskID != nil || asked.isDisjoint(with: ["kind", "taskID"]), "a task line needs a task.")
             try require(TaskRecurrenceDayKey.isCanonical(line.dayKey), "dayKey must be YYYY-MM-DD.")
@@ -321,8 +327,7 @@ final class CommandLineTransaction {
             guard let taskID = rows.before["taskRecurrenceRules"]?[id]?["templateTaskID"]?.uuid else { continue }
             try noteEnd(recurrence.save(nil, templateTaskID: taskID).endedDay)
         }
-        guard edits["taskRecurrenceRules"] != nil || edits["tasks"] != nil else { return events }
-        return try events.union(recurrence.generateToday())
+        return events
     }
 
     private func noteEnd(_ day: EndedRecurrenceDay?) {
@@ -362,7 +367,9 @@ final class CommandLineTransaction {
                 try refusing(table, id) {
                     let date = try Date?.fromJSON(value ?? .null, field: "completedAt")
                     if table == "tasks" {
-                        return try ledger.tasks.setCompletedAt(taskID: facts.actionTaskID(for: current(id)), now: now, recordingIn: &change) { _ in date }
+                        let taskID = facts.actionTaskID(for: current(id))
+                        if date != nil, let obstacle = facts.completionObstacle(of: taskID) { throw TimeTrackingRepositoryError.taskUnavailable(obstacle) }
+                        return try ledger.tasks.setCompletedAt(taskID: taskID, now: now, recordingIn: &change) { _ in date }
                     }
                     guard let line = try StoreScopedPageLineCommandCoordinator.visibleLine(id: id, context: context) else { return }
                     guard line.kind == .task else {
@@ -382,13 +389,16 @@ final class CommandLineTransaction {
         }
     }
 
-    private func skipDays() throws {
-        for edit in edits["taskRecurrenceOccurrences"] ?? [] where edit.before != nil && edit.sets("skippedAt") {
+    private func skipDays(_ isSkipped: Bool) throws {
+        for edit in edits["taskRecurrenceOccurrences"] ?? [] where edit.before != nil && edit.sets("skippedAt") && (edit.fields["skippedAt"] != .null) == isSkipped {
             try refusing("taskRecurrenceOccurrences", edit.id) {
                 guard let taskID = rows.before["taskRecurrenceOccurrences"]?[edit.id]?["generatedTaskID"]?.uuid else { return }
                 guard mergedTaskIDs[taskID] == nil else { throw refusal("taskRecurrenceOccurrences", edit.id, "this day is the task itself now, which no longer repeats, so it cannot be skipped.") }
+                if isSkipped, try ledger.tasks.task(id: taskID)?.isCompleted == true {
+                    throw refusal("taskRecurrenceOccurrences", edit.id, "this day is done, so it cannot be skipped. Set completed to false as well.")
+                }
                 let date = try Date?.fromJSON(edit.fields["skippedAt"] ?? .null, field: "skippedAt")
-                _ = try recurrence.setOccurrenceSkipped(taskID: taskID, isSkipped: date != nil, at: date)
+                _ = try recurrence.setOccurrenceSkipped(taskID: taskID, isSkipped: isSkipped, at: date)
             }
         }
     }

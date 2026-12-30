@@ -18,6 +18,8 @@ nonisolated struct CommandLineState: Codable, Sendable {
     /// The task that each repeating one is completed as, and the lines that are
     /// done: rules of the app, so a script does not have to know them.
     let workTaskIDs: [String: UUID]
+    /// How each repeating task repeats, in the words of the app.
+    let schedules: [String: String]
     /// The tasks that can be worked on now: not one that is done, hidden or
     /// skipped, and of a repeating one only the latest day.
     let openTaskIDs: [UUID]

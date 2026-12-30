@@ -50,6 +50,7 @@ nonisolated struct CommandLineService: Sendable {
             return CommandLineState(
                 schema: all.map(\.schemaDescriptor), db: db.filter { read?.tables?.contains($0.key) ?? true }, trash: readsTrash ? trash : nil, read: read,
                 workTaskIDs: facts.rules.reduce(into: [:]) { $0[$1.templateTaskID.uuidString] = facts.actionTaskID(for: $1.templateTaskID) },
+                schedules: facts.rules.filter(\.isEnabled).reduce(into: [:]) { $0[$1.templateTaskID.uuidString] = TaskRecurrenceSchedule(rule: $1)?.summaryText() },
                 openTaskIDs: work.filter { facts.workTaskID(for: $0) == $0 },
                 doneLineIDs: lines.filter { $0.deletedAt == nil && $0.isCompleted(taskByID: taskByID, recurrence: facts) }.map(\.id),
                 timeZoneIdentifier: TimeZone.autoupdatingCurrent.identifier,

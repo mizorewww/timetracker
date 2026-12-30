@@ -195,7 +195,10 @@
 
   function makeGoalView(row) {
     const v = {}
-    readOnly(v, "current", () => (db.taskQuantityEntries ?? []).filter(x => x.taskID === row.taskID).reduce((s, x) => s + (x.amount ?? 0), 0))
+    readOnly(v, "current", () => {
+      const workID = state.workTaskIDs[row.taskID] ?? row.taskID
+      return (db.taskQuantityEntries ?? []).filter(x => x.taskID === workID).reduce((s, x) => s + (x.amount ?? 0), 0)
+    })
     rw(v, "targetAmount", () => row.targetAmount, n => { if (!Number.isInteger(n)) fail("goal.targetAmount: expected a whole number"); row.targetAmount = n })
     rw(v, "unitLabel", () => row.unitLabel, s => { row.unitLabel = text(s, "goal.unitLabel") })
     return sealView(v, "goal")
@@ -303,24 +306,26 @@
         )
       }
     )
-    rw(v, "daily",
-      () => (db.taskRecurrenceRules ?? []).find(r => r.templateTaskID === row.id)?.isEnabled === true,
-      val => {
-        const next = flag(val, "daily")
-        const rule = db.taskRecurrenceRules.find(r => r.templateTaskID === row.id)
-        if (!next && !originalIDByObject.has(rule)) { db.taskRecurrenceRules = db.taskRecurrenceRules.filter(r => r !== rule); return }
-        const base = { templateTaskID: row.id, cadence: "daily", startDayKey: todayDayKey(), timeZoneIdentifier: state?.timeZoneIdentifier ?? "UTC", isEnabled: true }
-        upsertLogical("taskRecurrenceRules", r => r.templateTaskID === row.id,
-          () => ({ id: assignID("taskRecurrenceRules", base), ...base }),
-          r => { r.isEnabled = next }
-        )
-      }
-    )
+    rw(v, "daily", () => isDaily(ruleOf(row.id)), val => {
+      const rule = ruleOf(row.id), next = flag(val, "daily")
+      if (isDaily(rule) === next) return
+      const everyDay = { cadence: "daily", interval: 1, weekdayMask: [], isEnabled: true }
+      if (next && rule) Object.assign(rule, everyDay)
+      else if (next) db.taskRecurrenceRules.push({ templateTaskID: row.id, startDayKey: todayDayKey(), timeZoneIdentifier: state.timeZoneIdentifier, ...everyDay })
+      else if (originalIDByObject.has(rule)) rule.isEnabled = false
+      else db.taskRecurrenceRules = db.taskRecurrenceRules.filter(r => r !== rule)
+    })
     rw(v, "checklist",
       () => makeLiveListProxy(() => sortedChecklistRows(row.id).map(r => makeCheckableView(r, "checklistItem")), items => replaceTaskChecklist(row.id, items)),
       val => replaceTaskChecklist(row.id, val)
     )
     return sealView(v, "task")
+  }
+
+  const ruleOf = taskID => (db.taskRecurrenceRules ?? []).find(r => r.templateTaskID === taskID)
+  function isDaily(rule) {
+    const { isEnabled, cadence, interval } = { ...schemaByName.get("taskRecurrenceRules").defaults, ...rule }
+    return Boolean(rule) && isEnabled && cadence === "daily" && interval === 1
   }
 
   function makeCategoryView(row) {
@@ -379,22 +384,22 @@
       .map(s => Object.freeze({ id: s.id, taskID: s.taskID, path: historyPathOf(s.taskID, s.sessionID, taskMap, sessionMap, occMap), startedAt: s.startedAt }))
   }
 
-  const listed = (ms, name) => ms.slice(0, 8).map(e => `${e.id} ${name(e)}`).join("; ")
-  function find(ref, all, what, name) {
+  const listed = (ms, name) => ms.slice(0, 8).map(r => `${r.id} ${name(r)}`).join("; ")
+  // Looks in the rows, as a view for each of them is slow in a loop. A name ends with the title.
+  function find(ref, rows, what, name, isShown = () => true) {
     if (ref && typeof ref === "object") ref = ref.id
     const wanted = String(ref ?? "").trim().toLowerCase()
     if (!wanted) fail(`${what}: expected an ID, a path or a title`)
     for (const test of [
-      e => e.id.toLowerCase() === wanted, e => name(e).toLowerCase() === wanted,
-      e => e.title.toLowerCase() === wanted, e => wanted.length >= 4 && e.id.toLowerCase().startsWith(wanted),
+      r => r.id.toLowerCase() === wanted, r => wanted.endsWith(r.title.toLowerCase()) && name(r).toLowerCase() === wanted,
+      r => r.title.toLowerCase() === wanted, r => wanted.length >= 4 && r.id.toLowerCase().startsWith(wanted),
     ]) {
-      let m = all.filter(test)
-      const cur = m.filter(e => !e.hidden)
-      if (cur.length) m = cur
+      let m = rows.filter(test)
+      if (m.length > 1) { const shown = m.filter(isShown); if (shown.length) m = shown }
       if (m.length === 1) return m[0]
       if (m.length) fail(`"${ref}" matches several ${what}: ${listed(m, name)}`)
     }
-    const near = all.filter(e => !e.hidden && name(e).toLowerCase().includes(wanted))
+    const near = rows.filter(r => name(r).toLowerCase().includes(wanted) && isShown(r))
     return fail(`"${ref}" matches no ${what}` + (near.length ? `. Similar: ${listed(near, name)}` : ""))
   }
 
@@ -405,10 +410,11 @@
       for (const [k, value] of [["id", unassigned.id], ["title", unassigned.title], ["path", unassigned.title]]) readOnly(v, k, () => value)
       return sealView(v, "unassigned time")
     }
-    const map = idMap(db.tasks)
-    return find(ref, (db.tasks ?? []).map(makeTaskView), "tasks", e => pathOfRow(map.get(e.id), map))
+    let map
+    const taskMap = () => map ??= idMap(db.tasks)
+    return makeTaskView(find(ref, db.tasks ?? [], "tasks", r => pathOfRow(r, taskMap()), r => !isHidden(lineageRows(r, taskMap()))))
   }
-  const category = ref => find(ref, (db.taskCategories ?? []).map(makeCategoryView), "categories", e => e.title)
+  const category = ref => makeCategoryView(find(ref, db.taskCategories ?? [], "categories", r => r.title))
 
   function addTask(values) {
     const order = ["title", "parentID", "categoryID", "notes", "estimatedMinutes", "dueAt", "remindAt", "startDay", "goal", "daily", "checklist", "completed", "archived"]
@@ -759,11 +765,11 @@ you better than the commands below.
     show: [[], words => {
       const e = task(words.join(" "))
       return [
-        line(e) + details(e), e.category && `Category: ${e.category}`, e.daily && "Repeats every day",
+        line(e) + details(e), e.category && `Category: ${e.category}`, state.schedules[e.id] && `Repeats: ${state.schedules[e.id]}`,
         e.goal && `Goal: ${e.goal.current}/${e.goal.targetAmount} ${e.goal.unitLabel}`, e.notes && `\n${e.notes}\n`,
         ...e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`),
       ].filter(Boolean).join("\n")
-    }, [...DETAILS, "taskQuantityGoals", "taskQuantityEntries", "taskRecurrenceRules"]],
+    }, [...DETAILS, "taskQuantityGoals", "taskQuantityEntries"]],
     add: [Object.keys(editors), (words, opt) => {
       const e = addTask({ title: words.join(" ") }); for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
     }, [...DETAILS, "pageLines"]],

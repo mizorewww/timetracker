@@ -65,38 +65,41 @@ final class CommandLineRows {
         }
     }
 
-    /// The rows that undo takes away, with the days that began since of a task
-    /// that no longer repeats. Any other row that names one of them and is newer
-    /// was added later; an older one named it before it came back from the trash.
-    func withLaterRows(_ removed: [String: Set<UUID>], besides logged: [String: Set<UUID>]) throws -> [String: Set<UUID>] {
+    /// The days that began since of a task that undo takes away, or that will
+    /// not repeat any more.
+    func laterDays(of removed: [String: Set<UUID>], besides logged: [String: Set<UUID>]) -> [String: Set<UUID>] {
+        func rows(_ table: String, _ isIncluded: (Row) -> Bool) -> [UUID: Row] {
+            (before[table] ?? [:]).filter { logged[table]?.contains($0.key) != true && isIncluded($0.value) }
+        }
+        func names(_ row: Row, _ field: String, in ids: Set<UUID>?) -> Bool { row[field]?.uuid.map { ids?.contains($0) == true } ?? false }
+        let days = rows("taskRecurrenceOccurrences") {
+            (names($0, "ruleID", in: removed["taskRecurrenceRules"]) || names($0, "templateTaskID", in: removed["tasks"]))
+                && !names($0, "generatedTaskID", in: logged["tasks"])
+        }
+        let taskIDs = Set(days.values.compactMap { $0["generatedTaskID"]?.uuid })
+        let goals = rows("taskQuantityGoals") { names($0, "taskID", in: taskIDs) }
+        return ["taskRecurrenceOccurrences": Set(days.keys), "tasks": taskIDs, "taskQuantityGoals": Set(goals.keys)]
+    }
+
+    /// Any other row that names one that goes, and is newer, was added later. An
+    /// older one named it before it came back from the trash.
+    func checkAddedLater(to removed: [String: Set<UUID>], besides logged: [String: Set<UUID>]) throws {
         let versions = try tables.reduce(into: [:]) { $0[$1.name] = try $1.versions(reader: reader) }
-        var removed = removed, days: Set<UUID> = [], later: [(any AnyDatabaseTable, UUID)] = [], isDone = false
-        while !isDone {
-            isDone = true
-            later = []
-            for table in tables {
-                for (id, row) in before[table.name] ?? [:] where logged[table.name]?.contains(id) != true && removed[table.name]?.contains(id) != true {
-                    let owners = table.references.compactMap { ref in row[ref.field]?.uuid.flatMap { removed[ref.table]?.contains($0) == true ? versions[ref.table]?[$0] : nil } }
-                    guard !owners.isEmpty else { continue }
-                    let dayTaskID = table.name != "taskRecurrenceOccurrences" ? nil : row["generatedTaskID"]?.uuid.flatMap { logged["tasks"]?.contains($0) == true ? nil : $0 }
-                    guard dayTaskID != nil || (table.name == "taskQuantityGoals" && row["taskID"]?.uuid.map(days.contains) == true) else {
-                        if let version = versions[table.name]?[id], owners.contains(where: { version > $0 }) { later.append((table, id)) }
-                        continue
-                    }
-                    removed[table.name, default: []].insert(id)
-                    if let dayTaskID {
-                        days.insert(dayTaskID)
-                        removed["tasks", default: []].insert(dayTaskID)
-                    }
-                    isDone = false
+        let later = tables.map { table in
+            let ids = (before[table.name] ?? [:]).filter { id, row in
+                guard logged[table.name]?.contains(id) != true, removed[table.name]?.contains(id) != true, let version = versions[table.name]?[id] else { return false }
+                return table.references.contains { ref in
+                    guard let owner = row[ref.field]?.uuid, removed[ref.table]?.contains(owner) == true else { return false }
+                    return versions[ref.table]?[owner].map { version > $0 } == true
                 }
-            }
-        }
+            }.keys
+            return (table: table, ids: Set(ids))
+        }.filter { !$0.ids.isEmpty }
         guard later.isEmpty else {
-            let names = try RowNames(reader), rows = try later.prefix(8).map { try "\($0.name) \($0.descriptions(of: [$1], names: names, reader: reader)[$1] ?? $1.uuidString)" }
-            throw CommandLineError(code: .conflict, message: "Cannot undo: added later: \(rows.sorted().joined(separator: "; ")).")
+            let names = try RowNames(reader)
+            let rows = try later.flatMap { item in try item.table.descriptions(of: item.ids, names: names, reader: reader).map { "\(item.table.name) \($1)" } }
+            throw CommandLineError(code: .conflict, message: "Cannot undo: added later: \(rows.sorted().prefix(8).joined(separator: "; ")).")
         }
-        return removed
     }
 
     /// Only what the script had read may go with the rows that it deletes. Until
@@ -161,8 +164,8 @@ final class CommandLineRows {
 
     /// Each line says which row it is and what changed in it. The day of a
     /// repeating task that is not in `named` was generated; those in `begun`
-    /// would have been without this write.
-    func lines(_ changes: [RowChange], named: Set<UUID>, begun: Set<UUID>) throws -> [String] {
+    /// would have been without this write. Undo, without `named`, generates none.
+    func lines(_ changes: [RowChange], named: Set<UUID>?, begun: Set<UUID>) throws -> [String] {
         let generated: Set = ["tasks", "taskRecurrenceOccurrences", "taskQuantityGoals"]
         let changes = try (begun.isEmpty ? [] : tables.filter { generated.contains($0.name) }.flatMap { table in
             try table.activeWritableRows(ids: begun, reader: reader).map { RowChange(table: table.name, id: $0.key, before: nil, after: $0.value) }
@@ -197,7 +200,7 @@ final class CommandLineRows {
                 let isPlain = field == "sortOrder" || new == .null || new == defaults[field] || table.describedFields.contains(field)
                 return isPlain ? nil : "\(field) \(value(field, ch.after))"
             }
-            let isGenerated = ch.before == nil && generated.contains(ch.table) && !named.contains(ch.id)
+            let isGenerated = ch.before == nil && generated.contains(ch.table) && named?.contains(ch.id) == false
             return [head, fields.isEmpty ? nil : fields.joined(separator: ", "), isGenerated ? "(generated)" : nil].compactMap(\.self).joined(separator: "  ")
         }
     }

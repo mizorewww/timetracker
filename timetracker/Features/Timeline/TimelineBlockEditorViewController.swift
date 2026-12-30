@@ -20,8 +20,9 @@ final class TimelineBlockEditorViewController: EditorViewController {
 
     private let actions: TimelinePlanActions
     private let mode: Mode
-    private let disallowPast: Bool
+    /// Given by the replan sheet, which has its own messages and only plans ahead.
     private let onUndone: (() -> Void)?
+    private var isReplanning: Bool { onUndone != nil }
     private let onCommitted: (() -> Void)?
     private let initialDraft: Draft
     private var draft: Draft
@@ -33,10 +34,9 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private var editedLine: PageLine? { if case let .editLine(id, _, _) = mode { store.pageLine(id: id) } else { nil } }
     private var trimmedTitle: String { UserText.singleLine(draft.title) }
 
-    init(actions: TimelinePlanActions, mode: Mode, disallowPast: Bool = false, onUndone: (() -> Void)? = nil, onCommitted: (() -> Void)? = nil) {
+    init(actions: TimelinePlanActions, mode: Mode, onUndone: (() -> Void)? = nil, onCommitted: (() -> Void)? = nil) {
         self.actions = actions
         self.mode = mode
-        self.disallowPast = disallowPast
         self.onUndone = onUndone
         self.onCommitted = onCommitted
         let cal = Calendar.current
@@ -80,7 +80,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private var resolvedStart: Date? { draft.hasStartTime ? TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day) : nil }
 
     private var isPastViolation: Bool {
-        guard disallowPast else { return false }
+        guard isReplanning else { return false }
         let now = Date()
         return Calendar.current.startOfDay(for: draft.day) < Calendar.current.startOfDay(for: now) || resolvedStart.map { $0 < now } == true
     }
@@ -144,7 +144,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
         }
 
         var timeRows: [ListRow] = [
-            .date(id: "date", title: AppStrings.localized("timeline.editor.date"), date: draft.day, mode: .date, range: (minimum: disallowPast ? today : nil, maximum: nil)) { [weak self] picked in
+            .date(id: "date", title: AppStrings.localized("timeline.editor.date"), date: draft.day, mode: .date, range: (minimum: isReplanning ? today : nil, maximum: nil)) { [weak self] picked in
                 guard let self else { return }
                 draft.day = cal.startOfDay(for: picked)
                 draft.startTime = TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day, calendar: cal)
@@ -167,7 +167,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
                     self?.reload()
                 }
                 picker.hide(when: !draft.hasStartTime)
-                picker.minimumDate = (disallowPast && cal.isDate(draft.day, inSameDayAs: today)) ? Date() : nil
+                picker.minimumDate = (isReplanning && cal.isDate(draft.day, inSameDayAs: today)) ? Date() : nil
                 if picker.date != draft.startTime { picker.date = draft.startTime }
                 picker.onlyAction(for: .valueChanged) { [weak self, weak picker] in
                     if let self, let picker { draft.startTime = TimelineDateMath.movingTimeOfDay(picker.date, toDay: draft.day, calendar: cal) }
@@ -230,7 +230,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             ListSection(id: "schedule", header: AppStrings.localized("timeline.editor.scheduleSection"), rows: timeRows),
         ]
         // The replan sheet has these itself and goes on to the next one.
-        if let line = editedLine, !disallowPast {
+        if let line = editedLine, !isReplanning {
             let indexed = Array(actions.lineActions(lineID: line.id).enumerated())
             func button(_ idx: Int, _ action: RowAction) -> ListRow {
                 let leaves = action.group == .leaveDay
@@ -296,9 +296,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
         guard canSave, !isClosing else { return }
         let dayKey = TaskRecurrenceDayKey.value(for: draft.day, timeZone: Calendar.current.timeZone)
         let (start, minutes, trimmed) = (resolvedStart, max(1, draft.durationMinutes), trimmedTitle)
-        let fromReplan = onUndone != nil
 
-        let outcome = actions.perform(reveals: !fromReplan, showsToast: !fromReplan, onUndone: onUndone) { () throws -> CreatePlanOutcome? in
+        let outcome = actions.perform(reveals: !isReplanning, showsToast: !isReplanning, onUndone: onUndone) { () throws -> CreatePlanOutcome? in
             switch self.mode {
             case .create:
                 let existing = self.draft.selectedTaskID.flatMap(self.store.task(for:))

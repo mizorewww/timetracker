@@ -11,8 +11,8 @@ struct TimelineTrayChip: Equatable {
     let payload: TimelineDragPayload
 }
 
-/// Single-row fixed tray: horizontal `UICollectionView` (unscheduled first, then
-/// all-day), trailing unfinished button, and fixed rightmost Inbox toggle.
+/// Single-row fixed tray: horizontal `UICollectionView` (due first), trailing
+/// unfinished button, and fixed rightmost Inbox toggle.
 final class TimelineTrayView: UIView,
     UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDragDelegate, UIDropInteractionDelegate
 {

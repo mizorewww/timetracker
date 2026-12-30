@@ -171,8 +171,6 @@ final class DayTimelineViewController: UIViewController,
         var addConfig = UIButton.Configuration.prominentGlass()
         addConfig.cornerStyle = .capsule
         addConfig.image = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold))
-        addConfig.baseBackgroundColor = UIColor(resource: .accent)
-        addConfig.baseForegroundColor = .white
         addButton.configuration = addConfig
         addButton.accessibilityLabel = AppStrings.localized("timeline.editor.newTitle")
         addButton.accessibilityIdentifier = "timeline.add"
@@ -181,9 +179,14 @@ final class DayTimelineViewController: UIViewController,
             let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
             presentBlockEditor(mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: TimelineDateMath.defaultBlockMinutes))
         }, for: .primaryActionTriggered)
-        additionalSafeAreaInsets.bottom = 68
+        // A strip of its own, so that content and messages end above it.
+        additionalSafeAreaInsets.bottom = 56 + 12
         view.addSubview(addButton)
-        addButton.snp.makeConstraints { $0.size.equalTo(56); $0.trailing.equalTo(view.safeAreaLayoutGuide).inset(16); $0.top.equalTo(view.safeAreaLayoutGuide.snp.bottom) }
+        addButton.snp.makeConstraints {
+            $0.size.equalTo(56)
+            $0.trailing.equalTo(view.safeAreaLayoutGuide).inset(16)
+            $0.top.equalTo(view.safeAreaLayoutGuide.snp.bottom)
+        }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: Self, _) in vc.setNeedsUpdateProperties() }
     }
 
@@ -247,22 +250,20 @@ final class DayTimelineViewController: UIViewController,
 
     func canAcceptDayDrop(_ session: any UIDropSession) -> Bool { TimelineDragPayload.from(session) != nil }
 
-    @discardableResult
-    func acceptDayDrop(_ session: any UIDropSession, on targetDay: Date) -> Bool {
+    func acceptDayDrop(_ session: any UIDropSession, on targetDay: Date) {
         dragStart = nil
         endDropPreview(clearSelection: true)
-        guard let payload = TimelineDragPayload.from(session) else { return false }
+        guard let payload = TimelineDragPayload.from(session) else { return }
         let cal = Calendar.current
         let movedStart: Date? = if case let .pageLine(id, _, _?) = payload.source, let old = store.pageLine(id: id)?.startsAt {
             TimelineDateMath.movingTimeOfDay(old, toDay: targetDay, calendar: cal)
         } else { nil }
-        return commitDrop(payload: payload, dayKey: TaskRecurrenceDayKey.value(for: targetDay, timeZone: cal.timeZone), startsAt: movedStart)
+        commitDrop(payload: payload, dayKey: TaskRecurrenceDayKey.value(for: targetDay, timeZone: cal.timeZone), startsAt: movedStart)
     }
 
-    @discardableResult
-    private func commitDrop(payload: TimelineDragPayload, dayKey: String, startsAt: Date?) -> Bool {
+    private func commitDrop(payload: TimelineDragPayload, dayKey: String, startsAt: Date?) {
         let mins: Int? = startsAt != nil ? payload.durationMinutes : nil
-        let outcome = planActions.perform { () throws -> CreatePlanOutcome? in
+        planActions.perform { () throws -> CreatePlanOutcome? in
             switch payload.source {
             case let .pageLine(id, _, _):
                 guard let line = self.store.pageLine(id: id) else { return nil }
@@ -273,7 +274,6 @@ final class DayTimelineViewController: UIViewController,
                 return try self.store.createPlannedPageLine(dayKey: dayKey, title: nil, taskID: id, startsAt: startsAt, minutes: mins ?? est)
             }
         }
-        return outcome == .changed
     }
 
     // MARK: - Snapshot & Tray
@@ -317,7 +317,8 @@ final class DayTimelineViewController: UIViewController,
             minimumRowHeight: max(Theme.minimumTarget, tickH + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
             actualMinimumRowHeight: max(28, ceil(Theme.font(.caption1, weight: .medium, compatibleWith: traits).lineHeight) + 8),
             noteExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
-            conflictMinimumRowHeight: { $0 >= 3 ? tickH * 2 + footnoteH * 4 + Theme.minimumTarget + 10 : tickH + footnoteH * 2 + Theme.minimumTarget + 8 },
+            // As many lines of time and name as such a block shows, and the checkbox.
+            conflictMinimumRowHeight: { ($0 >= 3 ? tickH * 2 + footnoteH * 4 : tickH + footnoteH * 2) + Theme.minimumTarget + 8 },
             nowTickAvoidance: max(18, nowH * 0.72)
         )
 
@@ -436,22 +437,14 @@ final class DayTimelineViewController: UIViewController,
     }
 
     /// Shows the day a line went back to, unless it can be seen here.
-    func goTo(_ lineID: UUID, plannedOn target: Date?) {
+    private func goTo(_ lineID: UUID, plannedOn target: Date) {
         let isHere = store.scheduledPageLines(overlapping: TimelineDateMath.dayInterval(for: day)).contains { $0.id == lineID }
-        if let target, !isHere { onSelectDay?(target) }
+        if !isHere { onSelectDay?(target) }
     }
 
-    /// Scrolls just enough to show a block that is partly outside the visible viewport.
-    func reveal(_ lineID: UUID) {
+    private func reveal(_ lineID: UUID) {
         updatePropertiesIfNeeded()
-        guard let frame = layout.frameForPlanBlock(lineID: lineID) else { return }
-        let inset = collectionView.adjustedContentInset
-        let visible = collectionView.bounds.inset(by: inset)
-        guard frame.minY < visible.minY || frame.maxY > visible.maxY else { return }
-        let targetY = (frame.minY < visible.minY || frame.height > visible.height)
-            ? frame.minY - inset.top
-            : frame.maxY - (collectionView.bounds.height - inset.bottom)
-        collectionView.setContentOffset(CGPoint(x: 0, y: clampedOffsetY(targetY)), animated: true)
+        if let frame = layout.frameForPlanBlock(lineID: lineID) { collectionView.scrollRectToVisible(frame, animated: true) }
     }
 
     // MARK: - Selection & Resize Overlay

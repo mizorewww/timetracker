@@ -70,6 +70,7 @@ nonisolated struct PlanChange: Equatable, Sendable {
         let isDeleted: Bool
         let text: String
         let title: String
+        var end: Date? { startsAt?.addingTimeInterval(TimeInterval((minutes ?? TimelineDateMath.defaultBlockMinutes) * 60)) }
 
         init(_ line: PageLine, title: String, isDeleted: Bool? = nil) {
             dayKey = line.dayKey
@@ -161,12 +162,11 @@ extension StoreScopedPageLineCommandCoordinator {
 
         if line.dayKey != dayKey || line.startsAt != startsAt || line.minutes != resolvedMinutes {
             let movingDay = line.dayKey != dayKey
-            let schedulingUnscheduled = !movingDay && line.startsAt == nil && startsAt != nil
-            if movingDay || schedulingUnscheduled {
+            if movingDay || (line.startsAt == nil && startsAt != nil) {
                 let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
                 if movingDay { line.sortOrder = SortOrderPolicy.after(dayLines.map(\.sortOrder).max()) }
                 if let taskID = line.taskID,
-                   let existing = existingTaskLine(taskID: taskID, excluding: line.id, timedOnly: schedulingUnscheduled, in: dayLines)
+                   let existing = existingTaskLine(taskID: taskID, excluding: line.id, in: dayLines)
                 {
                     existingOnDay = try PlanChange.Line(existing, title: lineTitle(existing, taskRepo: taskRepo))
                 }
@@ -185,10 +185,9 @@ extension StoreScopedPageLineCommandCoordinator {
     }
 
     /// Another line for `taskID` on the same day, preferring the earliest timed block.
-    static func existingTaskLine(taskID: UUID, excluding lineID: UUID? = nil, timedOnly: Bool = false, in dayLines: [PageLine]) -> PageLine? {
+    static func existingTaskLine(taskID: UUID, excluding lineID: UUID? = nil, in dayLines: [PageLine]) -> PageLine? {
         let matches = dayLines.filter { $0.kind == .task && $0.taskID == taskID && $0.id != lineID }
-        let timed = matches.filter { $0.startsAt != nil }.min { $0.startsAt! < $1.startsAt! }
-        return timedOnly ? timed : (timed ?? matches.first)
+        return matches.min { ($0.startsAt ?? .distantFuture) < ($1.startsAt ?? .distantFuture) }
     }
 
     /// Removes a task line from its day in one transaction and returns a reversible `PlanChange`.

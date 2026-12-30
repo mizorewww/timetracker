@@ -65,41 +65,41 @@ struct LiveActivityActionButtons: View {
     }
 
     var body: some View {
-        // Three fixed slots keep Previous and Stop from jumping into Undo's place on expiry.
+        // Undo keeps its place after it expires, so that Previous does not move under the finger.
         HStack(spacing: 8) {
-            Group {
-                if let undo = activeUndo {
-                    let title = switch undo.kind {
-                    case .start: String(localized: "live.action.undoStart")
-                    case .stop: String(localized: "live.action.undoStop")
-                    }
-                    actionButton(
-                        title: title,
-                        systemImage: "arrow.uturn.backward",
-                        intent: LiveActivityUndoTimerIntent(undo: undo)
-                    )
-                    .buttonStyle(.bordered)
-                    .tint(.white)
-                } else {
-                    emptySlot
-                }
+            if let undo = activeUndo {
+                actionButton(
+                    title: undoLabel,
+                    accessibilityLabel: undo.kind == .start
+                        ? String(localized: "live.action.undoStart")
+                        : String(localized: "live.action.undoStop"),
+                    intent: LiveActivityUndoTimerIntent(undo: undo)
+                )
+                .buttonStyle(.bordered)
+                .tint(.white)
+                .fixedSize(horizontal: true, vertical: false)
+            } else {
+                Text(undoLabel)
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .fixedSize()
+                    .hidden()
             }
-            .frame(maxWidth: .infinity)
 
-            Group {
-                if let previousTaskID = state.previousTaskID {
-                    actionButton(
-                        title: String(localized: "live.action.previous"),
-                        systemImage: "arrow.left.arrow.right",
-                        intent: WidgetStartTimerIntent(taskID: previousTaskID.uuidString)
-                    )
-                    .buttonStyle(.bordered)
-                    .tint(.white)
-                } else {
-                    emptySlot
-                }
+            if let previousTaskID = state.previousTaskID {
+                let title = state.previousTaskTitle ?? String(localized: "live.action.previous")
+                actionButton(
+                    title: title,
+                    systemImage: "arrow.left.arrow.right",
+                    accessibilityLabel: "\(String(localized: "live.action.previous")), \(title)",
+                    intent: WidgetStartTimerIntent(taskID: previousTaskID.uuidString)
+                )
+                .buttonStyle(.bordered)
+                .tint(.white)
+                .privacySensitive()
+            } else {
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity)
 
             actionButton(
                 title: String(localized: "live.action.stop"),
@@ -108,34 +108,31 @@ struct LiveActivityActionButtons: View {
             )
             .buttonStyle(.borderedProminent)
             .tint(.red)
-            .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: true, vertical: false)
         }
     }
 
-    private var emptySlot: some View {
-        Color.clear
-            .frame(height: 44)
-            .accessibilityHidden(true)
-    }
+    private var undoLabel: String { String(localized: "live.action.undo") }
 
     private func actionButton<Intent: AppIntent>(
         title: String,
-        systemImage: String,
+        systemImage: String? = nil,
+        accessibilityLabel: String? = nil,
         intent: Intent
     ) -> some View {
         Button(intent: intent) {
-            ViewThatFits(in: .horizontal) {
-                Label(title, systemImage: systemImage)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                Image(systemName: systemImage)
+            HStack(spacing: 6) {
+                if let systemImage { Image(systemName: systemImage) }
+                Text(title)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
             }
             .font(.subheadline.weight(.semibold))
             .frame(maxWidth: .infinity, minHeight: 30)
         }
         .buttonBorderShape(.capsule)
-        .accessibilityLabel(title)
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .accessibilityLabel(accessibilityLabel ?? title)
+        .frame(minHeight: 44)
     }
 }
 

@@ -73,7 +73,10 @@ final class PageHistory {
             return .failed
         }
         if isVisible == false {
-            context.undoManager?.postNotice(actionName: Self.textName(of: step.page, in: context.store), isRedo: isRedo)
+            let page = Self.name(of: step.page, in: context.store)
+            context.undoManager?.postNotice(
+                actionName: String(format: AppStrings.localized("undo.page.textFormat"), page), isRedo: isRedo
+            )
         }
         return .undone
     }
@@ -97,13 +100,13 @@ final class PageHistory {
         return true
     }
 
-    private static func textName(of page: PageTarget, in store: TimeTrackerStore) -> String {
+    static func name(of page: PageTarget, in store: TimeTrackerStore) -> String {
         switch page {
         case let .day(key):
             let day = TaskRecurrenceDayKey.date(from: key, timeZone: Calendar.current.timeZone) ?? Date()
             return String(format: AppStrings.localized("undo.page.diaryFormat"), DayPageViewController.undoDayText(for: day))
         case let .project(taskID):
-            return String(format: AppStrings.localized("undo.page.projectTextFormat"), store.task(for: taskID)?.title ?? "")
+            return store.task(for: taskID)?.title ?? ""
         }
     }
 }

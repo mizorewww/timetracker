@@ -21439,13 +21439,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "调整“%@”的检查项顺序"
+            "value": "调整“%@”的清单项顺序"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "調整「%@」的檢查項順序"
+            "value": "調整「%@」的清單項順序"
           }
         }
       }
@@ -21473,232 +21473,209 @@
         }
       }
     },
-    "undo.editor.indent": {
+    "undo.editor.indentFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indent"
+            "value": "Indent “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缩进"
+            "value": "缩进“%@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "縮排"
+            "value": "縮排「%@」"
           }
         }
       }
     },
-    "undo.editor.makeHeading": {
+    "undo.editor.makeHeadingFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change to Heading"
+            "value": "Change “%@” to Heading"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成标题"
+            "value": "把“%@”改成标题"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成標題"
+            "value": "把「%@」改成標題"
           }
         }
       }
     },
-    "undo.editor.makeTask": {
+    "undo.editor.makeTaskFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change to Task"
+            "value": "Change “%@” to Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成任务"
+            "value": "把“%@”改成任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成任務"
+            "value": "把「%@」改成任務"
           }
         }
       }
     },
-    "undo.editor.makeText": {
+    "undo.editor.makeTextFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change to Text"
+            "value": "Change “%@” to Text"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成正文"
+            "value": "把“%@”改成正文"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "改成正文"
+            "value": "把「%@」改成正文"
           }
         }
       }
     },
-    "undo.editor.mergeLines": {
+    "undo.editor.mergeLinesFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merge Lines"
+            "value": "Merge Lines in “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "合并行"
+            "value": "合并“%@”里的两行"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "合併行"
+            "value": "合併「%@」裡的兩行"
           }
         }
       }
     },
-    "undo.editor.moveLine": {
+    "undo.editor.newLineFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Move Line"
+            "value": "New Line in “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "移动一行"
+            "value": "在“%@”里换行"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "移動一行"
+            "value": "在「%@」裡換行"
           }
         }
       }
     },
-    "undo.editor.newLine": {
+    "undo.editor.outdentFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New Line"
+            "value": "Outdent “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "换行"
+            "value": "减少“%@”的缩进"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "換行"
+            "value": "減少「%@」的縮排"
           }
         }
       }
     },
-    "undo.editor.outdent": {
+    "undo.editor.pasteFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outdent"
+            "value": "Paste in “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "减少缩进"
+            "value": "在“%@”里粘贴"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "減少縮排"
+            "value": "在「%@」裡貼上"
           }
         }
       }
     },
-    "undo.editor.paste": {
+    "undo.editor.typeFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste"
+            "value": "Typing in “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "粘贴"
+            "value": "在“%@”里输入"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "貼上"
-          }
-        }
-      }
-    },
-    "undo.editor.type": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Typing"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "輸入"
+            "value": "在「%@」裡輸入"
           }
         }
       }
@@ -21864,7 +21841,7 @@
         }
       }
     },
-    "undo.page.projectTextFormat": {
+    "undo.page.textFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {

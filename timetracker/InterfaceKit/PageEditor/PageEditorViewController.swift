@@ -341,7 +341,7 @@ class PageEditorViewController: ListViewController {
             guard let self else { return }
             let moved = draggingLineID
             draggingLineID = nil
-            commit(name: AppStrings.localized("undo.editor.moveLine")) {
+            commit(name: undoName("undo.task.moveFormat", line: moved)) {
                 $0.reordered(rowIDs.compactMap(Self.lineID(from:)), movedID: moved)
             }
         })
@@ -458,6 +458,13 @@ class PageEditorViewController: ListViewController {
         return (id, (line.text as NSString).length)
     }
 
+    /// Says which line it is about, or on which page where the line has no text or the change is in the text itself.
+    private func undoName(_ key: String, line id: UUID? = nil) -> String {
+        let line = lines.first { $0.id == id }.flatMap { UserText.singleLine($0.text).nilIfEmpty }
+        let name = line.map { $0.count > 20 ? $0.prefix(20) + "…" : $0 } ?? PageHistory.name(of: page, in: store)
+        return String(format: AppStrings.localized(key), name)
+    }
+
     func prepareForPageSwitch() {
         view.endEditing(true); editingLine = nil; typing = nil
         needsRevealEditingLine = false
@@ -529,7 +536,7 @@ class PageEditorViewController: ListViewController {
         var after = lines
         after[idx].text = text
         guard before.hasSamePersistedContent(as: after) == false else { return }
-        let step = PageHistory.Step(name: AppStrings.localized("undo.editor.type"), page: page, before: before, after: after)
+        let step = PageHistory.Step(name: undoName("undo.editor.typeFormat"), page: page, before: before, after: after)
         context.pageHistory.record(step, in: context)
         typing = (id, step)
     }
@@ -568,16 +575,16 @@ class PageEditorViewController: ListViewController {
               let r = lines.splitting(lineID: id, replacing: range)
         else { return }
         let name = if line.kind != .text, line.isEmptyDraft {
-            AppStrings.localized(line.parentID != nil ? "undo.editor.outdent" : "undo.editor.makeText")
+            undoName(line.parentID != nil ? "undo.editor.outdentFormat" : "undo.editor.makeTextFormat", line: id)
         } else {
-            AppStrings.localized("undo.editor.newLine")
+            undoName("undo.editor.newLineFormat")
         }
         edit(r.lines, focus: r.focus, name: name)
     }
 
     func didPaste(_ parts: [String], into id: UUID, range: NSRange) {
         guard let r = lines.pasting(parts: parts, into: id, replacing: range) else { return }
-        edit(r.lines, focus: r.focus, name: AppStrings.localized("undo.editor.paste"))
+        edit(r.lines, focus: r.focus, name: undoName("undo.editor.pasteFormat"))
     }
 
     func didBackspaceAtStart(on id: UUID) {
@@ -594,23 +601,23 @@ class PageEditorViewController: ListViewController {
         let name: String = if line.isStep, line.isBlank {
             String(format: AppStrings.localized("undo.editor.editStepFormat"), line.task?.title ?? "")
         } else if line.kind == .task, line.parentID != nil {
-            AppStrings.localized("undo.editor.outdent")
+            undoName("undo.editor.outdentFormat", line: id)
         } else if line.kind != .text {
-            AppStrings.localized("undo.editor.makeText")
+            undoName("undo.editor.makeTextFormat", line: id)
         } else {
-            AppStrings.localized("undo.editor.mergeLines")
+            undoName("undo.editor.mergeLinesFormat")
         }
         edit(r.lines, focus: r.focus, name: name)
     }
 
     func didIndent(_ id: UUID) {
         guard supportsIndentation, let next = lines.indenting(lineID: id) else { return }
-        edit(next, focus: caret(in: next), name: AppStrings.localized("undo.editor.indent"))
+        edit(next, focus: caret(in: next), name: undoName("undo.editor.indentFormat", line: id))
     }
 
     func didOutdent(_ id: UUID) {
         guard supportsIndentation, let next = lines.outdenting(lineID: id) else { return }
-        edit(next, focus: caret(in: next), name: AppStrings.localized("undo.editor.outdent"))
+        edit(next, focus: caret(in: next), name: undoName("undo.editor.outdentFormat", line: id))
     }
 
     func performOnLine(_ id: UUID, _ action: (PageEditorViewController, PageEditorLine) -> Void) {
@@ -619,7 +626,7 @@ class PageEditorViewController: ListViewController {
     }
 
     func swapNext(currentID: UUID, with candidateID: UUID) {
-        commit(name: AppStrings.localized("undo.editor.moveLine")) { $0.moving(lineID: candidateID, before: currentID) }
+        commit(name: undoName("undo.task.moveFormat", line: candidateID)) { $0.moving(lineID: candidateID, before: currentID) }
         scrollToRow(Self.rowPrefix + candidateID.uuidString, at: .centeredVertically, animated: true)
     }
 
@@ -699,11 +706,11 @@ class PageEditorViewController: ListViewController {
         }
         if next != lines {
             let key = switch chosen {
-            case .text: "undo.editor.makeText"
-            case .heading: "undo.editor.makeHeading"
-            case .task: "undo.editor.makeTask"
+            case .text: "undo.editor.makeTextFormat"
+            case .heading: "undo.editor.makeHeadingFormat"
+            case .task: "undo.editor.makeTaskFormat"
             }
-            edit(next, focus: (id, textView(for: id)?.selectedRange.location ?? 0), name: AppStrings.localized(key))
+            edit(next, focus: (id, textView(for: id)?.selectedRange.location ?? 0), name: undoName(key, line: id))
         }
     }
 

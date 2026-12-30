@@ -48,7 +48,7 @@ final class HomeSupplementarySectionsBuilder {
                 onToggle: onToggleRecords
             ))
         }
-        if let countdowns = countdownsSection(backgroundColor: backgroundColor) {
+        if let countdowns = countdownsSection(from: targetDay, backgroundColor: backgroundColor) {
             result.append(countdowns)
         }
         return result
@@ -151,7 +151,7 @@ final class HomeSupplementarySectionsBuilder {
         )
     }
 
-    func countdownsSection(backgroundColor: UIColor? = nil) -> ListSection? {
+    func countdownsSection(from day: Date, backgroundColor: UIColor? = nil) -> ListSection? {
         let events = store.countdownEvents
         guard events.isEmpty == false else { return nil }
         return ListSection(
@@ -162,7 +162,7 @@ final class HomeSupplementarySectionsBuilder {
                     icon: .init(symbol: "calendar", tint: .systemPurple),
                     title: event.title,
                     lines: [.caption(event.date.formatted(.dateTime.year().month(.wide).day()))],
-                    value: TimeDisplayFormatter.countdown(to: event.date)
+                    value: TimeDisplayFormatter.countdown(to: event.date, now: day)
                 ))
             },
             backgroundColor: backgroundColor

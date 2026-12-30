@@ -525,9 +525,8 @@
     for (let grew = true; grew;) {
       grew = false
       for (const s of schemaList) {
-        const casc = s.references.filter(r => r.cascades); if (!casc.length) continue
         for (const row of [...(trash[s.name] ?? [])]) {
-          if (sameDel(row) && casc.some(r => row[r.field] && restored.get(r.table).has(row[r.field]))
+          if (sameDel(row) && s.references.some(r => row[r.field] && restored.get(r.table).has(row[r.field]))
             && s.references.every(r => !row[r.field] || row[r.field] === r.placeholder || live.get(r.table).has(row[r.field])) && bring(s.name, row)) grew = true
         }
       }

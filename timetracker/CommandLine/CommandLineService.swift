@@ -51,18 +51,18 @@ nonisolated struct CommandLineService: Sendable {
 
     @MainActor
     @discardableResult
-    func save(_ commit: CommandLineCommit, recordsUndo: Bool = true) throws -> [String] {
+    func save(_ commit: CommandLineCommit, undoing writtenAt: Date? = nil) throws -> [String] {
         guard !commit.isEmpty else { return [] }
         if commit.isDryRun == true {
             return try session.withLockedFreshContext { context in
                 defer { context.rollback() }
-                return try applyTransaction(commit, isUndo: !recordsUndo, in: context).changeLines
+                return try applyTransaction(commit, undoing: writtenAt, in: context).changeLines
             }
         }
-        let outcome = try session.withFreshMutationContext { try applyTransaction(commit, isUndo: !recordsUndo, in: $0) }
+        let outcome = try session.withFreshMutationContext { try applyTransaction(commit, undoing: writtenAt, in: $0) }
         SystemActionEffects.apply(events: outcome.events)
         var lines = outcome.changeLines
-        if recordsUndo {
+        if writtenAt == nil {
             if !outcome.effectiveChanges.isEmpty, let url = undoFileURL {
                 do { try CommandLineCoding.encode(outcome.effectiveChanges).write(to: url, options: .atomic) }
                 catch {
@@ -81,8 +81,9 @@ nonisolated struct CommandLineService: Sendable {
         let data = try undoFileURL.flatMap { FileManager.default.fileExists(atPath: $0.path) ? try Data(contentsOf: $0) : nil }
         let saved = try data.flatMap { $0.isEmpty ? nil : try CommandLineCoding.decode([CommandLineCommit.RowChange].self, from: $0) } ?? []
         guard !saved.isEmpty else { throw CommandLineError(code: .refused, message: "Nothing to undo.") }
+        let writtenAt = try undoFileURL?.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? .distantPast
         let inverted = saved.map { CommandLineCommit.RowChange(table: $0.table, id: $0.id, before: $0.after, after: $0.before) }
-        return try save(CommandLineCommit(changes: inverted, stops: [], starts: [], isDryRun: isDryRun), recordsUndo: false)
+        return try save(CommandLineCommit(changes: inverted, stops: [], starts: [], isDryRun: isDryRun), undoing: writtenAt)
     }
 
     // MARK: - Single-Transaction Pipeline
@@ -91,11 +92,11 @@ nonisolated struct CommandLineService: Sendable {
 
     @MainActor
     private func applyTransaction(
-        _ commit: CommandLineCommit, isUndo: Bool, in context: ModelContext
+        _ commit: CommandLineCommit, undoing writtenAt: Date?, in context: ModelContext
     ) throws -> (effectiveChanges: [CommandLineCommit.RowChange], changeLines: [String], events: Set<StoreDomainEvent>) {
         let tables = DatabaseSchema.tables
         let tableByName = Dictionary(uniqueKeysWithValues: tables.map { ($0.name, $0) })
-        let now = Date(), deviceID = DeviceIdentity.current
+        let now = Date(), deviceID = DeviceIdentity.current, isUndo = writtenAt != nil
         var extraEvents: Set<StoreDomainEvent> = []
 
         var seenKeys: Set<String> = []
@@ -140,7 +141,7 @@ nonisolated struct CommandLineService: Sendable {
             preState["segments"]?[$0]?["sessionID"]?.stringValue.flatMap(UUID.init(uuidString:))
         })
 
-        for name in deletedByTable.keys.sorted() {
+        for name in deletedByTable.keys.sorted() where name != "tasks" {
             try tableByName[name]!.applyDeletes(ids: deletedByTable[name]!, at: now, deviceID: deviceID, context: context)
         }
         for name in upsertsByTable.keys.sorted() {
@@ -154,6 +155,7 @@ nonisolated struct CommandLineService: Sendable {
             try table.applyUpserts(batch, protectedIDs: protectedIDs, at: now, deviceID: deviceID, context: context)
         }
 
+        if let ids = deletedByTable["tasks"] { try deleteTasks(ids, undoing: writtenAt, now: now, in: context) }
         try cascadeDeletes(
             tables: tables, deletedByTable: deletedByTable, upsertedByTable: upsertedByTable,
             deletedSegSessions: deletedSegSessions, isUndo: isUndo, ledger: ledger,
@@ -167,15 +169,15 @@ nonisolated struct CommandLineService: Sendable {
             preSegments: preState["segments"] ?? [:], ledger: ledger, now: now, deviceID: deviceID, context: context
         )
 
-        // 5. Generate today's daily instances when rules changed or archived tasks were restored.
+        // 5. Generate today's daily instances when rules changed or tasks came back.
         let preArchivedTasks = Set((preState["tasks"] ?? [:]).compactMap { $0.value["archivedAt"] != .null ? $0.key : nil })
-        let unarchivedAny = (upsertsByTable["tasks"] ?? []).contains { preArchivedTasks.contains($0.id) && $0.after?["archivedAt"] == .null }
+        let anyCameBack = (upsertsByTable["tasks"] ?? []).contains { $0.before == nil || (preArchivedTasks.contains($0.id) && $0.after?["archivedAt"] == .null) }
         for ch in upsertsByTable["taskRecurrenceRules"] ?? [] where !isUndo && ch.after?["isEnabled"] == .bool(false) {
             let rule = preState["taskRecurrenceRules"]?[ch.id]
             guard rule?["isEnabled"] == .bool(true), let taskID = rule?["templateTaskID"]?.stringValue.flatMap(UUID.init(uuidString:)) else { continue }
             try TaskRecurrenceService(context: context, deviceID: deviceID, now: now).endLastDay(of: taskID)
         }
-        if upsertedByTable["taskRecurrenceRules"] != nil || unarchivedAny {
+        if upsertedByTable["taskRecurrenceRules"] != nil || anyCameBack {
             let genTables: [any AnyDatabaseTable] = [DatabaseSchema.tasksTable, DatabaseSchema.taskRecurrenceOccurrencesTable, DatabaseSchema.taskQuantityGoalsTable]
             let beforeGen = try captureWritableState(tables: genTables, context: context)
             let startedRuleIDs = (upsertedByTable["taskRecurrenceRules"] ?? []).filter {
@@ -309,6 +311,26 @@ nonisolated struct CommandLineService: Sendable {
     }
 
     // MARK: - Schema-Driven Cascades & Session / Pomodoro Sync
+
+    /// Deletes tasks as the app does. As there, undo leaves a task that got
+    /// subtasks or time records after `writtenAt`.
+    @MainActor
+    private func deleteTasks(_ ids: Set<UUID>, undoing writtenAt: Date?, now: Date, in context: ModelContext) throws {
+        let indexes = try TaskTreeService.indexes(tasks: SwiftDataTaskRepository(context: context).allNodes())
+        let branch = TaskTreeService.withDescendants(ids, childrenByParentID: indexes.childrenByParentID)
+        func names(_ ids: some Sequence<UUID>) -> String { ids.compactMap { indexes.taskByID[$0]?.title }.sorted().map { "\"\($0)\"" }.joined(separator: ", ") }
+        if let writtenAt {
+            let generated = try Set(DatabaseSchema.taskRecurrenceOccurrencesTable.fetchWinners(context: context).map(\.generatedTaskID))
+            let recorded = try DatabaseSchema.segmentsTable.fetchWinners(context: context)
+                .filter { $0.deletedAt == nil && $0.updatedAt > writtenAt && branch.contains($0.taskID) }.map(\.taskID)
+            let later = branch.subtracting(ids).subtracting(generated).union(recorded)
+            guard later.isEmpty else { throw CommandLineError(code: .conflict, message: "Cannot undo: subtasks or time records were added later: \(names(later)).") }
+        }
+        do { _ = try StoreScopedTaskLifecycleCommandCoordinator.delete(taskIDs: ids, now: now, in: context) }
+        catch TaskLifecycleMutationError.activeWorkMustStop {
+            throw try CommandLineError(code: .refused, message: "tasks: stop the timer of \(names(context.taskIDsWithActiveWork().intersection(branch))) before deleting.")
+        }
+    }
 
     @MainActor
     private func cascadeDeletes(

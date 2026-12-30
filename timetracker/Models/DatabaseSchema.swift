@@ -119,7 +119,9 @@ nonisolated struct DatabaseFieldError: Error {
 nonisolated struct DatabaseReference: Codable, Equatable, Sendable {
     let field: String
     let table: String
-    let cascades: Bool
+    /// Whether a row goes with the one it names. Tasks are deleted by the app's
+    /// own command, which keeps their records.
+    var cascades: Bool { table != "tasks" }
     var placeholder: UUID?
 }
 
@@ -231,13 +233,13 @@ nonisolated struct DatabaseField<Model> {
 
     static func col<Value: DatabaseColumnValue>(
         _ name: String, exportName: String? = nil, default defaultValue: Value? = nil,
-        references refTable: String? = nil, placeholder: UUID? = nil, cascades: Bool = true,
+        references refTable: String? = nil, placeholder: UUID? = nil,
         _ keyPath: ReferenceWritableKeyPath<Model, Value>
     ) -> Self {
         Self(
             name: name, exportName: exportName ?? name, isReadOnly: false, isDate: Value.isDateColumn,
             defaultValue: defaultValue?.toJSON ?? Value.optionalDefault,
-            reference: refTable.map { DatabaseReference(field: name, table: $0, cascades: cascades, placeholder: placeholder) },
+            reference: refTable.map { DatabaseReference(field: name, table: $0, placeholder: placeholder) },
             read: { $0[keyPath: keyPath].toJSON }, exportRead: { $0[keyPath: keyPath].toExport },
             readUUID: refTable == nil ? nil : { $0[keyPath: keyPath].asUUID },
             write: { model, json in model[keyPath: keyPath] = try Value.fromJSON(json, field: name) }
@@ -686,7 +688,7 @@ nonisolated enum DatabaseSchema {
                 .col("title", \.title), .col("notes", \.notes),
                 .col("isCompleted", default: false, \.isCompleted),
                 .col("sortOrder", default: 0.0, \.sortOrder), .col("completedAt", \.completedAt),
-                .col("trackedTaskID", references: "tasks", cascades: false, \.trackedTaskID),
+                .col("trackedTaskID", references: "tasks", \.trackedTaskID),
             ],
             sortRows: { ($0.sortOrder, $0.createdAt, $0.id) < ($1.sortOrder, $1.createdAt, $1.id) },
             exportExtras: [

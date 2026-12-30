@@ -144,38 +144,35 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
     /// Returns the shared `deletedAt` timestamp for `restoreDeleted`, or `nil`
     /// when `taskIDs` is empty.
     func delete(taskIDs: [UUID], now: Date = Date()) throws -> Date? {
-        let uniqueIDs = Set(taskIDs)
-        guard uniqueIDs.isEmpty == false else { return nil }
-        return try session.withFreshMutationContext { context in
-            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
-            let tasks = try taskRepository.allNodes()
-            let indexes = TaskTreeService.indexes(tasks: tasks)
-            for id in uniqueIDs where indexes.taskByID[id] == nil {
-                throw TaskLifecycleMutationError.taskNotFound
-            }
+        guard taskIDs.isEmpty == false else { return nil }
+        return try session.withFreshMutationContext { try Self.delete(taskIDs: Set(taskIDs), now: now, in: $0) }
+    }
 
-            let branch = TaskTreeService.withDescendants(
-                uniqueIDs,
-                childrenByParentID: indexes.childrenByParentID
-            )
-            guard try context.taskIDsWithActiveWork().isDisjoint(with: branch) else {
-                throw TaskLifecycleMutationError.activeWorkMustStop
-            }
-
-            let targets = branch.compactMap { indexes.taskByID[$0] }
-            let deletionTimestamp = PersistentLWWMutationDate.strictlyDominating(
-                preferred: now,
-                observed: targets.map(\.updatedAt)
-            )
-            let deviceID = DeviceIdentity.current
-            for task in targets {
-                task.updatedAt = deletionTimestamp
-                task.deletedAt = deletionTimestamp
-                task.deviceID = deviceID
-                task.clientMutationID = UUID()
-            }
-            return deletionTimestamp
+    static func delete(taskIDs: Set<UUID>, now: Date, in context: ModelContext) throws -> Date {
+        let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+        let indexes = try TaskTreeService.indexes(tasks: taskRepository.allNodes())
+        for id in taskIDs where indexes.taskByID[id] == nil {
+            throw TaskLifecycleMutationError.taskNotFound
         }
+
+        let branch = TaskTreeService.withDescendants(taskIDs, childrenByParentID: indexes.childrenByParentID)
+        guard try context.taskIDsWithActiveWork().isDisjoint(with: branch) else {
+            throw TaskLifecycleMutationError.activeWorkMustStop
+        }
+
+        let targets = branch.compactMap { indexes.taskByID[$0] }
+        let deletionTimestamp = PersistentLWWMutationDate.strictlyDominating(
+            preferred: now,
+            observed: targets.map(\.updatedAt)
+        )
+        let deviceID = DeviceIdentity.current
+        for task in targets {
+            task.updatedAt = deletionTimestamp
+            task.deletedAt = deletionTimestamp
+            task.deviceID = deviceID
+            task.clientMutationID = UUID()
+        }
+        return deletionTimestamp
     }
 
     /// Restores every task whose LWW winner was soft-deleted at `deletedAt`.

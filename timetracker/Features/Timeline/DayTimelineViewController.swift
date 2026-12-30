@@ -64,7 +64,7 @@ final class DayTimelineViewController: UIViewController,
         cell.onToggleComplete = { [weak self] in self?.planActions.toggleCompletion(item.lineID) }
         cell.contentView.accessibilityCustomActionsBlock = { [weak self] in
             self?.planActions.lineActions(lineID: item.lineID) { [weak self] in
-                if let self { presentBlockEditor(mode: .editLine(lineID: item.lineID, displayedDay: day)) }
+                self?.editPlan(item.lineID)
             }.accessibilityCustomActions
         }
     }
@@ -102,9 +102,12 @@ final class DayTimelineViewController: UIViewController,
         view.backgroundColor = .systemBackground
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
-        trayView.canReturnToInbox = { [weak self] in self?.store.canReturnLineToInbox(lineID: $0) ?? false }
+        trayView.canReturnToInbox = { [weak self] in self?.store.inboxReturnObstacle(lineID: $0) == nil }
         trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) } }
-        trayView.onForbiddenInboxDrop = { [weak self] in self?.context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: AppStrings.localized("timeline.inbox.cannotReturn")) }
+        trayView.onForbiddenInboxDrop = { [weak self] lineID in
+            guard let self, let obstacle = store.inboxReturnObstacle(lineID: lineID) else { return }
+            context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: obstacle)
+        }
         trayView.onDragBegin = { [weak self] in self?.beginDrag() }
         trayView.onDragEnd = { [weak self] in self?.endDrag() }
         trayView.onDrop = { [weak self] payload, toInbox in
@@ -187,8 +190,7 @@ final class DayTimelineViewController: UIViewController,
         addButton.accessibilityIdentifier = "timeline.add"
         addButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
-            presentBlockEditor(mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: TimelineDateMath.defaultBlockMinutes))
+            presentBlockEditor(mode: .create(day: day, startsAt: nil, defaultMinutes: TimelineDateMath.defaultBlockMinutes))
         }, for: .primaryActionTriggered)
         showsAddButton = true
         view.addSubview(addButton)
@@ -441,13 +443,12 @@ final class DayTimelineViewController: UIViewController,
 
     private func handleTrayTap(_ chip: TimelineTrayChip) {
         switch chip.payload?.source {
-        case let .pageLine(id, _, _): presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day))
-        case let .dueTask(id, mins):
-            let slot = planActions.firstFreeSlot(on: day, durationMinutes: mins)
-            presentBlockEditor(mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: mins, preselectedTaskID: id))
+        case let .pageLine(id, _, _): editPlan(id)
+        case let .dueTask(id, _):
+            setSelectedLine(nil)
+            planActions.planTask(id, on: day)
         case let .inboxItem(id):
-            let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
-            presentBlockEditor(mode: .scheduleInbox(itemID: id, day: slot.day, startsAt: slot.startsAt))
+            presentBlockEditor(mode: .scheduleInbox(itemID: id, day: day))
         case nil: break
         }
     }
@@ -457,7 +458,7 @@ final class DayTimelineViewController: UIViewController,
         switch chip.payload?.source {
         case let .pageLine(id, _, _):
             return planActions.lineActions(lineID: id) { [weak self] in
-                if let self { presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day)) }
+                self?.editPlan(id)
             }
         case let .dueTask(id, _):
             return [schedule, RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self] in self?.store.openTaskDetail(id, in: .today) }]
@@ -588,7 +589,7 @@ final class DayTimelineViewController: UIViewController,
 
     func collectionView(_: UICollectionView, didSelectItemAt ip: IndexPath) {
         switch DayTimelineCollectionViewLayout.Section(rawValue: ip.section)! {
-        case .planBlocks: presentBlockEditor(mode: .editLine(lineID: planItems[ip.item].lineID, displayedDay: day))
+        case .planBlocks: editPlan(planItems[ip.item].lineID)
         case .actualSegments: context.presentationRouter.presentEditSegment(actualItems[ip.item].segmentID, using: store)
         case .untrackedGaps: context.presentationRouter.presentManualTime(interval: geometry!.untrackedGaps[ip.item].interval, using: store)
         case .planGaps: break
@@ -623,7 +624,7 @@ final class DayTimelineViewController: UIViewController,
         activeDrag = (item.lineID, ObjectIdentifier(session as AnyObject), touch, false)
         let f = layout.layoutAttributesForItem(at: ip)?.frame ?? .zero
         let mins = max(TimelineDateMath.minimumBlockMinutes, Int((item.placement.fullInterval.duration / 60).rounded()))
-        let payload = TimelineDragPayload(source: .pageLine(lineID: item.lineID, durationMinutes: mins, grabOffsetY: min(max(0, touch.y - f.minY), max(0, f.height))), canReturnToInbox: store.canReturnLineToInbox(lineID: item.lineID))
+        let payload = TimelineDragPayload(source: .pageLine(lineID: item.lineID, durationMinutes: mins, grabOffsetY: min(max(0, touch.y - f.minY), max(0, f.height))), canReturnToInbox: store.inboxReturnObstacle(lineID: item.lineID) == nil)
         return [payload.makeDragItem(title: item.presentation.title, symbolName: item.presentation.symbolName, tint: item.presentation.accentColor)]
     }
 
@@ -717,11 +718,12 @@ final class DayTimelineViewController: UIViewController,
 
     private func presentSheet(_ controller: UIViewController) {
         setSelectedLine(nil)
-        let nav = SheetNavigationController(rootViewController: controller)
-        nav.modalPresentationStyle = .formSheet
-        nav.sheetPresentationController?.detents = [.large()]
-        nav.sheetPresentationController?.showsGrabberForTouch()
-        present(nav, animated: true)
+        planActions.presentSheet(controller)
+    }
+
+    private func editPlan(_ lineID: UUID) {
+        setSelectedLine(nil)
+        planActions.editPlan(lineID: lineID, displayedDay: day)
     }
 
     private func presentBlockEditor(mode: TimelineBlockEditorViewController.Mode) {

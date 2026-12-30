@@ -212,7 +212,7 @@ final class HomeViewController: UIViewController {
         _ = store.taskReadModelRevision
 
         weekStrip.configure(.init(selected: selectedDay, today: actualToday, calendar: calendar) { [weak self] day in
-            self?.dots(on: day, calendar: calendar, now: now) ?? []
+            self?.hasActivity(on: day, calendar: calendar, now: now) ?? false
         })
 
         context.presentationRouter.shownDay = selectedDay
@@ -220,14 +220,6 @@ final class HomeViewController: UIViewController {
         dayPage.isRecordsExpanded = isRecordsExpanded
 
         timeline.day = selectedDay
-    }
-
-    /// A gray dot stands for a day with only text or records.
-    private func dots(on day: Date, calendar: Calendar, now: Date) -> [UIColor] {
-        let planned = store.scheduledPageLines(overlapping: TimelineDateMath.dayInterval(for: day, calendar: calendar))
-            + store.unscheduledTaskLines(forDayKey: TaskRecurrenceDayKey.value(for: day, timeZone: calendar.timeZone))
-        guard planned.isEmpty else { return planned.map { TimelineLinePresentation(line: $0, store: store).accentColor } }
-        return hasActivity(on: day, calendar: calendar, now: now) ? [.tertiaryLabel] : []
     }
 
     private func hasActivity(on day: Date, calendar: Calendar = .current, now: Date = Date()) -> Bool {

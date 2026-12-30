@@ -125,7 +125,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         metaLabel.attributedText = meta(item, style: style)
         // The end may go below the start, but must be there.
         metaLabel.numberOfLines = narrow ? 3 : 1
-        metaLabel.adjustsFontSizeToFitWidth = !crowded
+        metaLabel.adjustsFontSizeToFitWidth = !narrow
         let titleStyle: UIFont.TextStyle = narrow ? .footnote : .subheadline
         titleLabel.numberOfLines = crowded ? 4 : 2
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
@@ -155,7 +155,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
             if narrow {
                 // Its circle stands clear of the bar.
                 $0.leading.equalToSuperview().offset(4)
-                $0.bottom.equalToSuperview()
+                $0.top.equalTo(textStack.snp.bottom)
             } else {
                 $0.trailing.equalToSuperview()
                 $0.top.lessThanOrEqualToSuperview().offset(4)
@@ -167,7 +167,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
             if narrow {
                 $0.leading.equalTo(capsuleView.snp.trailing).offset(4)
                 $0.trailing.equalToSuperview().inset(2)
-                $0.bottom.lessThanOrEqualTo(checkboxButton.snp.top)
+                $0.bottom.lessThanOrEqualToSuperview().inset(Theme.minimumTarget)
             } else {
                 $0.leading.equalToSuperview().offset(Self.standardTextLeading)
                 // The circle is smaller than its button.
@@ -385,6 +385,8 @@ final class TimelineAxisLineView: UICollectionReusableView {
     func configure(_ axisLine: DayTimelineGeometry.AxisLine, gutterWidth: CGFloat) {
         self.gutterWidth = gutterWidth
         isNow = axisLine.isNow
+        // Below the hint of an empty day.
+        layer.zPosition = isNow ? 0 : -2
         label.font = Theme.font(isNow ? .caption2 : .caption1, weight: isNow ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection)
         label.text = TimeDisplayFormatter.hourMinute(axisLine.date)
         label.isHidden = axisLine.hidesLabel

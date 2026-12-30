@@ -151,13 +151,35 @@ final class TimelinePlanActions {
     weak var toastHost: UIViewController?
     private let onReveal: ((UUID) -> Void)?
     private let onUndoNavigate: ((UUID, Date) -> Void)?
+    /// Not on the page of a task, which is open already.
+    let offersOpenTask: Bool
     var store: TimeTrackerStore { context.store }
 
-    init(context: SceneContext, toastHost: UIViewController, onReveal: ((UUID) -> Void)? = nil, onUndoNavigate: ((UUID, Date) -> Void)? = nil) {
+    init(context: SceneContext, toastHost: UIViewController, onReveal: ((UUID) -> Void)? = nil, onUndoNavigate: ((UUID, Date) -> Void)? = nil, offersOpenTask: Bool = true) {
         self.context = context
+        self.offersOpenTask = offersOpenTask
         self.toastHost = toastHost
         self.onReveal = onReveal
         self.onUndoNavigate = onUndoNavigate
+    }
+
+    /// The sheet that changes a planned line.
+    func editPlan(lineID: UUID, displayedDay: Date = Date()) {
+        presentSheet(TimelineBlockEditorViewController(actions: self, mode: .editLine(lineID: lineID, displayedDay: displayedDay)))
+    }
+
+    /// The sheet that plans a task, from the first free time of the day on.
+    func planTask(_ taskID: UUID, on day: Date = Date()) {
+        let minutes = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: store.task(for: taskID)?.estimatedSeconds)
+        presentSheet(TimelineBlockEditorViewController(actions: self, mode: .create(day: day, startsAt: nil, defaultMinutes: minutes, preselectedTaskID: taskID)))
+    }
+
+    func presentSheet(_ controller: UIViewController) {
+        let nav = SheetNavigationController(rootViewController: controller)
+        nav.modalPresentationStyle = .formSheet
+        nav.sheetPresentationController?.detents = [.large()]
+        nav.sheetPresentationController?.showsGrabberForTouch()
+        toastHost?.present(nav, animated: true)
     }
 
     @discardableResult
@@ -173,7 +195,8 @@ final class TimelinePlanActions {
             let copy = Self.copy(for: change)
             let undoDay = Self.day(for: change.before)
             context.registerUndo(name: copy.actionName, toastIn: showsToast ? toastHost : nil, message: copy.banner, onUndone: { [onUndoNavigate] in
-                onUndoNavigate?(change.lineID, undoDay)
+                // A plan that was new is on no day now.
+                if reveals, !change.before.isDeleted { onUndoNavigate?(change.lineID, undoDay) }
                 onUndone?()
             }) { try $0.undoPlanChange(change) }
             if reveals { onReveal?(change.lineID) }
@@ -190,7 +213,7 @@ final class TimelinePlanActions {
     }
 
     @discardableResult
-    func toggleCompletion(_ lineID: UUID, showsToast: Bool = true, onUndone: (() -> Void)? = nil) -> Bool {
+    func toggleCompletion(_ lineID: UUID, reveals: Bool = true, showsToast: Bool = true, onUndone: (() -> Void)? = nil) -> Bool {
         guard let line = store.pageLine(id: lineID) else { return false }
         let presentation = TimelineLinePresentation(line: line, store: store)
         let isCompleted = !presentation.isCompleted
@@ -198,14 +221,16 @@ final class TimelinePlanActions {
         let title = presentation.stepText ?? presentation.title
         let day = Self.day(startsAt: line.startsAt, dayKey: line.dayKey)
         let name = String(format: AppStrings.localized(isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"), DayPageViewController.undoDayText(for: day), title)
+        let wasTaskCompleted = store.workTask(of: line)?.isCompleted
         func message() -> String {
-            guard isCompleted, presentation.stepText == nil, let task = store.workTask(of: line), !task.isCompleted, !store.isTaskRecurrenceTemplate(task) else {
+            // Of a task with several plans only this part may have changed.
+            guard presentation.stepText == nil, let task = store.workTask(of: line), task.isCompleted == wasTaskCompleted, !store.isTaskRecurrenceTemplate(task) else {
                 return String(format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
             }
-            return String(format: AppStrings.localized("timeline.undo.partDoneFormat"), title, Self.placeText(PlanChange.Line(line, title: title), from: Calendar.current.startOfDay(for: Date())))
+            return String(format: AppStrings.localized(isCompleted ? "timeline.undo.partDoneFormat" : "timeline.undo.partReopenedFormat"), title, Self.placeText(PlanChange.Line(line, title: title), from: Calendar.current.startOfDay(for: Date())))
         }
         return context.setCompletionWithUndo(name: name, toastIn: showsToast ? toastHost : nil, toastMessage: message(), onUndone: { [onUndoNavigate] in
-            onUndoNavigate?(lineID, day)
+            if reveals { onUndoNavigate?(lineID, day) }
             onUndone?()
         }) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
     }
@@ -265,7 +290,7 @@ final class TimelinePlanActions {
         add(isCompleted ? "task.action.reopen" : "timeline.action.markComplete", isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle") { [self] in
             toggleCompletion(lineID)
         }
-        if let taskID = store.pageTaskID(of: line) ?? line.taskID {
+        if offersOpenTask, let taskID = store.pageTaskID(of: line) ?? line.taskID {
             add("page.menu.openTask", "arrow.up.forward.app") { [self] in store.openTaskDetail(taskID, in: .today) }
         }
         add("page.menu.removeFromToday", "minus.circle", group: .leaveDay, destructive: true) { [self] in
@@ -278,9 +303,10 @@ final class TimelinePlanActions {
     }
 
     func returnToInboxAction(lineID: UUID, handler: @escaping () -> Void) -> RowAction {
-        RowAction(
+        let obstacle = store.inboxReturnObstacle(lineID: lineID)
+        return RowAction(
             title: AppStrings.localized("timeline.action.returnToInbox"), symbol: "tray", group: .leaveDay,
-            isEnabled: store.canReturnLineToInbox(lineID: lineID), disabledReason: AppStrings.localized("timeline.inbox.cannotReturn"),
+            isEnabled: obstacle == nil, disabledReason: obstacle,
             handler: handler
         )
     }

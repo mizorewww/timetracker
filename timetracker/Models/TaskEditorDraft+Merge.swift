@@ -1,5 +1,11 @@
 import Foundation
 
+/// What a task can have besides its name and look.
+nonisolated enum TaskContent {
+    case completion, parent, category, records, page, plans, subtasks
+    case notes, estimate, startDay, due, reminder, checklist, quantity, recurrence
+}
+
 /// Saving compares each field with the stored task, not the task as a whole.
 /// So an edit never collides with a change made elsewhere: a field edited here
 /// keeps the edit, and every other one follows the store.
@@ -9,17 +15,19 @@ nonisolated extension TaskEditorDraft {
         self != stored && normalized(over: stored) != stored
     }
 
-    /// Whether more than the name, the look and the place is different from `original`.
-    func hasContent(beyond original: TaskEditorDraft) -> Bool {
+    /// What is different from `original`, other than the name, the look and the place.
+    func content(beyond original: TaskEditorDraft) -> [TaskContent] {
         let (current, original) = (normalized(over: original), original.normalized(over: original))
-        return current.notes != original.notes
-            || current.estimatedMinutes != original.estimatedMinutes
-            || current.startDayKey != original.startDayKey
-            || current.dueAt != original.dueAt
-            || current.remindAt != original.remindAt
-            || current.checklistItems != original.checklistItems
-            || current.quantityGoal != original.quantityGoal
-            || current.recurrence != original.recurrence
+        return [
+            (TaskContent.notes, current.notes != original.notes),
+            (.estimate, current.estimatedMinutes != original.estimatedMinutes),
+            (.startDay, current.startDayKey != original.startDayKey),
+            (.due, current.dueAt != original.dueAt),
+            (.reminder, current.remindAt != original.remindAt),
+            (.checklist, current.checklistItems != original.checklistItems),
+            (.quantity, current.quantityGoal != original.quantityGoal),
+            (.recurrence, current.recurrence != original.recurrence),
+        ].filter(\.1).map(\.0)
     }
 
     /// As it is stored: without stray whitespace, and without checklist items

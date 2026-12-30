@@ -20009,6 +20009,29 @@
         }
       }
     },
+    "timeline.editor.todayFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No free time left today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天没有空档了"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天沒有空檔了"
+          }
+        }
+      }
+    },
     "timeline.emptyPlan.hint": {
       "extractionState": "manual",
       "localizations": {
@@ -20078,25 +20101,117 @@
         }
       }
     },
-    "timeline.inbox.cannotReturn": {
+    "timeline.inbox.completed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task is completed or has records, dates, or other details, so it can’t be returned to the Inbox."
+            "value": "This task is completed, so it can’t return to the Inbox."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个任务已完成或已有记录、日期等内容，不能退回收件箱。"
+            "value": "这个任务已完成，不能退回收件箱。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個任務已完成或已有記錄、日期等內容，無法退回收件匣。"
+            "value": "這個任務已完成，不能退回收件箱。"
+          }
+        }
+      }
+    },
+    "timeline.inbox.content.page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "content on its page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务页里的内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任務頁裡的內容"
+          }
+        }
+      }
+    },
+    "timeline.inbox.content.parent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a parent task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上级任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上層任務"
+          }
+        }
+      }
+    },
+    "timeline.inbox.content.plans": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "other plans"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "别的安排"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別的安排"
+          }
+        }
+      }
+    },
+    "timeline.inbox.hasContentFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can’t return to the Inbox. This task has: %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个任务有%@，不能退回收件箱。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個任務有%@，不能退回收件箱。"
           }
         }
       }
@@ -20211,6 +20326,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "改到明天 %@"
+          }
+        }
+      }
+    },
+    "timeline.replan.next": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一项"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一項"
           }
         }
       }
@@ -20507,6 +20645,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%1$@」完成了 %2$@ 這一段"
+          }
+        }
+      }
+    },
+    "timeline.undo.partReopenedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”: reopened the %2$@ part"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”重开了 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」重開了 %2$@ 這一段"
           }
         }
       }

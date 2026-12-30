@@ -21,13 +21,22 @@ extension TimeTrackerStore {
         return DateInterval(start: startsAt, duration: TimeInterval(resolvedPlannedMinutes(for: line) * 60))
     }
 
-    func canReturnLineToInbox(lineID: UUID) -> Bool {
+    /// Why the line cannot go back to the inbox, or nil when it can.
+    func inboxReturnObstacle(lineID: UUID) -> String? {
         _ = pageLinesRevision
         _ = taskReadModelRevision
         _ = analyticsRevision
         _ = checklistItems
-        guard let modelContext else { return false }
-        return (try? StoreScopedPageLineCommandCoordinator.canReturnLineToInbox(lineID: lineID, in: modelContext)) ?? false
+        guard let modelContext, let result = try? StoreScopedPageLineCommandCoordinator.inboxReturn(ofLine: lineID, in: modelContext)
+        else { return AppStrings.localized("undo.refused.itemChanged") }
+        guard result.obstacles.isEmpty == false else { return nil }
+        guard result.obstacles.contains(.completion) == false else { return AppStrings.localized("timeline.inbox.completed") }
+        var names: [String] = []
+        for name in result.obstacles.map(\.name) where names.contains(name) == false { names.append(name) }
+        return String(
+            format: AppStrings.localized("timeline.inbox.hasContentFormat"),
+            names.formatted(.list(type: .and).locale(AppStrings.resolvedLocale))
+        )
     }
 
     /// Visible scheduled task lines intersecting `dayInterval` (including
@@ -157,5 +166,28 @@ extension TimeTrackerStore {
         try !performStoreCommand(eventsForOutcome: { $0 }) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).undoPlanChange(change)
         }.isEmpty
+    }
+}
+
+private extension TaskContent {
+    var name: String {
+        let key = switch self {
+        case .completion: "editor.checklist.state.completed"
+        case .parent: "timeline.inbox.content.parent"
+        case .category: "analytics.group.category"
+        case .records: "settings.timeRecords"
+        case .page: "timeline.inbox.content.page"
+        case .plans: "timeline.inbox.content.plans"
+        case .subtasks: "task.detail.children"
+        case .notes: "editor.task.notes"
+        case .estimate: "task.attr.estimate"
+        case .startDay: "task.attr.start"
+        case .due: "task.attr.due"
+        case .reminder: "task.attr.remind"
+        case .checklist: "editor.checklist.title"
+        case .quantity: "task.attr.quantity"
+        case .recurrence: "task.attr.repeat"
+        }
+        return AppStrings.localized(key).lowercased(with: AppStrings.resolvedLocale)
     }
 }

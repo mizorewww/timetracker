@@ -52,6 +52,10 @@ enum UndoToast {
         if let entry = undoManager?.topRetainedOwner as? UndoToastEntry { present(entry, in: viewController, onOpen: nil) }
     }
 
+    static func latestMessage(in undoManager: UndoManager?) -> String? {
+        (undoManager?.topRetainedOwner as? UndoToastEntry)?.message
+    }
+
     private static func registerEntry(
         in undoManager: UndoManager?, message: String, actionName: String?, allowsRedo: Bool = false,
         timerChange: TimerChange? = nil, undo: @escaping () -> UndoStepOutcome

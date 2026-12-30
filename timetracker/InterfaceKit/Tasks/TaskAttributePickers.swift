@@ -175,8 +175,7 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
                     selection.selectedDate = selectedDay
                 }
                 isChanged = selectedDay != nil
-                timeField.hide(when: isTimeEnabled == false)
-                TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 380)
+                timeField.alpha = isTimeEnabled ? 1 : 0
             }, for: .valueChanged)
 
             timeRow.alignment = .center
@@ -184,7 +183,8 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
             timeRow.addArrangedSubview(timeLabel)
             timeRow.addArrangedSubview(timeField)
             timeRow.addArrangedSubview(timeSwitch)
-            timeField.hide(when: isTimeEnabled == false)
+            // It keeps its place, so that the switch does too.
+            timeField.alpha = isTimeEnabled ? 1 : 0
             stack.addArrangedSubview(timeRow)
         }
 

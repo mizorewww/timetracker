@@ -69,10 +69,10 @@ struct ManualTimeDraft: Identifiable, Equatable {
     var endedAt: Date
     var note: String
 
-    init(taskID: UUID?, startedAt: Date) {
+    init(taskID: UUID?, interval: DateInterval) {
         self.taskID = taskID
-        self.startedAt = startedAt
-        endedAt = startedAt.addingTimeInterval(30 * 60)
+        startedAt = interval.start
+        endedAt = interval.end
         note = ""
     }
 }

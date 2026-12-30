@@ -64,7 +64,7 @@ struct RunningRecordTests {
         let records = StoreScopedSegmentCommandCoordinator(
             session: StoreMutationSession(container: context.container), nowProvider: { now }
         )
-        var manual = ManualTimeDraft(taskID: taskID, startedAt: now.addingTimeInterval(-3600))
+        var manual = ManualTimeDraft(taskID: taskID, interval: DateInterval(start: now.addingTimeInterval(-3600), duration: 30 * 60))
         _ = try records.addManualTime(draft: manual, taskID: taskID)
         let segment = try #require(try context.fetch(FetchDescriptor<TimeSegment>()).first)
         let session = try #require(try context.fetch(FetchDescriptor<TimeSession>()).first)

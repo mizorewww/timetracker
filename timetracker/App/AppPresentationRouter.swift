@@ -170,14 +170,17 @@ extension AppPresentationRouter {
         ))
     }
 
+    /// Starts with `interval`, or else with the last half hour, at the same time on `day` when that is over.
     @discardableResult
-    func presentManualTime(taskID: UUID? = nil, using store: TimeTrackerStore) -> Bool {
+    func presentManualTime(
+        taskID: UUID? = nil, interval: DateInterval? = nil, on day: Date? = nil, using store: TimeTrackerStore
+    ) -> Bool {
         // A task that no longer takes time leaves the choice open.
         let shownID = taskID ?? store.openWorkTask?.id ?? store.defaultTask?.id
         let target = shownID.flatMap { store.canRecordTime(forTaskID: $0) ? $0 : nil }
-        let start = Date().addingTimeInterval(-30 * 60)
+        let start = store.recordDate(forTaskID: target, on: day, at: Date().addingTimeInterval(-30 * 60))
         return present(.manualTime(ManualTimeDraft(
-            taskID: target, startedAt: target.map { store.recordDate(forTaskID: $0, at: start) } ?? start
+            taskID: target, interval: interval ?? DateInterval(start: start, duration: 30 * 60)
         )))
     }
 

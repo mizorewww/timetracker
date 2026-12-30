@@ -566,7 +566,7 @@ nonisolated struct CommandLineService: Sendable {
             for (id, row) in gone {
                 let version = known.versions[table.name]?[id.uuidString]
                 if version != nil, version == versions[table.name]?[id]?.toJSON.stringValue { continue }
-                let name = "\(table.name) (\(id.uuidString))\(titles[id].map { " \"\($0)\"" } ?? "")\(table.name == "segments" ? " \(span(of: row))" : "")"
+                let name = "\(table.name) (\(id.uuidString))\(titles[id].map { " \"\($0)\"" } ?? "")\(table.name == "segments" ? " of session \(row["sessionID"]?.stringValue?.prefix(8) ?? "null"), \(span(of: row))" : "")"
                 if known.versions[table.name] == nil {
                     unread.append(name)
                     unreadTables.insert(table.name)
@@ -581,7 +581,7 @@ nonisolated struct CommandLineService: Sendable {
         guard !unread.isEmpty else { return }
         var hints: [String] = []
         if !unreadTables.isEmpty { hints.append("Add \(unreadTables.sorted().joined(separator: ",")) to --tables.") }
-        if let first = unreadDays.min(), let last = unreadDays.max() { hints.append("Read \(first) to \(last) too, or delete only the segments that were read.") }
+        if let first = unreadDays.min(), let last = unreadDays.max() { hints.append("Read \(first == last ? first : "\(first) to \(last)") too, or delete only the segments that were read.") }
         throw CommandLineError(code: .refused, message: "This would also delete what was not read: \(unread.sorted().joined(separator: "; ")). \(hints.joined(separator: " "))")
     }
 

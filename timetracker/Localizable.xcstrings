@@ -17027,19 +17027,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task repeats and has no task on that day, so the time has nowhere to go."
+            "value": "This task repeats, but has no task on that day."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个重复任务那天没有安排，时间没有地方记。"
+            "value": "这个重复任务在那一天没有安排。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個重複任務那天沒有安排，時間沒有地方記。"
+            "value": "這個重複任務在那一天沒有安排。"
           }
         }
       }
@@ -17194,13 +17194,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个任务那天已跳过，不能记时间。"
+            "value": "这个任务在那一天已跳过。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個任務那天已跳過，不能記時間。"
+            "value": "這個任務在那一天已跳過。"
           }
         }
       }

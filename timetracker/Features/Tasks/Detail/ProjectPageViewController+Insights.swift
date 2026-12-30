@@ -308,6 +308,7 @@ extension ProjectPageViewController {
             rows.append(value("remaining", DurationFormatter.compact(remaining)))
         }
         if rollup.projectedDays != nil { rows.append(value("projectedDays", rollup.projectedDaysDisplayText)) }
+        guard rows.contains(where: { $0.id != "forecast.child" }) else { return nil }
         rows.append(value("confidence", rollup.confidence.displayName))
         return ListSection(
             id: "forecast",
@@ -321,14 +322,14 @@ extension ProjectPageViewController {
         )
     }
 
-    /// `workedSeconds` stands in the row that opened these. No number is written twice.
-    func analyticsSections(_ task: TaskNode, workedSeconds: Int) -> [ListSection] {
+    /// A single record says all there is by itself.
+    func analyticsSections(_ task: TaskNode) -> [ListSection] {
         let request = store.taskAnalyticsSnapshotRequest(
             for: task, range: range, referenceDate: clock.now, liveNow: clock.now
         )
         let records = store.visibleRecentSegments(forTaskIDs: request.taskIDs)
         guard records.isEmpty == false, let snapshot = store.taskAnalyticsSnapshot(for: request, now: clock.now) else { return [] }
-        return [summarySection(snapshot, workedSeconds: workedSeconds), recordsSection(records)]
+        return (records.count > 1 ? [summarySection(snapshot)] : []) + [recordsSection(records)]
     }
 
     private func timeRow(
@@ -345,19 +346,19 @@ extension ProjectPageViewController {
         )
     }
 
-    private func summarySection(_ snapshot: TaskAnalyticsSnapshot, workedSeconds: Int) -> ListSection {
-        let total = snapshot.totals.grossSeconds, direct = snapshot.directSeconds, children = snapshot.descendantSeconds
+    private func summarySection(_ snapshot: TaskAnalyticsSnapshot) -> ListSection {
+        let total = snapshot.totals.grossSeconds, wall = snapshot.totals.wallSeconds
+        let direct = snapshot.directSeconds, children = snapshot.descendantSeconds
         var rows = [rangeRow]
-        var shown = Set([workedSeconds, 0].map { DurationFormatter.compact($0) })
-        func add(_ name: String, _ title: String, _ seconds: Int, symbol: String, tint: UIColor) {
-            guard shown.insert(DurationFormatter.compact(seconds)).inserted else { return }
-            rows.append(timeRow(name, title, seconds, symbol: symbol, tint: tint))
-        }
         if total == 0 {
             rows.append(.empty(id: "analysis.empty", key: "task.detail.emptyRange", symbol: "chart.bar"))
+        } else {
+            rows.append(timeRow("summary.gross", AppStrings.grossTime, total, symbol: "square.stack.3d.up", tint: Theme.grossTime))
         }
-        add("summary.gross", AppStrings.grossTime, total, symbol: "square.stack.3d.up", tint: Theme.grossTime)
-        add("summary.wall", AppStrings.wallTime, snapshot.totals.wallSeconds, symbol: "clock", tint: Theme.wallTime)
+        // Only timers that ran side by side make these two.
+        if total - wall >= 60 {
+            rows.append(timeRow("summary.wall", AppStrings.wallTime, wall, symbol: "clock", tint: Theme.wallTime))
+        }
         if direct > 0, children > 0 {
             rows.append(ListRow(id: "analysis.contribution", content: [direct, children], configuration: { _ in
                 ViewConfiguration<TaskContributionView>(make: { TaskContributionView() }) {
@@ -367,19 +368,22 @@ extension ProjectPageViewController {
         }
         // The rows by task further down hold the direct time, and that of a single subtask.
         if snapshot.childBreakdown.count > 2 {
-            add(
+            rows.append(timeRow(
                 "summary.children", AppStrings.localized("task.detail.children"), children,
                 symbol: "point.3.connected.trianglepath.dotted", tint: Theme.subtaskTime
-            )
+            ))
         }
-        add(
-            "analysis.longest", AppStrings.localized("analytics.rhythm.longest"), snapshot.rhythm.longestContinuousSeconds,
-            symbol: "arrow.left.and.right", tint: .systemIndigo
-        )
-        add(
-            "analysis.average", AppStrings.localized("analytics.rhythm.averageSegment"), snapshot.rhythm.averageSegmentSeconds,
-            symbol: "timer", tint: .systemBlue
-        )
+        // A single record is its own longest and average.
+        if snapshot.rhythm.segmentCount > 1 {
+            rows.append(timeRow(
+                "analysis.longest", AppStrings.localized("analytics.rhythm.longest"), snapshot.rhythm.longestContinuousSeconds,
+                symbol: "arrow.left.and.right", tint: .systemIndigo
+            ))
+            rows.append(timeRow(
+                "analysis.average", AppStrings.localized("analytics.rhythm.averageSegment"), snapshot.rhythm.averageSegmentSeconds,
+                symbol: "timer", tint: .systemBlue
+            ))
+        }
         if snapshot.quality.switchCount > 0 {
             rows.append(.detail(
                 id: "analysis.switches",

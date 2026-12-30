@@ -271,7 +271,7 @@ final class ProjectPageViewController: PageEditorViewController {
         if isTimeAndRecordsExpanded {
             lowerSections += quantitySections
             if let forecast = forecastSection { lowerSections.append(forecast) }
-            lowerSections += analyticsSections(task, workedSeconds: workedSeconds)
+            lowerSections += analyticsSections(task)
             lowerSections.append(heatmapSection(for: task))
         }
 

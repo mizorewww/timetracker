@@ -434,26 +434,19 @@ final class DayTimelineViewController: UIViewController,
     private func configureTray(tasks: [TaskNode], unscheduled: [PageLine], calendar: Calendar) {
         let allDay = AppStrings.localized("timeline.allDay")
         let toPlan = AppStrings.localized("timeline.replan.unscheduled")
-        func dueDetail(_ date: Date) -> (text: String, isLate: Bool) {
-            let text = calendar.isDate(date, inSameDayAs: day)
-                ? (TaskAttributeFormatter.hasExplicitDueTime(date) ? TimeDisplayFormatter.hourMinute(date, calendar: calendar) : allDay)
-                : String(format: AppStrings.localized("task.attr.due.valueFormat"), TaskAttributeFormatter.shortDayLabel(for: date))
-            return (text, TaskAttributeFormatter.isDueOverdue(date))
-        }
         let taskChips = tasks.map { task in
             let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
             let est = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task.estimatedSeconds)
-            let due = task.dueAt.map(dueDetail)
-            return TimelineTrayChip(id: "timeline.tray.task.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, detail: due?.text, isDue: due != nil, isLate: due?.isLate == true, accessibilityLabel: "\(task.title), \(task.dueAt.map { TaskAttributeFormatter.dueText(date: $0) } ?? toPlan)", payload: TimelineDragPayload(source: .task(taskID: task.id, durationMinutes: est)))
+            let due = task.dueAt.map { TimelineLinePresentation.Due($0, on: day, plannedEnd: nil) }
+            return TimelineTrayChip(id: "timeline.tray.task.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, detail: due?.text, isDue: due != nil, isLate: due?.isLate == true, accessibilityLabel: "\(task.title), \(due?.text ?? toPlan)", payload: TimelineDragPayload(source: .task(taskID: task.id, durationMinutes: est)))
         }
         let events = store.countdownEvents(on: day, calendar: calendar).map {
             TimelineTrayChip(id: "timeline.allDay.event.\($0.id.uuidString)", symbolName: "calendar", title: $0.title, tint: .secondaryLabel, detail: allDay, accessibilityLabel: "\($0.title), \(allDay)", payload: nil)
         }
         let unscheduledChips = unscheduled.map { line in
             let p = TimelineLinePresentation(line: line, store: store)
-            let due = p.isCompleted ? nil : store.workTask(of: line)?.dueAt.map(dueDetail)
             let details = [p.title, toPlan, p.due?.text].compactMap(\.self)
-            return TimelineTrayChip(id: "timeline.tray.unscheduled.\(line.id.uuidString)", symbolName: p.symbolName, title: p.title, tint: p.accentColor, detail: due?.text, isDue: due != nil, isLate: due?.isLate == true, accessibilityLabel: details.joined(separator: ", "), isCompleted: p.isCompleted, isStruck: p.isCompleted && p.stepText == nil, payload: TimelineDragPayload(source: .pageLine(lineID: line.id, durationMinutes: p.minutes, grabOffsetY: nil)))
+            return TimelineTrayChip(id: "timeline.tray.unscheduled.\(line.id.uuidString)", symbolName: p.symbolName, title: p.title, tint: p.accentColor, detail: p.due?.text, isDue: p.due != nil, isLate: p.due?.isLate == true, accessibilityLabel: details.joined(separator: ", "), isCompleted: p.isCompleted, isStruck: p.isCompleted && p.stepText == nil, payload: TimelineDragPayload(source: .pageLine(lineID: line.id, durationMinutes: p.minutes, grabOffsetY: nil)))
         }
         let inboxChips = store.openInboxItems.map {
             TimelineTrayChip(id: "timeline.tray.inbox.\($0.id.uuidString)", symbolName: "tray", title: $0.title, tint: .tintColor, accessibilityLabel: $0.title, payload: TimelineDragPayload(source: .inboxItem(itemID: $0.id)))

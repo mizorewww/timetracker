@@ -1,34 +1,46 @@
 import UIKit
 
-/// Everything a task's row or menu offers, plus the shared undoable execution
-/// entry points for completing, archiving, deleting, and moving tasks.
+/// What can be done with a task, the same wherever it is shown, plus the shared
+/// undoable commands for completing, archiving, deleting, and moving tasks.
+/// A page adds what only it offers to `menu`.
 struct TaskActions {
-    /// Every action, in menu order.
-    let menu: [RowAction]
-    let leadingSwipe: [RowAction]
-    let trailingSwipe: [RowAction]
+    /// Stop, or start or switch to it. Nil for a task that cannot be timed.
+    let timer: RowAction?
+    let alongside: RowAction?
+    let complete: RowAction
+    let favorite: RowAction
+    let subtask: RowAction
+    let addTime: RowAction?
+    let move: RowAction
+    let archive: RowAction
+    let delete: RowAction
+
+    var menu: [RowAction] {
+        [timer, alongside, complete, favorite, subtask, addTime, move, archive, delete].compactMap(\.self)
+    }
 
     /// - Parameters:
-    ///   - presenter: where undo toasts appear; nil performs the action without
-    ///     a toast.
-    ///   - preservingDestination: where saving a new subtask returns to; nil
-    ///     keeps the destination that is current when it is created.
+    ///   - toastHost: where the toast appears instead, when the task's own page closes.
+    ///   - settle: runs before every action, for a page that has text to save first.
     init(
         task: TaskNode,
         context: SceneContext,
-        presenter: UIViewController? = nil,
-        preservingDestination: TimeTrackerStore.DesktopDestination? = nil
+        presenter: UIViewController,
+        toastHost: UIViewController? = nil,
+        settle: @escaping () -> Void = {}
     ) {
         let store = context.store
-        let router = context.presentationRouter
         let taskID = task.id
         // Timing and completing a repeating task is about its latest occurrence.
-        let actionTask = store.rowActionTarget(for: task).actionTask
-        let isAvailableForTracking = store.isTaskAvailableForTracking(actionTask)
-        let isVisible = store.isTaskVisible(task)
+        let target = store.rowActionTarget(for: task)
+        let actionTask = target.actionTask
+        let isBlocked = store.hasActiveTimer(inTaskSubtree: taskID)
+        let onTask = { [weak presenter] (action: (TaskNode, UIViewController) -> Void) in
+            settle()
+            guard let latest = store.task(for: taskID), let presenter else { return }
+            action(latest, presenter)
+        }
 
-        var timer: RowAction?
-        var alongside: RowAction?
         if let segment = store.activeSegment(for: actionTask.id) {
             timer = RowAction(
                 title: AppStrings.localized("timer.action.stop"),
@@ -36,10 +48,12 @@ struct TaskActions {
                 group: .timer,
                 tint: .systemRed
             ) {
+                settle()
                 TaskTimerButton.playFeedback()
                 context.stop(segment)
             }
-        } else if isAvailableForTracking {
+            alongside = nil
+        } else if store.isTaskAvailableForTracking(actionTask) {
             let kind = store.timerActionKind(for: actionTask)
             let switches = kind == .switchTimer
             timer = RowAction(
@@ -49,50 +63,85 @@ struct TaskActions {
                 group: .timer,
                 tint: .tintColor
             ) {
+                settle()
                 TaskTimerButton.playFeedback()
                 context.start(actionTask)
             }
-            if switches {
-                alongside = TaskTimerButton.startAlongsideAction {
-                    context.start(actionTask, alongside: true)
-                }
-            }
+            alongside = switches ? TaskTimerButton.startAlongsideAction {
+                settle()
+                context.start(actionTask, alongside: true)
+            } : nil
+        } else {
+            timer = nil
+            alongside = nil
         }
 
-        let subtask = isVisible ? RowAction(
+        complete = RowAction(
+            title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
+            symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle",
+            tint: .systemGreen
+        ) {
+            onTask { Self.toggleCompleted([$0], in: context, presenter: $1) }
+        }
+
+        let isFavorited = store.isFavorited(target)
+        favorite = RowAction(
+            title: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite"),
+            swipeTitle: AppStrings.localized(isFavorited ? "tasks.swipe.unfavorite" : "tasks.swipe.favorite"),
+            symbol: isFavorited ? "star.slash" : "star.fill",
+            tint: .systemOrange
+        ) {
+            onTask { Self.toggleFavorite(store.rowActionTarget(for: $0), in: context, presenter: $1) }
+        }
+
+        subtask = RowAction(
             title: AppStrings.localized("task.action.newSubtask"),
             swipeTitle: AppStrings.localized("task.swipe.subtask"),
             symbol: "plus",
             tint: .systemGreen
         ) {
-            router.presentNewTask(using: store, parentID: taskID, preservingDestination: preservingDestination)
-        } : nil
+            settle()
+            context.presentationRouter.presentNewTask(using: store, parentID: taskID)
+        }
 
-        let addTime = isAvailableForTracking ? RowAction(
+        addTime = store.isTaskAvailableForTracking(actionTask) ? RowAction(
             title: AppStrings.addTime,
             symbol: "calendar.badge.plus"
-        ) { router.presentManualTime(taskID: actionTask.id, using: store) } : nil
-
-        let isArchiveBlocked = store.hasActiveTimer(inTaskSubtree: taskID)
-        let completion = isVisible ? RowAction(
-            title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
-            symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
-        ) { [weak presenter] in
-            Self.toggleCompleted([task], in: context, presenter: presenter)
+        ) {
+            settle()
+            context.presentationRouter.presentManualTime(taskID: actionTask.id, using: store)
         } : nil
 
-        let archive = isVisible && isArchiveBlocked == false ? RowAction(
+        move = RowAction(
+            title: AppStrings.localized("tasks.action.move"),
+            swipeTitle: AppStrings.localized("project.swipe.move"),
+            symbol: "folder",
+            allowsFullSwipe: false,
+            tint: .systemIndigo
+        ) {
+            onTask { Self.presentMove(for: [$0], in: context, presenter: $1) }
+        }
+
+        archive = RowAction(
             title: AppStrings.localized("task.action.archive"),
             symbol: "archivebox",
+            isEnabled: isBlocked == false,
             allowsFullSwipe: false,
-            tint: .tintColor
-        ) { [weak presenter] in
-            Self.archive([task], in: context, presenter: presenter)
-        } : nil
+            tint: .systemIndigo
+        ) { [weak toastHost] in
+            onTask { Self.archive([$0], in: context, presenter: toastHost ?? $1) }
+        }
 
-        menu = [timer, alongside, completion, subtask, addTime, archive].compactMap(\.self)
-        leadingSwipe = [timer, subtask].compactMap(\.self)
-        trailingSwipe = [archive].compactMap(\.self)
+        delete = RowAction(
+            title: AppStrings.delete,
+            symbol: "trash",
+            isDestructive: true,
+            isEnabled: isBlocked == false,
+            allowsFullSwipe: false,
+            tint: .systemRed
+        ) { [weak toastHost] in
+            onTask { Self.confirmDelete([$0], in: context, presenter: $1, toastHost: toastHost) }
+        }
     }
 
     // MARK: - Shared Undoable Commands
@@ -230,7 +279,6 @@ struct TaskActions {
     @MainActor
     static func presentMove(
         for tasks: [TaskNode],
-        currentCategoryID: UUID? = nil,
         in context: SceneContext,
         presenter: UIViewController,
         onPerformed: (() -> Void)? = nil
@@ -238,11 +286,7 @@ struct TaskActions {
         let unique = uniqueTasks(tasks)
         guard unique.isEmpty == false else { return }
         let topLevel = topLevelTasks(from: unique, in: context.store)
-        let currentDestination = commonDestination(
-            for: topLevel,
-            singleTaskCategoryID: unique.count == 1 ? currentCategoryID : nil,
-            store: context.store
-        )
+        let currentDestination = commonDestination(for: topLevel, store: context.store)
         let excludedIDs = topLevel.reduce(into: Set<UUID>()) { result, task in
             result.formUnion(TaskTreeService.subtreeIDs(of: task.id, tasks: context.store.tasks))
         }
@@ -349,13 +393,12 @@ struct TaskActions {
 
     private static func commonDestination(
         for topLevel: [TaskNode],
-        singleTaskCategoryID: UUID?,
         store: TimeTrackerStore
     ) -> TaskMoveDestination? {
         guard let first = topLevel.first else { return nil }
         if topLevel.count == 1 {
             if let parentID = first.parentID { return .parent(parentID) }
-            return .root(categoryID: singleTaskCategoryID ?? store.effectiveCategory(for: first)?.id)
+            return .root(categoryID: store.effectiveCategory(for: first)?.id)
         }
         let parentIDs = Set(topLevel.map(\.parentID))
         guard parentIDs.count == 1 else { return nil }

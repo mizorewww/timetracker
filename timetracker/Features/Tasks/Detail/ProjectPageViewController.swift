@@ -785,94 +785,33 @@ final class ProjectPageViewController: PageEditorViewController {
         action(self, latest)
     }
 
+    /// Every command saves what is being typed first.
+    private func taskActions(for task: TaskNode, toastHost: UIViewController? = nil) -> TaskActions {
+        TaskActions(task: task, context: context, presenter: self, toastHost: toastHost) { [weak self] in
+            self?.view.endEditing(true)
+            self?.saveNow()
+        }
+    }
+
     private func taskRowTrailingSwipeActions(for task: TaskNode) -> [RowAction] {
-        let isBlocked = store.hasActiveTimer(inTaskSubtree: task.id)
-        let delete = RowAction(
-            title: AppStrings.delete,
-            symbol: "trash",
-            isDestructive: true,
-            isEnabled: isBlocked == false,
-            allowsFullSwipe: false,
-            tint: .systemRed
-        ) { [weak self] in
-            self?.performAfterSettling(on: task.id) { page, latest in
-                TaskActions.confirmDelete([latest], in: page.context, presenter: page)
-            }
-        }
-        let move = RowAction(
-            title: AppStrings.localized("tasks.action.move"),
-            swipeTitle: AppStrings.localized("project.swipe.move"),
-            symbol: "folder",
-            allowsFullSwipe: false,
-            tint: .systemIndigo
-        ) { [weak self] in
-            self?.performAfterSettling(on: task.id) { page, latest in
-                TaskActions.presentMove(for: [latest], in: page.context, presenter: page)
-            }
-        }
-        return [delete, move].filter(\.isEnabled)
+        let actions = taskActions(for: task)
+        return [actions.delete, actions.move].filter(\.isEnabled)
     }
 
     private func taskRowMenuActions(for task: TaskNode, rowID: String) -> [RowAction] {
-        let target = store.rowActionTarget(for: task)
-        let actionTask = target.actionTask
-        let isBlocked = store.hasActiveTimer(inTaskSubtree: task.id)
-
-        var items: [RowAction] = [
-            RowAction(
-                title: AppStrings.localized("page.menu.openTask"),
-                symbol: "arrow.up.forward.square"
-            ) { [weak self] in
-                self?.openSubtask(task.id)
-            },
-            RowAction(
-                title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
-                symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle"
-            ) { [weak self] in
-                self?.performAfterSettling(on: task.id) { page, latest in
-                    TaskActions.toggleCompleted([latest], in: page.context, presenter: page)
-                }
-            },
-            RowAction(
-                title: AppStrings.localized("tasks.action.select"),
-                symbol: "checkmark.square"
-            ) { [weak self] in
-                self?.setMultiSelecting(true, initialRowID: rowID)
-            },
-        ]
-
-        if let skip = skipAction(for: task) { items.append(skip) }
-
-        items += [
-            RowAction(
-                title: AppStrings.localized("tasks.action.move"),
-                symbol: "folder"
-            ) { [weak self] in
-                self?.performAfterSettling(on: task.id) { page, latest in
-                    TaskActions.presentMove(for: [latest], in: page.context, presenter: page)
-                }
-            },
-            RowAction(
-                title: AppStrings.localized("task.action.archive"),
-                symbol: "archivebox",
-                isEnabled: isBlocked == false
-            ) { [weak self] in
-                self?.performAfterSettling(on: task.id) { page, latest in
-                    TaskActions.archive([latest], in: page.context, presenter: page)
-                }
-            },
-            RowAction(
-                title: AppStrings.delete,
-                symbol: "trash",
-                isDestructive: true,
-                isEnabled: isBlocked == false
-            ) { [weak self] in
-                self?.performAfterSettling(on: task.id) { page, latest in
-                    TaskActions.confirmDelete([latest], in: page.context, presenter: page)
-                }
-            },
-        ]
-        return items
+        let open = RowAction(
+            title: AppStrings.localized("page.menu.openTask"),
+            symbol: "arrow.up.forward.square"
+        ) { [weak self] in
+            self?.openSubtask(task.id)
+        }
+        let select = RowAction(
+            title: AppStrings.localized("tasks.action.select"),
+            symbol: "checkmark.square"
+        ) { [weak self] in
+            self?.setMultiSelecting(true, initialRowID: rowID)
+        }
+        return [open] + taskActions(for: task).menu + [skipAction(for: task), select].compactMap(\.self)
     }
 
     func openSubtask(_ subtaskID: UUID) {
@@ -902,9 +841,6 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private var headerMenuElements: [UIMenuElement] {
         guard let task = store.task(for: taskID) else { return [] }
-        let target = store.rowActionTarget(for: task)
-        let actionTask = target.actionTask
-        let isBlocked = store.hasActiveTimer(inTaskSubtree: taskID)
         let hasNotes = isAddingNotes || UserText.note(editingNotesText ?? task.notes) != nil
 
         var items = addActions(showsNotes: hasNotes)
@@ -929,59 +865,8 @@ final class ProjectPageViewController: PageEditorViewController {
 
         if let skip = skipAction(for: task) { items.append(skip) }
 
-        if store.isTaskAvailableForTracking(actionTask) {
-            let targetID = actionTask.id
-            items.append(RowAction(
-                title: AppStrings.addTime,
-                symbol: "calendar.badge.plus"
-            ) { [weak self] in
-                self?.performAfterSettling(on: targetID) { page, latest in
-                    page.context.presentationRouter.presentManualTime(taskID: latest.id, using: page.store)
-                }
-            })
-        }
-
-        items.append(RowAction(
-            title: AppStrings.localized("tasks.action.move"),
-            symbol: "folder"
-        ) { [weak self] in
-            self?.performAfterSettling(on: task.id) { page, latest in
-                TaskActions.presentMove(
-                    for: [latest],
-                    currentCategoryID: page.store.effectiveCategory(for: latest)?.id,
-                    in: page.context,
-                    presenter: page
-                )
-            }
-        })
-
-        let popToastHost = navigationController ?? self
-
-        items.append(RowAction(
-            title: AppStrings.localized("task.action.archive"),
-            symbol: "archivebox",
-            isEnabled: isBlocked == false
-        ) { [weak self, weak popToastHost] in
-            guard let self, let latest = store.task(for: taskID) else { return }
-            view.endEditing(true)
-            TaskActions.archive([latest], in: context, presenter: popToastHost ?? self)
-        })
-
-        items.append(RowAction(
-            title: AppStrings.delete,
-            symbol: "trash",
-            isDestructive: true,
-            isEnabled: isBlocked == false
-        ) { [weak self, weak popToastHost] in
-            guard let self, let latest = store.task(for: taskID) else { return }
-            view.endEditing(true)
-            TaskActions.confirmDelete(
-                [latest],
-                in: context,
-                presenter: self,
-                toastHost: popToastHost
-            )
-        })
+        let actions = taskActions(for: task, toastHost: navigationController)
+        items += [actions.addTime, actions.move, actions.archive, actions.delete].compactMap(\.self)
 
         return RowAction.menu(items)?.children ?? []
     }

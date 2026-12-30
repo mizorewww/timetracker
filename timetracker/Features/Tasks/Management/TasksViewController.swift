@@ -201,8 +201,7 @@ final class TasksViewController: SearchableListViewController {
                 projectRow(
                     for: target,
                     rowID: "search.\(target.displayTask.id.uuidString)",
-                    showsParentPath: true,
-                    categoryID: store.effectiveCategory(for: target.displayTask)?.id
+                    showsParentPath: true
                 )
             }
         )]
@@ -228,8 +227,7 @@ final class TasksViewController: SearchableListViewController {
             projectRow(
                 for: target,
                 rowID: Self.favoriteRowPrefix + target.displayTask.id.uuidString,
-                showsParentPath: false,
-                categoryID: store.effectiveCategory(for: target.displayTask)?.id
+                showsParentPath: false
             )
         }
         return ListSection(
@@ -284,13 +282,12 @@ final class TasksViewController: SearchableListViewController {
         )
     }
 
-    private func rootTaskRow(_ taskID: UUID, in section: TaskTreeSection) -> ListRow? {
+    private func rootTaskRow(_ taskID: UUID, in _: TaskTreeSection) -> ListRow? {
         guard let task = store.task(for: taskID) else { return nil }
         return projectRow(
             for: store.rowActionTarget(for: task),
             rowID: taskID.uuidString,
-            showsParentPath: false,
-            categoryID: section.categoryID
+            showsParentPath: false
         )
     }
 
@@ -373,8 +370,7 @@ final class TasksViewController: SearchableListViewController {
     private func projectRow(
         for target: TaskRowActionTarget,
         rowID: String,
-        showsParentPath: Bool,
-        categoryID: UUID?
+        showsParentPath: Bool
     ) -> ListRow {
         let displayTask = target.displayTask
         let actionTask = target.actionTask
@@ -436,7 +432,7 @@ final class TasksViewController: SearchableListViewController {
             accessibilityHint: AppStrings.localized("tasks.openDetail")
         )
 
-        let actions = rowActions(for: target, currentCategoryID: categoryID, rowID: rowID)
+        let actions = rowActions(for: displayTask, rowID: rowID)
         var row = ListRow(
             id: rowID,
             content: [AnyHashable(content), actions.leading.map(\.title), actions.trailing.map(\.title)],
@@ -528,76 +524,20 @@ final class TasksViewController: SearchableListViewController {
     // MARK: - Actions & Undo
 
     private func rowActions(
-        for target: TaskRowActionTarget,
-        currentCategoryID: UUID?,
-        rowID: String
+        for task: TaskNode, rowID: String
     ) -> (leading: [RowAction], trailing: [RowAction], menu: [RowAction]) {
-        let displayTask = target.displayTask
-        let actionTask = target.actionTask
-        let isFavorited = store.isFavorited(target)
-        let isBlocked = store.hasActiveTimer(inTaskSubtree: displayTask.id)
-
-        let favoriteAction = RowAction(
-            title: AppStrings.localized(isFavorited ? "tasks.action.unfavorite" : "tasks.action.favorite"),
-            swipeTitle: AppStrings.localized(isFavorited ? "tasks.swipe.unfavorite" : "tasks.swipe.favorite"),
-            symbol: isFavorited ? "star.slash" : "star.fill",
-            tint: .systemOrange
-        ) { [weak self] in
-            guard let self else { return }
-            TaskActions.toggleFavorite(target, in: context, presenter: self)
-        }
-
-        let completeAction = RowAction(
-            title: AppStrings.localized(actionTask.isCompleted ? "task.action.reopen" : "task.action.complete"),
-            symbol: actionTask.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle",
-            tint: .systemGreen
-        ) { [weak self] in
-            guard let self else { return }
-            TaskActions.toggleCompleted([actionTask], in: context, presenter: self)
-        }
-
-        let selectAction = RowAction(
+        let actions = TaskActions(task: task, context: context, presenter: self)
+        let select = RowAction(
             title: AppStrings.localized("tasks.action.select"),
             symbol: "checkmark.square"
         ) { [weak self] in
             self?.setMultiSelecting(true, initialRowID: rowID)
         }
-
-        let moveAction = RowAction(
-            title: AppStrings.localized("tasks.action.move"),
-            symbol: "folder"
-        ) { [weak self] in
-            guard let self else { return }
-            TaskActions.presentMove(for: [displayTask], currentCategoryID: currentCategoryID, in: context, presenter: self)
-        }
-
-        let archiveAction = RowAction(
-            title: AppStrings.localized("task.action.archive"),
-            symbol: "archivebox",
-            isEnabled: isBlocked == false,
-            allowsFullSwipe: false,
-            tint: .systemIndigo
-        ) { [weak self] in
-            guard let self else { return }
-            TaskActions.archive([displayTask], in: context, presenter: self)
-        }
-
-        let deleteAction = RowAction(
-            title: AppStrings.delete,
-            symbol: "trash",
-            isDestructive: true,
-            isEnabled: isBlocked == false,
-            allowsFullSwipe: false,
-            tint: .systemRed
-        ) { [weak self] in
-            guard let self else { return }
-            TaskActions.confirmDelete([displayTask], in: context, presenter: self)
-        }
-
-        let leading = [completeAction, favoriteAction]
-        let trailing = [deleteAction, archiveAction].filter(\.isEnabled)
-        let menu = [completeAction, selectAction, favoriteAction, moveAction, archiveAction, deleteAction]
-        return (leading, trailing, menu)
+        return (
+            [actions.complete, actions.favorite],
+            [actions.delete, actions.archive].filter(\.isEnabled),
+            actions.menu + [select]
+        )
     }
 
     // MARK: - Navigation & Category Menus

@@ -98,10 +98,11 @@ extension ListRow {
     ) -> ListRow {
         var content = content
         content.isButton = onSelect != nil
-        let swipes = (actions?.leadingSwipe ?? []) + (actions?.trailingSwipe ?? [])
+        let leadingSwipe = [actions?.timer, actions?.subtask].compactMap(\.self)
+        let trailingSwipe = [actions?.archive].compactMap(\.self).filter(\.isEnabled)
         var row = ListRow(
             id: id ?? content.identity.id.uuidString,
-            content: [AnyHashable(content), swipes.map(\.title)],
+            content: [AnyHashable(content), (leadingSwipe + trailingSwipe).map(\.title)],
             configuration: { _ in
                 ViewConfiguration<TaskRowView>(
                     insets: .init(
@@ -126,8 +127,8 @@ extension ListRow {
         )
         if content.isChosen { row.accessories = [.checkmark()] }
         row.menu = actions?.menu ?? []
-        row.leadingSwipe = actions?.leadingSwipe ?? []
-        row.trailingSwipe = actions?.trailingSwipe ?? []
+        row.leadingSwipe = leadingSwipe
+        row.trailingSwipe = trailingSwipe
         return row
     }
 }

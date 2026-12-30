@@ -22784,29 +22784,6 @@
         }
       }
     },
-    "undo.refused.createdTaskHasData": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Something has been written in this task, so it stays"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "里面已经写了内容，不能撤销新建"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "裡面已經寫了內容，無法復原新增"
-          }
-        }
-      }
-    },
     "undo.refused.itemChanged": {
       "extractionState": "manual",
       "localizations": {

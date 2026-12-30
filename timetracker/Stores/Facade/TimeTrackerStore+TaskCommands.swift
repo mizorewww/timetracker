@@ -95,11 +95,11 @@ extension TimeTrackerStore {
         )
     }
 
-    func undoTaskCreation(taskID: UUID, created: TaskEditorDraft) throws -> Bool {
+    func undoTaskCreation(_ created: TaskEditorDraft) throws -> Bool {
         try performStoreCommand(
             eventsForOutcome: { $0 ? [.tasksChanged] : [] },
             onError: handleStoreScopedTaskLifecycleError,
-            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).undoCreation(of: taskID, created: created) }
+            command: { try StoreScopedTaskLifecycleCommandCoordinator(session: $0).undoCreation(of: created) }
         )
     }
 

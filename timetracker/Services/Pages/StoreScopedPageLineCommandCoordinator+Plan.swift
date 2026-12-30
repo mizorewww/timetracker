@@ -84,7 +84,7 @@ nonisolated struct PlanChange: Equatable, Sendable {
     }
 
     enum Task: Equatable, Sendable {
-        case created(UUID, title: String, fromInboxItem: UUID?)
+        case created(TaskEditorDraft, fromInboxItem: UUID?)
         case returnedToInbox(UUID, item: UUID, title: String, notes: String?)
     }
 
@@ -113,10 +113,14 @@ extension StoreScopedPageLineCommandCoordinator {
         guard let line = try visibleLine(id: id, context: context), line.kind == .task else { return nil }
         let taskRepo = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
         guard let task = try line.taskID.flatMap({ try taskRepo.task(id: $0) }) else { return nil }
-        let isStepDone = line.hasCustomStep && line.completedAt != nil
-        return try (line, task, (isStepDone ? [.completion] : []) + content(
-            of: task, excludingLineID: line.id, notes: task.notes, taskRepo: taskRepo, context: context
-        ))
+        var obstacles: [TaskContent] = []
+        if task.isCompleted || (line.hasCustomStep && line.completedAt != nil) { obstacles.append(.completion) }
+        if task.parentID != nil { obstacles.append(.parent) }
+        if try taskRepo.categoryID(forRootTaskID: task.id) != nil { obstacles.append(.category) }
+        // The notes go along.
+        var kept = TaskEditorDraft(parentID: nil)
+        kept.notes = task.notes ?? ""
+        return try (line, task, obstacles + protectedContent(task, besides: line.id, created: kept, context: context))
     }
 
     /// Schedules, moves, resizes, moves across days, unschedules, or renames a task line in one transaction.
@@ -248,7 +252,7 @@ extension StoreScopedPageLineCommandCoordinator {
                 )
                 resolvedTaskID = task.id
                 taskTitle = task.title
-                created = .created(task.id, title: task.title, fromInboxItem: nil)
+                created = try .created(StoreScopedTaskLifecycleCommandCoordinator.currentDraft(of: task, taskRepository: taskRepo, context: context), fromInboxItem: nil)
                 events.insert(.tasksChanged)
             }
 
@@ -307,8 +311,9 @@ extension StoreScopedPageLineCommandCoordinator {
                 taskRepo: taskRepo,
                 context: context
             )
+            let created = try StoreScopedTaskLifecycleCommandCoordinator.currentDraft(of: task, taskRepository: taskRepo, context: context)
             return (
-                Self.insertion(of: line, title: task.title, task: .created(task.id, title: task.title, fromInboxItem: item.id)),
+                Self.insertion(of: line, title: task.title, task: .created(created, fromInboxItem: item.id)),
                 [.inboxChanged, .tasksChanged, .pageLinesChanged]
             )
         }
@@ -386,18 +391,15 @@ extension StoreScopedPageLineCommandCoordinator {
 
             var events: Set<StoreDomainEvent> = []
             switch change.task {
-            case let .created(taskID, title, itemID):
+            case let .created(created, itemID):
                 let item = try itemID.flatMap { try Self.inboxItem(id: $0, context: context) }
-                guard let task = try taskRepo.task(id: taskID), task.title == title, (itemID == nil) == (item?.deletedAt == nil),
-                      try Self.content(
-                          of: task, excludingLineID: lineID, notes: item?.notes, taskRepo: taskRepo, context: context
-                      ).isEmpty
+                guard (itemID == nil) == (item?.deletedAt == nil),
+                      try StoreScopedTaskLifecycleCommandCoordinator.undoCreation(of: created, with: lineID, now: now, in: context)
                 else { return [] }
                 if let item {
                     restore(item, now: now, deviceID: deviceID)
                     events.insert(.inboxChanged)
                 }
-                task.markDeleted(at: now, deviceID: deviceID)
                 events.insert(.tasksChanged)
             case let .returnedToInbox(taskID, itemID, title, notes):
                 guard let item = try Self.inboxItem(id: itemID, context: context), item.deletedAt == nil,
@@ -502,22 +504,5 @@ extension StoreScopedPageLineCommandCoordinator {
         }
         let estimate = try taskID.flatMap { try taskRepo.task(id: $0)?.estimatedSeconds }
         return TimelineDateMath.resolvedMinutes(existing: requested, taskEstimatedSeconds: estimate)
-    }
-
-    /// What would be lost with the task besides this line and `notes`.
-    private static func content(
-        of task: TaskNode,
-        excludingLineID: UUID,
-        notes: String?,
-        taskRepo: SwiftDataTaskRepository,
-        context: ModelContext
-    ) throws -> [TaskContent] {
-        var content: [TaskContent] = []
-        if task.isCompleted { content.append(.completion) }
-        if task.parentID != nil { content.append(.parent) }
-        if try taskRepo.categoryID(forRootTaskID: task.id) != nil { content.append(.category) }
-        var created = TaskEditorDraft(parentID: nil)
-        created.notes = notes ?? ""
-        return try content + protectedContent(task, besides: excludingLineID, created: created, context: context)
     }
 }

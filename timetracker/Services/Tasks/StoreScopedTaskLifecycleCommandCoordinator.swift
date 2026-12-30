@@ -156,15 +156,20 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         return try session.withFreshMutationContext { try Self.delete(taskIDs: Set(taskIDs), now: now, in: $0) }
     }
 
-    /// Takes back creating a task. Refuses once anything was put into it that it was not `created` with.
-    func undoCreation(of taskID: UUID, created: TaskEditorDraft, now: Date = Date()) throws -> Bool {
-        try session.withFreshMutationContext { context in
-            guard let task = try SwiftDataTaskRepository(context: context).task(id: taskID),
-                  try StoreScopedPageLineCommandCoordinator.hasProtectedContent(task, created: created, context: context) == false
-            else { return false }
-            _ = try Self.delete(taskIDs: [taskID], now: now, in: context)
-            return true
-        }
+    func undoCreation(of created: TaskEditorDraft, now: Date = Date()) throws -> Bool {
+        try session.withFreshMutationContext { try Self.undoCreation(of: created, now: now, in: $0) }
+    }
+
+    /// Takes back creating a task and its day line `lineID`. Refuses unless the task is
+    /// just as it was `created`. Its order does not count: moving others changes that too.
+    static func undoCreation(of created: TaskEditorDraft, with lineID: UUID? = nil, now: Date, in context: ModelContext) throws -> Bool {
+        let taskRepository = SwiftDataTaskRepository(context: context)
+        guard let task = try created.taskID.flatMap(taskRepository.task(id:)), task.completedAt == nil, task.archivedAt == nil,
+              try currentDraft(of: task, taskRepository: taskRepository, context: context).hasChanges(from: created) == false,
+              try StoreScopedPageLineCommandCoordinator.hasProtectedContent(task, besides: lineID, created: created, context: context) == false
+        else { return false }
+        _ = try delete(taskIDs: [task.id], now: now, in: context)
+        return true
     }
 
     static func delete(taskIDs: Set<UUID>, now: Date, in context: ModelContext) throws -> Date {

@@ -21,15 +21,11 @@ nonisolated enum InboxManualRouteDestination: Equatable, Sendable {
 nonisolated struct InboxManualRouteOutcome: Equatable, Sendable {
     /// The new task, or the task whose checklist took the item.
     let taskID: UUID
-    let isNewTask: Bool
-    /// The checklist item created when `isNewTask == false`.
-    let checklistItemID: UUID?
+    /// The new task as it was created, or nil when the item went into a checklist.
+    var created: TaskEditorDraft?
+    var checklistItemID: UUID?
 
-    init(taskID: UUID, isNewTask: Bool, checklistItemID: UUID? = nil) {
-        self.taskID = taskID
-        self.isNewTask = isNewTask
-        self.checklistItemID = checklistItemID
-    }
+    var isNewTask: Bool { created != nil }
 
     var events: Set<StoreDomainEvent> {
         [.inboxChanged, isNewTask ? .tasksChanged : .checklistChanged]
@@ -72,14 +68,16 @@ extension StoreScopedInboxCommandCoordinator {
 
             let now = Date()
             let repository = SwiftDataTaskRepository(context: context)
-            func createTask(parentID: UUID? = nil, categoryID: UUID? = nil) throws -> InboxManualRouteOutcome {
+            @MainActor func createTask(parentID: UUID? = nil, categoryID: UUID? = nil) throws -> InboxManualRouteOutcome {
                 let task = try Self.createTask(
                     from: item,
                     parentID: parentID,
                     categoryID: categoryID,
                     repository: repository
                 )
-                return InboxManualRouteOutcome(taskID: task.id, isNewTask: true)
+                return try InboxManualRouteOutcome(taskID: task.id, created: StoreScopedTaskLifecycleCommandCoordinator.currentDraft(
+                    of: task, taskRepository: repository, context: context
+                ))
             }
             let outcome: InboxManualRouteOutcome
             switch destination {
@@ -99,7 +97,7 @@ extension StoreScopedInboxCommandCoordinator {
             case let .checklist(taskID):
                 try requireTrackableTask(taskID, context: context)
                 let checklistItemID = try insertChecklistItem(from: item, taskID: taskID, context: context)
-                outcome = InboxManualRouteOutcome(taskID: taskID, isNewTask: false, checklistItemID: checklistItemID)
+                outcome = InboxManualRouteOutcome(taskID: taskID, checklistItemID: checklistItemID)
             }
 
             item.markDeleted(at: now, deviceID: DeviceIdentity.current)
@@ -108,8 +106,8 @@ extension StoreScopedInboxCommandCoordinator {
     }
 
     /// Removes the created task or checklist item and restores the original
-    /// inbox item in one transaction. Refuses when the created task got
-    /// content of its own since.
+    /// inbox item in one transaction. Refuses when the created task was
+    /// changed since.
     func undoRoute(itemID: UUID, outcome: InboxManualRouteOutcome) throws {
         try session.withFreshMutationContext { context in
             guard let item = try latestItem(id: itemID, context: context),
@@ -119,20 +117,10 @@ extension StoreScopedInboxCommandCoordinator {
             let now = Date()
             let deviceID = DeviceIdentity.current
 
-            if outcome.isNewTask {
-                let targetTaskID = outcome.taskID
-                let repository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-                guard let task = try repository.task(id: targetTaskID) else {
+            if let created = outcome.created {
+                guard try StoreScopedTaskLifecycleCommandCoordinator.undoCreation(of: created, now: now, in: context) else {
                     throw StoreScopedInboxMutationError.undoRouteUnavailable
                 }
-                var created = TaskEditorDraft(parentID: nil)
-                created.notes = item.notes ?? ""
-                if try StoreScopedPageLineCommandCoordinator.hasProtectedContent(task, created: created, context: context) {
-                    throw StoreScopedInboxMutationError.undoRouteUnavailable
-                }
-
-                try repository.setCategoryAssignment(categoryID: nil, forRootTaskID: targetTaskID)
-                task.markDeleted(at: now, deviceID: deviceID)
             } else {
                 guard let checklistItemID = outcome.checklistItemID, let checklistItem = try context.fetch(
                     FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.id == checklistItemID })

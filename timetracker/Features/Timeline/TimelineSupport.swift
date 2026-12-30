@@ -176,12 +176,12 @@ final class TimelinePlanActions {
         presentSheet(TimelineBlockEditorViewController(actions: self, mode: .create(day: day, startsAt: nil, defaultMinutes: minutes, preselectedTaskID: taskID)))
     }
 
-    func presentSheet(_ controller: UIViewController) {
+    func presentSheet(_ controller: UIViewController, from presenter: UIViewController? = nil) {
         let nav = SheetNavigationController(rootViewController: controller)
         nav.modalPresentationStyle = .formSheet
         nav.sheetPresentationController?.detents = [.large()]
         nav.sheetPresentationController?.showsGrabberForTouch()
-        toastHost?.present(nav, animated: true)
+        (presenter ?? toastHost)?.present(nav, animated: true)
     }
 
     @discardableResult

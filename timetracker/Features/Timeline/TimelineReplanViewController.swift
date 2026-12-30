@@ -114,11 +114,7 @@ final class TimelineReplanViewController: ListViewController {
                     mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestsFreeSlot: true),
                     onUndone: backToCurrentItem()
                 ) { [weak self] in self?.showOutcome() }
-                let nav = SheetNavigationController(rootViewController: editor)
-                nav.modalPresentationStyle = .formSheet
-                nav.sheetPresentationController?.detents = [.large()]
-                nav.sheetPresentationController?.showsGrabberForTouch()
-                present(nav, animated: true)
+                actions.presentSheet(editor, from: self)
             },
             row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
                 guard let self else { return }

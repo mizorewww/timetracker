@@ -702,15 +702,21 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
         dropParentRowID = drag.flatMap { drag in
             guard target == source else { return nil }
-            // `destination` is the row under the finger. The gap that was made for the dropped one is not told.
             var rowIDs = dataSource.snapshot().itemIdentifiers(inSection: target).filter { $0 != drag.rowID }
-            let y = session.location(in: collectionView).y
-            let below = collectionView.visibleCells.filter { $0.frame.midY > y }.sorted { $0.frame.minY < $1.frame.minY }
-                .compactMap { ($0 as? RowCell)?.shownRowID }.first(where: rowIDs.contains)
-            rowIDs.insert(drag.rowID, at: below.flatMap(rowIDs.firstIndex) ?? rowIDs.count)
+            rowIDs.insert(drag.rowID, at: gap(among: rowIDs, session: session))
             return dropParent(ofRow: drag.rowID, in: rowIDs, sideways: sideways(session))
         }
         return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
+    }
+
+    /// Where the gap for the dragged row is, among the others. The system tells
+    /// only the row under the finger, which may be the one on either side of it.
+    private func gap(among rowIDs: [String], session: any UIDropSession) -> Int {
+        let y = session.location(in: collectionView).y
+        let shown = collectionView.visibleCells.compactMap { cell in
+            (cell as? RowCell)?.shownRowID.flatMap(rowIDs.firstIndex).map { (index: $0, isAbove: cell.frame.midY <= y) }
+        }
+        return shown.filter(\.isAbove).map(\.index).max().map { $0 + 1 } ?? shown.map(\.index).min() ?? 0
     }
 
     /// Left to the data source, a row dropped on the edge of a section landed
@@ -718,13 +724,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
         guard let item = coordinator.items.first, let source = item.sourceIndexPath,
               let proposed = coordinator.destinationIndexPath,
-              let id = dataSource.itemIdentifier(for: source)
+              let id = dataSource.itemIdentifier(for: source),
+              let sectionID = dataSource.sectionIdentifier(for: proposed.section)
         else { return }
-        let target = destination(ofRowAt: source, proposed: proposed)
-        guard let sectionID = dataSource.sectionIdentifier(for: target.section) else { return }
         var snapshot = dataSource.snapshot()
+        let others = snapshot.itemIdentifiers(inSection: sectionID).filter { $0 != id }
+        let target = destination(
+            ofRowAt: source,
+            proposed: IndexPath(item: gap(among: others, session: coordinator.session), section: proposed.section)
+        )
         if target != source {
-            let others = snapshot.itemIdentifiers(inSection: sectionID).filter { $0 != id }
             if others.indices.contains(target.item) {
                 snapshot.moveItem(id, beforeItem: others[target.item])
             } else if let last = others.last {

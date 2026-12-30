@@ -122,13 +122,9 @@ nonisolated struct CommandLineService: Sendable {
         let now = Date(), deviceID = DeviceIdentity.current, isUndo = writtenAt != nil, reader = DatabaseReader(context)
         var extraEvents: Set<StoreDomainEvent> = []
 
-        var seenKeys: Set<String> = []
         for ch in commit.changes {
             guard let table = tableByName[ch.table] else { throw CommandLineError(code: .refused, message: "Unknown table \"\(ch.table)\".") }
             try checkColumns(ch, of: table)
-            guard seenKeys.insert("\(ch.table)|\(ch.id.uuidString)").inserted else {
-                throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)): duplicate row change.")
-            }
         }
 
         // Generate today's daily instances before `preState` when starting timers,
@@ -155,6 +151,8 @@ nonisolated struct CommandLineService: Sendable {
 
         try checkConflicts(commit.completions, created: upsertedByTable, in: preState, context: context)
 
+        let versions = try commit.known == nil ? [:] : touchedTables.reduce(into: [:]) { $0[$1.name] = try $1.versions(reader: reader) }
+
         // 2. Stop timers first.
         let ledger = LedgerTransaction(context: context, now: now)
         for stop in commit.stops {
@@ -173,6 +171,9 @@ nonisolated struct CommandLineService: Sendable {
         for name in upsertsByTable.keys.sorted() {
             let table = tableByName[name]!
             let batch = try upsertsByTable[name]!.map { ch -> (UUID, [String: JSONValue], Bool) in
+                if name == "segments", ch.before == nil, ch.after?["sessionID"] ?? .null == .null {
+                    throw CommandLineError(code: .refused, message: "segments (\(ch.id.uuidString)).sessionID is missing: every record belongs to a session. Use addHistory(), or push a row to db.sessions first and give its id.")
+                }
                 var after = try normalizedText(in: ch.after!, table: table, id: ch.id)
                 if !isUndo, isReassignment(ch) { after["taskID"] = nil }
                 after = after.filter { !isSessionBound($0.key, of: name) }
@@ -186,7 +187,7 @@ nonisolated struct CommandLineService: Sendable {
         // What has rules goes through the app's commands. Undo puts back the rows as they were.
         if !isUndo {
             try moveLines(upsertsByTable["pageLines"] ?? [], in: context)
-            try reassign((upsertsByTable["segments"] ?? []).filter(isReassignment), ledger: ledger)
+            try assign(upsertsByTable["segments"] ?? [], in: preState, ledger: ledger)
             try complete(commit.completions, now: now, deviceID: deviceID, in: context)
         }
         if let ids = deletedByTable["tasks"] { try deleteTasks(ids, undoing: writtenAt, now: now, reader: reader) }
@@ -195,6 +196,10 @@ nonisolated struct CommandLineService: Sendable {
             deletedSegSessions: deletedSegSessions, isUndo: isUndo, ledger: ledger,
             now: now, deviceID: deviceID, reader: reader
         )
+
+        if let known = commit.known {
+            try checkCascade(deletedByTable, known: known, versions: versions, in: preState, tables: touchedTables, reader: reader)
+        }
 
         // 4. Sync TimeSession bounds from segments, and align open Pomodoro runs using App's shared helper.
         try adjustSessionsAndPomodoro(
@@ -336,8 +341,7 @@ nonisolated struct CommandLineService: Sendable {
                     throw CommandLineError(code: .conflict, message: "\(ch.table) (\(ch.id.uuidString)).\(field): changed since read.")
                 }
             }
-        case (nil, nil):
-            throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)): empty change.")
+        case (nil, nil): break
         }
     }
 
@@ -376,19 +380,30 @@ nonisolated struct CommandLineService: Sendable {
         ch.table == "segments" && ch.before != nil && ch.after?["taskID"] != nil && ch.after?["sessionID"] == nil
     }
 
-    /// The whole session goes to the other task.
+    /// Gives records to their tasks as the app's editors do. What comes back from
+    /// the trash, or into a session of its task, keeps the one it names.
     @MainActor
-    private func reassign(_ changes: [CommandLineCommit.RowChange], ledger: LedgerTransaction) throws {
-        let targets = try changes.reduce(into: [UUID: UUID]()) { $0[$1.id] = try UUID.fromJSON($1.after!["taskID"]!, field: "taskID") }
-        let segments = try ledger.time.segments(ids: Set(targets.keys))
-        for segment in segments where segment.taskID != targets[segment.id] {
-            try StoreScopedSegmentCommandCoordinator.assign(
-                segment, to: targets[segment.id]!, startedAt: segment.startedAt, endedAt: segment.endedAt,
-                note: ledger.time.sessions(ids: [segment.sessionID]).first?.note, in: ledger
-            )
+    private func assign(_ changes: [CommandLineCommit.RowChange], in preState: WritableState, ledger: LedgerTransaction) throws {
+        guard !changes.isEmpty else { return }
+        let new = Set(ledger.context.insertedModelsArray.compactMap { ($0 as? TimeSegment)?.id }), changeByID = Dictionary(uniqueKeysWithValues: changes.map { ($0.id, $0) })
+        let rule = try ledger.tasks.recordTaskRule()
+        var names: [UUID: UUID] = [:]
+        for record in try ledger.time.segments(ids: Set(changeByID.keys)) {
+            guard let ch = changeByID[record.id] else { continue }
+            let name = try ch.after?["taskID"].map { try UUID.fromJSON($0, field: "taskID") } ?? record.taskID
+            if let before = ch.before {
+                let old = try preState["segments"]?[ch.id]?["taskID"].map { try UUID.fromJSON($0, field: "taskID") } ?? name
+                let oldStart = try before["startedAt"].map { try Date.fromJSON($0, field: "startedAt") } ?? record.startedAt
+                guard rule.isAsked(for: name, replacing: old, from: oldStart, to: record.startedAt) else { continue }
+            } else {
+                guard new.contains(ch.id), preState["sessions"]?[record.sessionID]?["taskID"] != name.toJSON else { continue }
+            }
+            names[record.id] = name
         }
-        for segment in segments where segment.taskID != targets[segment.id] {
-            throw CommandLineError(code: .refused, message: "segments (\(segment.id.uuidString)).taskID: records of one session belong to one task.")
+        do { try StoreScopedSegmentCommandCoordinator.assign(names, rule: rule, in: ledger) }
+        catch let error as RecordTaskError {
+            let title = error.title.map { " \"\($0)\"" } ?? "", start = CommandLineDate.short(error.startedAt.toJSON.stringValue ?? "")
+            throw CommandLineError(code: .refused, message: "segments (\(error.segmentID.uuidString))\(title) \(start): \(error.localizedDescription)")
         }
     }
 
@@ -534,6 +549,49 @@ nonisolated struct CommandLineService: Sendable {
         }
     }
 
+    /// Only what the script had read may go with the rows that it deletes.
+    private func checkCascade(
+        _ deleted: [String: Set<UUID>], known: CommandLineCommit.Known, versions: [String: [UUID: Date]],
+        in preState: WritableState, tables: [any AnyDatabaseTable], reader: DatabaseReader
+    ) throws {
+        var unread: [String] = [], unreadTables: Set<String> = [], unreadDays: Set<String> = []
+        for table in tables {
+            let live = try table.liveIDs(reader: reader)
+            let gone = (preState[table.name] ?? [:]).filter { !live.contains($0.key) && deleted[table.name]?.contains($0.key) != true }
+            let titles = try gone.isEmpty ? [:] : table.titleByID(reader: reader)
+            for (id, row) in gone {
+                let version = known.versions[table.name]?[id.uuidString]
+                if version != nil, version == versions[table.name]?[id]?.toJSON.stringValue { continue }
+                let name = "\(table.name) (\(id.uuidString))\(titles[id].map { " \"\($0)\"" } ?? "")\(table.name == "segments" ? " of session \(row["sessionID"]?.stringValue?.prefix(8) ?? "null"), \(span(of: row))" : "")"
+                if known.versions[table.name] == nil {
+                    unread.append(name)
+                    unreadTables.insert(table.name)
+                } else if version == nil, table.name == "segments", !isRead(row, by: known) {
+                    unread.append(name)
+                    unreadDays.formUnion([row["startedAt"], row["endedAt"]].compactMap { ($0?.stringValue?.prefix(10)).map(String.init) })
+                } else {
+                    throw CommandLineError(code: .conflict, message: "\(name): \(version == nil ? "added" : "changed") since read, and would be deleted too.")
+                }
+            }
+        }
+        guard !unread.isEmpty else { return }
+        var hints: [String] = []
+        if !unreadTables.isEmpty { hints.append("Add \(unreadTables.sorted().joined(separator: ",")) to --tables.") }
+        if let first = unreadDays.min(), let last = unreadDays.max() { hints.append("Read \(first == last ? first : "\(first) to \(last)") too, or delete only the segments that were read.") }
+        throw CommandLineError(code: .refused, message: "This would also delete what was not read: \(unread.sorted().joined(separator: "; ")). \(hints.joined(separator: " "))")
+    }
+
+    /// Whether a time record is in the range that was read.
+    private func isRead(_ segment: [String: JSONValue], by known: CommandLineCommit.Known) -> Bool {
+        func date(_ value: String?) -> Date? { value.flatMap(CommandLineDate.parse) }
+        guard let start = date(segment["startedAt"]?.stringValue) else { return true }
+        return start < date(known.to) ?? .distantFuture && date(segment["endedAt"]?.stringValue) ?? .distantFuture > date(known.from) ?? .distantPast
+    }
+
+    private func span(of segment: [String: JSONValue]) -> String {
+        ["startedAt", "endedAt"].map { "\($0) \(segment[$0]?.stringValue.map { CommandLineDate.short($0) } ?? "null")" }.joined(separator: ", ")
+    }
+
     @MainActor
     private func adjustSessionsAndPomodoro(
         upsertedSessions: Set<UUID>, upsertedSegments: Set<UUID>, upsertedRuns: Set<UUID>,
@@ -565,14 +623,11 @@ nonisolated struct CommandLineService: Sendable {
         let openRuns = try DatabaseSchema.pomodoroRunsTable.fetchWinners(reader: reader)
             .filter { $0.deletedAt == nil && $0.isOpen && $0.sessionID.map(affected.contains) == true && !upsertedRuns.contains($0.id) }
         guard !openRuns.isEmpty else { return }
-        let preOpenSessions = Set(preSegments.values.compactMap {
-            $0["endedAt"] == .null ? $0["sessionID"]?.stringValue.flatMap(UUID.init(uuidString:)) : nil
-        })
+        let preOpen = preSegments.filter { $0.value["endedAt"] == .null }
         for run in openRuns {
             guard let sid = run.sessionID, let session = liveSessions[sid] else { continue }
-            try StoreScopedSegmentCommandCoordinator.syncPomodoro(
-                run, taskID: session.taskID, wasActive: preOpenSessions.contains(sid), endedAt: session.endedAt, in: ledger
-            )
+            let wasActive = preOpen.values.contains { $0["sessionID"] == sid.toJSON } || bySession[sid]?.contains { preOpen[$0.id] != nil } == true
+            try StoreScopedSegmentCommandCoordinator.syncPomodoro(run, wasActive: wasActive, endedAt: session.endedAt, in: ledger)
         }
     }
 
@@ -673,9 +728,9 @@ nonisolated struct CommandLineService: Sendable {
                     let isDate = dateFields.contains(k), old = before[k] ?? .null, new = after[k] ?? .null
                     let sameDay = isDate && old.stringValue != nil && old.stringValue?.prefix(10) == new.stringValue?.prefix(10)
                     return "\(k) \(fmtVal(old, isDate: isDate, timeOnly: sameDay)) → \(fmtVal(new, isDate: isDate, timeOnly: sameDay))"
-                }
+                } + (ch.table == "segments" && after["taskID"] != nil ? [span(of: row)] : [])
                 return parts.isEmpty ? head : "\(head)  \(parts.joined(separator: ", "))"
-            default: return head
+            default: return ch.table == "segments" ? "\(head)  \(span(of: row))" : head
             }
         }
     }

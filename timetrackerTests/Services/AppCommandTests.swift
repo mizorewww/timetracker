@@ -72,7 +72,7 @@ struct AppCommandTests {
     }
 
     @Test
-    func addingTimeForATaskThatTakesNoneLeavesTheChoiceOpen() throws {
+    func addingTimeOffersAnArchivedTaskButNotOneThatIsGone() throws {
         let (scene, task) = try makeScene()
         let other = try SwiftDataTaskRepository(context: #require(scene.store.modelContext), deviceID: "seed")
             .createTask(title: "Writing", parentID: nil).id
@@ -85,7 +85,8 @@ struct AppCommandTests {
             scene.presentationRouter.sheet = nil
             return draft.taskID
         }
-        #expect(offeredTask(for: task) == nil)
+        #expect(offeredTask(for: task) == task)
+        #expect(offeredTask(for: UUID()) == nil)
         #expect(offeredTask(for: other) == other)
         #expect(offeredTask(for: nil) == other)
     }

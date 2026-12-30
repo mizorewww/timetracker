@@ -91,14 +91,26 @@
     for (const r of active) { oA.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
     for (const r of trashed) { oT.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
     originalDB.set(s.name, oA); originalTrash.set(s.name, oT)
-    db[s.name] = active; trash[s.name] = trashed
+    let rows = withIDs(s.name, active)
+    rw(db, s.name, () => rows, next => { rows = Array.isArray(next) ? withIDs(s.name, next) : next })
+    trash[s.name] = trashed
   }
   Object.seal(db); Object.seal(trash)
 
+  const hasKey = (table, row) => schemaByName.get(table).uniqueFields.every(f => typeof row[f] === "string" && row[f])
   function assignID(table, row) {
-    const uf = schemaByName.get(table)?.uniqueFields ?? []
-    if (uf.length && uf.every(f => typeof row[f] === "string" && row[f])) return deterministicID(table, uf.map(f => row[f]))
-    return uuid()
+    const uf = schemaByName.get(table).uniqueFields
+    return uf.length && hasKey(table, row) ? deterministicID(table, uf.map(f => row[f])) : uuid()
+  }
+  // A pushed row has its id at once, so that the next one can name it.
+  function withIDs(table, rows) {
+    return Object.defineProperty(rows, "push", {
+      configurable: true, writable: true,
+      value: (...added) => {
+        for (const r of added) if (r && typeof r === "object" && r.id == null && hasKey(table, r)) r.id = assignID(table, r)
+        return Array.prototype.push.apply(rows, added)
+      },
+    })
   }
 
   function upsertLogical(table, match, make, update) {
@@ -141,9 +153,9 @@
     return t ? pathOfRow(t, taskMap) : (byID(db.sessions, sessionID, sessionMap)?.titleSnapshot ?? "")
   }
 
-  function subtreeTaskIDs(rootID) {
+  function subtreeTaskIDs(rootID, rows = db.tasks ?? []) {
     const children = new Map()
-    for (const r of db.tasks ?? []) if (r.parentID) {
+    for (const r of rows) if (r.parentID) {
       const list = children.get(r.parentID); if (list) list.push(r.id); else children.set(r.parentID, [r.id])
     }
     const ids = new Set([rootID]), stack = [rootID]
@@ -530,6 +542,15 @@
   }
   const stopAll = () => { for (const t of currentTimers()) stops.push({ segmentID: t.id, note: null }) }
 
+  // Records keep the id of a deleted task, so it still finds them.
+  function deletedTaskIDs(ref) {
+    const wanted = String((ref && typeof ref === "object" ? ref.id : ref) ?? "").trim().toLowerCase()
+    if (!/^[0-9a-f]{8}[0-9a-f-]*$/.test(wanted)) return null
+    const gone = state.trash?.tasks ? trash.tasks : [], live = new Set([unassigned?.id, ...db.tasks.map(r => r.id)])
+    const ids = [...new Set([...gone.map(r => r.id), ...db.segments.map(s => s.taskID)])].filter(id => id.toLowerCase().startsWith(wanted))
+    return ids.length === 1 && !live.has(ids[0]) ? subtreeTaskIDs(ids[0], [...db.tasks, ...gone]) : null
+  }
+
   function history(options = {}) {
     checkFields(options, ["from", "to", "task"], "history")
     const fromMs = options.from != null ? parseDate(options.from, "from", "start").getTime() : null
@@ -538,7 +559,7 @@
     if ((readFrom && !(fromMs >= Date.parse(readFrom))) || (readTo && !(toMs !== null && toMs <= Date.parse(readTo)))) {
       fail(`history: only ${readFrom ?? "the beginning"} to ${readTo ?? "now"} was read. Ask for a time in it, or change --from and --to`)
     }
-    const allowed = options.task != null ? subtreeTaskIDs(timedTask(options.task).id) : null
+    const allowed = options.task != null ? deletedTaskIDs(options.task) ?? subtreeTaskIDs(timedTask(options.task).id) : null
     const nowMs = Date.now(), matched = []
     for (const s of db.segments ?? []) {
       if (allowed && !allowed.has(s.taskID)) continue
@@ -618,7 +639,11 @@
     const stopMap = new Map()
     for (const s of stops) stopMap.set(s.segmentID, { segmentID: s.segmentID, note: s.note ?? stopMap.get(s.segmentID)?.note ?? null })
     const ticks = [...completions.values()].filter(c => db[c.table].some(r => r.id === c.id))
-    return [JSON.stringify({ changes, completions: ticks, stops: [...stopMap.values()], starts }), JSON.stringify(logs)]
+    // Other rows go with a deleted one. The app checks that this script knew them.
+    const known = changes.some(c => !c.after)
+      ? { from: readFrom, to: readTo, versions: Object.fromEntries(readList.map(s => [s.name, Object.fromEntries([...originalDB.get(s.name)].map(([id, r]) => [id, r.updatedAt]))])) }
+      : undefined
+    return [JSON.stringify({ changes, known, completions: ticks, stops: [...stopMap.values()], starts }), JSON.stringify(logs)]
   }
 
   // MARK: Commands for people
@@ -786,13 +811,11 @@ you better than the commands below.
     const query = name === "history" ? historyQuery(rest, options) : isScript ? options : {}
     const listed = isScript ? options.tables?.split(",").map(t => t.trim()).filter(Boolean) : commands[name][2]
     const isWhole = isScript && !Object.keys(options).length
+    const from = ["status", "start", "stop"].includes(name) ? localISO(new Date()) : formatDate(query.from, "from", "start"), to = formatDate(query.to, "to", "end")
+    if (from && to && Date.parse(from) >= Date.parse(to)) fail(`${name}: --from ${query.from} is not before --to ${query.to}`)
     return JSON.stringify({
       rest,
-      read: isWhole ? undefined : {
-        tables: listed?.filter(t => t !== "trash"), trash: Boolean(listed?.includes("trash")),
-        from: ["status", "start", "stop"].includes(name) ? localISO(new Date()) : formatDate(query.from, "from", "start"),
-        to: formatDate(query.to, "to", "end"),
-      },
+      read: isWhole ? undefined : { tables: listed?.filter(t => t !== "trash"), trash: Boolean(listed?.includes("trash")), from, to },
     })
   }
 

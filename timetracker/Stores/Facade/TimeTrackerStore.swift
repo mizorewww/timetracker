@@ -135,6 +135,9 @@ final class TimeTrackerStore {
         TodayHeatmapRecurrenceProjection()
     var visibleTaskIDs: Set<UUID> = []
     var trackableTaskIDs: Set<UUID> = []
+    /// Tasks that take time that has passed: also completed and archived ones.
+    /// A repeating task takes it on the day the record starts.
+    var recordableTaskIDs: Set<UUID> = []
     @ObservationIgnored var trackableTasksCache: (revision: UInt64, tasks: [TaskNode])?
     @ObservationIgnored var scheduledSyncRefreshTask: Task<Void, Never>?
     @ObservationIgnored var pendingSyncActivity: SyncActivityOutcome?

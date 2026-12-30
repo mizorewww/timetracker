@@ -314,6 +314,7 @@ nonisolated protocol AnyDatabaseTable: Sendable {
     func activeWritableRows(ids: Set<UUID>?, reader: DatabaseReader) throws -> [UUID: [String: JSONValue]]
     func exportRows(reader: DatabaseReader) throws -> [[String: ExportValue]]
     func liveIDs(reader: DatabaseReader) throws -> Set<UUID>
+    func versions(reader: DatabaseReader) throws -> [UUID: Date]
     func titleByID(reader: DatabaseReader) throws -> [UUID: String]
     func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader) throws
     func applyUpserts(
@@ -372,6 +373,11 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
 
     func liveIDs(reader: DatabaseReader) throws -> Set<UUID> {
         try Set(fetchWinners(reader: reader).compactMap { $0.deletedAt == nil ? $0.id : nil })
+    }
+
+    /// When each live row last changed.
+    func versions(reader: DatabaseReader) throws -> [UUID: Date] {
+        try fetchWinners(reader: reader).reduce(into: [:]) { if $1.deletedAt == nil { $0[$1.id] = $1.updatedAt } }
     }
 
     func titleByID(reader: DatabaseReader) throws -> [UUID: String] {

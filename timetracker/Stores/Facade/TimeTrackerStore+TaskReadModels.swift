@@ -38,7 +38,20 @@ extension TimeTrackerStore {
     }
 
     func canRecordTime(forTaskID taskID: UUID) -> Bool {
-        taskID == TimeSession.unassignedTaskID || trackableTaskIDs.contains(taskID)
+        taskID == TimeSession.unassignedTaskID || recordableTaskIDs.contains(taskID)
+    }
+
+    /// Why a record that starts then cannot go to the task, or nil if it can. A
+    /// running one needs a task that can be timed.
+    func recordProblem(taskID: UUID, startedAt: Date, isRunning: Bool = false) -> String? {
+        _ = taskReadModelRevision
+        do {
+            let task = try RecordTaskRule(taskByID: taskByID, recurrence: taskDomainStore.recurrence).task(for: taskID, startingAt: startedAt)
+            guard isRunning, let task, isTaskAvailableForTracking(task) == false else { return nil }
+            return AppStrings.localized((task.isCompleted ? TaskTrackingObstacle.completed : .archived).rawValue)
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     func isTaskVisible(_ task: TaskNode) -> Bool {
@@ -463,6 +476,8 @@ extension TimeTrackerStore {
             recurrenceRules: taskRecurrenceRules,
             recurrenceOccurrences: taskRecurrenceOccurrences
         ).subtracting(taskIDsWithIncompleteRecurrence)
+        recordableTaskIDs = Set(tasks.map(\.id)).subtracting(incompleteRecurrenceTemplateTaskIDs)
+            .subtracting(taskRecurrenceRules.filter(\.isEnabled).map(\.templateTaskID))
         todayHeatmapRecurrenceProjection = TodayHeatmapRecurrenceProjection(
             taskIDs: Set(taskByID.keys),
             ownerByGeneratedID: Dictionary(

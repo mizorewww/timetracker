@@ -48,13 +48,14 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         case .futureTime:
             throw TimeTrackingRepositoryError.futureTime
         }
-        let titleSnapshot = try trackableTaskTitle(taskID)
+        let task = try SwiftDataTaskRepository(context: context, deviceID: deviceID).recordTaskRule().task(for: taskID, startingAt: startedAt)
+        let taskID = task?.id ?? taskID
         let session = TimeSession(
             taskID: taskID,
             source: .manual,
             deviceID: deviceID,
             startedAt: startedAt,
-            titleSnapshot: titleSnapshot
+            titleSnapshot: task?.title
         )
         session.endedAt = endedAt
         session.note = UserText.note(note)

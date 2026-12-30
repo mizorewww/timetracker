@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 nonisolated extension SwiftDataTimeTrackingRepository {
-    func updateSegment(segmentID: UUID, taskID: UUID, startedAt: Date, endedAt: Date?, note: String?) throws {
+    func updateSegment(segmentID: UUID, startedAt: Date, endedAt: Date?) throws {
         let now = nowProvider()
         switch TrackedTimePolicy.validateWrite(startedAt: startedAt, endedAt: endedAt, now: now) {
         case .valid:
@@ -16,25 +16,11 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         guard segment.endedAt == nil || endedAt != nil else {
             throw TimeTrackingRepositoryError.closedSegmentCannotReopen
         }
-        let session = try session(id: segment.sessionID)
-        let records = try segments(sessionIDs: [segment.sessionID])
-        if records.contains(where: { $0.taskID != taskID }) || session.map({ $0.taskID != taskID }) == true {
-            let title = try trackableTaskTitle(taskID)
-            session?.titleSnapshot = title
-        }
-
-        for record in records where record.id == segment.id || record.taskID != taskID {
-            record.taskID = taskID
-            record.markMutated(at: now, deviceID: deviceID)
-        }
         segment.startedAt = startedAt
         segment.endedAt = endedAt
-
-        guard let session else { return }
-        session.taskID = taskID
-        session.note = UserText.note(note)
-        session.startedAt = records.map(\.startedAt).min() ?? startedAt
-        updateEnd(of: session, from: records)
+        segment.markMutated(at: now, deviceID: deviceID)
+        guard let session = try session(id: segment.sessionID) else { return }
+        try updateBounds(of: session, from: segments(sessionIDs: [session.id]))
     }
 
     func softDeleteSegment(segmentID: UUID) throws {
@@ -49,8 +35,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             return
         }
         session.taskID = first.taskID
-        session.startedAt = first.startedAt
-        updateEnd(of: session, from: remaining)
+        updateBounds(of: session, from: remaining)
     }
 
     func stopSegment(segmentID: UUID) throws {
@@ -77,6 +62,12 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         let now = nowProvider()
         segment.endedAt = max(now, segment.startedAt)
         segment.markMutated(at: now, deviceID: deviceID)
+    }
+
+    /// A session starts with the first of its records and ends with the last.
+    func updateBounds(of session: TimeSession, from records: [TimeSegment]) {
+        session.startedAt = records.map(\.startedAt).min() ?? session.startedAt
+        updateEnd(of: session, from: records)
     }
 
     /// A session ends with the last of its records, and not while one runs.

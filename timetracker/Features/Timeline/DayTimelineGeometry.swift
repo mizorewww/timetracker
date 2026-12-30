@@ -17,7 +17,7 @@ nonisolated enum DayTimelineColumnMode: Equatable, Sendable { case both, planOnl
 nonisolated struct DayTimelineGeometry: Equatable, Sendable {
     static let pointsPerHour: CGFloat = 88
     static let pointsPerSecond: CGFloat = pointsPerHour / 3600
-    static let narrowLaneWidthThreshold: CGFloat = 164
+    static let narrowLaneWidthThreshold: CGFloat = 200
 
     struct PlanPlacement: Equatable, Sendable {
         let id: UUID

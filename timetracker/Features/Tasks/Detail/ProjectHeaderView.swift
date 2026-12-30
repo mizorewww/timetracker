@@ -2,8 +2,7 @@ import SnapKit
 import UIKit
 
 /// Editable header of a project/task page:
-/// - Icon and color button above the title, not above the circle, which completes
-///   the whole project
+/// - Icon and color button above the title
 /// - Leading completion circle + large multi-line editable title
 /// - All that follows starts below the title, so that a tap a little too high
 ///   lands on the title and not on the circle
@@ -15,11 +14,12 @@ final class ProjectHeaderView: UIView {
         let taskID: UUID
         let title: String
         let isCompleted: Bool
-        /// Which day of a repeating task this is.
-        let occurrenceText: String?
+        /// Which day of a repeating task this is, and when the task is scheduled.
+        let details: String?
         let visual: TaskVisualPresentation
         let attributeValues: TaskAttributeValues
         let attributeContext: TaskAttributeContext
+        let attributesWhenOpened: TaskAttributeValues
         let timerKind: TaskTimerActionKind?
         let runningSince: Date?
         let notes: String
@@ -47,26 +47,24 @@ final class ProjectHeaderView: UIView {
     private let stack = UIStackView()
     private let symbolContainer = UIView()
     private let titleContainer = UIView()
-    private let completionButton = CompletionButton()
+    private let completionButton = CompletionButton(alignment: .leading)
     private let titleView = PageTextView(isInteractiveWhenIdle: true)
     private let symbolButton = PressableButton(type: .system)
-    private let occurrenceLabel = UILabel()
+    private let detailsLabel = UILabel()
     private let chipsView = TaskAttributeChipsView()
     private let timerContainer = UIView()
     private let timerRow = UIStackView()
     private let timerButton = TaskTimerButton()
     private let elapsedLabel = ElapsedTimeLabel()
     private let notesContainer = UIView()
+    private let notesTitle = UILabel()
     private let notesView = PageTextView(isInteractiveWhenIdle: true)
     private let separatorContainer = UIView()
     private let separator = UIView()
 
     private var completionCenterY: Constraint?
-    private var occurrenceTop: Constraint?
-    private var occurrenceBottom: Constraint?
-    private var symbolLeading: Constraint?
-    private var timerLeading: Constraint?
-    private var notesLeading: Constraint?
+    private var detailsTop: Constraint?
+    private var detailsBottom: Constraint?
     private var separatorHeight: Constraint?
     private var shownTaskID: UUID?
 
@@ -87,7 +85,10 @@ final class ProjectHeaderView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(_ content: Content) {
+    func configure(_ content: Content, isSelecting: Bool) {
+        // None of it can be used while rows are selected.
+        completionButton.alpha = isSelecting ? 0 : 1
+        for view in [symbolContainer, chipsView, timerContainer] { view.alpha = isSelecting ? 0.35 : 1 }
         let isSameTask = shownTaskID == content.taskID
         shownTaskID = content.taskID
 
@@ -121,7 +122,9 @@ final class ProjectHeaderView: UIView {
         chipsView.onChange = content.onAttributesChange
         chipsView.onToggleSkip = content.onToggleSkip
         chipsView.addActions = content.addActions
-        chipsView.configure(values: content.attributeValues, context: content.attributeContext)
+        chipsView.configure(
+            values: content.attributeValues, context: content.attributeContext, whenOpened: content.attributesWhenOpened
+        )
 
         if let timerKind = content.timerKind {
             timerButton.configure(kind: timerKind, taskTitle: content.title, style: .prominent)
@@ -145,11 +148,11 @@ final class ProjectHeaderView: UIView {
         notesView.apply(
             text: content.notes,
             font: .preferredFont(forTextStyle: .body),
-            color: .secondaryLabel,
+            color: .label,
             struckThrough: false
         )
 
-        occurrenceLabel.text = content.occurrenceText
+        detailsLabel.text = content.details
         var arranged: [UIView] = [symbolContainer, titleContainer, chipsView]
         if content.timerKind != nil { arranged.append(timerContainer) }
         if content.showsNotes { arranged.append(notesContainer) }
@@ -189,12 +192,12 @@ final class ProjectHeaderView: UIView {
         titleContainer.addSubview(titleView)
 
         completionButton.snp.makeConstraints { make in
-            make.leading.equalTo(titleContainer.layoutMarginsGuide)
+            make.leading.equalTo(titleContainer.layoutMarginsGuide).offset(-CompletionButton.leadingInset)
             completionCenterY = make.centerY.equalTo(titleView.snp.top).constraint
             make.bottom.lessThanOrEqualToSuperview()
         }
         symbolButton.snp.makeConstraints { make in
-            symbolLeading = make.leading.equalTo(symbolContainer.layoutMarginsGuide).constraint
+            make.leading.equalTo(symbolContainer.layoutMarginsGuide)
             make.verticalEdges.equalToSuperview()
         }
         titleView.snp.makeConstraints { make in
@@ -204,15 +207,15 @@ final class ProjectHeaderView: UIView {
             make.trailing.equalTo(titleContainer.layoutMarginsGuide)
         }
 
-        occurrenceLabel.font = .preferredFont(forTextStyle: .subheadline)
-        occurrenceLabel.textColor = .secondaryLabel
-        occurrenceLabel.adjustsFontForContentSizeCategory = true
-        occurrenceLabel.numberOfLines = 0
-        titleContainer.addSubview(occurrenceLabel)
-        occurrenceLabel.snp.makeConstraints { make in
-            occurrenceTop = make.top.equalTo(titleView.snp.bottom).constraint
+        detailsLabel.font = .preferredFont(forTextStyle: .subheadline)
+        detailsLabel.textColor = .secondaryLabel
+        detailsLabel.adjustsFontForContentSizeCategory = true
+        detailsLabel.numberOfLines = 0
+        titleContainer.addSubview(detailsLabel)
+        detailsLabel.snp.makeConstraints { make in
+            detailsTop = make.top.equalTo(titleView.snp.bottom).constraint
             make.horizontalEdges.equalTo(titleView)
-            occurrenceBottom = make.bottom.equalToSuperview().constraint
+            detailsBottom = make.bottom.equalToSuperview().constraint
         }
 
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
@@ -225,18 +228,28 @@ final class ProjectHeaderView: UIView {
         timerRow.snp.makeConstraints { make in
             make.top.equalToSuperview().inset(Self.layerSpacing)
             make.bottom.equalToSuperview().inset(4)
-            timerLeading = make.leading.equalTo(timerContainer.layoutMarginsGuide).constraint
+            make.leading.equalTo(timerContainer.layoutMarginsGuide)
             make.trailing.lessThanOrEqualTo(timerContainer.layoutMarginsGuide)
         }
 
         notesView.placeholder = AppStrings.localized("project.notes.placeholder")
         notesView.accessibilityLabel = AppStrings.localized("editor.task.notes")
         notesView.accessibilityIdentifier = "project.header.notes.field"
+        notesTitle.text = AppStrings.localized("editor.task.notes")
+        notesTitle.font = Theme.font(.subheadline, weight: .semibold)
+        notesTitle.textColor = .secondaryLabel
+        notesTitle.adjustsFontForContentSizeCategory = true
+        notesTitle.isAccessibilityElement = false
+        notesContainer.addSubview(notesTitle)
+        notesTitle.snp.makeConstraints { make in
+            make.top.equalToSuperview().inset(20)
+            make.horizontalEdges.equalTo(notesContainer.layoutMarginsGuide)
+        }
         notesContainer.addSubview(notesView)
         notesView.snp.makeConstraints { make in
-            make.verticalEdges.equalToSuperview().inset(6)
-            notesLeading = make.leading.equalTo(notesContainer.layoutMarginsGuide).constraint
-            make.trailing.equalTo(notesContainer.layoutMarginsGuide)
+            make.top.equalTo(notesTitle.snp.bottom).offset(4)
+            make.bottom.equalToSuperview().inset(6)
+            make.horizontalEdges.equalTo(notesContainer.layoutMarginsGuide)
         }
 
         separator.backgroundColor = .separator
@@ -252,6 +265,7 @@ final class ProjectHeaderView: UIView {
         for view in [stack, symbolContainer, titleContainer, chipsView, timerContainer, notesContainer, separatorContainer] {
             view.preservesSuperviewLayoutMargins = true
         }
+        chipsView.contentInsets = .init(top: Self.layerSpacing, leading: 0, bottom: 0, trailing: 0)
         stack.axis = .vertical
         stack.spacing = 2
         stack.pin(to: self)
@@ -282,14 +296,8 @@ final class ProjectHeaderView: UIView {
         let verticalMargin = max(6, ceil((circleHeight - lineHeight) / 2))
         titleView.textContainerInset = .init(top: verticalMargin, left: 0, bottom: verticalMargin, right: 0)
         completionCenterY?.update(offset: verticalMargin + floor(lineHeight / 2))
-        occurrenceTop?.update(offset: -verticalMargin)
-        occurrenceBottom?.update(inset: verticalMargin)
-
-        let titleLeading = completionButton.intrinsicContentSize.width + Self.titleSpacing
-        symbolLeading?.update(offset: titleLeading)
-        chipsView.contentInsets = .init(top: Self.layerSpacing, leading: titleLeading, bottom: 0, trailing: 0)
-        timerLeading?.update(offset: titleLeading)
-        notesLeading?.update(offset: titleLeading)
+        detailsTop?.update(offset: -verticalMargin)
+        detailsBottom?.update(inset: verticalMargin)
 
         separatorHeight?.update(offset: 1 / max(traitCollection.displayScale, 1))
     }
@@ -307,7 +315,7 @@ final class ProjectCompletedRowView: UIView {
 
     var onToggle: (() -> Void)?
 
-    private let completionButton = CompletionButton()
+    private let completionButton = CompletionButton(alignment: .leading)
     private let titleLabel = UILabel()
     private let completedLabel = UILabel()
     private let textStack = UIStackView()

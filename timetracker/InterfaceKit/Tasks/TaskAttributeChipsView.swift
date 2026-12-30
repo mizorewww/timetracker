@@ -23,6 +23,7 @@ final class TaskAttributeChipsView: UIView {
         didSet { openButton.hide(when: onOpen == nil) }
     }
 
+    private let rows = UIStackView()
     private let scrollView = ChipRowView()
     private var stack: UIStackView { scrollView.stack }
 
@@ -31,17 +32,21 @@ final class TaskAttributeChipsView: UIView {
     private let startButton = UIButton(configuration: .tinted())
     private let dueButton = UIButton(configuration: .tinted())
     private let remindButton = UIButton(configuration: .tinted())
-    /// Below the chips while a reminder cannot ring, where it needs no scrolling. It opens the system's settings.
+    /// While a reminder cannot ring. It opens the system's settings.
     private let silencedButton = UIButton(configuration: .tinted())
     private let repeatButton = UIButton(configuration: .tinted())
     private let estimateButton = UIButton(configuration: .tinted())
     private let quantityButton = UIButton(configuration: .tinted())
-    private let silencedRow = UIView()
-    private var silencedLeading: Constraint?
+    /// A button only for its layout: a label on glass loses the color of its symbol.
+    private let conflictLabel = UIButton(configuration: .plain())
+    /// Below the chips, where a warning needs no scrolling.
+    private let warnings = UIStackView()
 
     private var values = TaskAttributeValues()
     private var context = TaskAttributeContext()
-    private var hasConfigured = false
+    /// What was set when the page opened, which decides the order until it opens again: a chip
+    /// that moved away while in use would leave another one under the finger.
+    private var valuesWhenOpened: TaskAttributeValues?
     private var areNotificationsDenied = false
 
     var contentInsets: NSDirectionalEdgeInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16) {
@@ -59,16 +64,18 @@ final class TaskAttributeChipsView: UIView {
     }
 
     private func updateInsets() {
+        rows.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
         scrollView.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
         scrollView.chipInsets = contentInsets
-        silencedLeading?.update(offset: scrollView.resolvedInsets.leading)
+        scrollView.chipInsets.bottom = 0
+        rows.snp.updateConstraints { $0.bottom.equalToSuperview().inset(contentInsets.bottom) }
+        warnings.directionalLayoutMargins = .init(top: 6, leading: scrollView.resolvedInsets.leading, bottom: 6, trailing: 16)
     }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         scrollView.alwaysBounceHorizontal = true
-        scrollView.chipInsets = contentInsets
-        let rows = UIStackView(arrangedSubviews: [scrollView, silencedRow])
+        for view in [scrollView, warnings] { rows.addArrangedSubview(view) }
         rows.axis = .vertical
         rows.pin(to: self)
 
@@ -95,12 +102,28 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.addAction(UIAction { _ in
             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
         }, for: .primaryActionTriggered)
-        silencedRow.addSubview(silencedButton)
-        silencedButton.snp.makeConstraints { make in
-            make.directionalVerticalEdges.equalToSuperview().inset(6)
-            silencedLeading = make.leading.equalToSuperview().offset(contentInsets.leading).constraint
-            make.trailing.lessThanOrEqualToSuperview().inset(16)
+        conflictLabel.configuration?.contentInsets = .zero
+        conflictLabel.configuration?.image = UIImage(systemName: "exclamationmark.triangle.fill")
+        conflictLabel.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
+        conflictLabel.configuration?.imageColorTransformer = .init { _ in .systemOrange }
+        conflictLabel.configuration?.imagePadding = 4
+        conflictLabel.configuration?.title = AppStrings.localized("task.attr.start.afterDue")
+        conflictLabel.configuration?.titleTextAttributesTransformer = .init { incoming in
+            var attributes = incoming
+            attributes.font = .preferredFont(forTextStyle: .subheadline)
+            return attributes
         }
+        conflictLabel.configuration?.baseForegroundColor = .secondaryLabel
+        conflictLabel.isUserInteractionEnabled = false
+        conflictLabel.accessibilityTraits = .staticText
+        conflictLabel.accessibilityIdentifier = "task.attr.start.afterDue"
+        warnings.axis = .vertical
+        warnings.alignment = .leading
+        warnings.spacing = 6
+        warnings.isLayoutMarginsRelativeArrangement = true
+        warnings.insetsLayoutMarginsFromSafeArea = false
+        for view in [conflictLabel, silencedButton] { warnings.addArrangedSubview(view) }
+        updateInsets()
         // Also the answer to the system's question brings the app back here.
         NotificationCenter.default.addObserver(
             self, selector: #selector(checkNotifications), name: UIApplication.didBecomeActiveNotification, object: nil
@@ -142,9 +165,13 @@ final class TaskAttributeChipsView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(values: TaskAttributeValues, context: TaskAttributeContext = .init()) {
-        guard hasConfigured == false || self.values != values || self.context != context else { return }
-        hasConfigured = true
+    /// A view that stays with one task may leave out `opened` and keeps its first values.
+    func configure(
+        values: TaskAttributeValues, context: TaskAttributeContext = .init(), whenOpened opened: TaskAttributeValues? = nil
+    ) {
+        let opened = opened ?? valuesWhenOpened ?? values
+        guard opened != valuesWhenOpened || self.values != values || self.context != context else { return }
+        valuesWhenOpened = opened
         self.values = values
         self.context = context
         refreshAppearance()
@@ -271,9 +298,16 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.configuration?.baseForegroundColor = .systemOrange
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
-        let showsSilenced = values.remindAt != nil && areNotificationsDenied
-        if silencedRow.isHidden == showsSilenced {
-            silencedRow.hide(when: showsSilenced == false)
+        let isSilenced = values.remindAt != nil && areNotificationsDenied
+        let startsAfterDue = if let start = values.startDayKey, let dueAt = values.dueAt {
+            start > TaskRecurrenceDayKey.value(for: dueAt, timeZone: .autoupdatingCurrent)
+        } else {
+            false
+        }
+        if silencedButton.isHidden == isSilenced || conflictLabel.isHidden == startsAfterDue {
+            silencedButton.hide(when: isSilenced == false)
+            conflictLabel.hide(when: startsAfterDue == false)
+            warnings.hide(when: isSilenced == false && startsAfterDue == false)
             // The system answers after the list has measured the row.
             invalidateCellSize()
         }
@@ -307,14 +341,17 @@ final class TaskAttributeChipsView: UIView {
             valueText: quantityText,
             isEnabled: context.isQuantityIncomplete == false
         )
-        placeSetChipsFirst([
-            (startButton, startText != nil), (dueButton, dueText != nil), (remindButton, remindText != nil),
-            (repeatButton, repeatText != nil), (estimateButton, estimateText != nil), (quantityButton, quantityText != nil),
-        ])
+        placeSetChipsFirst()
     }
 
     /// What a task has is in view without scrolling.
-    private func placeSetChipsFirst(_ chips: [(button: UIButton, isSet: Bool)]) {
+    private func placeSetChipsFirst() {
+        let opened = valuesWhenOpened ?? values
+        let chips: [(button: UIButton, isSet: Bool)] = [
+            (startButton, opened.startDayKey != nil), (dueButton, opened.dueAt != nil),
+            (remindButton, opened.remindAt != nil), (repeatButton, opened.activeRecurrence != nil),
+            (estimateButton, opened.estimatedMinutes != nil), (quantityButton, opened.quantityGoal != nil),
+        ]
         let order = [openButton, addButton] + chips.filter(\.isSet).map(\.button) + chips.filter { $0.isSet == false }.map(\.button)
         guard stack.arrangedSubviews != order else { return }
         stack.setArranged(order)

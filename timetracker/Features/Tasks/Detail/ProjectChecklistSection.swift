@@ -39,7 +39,9 @@ final class ProjectChecklistSection {
                 let before = session.stored
                 session.reorderChecklistItems(rowIDs.compactMap(UUID.init(uuidString:)))
                 let name = String(format: AppStrings.localized("undo.checklist.reorderedFormat"), before.title)
-                save(from: before, name: name)
+                save(from: before, name: name, toastIn: page, toastMessage: page.movedMessage(in: rowIDs) { rowID in
+                    session.draft.checklistItems.first { $0.id.uuidString == rowID }?.title
+                })
             }
         )
     }
@@ -62,6 +64,7 @@ final class ProjectChecklistSection {
             title: item.title,
             isCompleted: item.isCompleted,
             colorHex: item.colorHex,
+            isSquare: true,
             placeholder: AppStrings.localized("editor.checklist.itemPlaceholder"),
             showsTrailingWhenIdle: ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex) == false,
             onRename: { [self] title in
@@ -94,9 +97,10 @@ final class ProjectChecklistSection {
             },
             onEndEditing: { [self] in finishTextEditing(for: id) }
         )
-        var row = ListRow(id: rowID, configuration: { [weak self] _ in
+        var row = ListRow(id: rowID, configuration: { [weak self] state in
             ViewConfiguration<ChecklistRowView>(
                 insets: .init(top: 0, leading: 0, bottom: 0, trailing: 8),
+                leadingOutset: CompletionButton.leadingInset,
                 make: {
                     let row = ChecklistRowView()
                     row.trailing.addArrangedSubview(ChecklistSymbolButton())
@@ -105,7 +109,7 @@ final class ProjectChecklistSection {
                 update: { row in
                     let button = row.trailing.arrangedSubviews.first as? ChecklistSymbolButton
                     button?.configure(item) { self?.openSymbolPicker(for: id) }
-                    row.configure(content)
+                    row.configure(content, isSelecting: state.isEditing)
                 }
             )
         })

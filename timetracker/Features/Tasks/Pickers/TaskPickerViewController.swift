@@ -108,8 +108,10 @@ final class TaskPickerViewController: SearchableListViewController {
         func chosenID(_ taskID: UUID) -> UUID {
             mode.choosesRepeatingTaskItself ? taskID : store.latestTaskID(for: taskID)
         }
+        var suggestedIDs: [UUID] = []
         func isShown(_ taskID: UUID, isInTree: Bool) -> Bool {
             if isInTree, neededParentIDs.contains(taskID) { return true }
+            if isInTree, suggestedIDs.contains(taskID) { return false }
             if store.isGeneratedRecurrenceTask(taskID: taskID) {
                 return selected.contains(taskID) && chosenID(taskID) != taskID
             }
@@ -202,14 +204,12 @@ final class TaskPickerViewController: SearchableListViewController {
                 sections.append(ListSection(id: "none", rows: [none]))
             }
             if mode.showsSuggestions {
-                let suggestedRows = suggestedTaskIDs(for: mode)
-                    .map(store.repeatingTaskID)
-                    .filter { isShown($0, isInTree: false) }
-                    .compactMap { taskID -> ListRow? in
-                        guard var item = row(for: taskID, choosing: chosenID(taskID), isCompactSuggestion: true) else { return nil }
-                        item.id = "suggested.\(taskID)"
-                        return item
-                    }
+                suggestedIDs = suggestedTaskIDs(for: mode).map(store.repeatingTaskID).filter { isShown($0, isInTree: false) }
+                let suggestedRows = suggestedIDs.compactMap { taskID -> ListRow? in
+                    guard var item = row(for: taskID, choosing: chosenID(taskID), isCompactSuggestion: true) else { return nil }
+                    item.id = "suggested.\(taskID)"
+                    return item
+                }
                 if suggestedRows.isEmpty == false {
                     sections.append(ListSection(
                         id: "suggestions",
@@ -527,8 +527,8 @@ final class TaskPickerViewController: SearchableListViewController {
             if let run = store.focusRun(of: runningSegment) {
                 content.note = .init(symbol: "flame.fill", text: store.pomodoroProgressText(for: run))
             }
-        } else if isCompactSuggestion == false {
-            content.workedSeconds = store.rollup(for: taskID)?.workedSeconds ?? 0
+        } else if isCompactSuggestion == false, let seconds = store.rollup(for: taskID)?.workedSeconds, seconds > 0 {
+            content.workedSeconds = seconds
         }
         // A timer is chosen outside the running section.
         if mode != .timer { content.isRunning = tree.map(store.showsRunningMark) ?? isRunning }
@@ -540,7 +540,7 @@ final class TaskPickerViewController: SearchableListViewController {
             content.note?.text,
             content.isRunning ? AppStrings.running : nil,
             selectionStatus,
-            content.workedSeconds.map(\.spokenWorkedTime),
+            content.workedSeconds.map(\.workedTimeText),
             subtaskProgress?.spokenLabel ?? content.checklist?.spokenLabel,
         ].compactMap(\.self))
         content.accessibilityHint = accessibilityHint

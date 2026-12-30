@@ -9,6 +9,8 @@ struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
     /// Gives the content the whole width of the row and the margins as its own, for
     /// a part of it that scrolls to the edges of the screen.
     let fillsWidth: Bool
+    /// How far a button at the start of the content reaches into the margin.
+    let leadingOutset: CGFloat
     let make: () -> Content
     let update: (Content) -> Void
 
@@ -16,12 +18,14 @@ struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
         insets: NSDirectionalEdgeInsets = NSDirectionalEdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16),
         minimumHeight: CGFloat = 0,
         fillsWidth: Bool = false,
+        leadingOutset: CGFloat = 0,
         make: @escaping () -> Content = { Content() },
         update: @escaping (Content) -> Void
     ) {
         self.insets = insets
         self.minimumHeight = minimumHeight
         self.fillsWidth = fillsWidth
+        self.leadingOutset = leadingOutset
         self.make = make
         self.update = update
     }
@@ -62,7 +66,9 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
         bottom.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             top,
-            content.leadingAnchor.constraint(equalTo: configuration.fillsWidth ? leadingAnchor : guide.leadingAnchor),
+            content.leadingAnchor.constraint(
+                equalTo: configuration.fillsWidth ? leadingAnchor : guide.leadingAnchor, constant: -configuration.leadingOutset
+            ),
             content.trailingAnchor.constraint(equalTo: configuration.fillsWidth ? trailingAnchor : guide.trailingAnchor),
             bottom,
             minimumHeight,

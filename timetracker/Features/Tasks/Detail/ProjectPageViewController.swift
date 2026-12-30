@@ -32,8 +32,11 @@ final class ProjectPageViewController: PageEditorViewController {
     /// The task before the title or the notes were typed in, which is one step once the editing ends.
     private var draftBeforeTitle: TaskEditorDraft?
     private var draftBeforeNotes: TaskEditorDraft?
+    private var plannedStarts: [UUID: [Date]] = [:]
     /// Done, with nothing left to do below them.
     private var finishedTasks: [TaskNode] = []
+    /// What each task had when its chips were first shown here.
+    private var attributesWhenOpened: [UUID: TaskAttributeValues] = [:]
     private struct HeaderRowKey: Hashable {
         let taskID: UUID
         let title: String
@@ -43,6 +46,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let runningSince: Date?
         let notes: String
         let showsNotes: Bool
+        let details: String?
         let revision: UInt64
     }
 
@@ -204,6 +208,7 @@ final class ProjectPageViewController: PageEditorViewController {
             toolbarItems = multiSelectToolbar.items
         } else {
             updateTitle()
+            navigationItem.subtitle = nil
             navigationItem.hidesBackButton = false
             navigationItem.rightBarButtonItems = [moreItem, .fixedSpace(Self.barItemSpacing), favoriteItem, selectItem]
         }
@@ -239,6 +244,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func makeSections() -> [ListSection] {
         guard let task = store.task(for: taskID) else { return [] }
+        plannedStarts = store.plannedStarts(from: Calendar.current.startOfDay(for: clock.now))
         let isLive = store.hasActiveTimer(inTaskSubtree: taskID)
         clock.refresh(isLive: isLive, showsSeconds: isLive && store.liveWorkedSeconds(for: taskID, at: clock.now) < 60)
         let workedSeconds = store.liveWorkedSeconds(for: taskID, at: clock.now)
@@ -266,7 +272,7 @@ final class ProjectPageViewController: PageEditorViewController {
         if isTimeAndRecordsExpanded {
             lowerSections += quantitySections
             if let forecast = forecastSection { lowerSections.append(forecast) }
-            lowerSections += analyticsSections(task, workedSeconds: workedSeconds)
+            lowerSections += analyticsSections(task)
             lowerSections.append(heatmapSection(for: task))
         }
 
@@ -288,14 +294,17 @@ final class ProjectPageViewController: PageEditorViewController {
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
 
+        let details = [occurrenceText(for: task), plannedText(for: task)].compactMap(\.self).joined(separator: " · ").nilIfEmpty
+
         let content = ProjectHeaderView.Content(
             taskID: task.id,
             title: titleText,
             isCompleted: actionTask.isCompleted,
-            occurrenceText: occurrenceText(for: task),
+            details: details,
             visual: visual,
             attributeValues: TaskAttributeValues(draft: draft),
             attributeContext: TaskAttributeContext(draft: draft, store: store),
+            attributesWhenOpened: attributesWhenOpened(of: task.id, now: TaskAttributeValues(draft: draft)),
             timerKind: timerState.timerKind,
             runningSince: activeSegment?.startedAt,
             notes: notesText,
@@ -357,11 +366,12 @@ final class ProjectPageViewController: PageEditorViewController {
                 runningSince: activeSegment?.startedAt,
                 notes: notesText,
                 showsNotes: showsNotes,
+                details: details,
                 revision: store.taskReadModelRevision
             ),
-            configuration: { _ in
+            configuration: { state in
                 ViewConfiguration<ProjectHeaderView>(insets: .zero, fillsWidth: true) { view in
-                    view.configure(content)
+                    view.configure(content, isSelecting: state.isEditing)
                 }
             }
         )
@@ -411,6 +421,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
             self?.toggleHideCompleted()
         })
+        button.accessibilityLabel = AppStrings.localized(isHiding ? "project.menu.showCompleted" : "project.menu.hideCompleted")
         button.accessibilityIdentifier = "project.completed.hide"
         return .customView(configuration: .init(customView: button, placement: .trailing()))
     }
@@ -434,7 +445,7 @@ final class ProjectPageViewController: PageEditorViewController {
             content: [AnyHashable(content), menu.map(\.title)],
             configuration: { [weak self] _ in
                 ViewConfiguration<ProjectCompletedRowView>(
-                    insets: .init(top: 0, leading: 12, bottom: 0, trailing: 12)
+                    insets: .init(top: 0, leading: 16, bottom: 0, trailing: 12), leadingOutset: CompletionButton.leadingInset
                 ) { view in
                     view.configure(content)
                     view.onToggle = {
@@ -604,6 +615,7 @@ final class ProjectPageViewController: PageEditorViewController {
             taskID: id,
             values: TaskAttributeValues(draft: draft),
             context: TaskAttributeContext(draft: draft, store: store),
+            valuesWhenOpened: attributesWhenOpened(of: id, now: TaskAttributeValues(draft: draft)),
             presenter: self,
             onChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: id)
@@ -658,6 +670,10 @@ final class ProjectPageViewController: PageEditorViewController {
         )
     }
 
+    private func plannedText(for task: TaskNode) -> String? {
+        TaskAttributeFormatter.plannedText(starts: plannedStarts[store.repeatingTaskID(for: task.id)] ?? [], now: clock.now)
+    }
+
     private func attributeDetails(for task: TaskNode, actionTask: TaskNode) -> [String] {
         let now = clock.now
         var details: [String] = []
@@ -667,6 +683,7 @@ final class ProjectPageViewController: PageEditorViewController {
         if let dueAt = task.dueAt {
             details.append(TaskAttributeFormatter.dueText(date: dueAt, now: now))
         }
+        if let planned = plannedText(for: task) { details.append(planned) }
         if let remindAt = task.remindAt {
             details.append(TaskAttributeFormatter.remindText(date: remindAt, now: now))
         }
@@ -887,11 +904,19 @@ final class ProjectPageViewController: PageEditorViewController {
         show(picker, sender: nil)
     }
 
+    private func attributesWhenOpened(of taskID: UUID, now: TaskAttributeValues) -> TaskAttributeValues {
+        if attributesWhenOpened[taskID] == nil { attributesWhenOpened[taskID] = now }
+        return attributesWhenOpened[taskID] ?? now
+    }
+
     private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID targetTaskID: UUID) {
         guard let task = store.task(for: targetTaskID) else { return }
         let previous = TaskAttributeValues(draft: store.editorDraft(for: task))
         guard previous != nextValues else { return }
-        let message = Self.attributeUndoMessage(from: previous, to: nextValues)
+        let message = String(
+            format: AppStrings.localized("project.undo.taskFormat"),
+            task.title, Self.attributeUndoMessage(from: previous, to: nextValues)
+        )
         let attributeName = AppStrings.localized(Self.changedAttributeNameKey(from: previous, to: nextValues))
         let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, attributeName)
         if TaskAttributeChipsView.save(
@@ -924,7 +949,10 @@ final class ProjectPageViewController: PageEditorViewController {
         context.registerUndo(
             name: actionName,
             toastIn: self,
-            message: AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
+            message: String(
+                format: AppStrings.localized("project.undo.taskFormat"),
+                taskTitle, AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
+            )
         ) {
             try $0.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
             return true

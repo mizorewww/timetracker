@@ -28,6 +28,7 @@ final class TasksViewController: SearchableListViewController {
     /// on their way would lose them.
     private var inlineAddCount = 0
     private var revealedTaskID: UUID?
+    private var plannedStarts: [UUID: [Date]] = [:]
     /// While a category is being added, so that the new one can be scrolled to.
     private var categoryIDsBeforeAdding: Set<UUID>?
 
@@ -80,6 +81,7 @@ final class TasksViewController: SearchableListViewController {
             toolbarItems = multiSelectToolbar.items
         } else {
             title = AppStrings.tasks
+            navigationItem.subtitle = nil
             navigationItem.rightBarButtonItems = [addButton, selectItem]
         }
     }
@@ -145,6 +147,7 @@ final class TasksViewController: SearchableListViewController {
     override func makeSections() -> [ListSection] {
         // Running timers tick in the list; keep the clock live only when needed.
         clock.refresh(isLive: store.activeSegments.isEmpty == false)
+        plannedStarts = store.plannedStarts(from: Calendar.current.startOfDay(for: Date()))
 
         if query.isEmpty == false {
             return makeSearchSections()
@@ -421,6 +424,7 @@ final class TasksViewController: SearchableListViewController {
         let dates = actionTask.isCompleted ? [] : [
             TaskAttributeFormatter.startDayText(dayKey: startDayKey, now: now),
             displayTask.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
+            TaskAttributeFormatter.plannedText(starts: plannedStarts[displayTask.id] ?? [], now: now),
         ].compactMap(\.self)
 
         let parentPath = showsParentPath ? identity.parentPath : nil
@@ -613,7 +617,7 @@ final class TasksViewController: SearchableListViewController {
                     self?.reorder(
                         from: ordered,
                         to: next,
-                        message: "tasks.undo.categoriesReordered",
+                        message: AppStrings.localized("tasks.undo.categoriesReordered"),
                         actionName: actionName
                     ) {
                         try $0.reorderTaskCategories(orderedCategoryIDs: $1)
@@ -669,15 +673,20 @@ final class TasksViewController: SearchableListViewController {
                 presenter: self
             )
         } else if next.count == previous.count {
-            reorder(from: previous, to: next, actionName: movedTaskActionName) {
+            reorder(
+                from: previous, to: next, message: movedMessage(in: rowIDs, title: taskTitle), actionName: movedTaskActionName
+            ) {
                 try $0.reorderRootTasks(categoryID: section.categoryID, orderedIDs: $1)
             }
         }
     }
 
     private var movedTaskActionName: String {
-        let title = movedRowID.flatMap(Self.taskID(fromRowID:)).flatMap(store.task(for:))?.title ?? ""
-        return String(format: AppStrings.localized("undo.task.moveFormat"), title)
+        String(format: AppStrings.localized("undo.task.moveFormat"), movedRowID.flatMap(taskTitle) ?? "")
+    }
+
+    private func taskTitle(ofRow rowID: String) -> String? {
+        Self.taskID(fromRowID: rowID).flatMap(store.task(for:))?.title
     }
 
     private func reorderFavorites(_ rowIDs: [String], targets: [TaskRowActionTarget]) {
@@ -686,13 +695,15 @@ final class TasksViewController: SearchableListViewController {
             targets.first { $0.displayTask.id == id }?.actionTask.id
         }
         let next = reordered + previous.filter { reordered.contains($0) == false }
-        reorder(from: previous, to: next, actionName: movedTaskActionName) { try $0.setQuickStartTaskIDs($1) }
+        reorder(
+            from: previous, to: next, message: movedMessage(in: rowIDs, title: taskTitle), actionName: movedTaskActionName
+        ) { try $0.setQuickStartTaskIDs($1) }
     }
 
     private func reorder(
         from previous: [UUID],
         to next: [UUID],
-        message: String = "tasks.undo.reordered",
+        message: String,
         actionName: String,
         save: @escaping (TimeTrackerStore, [UUID]) throws -> Void
     ) {
@@ -700,7 +711,7 @@ final class TasksViewController: SearchableListViewController {
         context.registerUndo(
             name: actionName,
             toastIn: self,
-            message: AppStrings.localized(message)
+            message: message
         ) {
             try save($0, previous)
             return true

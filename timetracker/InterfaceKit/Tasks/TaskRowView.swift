@@ -71,8 +71,8 @@ struct TaskRowContent: Hashable {
 }
 
 extension Int {
-    /// Seconds that were tracked, as VoiceOver reads them.
-    var spokenWorkedTime: String {
+    /// Seconds that were tracked, with a word that says so.
+    var workedTimeText: String {
         String(format: AppStrings.localized("tasks.workedFormat"), DurationFormatter.compact(self))
     }
 }
@@ -245,7 +245,7 @@ final class TaskRowView: UIView {
         }
         if let workedSeconds = content.workedSeconds {
             workedLabel.setText(
-                DurationFormatter.compact(workedSeconds),
+                workedSeconds.workedTimeText,
                 isIncrease: workedSeconds >= previous?.workedSeconds ?? 0,
                 animated: previous != nil
             )
@@ -297,9 +297,7 @@ final class TaskRowView: UIView {
             path,
             content.isRunning ? AppStrings.running : nil,
             content.checklist.map { Self.progressText($0) },
-            content.workedSeconds.map {
-                String(format: AppStrings.localized("tasks.workedFormat"), DurationFormatter.compact($0))
-            },
+            content.workedSeconds.map(\.workedTimeText),
         ].compactMap(\.self))
     }
 

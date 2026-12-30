@@ -86,6 +86,7 @@ final class TaskMultiSelectToolbar {
         let hasActiveTimer = tasks.contains {
             context.store.hasActiveTimer(inTaskSubtree: $0.id)
         }
+        presenter.navigationItem.subtitle = hasActiveTimer ? AppStrings.localized("tasks.selection.stopFirst") : nil
         completeItem.isEnabled = hasSelection && hasIncomplete
         moveItem.isEnabled = hasSelection
         archiveItem.isEnabled = hasSelection && hasActiveTimer == false

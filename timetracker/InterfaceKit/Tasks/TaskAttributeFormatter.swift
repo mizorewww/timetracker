@@ -276,6 +276,24 @@ nonisolated enum TaskAttributeFormatter {
         return String(format: AppStrings.localized("task.attr.due.valueFormat"), dayText)
     }
 
+    /// The places of a task on the timeline, each day named once.
+    static func plannedText(
+        starts: [Date],
+        now: Date = Date(),
+        calendar: Calendar = .autoupdatingCurrent
+    ) -> String? {
+        guard starts.isEmpty == false else { return nil }
+        let places = starts.enumerated().map { index, start in
+            let time = TimeDisplayFormatter.hourMinute(start, calendar: calendar, locale: AppStrings.resolvedLocale)
+            if index > 0, calendar.isDate(start, inSameDayAs: starts[index - 1]) { return time }
+            return shortDayLabel(for: start, now: now, calendar: calendar) + " " + time
+        }
+        return String(
+            format: AppStrings.localized("task.attr.planned.valueFormat"),
+            places.joined(separator: AppStrings.localized("task.recurrence.summary.weekdaySeparator"))
+        )
+    }
+
     static func remindText(
         date: Date,
         now: Date = Date(),

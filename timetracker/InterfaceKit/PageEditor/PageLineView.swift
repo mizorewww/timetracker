@@ -6,6 +6,7 @@ struct PageLineAttributeChips {
     let taskID: UUID
     let values: TaskAttributeValues
     let context: TaskAttributeContext
+    let valuesWhenOpened: TaskAttributeValues
     weak var presenter: UIViewController?
     let onChange: (TaskAttributeValues) -> Void
     let onToggleSkip: (TaskOccurrenceSkip) -> Void
@@ -31,14 +32,14 @@ struct PageLineField {
 /// Arranged subviews are added/removed rather than toggled with `isHidden` so
 /// `UIStackView` never retains stale zero-width constraints across animations.
 final class PageLineView: UIView {
-    private static let indentStep: CGFloat = 24
+    static let indentStep: CGFloat = 24
     private static let maximumIndentDepth = 5
 
     let textView = PageTextView()
 
     private let outerStack = UIStackView()
     private let topContainer = UIView()
-    private let completionButton = CompletionButton()
+    private let completionButton = CompletionButton(alignment: .leading)
     private let eyebrowLabel = UILabel()
     private let detailsLabel = UILabel()
     private let reasonLabel = UILabel()
@@ -199,7 +200,9 @@ final class PageLineView: UIView {
             attributeChipsView.onChange = attributeChips.onChange
             attributeChipsView.onToggleSkip = attributeChips.onToggleSkip
             attributeChipsView.onOpen = attributeChips.onOpen
-            attributeChipsView.configure(values: attributeChips.values, context: attributeChips.context)
+            attributeChipsView.configure(
+                values: attributeChips.values, context: attributeChips.context, whenOpened: attributeChips.valuesWhenOpened
+            )
             outerStack.setArranged([topContainer, attributeChipsView])
         case let .fields(fields):
             fieldChips.stack.setArranged(fields.map { field in
@@ -339,13 +342,13 @@ final class PageLineView: UIView {
         completionCenterY?.update(offset: floor(lineH / 2))
 
         let indent = CGFloat(min(depth, Self.maximumIndentDepth)) * Self.indentStep
-        completionLeading?.update(offset: indent)
+        completionLeading?.update(offset: indent - CompletionButton.leadingInset)
 
         switch kind {
         case .task:
             completionButton.updateTraitsIfNeeded()
             let circle = completionButton.intrinsicContentSize
-            let leading = indent + (isSelecting ? 0 : circle.width + 4)
+            let leading = indent + (isSelecting ? 0 : circle.width - CompletionButton.leadingInset + 4)
             contentLeading?.update(offset: leading)
             attributeChipsView.contentInsets = .init(top: 2, leading: leading, bottom: 6, trailing: 0)
             // They start at the margin, so that all of them fit. In the card they keep away from the buttons above.

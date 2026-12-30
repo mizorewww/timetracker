@@ -3,17 +3,24 @@ import UIKit
 
 /// The circle that marks a checklist or Inbox item done.
 final class CompletionButton: PressableButton {
-    /// Leading card margin so the hit target starts right at the card's edge.
-    private static let leadingInset: CGFloat = 16
+    /// How far the hit target reaches into the margin of the row. The button starts that much before the
+    /// margin, so that the circle stands where rows without one begin.
+    static let leadingInset: CGFloat = 16
     /// Between an icon and its title in other rows.
     private static let trailingInset: CGFloat = 12
     /// Matches `ChecklistRowView`'s vertical text inset so the circle aligns with line 1.
     private static let titleTopInset: CGFloat = 13
 
-    init() {
+    /// The first line of the title, which grows on where the circle stops.
+    var titleLineHeight: CGFloat? {
+        didSet { updateMetrics() }
+    }
+
+    /// `.center` is the place of an `IconView`, `.leading` that of a text.
+    init(alignment: UIControl.ContentHorizontalAlignment = .center) {
         super.init(frame: .zero)
         configuration = .bare
-        contentHorizontalAlignment = .center
+        contentHorizontalAlignment = alignment
         contentVerticalAlignment = .top
         maximumContentSizeCategory = IconView.maximumContentSizeCategory
         setContentHuggingPriority(.required, for: .horizontal)
@@ -31,7 +38,7 @@ final class CompletionButton: PressableButton {
     }
 
     /// The circle and the title line up with `IconView` rows, while the hit area
-    /// spans from the leading edge of the card to the start of the title (>= 44pt).
+    /// spans from the margin of the row to the start of the title (>= 44pt).
     override var intrinsicContentSize: CGSize {
         let iconSide = IconView.side(compatibleWith: traitCollection)
         let width = max(Self.leadingInset + iconSide + Self.trailingInset, Theme.minimumTarget)
@@ -40,7 +47,8 @@ final class CompletionButton: PressableButton {
     }
 
     private func updateMetrics() {
-        let bodyLineHeight = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection).lineHeight
+        let bodyLineHeight = titleLineHeight
+            ?? UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection).lineHeight
         let symbolTraits = traitCollection.preferredContentSizeCategory > IconView.maximumContentSizeCategory
             ? UITraitCollection(preferredContentSizeCategory: IconView.maximumContentSizeCategory)
             : traitCollection
@@ -60,14 +68,15 @@ final class CompletionButton: PressableButton {
     }
 
     /// `animated` is for the user's own change; a reused row just shows its state.
-    func configure(isCompleted: Bool, colorHex: String, animated: Bool) {
+    /// The items of a checklist are square, so that they are no tasks at a glance.
+    func configure(isCompleted: Bool, colorHex: String, isSquare: Bool = false, animated: Bool) {
         let state = isCompleted ? "completed" : "incomplete"
         accessibilityValue = AppStrings.localized("editor.checklist.state.\(state)")
         accessibilityHint = AppStrings.localized(
             isCompleted ? "editor.checklist.action.markIncomplete" : "editor.checklist.action.markComplete"
         )
         configuration?.image = UIImage(
-            systemName: isCompleted ? "checkmark.circle.fill" : "circle",
+            systemName: (isSquare ? ["checkmark.square.fill", "square"] : ["checkmark.circle.fill", "circle"])[isCompleted ? 0 : 1],
             withConfiguration: UIImage.SymbolConfiguration(textStyle: .title3)
         )
         configuration?.symbolContentTransition = animated ? Motion.symbolReplacement : nil
@@ -88,6 +97,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         var subtitle: String?
         let isCompleted: Bool
         var colorHex = ChecklistVisualSanitizer.defaultColor
+        var isSquare = false
         let placeholder: String
         /// For UI tests: "<prefix>.<id>" is the title, "<prefix>.completion.<id>" the circle.
         var identifierPrefix: String?
@@ -150,6 +160,10 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         }
         titleView.onEndEditing = { [weak self] in self?.commit() }
         titleView.onAccessibilityActivate = { [weak self] in self?.beginEditing() }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateTitleLineHeight()
+        }
+        updateTitleLineHeight()
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in
             // Saves a title still being typed first.
             self?.titleView.resignFirstResponder()
@@ -162,13 +176,21 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(_ content: Content) {
+    private func updateTitleLineHeight() {
+        completionButton.titleLineHeight = UIFont
+            .preferredFont(forTextStyle: .body, compatibleWith: traitCollection).lineHeight
+    }
+
+    /// While rows are selected, only those that can be have a circle.
+    func configure(_ content: Content, isSelecting: Bool = false) {
+        completionButton.alpha = isSelecting ? 0 : 1
         let isSameItem = self.content?.id == content.id
         let changesState = isSameItem && self.content?.isCompleted != content.isCompleted
         self.content = content
         updateTrailing(isEditing: titleView.isFirstResponder)
         completionButton.configure(
-            isCompleted: content.isCompleted, colorHex: content.colorHex, animated: isSameItem && window != nil
+            isCompleted: content.isCompleted, colorHex: content.colorHex, isSquare: content.isSquare,
+            animated: isSameItem && window != nil
         )
         completionButton.accessibilityIdentifier = content.identifierPrefix.map { "\($0).completion.\(content.id)" }
         if content.title.isEmpty == false { completionButton.accessibilityLabel = content.title }

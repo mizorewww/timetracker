@@ -353,6 +353,7 @@ final class DayTimelineViewController: UIViewController,
                 let width = ((metrics.actual?.width ?? width) - CGFloat(place.laneCount - 1) * 3) / CGFloat(place.laneCount)
                 return (entry.id, entry.interval, TimelineActualSegmentCell.minimumHeight(title: entry.title, width: width, laneCount: place.laneCount, traits: traits))
             } : [],
+            planColumnWidth: metrics.plan?.width ?? width,
             minimumRowHeight: max(Theme.minimumTarget, tickH + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
             noteExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
             // As many lines of time and name as such a block shows, and the checkbox.
@@ -377,9 +378,9 @@ final class DayTimelineViewController: UIViewController,
         }
         actualItems = g.actualPlacements.compactMap { p in
             guard let entry = snap.timeline.entries.first(where: { $0.id == p.id }) else { return nil }
-            let seg = snap.segmentByID[entry.id]
-            let running = seg?.isActive == true
-            return TimelineActualSegmentItem(title: entry.title, startedAt: running ? (seg?.startedAt ?? entry.startedAt) : entry.startedAt, endedAt: running ? nil : entry.endedAt, accentColor: UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue, placement: p)
+            // Each day has its own part of what goes past midnight.
+            let running = snap.segmentByID[entry.id]?.isActive == true && relation == .today
+            return TimelineActualSegmentItem(title: entry.title, startedAt: entry.startedAt, endedAt: running ? nil : entry.endedAt, accentColor: UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue, placement: p)
         }
 
         let over = (relation == .today ? store.linesLeftBehind(before: currentDayKey) : []) + (hasActual ? scheduled : []) + (relation == .past ? unscheduled : [])

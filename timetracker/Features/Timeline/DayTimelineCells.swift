@@ -104,8 +104,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     func configure(item: TimelinePlanBlockItem, isSelectedForResize: Bool) {
         lineID = item.lineID
         let p = item.presentation
-        let (lanes, narrow) = (item.placement.laneCount, item.placement.isConflicting)
-        let crowded = lanes >= 3
+        let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
+        let crowded = lanes >= 3 && narrow
         let style: UIFont.TextStyle = .caption1
 
         // While it runs the color comes down from the top.
@@ -202,7 +202,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         let conflict = place.isConflicting
         let oneDay = Calendar.current.isDate(place.fullInterval.start, inSameDayAs: place.fullInterval.end)
         let more = conflict ? AppStrings.localized("timeline.conflict") : oneDay ? item.durationText : nil
-        return NSAttributedString(string: [item.timeRangeText, more].compactMap(\.self).joined(separator: conflict ? "\n" : " · "), attributes: [
+        return NSAttributedString(string: [item.timeRangeText, more].compactMap(\.self).joined(separator: place.isNarrowConflict ? "\n" : " · "), attributes: [
             .font: Theme.font(style, weight: conflict ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection),
             .foregroundColor: conflict ? Theme.conflict : .secondaryLabel,
         ])

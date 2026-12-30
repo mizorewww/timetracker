@@ -42,7 +42,7 @@ final class TimelineReplanViewController: ListViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        guard isBeingDismissed || navigationController?.isBeingDismissed == true,
+        guard navigationController?.isBeingDismissed == true,
               let undoManager = actions.context.undoManager
         else { return }
         undoManager.removeAllActions(withTarget: self)
@@ -106,7 +106,6 @@ final class TimelineReplanViewController: ListViewController {
                 let editor = TimelineBlockEditorViewController(
                     actions: actions,
                     mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)),
-                    disallowPast: true,
                     onUndone: backToCurrentItem()
                 ) { [weak self] in self?.advance() }
                 let nav = SheetNavigationController(rootViewController: editor)

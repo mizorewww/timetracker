@@ -220,7 +220,7 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
 
     func dropInteraction(_: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { canDrop?(session) ?? false }
     func dropInteraction(_: UIDropInteraction, sessionDidEnter session: any UIDropSession) {
-        backgroundColor = UIColor.tintColor.withAlphaComponent(0.18)
+        backgroundColor = UIColor { .tintColor.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.36 : 0.18) }
         TimelineDragPayload.hover(over: self, isInside: true, in: session)
     }
 

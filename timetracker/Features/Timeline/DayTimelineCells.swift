@@ -105,7 +105,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         lineID = item.lineID
         let p = item.presentation
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
-        let style: UIFont.TextStyle = lanes > 2 && narrow ? .caption2 : .caption1
+        let crowded = lanes >= 3 && narrow
+        let style: UIFont.TextStyle = .caption1
 
         // While it runs the color comes down from the top.
         let progress = item.progress ?? 1
@@ -124,7 +125,9 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         metaLabel.attributedText = meta(item, style: style)
         // The end may go below the start, but must be there.
         metaLabel.numberOfLines = narrow ? 2 : 1
-        let titleStyle: UIFont.TextStyle = narrow ? (lanes > 2 ? .caption1 : .footnote) : .subheadline
+        metaLabel.adjustsFontSizeToFitWidth = !crowded
+        let titleStyle: UIFont.TextStyle = narrow ? .footnote : .subheadline
+        titleLabel.numberOfLines = crowded ? 4 : 2
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
         let note = NSMutableAttributedString()
         if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: Theme.runningTime])) }
@@ -192,11 +195,10 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     private func meta(_ item: TimelinePlanBlockItem, style: UIFont.TextStyle) -> NSAttributedString {
         let place = item.placement
         let conflict = place.isConflicting
-        let muted: UIColor = item.presentation.isCompleted ? .tertiaryLabel : .secondaryLabel
         let oneDay = Calendar.current.isDate(place.fullInterval.start, inSameDayAs: place.fullInterval.end)
         return NSAttributedString(string: conflict || !oneDay ? item.timeRangeText : "\(item.timeRangeText) · \(item.durationText)", attributes: [
             .font: Theme.font(style, weight: conflict ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection),
-            .foregroundColor: conflict ? .systemOrange : muted,
+            .foregroundColor: conflict ? UIColor.systemOrange : .secondaryLabel,
         ])
     }
 }
@@ -323,8 +325,22 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         let x = barW + (isNarrow ? 3 : 5)
         let w = max(0, b.width - x - (isNarrow ? 1 : 4))
         let (lineH, durH) = (ceil(titleLabel.font.lineHeight), ceil(elapsedLabel.font.lineHeight))
-        elapsedLabel.isHidden = isNarrow || b.height < lineH + durH + 6
         runningDot.isHidden = !isRunning
+        if b.height < lineH + durH + 6 {
+            titleLabel.numberOfLines = 1
+            elapsedLabel.isHidden = false
+            let dotW: CGFloat = isRunning ? 8 : 0
+            let durW = min(max(0, w - dotW), ceil(elapsedLabel.sizeThatFits(CGSize(width: w, height: durH)).width))
+            let maxTitleW = max(0, w - dotW - durW - 4)
+            let titleW = min(maxTitleW, ceil(titleLabel.sizeThatFits(CGSize(width: maxTitleW, height: lineH)).width))
+            titleLabel.frame = CGRect(x: x, y: ((b.height - lineH) / 2).rounded(.down), width: titleW, height: lineH)
+            let durX = titleLabel.frame.maxX + (titleW > 0 ? 4 : 0)
+            runningDot.frame = CGRect(x: durX, y: (b.height - 6) / 2, width: 6, height: 6)
+            elapsedLabel.frame = CGRect(x: durX + dotW, y: ((b.height - durH) / 2).rounded(.down), width: durW, height: durH)
+            return
+        }
+        titleLabel.numberOfLines = 0
+        elapsedLabel.isHidden = isNarrow
         // The title takes the height that is left. Without room for the time the dot says that it runs.
         let titleH = max(0, b.height - 6 - (elapsedLabel.isHidden ? (isRunning ? 8 : 0) : durH + 1))
         titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(titleLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height, titleH))
@@ -461,9 +477,13 @@ final class TimelineDropPlaceholderView: UIView {
 final class TimelineResizeOverlayView: UIView, UIGestureRecognizerDelegate {
     enum Edge { case top, bottom }
 
+    /// Measured from Apple Calendar's event resize handles (58×58pt centered on each knob).
+    private static let handleHitSize: CGFloat = 58
+
     var onResize: ((Edge, UIGestureRecognizer.State, CGFloat) -> Void)?
-    private let handles = [UIView(), UIView()]
-    private let dots = [CALayer(), CALayer()]
+    private let knobs: [(edge: Edge, dot: CALayer)] = [(.top, CALayer()), (.bottom, CALayer())]
+    private var edges: Set<Edge> = []
+    private var activeEdge: Edge?
     private var touchDownY: CGFloat = 0
 
     override init(frame: CGRect) {
@@ -473,60 +493,70 @@ final class TimelineResizeOverlayView: UIView, UIGestureRecognizerDelegate {
         layer.zPosition = 60
         layer.cornerRadius = 10
         layer.cornerCurve = .continuous
-        let center = Theme.minimumTarget / 2
-        for (handle, dot) in zip(handles, dots) {
-            dot.borderWidth = 2.5
+        for (_, dot) in knobs {
+            dot.bounds = CGRect(x: 0, y: 0, width: 12, height: 12)
             dot.cornerRadius = 6
-            dot.frame = CGRect(x: center - 6, y: center - 6, width: 12, height: 12)
-            handle.layer.addSublayer(dot)
-            let press = UILongPressGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
-            press.minimumPressDuration = 0
-            press.allowableMovement = .greatestFiniteMagnitude
-            press.cancelsTouchesInView = true
-            press.delegate = self
-            handle.addGestureRecognizer(press)
-            addSubview(handle)
+            dot.borderWidth = 2.5
+            layer.addSublayer(dot)
         }
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
+        press.minimumPressDuration = 0
+        press.allowableMovement = .greatestFiniteMagnitude
+        press.delegate = self
+        addGestureRecognizer(press)
     }
 
     @available(*, unavailable)
-    required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
+    required init?(coder _: NSCoder) { fatalError() }
 
     func show(blockFrame: CGRect, accentColor: UIColor, showsTop: Bool, showsBottom: Bool) {
         let color = accentColor.resolvedColor(with: traitCollection).cgColor
-        let bg = UIColor.systemBackground.resolvedColor(with: traitCollection).cgColor
-        let size = Theme.minimumTarget
-        let half = size / 2
+        let background = UIColor.systemBackground.resolvedColor(with: traitCollection).cgColor
         frame = blockFrame
+        edges = Set((showsTop ? [.top] : []) + (showsBottom ? [.bottom] : []))
         layer.borderColor = color
-        handles[0].isHidden = !showsTop
-        handles[0].frame = CGRect(x: max(0, bounds.width - size), y: -half, width: size, height: size)
-        handles[1].isHidden = !showsBottom
-        handles[1].frame = CGRect(x: 0, y: bounds.height - half, width: size, height: size)
-        for dot in dots {
-            dot.backgroundColor = bg
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let inset = min(14, bounds.width * 0.2)
+        for (edge, dot) in knobs {
+            dot.position = edge == .top ? CGPoint(x: bounds.width - inset, y: 0) : CGPoint(x: inset, y: bounds.height)
+            dot.backgroundColor = background
             dot.borderColor = color
         }
+        CATransaction.commit()
         setChromeVisible(true)
         isHidden = false
     }
 
     func setChromeVisible(_ visible: Bool) {
         layer.borderWidth = visible ? 2 : 0
-        for dot in dots { dot.isHidden = !visible }
+        for (edge, dot) in knobs { dot.isHidden = !visible || !edges.contains(edge) }
     }
 
-    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool { !isHidden && handles.contains { !$0.isHidden && $0.frame.contains(point) } }
-    func hitsHandle(atSuperviewPoint pt: CGPoint) -> Bool { !isHidden && point(inside: convert(pt, from: superview), with: nil) }
+    /// The nearer one where both reach, on a short block.
+    private func edge(at point: CGPoint) -> Edge? {
+        let reach = Self.handleHitSize / 2
+        func distance(_ dot: CALayer) -> CGPoint { CGPoint(x: abs(point.x - dot.position.x), y: abs(point.y - dot.position.y)) }
+        return knobs
+            .filter { edges.contains($0.edge) && distance($0.dot).x <= reach && distance($0.dot).y <= reach }
+            .min { hypot(distance($0.dot).x, distance($0.dot).y) < hypot(distance($1.dot).x, distance($1.dot).y) }?.edge
+    }
+
+    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool { edge(at: point) != nil }
+    func hitsHandle(atSuperviewPoint pt: CGPoint) -> Bool { !isHidden && edge(at: convert(pt, from: superview)) != nil }
     func gestureRecognizer(_: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other.view === superview }
 
     /// A recognizer begins a little after the touch, and a quick finger is on its way by then.
     func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard activeEdge == nil else { return false }
+        activeEdge = edge(at: touch.location(in: self))
         touchDownY = touch.location(in: superview).y
-        return true
+        return activeEdge != nil
     }
 
     @objc private func handleDrag(_ press: UILongPressGestureRecognizer) {
-        onResize?(press.view === handles[0] ? .top : .bottom, press.state, press.location(in: superview).y - touchDownY)
+        guard let activeEdge else { return }
+        onResize?(activeEdge, press.state, press.location(in: superview).y - touchDownY)
+        if [.ended, .cancelled, .failed].contains(press.state) { self.activeEdge = nil }
     }
 }

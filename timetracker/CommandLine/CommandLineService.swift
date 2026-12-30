@@ -171,6 +171,9 @@ nonisolated struct CommandLineService: Sendable {
         for name in upsertsByTable.keys.sorted() {
             let table = tableByName[name]!
             let batch = try upsertsByTable[name]!.map { ch -> (UUID, [String: JSONValue], Bool) in
+                if name == "segments", ch.before == nil, ch.after?["sessionID"] ?? .null == .null {
+                    throw CommandLineError(code: .refused, message: "segments (\(ch.id.uuidString)).sessionID is missing: every record belongs to a session. Use addHistory(), or push a row to db.sessions first and give its id.")
+                }
                 var after = try normalizedText(in: ch.after!, table: table, id: ch.id)
                 if !isUndo, isReassignment(ch) { after["taskID"] = nil }
                 after = after.filter { !isSessionBound($0.key, of: name) }

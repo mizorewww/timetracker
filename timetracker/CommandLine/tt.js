@@ -91,14 +91,26 @@
     for (const r of active) { oA.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
     for (const r of trashed) { oT.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
     originalDB.set(s.name, oA); originalTrash.set(s.name, oT)
-    db[s.name] = active; trash[s.name] = trashed
+    let rows = withIDs(s.name, active)
+    rw(db, s.name, () => rows, next => { rows = Array.isArray(next) ? withIDs(s.name, next) : next })
+    trash[s.name] = trashed
   }
   Object.seal(db); Object.seal(trash)
 
+  const hasKey = (table, row) => schemaByName.get(table).uniqueFields.every(f => typeof row[f] === "string" && row[f])
   function assignID(table, row) {
-    const uf = schemaByName.get(table)?.uniqueFields ?? []
-    if (uf.length && uf.every(f => typeof row[f] === "string" && row[f])) return deterministicID(table, uf.map(f => row[f]))
-    return uuid()
+    const uf = schemaByName.get(table).uniqueFields
+    return uf.length && hasKey(table, row) ? deterministicID(table, uf.map(f => row[f])) : uuid()
+  }
+  // A pushed row has its id at once, so that the next one can name it.
+  function withIDs(table, rows) {
+    return Object.defineProperty(rows, "push", {
+      configurable: true, writable: true,
+      value: (...added) => {
+        for (const r of added) if (r && typeof r === "object" && r.id == null && hasKey(table, r)) r.id = assignID(table, r)
+        return Array.prototype.push.apply(rows, added)
+      },
+    })
   }
 
   function upsertLogical(table, match, make, update) {

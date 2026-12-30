@@ -204,16 +204,12 @@ final class PageTextView: GrowingTextView {
         selectedRange = NSRange(location: min(max(0, utf16Offset), (text as NSString).length), length: 0)
     }
 
-    func placeCaret(at point: CGPoint) {
-        guard markedTextRange == nil else { return }
+    /// Where in the text a tap puts the caret.
+    func caretOffset(at point: CGPoint) -> Int {
         // Above or below the text the nearest place would be its start or end.
         let first = caretRect(for: beginningOfDocument).midY, last = caretRect(for: endOfDocument).midY
         let clamped = CGPoint(x: point.x, y: min(max(point.y, first), max(first, last)))
-        if let pos = closestPosition(to: clamped) {
-            selectedTextRange = textRange(from: pos, to: pos)
-        } else {
-            setCaret(utf16Offset: (text as NSString).length)
-        }
+        return closestPosition(to: clamped).map { offset(from: beginningOfDocument, to: $0) } ?? (text as NSString).length
     }
 
     /// Drops characters still being composed, with the caret back where they began.

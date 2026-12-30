@@ -231,11 +231,13 @@ final class PageLineView: UIView {
         let point = gesture.location(in: textView)
         if textView.isFirstResponder {
             guard !textView.bounds.contains(point) else { return }
-            textView.placeCaret(at: point)
+            textView.setCaret(utf16Offset: textView.caretOffset(at: point))
             return
         }
+        // Links lose their look with the caret, and the text is only laid out again after that.
+        let offset = textView.caretOffset(at: point)
         textView.becomeFirstResponder()
-        textView.placeCaret(at: point)
+        textView.setCaret(utf16Offset: offset)
     }
 
     private func setUp() {

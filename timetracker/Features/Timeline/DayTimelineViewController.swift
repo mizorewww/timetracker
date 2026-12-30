@@ -45,6 +45,7 @@ final class DayTimelineViewController: UIViewController,
     private let resizeOverlay = TimelineResizeOverlayView()
     private let columnDividerView = UIView()
     private let emptyPlanHintLabel = UILabel()
+    private let addButton = UIButton(type: .system)
     private let canvasTap = UITapGestureRecognizer()
     private lazy var clock = PageClock { [weak self] in self?.setNeedsUpdateProperties() }
 
@@ -167,6 +168,22 @@ final class DayTimelineViewController: UIViewController,
             $0.top.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
             $0.bottom.equalToSuperview()
         }
+        var addConfig = UIButton.Configuration.prominentGlass()
+        addConfig.cornerStyle = .capsule
+        addConfig.image = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold))
+        addConfig.baseBackgroundColor = UIColor(resource: .accent)
+        addConfig.baseForegroundColor = .white
+        addButton.configuration = addConfig
+        addButton.accessibilityLabel = AppStrings.localized("timeline.editor.newTitle")
+        addButton.accessibilityIdentifier = "timeline.add"
+        addButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
+            presentBlockEditor(mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: TimelineDateMath.defaultBlockMinutes))
+        }, for: .primaryActionTriggered)
+        additionalSafeAreaInsets.bottom = 68
+        view.addSubview(addButton)
+        addButton.snp.makeConstraints { $0.size.equalTo(56); $0.trailing.equalTo(view.safeAreaLayoutGuide).inset(16); $0.top.equalTo(view.safeAreaLayoutGuide.snp.bottom) }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: Self, _) in vc.setNeedsUpdateProperties() }
     }
 
@@ -600,7 +617,11 @@ final class DayTimelineViewController: UIViewController,
     }
 
     func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool { activeResize == nil && layout.columnMetrics.plan != nil && TimelineDragPayload.from(session) != nil }
-    func collectionView(_: UICollectionView, dropSessionDidEnd _: any UIDropSession) { endDropPreview() }
+    func collectionView(_: UICollectionView, dropSessionDidEnter _: any UIDropSession) { addButton.isHidden = true }
+    func collectionView(_: UICollectionView, dropSessionDidEnd _: any UIDropSession) {
+        endDropPreview()
+        addButton.isHidden = false
+    }
 
     func collectionView(_: UICollectionView, dragSessionDidEnd session: any UIDragSession) {
         if activeDrag?.sessionID == ObjectIdentifier(session as AnyObject) {
@@ -638,6 +659,7 @@ final class DayTimelineViewController: UIViewController,
     func collectionView(_ cv: UICollectionView, dropSessionDidExit _: any UIDropSession) {
         activeDrag?.moved = true
         endDropPreview(clearSelection: true)
+        addButton.isHidden = false
         // It scrolls by itself when the finger leaves over an edge.
         if let start = dragStart, start.day == day { cv.contentOffset.y = start.offsetY }
     }

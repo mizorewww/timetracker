@@ -305,7 +305,6 @@ final class ProjectPageViewController: PageEditorViewController {
             onTitleChange: { [weak self] text in
                 guard let self else { return }
                 editingTitleText = text
-                titleStep?.register()
                 settleSoon()
             },
             onTitleReturn: { [weak self] in
@@ -340,7 +339,6 @@ final class ProjectPageViewController: PageEditorViewController {
             onNotesChange: { [weak self] text in
                 guard let self else { return }
                 editingNotesText = text
-                notesStep?.register()
                 settleSoon()
             },
             onNotesEnd: { [weak self] in
@@ -992,8 +990,8 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 }
 
-/// Typing in the title or the notes. It is one step from the first change on, so
-/// that Cmd+Z takes it back with the caret still there, and it outlives the page.
+/// Typing in the title or the notes, which is one step once the editing has ended and
+/// outlives the page. Until then the field takes back what was typed.
 @MainActor
 private final class HeaderTextStep {
     private let nameKey: String
@@ -1002,7 +1000,6 @@ private final class HeaderTextStep {
     var after: TaskEditorDraft
     private let context: SceneContext
     private weak var page: ProjectPageViewController?
-    private var isRegistered = false
 
     init(nameKey: String, before: TaskEditorDraft, page: ProjectPageViewController) {
         self.nameKey = nameKey
@@ -1012,18 +1009,11 @@ private final class HeaderTextStep {
         self.page = page
     }
 
-    func register() {
-        guard isRegistered == false else { return }
-        isRegistered = true
+    func finish() {
+        guard after.hasChanges(from: before) else { return }
         context.undoManager?.record(
             name: AppStrings.localized(nameKey), owner: self, notifies: false, retainOwner: true
         ) { [weak self] in self?.undo() ?? .failed }
-    }
-
-    /// Text that is as it was before leaves no step behind.
-    func finish() {
-        guard after.hasChanges(from: before) == false else { return }
-        context.undoManager?.removeAllActions(withTarget: self)
     }
 
     private func undo() -> UndoStepOutcome {

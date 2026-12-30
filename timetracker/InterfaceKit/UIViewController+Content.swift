@@ -32,12 +32,12 @@ extension UIViewController {
 extension UIView {
     var containsFirstResponder: Bool { firstResponder != nil }
 
+    /// The innermost one: a search bar says it is the first responder when its field is.
     var firstResponder: UIView? {
-        if isFirstResponder { return self }
         for view in subviews {
             if let responder = view.firstResponder { return responder }
         }
-        return nil
+        return isFirstResponder ? self : nil
     }
 
     /// The first view of this type below this one, such as the content of a cell.

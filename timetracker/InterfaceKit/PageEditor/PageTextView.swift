@@ -35,8 +35,10 @@ final class PageTextView: GrowingTextView {
     private var pending: (text: String, font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool)?
     private var appliedStyle: (font: UIFont, color: UIColor, struck: Bool, detectsLinks: Bool, showingLinks: Bool)?
 
-    /// Route Cmd+Z and shake to the window's shared undo manager instead of UITextView's private one.
-    override var undoManager: UndoManager? { next?.undoManager }
+    /// Typing in a line is a step of the page and so of the window. The title and the
+    /// notes keep what was typed, as every other field does.
+    override var undoManager: UndoManager? { isInteractiveWhenIdle ? super.undoManager : next?.undoManager }
+
     /// A line has `isUserInteractionEnabled` false while idle so taps and drags pass
     /// through; keep `canBecomeFirstResponder` true so UIKit can restore focus
     /// after an alert dismisses.

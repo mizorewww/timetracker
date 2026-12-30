@@ -46,5 +46,7 @@ class GrowingTextView: UITextView, UITextViewDelegate {
 
     func textViewDidEndEditing(_: UITextView) {
         onEndEditing?()
+        // What was typed is one step of the window from here on.
+        if undoManager !== next?.undoManager { undoManager?.removeAllActions() }
     }
 }

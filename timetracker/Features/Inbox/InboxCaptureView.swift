@@ -20,8 +20,6 @@ final class InboxCaptureView: UIStackView {
         set {
             guard draft != newValue else { return }
             field.text = newValue
-            // The keys of an entry already added are no steps any more.
-            field.undoManager?.removeAllActions()
             updateButton()
         }
     }

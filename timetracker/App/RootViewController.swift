@@ -6,8 +6,13 @@ final class RootViewController: UIViewController {
     private let context: SceneContext
     private var showsShell = false
 
-    private var sceneUndoManager: UndoManager? {
-        context.undoManager ?? viewIfLoaded?.window?.undoManager
+    /// The history the next undo or redo comes from: what was typed in the field with
+    /// the caret, which the field keeps itself, and then the steps of the window.
+    private func history(_ can: (UndoManager) -> Bool) -> UndoManager? {
+        guard showsShell else { return nil }
+        let window = viewIfLoaded?.window
+        return [window?.firstResponder?.undoManager, context.undoManager ?? window?.undoManager]
+            .compactMap(\.self).first(where: can)
     }
 
     init(context: SceneContext) {
@@ -43,25 +48,19 @@ final class RootViewController: UIViewController {
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(performAppCommand) { return showsShell }
-        if action == #selector(undo(_:)) {
-            guard showsShell, let undoManager = sceneUndoManager else { return false }
-            return undoManager.canUndo
-        }
-        if action == #selector(redo(_:)) {
-            guard showsShell, let undoManager = sceneUndoManager else { return false }
-            return undoManager.canRedo
-        }
+        if action == #selector(undo(_:)) { return history(\.canUndo) != nil }
+        if action == #selector(redo(_:)) { return history(\.canRedo) != nil }
         return super.canPerformAction(action, withSender: sender)
     }
 
     override func validate(_ command: UICommand) {
         super.validate(command)
-        if command.action == #selector(undo(_:)), let undoManager = sceneUndoManager {
-            command.title = undoManager.undoMenuItemTitle
+        if command.action == #selector(undo(_:)), let history = history(\.canUndo) {
+            command.title = history.undoMenuItemTitle
             return
         }
-        if command.action == #selector(redo(_:)), let undoManager = sceneUndoManager {
-            command.title = undoManager.redoMenuItemTitle
+        if command.action == #selector(redo(_:)), let history = history(\.canRedo) {
+            command.title = history.redoMenuItemTitle
             return
         }
         guard let appCommand = AppCommand(command) else { return }
@@ -69,52 +68,39 @@ final class RootViewController: UIViewController {
         command.attributes = appCommand.isEnabled(in: context) ? [] : .disabled
     }
 
-    /// A text view would undo on its own, and UIKit then passes the same press on here
-    /// if that took the caret away. Taken first, one press is one step.
-    override var keyCommands: [UIKeyCommand]? {
-        let commands = [
-            UIKeyCommand(input: "z", modifierFlags: .command, action: #selector(undoWithKeys)),
-            UIKeyCommand(input: "z", modifierFlags: [.command, .shift], action: #selector(redoWithKeys)),
-        ]
-        for command in commands { command.wantsPriorityOverSystemBehavior = true }
-        return (super.keyCommands ?? []) + commands
+    /// UIKit gives Cmd+Z to the view with the caret alone, and does so before any key
+    /// command. Taken on its way there, one press is one step in every field. Text an
+    /// input method is still composing stays with UIKit.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let composing = (viewIfLoaded?.window?.firstResponder as? UITextInput)?.markedTextRange != nil
+        guard composing == false,
+              let key = presses.first?.key,
+              key.charactersIgnoringModifiers.lowercased() == "z"
+        else { return super.pressesBegan(presses, with: event) }
+        switch key.modifierFlags.subtracting(.alphaShift) {
+        case .command: undo(nil)
+        case [.command, .shift]: redo(nil)
+        default: super.pressesBegan(presses, with: event)
+        }
     }
 
-    /// What was typed in the field with the caret goes before the window's steps.
-    @objc private func undoWithKeys() {
-        if let typing = viewIfLoaded?.window?.firstResponder?.undoManager, typing.canUndo { typing.undo() } else { undo(nil) }
-    }
+    @objc func undo(_: Any?) { history(\.canUndo)?.undo() }
 
-    @objc private func redoWithKeys() {
-        if let typing = viewIfLoaded?.window?.firstResponder?.undoManager, typing.canRedo { typing.redo() } else { redo(nil) }
-    }
-
-    @objc func undo(_: Any?) {
-        guard showsShell, let undoManager = sceneUndoManager, undoManager.canUndo else { return }
-        undoManager.undo()
-    }
-
-    @objc func redo(_: Any?) {
-        guard showsShell, let undoManager = sceneUndoManager, undoManager.canRedo else { return }
-        undoManager.redo()
-    }
+    @objc func redo(_: Any?) { history(\.canRedo)?.redo() }
 
     override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         super.motionEnded(motion, with: event)
-        // With an active first responder, UIKit presents its own shake-to-undo alert.
+        // UIKit asks by itself when the view with the caret has something to undo.
         guard motion == .motionShake,
-              showsShell,
-              let window = viewIfLoaded?.window,
-              window.firstResponder == nil,
-              let undoManager = sceneUndoManager,
-              undoManager.canUndo
+              viewIfLoaded?.window?.firstResponder?.undoManager?.canUndo != true,
+              let history = history(\.canUndo)
         else {
             return
         }
         let presenter = topmostPresented
         guard presenter is UIAlertController == false else { return }
         let alert = UIAlertController(
-            title: undoManager.undoMenuItemTitle,
+            title: history.undoMenuItemTitle,
             message: nil,
             preferredStyle: .alert
         )

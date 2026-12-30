@@ -467,7 +467,7 @@ extension TaskRowView: TrailingButtons {
     var trailingButtons: [UIControl] { [timerButton] }
 }
 
-extension NSMutableAttributedString {
+private extension NSMutableAttributedString {
     func append(symbol: String, tint: UIColor) {
         let image = UIImage(
             systemName: symbol,

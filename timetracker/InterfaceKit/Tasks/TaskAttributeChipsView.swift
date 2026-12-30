@@ -37,7 +37,8 @@ final class TaskAttributeChipsView: UIView {
     private let repeatButton = UIButton(configuration: .tinted())
     private let estimateButton = UIButton(configuration: .tinted())
     private let quantityButton = UIButton(configuration: .tinted())
-    private let conflictLabel = UILabel()
+    /// A button only for its layout: a label on glass loses the color of its symbol.
+    private let conflictLabel = UIButton(configuration: .plain())
     /// Below the chips, where a warning needs no scrolling.
     private let warnings = UIStackView()
 
@@ -66,13 +67,14 @@ final class TaskAttributeChipsView: UIView {
         rows.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
         scrollView.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
         scrollView.chipInsets = contentInsets
+        scrollView.chipInsets.bottom = 0
+        rows.snp.updateConstraints { $0.bottom.equalToSuperview().inset(contentInsets.bottom) }
         warnings.directionalLayoutMargins = .init(top: 6, leading: scrollView.resolvedInsets.leading, bottom: 6, trailing: 16)
     }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         scrollView.alwaysBounceHorizontal = true
-        scrollView.chipInsets = contentInsets
         for view in [scrollView, warnings] { rows.addArrangedSubview(view) }
         rows.axis = .vertical
         rows.pin(to: self)
@@ -100,14 +102,20 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.addAction(UIAction { _ in
             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
         }, for: .primaryActionTriggered)
-        conflictLabel.font = .preferredFont(forTextStyle: .subheadline)
-        conflictLabel.textColor = .secondaryLabel
-        conflictLabel.adjustsFontForContentSizeCategory = true
-        conflictLabel.numberOfLines = 0
-        let conflict = NSMutableAttributedString()
-        conflict.append(symbol: "exclamationmark.triangle.fill", tint: .systemOrange)
-        conflict.append(NSAttributedString(string: " " + AppStrings.localized("task.attr.start.afterDue")))
-        conflictLabel.attributedText = conflict
+        conflictLabel.configuration?.contentInsets = .zero
+        conflictLabel.configuration?.image = UIImage(systemName: "exclamationmark.triangle.fill")
+        conflictLabel.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
+        conflictLabel.configuration?.imageColorTransformer = .init { _ in .systemOrange }
+        conflictLabel.configuration?.imagePadding = 4
+        conflictLabel.configuration?.title = AppStrings.localized("task.attr.start.afterDue")
+        conflictLabel.configuration?.titleTextAttributesTransformer = .init { incoming in
+            var attributes = incoming
+            attributes.font = .preferredFont(forTextStyle: .subheadline)
+            return attributes
+        }
+        conflictLabel.configuration?.baseForegroundColor = .secondaryLabel
+        conflictLabel.isUserInteractionEnabled = false
+        conflictLabel.accessibilityTraits = .staticText
         conflictLabel.accessibilityIdentifier = "task.attr.start.afterDue"
         warnings.axis = .vertical
         warnings.alignment = .leading

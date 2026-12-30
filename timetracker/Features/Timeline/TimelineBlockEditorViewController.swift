@@ -151,27 +151,25 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 reload()
             },
             .control(id: "startTime", title: startTitle, make: { () -> UIStackView in
-                let (picker, toggle) = (UIDatePicker(), UISwitch())
-                picker.datePickerMode = .time
-                picker.preferredDatePickerStyle = .compact
-                (picker.accessibilityLabel, toggle.accessibilityLabel) = (startTitle, startTitle)
-                let stack = UIStackView(arrangedSubviews: [picker, toggle])
+                let toggle = UISwitch()
+                toggle.accessibilityLabel = startTitle
+                let stack = UIStackView(arrangedSubviews: [DateField(mode: .time), toggle])
                 stack.alignment = .center
                 stack.spacing = 8
                 return stack
             }, update: { [weak self] stack in
-                guard let self, let picker = stack.arrangedSubviews.first as? UIDatePicker, let toggle = stack.arrangedSubviews.last as? UISwitch else { return }
+                guard let self, let field = stack.arrangedSubviews.first as? DateField, let toggle = stack.arrangedSubviews.last as? UISwitch else { return }
                 if toggle.isOn != draft.hasStartTime { toggle.setOn(draft.hasStartTime, animated: stack.window != nil) }
                 toggle.onlyAction(for: .valueChanged) { [weak self, weak toggle] in
                     if let toggle { self?.draft.hasStartTime = toggle.isOn }
                     self?.reload()
                 }
-                picker.hide(when: !draft.hasStartTime)
-                picker.minimumDate = (isReplanning && cal.isDate(draft.day, inSameDayAs: today)) ? Date() : nil
-                if picker.date != draft.startTime { picker.date = draft.startTime }
-                picker.onlyAction(for: .valueChanged) { [weak self, weak picker] in
-                    if let self, let picker { draft.startTime = TimelineDateMath.movingTimeOfDay(picker.date, toDay: draft.day, calendar: cal) }
-                    self?.reload()
+                field.hide(when: !draft.hasStartTime)
+                let earliest = isReplanning && cal.isDate(draft.day, inSameDayAs: today) ? Date() : nil
+                field.configure(title: startTitle, date: draft.startTime, range: (earliest, nil)) { [weak self] in
+                    guard let self else { return }
+                    draft.startTime = TimelineDateMath.movingTimeOfDay($0, toDay: draft.day, calendar: cal)
+                    reload()
                 }
             }),
             .control(id: "duration", title: durTitle, subtitle: durationCaption, make: { () -> UIStackView in

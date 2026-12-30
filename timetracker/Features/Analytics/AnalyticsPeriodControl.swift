@@ -88,11 +88,9 @@ final class AnalyticsPeriodControl: UIView {
 
     private func openCalendar() {
         guard let session else { return }
-        let calendar = CalendarPopover(date: session.referenceDate, latest: session.now) { [weak session] in
+        DatePopover(mode: .date, date: session.referenceDate, range: (nil, session.now)) { [weak session] in
             session?.select($0)
-        }
-        calendar.popoverPresentationController?.sourceItem = dateButton
-        dateButton.window?.rootViewController?.topmostPresented.present(calendar, animated: true)
+        }.present(from: dateButton)
     }
 
     private func move(by periods: Int) {
@@ -144,44 +142,5 @@ final class AnalyticsPeriodControl: UIView {
         button.toolTip = button.accessibilityLabel
         button.snp.makeConstraints { $0.size.greaterThanOrEqualTo(Theme.minimumTarget) }
         return button
-    }
-}
-
-/// A calendar to pick the period from. It stays open like the system's own,
-/// because turning to another month chooses a day as well.
-private final class CalendarPopover: UIViewController, UIPopoverPresentationControllerDelegate {
-    private let picker = UIDatePicker()
-
-    init(date: Date, latest: Date, onSelect: @escaping (Date) -> Void) {
-        super.init(nibName: nil, bundle: nil)
-        picker.datePickerMode = .date
-        picker.preferredDatePickerStyle = .inline
-        picker.maximumDate = latest
-        picker.date = date
-        picker.onlyAction(for: .valueChanged) { [weak self] in
-            guard let self else { return }
-            onSelect(picker.date)
-        }
-        modalPresentationStyle = .popover
-        preferredContentSize = CGSize(width: 344, height: 364)
-        popoverPresentationController?.delegate = self
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.addSubview(picker)
-        picker.snp.makeConstraints { $0.edges.equalTo(view.safeAreaLayoutGuide).inset(12) }
-    }
-
-    func adaptivePresentationStyle(
-        for _: UIPresentationController,
-        traitCollection _: UITraitCollection
-    ) -> UIModalPresentationStyle {
-        .none
     }
 }

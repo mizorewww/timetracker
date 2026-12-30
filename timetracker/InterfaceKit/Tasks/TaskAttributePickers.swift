@@ -90,7 +90,7 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
     private let timeRow = UIStackView()
     private let timeLabel = UILabel()
     private let timeSwitch = UISwitch()
-    private let timePicker = UIDatePicker()
+    private let timeField = DateField(mode: .time)
 
     /// Nothing is chosen until a day is tapped, so that choosing today shows.
     private var selectedDay: DateComponents?
@@ -162,15 +162,7 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
             timeLabel.adjustsFontForContentSizeCategory = true
             timeLabel.numberOfLines = 0
 
-            timePicker.datePickerMode = .time
-            timePicker.preferredDatePickerStyle = .compact
-            timePicker.date = selectedTimeDate
-            timePicker.accessibilityLabel = AppStrings.localized("task.attr.due.time")
-            timePicker.addAction(UIAction { [weak self] _ in
-                guard let self else { return }
-                selectedTimeDate = timePicker.date
-                isChanged = true
-            }, for: .valueChanged)
+            showTime()
 
             timeSwitch.isOn = isTimeEnabled
             timeSwitch.accessibilityLabel = AppStrings.localized("task.attr.due.time")
@@ -183,16 +175,16 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
                     selection.selectedDate = selectedDay
                 }
                 isChanged = selectedDay != nil
-                timePicker.hide(when: isTimeEnabled == false)
+                timeField.hide(when: isTimeEnabled == false)
                 TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 380)
             }, for: .valueChanged)
 
             timeRow.alignment = .center
             timeRow.spacing = 12
             timeRow.addArrangedSubview(timeLabel)
-            timeRow.addArrangedSubview(timePicker)
+            timeRow.addArrangedSubview(timeField)
             timeRow.addArrangedSubview(timeSwitch)
-            timePicker.hide(when: isTimeEnabled == false)
+            timeField.hide(when: isTimeEnabled == false)
             stack.addArrangedSubview(timeRow)
         }
 
@@ -216,6 +208,14 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
         } else {
             // The calendar clears a chosen day that is tapped again.
             selection.selectedDate = selectedDay
+        }
+    }
+
+    private func showTime() {
+        timeField.configure(title: AppStrings.localized("task.attr.due.time"), date: selectedTimeDate) { [weak self] in
+            self?.selectedTimeDate = $0
+            self?.isChanged = true
+            self?.showTime()
         }
     }
 

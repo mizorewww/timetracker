@@ -58,7 +58,7 @@ extension ProjectPageViewController {
     /// Collapsed-by-default "Time & Records" toggle row showing live cumulative duration.
     func timeAndRecordsToggleSection(workedSeconds: Int, isLive: Bool) -> ListSection {
         let title = AppStrings.localized("project.timeAndRecords.title")
-        let durationText = DurationFormatter.compact(workedSeconds)
+        let durationText = workedSeconds > 0 ? DurationFormatter.compact(workedSeconds) : ""
         var row = ListRow(
             id: "project.timeAndRecords.toggle",
             content: [title, durationText, isTimeAndRecordsExpanded.description, isLive.description],
@@ -317,11 +317,11 @@ extension ProjectPageViewController {
             ))
         }
         // The time worked stands in the row that opened these.
-        rows += [
-            value("remaining", DurationFormatter.compact(rollup.remainingSeconds ?? 0)),
-            value("projectedDays", rollup.projectedDaysDisplayText),
-            value("confidence", rollup.confidence.displayName),
-        ]
+        if let remaining = rollup.remainingSeconds, remaining > 0 {
+            rows.append(value("remaining", DurationFormatter.compact(remaining)))
+        }
+        if rollup.projectedDays != nil { rows.append(value("projectedDays", rollup.projectedDaysDisplayText)) }
+        rows.append(value("confidence", rollup.confidence.displayName))
         return ListSection(
             id: "forecast",
             headerConfiguration: SectionHeaderView.configuration(
@@ -361,9 +361,9 @@ extension ProjectPageViewController {
     private func summarySection(_ snapshot: TaskAnalyticsSnapshot, workedSeconds: Int) -> ListSection {
         let total = snapshot.totals.grossSeconds, direct = snapshot.directSeconds, children = snapshot.descendantSeconds
         var rows = [rangeRow]
-        var shown: Set = [workedSeconds, 0]
+        var shown = Set([workedSeconds, 0].map { DurationFormatter.compact($0) })
         func add(_ name: String, _ title: String, _ seconds: Int, symbol: String, tint: UIColor) {
-            guard shown.insert(seconds).inserted else { return }
+            guard shown.insert(DurationFormatter.compact(seconds)).inserted else { return }
             rows.append(timeRow(name, title, seconds, symbol: symbol, tint: tint))
         }
         if total == 0 {

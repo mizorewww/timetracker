@@ -240,8 +240,8 @@ final class ProjectPageViewController: PageEditorViewController {
     override func makeSections() -> [ListSection] {
         guard let task = store.task(for: taskID) else { return [] }
         let isLive = store.hasActiveTimer(inTaskSubtree: taskID)
+        clock.refresh(isLive: isLive, showsSeconds: isLive && store.liveWorkedSeconds(for: taskID, at: clock.now) < 60)
         let workedSeconds = store.liveWorkedSeconds(for: taskID, at: clock.now)
-        clock.refresh(isLive: isLive, showsSeconds: isLive && workedSeconds < 60)
 
         var sections: [ListSection] = [
             headerSection(for: task),

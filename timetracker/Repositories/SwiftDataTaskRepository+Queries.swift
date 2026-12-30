@@ -144,11 +144,6 @@ nonisolated extension SwiftDataTaskRepository {
         return try context.fetch(descriptor).visibleDeduplicatedByID()
     }
 
-    func taskQuantityEntries(taskID: UUID) throws -> [TaskQuantityEntry] {
-        let descriptor = FetchDescriptor<TaskQuantityEntry>(predicate: #Predicate { $0.taskID == taskID })
-        return try context.fetch(descriptor).visibleDeduplicatedByID()
-    }
-
     private func persistentIdentityOrder<Model: PersistentUUIDModel>(
         _ lhs: Model,
         _ rhs: Model

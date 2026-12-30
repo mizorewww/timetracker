@@ -315,11 +315,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
     }
 
-    /// Whether the caret is in one of the rows.
-    var isEditingText: Bool {
-        collectionView.containsFirstResponder
-    }
-
     func cell(forRow id: String) -> UICollectionViewCell? {
         dataSource.indexPath(for: id).flatMap(collectionView.cellForItem)
     }

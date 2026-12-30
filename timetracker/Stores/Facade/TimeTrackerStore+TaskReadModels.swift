@@ -259,10 +259,6 @@ extension TimeTrackerStore {
         taskTreeReadIndex.visibleTaskCount
     }
 
-    func visibleChildCount(for taskID: UUID) -> Int {
-        taskTreeReadIndex.visibleChildCount(for: taskID)
-    }
-
     /// Shared subtask completion count ("3/8") across all visible non-generated
     /// descendants, used identically by both the project list and the sidebar.
     func subtaskProgress(for taskID: UUID) -> TaskSubtaskProgress? {

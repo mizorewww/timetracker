@@ -72,19 +72,6 @@ final class SectionHeaderView: UIView {
         }
     }
 
-    /// A header whose button acts on the section, such as Edit.
-    static func configuration(title: String, button: RowAction) -> ViewConfiguration<SectionHeaderView> {
-        ViewConfiguration(insets: .init(top: 0, leading: 16, bottom: 0, trailing: 16)) { header in
-            header.show(title: title, subtitle: nil)
-            var configuration = UIButton.Configuration.bare
-            configuration.title = button.swipeTitle ?? button.title
-            header.button.configuration = configuration
-            header.button.isHidden = false
-            header.button.accessibilityLabel = button.title
-            header.button.onlyAction(for: .primaryActionTriggered, button.handler)
-        }
-    }
-
     /// Large text gets the whole width, with the button below it.
     private func updateAxis() {
         let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory

@@ -148,7 +148,7 @@ struct TaskDetailAutosaveTests {
         }
         let row = try shown.rowID(of: "First")
         page.beginEditing(row: row)
-        #expect(page.isEditingText)
+        #expect(page.collectionView.containsFirstResponder)
 
         try shown.changeElsewhere(ChecklistItem.self, where: { $0.title == "Second" }) { $0.title = "Renamed elsewhere" }
         page.cell(forRow: row)?.firstDescendant(CompletionButton.self)?.sendActions(for: .primaryActionTriggered)
@@ -170,7 +170,7 @@ struct TaskDetailAutosaveTests {
         let second = try shown.rowID(of: "Second")
 
         try page.beginEditing(row: shown.rowID(of: "First"))
-        #expect(page.isEditingText)
+        #expect(page.collectionView.containsFirstResponder)
         try shown.changeElsewhere(ChecklistItem.self, where: { $0.title == "Second" }) { $0.title = "Renamed elsewhere" }
         page.beginEditing(row: second)
         let field = try #require(page.cell(forRow: second)?.firstDescendant(FormTextView.self))

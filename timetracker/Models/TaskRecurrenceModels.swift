@@ -34,16 +34,6 @@ nonisolated enum TaskRecurrenceDayKey {
 
     static func date(
         from value: String,
-        timeZoneIdentifier: String
-    ) -> Date? {
-        guard let timeZone = TimeZone(identifier: timeZoneIdentifier) else {
-            return nil
-        }
-        return date(from: value, timeZone: timeZone)
-    }
-
-    static func date(
-        from value: String,
         timeZone: TimeZone
     ) -> Date? {
         let parts = value.split(separator: "-")

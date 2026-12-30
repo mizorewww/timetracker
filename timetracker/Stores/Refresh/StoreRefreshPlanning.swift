@@ -25,10 +25,6 @@ nonisolated struct StoreInvalidationRange: Hashable, Sendable {
         self.start = min(start, end)
         self.end = max(start, end)
     }
-
-    var dateInterval: DateInterval {
-        DateInterval(start: start, end: end)
-    }
 }
 
 nonisolated enum StoreDomainEvent: Hashable, Sendable {

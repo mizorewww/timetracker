@@ -39,11 +39,6 @@ nonisolated enum WatchProcessedCommandStore {
         defaults.set(try? JSONEncoder().encode(Array(entries.suffix(limit))), forKey: aliasStorageKey)
     }
 
-    static func reset(defaults: UserDefaults = AppDefaults.shared) {
-        defaults.removeObject(forKey: storageKey)
-        defaults.removeObject(forKey: aliasStorageKey)
-    }
-
     private struct Alias: Codable {
         let id: UUID
         let segmentID: UUID

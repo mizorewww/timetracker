@@ -34,9 +34,10 @@ struct TaskRecurrenceDayKeyTests {
     @Test(arguments: [
         ("2026-02-30", "Pacific/Kiritimati"),
         ("2026-7-21", "America/Adak"),
-        ("2026-07-21", "Mars/Olympus_Mons"),
     ])
-    func invalidDayKeysAndTimeZonesAreRejected(dayKey: String, zone: String) {
-        #expect(TaskRecurrenceDayKey.date(from: dayKey, timeZoneIdentifier: zone) == nil)
+    func invalidDayKeysAreRejected(dayKey: String, zone: String) throws {
+        let timeZone = try #require(TimeZone(identifier: zone))
+
+        #expect(TaskRecurrenceDayKey.date(from: dayKey, timeZone: timeZone) == nil)
     }
 }

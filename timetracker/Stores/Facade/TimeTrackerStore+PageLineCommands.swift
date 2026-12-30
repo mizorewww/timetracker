@@ -1,11 +1,6 @@
 import Foundation
 
 extension TimeTrackerStore {
-    var pageLines: [PageLine] {
-        _ = pageLinesRevision
-        return pageLineDomainStore.lines
-    }
-
     /// Visible lines for `dayKey`, hiding (never deleting) any task line whose
     /// referenced `TaskNode` has not synced yet or was deleted/archived.
     func visiblePageLines(forDayKey dayKey: String) -> [PageLine] {

@@ -8,7 +8,6 @@ import Testing
 struct WatchAndQuantityCommandTests {
     @Test
     func repeatedWatchStartKeepsOneRunningSegment() throws {
-        WatchProcessedCommandStore.reset()
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Walk", parentID: nil)
@@ -36,7 +35,6 @@ struct WatchAndQuantityCommandTests {
 
     @Test
     func watchStopClosesTheSegmentAndARepeatChangesNothing() throws {
-        WatchProcessedCommandStore.reset()
         let context = try makeTestContext()
         let task = try SwiftDataTaskRepository(context: context, deviceID: "seed")
             .createTask(title: "Read", parentID: nil)
@@ -60,7 +58,6 @@ struct WatchAndQuantityCommandTests {
 
     @Test
     func offlineAndMissingTaskWatchStartsPreserveTrackedTime() throws {
-        WatchProcessedCommandStore.reset()
         let context = try makeTestContext()
         let processor = WatchCommandProcessor(session: StoreMutationSession(container: context.container))
         let now = Date()

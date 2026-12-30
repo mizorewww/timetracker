@@ -8,8 +8,4 @@ extension TimeTrackerStore {
     var openInboxItemCount: Int {
         inboxItems.count { $0.isCompleted == false }
     }
-
-    var completedInboxItems: [InboxItem] {
-        inboxItems.filter(\.isCompleted)
-    }
 }

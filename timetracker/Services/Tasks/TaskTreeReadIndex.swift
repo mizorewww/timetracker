@@ -37,10 +37,6 @@ struct TaskTreeReadIndex: Equatable {
         searchEntries.count
     }
 
-    func visibleChildCount(for taskID: UUID) -> Int {
-        visibleChildIDsByParentID[taskID]?.count ?? 0
-    }
-
     func sections(expandedTaskIDs: Set<UUID>) -> [TaskTreeSection] {
         sections.map { section in
             var section = section

@@ -15,15 +15,6 @@ extension TimerPickerMode {
         }
     }
 
-    var systemImage: String {
-        switch self {
-        case .start:
-            "plus.circle"
-        case .switchTimer:
-            "arrow.left.arrow.right.circle"
-        }
-    }
-
     var footer: String {
         switch self {
         case .start:

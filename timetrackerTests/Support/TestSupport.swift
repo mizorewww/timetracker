@@ -21,16 +21,14 @@ func makeTestContext() throws -> ModelContext {
     return ModelContext(container)
 }
 
-/// History and failing saves need a store on disk. SwiftData may close its
+/// History needs a store on disk. SwiftData may close its
 /// files late, so they are left to the system's cleanup.
 @MainActor
-func makeDiskContainer(at url: URL? = nil, allowsSave: Bool = true) throws -> ModelContainer {
+func makeDiskContainer() throws -> ModelContainer {
     let directory = FileManager.default.temporaryDirectory.appending(
         path: "TimeTrackerTestStore-\(UUID().uuidString)", directoryHint: .isDirectory
     )
-    if url == nil {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let schema = TimeTrackerModelRegistry.currentSchema
     return try ModelContainer(
         for: schema,
@@ -38,25 +36,10 @@ func makeDiskContainer(at url: URL? = nil, allowsSave: Bool = true) throws -> Mo
         configurations: [ModelConfiguration(
             "TimeTrackerTests-\(UUID().uuidString)",
             schema: schema,
-            url: url ?? directory.appending(path: "test.store"),
-            allowsSave: allowsSave,
+            url: directory.appending(path: "test.store"),
             cloudKitDatabase: .none
         )]
     )
-}
-
-/// A seeded store in which every later save fails.
-@MainActor
-func makeReadOnlyContainer(seed: (ModelContext) throws -> Void) throws -> ModelContainer {
-    func makeSeededStore() throws -> URL? {
-        let container = try makeDiskContainer()
-        let context = ModelContext(container)
-        try seed(context)
-        try context.save()
-        return container.configurations.first?.url
-    }
-    let url = try #require(try makeSeededStore())
-    return try makeDiskContainer(at: url, allowsSave: false)
 }
 
 /// Shows a page the way a scene does; hide the window when done.

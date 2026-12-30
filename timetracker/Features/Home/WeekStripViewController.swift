@@ -174,7 +174,7 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
         layer.cornerRadius = 12
         addInteraction(UIDropInteraction(delegate: self))
         // Holding a dragged item over a day shows that day.
-        addInteraction(UISpringLoadedInteraction { [weak self] _, _ in self?.sendActions(for: .touchUpInside) })
+        addInteraction(UISpringLoadedInteraction(interactionBehavior: nil, interactionEffect: NoSpringLoadedEffect()) { [weak self] _, _ in self?.sendActions(for: .touchUpInside) })
 
         weekdayLabel.font = Theme.font(.caption2, weight: .medium)
         numberLabel.font = Theme.font(.callout, weight: .semibold, monospacedDigits: true)
@@ -221,15 +221,13 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
     func dropInteraction(_: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { canDrop?(session) ?? false }
     func dropInteraction(_: UIDropInteraction, sessionDidEnter session: any UIDropSession) {
         backgroundColor = UIColor.tintColor.withAlphaComponent(0.18)
-        TimelineDragPayload.hover(over: dayText, isInside: true, in: session)
+        TimelineDragPayload.hover(over: self, isInside: true, in: session)
     }
 
     func dropInteraction(_: UIDropInteraction, sessionDidExit session: any UIDropSession) {
         backgroundColor = nil
-        TimelineDragPayload.hover(over: dayText, isInside: false, in: session)
+        TimelineDragPayload.hover(over: self, isInside: false, in: session)
     }
-
-    private var dayText: String { [weekdayLabel.text, numberLabel.text].compactMap(\.self).joined(separator: " ") }
 
     func dropInteraction(_: UIDropInteraction, sessionDidEnd _: any UIDropSession) { backgroundColor = nil }
     func dropInteraction(_: UIDropInteraction, sessionDidUpdate _: any UIDropSession) -> UIDropProposal { .init(operation: .move) }
@@ -272,6 +270,11 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
         accessibilityLabel = isToday ? "\(spoken), \(AppStrings.today)" : spoken
         accessibilityTraits = isSelected ? [.button, .selected] : .button
     }
+}
+
+/// The system's own effect darkens the day until it cannot be read.
+private final class NoSpringLoadedEffect: NSObject, UISpringLoadedInteractionEffect {
+    func interaction(_: UISpringLoadedInteraction, didChangeWith _: any UISpringLoadedInteractionContext) {}
 }
 
 private final class CircleBadgeView: UIView {

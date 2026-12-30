@@ -20,7 +20,7 @@ struct TimelineDragPayload: Equatable {
     let source: Source
     var canReturnToInbox = false
     private var card: Card?
-    private var day: String?
+    private var day: ObjectIdentifier?
 
     init(source: Source, canReturnToInbox: Bool = false) {
         self.source = source
@@ -48,30 +48,30 @@ struct TimelineDragPayload: Equatable {
         var payload = self
         payload.card = card
         item.localObject = payload
-        item.previewProvider = { Self.preview(of: card, text: title) }
+        item.previewProvider = { Self.preview(of: card) }
         return item
     }
 
-    /// The card lies over the days, so there it names the one that the finger is on.
+    /// The card would lie over the day that the finger is on, so there it goes away.
     /// The next day is entered before the last one is left.
-    static func hover(over day: String, isInside: Bool, in session: any UIDropSession) {
+    static func hover(over day: UIView, isInside: Bool, in session: any UIDropSession) {
         guard let item = session.items.first, var payload = from(session), let card = payload.card,
-              isInside || payload.day == day
+              isInside || payload.day == ObjectIdentifier(day)
         else { return }
-        payload.day = isInside ? day : nil
+        payload.day = isInside ? ObjectIdentifier(day) : nil
         item.localObject = payload
-        item.previewProvider = { preview(of: card, text: isInside ? day : card.title) }
+        item.previewProvider = isInside ? { nil } : { preview(of: card) }
     }
 
     /// The system puts it over the finger. Only one as low as this ends there,
     /// so that the day or the time that the finger points at can be seen.
-    private static func preview(of card: Card, text title: String) -> UIDragPreview {
+    private static func preview(of card: Card) -> UIDragPreview {
         let font = Theme.font(.subheadline, weight: .medium, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
         let text = NSMutableAttributedString()
         if let icon = UIImage(systemName: card.symbolName, withConfiguration: UIImage.SymbolConfiguration(font: font)) {
             text.append(NSAttributedString(attachment: NSTextAttachment(image: icon.withTintColor(card.tint))))
         }
-        text.append(NSAttributedString(string: " \(title)", attributes: [.font: font, .foregroundColor: UIColor.label]))
+        text.append(NSAttributedString(string: " \(card.title)", attributes: [.font: font, .foregroundColor: UIColor.label]))
         let label = UILabel()
         label.attributedText = text
         label.textAlignment = .center

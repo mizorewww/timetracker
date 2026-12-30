@@ -48,6 +48,8 @@ final class ProjectListRowView: UIView {
     private let trailingTextLabel = UILabel()
     private let elapsedLabel = ElapsedTimeLabel()
     private let timerButton = TaskTimerButton()
+    /// A control, because the list would select the row for any other view.
+    private let rowGap = UIControl()
     private let mainStack = UIStackView()
 
     private var summaryFullWidth: Constraint?
@@ -71,7 +73,8 @@ final class ProjectListRowView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    // The end of the row belongs to its timer button. A tap beside it would open the project.
+    // The end of the row belongs to its timer button. A tap beside it would open the project,
+    // and one between two rows might start the wrong timer, so it does nothing.
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         super.point(inside: point, with: event) || isBesideTimer(point)
@@ -79,7 +82,9 @@ final class ProjectListRowView: UIView {
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let hit = super.hitTest(point, with: event) else { return nil }
-        return isBesideTimer(point) ? timerButton : hit
+        guard isBesideTimer(point), let superview else { return hit }
+        let isBetweenRows = superview.bounds.insetBy(dx: 0, dy: 6).contains(convert(point, to: superview)) == false
+        return isBetweenRows ? rowGap : timerButton
     }
 
     private func isBesideTimer(_ point: CGPoint) -> Bool {
@@ -189,6 +194,7 @@ final class ProjectListRowView: UIView {
         mainStack.addArrangedSubview(summaryStack)
         mainStack.addArrangedSubview(accessoryStack)
         mainStack.pin(to: self)
+        addSubview(rowGap)
         // With the buttons below, nothing else gives the title its width.
         summaryStack.snp.makeConstraints { make in
             summaryFullWidth = make.width.equalTo(mainStack).constraint

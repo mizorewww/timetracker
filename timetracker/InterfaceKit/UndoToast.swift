@@ -30,15 +30,20 @@ enum UndoToast {
     /// Registers `undo` on the window's `UndoManager` and shows a bottom
     /// dismissible toast with an Undo button. When `onOpen` is provided,
     /// tapping the message area runs it and dismisses the toast.
+    /// `allowsRedo` and `notifies` are those of `UndoManager.record`.
     static func show(
         in viewController: UIViewController,
         message: String,
         actionName: String? = nil,
+        allowsRedo: Bool = false,
+        notifies: Bool = true,
         onOpen: (() -> Void)? = nil,
         undo: @escaping () -> UndoStepOutcome
     ) {
         let undoManager = viewController.viewIfLoaded?.window?.undoManager ?? viewController.undoManager
-        let entry = registerEntry(in: undoManager, message: message, actionName: actionName, undo: undo)
+        let entry = registerEntry(
+            in: undoManager, message: message, actionName: actionName, allowsRedo: allowsRedo, notifies: notifies, undo: undo
+        )
         present(entry, in: viewController, onOpen: onOpen)
     }
 
@@ -49,11 +54,14 @@ enum UndoToast {
     }
 
     private static func registerEntry(
-        in undoManager: UndoManager?, message: String, actionName: String?, timerChange: TimerChange? = nil,
-        undo: @escaping () -> UndoStepOutcome
+        in undoManager: UndoManager?, message: String, actionName: String?, allowsRedo: Bool = false,
+        notifies: Bool = true, timerChange: TimerChange? = nil, undo: @escaping () -> UndoStepOutcome
     ) -> UndoToastEntry {
         let entry = UndoToastEntry(message: message, undoManager: undoManager, undo: undo)
-        undoManager?.record(name: actionName ?? message, owner: entry, timerChange: timerChange, retainOwner: true) {
+        undoManager?.record(
+            name: actionName ?? message, owner: entry, allowsRedo: allowsRedo, notifies: notifies,
+            timerChange: timerChange, retainOwner: true
+        ) {
             entry.performFromUndoManager()
         }
         return entry

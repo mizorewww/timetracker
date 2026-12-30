@@ -479,7 +479,8 @@ final class TasksViewController: SearchableListViewController {
                         bottom: 8,
                         trailing: hasTimerButton ? 8 : 16
                     ),
-                    minimumHeight: Theme.minimumTarget
+                    // As with a timer button, which goes when the task is done.
+                    minimumHeight: Theme.minimumTarget + 16
                 ) { view in
                     view.configure(content, isSelecting: state.isEditing)
                     view.onTimer = {

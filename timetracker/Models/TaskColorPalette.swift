@@ -8,6 +8,13 @@ enum TaskColorPalette {
         "0EA5E9", "64D2FF", "06B6D4", "64748B", "8E8E93", "3A3A3C",
     ]
 
+    /// The color that the fewest of `used` have. Neighbors look alike, so equal ones are taken far apart.
+    nonisolated static func leastUsed(among used: [String]) -> String {
+        let counts = Dictionary(grouping: used.compactMap(normalizedHex)) { $0 }.mapValues(\.count)
+        let order = hexValues.indices.map { hexValues[$0 * 7 % hexValues.count] }
+        return order.min { counts[$0, default: 0] < counts[$1, default: 0] } ?? hexValues[0]
+    }
+
     nonisolated static func normalizedHex(_ value: String?) -> String? {
         HexColorParser.normalized(value)
     }

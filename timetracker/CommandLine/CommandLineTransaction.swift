@@ -83,6 +83,7 @@ final class CommandLineTransaction {
 
         for table in rows.tables where !time.union(["taskRecurrenceRules", "taskQuantityEntries"]).contains(table.name) { try put(table.name) }
         try placeTasks()
+        try colorTasks()
         try fillInbox()
         try planLines()
 
@@ -223,6 +224,17 @@ final class CommandLineTransaction {
         }
         let kept = Set((rows.before[name] ?? [:]).keys).subtracting(deleted[name] ?? []).union(edits.map(\.id))
         try table.applyUpserts(batch, protectedIDs: kept, at: now, deviceID: deviceID, reader: reader)
+    }
+
+    /// A new task without a color gets the one that it would get in the app.
+    private func colorTasks() throws {
+        var plain = Set((edits["tasks"] ?? []).filter { $0.isNew && !$0.sets("colorHex") }.map(\.id))
+        guard !plain.isEmpty else { return }
+        let nodes = try ledger.tasks.allNodes()
+        while let task = nodes.first(where: { task in plain.contains(task.id) && task.parentID.map(plain.contains) != true }) {
+            task.colorHex = SwiftDataTaskRepository.colorForNewTask(parentID: task.parentID, among: nodes.filter { !plain.contains($0.id) })
+            plain.remove(task.id)
+        }
     }
 
     private func current(_ taskID: UUID) -> UUID { mergedTaskIDs[taskID] ?? taskID }

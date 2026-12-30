@@ -279,7 +279,7 @@ final class ProjectCategoryHeaderCellView: UIView {
     private let titleLabel = UILabel()
     private let forecastIcon = UIImageView(image: UIImage(systemName: "chart.line.downtrend.xyaxis"))
     private let countLabel = UILabel()
-    private let menuButton = UIButton(configuration: .bare)
+    private let menuButton = RowMenuButton(configuration: .bare)
     private let headerTapArea = UIControl()
     private let rowStack = UIStackView()
     private let containerStack = UIStackView()
@@ -325,7 +325,6 @@ final class ProjectCategoryHeaderCellView: UIView {
 
         menuButton.configuration?.image = UIImage(systemName: "ellipsis")
         menuButton.configuration?.baseForegroundColor = .secondaryLabel
-        menuButton.showsMenuAsPrimaryAction = true
         menuButton.setContentHuggingPriority(.required, for: .horizontal)
         menuButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         menuButton.snp.makeConstraints { make in

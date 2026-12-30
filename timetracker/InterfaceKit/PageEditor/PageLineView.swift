@@ -44,8 +44,8 @@ final class PageLineView: UIView {
     private let detailsLabel = UILabel()
     private let reasonLabel = UILabel()
     private let prominentTimerButton = TaskTimerButton()
-    private let swapButton = PressableButton(type: .system)
-    private let moreButton = PressableButton(type: .system)
+    private let swapButton = RowMenuButton(type: .system)
+    private let moreButton = RowMenuButton(type: .system)
     private let nextActionsRow = UIStackView()
     private let nextActionsContainer = UIStackView()
     private let elapsedLabel = ElapsedTimeLabel()
@@ -256,14 +256,12 @@ final class PageLineView: UIView {
             title: AppStrings.localized("page.menu.swapNextUp"),
             symbol: "chevron.up.chevron.down"
         )
-        swapButton.showsMenuAsPrimaryAction = true
         swapButton.accessibilityIdentifier = "home.nextUp.swap"
         swapButton.setContentHuggingPriority(.required, for: .horizontal)
         swapButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         swapButton.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
 
         moreButton.configuration = Self.capsuleButtonConfiguration(symbol: "ellipsis")
-        moreButton.showsMenuAsPrimaryAction = true
         moreButton.accessibilityLabel = AppStrings.localized("common.more")
         moreButton.accessibilityIdentifier = "home.nextUp.more"
         moreButton.setContentHuggingPriority(.required, for: .horizontal)

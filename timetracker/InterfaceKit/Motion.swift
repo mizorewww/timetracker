@@ -147,3 +147,34 @@ class PressableButton: UIButton {
         }
     }
 }
+
+/// A button with a menu, in a list. The system opens a menu while its button is held, and a slow
+/// scroll that starts there would choose from it. This one opens when the finger lifts.
+class RowMenuButton: PressableButton {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        addAction(UIAction { [weak self] _ in self?.openMenu() }, for: .touchUpInside)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var menu: UIMenu? {
+        didSet { if showsMenuAsPrimaryAction == false { isContextMenuInteractionEnabled = false } }
+    }
+
+    private func openMenu() {
+        isContextMenuInteractionEnabled = true
+        showsMenuAsPrimaryAction = true
+        performPrimaryAction()
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        showsMenuAsPrimaryAction = false
+        isContextMenuInteractionEnabled = false
+    }
+}

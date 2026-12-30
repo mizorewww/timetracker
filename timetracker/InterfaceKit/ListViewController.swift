@@ -941,7 +941,7 @@ final class BottomToolbar: UIToolbar {
 }
 
 /// Takes touches up to the edges of its row, where a thumb lands.
-private final class RowMenuButton: UIButton {
+private final class AccessoryMenuButton: RowMenuButton {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard let superview else { return super.point(inside: point, with: event) }
         let place = convert(point, to: superview)
@@ -954,7 +954,7 @@ private final class RowCell: UICollectionViewListCell {
     let icon = IconView()
 
     private(set) lazy var menuButton: UIButton = {
-        let button = RowMenuButton(configuration: .plain())
+        let button = AccessoryMenuButton(configuration: .plain())
         button.configuration?.image = UIImage(systemName: "ellipsis")
         // Without a text style of its own the symbol keeps the largest size it had.
         button.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .body)
@@ -962,7 +962,6 @@ private final class RowCell: UICollectionViewListCell {
         button.configuration?.contentInsets.top = 12
         button.configuration?.contentInsets.bottom = 12
         button.configuration?.baseForegroundColor = .secondaryLabel
-        button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = AppStrings.localized("common.more")
         button.toolTip = button.accessibilityLabel
         button.maximumContentSizeCategory = IconView.maximumContentSizeCategory

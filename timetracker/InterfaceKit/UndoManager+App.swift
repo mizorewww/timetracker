@@ -103,9 +103,9 @@ extension UndoManager {
                     self?.clearRedoStack()
                 }
             }
-            postNotice(of: outcome, name: name(), isRedo: wasRedo)
+            postNotice(of: outcome, name: name().map(Self.shortened), isRedo: wasRedo)
         }
-        if let name = name() { setActionName(name) }
+        if let name = name() { setActionName(Self.shortened(name)) }
         setActionUserInfoValue(Date(), forKey: .recordedAt)
         if let timerChange {
             setActionUserInfoValue(timerChange, forKey: .timerChange)
@@ -119,6 +119,11 @@ extension UndoManager {
         if manualGroup { endUndoGrouping() }
         if wasDisabled { disableUndoRegistration() }
         return owner
+    }
+
+    /// Cuts a long title within its quotation marks, so that what was done to it stays readable in a menu.
+    private static func shortened(_ name: String) -> String {
+        name.replacing(/([“「][^”」]{20})[^”」]+([”」])/) { "\($0.1)…\($0.2)" }
     }
 
     /// Drops the redo stack without disturbing the remaining undo stack.

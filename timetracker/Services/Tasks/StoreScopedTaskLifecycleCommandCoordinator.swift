@@ -239,9 +239,6 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             let targetCategoryID: UUID?
             switch destination {
             case let .parent(parentID):
-                guard visibleTaskIDs.contains(parentID) else {
-                    throw TaskLifecycleMutationError.parentUnavailable
-                }
                 targetParentID = parentID
                 targetCategoryID = nil
             case let .root(categoryID):
@@ -258,12 +255,8 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
             let orderedMovedTasks = indexes.tasksInTreeOrder.filter { topLevelIDs.contains($0.id) }
 
-            if let targetParentID {
-                for task in orderedMovedTasks {
-                    if TaskTreeService.subtreeIDs(of: task.id, tasks: tasks).contains(targetParentID) {
-                        throw TaskRepositoryError.invalidMove
-                    }
-                }
+            for task in orderedMovedTasks {
+                try SwiftDataTaskRepository.validateMove(task, to: targetParentID, visibleTaskIDs: visibleTaskIDs, parentIDs: indexes.parentIDs)
             }
 
             var last = try taskRepository.lastSortOrder(inProject: targetParentID, nodes: tasks)
@@ -311,22 +304,18 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             let tasks = try taskRepository.allNodes()
             let taskByID = tasks.latestByID()
+            let visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
 
             var changed = false
             for entry in snapshot.entries {
                 guard let task = taskByID[entry.taskID] else {
                     throw TaskLifecycleMutationError.taskNotFound
                 }
-                guard taskRepository.canMove(nodeID: entry.taskID, to: entry.parentID, nodes: tasks) else {
-                    if task.isArchivedForLifecycle {
-                        throw TaskLifecycleMutationError.archivedCannotMove
-                    }
-                    if let parentID = entry.parentID,
-                       taskRepository.canReceiveSubtasks(parentID, in: tasks) == false
-                    {
-                        throw TaskLifecycleMutationError.parentUnavailable
-                    }
-                    throw TaskRepositoryError.invalidMove
+                if task.parentID != entry.parentID {
+                    // The tasks before it have moved already.
+                    try SwiftDataTaskRepository.validateMove(
+                        task, to: entry.parentID, visibleTaskIDs: visibleTaskIDs, parentIDs: TaskTreeService.parentIDs(of: tasks)
+                    )
                 }
 
                 let currentCategoryID = try taskRepository.categoryID(forRootTaskID: entry.taskID)

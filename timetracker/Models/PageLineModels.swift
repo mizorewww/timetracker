@@ -69,6 +69,12 @@ nonisolated extension PageLine {
         text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
 
+    /// After a change of kind or text: only a task line names a task, and the
+    /// tick of a step goes with it.
+    func dropWhatNoLongerApplies() {
+        if kind != .task { taskID = nil } else if hasCustomStep == false { completedAt = nil }
+    }
+
     /// The task the timer and the tick of this line act on.
     func workTaskID(in recurrence: TaskRecurrenceFacts) -> UUID? {
         taskID.map { recurrence.workTaskID(for: $0, on: dayKey) }

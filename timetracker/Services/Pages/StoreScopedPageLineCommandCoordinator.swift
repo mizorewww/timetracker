@@ -69,18 +69,18 @@ struct StoreScopedPageLineCommandCoordinator {
 
                 if line.kind != .task {
                     // Keep minutes / reason / completedAt so undo restores them.
-                    if row.taskID != nil || row.text != line.text { row.taskID = nil; row.text = line.text; changed = true }
+                    if row.taskID != nil || row.text != line.text { row.text = line.text; row.dropWhatNoLongerApplies(); changed = true }
                 } else if let liveTask = try line.taskID.flatMap({ try taskRepo.task(id: $0) }) {
                     if row.taskID != liveTask.id { row.taskID = liveTask.id; changed = true }
                     let cleaned = UserText.singleLine(line.text)
                     if line.isStep {
                         if cleaned.isEmpty {
                             if line.id != editing, !row.text.isEmpty || row.completedAt != nil {
-                                row.text = ""; row.completedAt = nil; changed = true
+                                row.text = ""; row.dropWhatNoLongerApplies(); changed = true
                             }
                         } else if row.text != cleaned { row.text = cleaned; changed = true }
                     } else {
-                        if !row.text.isEmpty { row.text = ""; row.completedAt = nil; changed = true }
+                        if !row.text.isEmpty { row.text = ""; row.dropWhatNoLongerApplies(); changed = true }
                         if !cleaned.isEmpty, try taskRepo.updateTaskTitle(taskID: liveTask.id, title: cleaned) {
                             events.insert(.tasksChanged)
                         }

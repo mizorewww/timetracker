@@ -239,12 +239,18 @@ final class TimelinePlanActions {
         add("page.menu.removeFromToday", "minus.circle", group: .leaveDay, destructive: true) { [self] in
             perform { try self.store.removePlannedPageLine(lineID: lineID) }
         }
-        if store.canReturnLineToInbox(lineID: lineID) {
-            add("timeline.action.returnToInbox", "tray", group: .leaveDay) { [self] in
-                perform { try self.store.returnPageLineToInbox(lineID: lineID) }
-            }
-        }
+        list.append(returnToInboxAction(lineID: lineID) { [self] in
+            perform { try self.store.returnPageLineToInbox(lineID: lineID) }
+        })
         return list
+    }
+
+    func returnToInboxAction(lineID: UUID, handler: @escaping () -> Void) -> RowAction {
+        RowAction(
+            title: AppStrings.localized("timeline.action.returnToInbox"), symbol: "tray", group: .leaveDay,
+            isEnabled: store.canReturnLineToInbox(lineID: lineID), disabledReason: AppStrings.localized("timeline.inbox.cannotReturn"),
+            handler: handler
+        )
     }
 
     // MARK: - Formatting

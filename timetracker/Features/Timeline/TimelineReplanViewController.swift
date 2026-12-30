@@ -125,18 +125,18 @@ final class TimelineReplanViewController: ListViewController {
                 self?.resolve { try $0.removePlannedPageLine(lineID: item.lineID) }
             },
         ]
-        // Last and apart, so that its coming and going moves nothing.
-        let inboxRows = store.canReturnLineToInbox(lineID: item.lineID) ? [
-            row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
-                self?.resolve { try $0.returnPageLineToInbox(lineID: item.lineID) }
-            },
-        ] : []
+        let inbox = actions.returnToInboxAction(lineID: item.lineID) { [weak self] in
+            self?.resolve { try $0.returnPageLineToInbox(lineID: item.lineID) }
+        }
+        var inboxRow = ListRow.button(id: "timeline.replan.returnInbox.\(currentIndex)", title: inbox.title, symbol: inbox.symbol, isEnabled: inbox.isEnabled, action: inbox.handler)
+        inboxRow.identifier = "timeline.replan.returnInbox"
         return [
             ListSection(id: "summary", rows: [summary]),
             ListSection(id: "primary", rows: [moveRow]),
             ListSection(id: "resolve", rows: resolveRows),
             ListSection(id: "remove", rows: removeRows),
-        ] + (inboxRows.isEmpty ? [] : [ListSection(id: "inbox", rows: inboxRows)])
+            ListSection(id: "inbox", footer: inbox.isEnabled ? nil : inbox.disabledReason, rows: [inboxRow]),
+        ]
     }
 
     private func resolve(_ command: (TimeTrackerStore) throws -> PlanChange?) {

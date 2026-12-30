@@ -232,7 +232,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             let indexed = Array(actions.lineActions(lineID: line.id).enumerated())
             func button(_ idx: Int, _ action: RowAction) -> ListRow {
                 let leaves = action.group == .leaveDay
-                return .button(id: "action.\(idx)", title: action.title, symbol: action.symbol, isDestructive: action.isDestructive, isEnabled: leaves || canSave) { [weak self] in
+                return .button(id: "action.\(idx)", title: action.title, symbol: action.symbol, isDestructive: action.isDestructive, isEnabled: action.isEnabled && (leaves || canSave)) { [weak self] in
                     guard let self, !isClosing else { return }
                     if leaves {
                         isClosing = true
@@ -249,7 +249,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             let primary = indexed.filter { $0.element.group != .leaveDay }.map(button)
             if !primary.isEmpty { sections.append(ListSection(id: "actions", rows: primary)) }
             for (idx, action) in indexed where action.group == .leaveDay {
-                sections.append(ListSection(id: "leaving.\(idx)", rows: [button(idx, action)]))
+                sections.append(ListSection(id: "leaving.\(idx)", footer: action.isEnabled ? nil : action.disabledReason, rows: [button(idx, action)]))
             }
         } else if case let .create(_, _, _, taskID?) = mode {
             sections.append(ListSection(id: "actions", rows: [

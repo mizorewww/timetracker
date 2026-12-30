@@ -15434,6 +15434,29 @@
         }
       }
     },
+    "task.attr.start.afterDue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts after it is due"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始日晚于截止日"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始日晚於截止日"
+          }
+        }
+      }
+    },
     "task.attr.start.valueFormat": {
       "extractionState": "manual",
       "localizations": {

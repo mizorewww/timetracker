@@ -31,13 +31,14 @@ final class TaskAttributeChipsView: UIView {
     private let startButton = UIButton(configuration: .tinted())
     private let dueButton = UIButton(configuration: .tinted())
     private let remindButton = UIButton(configuration: .tinted())
-    /// Below the chips while a reminder cannot ring, where it needs no scrolling. It opens the system's settings.
+    /// While a reminder cannot ring. It opens the system's settings.
     private let silencedButton = UIButton(configuration: .tinted())
     private let repeatButton = UIButton(configuration: .tinted())
     private let estimateButton = UIButton(configuration: .tinted())
     private let quantityButton = UIButton(configuration: .tinted())
-    private let silencedRow = UIView()
-    private var silencedLeading: Constraint?
+    private let conflictLabel = UILabel()
+    /// Below the chips, where a warning needs no scrolling.
+    private let warnings = UIStackView()
 
     private var values = TaskAttributeValues()
     private var context = TaskAttributeContext()
@@ -63,14 +64,14 @@ final class TaskAttributeChipsView: UIView {
     private func updateInsets() {
         scrollView.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
         scrollView.chipInsets = contentInsets
-        silencedLeading?.update(offset: scrollView.resolvedInsets.leading)
+        warnings.directionalLayoutMargins = .init(top: 6, leading: scrollView.resolvedInsets.leading, bottom: 6, trailing: 16)
     }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         scrollView.alwaysBounceHorizontal = true
         scrollView.chipInsets = contentInsets
-        let rows = UIStackView(arrangedSubviews: [scrollView, silencedRow])
+        let rows = UIStackView(arrangedSubviews: [scrollView, warnings])
         rows.axis = .vertical
         rows.pin(to: self)
 
@@ -97,12 +98,22 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.addAction(UIAction { _ in
             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
         }, for: .primaryActionTriggered)
-        silencedRow.addSubview(silencedButton)
-        silencedButton.snp.makeConstraints { make in
-            make.directionalVerticalEdges.equalToSuperview().inset(6)
-            silencedLeading = make.leading.equalToSuperview().offset(contentInsets.leading).constraint
-            make.trailing.lessThanOrEqualToSuperview().inset(16)
-        }
+        conflictLabel.font = .preferredFont(forTextStyle: .subheadline)
+        conflictLabel.textColor = .secondaryLabel
+        conflictLabel.adjustsFontForContentSizeCategory = true
+        conflictLabel.numberOfLines = 0
+        let conflict = NSMutableAttributedString()
+        conflict.append(symbol: "exclamationmark.triangle.fill", tint: .systemOrange)
+        conflict.append(NSAttributedString(string: " " + AppStrings.localized("task.attr.start.afterDue")))
+        conflictLabel.attributedText = conflict
+        conflictLabel.accessibilityIdentifier = "task.attr.start.afterDue"
+        warnings.axis = .vertical
+        warnings.alignment = .leading
+        warnings.spacing = 6
+        warnings.isLayoutMarginsRelativeArrangement = true
+        warnings.insetsLayoutMarginsFromSafeArea = false
+        for view in [conflictLabel, silencedButton] { warnings.addArrangedSubview(view) }
+        updateInsets()
         // Also the answer to the system's question brings the app back here.
         NotificationCenter.default.addObserver(
             self, selector: #selector(checkNotifications), name: UIApplication.didBecomeActiveNotification, object: nil
@@ -277,9 +288,16 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.configuration?.baseForegroundColor = .systemOrange
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
-        let showsSilenced = values.remindAt != nil && areNotificationsDenied
-        if silencedRow.isHidden == showsSilenced {
-            silencedRow.hide(when: showsSilenced == false)
+        let isSilenced = values.remindAt != nil && areNotificationsDenied
+        let startsAfterDue = if let start = values.startDayKey, let dueAt = values.dueAt {
+            start > TaskRecurrenceDayKey.value(for: dueAt, timeZone: .autoupdatingCurrent)
+        } else {
+            false
+        }
+        if silencedButton.isHidden == isSilenced || conflictLabel.isHidden == startsAfterDue {
+            silencedButton.hide(when: isSilenced == false)
+            conflictLabel.hide(when: startsAfterDue == false)
+            warnings.hide(when: isSilenced == false && startsAfterDue == false)
             // The system answers after the list has measured the row.
             invalidateCellSize()
         }

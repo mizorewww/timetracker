@@ -98,7 +98,7 @@ final class TimelineTrayView: UIView,
         divider.backgroundColor = .separator
         let row = UIStackView(arrangedSubviews: [collectionView, divider, unfinishedButton, inboxButton])
         row.alignment = .center
-        row.spacing = 4
+        row.spacing = 16
         row.setCustomSpacing(0, after: collectionView)
         row.setCustomSpacing(8, after: divider)
         addSubview(row)

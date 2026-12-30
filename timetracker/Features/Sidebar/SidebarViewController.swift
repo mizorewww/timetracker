@@ -224,7 +224,7 @@ final class SidebarViewController: ListViewController {
         if let task = store.task(for: taskID) {
             let root = store.rootTask(for: task)
             if store.rowActionTarget(for: root).actionTask.isCompleted,
-               let section = store.taskTreeReadIndex.sections.first(where: { $0.rootTaskIDs.contains(root.id) })
+               let section = store.treeSection(of: root)
             {
                 expandedCompletedSectionIDs.insert(section.id)
             }

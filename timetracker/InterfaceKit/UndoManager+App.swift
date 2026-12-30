@@ -349,7 +349,7 @@ extension SceneContext {
                 return .refused(AppStrings.localized("undo.refused.itemChanged"))
             }
             let impact = store.taskDeletionImpact(for: [taskID])
-            if impact.subtaskCount > 0 || impact.timeRecordCount > 0 {
+            if impact.subtaskCount > 0 || impact.hasTimeRecords {
                 return .refused(AppStrings.localized("undo.refused.createdTaskHasData"))
             }
             guard let deletedAt = feedbackRouter.perform({ try store.deleteTasks(taskIDs: [taskID]) }) else {

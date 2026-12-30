@@ -79,8 +79,14 @@
   const originalDB = new Map(), originalTrash = new Map(), originalIDByObject = new WeakMap()
   const db = {}, trash = {}
 
-  for (const s of schemaList) {
-    const active = state.db[s.name] ?? [], trashed = state.trash[s.name] ?? []
+  // What was not read never looks empty: naming it is a mistake, and only what was read is compared.
+  const { from: readFrom = null, to: readTo = null } = state?.read ?? {}
+  const unread = what => fail(`${what} was not read. Add ${what.replace(/^\w+\./, "")} to --tables, or leave out --tables, --from and --to`)
+  const readList = schemaList.filter(s => state.db[s.name])
+  for (const s of schemaList) if (!state.db[s.name]) for (const [o, name] of [[db, "db"], [trash, "trash"]]) readOnly(o, s.name, () => unread(`${name}.${s.name}`), false)
+
+  for (const s of readList) {
+    const active = state.db[s.name], trashed = state.trash?.[s.name] ?? []
     const oA = new Map(), oT = new Map()
     for (const r of active) { oA.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
     for (const r of trashed) { oT.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
@@ -98,8 +104,6 @@
   function upsertLogical(table, match, make, update) {
     const row = db[table].find(match)
     if (row) { update(row); return }
-    const trashed = (trash[table] ?? []).find(match)
-    if (trashed) { update(trashed); db[table].push(trashed); return }
     db[table].push(make())
   }
 
@@ -113,17 +117,15 @@
   const endOf = parentID => nextSortOrder([...(db.tasks ?? []).filter(r => r.parentID === parentID), ...(db.pageLines ?? []).filter(r => parentID !== null && r.projectID === parentID)])
   const templateByGenerated = () => new Map((db.taskRecurrenceOccurrences ?? []).map(o => [o.generatedTaskID, o.templateTaskID]))
 
-  // Which task a repeating one means: `TaskRecurrenceFacts.workTaskID` in the app is the same rule.
-  // On a day page that day's task, or the one named; elsewhere the latest, or the task itself once it no longer repeats.
-  const isRepeating = id => (db.taskRecurrenceRules ?? []).some(r => r.templateTaskID === id && r.isEnabled)
-  function workTaskID(id, day = null) {
-    const all = db.taskRecurrenceOccurrences ?? [], template = all.find(o => o.generatedTaskID === id)?.templateTaskID ?? id
-    if (day === null && !isRepeating(template)) return template
-    return all.filter(o => o.templateTaskID === template && (day === null || o.occurrenceDayKey === day))
-      .sort((a, b) => a.occurrenceDayKey < b.occurrenceDayKey ? 1 : -1)
-      .find(o => byID(db.tasks, o.generatedTaskID))?.generatedTaskID ?? id
+  // Rules stay in the app: it says which task a repeating one stands for and which lines are done, and
+  // a tick is sent to it like `start` and `stop`. A script reads back what it ticked.
+  const completions = new Map(), doneLines = new Set(state?.doneLineIDs)
+  const workRow = row => byID(db.tasks, state.workTaskIDs[row.id]) ?? row
+  function complete(table, id, isCompleted, stored, key = id) {
+    completions.delete(key)
+    if (isCompleted !== stored) completions.set(key, { table, id, isCompleted })
   }
-  const workRow = row => isRepeating(row.id) ? byID(db.tasks, workTaskID(row.id)) : row
+  const isDone = row => { const work = workRow(row); return completions.get(work.id)?.isCompleted ?? work.completedAt !== null }
 
   function lineageRows(row, taskMap) {
     const line = [], seen = new Set()
@@ -222,8 +224,6 @@
     db.checklistItems = db.checklistItems.filter(r => r.taskID !== taskID).concat(resolved)
   }
 
-  const setCompleted = (row, done) => { row.completedAt = done ? (row.completedAt ?? localISO(new Date())) : null }
-
   function makeTaskView(row) {
     const v = {}
     readOnly(v, "id", () => row.id)
@@ -265,7 +265,10 @@
     rw(v, "dueAt", () => row.dueAt, val => { row.dueAt = parseDueDate(val) })
     rw(v, "remindAt", () => row.remindAt, val => { row.remindAt = formatDate(val, "remindAt") })
     rw(v, "startDay", () => row.startDayKey, val => { row.startDayKey = val == null ? null : dayKey(val, "startDay") })
-    rw(v, "completed", () => workRow(row).completedAt !== null, val => setCompleted(workRow(row), flag(val, "completed")))
+    rw(v, "completed", () => isDone(row), val => {
+      const work = workRow(row)
+      complete("tasks", row.id, flag(val, "completed"), work.completedAt !== null, work.id)
+    })
     rw(v, "archived", () => row.archivedAt !== null, val => {
       row.archivedAt = flag(val, "archived") ? (row.archivedAt ?? localISO(new Date())) : null
     })
@@ -312,19 +315,7 @@
     const v = {}
     readOnly(v, "id", () => seg.id)
     readOnly(v, "sessionID", () => seg.sessionID)
-    rw(v, "taskID", () => seg.taskID, val => {
-      const t = timedTask(val), next = t.id
-      if (next === seg.taskID) return
-      const session = byID(db.sessions, seg.sessionID, sessionMap), title = t.title
-      if ((db.segments ?? []).some(s => s.sessionID === seg.sessionID && s.id !== seg.id)) {
-        const sid = uuid(), created = { id: sid, taskID: next, titleSnapshot: title, source: seg.source, note: null }
-        db.sessions.push(created); sessionMap?.set(sid, created)
-        seg.sessionID = sid; seg.taskID = next
-      } else {
-        seg.taskID = next
-        if (session) { session.taskID = next; session.titleSnapshot = title }
-      }
-    })
+    rw(v, "taskID", () => seg.taskID, val => { seg.taskID = timedTask(val).id })
     readOnly(v, "path", () => historyPathOf(seg.taskID, seg.sessionID, taskMap, sessionMap, occMap))
     rw(v, "startedAt", () => seg.startedAt, val => { seg.startedAt = formatDate(val, "startedAt") })
     rw(v, "endedAt", () => seg.endedAt, val => { seg.endedAt = val == null ? null : formatDate(val, "endedAt") })
@@ -435,17 +426,6 @@
   const sortedDayLineRows = key => (db.pageLines ?? []).filter(r => r.dayKey === key && !r.projectID)
     .sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
 
-  // As `PageLine.isCompleted` and `setCompleted` in the app: a tick is the task's own, unless the
-  // line names a step or a repeating task that has none that day.
-  const lineTask = row => row.taskID ? byID(db.tasks, workTaskID(row.taskID, row.dayKey)) : undefined
-  const keepsOwnTick = (row, t) => !t || row.text.trim() !== "" || isRepeating(t.id)
-  function setLineDone(row, done) {
-    if (row.kind !== "task") { if (done) fail("done: only a task line can be done"); return }
-    const t = lineTask(row), own = keepsOwnTick(row, t)
-    if (own) setCompleted(row, done)
-    if (t && !(own && done)) setCompleted(t, done)
-  }
-
   function makeDayLineView(row) {
     const v = {}
     readOnly(v, "id", () => row.id)
@@ -459,10 +439,8 @@
     rw(v, "startsAt", () => row.startsAt, val => { row.startsAt = formatDate(val, "startsAt") })
     rw(v, "minutes", () => row.minutes, val => { row.minutes = val ?? null })
     rw(v, "reason", () => row.reason, val => { row.reason = (val == null || val === "") ? null : text(val, "reason") })
-    rw(v, "done", () => {
-      const t = lineTask(row)
-      return row.kind === "task" && ((keepsOwnTick(row, t) && row.completedAt !== null) || (t?.completedAt ?? null) !== null)
-    }, val => setLineDone(row, flag(val, "done")))
+    rw(v, "done", () => completions.get(row.id)?.isCompleted ?? doneLines.has(row.id),
+      val => complete("pageLines", row.id, flag(val, "done"), doneLines.has(row.id)))
     const proxy = sealView(v, "day line")
     lineRowByView.set(proxy, row)
     return proxy
@@ -474,13 +452,7 @@
     let next = nextSortOrder(prev)
     const rows = items.map(item => {
       const backed = item && typeof item === "object" ? lineRowByView.get(item) : null
-      if (backed) {
-        if (backed.startsAt && backed.dayKey !== key) {
-          const at = new Date(backed.startsAt), [y, m, d] = key.split("-").map(Number)
-          at.setFullYear(y, m - 1, d); backed.startsAt = localISO(at)
-        }
-        backed.dayKey = key; return backed
-      }
+      if (backed) { backed.dayKey = key; return backed }
       const values = typeof item === "string" ? { text: item } : item
       checkFields(values, order, "day line")
       const row = { id: uuid(), dayKey: key, projectID: null, kind: "text", text: "", taskID: null, startsAt: null, minutes: null, reason: null, completedAt: null, sortOrder: next }
@@ -503,6 +475,7 @@
     if (ref && typeof ref === "object") ref = ref.id
     const wanted = String(ref ?? "").trim().toLowerCase()
     if (!wanted) fail("restore: expected an ID from trash")
+    if (readList.length < schemaList.length || !state.trash) fail("restore: needs the whole database. Leave out --tables, --from and --to")
     const all = schemaList.flatMap(s => (trash[s.name] ?? []).map(row => ({ table: s.name, row })))
     let hits = all.filter(x => x.row.id.toLowerCase() === wanted)
     if (!hits.length && wanted.length >= 4) hits = all.filter(x => x.row.id.toLowerCase().startsWith(wanted))
@@ -525,9 +498,8 @@
     for (let grew = true; grew;) {
       grew = false
       for (const s of schemaList) {
-        const casc = s.references.filter(r => r.cascades); if (!casc.length) continue
         for (const row of [...(trash[s.name] ?? [])]) {
-          if (sameDel(row) && casc.some(r => row[r.field] && restored.get(r.table).has(row[r.field]))
+          if (sameDel(row) && s.references.some(r => row[r.field] && restored.get(r.table).has(row[r.field]))
             && s.references.every(r => !row[r.field] || row[r.field] === r.placeholder || live.get(r.table).has(row[r.field])) && bring(s.name, row)) grew = true
         }
       }
@@ -563,6 +535,9 @@
     const fromMs = options.from != null ? parseDate(options.from, "from", "start").getTime() : null
     const toMs = options.to != null ? parseDate(options.to, "to", "end").getTime() : null
     if (fromMs !== null && toMs !== null && fromMs >= toMs) fail(`history: "from" (${options.from}) must be before "to" (${options.to})`)
+    if ((readFrom && !(fromMs >= Date.parse(readFrom))) || (readTo && !(toMs !== null && toMs <= Date.parse(readTo)))) {
+      fail(`history: only ${readFrom ?? "the beginning"} to ${readTo ?? "now"} was read. Ask for a time in it, or change --from and --to`)
+    }
     const allowed = options.task != null ? subtreeTaskIDs(timedTask(options.task).id) : null
     const nowMs = Date.now(), matched = []
     for (const s of db.segments ?? []) {
@@ -576,7 +551,7 @@
   }
 
   readOnly(globalThis, "db", () => db, true, true)
-  readOnly(globalThis, "trash", () => trash, true, true)
+  readOnly(globalThis, "trash", () => state.trash ? trash : unread("trash"), true, true)
   readOnly(globalThis, "tasks", () => Object.freeze((db.tasks ?? []).map(makeTaskView)), true, true)
   readOnly(globalThis, "categories", () => Object.freeze((db.taskCategories ?? []).map(makeCategoryView)), true, true)
   readOnly(globalThis, "timers", () => Object.freeze(currentTimers()), true, true)
@@ -591,97 +566,46 @@
 
   // MARK: Diffing `finish()`
 
+  // Sends every value that is not as it was; the app says which columns there are and may be written.
   function finish() {
     const changes = [], nowISO = localISO(new Date())
-    let segsBySession = null
-    const sessionSegs = id => {
-      if (!segsBySession) {
-        segsBySession = new Map()
-        for (const seg of db.segments ?? []) if (seg && typeof seg.sessionID === "string") {
-          const list = segsBySession.get(seg.sessionID); if (list) list.push(seg); else segsBySession.set(seg.sessionID, [seg])
-        }
-      }
-      return segsBySession.get(id) ?? []
-    }
-    const roHint = (table, field) => (table === "sessions" && (field === "startedAt" || field === "endedAt")) ? " (edit via history() or db.segments instead)" : ""
-
-    for (const s of schemaList) {
+    for (const s of readList) {
       const table = s.name, rows = db[table]
       if (!Array.isArray(rows)) fail(`db.${table}: expected an array`)
-      const allowed = new Set(s.fields), roSet = new Set(s.readOnlyFields), dateSet = new Set(s.dateFields)
-      const writable = s.fields.filter(f => !roSet.has(f)), writableList = writable.join(", ")
+      const known = new Set(s.fields), roSet = new Set([...s.readOnlyFields, "deletedAt"]), dateSet = new Set([...s.dateFields, "deletedAt"])
+      const writable = s.fields.filter(f => !roSet.has(f))
       const origMap = originalDB.get(table), trashMap = originalTrash.get(table), seen = new Set()
       const hasCompletion = table === "inboxItems" || table === "checklistItems"
-      const norm = (id, f, raw) => dateSet.has(f) ? (raw == null ? null : formatDate(raw, `${table} (${id}).${f}`, f === "dueAt" ? "due" : null)) : copy(raw)
+      const norm = (id, f, raw) => dateSet.has(f) ? formatDate(raw, `${table} (${id}).${f}`, f === "dueAt" ? "due" : null) : copy(raw)
       const sameField = (f, a, b) => dateSet.has(f) ? sameDate(a, b) : same(a, b)
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i]
         if (!row || typeof row !== "object" || Array.isArray(row)) fail(`${table}[${i}]: expected an object`)
         const tracked = originalIDByObject.get(row)
-        if (tracked) {
-          if (tracked.table !== table) fail(`${table} (${tracked.id}): row belongs to table "${tracked.table}"`)
-          if (row.id !== tracked.id) fail(`${table} (${tracked.id}).id: read-only field cannot be changed. Writable fields: ${writableList}`)
-        }
+        if (tracked && (tracked.table !== table || row.id !== tracked.id)) fail(`${tracked.table} (${tracked.id}): a row keeps its table and its id`)
         if (row.id == null) row.id = assignID(table, row)
         else if (typeof row.id !== "string" || !row.id.trim()) fail(`${table}[${i}].id: expected a non-empty string`)
         const id = row.id
         if (seen.has(id)) fail(`${table} (${id}): duplicate id`)
         seen.add(id)
-        const orig = origMap.get(id), trashed = orig ? null : trashMap.get(id)
-        for (const k in row) {
-          if (k === "deletedAt" && trashed) continue
-          if (!allowed.has(k)) fail(`${table} (${id}).${k}: unknown field. Writable fields: ${writableList}`)
+        const orig = origMap.get(id), trashed = orig ? null : trashMap.get(id), before = {}, after = {}
+        const compare = f => {
+          const raw = row[f]
+          if (f === "id" || (orig ? raw === orig[f] && (raw === null || typeof raw !== "object") : raw === undefined)) return
+          const value = norm(id, f, raw ?? null), was = orig ? orig[f] ?? null : trashed && roSet.has(f) ? trashed[f] : undefined
+          if (was !== undefined && sameField(f, was, value)) return
+          if (orig) before[f] = was
+          after[f] = value
         }
-
-        if (orig) {
-          for (const ro of s.readOnlyFields) {
-            if (row[ro] === orig[ro]) continue
-            const val = dateSet.has(ro) && row[ro] != null ? formatDate(row[ro], `${table} (${id}).${ro}`) : row[ro]
-            if (!sameField(ro, val, orig[ro])) fail(`${table} (${id}).${ro}: read-only field cannot be changed${roHint(table, ro)}. Writable fields: ${writableList}`)
-          }
-          const before = {}, after = {}
-          let changed = false
-          for (const f of writable) {
-            const raw = row[f] === undefined ? null : row[f]
-            if (raw === orig[f] && (raw === null || typeof raw !== "object")) continue
-            const curr = norm(id, f, raw)
-            if (!sameField(f, orig[f], curr)) { before[f] = orig[f]; after[f] = curr; changed = true }
-          }
-          if (hasCompletion && Object.hasOwn(after, "isCompleted") && !Object.hasOwn(after, "completedAt")) {
-            const autoAt = after.isCompleted ? nowISO : null
-            if (!sameDate(orig.completedAt, autoAt)) { before.completedAt = orig.completedAt; after.completedAt = autoAt }
-          }
-          if (changed) changes.push({ table, id, before, after })
-        } else {
-          for (const ro of trashed ? [...s.readOnlyFields, "deletedAt"] : s.readOnlyFields) {
-            if (ro === "id" || row[ro] === undefined) continue
-            if (!trashed && table === "sessions" && (ro === "startedAt" || ro === "endedAt")) {
-              const segs = sessionSegs(id)
-              if (segs.length) {
-                const rawVal = row[ro] == null ? null : formatDate(row[ro], `${table} (${id}).${ro}`)
-                const bound = ro === "startedAt"
-                  ? segs.reduce((m, g) => Math.min(m, parseDate(g.startedAt, "startedAt").getTime()), Infinity)
-                  : (segs.some(g => g.endedAt == null) ? null : segs.reduce((m, g) => Math.max(m, parseDate(g.endedAt, "endedAt").getTime()), -Infinity))
-                if ((bound === null && rawVal === null) || (bound !== null && rawVal !== null && Date.parse(rawVal) === bound)) continue
-              }
-            }
-            if (trashed) {
-              const isD = dateSet.has(ro) || ro === "deletedAt"
-              const val = isD && row[ro] != null ? formatDate(row[ro], `${table} (${id}).${ro}`) : row[ro]
-              if (isD ? sameDate(val, trashed[ro]) : same(val, trashed[ro])) continue
-            }
-            fail(`${table} (${id}).${ro}: read-only field cannot be changed${roHint(table, ro)}. Writable fields: ${writableList}`)
-          }
-          const after = {}
-          for (const f of writable) {
-            if (row[f] !== undefined) after[f] = norm(id, f, row[f])
-            else if (Object.hasOwn(s.defaults, f)) after[f] = copy(s.defaults[f])
-            else fail(`${table} (${id}).${f}: required field is missing`)
-          }
-          if (hasCompletion && after.isCompleted === true && row.completedAt === undefined) after.completedAt = nowISO
-          changes.push({ table, id, before: null, after })
+        for (const f of s.fields) compare(f)
+        for (const f in row) if (!known.has(f)) compare(f)
+        if (hasCompletion && Object.hasOwn(after, "isCompleted") && !Object.hasOwn(after, "completedAt")) {
+          const autoAt = after.isCompleted ? nowISO : null
+          if (orig) { if (!sameDate(orig.completedAt, autoAt)) { before.completedAt = orig.completedAt; after.completedAt = autoAt } }
+          else if (autoAt) after.completedAt = autoAt
         }
+        if (!orig || Object.keys(after).length) changes.push({ table, id, before: orig ? before : null, after })
       }
       for (const [id, orig] of origMap.entries()) {
         if (seen.has(id)) continue
@@ -693,7 +617,8 @@
 
     const stopMap = new Map()
     for (const s of stops) stopMap.set(s.segmentID, { segmentID: s.segmentID, note: s.note ?? stopMap.get(s.segmentID)?.note ?? null })
-    return [JSON.stringify({ changes, stops: [...stopMap.values()], starts }), JSON.stringify(logs)]
+    const ticks = [...completions.values()].filter(c => db[c.table].some(r => r.id === c.id))
+    return [JSON.stringify({ changes, completions: ticks, stops: [...stopMap.values()], starts }), JSON.stringify(logs)]
   }
 
   // MARK: Commands for people
@@ -720,7 +645,7 @@ you better than the commands below.
   inbox [title]               List the Inbox, or add to it
   undo                        Undo the last change written by tt
   js [script]                 Run JavaScript on the database, from the argument
-                              or standard input
+                              or standard input (--tables, --from, --to)
   skill                       Instructions for AI agents, as a SKILL.md
 
 <task> is a path ("Work / Paper"), a title, or the start of an ID.
@@ -760,7 +685,7 @@ you better than the commands below.
   const formatDuration = m => { const w = Math.round(m); return w < 60 ? `${w}m` : (w % 60 ? `${Math.floor(w / 60)}h${pad(w % 60)}m` : `${Math.floor(w / 60)}h`) }
   function details(e, checkCounts) {
     const f = []
-    if (e.completed ?? workRow(e).completedAt !== null) f.push("completed")
+    if (e.completed ?? isDone(e)) f.push("completed")
     if (e.archived ?? e.archivedAt !== null) f.push("archived")
     if (e.dueAt) f.push(`due ${localDT(e.dueAt)}`)
     const est = e.estimatedMinutes ?? (e.estimatedSeconds == null ? 0 : Math.round(e.estimatedSeconds / 60))
@@ -770,11 +695,19 @@ you better than the commands below.
     return f.length ? `  (${f.join(", ")})` : ""
   }
 
+  const DETAILS = ["tasks", "checklistItems", "taskCategories", "taskCategoryAssignments"]
+  const TIMERS = ["tasks", "sessions", "segments", "taskRecurrenceOccurrences"]
+  function historyQuery(words, opt) {
+    const today = !opt.from && !opt.to && !words.length ? todayDayKey() : null
+    return { from: opt.from ?? today, to: opt.to ?? today, task: words.length ? words.join(" ") : null }
+  }
+
+  // The options, the work and the tables of each command.
   const commands = {
     status: [[], () => currentTimers().map(t => {
       const m = Math.floor((Date.now() - Date.parse(t.startedAt)) / 60000)
       return `${t.path}  ${Math.floor(m / 60)}:${pad(m % 60)}`
-    }).join("\n") || "No timer is running"],
+    }).join("\n") || "No timer is running", TIMERS],
     list: [["category", "archived"], (words, opt) => {
       const q = words.join(" ").toLowerCase(), wanted = opt.category && category(opt.category).title
       const taskMap = idMap(db.tasks), catMap = idMap(db.taskCategories)
@@ -787,7 +720,7 @@ you better than the commands below.
         if ((wanted && (catMap.get(assignByTask.get(lin.at(-1).id))?.title ?? null) !== wanted) || !path.toLowerCase().includes(q)) return []
         return [`${r.id.slice(0, 8)}  ${path}${details(r, counts.get(r.id) ?? null)}`]
       }).join("\n") || "No tasks"
-    }],
+    }, DETAILS],
     show: [[], words => {
       const e = task(words.join(" "))
       return [
@@ -795,15 +728,15 @@ you better than the commands below.
         e.goal && `Goal: ${e.goal.current}/${e.goal.targetAmount} ${e.goal.unitLabel}`, e.notes && `\n${e.notes}\n`,
         ...e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`),
       ].filter(Boolean).join("\n")
-    }],
+    }, [...DETAILS, "taskQuantityGoals", "taskQuantityEntries", "taskRecurrenceRules"]],
     add: [Object.keys(editors), (words, opt) => {
       const e = addTask({ title: words.join(" ") }); for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
-    }],
+    }, [...DETAILS, "pageLines"]],
     set: [Object.keys(editors), (words, opt) => {
       const e = task(words.join(" "))
       if (!Object.keys(opt).length) fail("Nothing to change. See tt help")
       for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
-    }],
+    }, [...DETAILS, "pageLines"]],
     check: [["add", "undo"], ([ref, ...words], opt) => {
       const e = task(ref), wanted = words.join(" ")
       if (opt.add) e.checklist.push({ title: opt.add, done: false })
@@ -813,9 +746,9 @@ you better than the commands below.
         ms[0].done = !opt.undo
       }
       return e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`).join("\n")
-    }],
-    archive: [[], words => { const e = task(words.join(" ")); e.archived = true; return `Archived  ${line(e)}` }],
-    restore: [[], words => { const e = task(words.join(" ")); e.archived = false; return `Restored  ${line(e)}` }],
+    }, ["tasks", "checklistItems"]],
+    archive: [[], words => { const e = task(words.join(" ")); e.archived = true; return `Archived  ${line(e)}` }, ["tasks"]],
+    restore: [[], words => { const e = task(words.join(" ")); e.archived = false; return `Restored  ${line(e)}` }, ["tasks"]],
     start: [["alongside"], (words, opt) => {
       const e = timedTask(words.join(" ")), alongside = Boolean(opt.alongside)
       start(e, { alongside })
@@ -823,7 +756,7 @@ you better than the commands below.
       const others = currentTimers().filter(t => t.taskID !== e.id && !dailyChildIDs.has(t.taskID))
       if (!others.length) return `Started  ${e.path}`
       return `Started  ${e.path}\n${alongside ? "Still running: " : "Stopped  "}${others.map(t => t.path).join(", ")}`
-    }],
+    }, TIMERS],
     stop: [["all", "note"], (words, opt) => {
       const running = currentTimers(), note = opt.note ?? null
       if (words.length) stop(words.join(" "), note)
@@ -831,14 +764,9 @@ you better than the commands below.
       else fail(running.length ? "Several timers are running. Name a task, or use --all" : "No timer is running")
       const ids = new Set(stops.map(s => s.segmentID))
       return running.filter(t => ids.has(t.id)).map(t => `Stopped  ${t.path}`).join("\n") || "No timer is running"
-    }],
+    }, TIMERS],
     history: [["from", "to"], (words, opt) => {
-      const q = {}
-      if (opt.from) q.from = opt.from
-      if (opt.to) q.to = opt.to
-      if (!opt.from && !opt.to && !words.length) { q.from = todayDayKey(); q.to = q.from }
-      if (words.length) q.task = words.join(" ")
-      const list = history(q)
+      const q = historyQuery(words, opt), list = history(q)
       if (!list.length) {
         const range = q.from && q.to ? (q.from === q.to ? q.from : `${q.from}..${q.to}`) : (q.from ? `since ${q.from}` : (q.to ? `until ${q.to}` : "all time"))
         return `No time records (${range}${q.task ? `, task "${q.task}"` : ""})`
@@ -848,12 +776,28 @@ you better than the commands below.
         const endStr = end ? (end.slice(0, 10) === day ? end.slice(11, 16) : end.slice(0, 16).replace("T", " ")) : "now"
         return `${day} ${s.slice(11, 16)}-${endStr}  ${formatDuration(e.minutes)}  ${e.path}${e.note ? `  (${e.note})` : ""}`
       }).join("\n")
-    }],
-    inbox: [[], words => words.length ? (addInboxItem(words.join(" ")), `Added  ${words.join(" ")}`) : (inbox.map(i => i.title).join("\n") || "The Inbox is empty")],
+    }, TIMERS],
+    inbox: [[], words => words.length ? (addInboxItem(words.join(" ")), `Added  ${words.join(" ")}`) : (inbox.map(i => i.title).join("\n") || "The Inbox is empty"), ["inboxItems"]],
+  }
+
+  // What to ask the app for. A script gets everything unless it says what it needs.
+  function reads(name, words) {
+    const isScript = name === "js", { rest, options } = parse(words, name, isScript ? ["from", "to", "tables"] : commands[name][0])
+    const query = name === "history" ? historyQuery(rest, options) : isScript ? options : {}
+    const listed = isScript ? options.tables?.split(",").map(t => t.trim()).filter(Boolean) : commands[name][2]
+    const isWhole = isScript && !Object.keys(options).length
+    return JSON.stringify({
+      rest,
+      read: isWhole ? undefined : {
+        tables: listed?.filter(t => t !== "trash"), trash: Boolean(listed?.includes("trash")),
+        from: ["status", "start", "stop"].includes(name) ? localISO(new Date()) : formatDate(query.from, "from", "start"),
+        to: formatDate(query.to, "to", "end"),
+      },
+    })
   }
 
   return {
-    usage, finish,
+    usage, finish, reads,
     hasCommand: name => Object.hasOwn(commands, name),
     command(name, words) { const [allowed, run] = commands[name], { rest, options } = parse(words, name, allowed); return run(rest, options) },
     output: v => JSON.stringify(copy(v)),

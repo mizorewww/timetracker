@@ -20,7 +20,7 @@ struct TaskListSectionPartition: Equatable {
 
 struct TaskDeletionImpact: Equatable {
     let subtaskCount: Int
-    let timeRecordCount: Int
+    let hasTimeRecords: Bool
 }
 
 struct TaskRowActionTarget {
@@ -290,22 +290,23 @@ extension TimeTrackerStore {
         )
     }
 
-    /// How many additional non-generated subtasks and readable time records
-    /// would be hidden when deleting `taskIDs`.
+    /// How many additional non-generated subtasks would be hidden when deleting
+    /// `taskIDs`, and whether they have time records, which stay.
     func taskDeletionImpact(for taskIDs: [UUID]) -> TaskDeletionImpact {
         _ = taskReadModelRevision
         _ = analyticsRevision
         let uniqueIDs = Set(taskIDs)
         guard uniqueIDs.isEmpty == false else {
-            return TaskDeletionImpact(subtaskCount: 0, timeRecordCount: 0)
+            return TaskDeletionImpact(subtaskCount: 0, hasTimeRecords: false)
         }
         let branchIDs = TaskTreeService.withDescendants(uniqueIDs, childrenByParentID: childrenByParentID)
         let subtaskCount = branchIDs
             .subtracting(uniqueIDs)
             .filter { isGeneratedRecurrenceTask(taskID: $0) == false }
             .count
-        let timeRecordCount = ledgerDomainStore.segments(forTaskIDs: branchIDs).count
-        return TaskDeletionImpact(subtaskCount: subtaskCount, timeRecordCount: timeRecordCount)
+        return TaskDeletionImpact(
+            subtaskCount: subtaskCount, hasTimeRecords: ledgerDomainStore.segments(forTaskIDs: branchIDs).isEmpty == false
+        )
     }
 
     /// Live cumulative tracked seconds for `taskID` and its descendants at
@@ -324,11 +325,11 @@ extension TimeTrackerStore {
     /// a certain day, like the page of that day, acts on that day.
     func rowActionTarget(for task: TaskNode) -> TaskRowActionTarget {
         _ = taskReadModelRevision
-        let isRepeating = taskDomainStore.recurrence.isRepeating(task.id)
+        let recurrence = taskDomainStore.recurrence
         return TaskRowActionTarget(
             displayTask: task,
-            actionTask: isRepeating ? taskByID[latestTaskID(for: task.id)] ?? task : task,
-            isRepeating: isRepeating
+            actionTask: taskByID[recurrence.actionTaskID(for: task.id)] ?? task,
+            isRepeating: recurrence.isRepeating(task.id)
         )
     }
 
@@ -397,10 +398,13 @@ extension TimeTrackerStore {
     func reveal(_ taskID: UUID, expandedTaskIDs: inout Set<UUID>, collapsedSectionIDs: inout Set<String>) {
         guard let task = task(for: taskID) else { return }
         expandedTaskIDs.formUnion(ancestorTaskIDs(for: taskID))
+        if let section = treeSection(of: task) { collapsedSectionIDs.remove(section.id) }
+    }
+
+    /// The category, or the tasks without one, that shows `task` in the tree.
+    func treeSection(of task: TaskNode) -> TaskTreeSection? {
         let rootID = rootTask(for: task).id
-        if let section = taskTreeReadIndex.sections.first(where: { $0.rootTaskIDs.contains(rootID) }) {
-            collapsedSectionIDs.remove(section.id)
-        }
+        return taskTreeReadIndex.sections.first { $0.rootTaskIDs.contains(rootID) }
     }
 
     func taskSearchResults(matching query: String) -> [TaskNode] {
@@ -476,9 +480,7 @@ extension TimeTrackerStore {
 
     private func rebuildTaskCategoryIndexes() {
         taskCategoryByID = taskCategories.visibleDeduplicatedByID().latestByID()
-        taskCategoryIDByRootTaskID = taskCategoryAssignments
-            .logicalWinners(by: \.taskID)
-            .compactMapValues { $0.deletedAt == nil ? $0.categoryID : nil }
+        taskCategoryIDByRootTaskID = taskCategoryAssignments.categoryIDByRootTaskID
     }
 
     func taskAndDescendantIDs(for taskID: UUID) -> Set<UUID> {

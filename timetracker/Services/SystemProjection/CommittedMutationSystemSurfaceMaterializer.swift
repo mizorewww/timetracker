@@ -238,12 +238,8 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let categoryTitleByID = try Dictionary(
             uniqueKeysWithValues: taskRepository.categories().map { ($0.id, $0.title) }
         )
-        let categoryTitleByRootTaskID: [UUID: String] = try taskRepository.categoryAssignments()
-            .logicalWinners(by: \.taskID)
-            .compactMapValues { assignment in
-                guard assignment.deletedAt == nil else { return nil }
-                return categoryTitleByID[assignment.categoryID]
-            }
+        let categoryTitleByRootTaskID = try taskRepository.categoryAssignments()
+            .categoryIDByRootTaskID.compactMapValues { categoryTitleByID[$0] }
 
         let canonicalTaskByID = Dictionary(uniqueKeysWithValues: catalog.canonicalTaskRows.map { ($0.id, $0) })
         let allRules = try modelContext

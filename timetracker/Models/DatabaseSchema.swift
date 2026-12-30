@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// A JSON value exchanged between Swift and JavaScript for database rows.
-nonisolated enum JSONValue: Codable, Equatable, Sendable {
+nonisolated enum JSONValue: Codable, Hashable, Sendable {
     case null, bool(Bool), int(Int), double(Double), string(String), array([JSONValue]), object([String: JSONValue])
 
     init(from decoder: any Decoder) throws {
@@ -119,7 +119,9 @@ nonisolated struct DatabaseFieldError: Error {
 nonisolated struct DatabaseReference: Codable, Equatable, Sendable {
     let field: String
     let table: String
-    let cascades: Bool
+    /// Whether a row goes with the one it names. Tasks are deleted by the app's
+    /// own command, which keeps their records.
+    var cascades: Bool { table != "tasks" }
     var placeholder: UUID?
 }
 
@@ -231,13 +233,13 @@ nonisolated struct DatabaseField<Model> {
 
     static func col<Value: DatabaseColumnValue>(
         _ name: String, exportName: String? = nil, default defaultValue: Value? = nil,
-        references refTable: String? = nil, placeholder: UUID? = nil, cascades: Bool = true,
+        references refTable: String? = nil, placeholder: UUID? = nil,
         _ keyPath: ReferenceWritableKeyPath<Model, Value>
     ) -> Self {
         Self(
             name: name, exportName: exportName ?? name, isReadOnly: false, isDate: Value.isDateColumn,
             defaultValue: defaultValue?.toJSON ?? Value.optionalDefault,
-            reference: refTable.map { DatabaseReference(field: name, table: $0, cascades: cascades, placeholder: placeholder) },
+            reference: refTable.map { DatabaseReference(field: name, table: $0, placeholder: placeholder) },
             read: { $0[keyPath: keyPath].toJSON }, exportRead: { $0[keyPath: keyPath].toExport },
             readUUID: refTable == nil ? nil : { $0[keyPath: keyPath].asUUID },
             write: { model, json in model[keyPath: keyPath] = try Value.fromJSON(json, field: name) }
@@ -272,6 +274,32 @@ nonisolated struct CommandLineTableSchema: Codable, Equatable, Sendable {
     let titleField: String?
 }
 
+/// Reads each table once. Later reads add the rows inserted since; the others
+/// are the same objects, so they show every change.
+final nonisolated class DatabaseReader {
+    let context: ModelContext
+    private var stored: [ObjectIdentifier: Any] = [:]
+
+    init(_ context: ModelContext) {
+        self.context = context
+    }
+
+    func rows<Model: PersistentModel>(_: Model.Type) throws -> [Model] {
+        let key = ObjectIdentifier(Model.self)
+        guard let rows = stored[key] as? [Model] else {
+            let rows = try context.fetch(FetchDescriptor<Model>())
+            stored[key] = rows
+            return rows
+        }
+        return rows + context.insertedModelsArray.compactMap { $0 as? Model }
+    }
+
+    /// The rows that this transaction changed or inserted.
+    var changedIDs: Set<UUID> {
+        Set((context.changedModelsArray + context.insertedModelsArray).compactMap { ($0 as? any PersistentUUIDModel)?.id })
+    }
+}
+
 nonisolated protocol AnyDatabaseTable: Sendable {
     var name: String { get }
     var titleField: String? { get }
@@ -282,27 +310,27 @@ nonisolated protocol AnyDatabaseTable: Sendable {
     var dateFieldNames: Set<String> { get }
 
     func deterministicID(keyParts: [String]) -> UUID?
-    func project(context: ModelContext) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]])
-    func activeWritableRows(context: ModelContext) throws -> [UUID: [String: JSONValue]]
-    func exportRows(context: ModelContext) throws -> [[String: ExportValue]]
-    func liveIDs(context: ModelContext) throws -> Set<UUID>
-    func titleByID(context: ModelContext) throws -> [UUID: String]
-    func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, context: ModelContext) throws
+    func project(reader: DatabaseReader) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]])
+    func activeWritableRows(ids: Set<UUID>?, reader: DatabaseReader) throws -> [UUID: [String: JSONValue]]
+    func exportRows(reader: DatabaseReader) throws -> [[String: ExportValue]]
+    func liveIDs(reader: DatabaseReader) throws -> Set<UUID>
+    func titleByID(reader: DatabaseReader) throws -> [UUID: String]
+    func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader) throws
     func applyUpserts(
         _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
-        protectedIDs: Set<UUID>, at now: Date, deviceID: String, context: ModelContext
+        protectedIDs: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader
     ) throws
     func cascadeDelete(
         parentDeletes: [String: Set<UUID>], skipIDs: Set<UUID>,
         isUndo: Bool, plannedDeletes: Set<UUID>, allowUndoCascade: Bool,
-        at now: Date, deviceID: String, context: ModelContext,
+        at now: Date, deviceID: String, reader: DatabaseReader,
         onDelete: ((any PersistentModel) throws -> Void)?
     ) throws -> (deleted: Set<UUID>, unexpected: [String])
     func checkReferences(
         upsertedIDs: Set<UUID>, upsertedFields: [UUID: Set<String>],
-        liveIDsFor: (String) throws -> Set<UUID>, context: ModelContext
+        liveIDsFor: (String) throws -> Set<UUID>, reader: DatabaseReader
     ) throws
-    func checkUnique(touchedIDs: Set<UUID>, context: ModelContext) throws
+    func checkUnique(touchedIDs: Set<UUID>, reader: DatabaseReader) throws
 }
 
 nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersistentUUIDModel>: AnyDatabaseTable, @unchecked Sendable {
@@ -333,46 +361,46 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         )
     }
 
-    func fetchDeduplicated(context: ModelContext) throws -> [Model] {
-        try context.fetch(FetchDescriptor<Model>()).deduplicatedByID().filter(includeRow)
+    func fetchDeduplicated(reader: DatabaseReader) throws -> [Model] {
+        try reader.rows(Model.self).deduplicatedByID().filter(includeRow)
     }
 
-    func fetchWinners(context: ModelContext) throws -> [Model] {
-        let rows = try fetchDeduplicated(context: context)
+    func fetchWinners(reader: DatabaseReader) throws -> [Model] {
+        let rows = try fetchDeduplicated(reader: reader)
         return logicalKey.map { Array(rows.logicalWinners(by: $0).values) } ?? rows
     }
 
-    func liveIDs(context: ModelContext) throws -> Set<UUID> {
-        try Set(fetchWinners(context: context).compactMap { $0.deletedAt == nil ? $0.id : nil })
+    func liveIDs(reader: DatabaseReader) throws -> Set<UUID> {
+        try Set(fetchWinners(reader: reader).compactMap { $0.deletedAt == nil ? $0.id : nil })
     }
 
-    func titleByID(context: ModelContext) throws -> [UUID: String] {
+    func titleByID(reader: DatabaseReader) throws -> [UUID: String] {
         guard let titleField, let field = fields.first(where: { $0.name == titleField }) else { return [:] }
-        return try fetchDeduplicated(context: context).reduce(into: [:]) { if let s = field.read($1).stringValue { $0[$1.id] = s } }
+        return try fetchDeduplicated(reader: reader).reduce(into: [:]) { if let s = field.read($1).stringValue { $0[$1.id] = s } }
     }
 
-    func project(context: ModelContext) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]]) {
-        let winners = try fetchWinners(context: context)
-        let read: (Model) -> [String: JSONValue] = { row in fields.reduce(into: [:]) { $0[$1.name] = $1.read(row) } }
-        return (
-            winners.filter { $0.deletedAt == nil }.sorted(by: sortRows).map(read),
-            winners.filter { $0.deletedAt != nil }.sorted(by: sortRows).map { row in
-                var obj = read(row)
-                if let deletedAt = row.deletedAt { obj["deletedAt"] = deletedAt.toJSON }
-                return obj
-            }
-        )
+    func project(reader: DatabaseReader) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]]) {
+        let winners = try fetchWinners(reader: reader)
+        return (project(winners.filter { $0.deletedAt == nil }), project(winners.filter { $0.deletedAt != nil }))
     }
 
-    func activeWritableRows(context: ModelContext) throws -> [UUID: [String: JSONValue]] {
+    func project(_ rows: [Model]) -> [[String: JSONValue]] {
+        rows.sorted(by: sortRows).map { row in
+            var obj = fields.reduce(into: [:]) { $0[$1.name] = $1.read(row) }
+            if let deletedAt = row.deletedAt { obj["deletedAt"] = deletedAt.toJSON }
+            return obj
+        }
+    }
+
+    func activeWritableRows(ids: Set<UUID>?, reader: DatabaseReader) throws -> [UUID: [String: JSONValue]] {
         let writable = fields.filter { !$0.isReadOnly }
-        return try fetchWinners(context: context).filter { $0.deletedAt == nil }.reduce(into: [:]) { map, row in
+        return try fetchWinners(reader: reader).filter { $0.deletedAt == nil && ids?.contains($0.id) ?? true }.reduce(into: [:]) { map, row in
             map[row.id] = writable.reduce(into: [:]) { $0[$1.name] = $1.read(row) }
         }
     }
 
-    func exportRows(context: ModelContext) throws -> [[String: ExportValue]] {
-        try fetchDeduplicated(context: context).sorted { $0.id < $1.id }.map { model in
+    func exportRows(reader: DatabaseReader) throws -> [[String: ExportValue]] {
+        try fetchDeduplicated(reader: reader).sorted { $0.id < $1.id }.map { model in
             var obj: [String: ExportValue] = [:]
             for f in fields { if let v = f.exportRead(model) { obj[f.exportName] = v } }
             if let d = model.deletedAt { obj["deletedAt"] = .date(d) }
@@ -381,30 +409,25 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         }
     }
 
-    func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, context: ModelContext) throws {
+    func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader) throws {
         guard !ids.isEmpty else { return }
-        for target in try fetchWinners(context: context) where ids.contains(target.id) && target.deletedAt == nil {
+        for target in try fetchWinners(reader: reader) where ids.contains(target.id) && target.deletedAt == nil {
             target.markDeleted(at: now, deviceID: deviceID)
         }
     }
 
     func applyUpserts(
         _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
-        protectedIDs: Set<UUID>, at now: Date, deviceID: String, context: ModelContext
+        protectedIDs: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader
     ) throws {
         guard !rows.isEmpty else { return }
         let byName = Dictionary(uniqueKeysWithValues: fields.map { ($0.name, $0) })
         let writable = fields.filter { !$0.isReadOnly }, required = writable.filter { $0.defaultValue == nil }
-        let allRows = try fetchDeduplicated(context: context)
+        let allRows = try fetchDeduplicated(reader: reader)
         var byID = Dictionary(uniqueKeysWithValues: allRows.map { ($0.id, $0) })
         var byKey = logicalKey.map { Dictionary(grouping: allRows, by: $0) } ?? [:]
 
         for (id, after, isCreateOrRestore) in rows {
-            for fieldName in after.keys.sorted() {
-                guard let field = byName[fieldName], !field.isReadOnly else {
-                    throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(fieldName): unknown or read-only field. Writable fields: \(writable.map(\.name).joined(separator: ", "))")
-                }
-            }
             let existingByID = byID[id], prevKey = existingByID.flatMap { logicalKey?($0) }
             let target: Model
 
@@ -418,7 +441,7 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
                     m.id = id
                     m.createdAt = now
                     m.updatedAt = now
-                    context.insert(m)
+                    reader.context.insert(m)
                     byID[id] = m
                     target = m
                 }
@@ -457,7 +480,7 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     func cascadeDelete(
         parentDeletes: [String: Set<UUID>], skipIDs: Set<UUID>,
         isUndo: Bool, plannedDeletes: Set<UUID>, allowUndoCascade: Bool,
-        at now: Date, deviceID: String, context: ModelContext,
+        at now: Date, deviceID: String, reader: DatabaseReader,
         onDelete: ((any PersistentModel) throws -> Void)?
     ) throws -> (deleted: Set<UUID>, unexpected: [String]) {
         let activeRefs = fields.compactMap { field -> (DatabaseField<Model>, Set<UUID>)? in
@@ -467,7 +490,7 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         guard !activeRefs.isEmpty else { return ([], []) }
         let titleReader = titleField.flatMap { name in fields.first { $0.name == name }?.read }
         var deleted: Set<UUID> = [], unexpected: [String] = []
-        for row in try fetchWinners(context: context) where row.deletedAt == nil && !skipIDs.contains(row.id) {
+        for row in try fetchWinners(reader: reader) where row.deletedAt == nil && !skipIDs.contains(row.id) {
             guard activeRefs.contains(where: { field, ids in field.readUUID?(row).map(ids.contains) == true }) else { continue }
             if isUndo, !allowUndoCascade, !plannedDeletes.contains(row.id) {
                 unexpected.append("\(name) \(String(row.id.uuidString.prefix(8)))\(titleReader?(row).stringValue.map { " \($0)" } ?? "")")
@@ -481,12 +504,12 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
 
     func checkReferences(
         upsertedIDs: Set<UUID>, upsertedFields: [UUID: Set<String>],
-        liveIDsFor: (String) throws -> Set<UUID>, context: ModelContext
+        liveIDsFor: (String) throws -> Set<UUID>, reader: DatabaseReader
     ) throws {
         let refFields = fields.filter { $0.reference != nil }
         let changedNames = Set(upsertedFields.values.flatMap(\.self)).intersection(refFields.map(\.name))
         guard !upsertedIDs.isEmpty, !changedNames.isEmpty else { return }
-        for row in try fetchWinners(context: context) where row.deletedAt == nil && upsertedIDs.contains(row.id) {
+        for row in try fetchWinners(reader: reader) where row.deletedAt == nil && upsertedIDs.contains(row.id) {
             let changed = upsertedFields[row.id] ?? []
             for field in refFields where changed.contains(field.name) {
                 guard let targetID = field.readUUID?(row), let ref = field.reference else { continue }
@@ -498,9 +521,9 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         }
     }
 
-    func checkUnique(touchedIDs: Set<UUID>, context: ModelContext) throws {
+    func checkUnique(touchedIDs: Set<UUID>, reader: DatabaseReader) throws {
         guard let logicalKey, !touchedIDs.isEmpty else { return }
-        let live = try fetchDeduplicated(context: context).filter { $0.deletedAt == nil }
+        let live = try fetchDeduplicated(reader: reader).filter { $0.deletedAt == nil }
         let touchedKeys = Set(live.filter { touchedIDs.contains($0.id) }.map(logicalKey))
         let keyName = uniqueFields.joined(separator: "+")
         for (key, group) in Dictionary(grouping: live.filter { touchedKeys.contains(logicalKey($0)) }, by: logicalKey) where group.count > 1 {
@@ -686,7 +709,7 @@ nonisolated enum DatabaseSchema {
                 .col("title", \.title), .col("notes", \.notes),
                 .col("isCompleted", default: false, \.isCompleted),
                 .col("sortOrder", default: 0.0, \.sortOrder), .col("completedAt", \.completedAt),
-                .col("trackedTaskID", references: "tasks", cascades: false, \.trackedTaskID),
+                .col("trackedTaskID", references: "tasks", \.trackedTaskID),
             ],
             sortRows: { ($0.sortOrder, $0.createdAt, $0.id) < ($1.sortOrder, $1.createdAt, $1.id) },
             exportExtras: [

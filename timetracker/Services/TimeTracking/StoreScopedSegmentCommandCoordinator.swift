@@ -23,27 +23,11 @@ struct StoreScopedSegmentCommandCoordinator {
     func update(draft: SegmentEditorDraft, taskID: UUID) throws -> LedgerCommandResult {
         try withRecordChange(targetSegmentID: draft.segmentID) { ledger in
             let (segment, run) = try target(draft.segmentID, expecting: draft.baseline, in: ledger)
-            if segment.source == .pomodoro || run != nil, taskID == TimeSession.unassignedTaskID {
-                throw TimeTrackingRepositoryError.taskUnavailable
-            }
-            if draft.isActive {
-                guard draft.startedAt <= ledger.now else {
-                    throw SegmentMutationError.activeTimerStartInFuture
-                }
-                if taskID != segment.taskID { try ledger.stopOthers(than: segment, for: taskID, alongside: true) }
-            }
-
-            // Moving a record to another task moves its whole session.
-            try noteSession(of: segment, in: ledger)
-            try ledger.time.updateSegment(
-                segmentID: segment.id,
-                taskID: taskID,
-                startedAt: draft.startedAt,
-                endedAt: draft.isActive ? nil : draft.endedAt,
-                note: draft.note.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            if draft.isActive, draft.startedAt > ledger.now { throw SegmentMutationError.activeTimerStartInFuture }
+            try Self.assign(
+                segment, to: taskID, startedAt: draft.startedAt, endedAt: draft.isActive ? nil : draft.endedAt,
+                note: draft.note.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty, in: ledger
             )
-            try noteSession(of: segment, in: ledger)
-
             if let run {
                 try Self.syncPomodoro(
                     run, taskID: taskID, wasActive: draft.wasActive,
@@ -52,6 +36,20 @@ struct StoreScopedSegmentCommandCoordinator {
             }
             return segment.id
         }
+    }
+
+    /// Writes a record. Moving it to another task moves its whole session, and
+    /// a running one ends the timer that task already has.
+    static func assign(
+        _ segment: TimeSegment, to taskID: UUID, startedAt: Date, endedAt: Date?, note: String?, in ledger: LedgerTransaction
+    ) throws {
+        if taskID == TimeSession.unassignedTaskID,
+           try segment.source == .pomodoro || ledger.pomodoro.openRuns(sessionID: segment.sessionID).isEmpty == false
+        { throw TimeTrackingRepositoryError.taskUnavailable }
+        if endedAt == nil, taskID != segment.taskID { try ledger.stopOthers(than: segment, for: taskID, alongside: true) }
+        try noteSession(of: segment, in: ledger)
+        try ledger.time.updateSegment(segmentID: segment.id, taskID: taskID, startedAt: startedAt, endedAt: endedAt, note: note)
+        try noteSession(of: segment, in: ledger)
     }
 
     /// Keeps an open Pomodoro run aligned with an edited session, closing it
@@ -139,7 +137,7 @@ struct StoreScopedSegmentCommandCoordinator {
             let sessionsByID = try ledger.time.sessions(ids: sessionIDs).latestByID()
 
             for (segment, _) in edits {
-                try noteSession(of: segment, in: ledger)
+                try Self.noteSession(of: segment, in: ledger)
             }
             for (segment, segmentEdge) in edits {
                 switch segmentEdge {
@@ -183,7 +181,7 @@ struct StoreScopedSegmentCommandCoordinator {
             ) else {
                 throw SegmentMutationError.staleDraft
             }
-            if try ledger.setNote(note, of: segment) { try noteSession(of: segment, in: ledger) }
+            if try ledger.setNote(note, of: segment) { try Self.noteSession(of: segment, in: ledger) }
             return segment.id
         }
     }
@@ -193,7 +191,7 @@ struct StoreScopedSegmentCommandCoordinator {
     func delete(segmentID: UUID, expectedBaseline: SegmentEditorDraftBaseline?) throws -> LedgerCommandResult {
         try withRecordChange(targetSegmentID: segmentID) { ledger in
             let (segment, run) = try target(segmentID, expecting: expectedBaseline, in: ledger)
-            try noteSession(of: segment, in: ledger)
+            try Self.noteSession(of: segment, in: ledger)
             if let run {
                 ledger.note(run)
                 try ledger.pomodoro.discard(run)
@@ -325,7 +323,7 @@ struct StoreScopedSegmentCommandCoordinator {
         return (segment, run)
     }
 
-    private func noteSession(of segment: TimeSegment, in ledger: LedgerTransaction) throws {
+    private static func noteSession(of segment: TimeSegment, in ledger: LedgerTransaction) throws {
         for sibling in try ledger.time.segments(sessionIDs: [segment.sessionID]) {
             ledger.note(sibling)
         }

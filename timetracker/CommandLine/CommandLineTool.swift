@@ -52,20 +52,21 @@ enum CommandLineTool {
             guard help.hasCommand(name) else {
                 throw CommandLineError(code: .usage, message: "Unknown command \"\(name)\". See tt help")
             }
-            let (output, changes) = try save(isDryRun: isDryRun, isReadOnly: isReadOnly, isScript: false) {
+            let read = try help.reads(name, arguments: arguments).read
+            let (output, changes) = try save(reading: read, isDryRun: isDryRun, isReadOnly: isReadOnly, isScript: false) {
                 try $0.run(command: name, arguments: arguments)
             }
             return print(isDryRun ? (changes.isEmpty ? "Nothing would change" : changes.joined(separator: "\n")) : output.result)
         }
 
-        if let opt = arguments.first(where: { $0.hasPrefix("--") || (arguments.count > 1 && $0.hasPrefix("-")) }) {
-            throw CommandLineError(code: .usage, message: "js: unknown option \(opt). Options: --dry-run, --read-only")
-        }
+        let read: CommandLineRead?
+        do { (read, arguments) = try help.reads(name, arguments: arguments) }
+        catch let error as CommandLineError { throw CommandLineError(code: .usage, message: error.message) }
         guard arguments.count <= 1 else {
             throw CommandLineError(code: .usage, message: "Quote the script, or pass it on standard input.")
         }
         let script = arguments.first ?? String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
-        let (output, changes) = try save(isDryRun: isDryRun, isReadOnly: isReadOnly, isScript: true) {
+        let (output, changes) = try save(reading: read, isDryRun: isDryRun, isReadOnly: isReadOnly, isScript: true) {
             try $0.run(script: script)
         }
         let changesJSON = try String(decoding: CommandLineCoding.encode(changes), as: UTF8.self)
@@ -80,36 +81,32 @@ enum CommandLineTool {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
-    /// Runs on the current state and saves the outcome. When any row changed
-    /// in between, it runs again on the new state: it has done nothing yet.
+    /// Runs on the current state and saves the outcome.
     private static func save(
+        reading read: CommandLineRead?,
         isDryRun: Bool,
         isReadOnly: Bool,
         isScript: Bool,
         _ run: (CommandLineScript) throws -> CommandLineScript.Output
     ) throws -> (CommandLineScript.Output, [String]) {
-        for attempt in 1 ... 3 {
-            let raw = try sendRaw(CommandLineRequest())
-            if raw.starts(with: Data("{\"error\":".utf8)), let error = try CommandLineCoding.decode(CommandLineReply.self, from: raw).error { throw error }
-            guard raw.starts(with: Data("{\"state\":".utf8)) else { break }
-            let limit = DispatchWorkItem {
-                fail(CommandLineError(code: .script, message: "The script did not end within 10 seconds."), asJSON: isScript)
-            }
-            DispatchQueue.global().asyncAfter(deadline: .now() + scriptSeconds, execute: limit)
-            let output = try run(CommandLineScript(state: raw))
-            limit.cancel()
-            guard output.commit.isEmpty == false else { return (output, []) }
-            if isReadOnly {
-                throw CommandLineError(code: .refused, message: "Read-only mode refuses changes.")
-            }
-            var commit = output.commit
-            commit.isDryRun = isDryRun
-            do {
-                let changes = try send(CommandLineRequest(commit: commit)).changes ?? []
-                return (output, changes)
-            } catch let error as CommandLineError where error.code == .conflict && attempt < 3 {}
+        let raw = try sendRaw(CommandLineRequest(read: read))
+        if raw.starts(with: Data("{\"error\":".utf8)), let error = try CommandLineCoding.decode(CommandLineReply.self, from: raw).error { throw error }
+        guard raw.starts(with: Data("{\"state\":".utf8)) else {
+            throw CommandLineError(code: .unavailable, message: "The app sent no data.")
         }
-        throw CommandLineError(code: .unavailable, message: "The app sent no data.")
+        let limit = DispatchWorkItem {
+            fail(CommandLineError(code: .script, message: "The script did not end within 10 seconds."), asJSON: isScript)
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + scriptSeconds, execute: limit)
+        let output = try run(CommandLineScript(state: raw))
+        limit.cancel()
+        guard output.commit.isEmpty == false else { return (output, []) }
+        if isReadOnly {
+            throw CommandLineError(code: .refused, message: "Read-only mode refuses changes.")
+        }
+        var commit = output.commit
+        commit.isDryRun = isDryRun
+        return try (output, send(CommandLineRequest(commit: commit)).changes ?? [])
     }
 
     private static func sendRaw(_ request: CommandLineRequest) throws -> Data {

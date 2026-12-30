@@ -113,25 +113,29 @@ struct StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    /// Ticks the task of the line, or only the line where it `keepsOwnCompletion`.
-    /// Taking that tick off reopens the task too, or the line would stay done.
-    /// `setLineDone` in `tt.js` does the same.
     func setCompleted(lineID: UUID, isCompleted: Bool) throws -> CompletionChange {
         try session.withFreshMutationContext { context in
             var change = CompletionChange()
-            guard let line = try visibleLine(id: lineID, context: context), line.kind == .task else { return change }
-            let now = Date(), deviceID = DeviceIdentity.current
-            let repo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            let recurrence = try repo.recurrenceFacts()
-            let keepsOwn = line.keepsOwnCompletion(in: recurrence)
-            let next = { (completedAt: Date?) in isCompleted ? completedAt ?? now : nil }
-            if keepsOwn {
-                line.setCompletedAt(next(line.completedAt), now: now, deviceID: deviceID, recordingIn: &change)
-            }
-            if let taskID = line.workTaskID(in: recurrence), !(keepsOwn && isCompleted) {
-                try repo.setCompletedAt(taskID: taskID, now: now, recordingIn: &change, next)
-            }
+            guard let line = try Self.visibleLine(id: lineID, context: context), line.kind == .task else { return change }
+            let tasks = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+            try Self.setCompleted(line, isCompleted: isCompleted, recurrence: tasks.recurrenceFacts(), now: Date(), tasks: tasks, recordingIn: &change)
             return change
+        }
+    }
+
+    /// Ticks the task of the line, or only the line where it `keepsOwnCompletion`.
+    /// Taking that tick off reopens the task too, or the line would stay done.
+    static func setCompleted(
+        _ line: PageLine, isCompleted: Bool, recurrence: TaskRecurrenceFacts, now: Date,
+        tasks: SwiftDataTaskRepository, recordingIn change: inout CompletionChange
+    ) throws {
+        let keepsOwn = line.keepsOwnCompletion(in: recurrence)
+        let next = { (completedAt: Date?) in isCompleted ? completedAt ?? now : nil }
+        if keepsOwn {
+            line.setCompletedAt(next(line.completedAt), now: now, deviceID: tasks.deviceID, recordingIn: &change)
+        }
+        if let taskID = line.workTaskID(in: recurrence), !(keepsOwn && isCompleted) {
+            try tasks.setCompletedAt(taskID: taskID, now: now, recordingIn: &change, next)
         }
     }
 
@@ -150,7 +154,7 @@ struct StoreScopedPageLineCommandCoordinator {
         return row
     }
 
-    private func visibleLine(id: UUID, context: ModelContext) throws -> PageLine? {
+    static func visibleLine(id: UUID, context: ModelContext) throws -> PageLine? {
         try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.id == id }))
             .visibleDeduplicatedByID().first
     }

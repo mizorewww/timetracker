@@ -13,8 +13,9 @@ nonisolated struct UserDataSnapshot: Encodable, Sendable {
 
     static func capture(context: ModelContext) throws -> UserDataSnapshot {
         var tables: [String: [[String: ExportValue]]] = [:]
+        let reader = DatabaseReader(context)
         for table in DatabaseSchema.tables {
-            tables[table.name] = try table.exportRows(context: context)
+            tables[table.name] = try table.exportRows(reader: reader)
         }
         tables["inboxSuggestions"] = try exportInboxSuggestions(context: context)
         return UserDataSnapshot(tables: tables)

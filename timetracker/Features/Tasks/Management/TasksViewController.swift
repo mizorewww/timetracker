@@ -124,11 +124,8 @@ final class TasksViewController: SearchableListViewController {
 
     override func updateProperties() {
         let newTaskID = store.createdTaskID == revealedTaskID ? nil : store.createdTaskID
-        if let newTaskID, let task = store.task(for: newTaskID) {
-            let root = store.rootTask(for: task)
-            if let section = store.taskTreeReadIndex.sections.first(where: { $0.rootTaskIDs.contains(root.id) }) {
-                collapsedSectionIDs.remove(section.id)
-            }
+        if let newTaskID, let task = store.task(for: newTaskID), let section = store.treeSection(of: task) {
+            collapsedSectionIDs.remove(section.id)
         }
         super.updateProperties()
         if let newTaskID {

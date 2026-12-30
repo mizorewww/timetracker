@@ -354,10 +354,12 @@ final class DayTimelineViewController: UIViewController,
             return TimelineActualSegmentItem(title: entry.title, startedAt: running ? (seg?.startedAt ?? entry.startedAt) : entry.startedAt, endedAt: running ? nil : entry.endedAt, accentColor: UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue, placement: p)
         }
 
-        let unfinished: (PageLine) -> Bool = { !self.store.isPageLineCompleted($0) && runningTaskID($0) == nil }
-        unfinishedLines = hasActual
-            ? scheduled.filter { unfinished($0) && (store.plannedInterval(for: $0)?.end ?? .distantFuture) <= now } + (relation == .past ? unscheduled.filter(unfinished) : [])
-            : []
+        let over = (relation == .today ? store.linesLeftBehind(before: currentDayKey) : []) + (hasActual ? scheduled : []) + (relation == .past ? unscheduled : [])
+        var seen: Set<UUID> = []
+        unfinishedLines = over.filter {
+            (store.plannedInterval(for: $0)?.end ?? .distantPast) <= now && !store.isPageLineCompleted($0) && runningTaskID($0) == nil
+                && store.workTask(of: $0).map(store.isSkipped) != true && seen.insert($0.id).inserted
+        }
 
         let planned = Set((scheduled + unscheduled).compactMap(\.taskID))
         configureTray(due: store.dueTasks(on: dayInterval).filter { !planned.contains($0.id) }, unscheduled: unscheduled, calendar: cal)

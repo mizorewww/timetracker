@@ -249,7 +249,7 @@ final class TimelinePlanActions {
 
     // MARK: - Formatting
 
-    private static func day(startsAt: Date?, dayKey: String) -> Date {
+    static func day(startsAt: Date?, dayKey: String) -> Date {
         let calendar = Calendar.current
         return calendar.startOfDay(for: startsAt ?? TaskRecurrenceDayKey.date(from: dayKey, timeZone: calendar.timeZone) ?? Date())
     }

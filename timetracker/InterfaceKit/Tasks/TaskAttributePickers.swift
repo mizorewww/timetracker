@@ -294,16 +294,15 @@ final class TaskReminderPickerViewController: TaskAttributeSheetViewController {
     }
 }
 
-// MARK: - Estimate Duration Picker (UIDatePicker .countDownTimer)
+// MARK: - Estimate Duration
 
 final class TaskDurationPickerViewController: TaskAttributeSheetViewController {
-    private let initialMinutes: Int
+    private var minutes: Int
     private let onSelect: (Int) -> Void
-    private let picker = UIDatePicker()
-    private var hasAppliedInitialDuration = false
+    private let row = TitledControlView(control: DurationField(title: AppStrings.localized("task.attr.estimate.pickTitle")))
 
     init(initialMinutes: Int?, onSelect: @escaping (Int) -> Void) {
-        self.initialMinutes = max(1, initialMinutes ?? 30)
+        minutes = initialMinutes ?? 30
         self.onSelect = onSelect
         super.init(nibName: nil, bundle: nil)
         title = AppStrings.localized("task.attr.estimate.pickTitle")
@@ -316,32 +315,25 @@ final class TaskDurationPickerViewController: TaskAttributeSheetViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        picker.datePickerMode = .countDownTimer
-        picker.minuteInterval = 1
-        picker.countDownDuration = TimeInterval(initialMinutes * 60)
-        picker.accessibilityLabel = AppStrings.localized("task.attr.estimate.pickTitle")
-        picker.onlyAction(for: .valueChanged) { [weak self] in self?.isChanged = true }
-
-        view.addSubview(picker)
-        picker.snp.makeConstraints { make in
-            make.top.equalTo(view.safeAreaLayoutGuide).offset(8)
-            make.horizontalEdges.equalTo(view.safeAreaLayoutGuide).inset(16)
-            make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(16)
+        row.titleLabel.text = AppStrings.localized("timeline.editor.duration")
+        row.control.show(minutes: minutes)
+        row.control.onChange = { [weak self] in
+            guard let self else { return }
+            minutes = $0
+            row.control.show(minutes: $0)
+            isChanged = $0 > 0
+            navigationItem.rightBarButtonItem?.isEnabled = $0 > 0
         }
-        preferredContentSize = CGSize(width: 360, height: 240)
+        scrollAttributeContent(row)
     }
 
-    override func viewIsAppearing(_ animated: Bool) {
-        super.viewIsAppearing(animated)
-        guard hasAppliedInitialDuration == false else { return }
-        hasAppliedInitialDuration = true
-        // UIKit's countDownTimer wheel can ignore a pre-layout value unless
-        // applied again once mounted.
-        picker.countDownDuration = TimeInterval(initialMinutes * 60)
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: row, minimumHeight: 100)
     }
 
     override func save() {
-        onSelect(max(1, Int((picker.countDownDuration / 60).rounded())))
+        onSelect(minutes)
     }
 }
 

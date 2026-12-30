@@ -250,14 +250,13 @@ struct StoreScopedSegmentCommandCoordinator {
 
     static func delete(_ records: [TimeSegment], in ledger: LedgerTransaction) throws {
         let finishedRuns = try ledger.pomodoro.finishedRuns(of: records)
-        for record in records.latestByID().values {
-            try noteSession(of: record, in: ledger)
-            for run in try ledger.pomodoro.openRuns(sessionID: record.sessionID) {
-                ledger.note(run)
-                try ledger.pomodoro.discard(run)
-            }
-            try ledger.time.softDeleteSegment(segmentID: record.id)
+        let sessionIDs = Set(records.map(\.sessionID))
+        try ledger.time.segments(sessionIDs: sessionIDs).forEach(ledger.note)
+        for run in try ledger.pomodoro.activeRuns() where run.sessionID.map(sessionIDs.contains) == true {
+            ledger.note(run)
+            try ledger.pomodoro.discard(run)
         }
+        try ledger.time.softDelete(records.latestByID().values.filter { $0.deletedAt == nil })
         // A finished run goes with the last of its records.
         for (run, _) in finishedRuns where try ledger.pomodoro.hasNoRecords(run) {
             ledger.note(run)

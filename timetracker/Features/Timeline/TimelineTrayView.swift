@@ -77,6 +77,7 @@ final class TimelineTrayView: UIView,
         inboxButton.accessibilityIdentifier = "timeline.tray.inboxToggle"
         inboxButton.addAction(UIAction { [weak self] _ in
             UISelectionFeedbackGenerator().selectionChanged()
+            self?.scrollToStart()
             self?.refreshView()
         }, for: .primaryActionTriggered)
         inboxButton.addInteraction(UIDropInteraction(delegate: self))
@@ -138,7 +139,12 @@ final class TimelineTrayView: UIView,
         emptyLabel.text = AppStrings.localized(inboxButton.isSelected ? "timeline.tray.inbox.empty" : "timeline.tray.empty")
         emptyLabel.isHidden = !activeItems.isEmpty
         collectionView.reloadData()
+        // The collection view keeps its place even when the new items end before it.
+        collectionView.layoutIfNeeded()
+        collectionView.contentOffset.x = min(collectionView.contentOffset.x, max(0, collectionView.contentSize.width - collectionView.bounds.width))
     }
+
+    func scrollToStart() { collectionView.setContentOffset(.zero, animated: false) }
 
     private func updateInboxButton() {
         let (forbidden, targeted) = (inboxDropOp == .forbidden, inboxDropOp == .move)

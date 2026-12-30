@@ -16,6 +16,7 @@ final class DayTimelineViewController: UIViewController,
             day = Calendar.current.startOfDay(for: day)
             guard !Calendar.current.isDate(oldValue, inSameDayAs: day) else { return }
             setSelectedLine(nil)
+            trayView.scrollToStart()
             needsInitialScroll = true
             setNeedsUpdateProperties()
         }

@@ -46,6 +46,15 @@ final class DayTimelineViewController: UIViewController,
     private let columnDividerView = UIView()
     private let emptyPlanHintLabel = UILabel()
     private let addButton = UIButton(type: .system)
+    /// In a strip of its own, so that content and messages end above it. The system
+    /// scrolls for a drag from where the strip begins, so there is none then.
+    private var showsAddButton = false {
+        didSet {
+            addButton.isHidden = !showsAddButton
+            additionalSafeAreaInsets.bottom = showsAddButton ? 56 + 12 : 0
+        }
+    }
+
     private let canvasTap = UITapGestureRecognizer()
     private lazy var clock = PageClock { [weak self] in self?.setNeedsUpdateProperties() }
 
@@ -179,8 +188,7 @@ final class DayTimelineViewController: UIViewController,
             let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
             presentBlockEditor(mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: TimelineDateMath.defaultBlockMinutes))
         }, for: .primaryActionTriggered)
-        // A strip of its own, so that content and messages end above it.
-        additionalSafeAreaInsets.bottom = 56 + 12
+        showsAddButton = true
         view.addSubview(addButton)
         addButton.snp.makeConstraints {
             $0.size.equalTo(56)
@@ -610,10 +618,10 @@ final class DayTimelineViewController: UIViewController,
     }
 
     func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool { activeResize == nil && layout.columnMetrics.plan != nil && TimelineDragPayload.from(session) != nil }
-    func collectionView(_: UICollectionView, dropSessionDidEnter _: any UIDropSession) { addButton.isHidden = true }
+    func collectionView(_: UICollectionView, dropSessionDidEnter _: any UIDropSession) { showsAddButton = false }
     func collectionView(_: UICollectionView, dropSessionDidEnd _: any UIDropSession) {
         endDropPreview()
-        addButton.isHidden = false
+        showsAddButton = true
     }
 
     func collectionView(_: UICollectionView, dragSessionDidEnd session: any UIDragSession) {
@@ -652,7 +660,7 @@ final class DayTimelineViewController: UIViewController,
     func collectionView(_ cv: UICollectionView, dropSessionDidExit _: any UIDropSession) {
         activeDrag?.moved = true
         endDropPreview(clearSelection: true)
-        addButton.isHidden = false
+        showsAddButton = true
         // It scrolls by itself when the finger leaves over an edge.
         if let start = dragStart, start.day == day { cv.contentOffset.y = start.offsetY }
     }
@@ -664,6 +672,8 @@ final class DayTimelineViewController: UIViewController,
         endDropPreview(clearSelection: true)
         guard let payload = finalDrop?.payload ?? TimelineDragPayload.from(coordinator.session), let g = geometry else { return }
         commitDrop(payload: payload, dayKey: currentDayKey, startsAt: finalDrop?.lastStart ?? snappedDropStart(for: payload, at: coordinator.session.location(in: cv), in: g))
+        // After the block is in place, which may be beside the button, and before the message is.
+        showsAddButton = true
     }
 
     private func updateDropPlaceholder() {

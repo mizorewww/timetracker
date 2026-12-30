@@ -72,19 +72,17 @@ struct StoreScopedPageLineCommandCoordinator {
                     if row.taskID != nil || row.text != line.text { row.taskID = nil; row.text = line.text; changed = true }
                 } else if let liveTask = try line.taskID.flatMap({ try taskRepo.task(id: $0) }) {
                     if row.taskID != liveTask.id { row.taskID = liveTask.id; changed = true }
-                    let cleaned = UserText.singleLine(line.text)
-                    if line.isStep {
-                        if cleaned.isEmpty {
-                            if line.id != editing, !row.text.isEmpty || row.completedAt != nil {
-                                row.text = ""; row.completedAt = nil; changed = true
-                            }
-                        } else if row.text != cleaned { row.text = cleaned; changed = true }
-                    } else {
-                        if !row.text.isEmpty { row.text = ""; row.completedAt = nil; changed = true }
-                        if !cleaned.isEmpty, try taskRepo.updateTaskTitle(taskID: liveTask.id, title: cleaned) {
-                            events.insert(.tasksChanged)
-                        }
-                    }
+                    let rename = try Self.applyTaskLineTitle(
+                        line.text,
+                        isStep: line.isStep,
+                        clearsEmptyStep: line.id != editing,
+                        to: row,
+                        taskID: liveTask.id,
+                        taskRepo: taskRepo,
+                        now: now
+                    )
+                    if rename.lineChanged { changed = true }
+                    if rename.taskChanged { events.insert(.tasksChanged) }
                 } else {
                     let cleaned = UserText.singleLine(line.text)
                     if !cleaned.isEmpty, line.id != editing {
@@ -157,5 +155,32 @@ struct StoreScopedPageLineCommandCoordinator {
     static func visibleLine(id: UUID, context: ModelContext) throws -> PageLine? {
         try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.id == id }))
             .visibleDeduplicatedByID().first
+    }
+
+    /// Renames a custom step's text on `row`, or the linked task's title otherwise.
+    static func applyTaskLineTitle(
+        _ text: String,
+        isStep: Bool,
+        clearsEmptyStep: Bool,
+        to row: PageLine,
+        taskID: UUID,
+        taskRepo: SwiftDataTaskRepository,
+        now: Date
+    ) throws -> (lineChanged: Bool, taskChanged: Bool) {
+        let cleaned = UserText.singleLine(text)
+        if isStep {
+            if cleaned.isEmpty {
+                guard clearsEmptyStep, !row.text.isEmpty || row.completedAt != nil else { return (false, false) }
+                row.text = ""; row.completedAt = nil
+                return (true, false)
+            }
+            guard row.text != cleaned else { return (false, false) }
+            row.text = cleaned
+            return (true, false)
+        }
+        var lineChanged = false
+        if !row.text.isEmpty { row.text = ""; row.completedAt = nil; lineChanged = true }
+        let taskChanged = try !cleaned.isEmpty && (taskRepo.updateTaskTitle(taskID: taskID, title: cleaned, now: now))
+        return (lineChanged, taskChanged)
     }
 }

@@ -1,12 +1,12 @@
 import UIKit
 
-/// Structured-style one-at-a-time Replan sheet. The bar names the task whose
-/// buttons are below, also when its card has scrolled away. Every step goes into the window's undo history, so it can also be
-/// taken back after the sheet is closed.
+/// Structured-style one-at-a-time Replan sheet. Every real action goes into the
+/// window's undo history; closing the sheet surfaces the latest one in a banner.
 final class TimelineReplanViewController: ListViewController {
     private let actions: TimelinePlanActions
-    private let items: [(lineID: UUID, presentation: TimelineLinePresentation, originalStartsAt: Date?)]
+    private let items: [(lineID: UUID, presentation: TimelineLinePresentation, originalDayKey: String, originalStartsAt: Date?)]
     private let displayedDay: Date
+    private let openedAt = Date()
     private var currentIndex = 0
     private var store: TimeTrackerStore { actions.store }
 
@@ -19,7 +19,7 @@ final class TimelineReplanViewController: ListViewController {
 
     init(actions: TimelinePlanActions, lines: [PageLine], displayedDay: Date) {
         self.actions = actions
-        items = lines.map { ($0.id, TimelineLinePresentation(line: $0, store: actions.store), $0.startsAt) }
+        items = lines.map { ($0.id, TimelineLinePresentation(line: $0, store: actions.store), $0.dayKey, $0.startsAt) }
         self.displayedDay = displayedDay
         super.init(appearance: .insetGrouped)
     }
@@ -32,6 +32,7 @@ final class TimelineReplanViewController: ListViewController {
         skipBarItem.accessibilityIdentifier = "timeline.replan.skip"
         undoBarItem.accessibilityIdentifier = "timeline.replan.undo"
         navigationItem.leftBarButtonItem = close
+        navigationItem.rightBarButtonItems = [skipBarItem, undoBarItem]
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -41,34 +42,37 @@ final class TimelineReplanViewController: ListViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        if navigationController?.isBeingDismissed == true { actions.context.undoManager?.removeAllActions(withTarget: self) }
+        guard isBeingDismissed || navigationController?.isBeingDismissed == true,
+              let undoManager = actions.context.undoManager
+        else { return }
+        undoManager.removeAllActions(withTarget: self)
+        if let host = actions.toastHost, let recordedAt = undoManager.topRecordedAt, recordedAt >= openedAt {
+            UndoToast.showLatest(in: host)
+        }
     }
 
     override func makeSections() -> [ListSection] {
         undoBarItem.isEnabled = currentIndex > 0
+        skipBarItem.isEnabled = items.indices.contains(currentIndex)
         guard items.indices.contains(currentIndex) else {
-            (navigationItem.title, navigationItem.attributedSubtitle) = (nil, nil)
-            navigationItem.rightBarButtonItems = [undoBarItem]
+            navigationItem.title = nil
+            let remaining = items.count { item in
+                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return false }
+                return line.dayKey == item.originalDayKey && line.startsAt == item.originalStartsAt
+            }
             var empty = UIContentUnavailableConfiguration.empty()
             empty.background.backgroundColor = .systemGroupedBackground
-            empty.image = UIImage(systemName: "checkmark.circle")
-            empty.text = AppStrings.localized("timeline.replan.allDone")
+            empty.image = UIImage(systemName: remaining == 0 ? "checkmark.circle" : "calendar.badge.clock")
+            empty.text = remaining == 0
+                ? AppStrings.localized("timeline.replan.allDone")
+                : String.localizedStringWithFormat(AppStrings.localized("timeline.replan.remainingFormat"), remaining)
             contentUnavailableConfiguration = empty
             return []
         }
 
         contentUnavailableConfiguration = nil
-        navigationItem.rightBarButtonItems = [skipBarItem, undoBarItem]
+        navigationItem.title = String(format: AppStrings.localized("timeline.replan.titleFormat"), currentIndex + 1, items.count)
         let item = items[currentIndex]
-        navigationItem.title = item.presentation.title
-        // The bar limits the size of a plain subtitle only until it changes.
-        navigationItem.attributedSubtitle = AttributedString(
-            String(format: AppStrings.localized("timeline.replan.titleFormat"), currentIndex + 1, items.count),
-            attributes: AttributeContainer([
-                .font: Theme.font(.caption1, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)),
-                .foregroundColor: UIColor.secondaryLabel,
-            ])
-        )
 
         let slot = actions.firstFreeSlot(on: Date(), durationMinutes: item.presentation.minutes, ignoringLineID: item.lineID)
         let moveTitle = String(format: AppStrings.localized(slot.isToday ? "timeline.replan.moveTodayFormat" : "timeline.replan.moveTomorrowFormat"), TimeDisplayFormatter.hourMinute(slot.startsAt))
@@ -85,7 +89,7 @@ final class TimelineReplanViewController: ListViewController {
 
         var moveRow = ListRow.prominentButton(id: "replan.move.\(currentIndex)", title: moveTitle, symbol: "arrow.forward.circle.fill") { [weak self] in
             let dayKey = TaskRecurrenceDayKey.value(for: slot.day, timeZone: Calendar.current.timeZone)
-            self?.resolve("undo.timeline.movedFormat") { try $0.planPageLine(lineID: item.lineID, dayKey: dayKey, startsAt: slot.startsAt, minutes: item.presentation.minutes) }
+            self?.resolve { try $0.planPageLine(lineID: item.lineID, dayKey: dayKey, startsAt: slot.startsAt, minutes: item.presentation.minutes) }
         }
         moveRow.identifier = "timeline.replan.moveFirstSlot"
         moveRow.background = { _ in .clear() }
@@ -99,9 +103,16 @@ final class TimelineReplanViewController: ListViewController {
         let resolveRows = [
             row("timeline.replan.pickTime", "timeline.replan.pickTime", "clock") { [weak self] in
                 guard let self else { return }
-                let editor = TimelineBlockEditorViewController(actions: actions, mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)), disallowPast: true) { [weak self] in self?.advance($0) }
+                let editor = TimelineBlockEditorViewController(
+                    actions: actions,
+                    mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)),
+                    disallowPast: true,
+                    onUndone: backToCurrentItem()
+                ) { [weak self] in self?.advance() }
                 let nav = SheetNavigationController(rootViewController: editor)
                 nav.modalPresentationStyle = .formSheet
+                nav.sheetPresentationController?.detents = [.large()]
+                nav.sheetPresentationController?.showsGrabberForTouch()
                 present(nav, animated: true)
             },
             row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
@@ -112,13 +123,13 @@ final class TimelineReplanViewController: ListViewController {
         ]
         let removeRows = [
             row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
-                self?.resolve("undo.timeline.removedFormat") { try $0.removePlannedPageLine(lineID: item.lineID) }
+                self?.resolve { try $0.removePlannedPageLine(lineID: item.lineID) }
             },
         ]
         // Last and apart, so that its coming and going moves nothing.
         let inboxRows = store.canReturnLineToInbox(lineID: item.lineID) ? [
             row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
-                self?.resolve("undo.timeline.returnedToInboxFormat") { try $0.returnPageLineToInbox(lineID: item.lineID) }
+                self?.resolve { try $0.returnPageLineToInbox(lineID: item.lineID) }
             },
         ] : []
         return [
@@ -129,13 +140,10 @@ final class TimelineReplanViewController: ListViewController {
         ] + (inboxRows.isEmpty ? [] : [ListSection(id: "inbox", rows: inboxRows)])
     }
 
-    private func resolve(_ nameKey: String, _ command: (TimeTrackerStore) throws -> PlanChange?) {
-        actions.perform({ try command(store) }, undo: actions.undoText(items[currentIndex].lineID, "", nameKey)) { self.advance($0) }
-    }
-
-    private func advance(_ receipt: TimelineUndoReceipt) {
-        actions.context.registerUndo(name: receipt.text.name, onUndone: backToCurrentItem(), receipt.undo)
-        advance()
+    private func resolve(_ command: (TimeTrackerStore) throws -> PlanChange?) {
+        if actions.perform(reveals: false, showsToast: false, onUndone: backToCurrentItem(), { try command(store) }) == .changed {
+            advance()
+        }
     }
 
     /// Nothing was written, so the step leaves the history with the sheet.
@@ -156,8 +164,7 @@ final class TimelineReplanViewController: ListViewController {
 
     private func backToCurrentItem() -> () -> Void {
         let index = currentIndex
-        return { [weak self, actions, displayedDay] in
-            actions.timeline?.onSelectDay?(displayedDay)
+        return { [weak self] in
             self?.currentIndex = index
             self?.reload()
         }

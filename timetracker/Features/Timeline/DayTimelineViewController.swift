@@ -26,7 +26,12 @@ final class DayTimelineViewController: UIViewController,
     private var store: TimeTrackerStore { context.store }
     private var currentDayKey: String { TaskRecurrenceDayKey.value(for: day, timeZone: Calendar.current.timeZone) }
 
-    private lazy var planActions = TimelinePlanActions(context: context)
+    private lazy var planActions = TimelinePlanActions(
+        context: context,
+        toastHost: self,
+        onReveal: { [weak self] in self?.reveal($0) },
+        onUndoNavigate: { [weak self] in self?.goTo($0, plannedOn: $1) }
+    )
     private let trayView = TimelineTrayView()
     private let columnHeaderView = UIView()
     private let columnLabels = [UILabel(), UILabel()]
@@ -49,7 +54,7 @@ final class DayTimelineViewController: UIViewController,
         cell.configure(item: item, isSelectedForResize: self?.selectedResizeLineID == item.lineID)
         cell.onToggleComplete = { [weak self] in self?.planActions.toggleCompletion(item.lineID) }
         cell.contentView.accessibilityCustomActionsBlock = { [weak self] in
-            self?.planActions.rowActions(lineID: item.lineID, taskID: item.taskID, isCompleted: item.presentation.isCompleted, isScheduled: true) { [weak self] in
+            self?.planActions.lineActions(lineID: item.lineID) { [weak self] in
                 if let self { presentBlockEditor(mode: .editLine(lineID: item.lineID, displayedDay: day)) }
             }.accessibilityCustomActions
         }
@@ -85,17 +90,16 @@ final class DayTimelineViewController: UIViewController,
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        planActions.timeline = self
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
         trayView.canReturnToInbox = { [weak self] in self?.store.canReturnLineToInbox(lineID: $0) ?? false }
-        trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day), detents: [.large()]) } }
+        trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) } }
         trayView.onForbiddenInboxDrop = { [weak self] in self?.context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: AppStrings.localized("timeline.inbox.cannotReturn")) }
         trayView.onDrop = { [weak self] payload, toInbox in
             guard let self else { return }
             setSelectedLine(nil)
             if toInbox, let id = payload.draggedLineID, payload.canReturnToInbox {
-                planActions.perform({ try self.store.returnPageLineToInbox(lineID: id) }, undo: planActions.undoText(id, AppStrings.localized("timeline.undo.returnedToInbox"), "undo.timeline.returnedToInboxFormat"))
+                planActions.perform { try self.store.returnPageLineToInbox(lineID: id) }
             } else if case let .pageLine(id, _, _?) = payload.source {
                 planActions.unschedule(id)
             }
@@ -229,27 +233,18 @@ final class DayTimelineViewController: UIViewController,
     @discardableResult
     private func commitDrop(payload: TimelineDragPayload, dayKey: String, startsAt: Date?) -> Bool {
         let mins: Int? = startsAt != nil ? payload.durationMinutes : nil
-        func added(_ title: String?) -> TimelineUndoText {
-            .init(title: title ?? "", message: planActions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: startsAt), nameKey: "undo.timeline.scheduledFormat")
-        }
-        switch payload.source {
-        case let .pageLine(id, _, _):
-            guard let line = store.pageLine(id: id) else { return false }
-            let msg = planActions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: startsAt, from: planActions.undoDay(for: .init(line)))
-            return planActions.perform({ try self.store.planPageLine(lineID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins ?? line.minutes) }, undo: planActions.undoText(id, msg, "undo.timeline.movedFormat")) != nil
-        case let .inboxItem(id):
-            return planActions.perform({ try self.store.scheduleInboxItemOnTimeline(itemID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins) }, undo: added(store.inboxItems.first { $0.id == id }?.title)) != nil
-        case let .dueTask(id, est):
-            if startsAt == nil, let task = store.task(for: id), let notice = planActions.alreadyPlannedText(task, dayKey: dayKey) {
-                UndoToast.showNotice(in: self, message: notice)
-                return false
+        let outcome = planActions.perform { () throws -> CreatePlanOutcome? in
+            switch payload.source {
+            case let .pageLine(id, _, _):
+                guard let line = self.store.pageLine(id: id) else { return nil }
+                return try self.store.planPageLine(lineID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins ?? line.minutes).map(CreatePlanOutcome.created)
+            case let .inboxItem(id):
+                return try .created(self.store.scheduleInboxItemOnTimeline(itemID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins))
+            case let .dueTask(id, est):
+                return try self.store.createPlannedPageLine(dayKey: dayKey, title: nil, taskID: id, startsAt: startsAt, minutes: mins ?? est)
             }
-            // It stays on the day it is due, so it may be dragged to the same day again.
-            if let line = store.unscheduledTaskLines(forDayKey: dayKey).first(where: { $0.taskID == id }) {
-                return commitDrop(payload: .init(source: .pageLine(lineID: line.id, durationMinutes: est, grabOffsetY: nil)), dayKey: dayKey, startsAt: startsAt)
-            }
-            return planActions.perform({ try self.store.createPlannedPageLine(dayKey: dayKey, title: nil, taskID: id, startsAt: startsAt, minutes: mins ?? est) }, undo: added(store.task(for: id)?.title)) != nil
         }
+        return outcome == .changed
     }
 
     // MARK: - Snapshot & Tray
@@ -393,8 +388,7 @@ final class DayTimelineViewController: UIViewController,
         let schedule = RowAction(title: AppStrings.localized("timeline.action.scheduleOnTimeline"), symbol: "calendar.badge.plus") { [weak self] in self?.handleTrayTap(chip) }
         switch chip.payload.source {
         case let .pageLine(id, _, _):
-            guard let line = store.pageLine(id: id) else { return [] }
-            return planActions.rowActions(lineID: id, taskID: line.taskID, isCompleted: store.isPageLineCompleted(line), isScheduled: false) { [weak self] in
+            return planActions.lineActions(lineID: id) { [weak self] in
                 if let self { presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day)) }
             }
         case let .dueTask(id, _):
@@ -472,8 +466,7 @@ final class DayTimelineViewController: UIViewController,
             let oldY = fixed.map(g.axis.position)
             if state == .ended, let finished, finished.current != finished.initial {
                 let mins = max(TimelineDateMath.minimumBlockMinutes, Int((finished.current.duration / 60).rounded()))
-                let msg = String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(mins * 60))
-                planActions.perform({ try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }, undo: planActions.undoText(finished.lineID, msg, "undo.timeline.resizedFormat")) { self.planActions.showUndo($0, reveals: false) }
+                planActions.perform(reveals: false) { try self.store.planPageLine(lineID: finished.lineID, dayKey: finished.dayKey, startsAt: finished.current.start, minutes: mins) }
             }
             rebuildSnapshot()
             if let fixed, let oldY, let newY = geometry?.axis.position(of: fixed) {
@@ -634,16 +627,16 @@ final class DayTimelineViewController: UIViewController,
         TimelineDateMath.snapped(g.axis.date(at: layout.axisY(fromCollectionY: location.y - payload.grabOffsetY)), within: g.dayInterval)
     }
 
-    private func presentSheet(_ controller: UIViewController, detents: [UISheetPresentationController.Detent] = [.medium(), .large()]) {
+    private func presentSheet(_ controller: UIViewController) {
         setSelectedLine(nil)
         let nav = SheetNavigationController(rootViewController: controller)
         nav.modalPresentationStyle = .formSheet
-        nav.sheetPresentationController?.detents = detents
+        nav.sheetPresentationController?.detents = [.large()]
         nav.sheetPresentationController?.showsGrabberForTouch()
         present(nav, animated: true)
     }
 
     private func presentBlockEditor(mode: TimelineBlockEditorViewController.Mode) {
-        presentSheet(TimelineBlockEditorViewController(actions: planActions, mode: mode) { [weak self] in self?.planActions.showUndo($0) })
+        presentSheet(TimelineBlockEditorViewController(actions: planActions, mode: mode))
     }
 }

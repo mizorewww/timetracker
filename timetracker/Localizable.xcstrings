@@ -8770,19 +8770,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time Planned for This Day"
+            "value": "Time Planned for This Day (minutes)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这天预计多久"
+            "value": "这天预计多久（分钟）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這天預計多久"
+            "value": "這天預計多久（分鐘）"
           }
         }
       }
@@ -19807,19 +19807,42 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Already planned for %1$@ %2$@"
+            "value": "Already planned for %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@已排了 %2$@"
+            "value": "%@ 已排了"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@已排了 %2$@"
+            "value": "%@ 已排了"
+          }
+        }
+      }
+    },
+    "timeline.notice.stillDurationFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍是 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍是 %@"
           }
         }
       }
@@ -19916,6 +19939,29 @@
         }
       }
     },
+    "timeline.replan.remainingFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d unfinished left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还有 %d 件没做完"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還有 %d 件沒做完"
+          }
+        }
+      }
+    },
     "timeline.replan.skip": {
       "extractionState": "manual",
       "localizations": {
@@ -19951,13 +19997,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没做完的 %d/%d"
+            "value": "没做完 %d/%d"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "沒做完的 %d/%d"
+            "value": "沒做完 %d/%d"
           }
         }
       }
@@ -20098,6 +20144,29 @@
         }
       }
     },
+    "timeline.undo.clearedEstimate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleared planned duration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已清除预计时长"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已清除預計時長"
+          }
+        }
+      }
+    },
     "timeline.undo.movedFormat": {
       "localizations": {
         "en": {
@@ -20138,6 +20207,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "已從這天移除"
+          }
+        }
+      }
+    },
+    "timeline.undo.renamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renamed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已改名"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已改名"
+          }
+        }
+      }
+    },
+    "timeline.undo.renamedAndFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renamed, %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已改名、%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已改名、%@"
           }
         }
       }
@@ -20231,24 +20346,25 @@
         }
       }
     },
-    "timeline.undo.updated": {
+    "timeline.undo.withExistingFormat": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Updated plan"
+            "value": "%1$@, also planned for %2$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已更新安排"
+            "value": "%1$@，%2$@ 还有一段"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已更新安排"
+            "value": "%1$@，%2$@ 還有一段"
           }
         }
       }
@@ -21698,29 +21814,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "完成 %1$@ 的「%2$@」"
-          }
-        }
-      }
-    },
-    "undo.page.dayEstimateFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit %1$@ Estimate for “%2$@”"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改 %1$@ “%2$@”的估时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改 %1$@ 「%2$@」的估時"
           }
         }
       }

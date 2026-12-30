@@ -23,6 +23,8 @@ final class ProjectPageViewController: PageEditorViewController {
     private var showsChecklistSection = false
     private var isAddingNotes = false
     private var isCompletedExpanded = false
+    /// Decided when the page opens, so that the first tick moves nothing that is below.
+    private var showsCompletedSection: Bool?
     var isTimeAndRecordsExpanded = false
     var isPastOccurrencesExpanded = false
 
@@ -32,9 +34,11 @@ final class ProjectPageViewController: PageEditorViewController {
     /// The task before the title or the notes were typed in, which is one step once the editing ends.
     private var draftBeforeTitle: TaskEditorDraft?
     private var draftBeforeNotes: TaskEditorDraft?
-    private var plannedStarts: [UUID: [Date]] = [:]
+    private var plannedLines: [UUID: [PageLine]] = [:]
+    private lazy var planActions = TimelinePlanActions(context: context, toastHost: self, offersOpenTask: false)
     /// Done, with nothing left to do below them.
     private var finishedTasks: [TaskNode] = []
+    private var finishedPlaces = FinishedPlaces()
     /// What each task had when its chips were first shown here.
     private var attributesWhenOpened: [UUID: TaskAttributeValues] = [:]
     private struct HeaderRowKey: Hashable {
@@ -47,6 +51,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let notes: String
         let showsNotes: Bool
         let details: String?
+        let plan: String?
         let revision: UInt64
     }
 
@@ -129,7 +134,13 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        settle()
+        if settle() {
+            finishedPlaces.settle()
+            session.finishedPlaces.settle()
+            showsCompletedSection = nil
+            adopt()
+            reload()
+        }
         let stack = navigationController?.viewControllers ?? []
         if stack.contains(self) == false || stack.last === self {
             context.presentationRouter.unregisterOpenTaskDetailSave(id: registrationID)
@@ -244,7 +255,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func makeSections() -> [ListSection] {
         guard let task = store.task(for: taskID) else { return [] }
-        plannedStarts = store.plannedStarts(from: Calendar.current.startOfDay(for: clock.now))
+        plannedLines = store.plannedLines(from: Calendar.current.startOfDay(for: clock.now))
         let isLive = store.hasActiveTimer(inTaskSubtree: taskID)
         clock.refresh(isLive: isLive, showsSeconds: isLive && store.liveWorkedSeconds(for: taskID, at: clock.now) < 60)
         let workedSeconds = store.liveWorkedSeconds(for: taskID, at: clock.now)
@@ -254,9 +265,9 @@ final class ProjectPageViewController: PageEditorViewController {
             documentSection(),
         ]
 
-        if finishedTasks.isEmpty == false {
-            sections.append(completedSection())
-        }
+        let showsCompleted = showsCompletedSection ?? (finishedTasks.isEmpty == false)
+        showsCompletedSection = showsCompleted
+        if showsCompleted { sections.append(completedSection()) }
 
         var lowerSections: [ListSection] = []
         if let quickQuantity = directQuantityRecordSection(for: task) {
@@ -268,8 +279,12 @@ final class ProjectPageViewController: PageEditorViewController {
         if let pastOccurrences = pastOccurrencesSection(for: task) {
             lowerSections.append(pastOccurrences)
         }
-        lowerSections.append(timeAndRecordsToggleSection(workedSeconds: workedSeconds, isLive: isLive))
-        if isTimeAndRecordsExpanded {
+        let quantitySections = quantitySections
+        let hasRecords = isLive || workedSeconds > 0 || quantitySections.isEmpty == false || isTrackedInHeatmap
+        if hasRecords {
+            lowerSections.append(timeAndRecordsToggleSection(workedSeconds: workedSeconds, isLive: isLive))
+        }
+        if hasRecords, isTimeAndRecordsExpanded {
             lowerSections += quantitySections
             if let forecast = forecastSection { lowerSections.append(forecast) }
             lowerSections += analyticsSections(task)
@@ -294,13 +309,16 @@ final class ProjectPageViewController: PageEditorViewController {
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
 
-        let details = [occurrenceText(for: task), plannedText(for: task)].compactMap(\.self).joined(separator: " · ").nilIfEmpty
+        let details = occurrenceText(for: task)
+        let plan = plannedText(for: task)
 
         let content = ProjectHeaderView.Content(
             taskID: task.id,
             title: titleText,
             isCompleted: actionTask.isCompleted,
             details: details,
+            plan: plan,
+            planActions: planEditActions(for: task),
             visual: visual,
             attributeValues: TaskAttributeValues(draft: draft),
             attributeContext: TaskAttributeContext(draft: draft, store: store),
@@ -335,14 +353,10 @@ final class ProjectPageViewController: PageEditorViewController {
                 self?.applyAttributes(nextValues, toTaskID: task.id)
             },
             onToggleSkip: { [weak self] in self?.toggleSkip($0) },
-            addActions: addActions(showsNotes: showsNotes),
+            addActions: addActions(to: task, showsNotes: showsNotes),
             onTimerTap: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
                 context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask.id)
-            },
-            onStartAlongside: { [weak self] in
-                guard let self, let latest = store.task(for: taskID) else { return }
-                context.start(store.rowActionTarget(for: latest).actionTask, alongside: true)
             },
             onNotesChange: { [weak self] text in
                 guard let self else { return }
@@ -367,6 +381,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 notes: notesText,
                 showsNotes: showsNotes,
                 details: details,
+                plan: plan,
                 revision: store.taskReadModelRevision
             ),
             configuration: { state in
@@ -467,10 +482,27 @@ final class ProjectPageViewController: PageEditorViewController {
         return row
     }
 
+    private var isTrackedInHeatmap: Bool {
+        store.todayHeatmapOwnerTaskID(for: taskID).map(store.todayHeatmapSelectedTaskIDs.contains) ?? false
+    }
+
+    private func setTrackedInHeatmap(_ isOn: Bool) {
+        let previousIDs = store.todayHeatmapSelectedTaskIDs
+        if context.feedbackRouter.perform({ try store.setTodayHeatmapTrackingEnabled(isOn, for: taskID) }) == true {
+            let key = isOn ? "undo.task.heatmapShownFormat" : "undo.task.heatmapHiddenFormat"
+            // Without a banner, which would cover the switch.
+            context.registerUndo(name: String(format: AppStrings.localized(key), store.task(for: taskID)?.title ?? "")) {
+                try $0.setTodayHeatmapTaskIDs(previousIDs)
+                return true
+            }
+        }
+        reload()
+    }
+
     private func heatmapSection(for task: TaskNode) -> ListSection {
         let ownerID = store.todayHeatmapOwnerTaskID(for: taskID)
         let selected = store.todayHeatmapSelectedTaskIDs
-        let isTracking = ownerID.map(selected.contains) ?? false
+        let isTracking = isTrackedInHeatmap
         let isAvailable = ownerID.map(store.todayHeatmapSelectableTaskIDs.contains) ?? false
         let isLimitReached = selected.count >= AppPreferenceValueSanitizer.maximumTodayHeatmapTaskCount && !isTracking
         let isOccurrence = ownerID != nil && ownerID != taskID
@@ -481,10 +513,7 @@ final class ProjectPageViewController: PageEditorViewController {
             ),
             isOn: isTracking,
             isEnabled: isAvailable && isLimitReached == false
-        ) { [weak self, context, taskID] isOn in
-            context.feedbackRouter.perform { try context.store.setTodayHeatmapTrackingEnabled(isOn, for: taskID) }
-            self?.reload()
-        }]
+        ) { [weak self] in self?.setTrackedInHeatmap($0) }]
         if isTracking {
             let colorHex = ownerID.flatMap(store.task(for:))?.colorHex ?? task.colorHex ?? ChecklistVisualSanitizer.defaultColor
             rows.append(.control(
@@ -517,7 +546,7 @@ final class ProjectPageViewController: PageEditorViewController {
         }
 
         let hideCompleted = isHidingCompleted
-        var finished: [TaskNode] = []
+        var finished: [(node: TaskNode, completedAt: Date)] = []
 
         func directSubtasks(of parent: TaskNode) -> [TaskNode] {
             store.children(of: parent).filter { store.isGeneratedRecurrenceTask(taskID: $0.id) == false }
@@ -540,11 +569,12 @@ final class ProjectPageViewController: PageEditorViewController {
         var result: [PageEditorLine] = []
 
         func appendTask(_ node: TaskNode, parentLineID: UUID?) {
-            let isFinished = isTaskDone(node) && hasOpenDescendant(node) == false
-            if isFinished { finished.append(node) }
-            if isFinished == false || hideCompleted == false {
-                result.append(makeEditorLine(for: node, parentLineID: parentLineID))
-            }
+            var completedAt = hasOpenDescendant(node) ? nil : store.rowActionTarget(for: node).actionTask.completedAt
+            if hideCompleted { completedAt = finishedPlaces.completedAt(node.id, now: completedAt) }
+            if let completedAt { finished.append((node, completedAt)) }
+            var line = makeEditorLine(for: node, parentLineID: parentLineID)
+            line.isHidden = completedAt != nil && hideCompleted
+            result.append(line)
             for child in directSubtasks(of: node) {
                 appendTask(child, parentLineID: node.id)
             }
@@ -582,11 +612,9 @@ final class ProjectPageViewController: PageEditorViewController {
         }
 
         finishedTasks = finished.sorted { lhs, rhs in
-            let lhsDate = store.rowActionTarget(for: lhs).actionTask.completedAt ?? .distantPast
-            let rhsDate = store.rowActionTarget(for: rhs).actionTask.completedAt ?? .distantPast
-            if lhsDate != rhsDate { return lhsDate > rhsDate }
-            return lhs.id < rhs.id
-        }
+            if lhs.completedAt != rhs.completedAt { return lhs.completedAt > rhs.completedAt }
+            return lhs.node.id < rhs.node.id
+        }.map(\.node)
         return result
     }
 
@@ -605,17 +633,18 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     override func chips(for line: PageEditorLine) -> PageLineChips? {
-        guard line.kind == .task,
-              let id = line.taskID,
-              !line.isBlank,
-              let task = store.task(for: id)
-        else { return nil }
-        let draft = store.editorDraft(for: task)
+        guard line.kind == .task else { return nil }
+        // They stand below a new task before it is saved. Coming with the save, they would move what is below.
+        let id = line.taskID ?? line.id
+        let task = store.task(for: id)
+        let draft = task.map(store.editorDraft) ?? TaskEditorDraft(parentID: nil)
+        let values = TaskAttributeValues(draft: draft)
         return .attributes(PageLineAttributeChips(
             taskID: id,
-            values: TaskAttributeValues(draft: draft),
+            isEnabled: task != nil,
+            values: values,
             context: TaskAttributeContext(draft: draft, store: store),
-            valuesWhenOpened: attributesWhenOpened(of: id, now: TaskAttributeValues(draft: draft)),
+            valuesWhenOpened: task == nil ? values : attributesWhenOpened(of: id, now: values),
             presenter: self,
             onChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: id)
@@ -671,7 +700,24 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func plannedText(for task: TaskNode) -> String? {
-        TaskAttributeFormatter.plannedText(starts: plannedStarts[store.repeatingTaskID(for: task.id)] ?? [], now: clock.now)
+        TaskAttributeFormatter.plannedText(starts: plans(of: task).compactMap(\.startsAt), now: clock.now)
+    }
+
+    private func plans(of task: TaskNode) -> [PageLine] {
+        plannedLines[store.repeatingTaskID(for: task.id)] ?? []
+    }
+
+    private func planEditActions(for task: TaskNode) -> [RowAction] {
+        plans(of: task).compactMap { line in
+            guard let startsAt = line.startsAt,
+                  let text = TaskAttributeFormatter.plannedText(starts: [startsAt], now: clock.now)
+            else { return nil }
+            return RowAction(title: text, symbol: "calendar") { [weak self] in
+                self?.performAfterSettling(on: task.id) { page, _ in
+                    page.planActions.editPlan(lineID: line.id, displayedDay: startsAt)
+                }
+            }
+        }
     }
 
     private func attributeDetails(for task: TaskNode, actionTask: TaskNode) -> [String] {
@@ -789,7 +835,7 @@ final class ProjectPageViewController: PageEditorViewController {
         guard let task = store.task(for: taskID) else { return [] }
         let hasNotes = isAddingNotes || UserText.note(editingNotesText ?? task.notes) != nil
 
-        var items = addActions(showsNotes: hasNotes)
+        var items = addActions(to: task, showsNotes: hasNotes)
 
         if finishedTasks.isEmpty == false {
             let hiding = isHidingCompleted
@@ -809,7 +855,7 @@ final class ProjectPageViewController: PageEditorViewController {
         return RowAction.menu(items)?.children ?? []
     }
 
-    private func addActions(showsNotes: Bool) -> [RowAction] {
+    private func addActions(to task: TaskNode, showsNotes: Bool) -> [RowAction] {
         let notes = RowAction(
             title: AppStrings.localized("project.menu.addNotes"),
             symbol: "note.text.badge.plus"
@@ -822,7 +868,16 @@ final class ProjectPageViewController: PageEditorViewController {
         ) { [weak self] in
             self?.beginAddingChecklist()
         }
-        return showsNotes ? [checklist] : [notes, checklist]
+        var actions = showsNotes ? [checklist] : [notes, checklist]
+        let target = store.rowActionTarget(for: task).actionTask
+        if target.isCompleted == false {
+            actions.append(RowAction(
+                title: AppStrings.localized("timeline.editor.scheduleInboxTitle"), symbol: "calendar.badge.clock"
+            ) { [weak self] in
+                self?.performAfterSettling(on: target.id) { $0.planActions.planTask($1.id) }
+            })
+        }
+        return actions
     }
 
     private func beginAddingNotes() {
@@ -849,6 +904,8 @@ final class ProjectPageViewController: PageEditorViewController {
         view.endEditing(true)
         settle()
         isHidingCompleted.toggle()
+        finishedPlaces.settle()
+        showsCompletedSection = nil
         if isHidingCompleted == false { isCompletedExpanded = false }
         adopt()
         reload()

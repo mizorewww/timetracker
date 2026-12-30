@@ -6,6 +6,7 @@ nonisolated struct TaskEditorDraft: Equatable, Sendable {
     var title: String
     var parentID: UUID?
     var categoryID: UUID?
+    /// Empty while none was chosen for a new task.
     var colorHex: String
     var iconName: String
     var notes: String
@@ -22,7 +23,7 @@ nonisolated struct TaskEditorDraft: Equatable, Sendable {
         title = ""
         self.parentID = parentID
         self.categoryID = parentID == nil ? categoryID : nil
-        colorHex = "1677FF"
+        colorHex = ""
         iconName = TaskVisualPresentation.newTaskSymbolName
         notes = ""
         estimatedMinutes = nil

@@ -31,6 +31,8 @@ class PageEditorViewController: ListViewController {
 
     private(set) var lines: [PageEditorLine] = []
     private var saved: [PageEditorLine] = []
+    /// The lines of the page that do not show. An edit only changes their places.
+    private var hidden: [PageEditorLine] = []
     private var isDirty = false
     private(set) var editingLine: UUID? {
         didSet {
@@ -56,6 +58,8 @@ class PageEditorViewController: ListViewController {
             AppStrings.localized("page.toolbar.task"),
         ])
         control.selectedSegmentIndex = 0
+        // As wide as its words, so that the rest of the bar fits in every language.
+        control.apportionsSegmentWidthsByContent = true
         control.addAction(UIAction { [weak self] _ in self?.didSelectKindSegment() }, for: .valueChanged)
         return control
     }()
@@ -71,27 +75,27 @@ class PageEditorViewController: ListViewController {
         return item
     }()
 
+    /// The title shows in the menu of what does not fit on the bar.
+    private static func toolbarItem(_ titleKey: String, symbol: String, action: @escaping () -> Void) -> UIBarButtonItem {
+        let title = AppStrings.localized(titleKey)
+        let item = UIBarButtonItem(primaryAction: UIAction(title: title, image: UIImage(systemName: symbol)) { _ in action() })
+        item.accessibilityLabel = title
+        return item
+    }
+
     private lazy var outdentToolbarItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(
-            image: UIImage(systemName: "decrease.indent"),
-            primaryAction: UIAction { [weak self] _ in
-                if let id = self?.editingLine { self?.didOutdent(id) }
-            }
-        )
-        item.accessibilityLabel = AppStrings.localized("page.toolbar.outdent")
+        let item = Self.toolbarItem("page.toolbar.outdent", symbol: "decrease.indent") { [weak self] in
+            if let id = self?.editingLine { self?.didOutdent(id) }
+        }
         item.accessibilityIdentifier = "page.toolbar.outdent"
         item.isEnabled = false
         return item
     }()
 
     private lazy var indentToolbarItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(
-            image: UIImage(systemName: "increase.indent"),
-            primaryAction: UIAction { [weak self] _ in
-                if let id = self?.editingLine { self?.didIndent(id) }
-            }
-        )
-        item.accessibilityLabel = AppStrings.localized("page.toolbar.indent")
+        let item = Self.toolbarItem("page.toolbar.indent", symbol: "increase.indent") { [weak self] in
+            if let id = self?.editingLine { self?.didIndent(id) }
+        }
         item.accessibilityIdentifier = "page.toolbar.indent"
         item.isEnabled = false
         return item
@@ -99,8 +103,9 @@ class PageEditorViewController: ListViewController {
 
     private lazy var editingToolbar: UIToolbar = {
         let bar = BottomToolbar()
-        let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
-        dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
+        let dismiss = Self.toolbarItem("page.toolbar.dismissKeyboard", symbol: "keyboard.chevron.compact.down") { [weak self] in
+            self?.view.endEditing(true)
+        }
         let kind = UIBarButtonItem(customView: kindControl)
         kind.hidesSharedBackground = true
         bar.items = supportsIndentation
@@ -115,7 +120,7 @@ class PageEditorViewController: ListViewController {
         editingLine.flatMap(textView(for:))?.becomeFirstResponder() ?? super.becomeFirstResponder()
     }
 
-    private var isBlankPlaceholder: Bool { saved.isEmpty && lines.count == 1 && lines[0].isEmptyDraft }
+    private var isBlankPlaceholder: Bool { lines.count == 1 && lines[0].isEmptyDraft }
 
     init(context: SceneContext, appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
         self.context = context
@@ -223,11 +228,6 @@ class PageEditorViewController: ListViewController {
         context.toggleTimer(for: task.id)
     }
 
-    func startTimerAlongside(_ line: PageEditorLine) {
-        guard let task = workTask(of: line) else { return }
-        context.start(task, alongside: true)
-    }
-
     // MARK: - Shared Helpers
 
     func taskTimerState(
@@ -282,8 +282,6 @@ class PageEditorViewController: ListViewController {
             let showChips = showsChipsForEditingTask
                 && editingLine == line.id
                 && line.kind == .task
-                && line.taskID != nil
-                && !line.isBlank
             var row = ListRow(
                 id: Self.rowPrefix + line.id.uuidString,
                 content: RowContent(
@@ -382,7 +380,7 @@ class PageEditorViewController: ListViewController {
             $0.kind == .task && $0.id != editingLine && (($0.taskID == nil && !$0.isBlank) || ($0.isStep && $0.isBlank))
         }
         guard isDirty || hasGarbage || hasPendingTask else { return true }
-        if !isDirty, saved.isEmpty, cleaned.isEmpty { adopt(); reload(); return true }
+        if !isDirty, saved.allSatisfy(\.isHidden), cleaned.isEmpty { adopt(); reload(); return true }
         guard let created = save(cleaned) else { return false }
         isDirty = false
         adopt()
@@ -392,14 +390,17 @@ class PageEditorViewController: ListViewController {
     }
 
     private func save(_ next: [PageEditorLine], discarding: Set<UUID> = []) -> Set<UUID>? {
-        context.feedbackRouter.perform {
-            try store.savePageLines(page: page, from: saved, to: next, editing: editingLine, discarding: discarding)
+        // Undo may bring a line back that is hidden by now.
+        let shown = Set(next.map(\.id))
+        return context.feedbackRouter.perform {
+            try store.savePageLines(page: page, from: saved, to: next + hidden.filter { !shown.contains($0.id) }, editing: editingLine, discarding: discarding)
         }
     }
 
     func adopt() {
         saved = storedLines()
-        var next = saved
+        hidden = saved.filter(\.isHidden)
+        var next = saved.filter { !$0.isHidden }
         if let id = editingLine, let current = lines.first(where: { $0.id == id }) {
             if let idx = next.firstIndex(where: { $0.id == id }) {
                 next[idx].text = current.text
@@ -424,7 +425,18 @@ class PageEditorViewController: ListViewController {
         lines = next
     }
 
-    func edit(_ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = [], name: String, message: String? = nil) {
+    private func place(_ new: [PageEditorLine]) -> [PageEditorLine] {
+        let all = new.placed(after: lines, among: hidden)
+        if hidden.isEmpty == false { hidden = all.filter(\.isHidden) }
+        return all.filter { !$0.isHidden }
+    }
+
+    /// `restores` lines that already have their places.
+    func edit(
+        _ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = [], name: String,
+        message: String? = nil, restores: Bool = false
+    ) {
+        let new = restores ? new : place(new)
         let visible = isVisibleOnScreen
         let focus = visible ? focus : nil
         // The list may not drop the row that has the keyboard: it would show other rows twice.
@@ -494,7 +506,7 @@ class PageEditorViewController: ListViewController {
         lastViewportMetrics = nil
         settle()
         pendingSave?.cancel(); pendingSave = nil
-        lines = []; saved = []; isDirty = false; formerTasks = [:]
+        lines = []; saved = []; hidden = []; isDirty = false; formerTasks = [:]
     }
 
     var isVisibleOnScreen: Bool {
@@ -536,7 +548,7 @@ class PageEditorViewController: ListViewController {
             from: lines,
             isUndo: context.undoManager?.isUndoing == true
         )
-        edit(target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding, name: step.name)
+        edit(target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding, name: step.name, restores: true)
     }
 
     // MARK: - Text, Toolbar & Drag Callbacks
@@ -689,7 +701,7 @@ class PageEditorViewController: ListViewController {
         if let last = lines.last, last.isEmptyDraft { focusLine(last.id, offset: 0); return }
         if isDirty { settle() }
         let (next, id) = lines.appendingEmptyTextLine()
-        lines = next; editingLine = id
+        lines = place(next); editingLine = id
         UIView.performWithoutAnimation { reload(); updatePropertiesIfNeeded() }
         focusLine(id, offset: 0); updateToolbarKind()
     }

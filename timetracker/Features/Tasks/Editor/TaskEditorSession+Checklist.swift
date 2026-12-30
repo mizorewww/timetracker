@@ -1,13 +1,17 @@
 import Foundation
 
 extension TaskEditorSession {
-    /// Open items above the completed ones.
+    /// The open items above those that were completed when the page opened.
     var orderedChecklistItems: [ChecklistEditorDraft] {
-        Self.openFirst(draft.checklistItems)
+        openFirst(draft.checklistItems)
     }
 
-    private static func openFirst(_ items: [ChecklistEditorDraft]) -> [ChecklistEditorDraft] {
-        items.filter { $0.isCompleted == false } + items.filter(\.isCompleted)
+    private func openFirst(_ items: [ChecklistEditorDraft]) -> [ChecklistEditorDraft] {
+        items.filter { isAtBottom($0) == false } + items.filter(isAtBottom)
+    }
+
+    private func isAtBottom(_ item: ChecklistEditorDraft) -> Bool {
+        finishedPlaces.isFinished(item.id, now: item.isCompleted)
     }
 
     func updateChecklistItem(id: UUID, _ change: (inout ChecklistEditorDraft) -> Void) {
@@ -44,7 +48,7 @@ extension TaskEditorSession {
         let reordered = ids.compactMap { id in draft.checklistItems.first { $0.id == id } }
         // An item that arrived during the drag must not get lost.
         guard reordered.count == draft.checklistItems.count else { return }
-        draft.checklistItems = Self.openFirst(reordered)
+        draft.checklistItems = openFirst(reordered)
     }
 
     @discardableResult
@@ -57,7 +61,7 @@ extension TaskEditorSession {
     /// Adds an item below the given one, or as the last open item.
     func addChecklistItem(after id: UUID? = nil) -> UUID {
         let newItem = ChecklistEditorDraft()
-        let previous = draft.checklistItems.firstIndex { $0.id == id && $0.isCompleted == false }
+        let previous = draft.checklistItems.firstIndex { $0.id == id && isAtBottom($0) == false }
         draft.checklistItems.insert(newItem, at: previous.map { $0 + 1 } ?? draft.checklistItems.endIndex)
         return newItem.id
     }

@@ -179,7 +179,7 @@ final class WatchAppStore: NSObject {
         snapshot = baseSnapshot.applying(
             pendingCommands,
             now: now,
-            unassignedTitle: String(localized: "watch.task.unassigned")
+            unassignedTitle: String(localized: "task.unassigned")
         )
     }
 

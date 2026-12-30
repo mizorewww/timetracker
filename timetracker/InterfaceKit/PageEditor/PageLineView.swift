@@ -4,6 +4,8 @@ import UIKit
 /// Inline attribute chips payload for a focused task row in a project page.
 struct PageLineAttributeChips {
     let taskID: UUID
+    /// Not before the task is saved.
+    let isEnabled: Bool
     let values: TaskAttributeValues
     let context: TaskAttributeContext
     let valuesWhenOpened: TaskAttributeValues
@@ -142,7 +144,13 @@ final class PageLineView: UIView {
         eyebrowLabel.textColor = isRunning ? .systemRed : UIColor(resource: .accent)
 
         let details = task?.details.joined(separator: " · ") ?? ""
-        detailsLabel.text = details
+        let styled = NSMutableAttributedString(string: details, attributes: [
+            .font: UIFont.preferredFont(forTextStyle: .footnote), .foregroundColor: UIColor.secondaryLabel,
+        ])
+        if let late = task?.lateDetail {
+            styled.addAttribute(.foregroundColor, value: UIColor.systemRed, range: (details as NSString).range(of: late))
+        }
+        detailsLabel.attributedText = styled
         let reason = task?.reason ?? ""
         reasonLabel.text = reason
         reasonLabel.font = .preferredFont(forTextStyle: isNext ? .subheadline : .footnote)
@@ -196,6 +204,8 @@ final class PageLineView: UIView {
 
         switch chips {
         case let .attributes(attributeChips):
+            attributeChipsView.isUserInteractionEnabled = attributeChips.isEnabled
+            attributeChipsView.alpha = attributeChips.isEnabled ? 1 : 0.5
             attributeChipsView.presenter = attributeChips.presenter
             attributeChipsView.onChange = attributeChips.onChange
             attributeChipsView.onToggleSkip = attributeChips.onToggleSkip
@@ -225,11 +235,13 @@ final class PageLineView: UIView {
         let point = gesture.location(in: textView)
         if textView.isFirstResponder {
             guard !textView.bounds.contains(point) else { return }
-            textView.placeCaret(at: point)
+            textView.setCaret(utf16Offset: textView.caretOffset(at: point))
             return
         }
+        // Links lose their look with the caret, and the text is only laid out again after that.
+        let offset = textView.caretOffset(at: point)
         textView.becomeFirstResponder()
-        textView.placeCaret(at: point)
+        textView.setCaret(utf16Offset: offset)
     }
 
     private func setUp() {
@@ -273,9 +285,7 @@ final class PageLineView: UIView {
 
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleCompletion($1) } } }
         let onTimer: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.toggleTimer($1) } } }
-        let onStartAlongside: () -> Void = { [weak self] in if let id = self?.lineID { self?.editor?.performOnLine(id) { $0.startTimerAlongside($1) } } }
         prominentTimerButton.onTap = onTimer; compactTimerButton.onTap = onTimer
-        prominentTimerButton.onStartAlongside = onStartAlongside; compactTimerButton.onStartAlongside = onStartAlongside
         textView.onBeginEditing = { [weak self] in if let id = self?.lineID { self?.editor?.didBeginEditing(id) } }
         textView.onChange = { [weak self] t in if let id = self?.lineID { self?.editor?.didChangeText(t, for: id) } }
         textView.onCompose = { [weak self] t in if let id = self?.lineID { self?.editor?.beginTypingStep(t, for: id) } }

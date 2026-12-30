@@ -23,8 +23,12 @@ nonisolated extension AnalyticsStore {
         items: [AnalyticsBoundedSegment],
         input: AnalyticsSnapshotInput
     ) -> [AnalyticsGroupBreakdownPoint] {
-        Dictionary(grouping: items) { item in
-            input.rootTask(of: item.segment.taskID).flatMap { input.categoryByRootTaskID[$0.id]?.id }
+        // Time without a task is not the time of tasks without a category.
+        let unassigned = TimeSession.unassignedTaskID
+        return Dictionary(grouping: items) { item in
+            item.segment.taskID == unassigned
+                ? unassigned
+                : input.rootTask(of: item.segment.taskID).flatMap { input.categoryByRootTaskID[$0.id]?.id }
         }
         .map { categoryID, items in
             let category = items.first
@@ -32,7 +36,8 @@ nonisolated extension AnalyticsStore {
                 .flatMap { input.categoryByRootTaskID[$0.id] }
             return groupPoint(
                 id: "category-\(categoryID?.uuidString ?? "uncategorized")",
-                title: category?.title ?? AppStrings.localized("task.noCategory"),
+                title: category?.title
+                    ?? (categoryID == unassigned ? TrackedTaskDisplay.unassignedTitle : AppStrings.localized("task.noCategory")),
                 subtitle: AppStrings.localized("analytics.group.category"),
                 visual: TaskVisualPresentation(
                     iconName: category?.iconName ?? UnassignedTask.iconName, colorHex: category?.colorHex ?? UnassignedTask.colorHex

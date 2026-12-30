@@ -61,10 +61,10 @@ extension TimeTrackerStore {
     }
 
     /// When each task, a repeating one as a whole, still has a place on the timeline from `day` on.
-    func plannedStarts(from day: Date) -> [UUID: [Date]] {
-        scheduledPageLines(overlapping: DateInterval(start: day, end: .distantFuture)).reduce(into: [:]) { starts, line in
-            guard let taskID = line.taskID, let startsAt = line.startsAt, isPageLineCompleted(line) == false else { return }
-            starts[repeatingTaskID(for: taskID), default: []].append(startsAt)
+    func plannedLines(from day: Date) -> [UUID: [PageLine]] {
+        scheduledPageLines(overlapping: DateInterval(start: day, end: .distantFuture)).reduce(into: [:]) { lines, line in
+            guard let taskID = line.taskID, line.startsAt != nil, isPageLineCompleted(line) == false else { return }
+            lines[repeatingTaskID(for: taskID), default: []].append(line)
         }
     }
 

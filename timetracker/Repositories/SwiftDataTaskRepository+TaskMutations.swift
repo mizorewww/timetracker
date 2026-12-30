@@ -2,7 +2,15 @@ import Foundation
 import SwiftData
 
 nonisolated extension SwiftDataTaskRepository {
+    /// A subtask looks like its parent. The others are told apart by their colors.
     @discardableResult
+    static func colorForNewTask(parentID: UUID?, among nodes: [TaskNode]) -> String? {
+        if let parentID { return nodes.first { $0.id == parentID }?.colorHex }
+        return TaskColorPalette.leastUsed(among: nodes.filter { $0.parentID == nil }.map {
+            ChecklistVisualSanitizer.sanitizedColor($0.colorHex)
+        })
+    }
+
     func createTask(
         proposedID: UUID = UUID(),
         title: String,
@@ -29,7 +37,7 @@ nonisolated extension SwiftDataTaskRepository {
             title: title,
             parentID: parentID,
             deviceID: deviceID,
-            colorHex: colorHex,
+            colorHex: colorHex ?? Self.colorForNewTask(parentID: parentID, among: nodes),
             iconName: iconName,
             sortOrder: resolvedSortOrder
         )

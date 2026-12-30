@@ -46,15 +46,6 @@ extension ProjectPageViewController {
         return ListSection(id: "quantity.quickRecord", rows: [row])
     }
 
-    /// At the bottom of the screen the rows that a tap opens would stay out of sight.
-    private func showRows(below rowID: String, isExpanded: Bool) {
-        reload()
-        guard isExpanded else { return }
-        updatePropertiesIfNeeded()
-        collectionView.layoutIfNeeded()
-        scrollToRow(rowID, at: .top)
-    }
-
     /// Collapsed-by-default "Time & Records" toggle row showing live cumulative duration.
     func timeAndRecordsToggleSection(workedSeconds: Int, isLive: Bool) -> ListSection {
         let title = AppStrings.localized("project.timeAndRecords.title")
@@ -81,7 +72,7 @@ extension ProjectPageViewController {
             onSelect: { [weak self] in
                 guard let self else { return }
                 isTimeAndRecordsExpanded.toggle()
-                showRows(below: "project.timeAndRecords.toggle", isExpanded: isTimeAndRecordsExpanded)
+                reload()
             }
         )
         row.isReorderable = false
@@ -120,7 +111,7 @@ extension ProjectPageViewController {
             onSelect: { [weak self] in
                 guard let self else { return }
                 isPastOccurrencesExpanded.toggle()
-                showRows(below: "project.occurrences.toggle", isExpanded: isPastOccurrencesExpanded)
+                reload()
             }
         )
         toggleRow.isReorderable = false

@@ -7,12 +7,22 @@ final class RootViewController: UIViewController {
     private var showsShell = false
 
     /// The history the next undo or redo comes from: what was typed in the field with
-    /// the caret, which the field keeps itself, and then the steps of the window.
+    /// the caret, which the field keeps itself, and then the steps of the window. Not those
+    /// while an alert is open: what changes behind it cannot be seen.
     private func history(_ can: (UndoManager) -> Bool) -> UndoManager? {
         guard showsShell else { return nil }
-        let window = viewIfLoaded?.window
-        return [window?.firstResponder?.undoManager, context.undoManager ?? window?.undoManager]
-            .compactMap(\.self).first(where: can)
+        let window = viewIfLoaded?.window, steps = context.undoManager ?? window?.undoManager
+        let typed = window?.firstResponder?.undoManager
+        guard topmostPresented is UIAlertController == false else { return typed.flatMap { $0 !== steps && can($0) ? $0 : nil } }
+        return [typed, steps].compactMap(\.self).first(where: can)
+    }
+
+    /// What a field still keeps itself would be undone before the step that comes after it.
+    @objc private func endTyping() {
+        guard let field = viewIfLoaded?.window?.firstResponder, let typed = field.undoManager,
+              typed !== context.undoManager, typed.canUndo
+        else { return }
+        field.resignFirstResponder()
     }
 
     init(context: SceneContext) {
@@ -23,6 +33,9 @@ final class RootViewController: UIViewController {
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(presentLatestUndoStep), name: .undoManagerDidRecordVisibleStep, object: context.undoManager
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(endTyping), name: .undoManagerWillRecordStep, object: context.undoManager
         )
     }
 
@@ -96,18 +109,16 @@ final class RootViewController: UIViewController {
     override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         super.motionEnded(motion, with: event)
         guard motion == .motionShake, UIAccessibility.isShakeToUndoEnabled else { return }
-        let undoTitle = history(\.canUndo)?.undoMenuItemTitle, redoTitle = history(\.canRedo)?.redoMenuItemTitle
-        guard let title = undoTitle ?? redoTitle else { return }
         let presenter = topmostPresented
         guard presenter is UIAlertController == false else { return }
+        let undoing = history(\.canUndo), redoing = history(\.canRedo)
+        guard let title = undoing?.undoMenuItemTitle ?? redoing?.redoMenuItemTitle else { return }
         let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
-        if undoTitle != nil {
-            alert.addAction(UIAlertAction(title: AppStrings.localized("common.undo"), style: .default) { [weak self] _ in
-                self?.undo(nil)
-            })
+        if let undoing {
+            alert.addAction(UIAlertAction(title: AppStrings.localized("common.undo"), style: .default) { _ in undoing.undo() })
         }
-        if let redoTitle {
-            alert.addAction(UIAlertAction(title: redoTitle, style: .default) { [weak self] _ in self?.redo(nil) })
+        if let redoing {
+            alert.addAction(UIAlertAction(title: redoing.redoMenuItemTitle, style: .default) { _ in redoing.redo() })
         }
         alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
         presenter.present(alert, animated: true)

@@ -330,8 +330,14 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         destinationButton.accessibilityValue = label
     }
 
+    /// The chosen color, or the one that the task will get.
+    private var colorHex: String? {
+        draft.colorHex.nilIfEmpty
+            ?? SwiftDataTaskRepository.colorForNewTask(parentID: draft.parentID, among: context.store.tasks)
+    }
+
     private func updateIconButton() {
-        let visual = TaskVisualPresentation(iconName: draft.iconName, colorHex: draft.colorHex)
+        let visual = TaskVisualPresentation(iconName: draft.iconName, colorHex: colorHex)
         let color = UIColor.task(hex: visual.colorHex) ?? UIColor(resource: .accent)
         var config = UIButton.Configuration.tinted()
         config.cornerStyle = .capsule
@@ -379,7 +385,9 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
 
     private func openSymbolPicker() {
         view.endEditing(true)
-        let picker = SymbolPickerViewController(symbolName: draft.iconName, colorHex: draft.colorHex) { [weak self] symbol, color in
+        let picker = SymbolPickerViewController(
+            symbolName: draft.iconName, colorHex: colorHex ?? ChecklistVisualSanitizer.defaultColor
+        ) { [weak self] symbol, color in
             guard let self else { return }
             draft.iconName = symbol
             draft.colorHex = color

@@ -33,9 +33,6 @@ struct ProjectListRowContent: Hashable {
 
 final class ProjectListRowView: UIView {
     var onTimer: (() -> Void)?
-    var onStartAlongside: (() -> Void)? {
-        didSet { timerButton.onStartAlongside = onStartAlongside }
-    }
 
     private let icon = IconView(.title3)
     private let titleLabel = UILabel()
@@ -390,7 +387,7 @@ final class ProjectCategoryHeaderCellView: UIView {
     }
 }
 
-// MARK: - Inline "+ New Project" Row
+// MARK: - Inline "+ New Task" Row
 
 final class InlineProjectCreateRowView: UIView {
     /// Runs on Return. Returns whether the title was taken, and the next one goes into another row.

@@ -10,6 +10,7 @@ final class TaskEditorSession {
     var draft: TaskEditorDraft
     /// The stored task that `draft` was made from.
     private(set) var stored: TaskEditorDraft
+    @ObservationIgnored var finishedPlaces = FinishedPlaces()
 
     init(store: TimeTrackerStore, initialDraft: TaskEditorDraft) {
         self.store = store

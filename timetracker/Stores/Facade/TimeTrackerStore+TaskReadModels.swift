@@ -289,14 +289,16 @@ extension TimeTrackerStore {
 
     /// Splits a section's root tasks into open tasks (preserving sort order)
     /// and completed tasks (newest completion first), shared by the project
-    /// list and the sidebar.
-    func partitionedRootTasks(in section: TaskTreeSection) -> TaskListSectionPartition {
+    /// list and the sidebar. The project list keeps a row in its `place` until it is left.
+    func partitionedRootTasks(
+        in section: TaskTreeSection, place: (_ id: UUID, _ completedAt: Date?) -> Date? = { $1 }
+    ) -> TaskListSectionPartition {
         _ = taskReadModelRevision
         var open: [UUID] = []
         var completed: [(id: UUID, completedAt: Date, index: Int)] = []
         for (index, id) in section.rootTaskIDs.enumerated() {
             guard let task = taskByID[id] else { continue }
-            if let completedAt = rowActionTarget(for: task).actionTask.completedAt {
+            if let completedAt = place(id, rowActionTarget(for: task).actionTask.completedAt) {
                 completed.append((id, completedAt, index))
             } else {
                 open.append(id)

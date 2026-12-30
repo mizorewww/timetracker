@@ -82,7 +82,7 @@ final class CompletionButton: PressableButton {
         configuration?.symbolContentTransition = animated ? Motion.symbolReplacement : nil
         configuration?.baseForegroundColor = isCompleted
             ? UIColor.task(hex: ChecklistVisualSanitizer.sanitizedColor(colorHex)) ?? .tintColor
-            : .tertiaryLabel
+            : .secondaryLabel
     }
 }
 

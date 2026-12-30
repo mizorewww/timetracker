@@ -336,8 +336,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
             overlapping: request.evaluationKey.interval, taskIDs: [TimeSession.unassignedTaskID], now: session.now
         ).isEmpty == false
         return distribution.items.map { item in
-            let isUnassigned = hasUnassigned
-                && (item.id == "category-uncategorized" || item.id.hasSuffix(TimeSession.unassignedTaskID.uuidString))
+            let isUnassigned = hasUnassigned && item.id.hasSuffix(TimeSession.unassignedTaskID.uuidString)
             return .detail(id: "\(prefix).\(item.id)", DetailRow(
                 icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue),
                 title: item.title,

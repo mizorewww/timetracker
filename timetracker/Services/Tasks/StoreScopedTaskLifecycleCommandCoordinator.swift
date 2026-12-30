@@ -481,7 +481,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                     title: draft.title,
                     parentID: draft.parentID,
                     categoryID: draft.categoryID,
-                    colorHex: draft.colorHex,
+                    colorHex: draft.colorHex.nilIfEmpty,
                     iconName: draft.iconName,
                     notes: draft.notes.nilIfEmpty,
                     estimatedSeconds: TaskEstimatePolicy.seconds(fromMinutes: draft.estimatedMinutes),

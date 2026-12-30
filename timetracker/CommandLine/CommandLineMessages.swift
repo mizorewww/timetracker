@@ -26,7 +26,6 @@ nonisolated struct CommandLineState: Codable, Sendable {
     /// skipped, and of a repeating one only the latest day.
     let openTaskIDs: [UUID]
     let doneLineIDs: [UUID]
-    let timeZoneIdentifier: String
     let unassignedTask: UnassignedTask
 }
 

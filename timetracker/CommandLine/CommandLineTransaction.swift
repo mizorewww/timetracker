@@ -317,8 +317,10 @@ final class CommandLineTransaction {
     /// Puts tasks and project lines where the app would let them go. What this
     /// script brings back is there already, and what it archives still is.
     private func placeTasks() throws {
-        let tasks = edits["tasks"] ?? [], lines = (edits["pageLines"] ?? []).filter { $0.sets("projectID") }
-        let moved = tasks.filter { $0.sets("parentID") }, isBack = { (edit: Edit) in edit.fields["archivedAt"] == .null && edit.before?["archivedAt"] ?? .null != .null }
+        // What stays where it is may be in a place that takes nothing new.
+        func goes(_ edit: Edit, _ field: String) -> Bool { edit.sets(field) && (edit.before == nil || edit.before?[field] != edit.fields[field]) }
+        let tasks = edits["tasks"] ?? [], lines = (edits["pageLines"] ?? []).filter { goes($0, "projectID") }
+        let moved = tasks.filter { goes($0, "parentID") }, isBack = { (edit: Edit) in edit.fields["archivedAt"] == .null && edit.before?["archivedAt"] ?? .null != .null }
         guard !moved.isEmpty || !lines.isEmpty || tasks.contains(where: isBack) else { return }
         let nodes = try ledger.tasks.allNodes(), taskByID = nodes.latestByID()
         // All leave before the first arrives, so that two can change places.

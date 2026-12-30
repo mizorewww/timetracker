@@ -53,7 +53,6 @@ nonisolated struct CommandLineService: Sendable {
                 schedules: facts.rules.filter(\.isEnabled).reduce(into: [:]) { $0[$1.templateTaskID.uuidString] = TaskRecurrenceSchedule(rule: $1)?.summaryText() },
                 openTaskIDs: work.filter { facts.workTaskID(for: $0) == $0 },
                 doneLineIDs: lines.filter { $0.deletedAt == nil && $0.isCompleted(taskByID: taskByID, recurrence: facts) }.map(\.id),
-                timeZoneIdentifier: TimeZone.autoupdatingCurrent.identifier,
                 unassignedTask: .init(id: TimeSession.unassignedTaskID, title: AppStrings.localized("task.unassigned"), names: Bundle.main.localizations.compactMap {
                     Bundle.main.path(forResource: $0, ofType: "lproj").flatMap(Bundle.init(path:))?.localizedString(forKey: "task.unassigned", value: nil, table: nil)
                 })

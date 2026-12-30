@@ -244,7 +244,7 @@
   // The rows of a list become `items`: a view in it is its row, also one of another list, and text
   // (for the first of `fields`) or values make a new one. `place` is what puts a row in the list.
   function replaceRows(table, what, prev, items, { fields, blank, place, viewOf }) {
-    if (!Array.isArray(items)) fail(`${what}: expected an array`)
+    if (!Array.isArray(items) || items.includes(undefined)) fail(`${what}: expected an array without gaps. push() adds at the end`)
     let next = nextSortOrder(prev)
     const rows = items.map(item => {
       const known = item && typeof item === "object" ? rowByView.get(item) : null
@@ -334,7 +334,7 @@
       if (isDaily(rule) === next) return
       const everyDay = { cadence: "daily", interval: 1, weekdayMask: [], isEnabled: true }
       if (next && rule) Object.assign(rule, everyDay)
-      else if (next) db.taskRecurrenceRules.push({ templateTaskID: row.id, startDayKey: todayDayKey(), timeZoneIdentifier: state.timeZoneIdentifier, ...everyDay })
+      else if (next) db.taskRecurrenceRules.push({ templateTaskID: row.id, ...everyDay })
       else if (originalIDByObject.has(rule)) rule.isEnabled = false
       else db.taskRecurrenceRules = db.taskRecurrenceRules.filter(r => r !== rule)
     })
@@ -391,7 +391,7 @@
     return Array.isArray(p?.value) ? [...p.value] : []
   }
   function writeQuickStart(refs) {
-    if (!Array.isArray(refs)) fail("quickStart: expected an array of tasks or IDs")
+    if (!Array.isArray(refs) || refs.includes(undefined)) fail("quickStart: expected an array of tasks or IDs, without gaps")
     const origPref = quickStartRow([...originalDB.get("syncedPreferences").values()]), row = quickStartRow(db.syncedPreferences)
     const existing = new Set([...readQuickStart(), ...(Array.isArray(origPref?.value) ? origPref.value : [])])
     const cleaned = refs.map(ref => (typeof ref === "string" && existing.has(ref)) ? ref : task(ref).id)
@@ -647,6 +647,11 @@
         for (const f in row) if (!known.has(f)) compare(f)
         if (hasCompletion) { // one follows from the other
           const old = orig ?? trashed, isNew = f => Object.hasOwn(after, f) && (old ? !sameField(f, old[f], after[f]) : Boolean(after[f]))
+          // A new row, often a copy, does not ask for null, and one from the trash only for what is new.
+          const isAsked = f => Object.hasOwn(after, f) && (orig || (trashed ? isNew(f) : f === "isCompleted" || after[f] !== null))
+          if (isAsked("isCompleted") && isAsked("completedAt") && after.isCompleted !== (after.completedAt !== null)) {
+            fail(`${table} (${id}): isCompleted and completedAt contradict each other. Give one, and the other follows`)
+          }
           if (isNew("isCompleted") !== isNew("completedAt")) {
             const f = isNew("isCompleted") ? "completedAt" : "isCompleted"
             const value = f === "isCompleted" ? after.completedAt !== null : after.isCompleted ? nowISO : null

@@ -81,6 +81,15 @@
     return tracked
   }
   const isSet = (row, field) => setFields.get(row)?.has(field) === true
+  // What is in the trash can be changed once `restore` has brought it back.
+  const restoredRows = new WeakSet()
+  function lock(row, table) {
+    const locked = new Proxy(row, { set(target, f, value) {
+      if (!restoredRows.has(locked)) fail(`trash.${table} (${row.id}).${String(f)}: read-only. Change what restore("${row.id}") returns`)
+      target[f] = value; return true
+    } })
+    return locked
+  }
 
   // MARK: Raw database tables (`db` and `trash`)
 
@@ -98,9 +107,9 @@
     Object.defineProperty(o, s.name, { get: refuse, set: refuse })
   }
 
-  const rowsRead = new Map()
+  const rowsRead = new Map(), trashRows = new Map()
   for (const s of readList) {
-    const active = state.db[s.name].map(track), trashed = state.trash?.[s.name] ?? []
+    const active = state.db[s.name].map(track), trashed = (state.trash?.[s.name] ?? []).map(r => lock(r, s.name))
     rowsRead.set(s.name, [...active])
     const oA = new Map(), oT = new Map()
     for (const r of active) { oA.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
@@ -108,7 +117,8 @@
     originalDB.set(s.name, oA); originalTrash.set(s.name, oT)
     let rows = withIDs(s.name, active)
     rw(db, s.name, () => rows, next => { rows = Array.isArray(next) ? withIDs(s.name, next) : next })
-    trash[s.name] = trashed
+    trashRows.set(s.name, Object.freeze(trashed))
+    rw(trash, s.name, () => trashRows.get(s.name), () => fail(`trash.${s.name}: read-only. restore(id) brings a row back`))
   }
   Object.seal(db); Object.seal(trash)
 
@@ -180,7 +190,7 @@
   }
 
   function makeLiveListProxy(readItems, writeItems) {
-    const target = [], mutating = new Set(["push", "pop", "shift", "unshift", "splice", "reverse", "sort"])
+    const target = [], mutating = new Set(["push", "pop", "shift", "unshift", "splice", "reverse", "sort", "fill", "copyWithin"])
     const refresh = () => { target.splice(0, target.length, ...readItems()); return target }
     const proxy = new Proxy(target, {
       get(_, prop) {
@@ -188,7 +198,7 @@
           return (...args) => {
             const list = [...readItems()], res = list[prop](...args)
             writeItems(list); refresh()
-            return prop === "reverse" || prop === "sort" ? proxy : res
+            return res === list ? proxy : res
           }
         }
         refresh()
@@ -266,7 +276,7 @@
     readOnly(v, "hidden", () => isHidden(lineageRows(row)))
     readOnly(v, "open", () => openTasks.has(row.id))
     readOnly(v, "isDailyOccurrence", () => db.taskRecurrenceOccurrences.some(o => o.generatedTaskID === row.id))
-    readOnly(v, "children", () => db.tasks.filter(t => t.parentID === row.id).map(makeTaskView), false)
+    readOnly(v, "children", () => Object.freeze(db.tasks.filter(t => t.parentID === row.id).map(makeTaskView)), false)
     rw(v, "title", () => row.title, s => { row.title = text(s, "title") })
     rw(v, "notes", () => row.notes ?? "", s => { row.notes = (s == null || s === "") ? null : text(s, "notes") })
     rw(v, "parentID", () => row.parentID, val => {
@@ -507,7 +517,7 @@
       const s = schemaByName.get(tbl), key = s.uniqueFields.length ? s.uniqueFields.map(f => row[f]).join("|") : null
       if (live.get(tbl).has(row.id) || (key && uniq.get(tbl).has(key))) return false
       db[tbl].push(row); live.get(tbl).add(row.id); restored.get(tbl).add(row.id); if (key) uniq.get(tbl).add(key)
-      trash[tbl] = trash[tbl].filter(x => x.id !== row.id); return true
+      restoredRows.add(row); trashRows.set(tbl, Object.freeze(trash[tbl].filter(x => x !== row))); return true
     }
     bring(rootTable, root)
     if (rootTable === "segments" && !live.get("sessions").has(root.sessionID)) {
@@ -639,11 +649,13 @@
         }
         if (!orig || Object.keys(after).length) changes.push({ table, id, before: orig ? before : null, after })
       }
+      const kept = new Map(rows.map(r => [r.id.toUpperCase(), r]))
       for (const row of rowsRead.get(table)) {
-        const id = row.id, orig = origMap.get(id), before = {}
-        if (seen.has(id.toUpperCase())) continue
-        const changed = writable.find(f => !sameField(f, orig[f], row[f] ?? null))
-        if (changed) fail(`${table} (${id}): ${changed} was changed and the row was taken out. Do one of the two`)
+        const id = row.id, orig = origMap.get(id), before = {}, copied = kept.get(id.toUpperCase())
+        if (copied === row) continue
+        const changed = writable.find(f => !sameField(f, orig[f] ?? null, row[f] ?? null) && !(copied && sameField(f, copied[f] ?? null, row[f])))
+        if (changed) fail(`${table} (${id}): ${changed} was changed ${copied ? "in the old row, but a copy has taken its place. Change the copy" : "and the row was taken out. Do one of the two"}`)
+        if (copied) continue
         for (const f of writable) before[f] = orig[f]
         changes.push({ table, id, before, after: null })
       }

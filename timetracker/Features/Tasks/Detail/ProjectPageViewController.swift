@@ -772,13 +772,15 @@ final class ProjectPageViewController: PageEditorViewController {
 
         var items = addActions(showsNotes: hasNotes)
 
-        let hiding = isHidingCompleted
-        items.append(RowAction(
-            title: AppStrings.localized(hiding ? "project.menu.showCompleted" : "project.menu.hideCompleted"),
-            symbol: hiding ? "eye" : "eye.slash"
-        ) { [weak self] in
-            self?.toggleHideCompleted()
-        })
+        if finishedTasks.isEmpty == false {
+            let hiding = isHidingCompleted
+            items.append(RowAction(
+                title: AppStrings.localized(hiding ? "project.menu.showCompleted" : "project.menu.hideCompleted"),
+                symbol: hiding ? "eye" : "eye.slash"
+            ) { [weak self] in
+                self?.toggleHideCompleted()
+            })
+        }
 
         if let skip = skipAction(for: task) { items.append(skip) }
 

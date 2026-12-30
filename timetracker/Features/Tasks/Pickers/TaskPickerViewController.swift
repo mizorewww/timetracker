@@ -93,8 +93,10 @@ final class TaskPickerViewController: SearchableListViewController {
         func chosenID(_ taskID: UUID) -> UUID {
             mode.choosesRepeatingTaskItself ? taskID : store.latestTaskID(for: taskID)
         }
+        var suggestedIDs: [UUID] = []
         func isShown(_ taskID: UUID, isInTree: Bool) -> Bool {
             if isInTree, neededParentIDs.contains(taskID) { return true }
+            if isInTree, suggestedIDs.contains(taskID) { return false }
             if store.isGeneratedRecurrenceTask(taskID: taskID) {
                 return selected.contains(taskID) && chosenID(taskID) != taskID
             }
@@ -187,14 +189,12 @@ final class TaskPickerViewController: SearchableListViewController {
                 sections.append(ListSection(id: "none", rows: [none]))
             }
             if mode.showsSuggestions {
-                let suggestedRows = suggestedTaskIDs(for: mode)
-                    .map(store.repeatingTaskID)
-                    .filter { isShown($0, isInTree: false) }
-                    .compactMap { taskID -> ListRow? in
-                        guard var item = row(for: taskID, choosing: chosenID(taskID), isCompactSuggestion: true) else { return nil }
-                        item.id = "suggested.\(taskID)"
-                        return item
-                    }
+                suggestedIDs = suggestedTaskIDs(for: mode).map(store.repeatingTaskID).filter { isShown($0, isInTree: false) }
+                let suggestedRows = suggestedIDs.compactMap { taskID -> ListRow? in
+                    guard var item = row(for: taskID, choosing: chosenID(taskID), isCompactSuggestion: true) else { return nil }
+                    item.id = "suggested.\(taskID)"
+                    return item
+                }
                 if suggestedRows.isEmpty == false {
                     sections.append(ListSection(
                         id: "suggestions",

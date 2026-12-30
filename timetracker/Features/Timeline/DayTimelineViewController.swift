@@ -187,8 +187,7 @@ final class DayTimelineViewController: UIViewController,
         addButton.accessibilityIdentifier = "timeline.add"
         addButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
-            presentBlockEditor(mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: TimelineDateMath.defaultBlockMinutes))
+            presentBlockEditor(mode: .create(day: day, startsAt: nil, defaultMinutes: TimelineDateMath.defaultBlockMinutes))
         }, for: .primaryActionTriggered)
         showsAddButton = true
         view.addSubview(addButton)
@@ -446,8 +445,7 @@ final class DayTimelineViewController: UIViewController,
             setSelectedLine(nil)
             planActions.planTask(id, on: day)
         case let .inboxItem(id):
-            let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
-            presentBlockEditor(mode: .scheduleInbox(itemID: id, day: slot.day, startsAt: slot.startsAt))
+            presentBlockEditor(mode: .scheduleInbox(itemID: id, day: day))
         case nil: break
         }
     }

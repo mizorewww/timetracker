@@ -105,7 +105,7 @@ final class TimelineReplanViewController: ListViewController {
                 guard let self else { return }
                 let editor = TimelineBlockEditorViewController(
                     actions: actions,
-                    mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestedSlot: (slot.day, slot.startsAt)),
+                    mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestsFreeSlot: true),
                     onUndone: backToCurrentItem()
                 ) { [weak self] in self?.advance() }
                 let nav = SheetNavigationController(rootViewController: editor)

@@ -168,11 +168,10 @@ final class TimelinePlanActions {
         presentSheet(TimelineBlockEditorViewController(actions: self, mode: .editLine(lineID: lineID, displayedDay: displayedDay)))
     }
 
-    /// The sheet that plans a task, with the first free time of the day filled in.
+    /// The sheet that plans a task, from the first free time of the day on.
     func planTask(_ taskID: UUID, on day: Date = Date()) {
         let minutes = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: store.task(for: taskID)?.estimatedSeconds)
-        let slot = firstFreeSlot(on: day, durationMinutes: minutes)
-        presentSheet(TimelineBlockEditorViewController(actions: self, mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: minutes, preselectedTaskID: taskID)))
+        presentSheet(TimelineBlockEditorViewController(actions: self, mode: .create(day: day, startsAt: nil, defaultMinutes: minutes, preselectedTaskID: taskID)))
     }
 
     func presentSheet(_ controller: UIViewController) {

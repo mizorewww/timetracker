@@ -4,9 +4,10 @@ import UIKit
 /// Sheet for creating, editing, or scheduling a timeline block.
 final class TimelineBlockEditorViewController: EditorViewController {
     enum Mode {
+        /// Without a start it is the first free time from that day on.
         case create(day: Date, startsAt: Date?, defaultMinutes: Int, preselectedTaskID: UUID? = nil)
-        case editLine(lineID: UUID, displayedDay: Date, suggestedSlot: (day: Date, startsAt: Date)? = nil)
-        case scheduleInbox(itemID: UUID, day: Date, startsAt: Date)
+        case editLine(lineID: UUID, displayedDay: Date, suggestsFreeSlot: Bool = false)
+        case scheduleInbox(itemID: UUID, day: Date)
     }
 
     private struct Draft: Equatable {
@@ -25,6 +26,8 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private var isReplanning: Bool { onUndone != nil }
     private let onCommitted: (() -> Void)?
     private let initialDraft: Draft
+    /// Today was asked for, but the first free time is tomorrow.
+    private let isTodayFull: Bool
     private var draft: Draft
     private lazy var startTimeSwitch: UISwitch = {
         let toggle = UISwitch()
@@ -52,24 +55,30 @@ final class TimelineBlockEditorViewController: EditorViewController {
         let cal = Calendar.current
         let store = actions.store
         let titleKey: String
+        var askedDay: Date?
         switch mode {
         case let .create(day, startsAt, mins, taskID):
             titleKey = taskID == nil ? "timeline.editor.newTitle" : "timeline.editor.scheduleInboxTitle"
-            let d = cal.startOfDay(for: day)
-            draft = Draft(title: taskID.flatMap { store.task(for: $0)?.title } ?? "", selectedTaskID: taskID, day: d, hasStartTime: startsAt != nil, startTime: startsAt ?? actions.firstFreeSlot(on: d, durationMinutes: mins).startsAt, durationMinutes: max(1, mins))
-        case let .editLine(lineID, displayedDay, suggestedSlot):
+            if startsAt == nil { askedDay = day }
+            let slot = actions.firstFreeSlot(on: day, durationMinutes: mins)
+            draft = Draft(title: taskID.flatMap { store.task(for: $0)?.title } ?? "", selectedTaskID: taskID, day: startsAt == nil ? slot.day : cal.startOfDay(for: day), hasStartTime: true, startTime: startsAt ?? slot.startsAt, durationMinutes: max(1, mins))
+        case let .editLine(lineID, displayedDay, suggestsFreeSlot):
             titleKey = "timeline.editor.editTitle"
             let line = store.pageLine(id: lineID)
             let p = line.map { TimelineLinePresentation(line: $0, store: store) }
             let mins = max(1, p?.minutes ?? TimelineDateMath.defaultBlockMinutes)
             let storedDay = cal.startOfDay(for: line?.startsAt ?? line.flatMap { TaskRecurrenceDayKey.date(from: $0.dayKey, timeZone: cal.timeZone) } ?? displayedDay)
-            let start = suggestedSlot?.startsAt ?? line?.startsAt
-            draft = Draft(title: p?.editableText ?? "", selectedTaskID: line?.taskID, day: suggestedSlot.map { cal.startOfDay(for: $0.day) } ?? storedDay, hasStartTime: start != nil, startTime: start ?? actions.firstFreeSlot(on: storedDay, durationMinutes: mins, ignoringLineID: lineID).startsAt, durationMinutes: mins)
-        case let .scheduleInbox(itemID, day, startsAt):
+            if suggestsFreeSlot { askedDay = Date() }
+            let slot = actions.firstFreeSlot(on: askedDay ?? storedDay, durationMinutes: mins, ignoringLineID: lineID)
+            draft = Draft(title: p?.editableText ?? "", selectedTaskID: line?.taskID, day: suggestsFreeSlot ? slot.day : storedDay, hasStartTime: suggestsFreeSlot || line?.startsAt != nil, startTime: suggestsFreeSlot ? slot.startsAt : line?.startsAt ?? slot.startsAt, durationMinutes: mins)
+        case let .scheduleInbox(itemID, day):
             titleKey = "timeline.editor.scheduleInboxTitle"
-            draft = Draft(title: store.inboxItems.first { $0.id == itemID }?.title ?? "", day: cal.startOfDay(for: day), hasStartTime: true, startTime: startsAt, durationMinutes: TimelineDateMath.defaultBlockMinutes)
+            askedDay = day
+            let slot = actions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
+            draft = Draft(title: store.inboxItems.first { $0.id == itemID }?.title ?? "", day: slot.day, hasStartTime: true, startTime: slot.startsAt, durationMinutes: TimelineDateMath.defaultBlockMinutes)
         }
         initialDraft = draft
+        isTodayFull = askedDay.map(cal.isDateInToday) == true && !cal.isDateInToday(draft.day)
         super.init()
         title = AppStrings.localized(titleKey)
     }
@@ -213,6 +222,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             }),
         ]
 
+        if isTodayFull, draft.day == initialDraft.day { timeRows.insert(.message(id: "todayFull", text: AppStrings.localized("timeline.editor.todayFull"), symbol: "info.circle", color: .secondaryLabel), at: 1) }
         if isPastViolation { timeRows.append(.message(id: "pastError", text: AppStrings.localized("timeline.editor.pastTimeError"), color: .systemRed)) }
         if let start = resolvedStart, draft.durationMinutes >= 1 {
             let conflicts = store.scheduledPageLines(overlapping: DateInterval(start: start, duration: TimeInterval(draft.durationMinutes * 60)))
@@ -307,7 +317,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 let existing = self.draft.selectedTaskID.flatMap(self.store.task(for:))
                 let customStep = (existing != nil && trimmed != existing?.title) ? trimmed.nilIfEmpty : nil
                 return try self.store.createPlannedPageLine(dayKey: dayKey, title: self.draft.selectedTaskID == nil ? trimmed : nil, taskID: self.draft.selectedTaskID, stepText: customStep, startsAt: start, minutes: minutes)
-            case let .scheduleInbox(itemID, _, _):
+            case let .scheduleInbox(itemID, _):
                 return try .created(self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: start, minutes: minutes, titleOverride: trimmed.nilIfEmpty))
             case let .editLine(lineID, _, _):
                 return try self.editedLine != nil ? self.planEditedLine(lineID: lineID).map(CreatePlanOutcome.created) : nil

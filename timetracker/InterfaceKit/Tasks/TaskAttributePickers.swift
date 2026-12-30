@@ -278,7 +278,6 @@ final class TaskReminderPickerViewController: TaskAttributeSheetViewController {
         datePicker.datePickerMode = .dateAndTime
         datePicker.preferredDatePickerStyle = .inline
         datePicker.date = initialDate
-        datePicker.locale = AppStrings.resolvedLocale
         datePicker.accessibilityLabel = AppStrings.localized("task.attr.remind.pickTitle")
         datePicker.onlyAction(for: .valueChanged) { [weak self] in self?.isChanged = true }
 

@@ -503,21 +503,20 @@ final class TaskAttributeChipsView: UIView {
     private func remindMenuElements() -> [UIMenuElement] {
         let now = Date()
         let calendar = Calendar.current
-        let resolvedLocale = AppStrings.resolvedLocale
         let laterToday = TaskAttributeFormatter.laterTodayReminderDate(now: now, calendar: calendar)
         let tomorrowMorning = TaskAttributeFormatter.tomorrowMorningReminderDate(now: now, calendar: calendar)
 
         var items: [UIMenuElement] = [
             UIAction(
                 title: AppStrings.localized("task.attr.remind.laterToday"),
-                subtitle: TimeDisplayFormatter.hourMinute(laterToday, calendar: calendar, locale: resolvedLocale),
+                subtitle: TimeDisplayFormatter.hourMinute(laterToday, calendar: calendar),
                 image: UIImage(systemName: "clock")
             ) { [weak self] _ in
                 self?.updateValues { $0.remindAt = laterToday }
             },
             UIAction(
                 title: AppStrings.localized("task.attr.remind.tomorrowMorning"),
-                subtitle: TimeDisplayFormatter.hourMinute(tomorrowMorning, calendar: calendar, locale: resolvedLocale),
+                subtitle: TimeDisplayFormatter.hourMinute(tomorrowMorning, calendar: calendar),
                 image: UIImage(systemName: "sunrise")
             ) { [weak self] _ in
                 self?.updateValues { $0.remindAt = tomorrowMorning }

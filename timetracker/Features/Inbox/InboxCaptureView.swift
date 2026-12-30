@@ -98,6 +98,8 @@ final class InboxCaptureView: UIStackView {
             field.resignFirstResponder()
             return
         }
+        // Its typing is over, which must not end the editing.
+        if field.undoManager !== next?.undoManager { field.undoManager?.removeAllActions() }
         if onSubmit?(title) == true {
             draft = ""
             onType?("")

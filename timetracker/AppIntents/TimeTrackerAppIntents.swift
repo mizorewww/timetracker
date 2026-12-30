@@ -23,7 +23,7 @@ struct AddInboxItemIntent: AppIntent {
 
 struct StartTimerIntent: AppIntent {
     static var title: LocalizedStringResource = "Start Timer"
-    static var description = IntentDescription("Start tracking time for a task, or start an unsorted timer when empty.")
+    static var description = IntentDescription("Start tracking time for a task, or leave it empty and choose the task later.")
     static var openAppWhenRun = false
 
     @Parameter(title: "Task")

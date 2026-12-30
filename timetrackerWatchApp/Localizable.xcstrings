@@ -1,6 +1,29 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "task.unassigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没选任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒選任務"
+          }
+        }
+      }
+    },
     "watch.action.addInbox": {
       "extractionState": "manual",
       "localizations": {
@@ -480,29 +503,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "建議"
-          }
-        }
-      }
-    },
-    "watch.task.unassigned": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unsorted"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未归类"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未歸類"
           }
         }
       }

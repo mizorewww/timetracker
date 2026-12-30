@@ -277,25 +277,25 @@
         }
       }
     },
-    "Start tracking time for a task, or start an unsorted timer when empty.": {
+    "Start tracking time for a task, or leave it empty and choose the task later.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start tracking time for a task, or start an unsorted timer when empty."
+            "value": "Start tracking time for a task, or leave it empty and choose the task later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始为任务计时；留空时先记一段未归类计时。"
+            "value": "开始为任务计时；留空时先记一段，稍后再选任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始為任務計時；留空時先記一段未歸類計時。"
+            "value": "開始為任務計時；留空時先記一段，稍後再選任務。"
           }
         }
       }
@@ -3463,13 +3463,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "都归好类了"
+            "value": "都选好任务了"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "都歸好類了"
+            "value": "都選好任務了"
           }
         }
       }
@@ -7620,19 +7620,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a category for a new project, or a task below for a subtask. Touch and hold a task to add to its checklist."
+            "value": "Choose a category for a new task, or a task below for a subtask. Touch and hold a task to add to its checklist."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点分类建为新项目；点下方任务建为子任务，长按任务可加入清单。"
+            "value": "点分类建为新任务；点下方任务建为子任务，长按任务可加入清单。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點選分類建為新專案；點選下方任務建為子任務，長按任務可加入清單。"
+            "value": "點選分類建為新任務；點選下方任務建為子任務，長按任務可加入清單。"
           }
         }
       }
@@ -7695,13 +7695,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已归到“%@”"
+            "value": "已归类到“%@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已歸到「%@」"
+            "value": "已歸類到「%@」"
           }
         }
       }
@@ -11668,19 +11668,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sort Into"
+            "value": "Choose Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "归类到"
+            "value": "选任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "歸類到"
+            "value": "選任務"
           }
         }
       }
@@ -12289,19 +12289,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focus time needs a task, so it can’t be unsorted."
+            "value": "Focus time needs a task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "专注的时间必须属于一个任务，不能改成未归类。"
+            "value": "专注的时间必须属于一个任务。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "專注的時間必須屬於一個任務，不能改成未歸類。"
+            "value": "專注的時間必須屬於一個任務。"
           }
         }
       }
@@ -17510,19 +17510,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unsorted"
+            "value": "No Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未归类"
+            "value": "没选任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未歸類"
+            "value": "沒選任務"
           }
         }
       }
@@ -17947,19 +17947,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create “%@” and Sort Here"
+            "value": "Create “%@” and Choose It"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新建「%@」并归类到这里"
+            "value": "新建「%@」并选它"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "新建「%@」並歸類到這裡"
+            "value": "新建「%@」並選它"
           }
         }
       }
@@ -18683,19 +18683,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New Project"
+            "value": "New Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新建项目"
+            "value": "新建任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "新建專案"
+            "value": "新增任務"
           }
         }
       }
@@ -18706,19 +18706,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New Project"
+            "value": "Task Name"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "项目名称"
+            "value": "任务名称"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "專案名稱"
+            "value": "任務名稱"
           }
         }
       }
@@ -20858,19 +20858,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose Task for Unsorted…"
+            "value": "Choose Task for This Timer…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给「未归类」选任务…"
+            "value": "给这段选任务…"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "給「未歸類」選任務…"
+            "value": "給這段選任務…"
           }
         }
       }
@@ -20927,19 +20927,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back to Unsorted Timer"
+            "value": "Back to Timer Without a Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回到未归类的那段"
+            "value": "回到没选任务的那段"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "回到未歸類的那段"
+            "value": "回到沒選任務的那段"
           }
         }
       }
@@ -21065,19 +21065,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Track now, sort later"
+            "value": "Track now, choose task later"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先记一段，稍后归类"
+            "value": "先记一段，稍后选任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "先記一段，稍後歸類"
+            "value": "先記一段，稍後選任務"
           }
         }
       }
@@ -22060,13 +22060,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理“%@”"
+            "value": "归类“%@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理「%@」"
+            "value": "歸類「%@」"
           }
         }
       }
@@ -22353,19 +22353,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Classify as “%@”"
+            "value": "Assign to “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "归类为“%@”"
+            "value": "记到“%@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "歸類為「%@」"
+            "value": "記到「%@」"
           }
         }
       }
@@ -22376,19 +22376,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Classified as “%@”"
+            "value": "Assigned to “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已归类为“%@”"
+            "value": "已记到“%@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已歸類為「%@」"
+            "value": "已記到「%@」"
           }
         }
       }

@@ -2,7 +2,7 @@ import UIKit
 
 /// The Projects list: quiet flat list inspired by Superlist / Things.
 /// Top to bottom: Search, Favorites (`quickStartTaskIDs`), a collapsible section
-/// for each category (root tasks only, inline "+ New Project", collapsed
+/// for each category (root tasks only, inline "+ New Task", collapsed
 /// "Completed n"), and Uncategorized last.
 final class TasksViewController: SearchableListViewController {
     private enum SectionID {

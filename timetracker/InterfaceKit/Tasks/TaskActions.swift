@@ -106,7 +106,8 @@ struct TaskActions {
 
         addTime = store.isTaskAvailableForTracking(actionTask) ? RowAction(
             title: AppStrings.addTime,
-            symbol: "calendar.badge.plus"
+            symbol: "calendar.badge.plus",
+            tint: .systemBlue
         ) {
             settle()
             context.presentationRouter.presentManualTime(taskID: actionTask.id, using: store)

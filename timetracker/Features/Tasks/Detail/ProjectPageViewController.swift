@@ -106,7 +106,7 @@ final class ProjectPageViewController: PageEditorViewController {
         view.backgroundColor = .systemBackground
         collectionView.accessibilityIdentifier = "task.detail"
         favoriteItem.accessibilityIdentifier = "project.nav.favorite"
-        navigationItem.rightBarButtonItems = [moreItem, favoriteItem]
+        navigationItem.rightBarButtonItems = [moreItem, favoriteItem, selectItem]
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -141,6 +141,7 @@ final class ProjectPageViewController: PageEditorViewController {
         }
         super.updateProperties()
         updateTitle()
+        selectItem.isHidden = hasSelectableSubtasks == false
     }
 
     func scrollViewDidScroll(_: UIScrollView) {
@@ -197,7 +198,7 @@ final class ProjectPageViewController: PageEditorViewController {
         } else {
             updateTitle()
             navigationItem.hidesBackButton = false
-            navigationItem.rightBarButtonItems = [moreItem, favoriteItem]
+            navigationItem.rightBarButtonItems = [moreItem, favoriteItem, selectItem]
         }
     }
 
@@ -631,11 +632,15 @@ final class ProjectPageViewController: PageEditorViewController {
         return taskRowMenuActions(for: task, rowID: Self.rowID(for: line.id))
     }
 
+    override func leadingSwipeActions(for line: PageEditorLine) -> [RowAction] {
+        guard line.kind == .task, let id = line.taskID, let task = store.task(for: id) else { return [] }
+        let actions = taskActions(for: task)
+        return [actions.favorite, actions.addTime, skipAction(for: task)].compactMap(\.self)
+    }
+
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, let id = line.taskID, let task = store.task(for: id) else {
-            return [RowAction(title: AppStrings.delete, symbol: "trash", tint: .systemRed) { [weak self] in
-                self?.commit(name: AppStrings.localized("undo.editor.deleteLine")) { $0.removing(lineID: line.id) }
-            }]
+            return super.trailingSwipeActions(for: line)
         }
         return taskRowTrailingSwipeActions(for: task)
     }
@@ -730,7 +735,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private func taskRowTrailingSwipeActions(for task: TaskNode) -> [RowAction] {
         let actions = taskActions(for: task)
-        return [actions.delete, actions.move].filter(\.isEnabled)
+        return [actions.delete, actions.archive, actions.move].filter(\.isEnabled)
     }
 
     private func taskRowMenuActions(for task: TaskNode, rowID: String) -> [RowAction] {
@@ -757,6 +762,11 @@ final class ProjectPageViewController: PageEditorViewController {
 
     // MARK: - Header Actions, Nav Bar & Undo
 
+    private var hasSelectableSubtasks: Bool {
+        lines.contains { $0.kind == .task && $0.taskID != nil && !$0.isBlank }
+            || (isHidingCompleted && isCompletedExpanded && finishedTasks.isEmpty == false)
+    }
+
     private func updateFavoriteButton(for task: TaskNode) {
         let target = store.rowActionTarget(for: task)
         let isFavorited = store.isFavorited(target)
@@ -779,16 +789,6 @@ final class ProjectPageViewController: PageEditorViewController {
         let hasNotes = isAddingNotes || UserText.note(editingNotesText ?? task.notes) != nil
 
         var items = addActions(showsNotes: hasNotes)
-
-        let hasSelectableSubtasks = lines.contains { $0.kind == .task && $0.taskID != nil && !$0.isBlank }
-            || (isHidingCompleted && isCompletedExpanded && finishedTasks.isEmpty == false)
-        items.append(RowAction(
-            title: AppStrings.localized("tasks.action.select"),
-            symbol: "checkmark.square",
-            isEnabled: hasSelectableSubtasks
-        ) { [weak self] in
-            self?.setMultiSelecting(true)
-        })
 
         let hiding = isHidingCompleted
         items.append(RowAction(
@@ -917,7 +917,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     func skipAction(for task: TaskNode) -> RowAction? {
         store.occurrenceSkip(for: task).map { skip in
-            RowAction(title: skip.actionTitle, symbol: skip.actionSymbol) { [weak self] in self?.toggleSkip(skip) }
+            RowAction(title: skip.actionTitle, symbol: skip.actionSymbol, tint: .systemGray) { [weak self] in self?.toggleSkip(skip) }
         }
     }
 

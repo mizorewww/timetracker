@@ -178,22 +178,7 @@ final class DayPageViewController: PageEditorViewController {
                 self?.openTask(line)
             },
         ]
-        if line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) {
-            let completeWhole = task.isCompleted == false
-            let taskTitle = task.title
-            items.append(RowAction(
-                title: AppStrings.localized(completeWhole ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
-                symbol: completeWhole ? "checkmark.circle" : "arrow.uturn.backward.circle"
-            ) { [context] in
-                let name = String(
-                    format: AppStrings.localized(completeWhole ? "undo.task.completeFormat" : "undo.task.reopenFormat"),
-                    taskTitle
-                )
-                context.setCompletionWithUndo(isCompleted: completeWhole, name: name) {
-                    try $0.setTasksCompleted(taskIDs: [task.id], isCompleted: completeWhole)
-                }
-            })
-        }
+        items += leadingSwipeActions(for: line)
         items.append(RowAction(
             title: AppStrings.localized("page.menu.removeFromToday"),
             symbol: "minus.circle",
@@ -224,12 +209,29 @@ final class DayPageViewController: PageEditorViewController {
         ])
     }
 
+    /// A line with a step of its own has a tick for the step, so the whole task needs another.
+    override func leadingSwipeActions(for line: PageEditorLine) -> [RowAction] {
+        guard line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) else { return [] }
+        let completeWhole = task.isCompleted == false
+        let taskTitle = task.title
+        return [RowAction(
+            title: AppStrings.localized(completeWhole ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
+            symbol: completeWhole ? "checkmark.circle" : "arrow.uturn.backward.circle",
+            tint: .systemGreen
+        ) { [context] in
+            let name = String(
+                format: AppStrings.localized(completeWhole ? "undo.task.completeFormat" : "undo.task.reopenFormat"),
+                taskTitle
+            )
+            context.setCompletionWithUndo(isCompleted: completeWhole, name: name) {
+                try $0.setTasksCompleted(taskIDs: [task.id], isCompleted: completeWhole)
+            }
+        }]
+    }
+
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, line.taskID != nil else {
-            // It can be undone, so a full swipe is enough.
-            return [RowAction(title: AppStrings.delete, symbol: "trash", tint: .systemRed) { [weak self] in
-                self?.commit(name: AppStrings.localized("undo.editor.deleteLine")) { $0.removing(lineID: line.id) }
-            }]
+            return super.trailingSwipeActions(for: line)
         }
         let remove = RowAction(
             title: AppStrings.localized("page.menu.removeFromToday"),

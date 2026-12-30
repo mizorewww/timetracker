@@ -55,7 +55,7 @@ final class TasksViewController: SearchableListViewController {
         self.context = context
         super.init(appearance: .plain)
         title = AppStrings.tasks
-        navigationItem.rightBarButtonItem = addButton
+        navigationItem.rightBarButtonItems = [addButton, selectItem]
         installSearch(prompt: AppStrings.localized("tasks.searchPrompt"))
     }
 
@@ -76,11 +76,11 @@ final class TasksViewController: SearchableListViewController {
 
     override func didChangeMultiSelecting(_ isMultiSelecting: Bool) {
         if isMultiSelecting {
-            navigationItem.rightBarButtonItem = multiSelectToolbar.doneItem
+            navigationItem.rightBarButtonItems = [multiSelectToolbar.doneItem]
             bottomBar = multiSelectToolbar.bar
         } else {
             title = AppStrings.tasks
-            navigationItem.rightBarButtonItem = addButton
+            navigationItem.rightBarButtonItems = [addButton, selectItem]
         }
     }
 
@@ -534,8 +534,8 @@ final class TasksViewController: SearchableListViewController {
             self?.setMultiSelecting(true, initialRowID: rowID)
         }
         return (
-            [actions.complete, actions.favorite],
-            [actions.delete, actions.archive].filter(\.isEnabled),
+            [actions.complete, actions.favorite, actions.addTime].compactMap(\.self),
+            [actions.delete, actions.archive, actions.move].filter(\.isEnabled),
             actions.menu + [select]
         )
     }

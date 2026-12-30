@@ -34,6 +34,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// Subclasses that allow multi-select return true and mark selectable rows
     /// with `ListRow.isSelectableInEditingMode`.
     var supportsMultiSelect: Bool { false }
+    private(set) lazy var selectItem = UIBarButtonItem(
+        title: AppStrings.localized("tasks.action.select"),
+        primaryAction: UIAction { [weak self] _ in self?.setMultiSelecting(true) }
+    )
 
     init(appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
         listAppearance = appearance
@@ -821,9 +825,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
               let id = dataSource.itemIdentifier(for: indexPath),
               let row = rows[id]
         else { return nil }
-        // A finger held on a row without a menu only drags it.
+        // A finger held on a row that can be moved only moves it. A menu would open where
+        // the finger goes next and run whatever it is lifted on.
         let isTouch = collectionView.panGestureRecognizer.numberOfTouches > 0
-        guard (isTouch && canReorder(id) ? row.menu : row.contextMenu).isEmpty == false else { return nil }
+        guard row.contextMenu.isEmpty == false, isTouch == false || canReorder(id) == false else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { [weak self] _ in
             self?.rows[id].flatMap { RowAction.menu($0.contextMenu) }
         }

@@ -486,6 +486,19 @@ final class ProjectPageViewController: PageEditorViewController {
         store.todayHeatmapOwnerTaskID(for: taskID).map(store.todayHeatmapSelectedTaskIDs.contains) ?? false
     }
 
+    private func setTrackedInHeatmap(_ isOn: Bool) {
+        let previousIDs = store.todayHeatmapSelectedTaskIDs
+        if context.feedbackRouter.perform({ try store.setTodayHeatmapTrackingEnabled(isOn, for: taskID) }) == true {
+            let key = isOn ? "undo.task.heatmapShownFormat" : "undo.task.heatmapHiddenFormat"
+            // Without a banner, which would cover the switch.
+            context.registerUndo(name: String(format: AppStrings.localized(key), store.task(for: taskID)?.title ?? "")) {
+                try $0.setTodayHeatmapTaskIDs(previousIDs)
+                return true
+            }
+        }
+        reload()
+    }
+
     private func heatmapSection(for task: TaskNode) -> ListSection {
         let ownerID = store.todayHeatmapOwnerTaskID(for: taskID)
         let selected = store.todayHeatmapSelectedTaskIDs
@@ -500,10 +513,7 @@ final class ProjectPageViewController: PageEditorViewController {
             ),
             isOn: isTracking,
             isEnabled: isAvailable && isLimitReached == false
-        ) { [weak self, context, taskID] isOn in
-            context.feedbackRouter.perform { try context.store.setTodayHeatmapTrackingEnabled(isOn, for: taskID) }
-            self?.reload()
-        }]
+        ) { [weak self] in self?.setTrackedInHeatmap($0) }]
         if isTracking {
             let colorHex = ownerID.flatMap(store.task(for:))?.colorHex ?? task.colorHex ?? ChecklistVisualSanitizer.defaultColor
             rows.append(.control(

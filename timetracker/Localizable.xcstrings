@@ -22807,6 +22807,52 @@
         }
       }
     },
+    "undo.task.heatmapHiddenFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide “%@” from heatmaps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不在热力图中显示“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不在熱力圖中顯示「%@」"
+          }
+        }
+      }
+    },
+    "undo.task.heatmapShownFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show “%@” in heatmaps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在热力图中显示“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在熱力圖中顯示「%@」"
+          }
+        }
+      }
+    },
     "undo.task.moveCountFormat": {
       "extractionState": "manual",
       "localizations": {

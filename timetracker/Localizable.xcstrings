@@ -19343,6 +19343,29 @@
         }
       }
     },
+    "timeline.due.timeFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 截止"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 截止"
+          }
+        }
+      }
+    },
     "timeline.editSegment": {
       "extractionState": "manual",
       "localizations": {

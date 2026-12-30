@@ -94,6 +94,35 @@ struct TimelineLinePresentation: Equatable {
     let accentColor: UIColor
     let isCompleted: Bool
     let minutes: Int
+    /// While it is not done.
+    let due: Due?
+
+    struct Due: Equatable {
+        let text: String
+        /// Past, or before the end of the plan.
+        let isLate: Bool
+
+        /// On the day itself the time is enough.
+        init(_ dueAt: Date, on day: Date, plannedEnd: Date?) {
+            text = TaskAttributeFormatter.hasExplicitDueTime(dueAt) && Calendar.current.isDate(dueAt, inSameDayAs: day)
+                ? String(format: AppStrings.localized("timeline.due.timeFormat"), TimeDisplayFormatter.hourMinute(dueAt))
+                : TaskAttributeFormatter.dueText(date: dueAt)
+            // A plan may end just when it is due.
+            isLate = TaskAttributeFormatter.isDueOverdue(dueAt, now: max(Date(), plannedEnd?.addingTimeInterval(-1) ?? day))
+        }
+
+        var color: UIColor { isLate ? .systemRed : .secondaryLabel }
+
+        /// A flag and `text` in one style.
+        static func flagged(_ text: String, font: UIFont, color: UIColor) -> NSAttributedString {
+            let flagged = NSMutableAttributedString(string: " \(text)")
+            if let flag = UIImage(systemName: "flag", withConfiguration: UIImage.SymbolConfiguration(scale: .small)) {
+                flagged.insert(NSAttributedString(attachment: NSTextAttachment(image: flag)), at: 0)
+            }
+            flagged.addAttributes([.font: font, .foregroundColor: color], range: NSRange(location: 0, length: flagged.length))
+            return flagged
+        }
+    }
 
     @MainActor
     init(line: PageLine, store: TimeTrackerStore) {
@@ -106,6 +135,9 @@ struct TimelineLinePresentation: Equatable {
         accentColor = UIColor.task(hex: visual.colorHex) ?? .systemBlue
         isCompleted = store.isPageLineCompleted(line)
         minutes = store.resolvedPlannedMinutes(for: line)
+        due = isCompleted ? nil : store.workTask(of: line)?.dueAt.map {
+            Due($0, on: TimelinePlanActions.day(startsAt: line.startsAt, dayKey: line.dayKey), plannedEnd: store.plannedInterval(for: line)?.end)
+        }
     }
 }
 

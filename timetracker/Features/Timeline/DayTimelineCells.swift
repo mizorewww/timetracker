@@ -129,14 +129,19 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         let titleStyle: UIFont.TextStyle = narrow ? .footnote : .subheadline
         titleLabel.numberOfLines = crowded ? 4 : 2
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
-        let note = NSMutableAttributedString()
-        if item.isRunning { note.append(NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: Theme.runningTime])) }
-        if let step = p.stepText {
-            let font = Theme.font(style, compatibleWith: traitCollection)
-            if note.length > 0 { note.append(.strikethrough(" · ", completed: false, font: font, color: .secondaryLabel)) }
+        let noteFont = Theme.font(style, compatibleWith: traitCollection)
+        let notes: [NSAttributedString] = [
+            item.isRunning ? NSAttributedString(string: AppStrings.running, attributes: [.font: Theme.font(style, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: Theme.runningTime]) : nil,
+            p.due.map { TimelineLinePresentation.Due.flagged($0.text, font: noteFont, color: $0.color) },
             // With a step of its own the day has only that step done, not the task.
-            note.append(.strikethrough(step, completed: p.isCompleted, font: font, color: .secondaryLabel))
+            p.stepText.map { .strikethrough($0, completed: p.isCompleted, font: noteFont, color: .secondaryLabel) },
+        ].compactMap(\.self)
+        let note = NSMutableAttributedString()
+        for (index, part) in notes.enumerated() {
+            if index > 0 { note.append(.strikethrough(narrow ? "\n" : " · ", completed: false, font: noteFont, color: .secondaryLabel)) }
+            note.append(part)
         }
+        noteLabel.numberOfLines = max(1, narrow ? notes.count : 1)
         noteLabel.attributedText = note
         noteLabel.isHidden = note.length == 0
 
@@ -183,7 +188,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
         accessibilityIdentifier = "timeline.plan.block.\(item.lineID.uuidString)"
         contentView.accessibilityLabel = [
-            p.title, "\(item.timeRangeText) · \(item.durationText)", p.stepText,
+            p.title, "\(item.timeRangeText) · \(item.durationText)", p.due?.text, p.stepText,
             item.placement.isConflicting ? AppStrings.localized("timeline.conflict") : nil,
             item.isRunning ? AppStrings.running : nil,
             p.isCompleted ? AppStrings.localized("editor.checklist.state.completed") : nil,

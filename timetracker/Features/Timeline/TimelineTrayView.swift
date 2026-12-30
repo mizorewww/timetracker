@@ -9,6 +9,7 @@ struct TimelineTrayChip: Equatable {
     /// Under the title, when it is due or an event of the day.
     var detail: String?
     var isDue = false
+    var isLate = false
     let accessibilityLabel: String
     var isCompleted = false
     var isStruck = false
@@ -300,13 +301,11 @@ final class TimelineTrayView: UIView,
             titleLabel.numberOfLines = chip.detail == nil ? 2 : 1
             titleLabel.preferredMaxLayoutWidth = chip.detail == nil ? ceil(font.pointSize * 6.5) : 0
             titleLabel.attributedText = .strikethrough(chip.title, completed: chip.isStruck, font: font, color: chip.isCompleted ? .secondaryLabel : .label)
-            let detail = NSMutableAttributedString(string: chip.detail ?? "")
-            if chip.isDue, let flag = UIImage(systemName: "flag", withConfiguration: UIImage.SymbolConfiguration(scale: .small)) {
-                detail.insert(NSAttributedString(string: " "), at: 0)
-                detail.insert(NSAttributedString(attachment: NSTextAttachment(image: flag)), at: 0)
-            }
-            detail.addAttributes([.font: Theme.font(.caption1, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel], range: NSRange(location: 0, length: detail.length))
-            detailLabel.attributedText = detail
+            let detail = chip.detail ?? ""
+            (detailLabel.font, detailLabel.textColor) = (Theme.font(.caption1, compatibleWith: traitCollection), chip.isLate ? .systemRed : .secondaryLabel)
+            detailLabel.attributedText = chip.isDue
+                ? TimelineLinePresentation.Due.flagged(detail, font: detailLabel.font, color: detailLabel.textColor)
+                : NSAttributedString(string: detail)
             detailLabel.isHidden = chip.detail == nil
             accessibilityIdentifier = chip.id
             accessibilityLabel = chip.accessibilityLabel

@@ -1010,3 +1010,19 @@ final class ListCollectionView: UICollectionView {
         view is UIButton || super.touchesShouldCancel(in: view)
     }
 }
+
+/// Whether each row stood with the finished ones when its page was opened. A row that is ticked
+/// stays there until the page is left: what took its place would get a second tap.
+struct FinishedPlaces {
+    private var places: [UUID: Bool] = [:]
+
+    mutating func isFinished(_ id: UUID, now isFinished: Bool) -> Bool {
+        let place = places[id] ?? isFinished
+        places[id] = place
+        return place
+    }
+
+    mutating func settle() {
+        places = [:]
+    }
+}

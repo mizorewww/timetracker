@@ -48,8 +48,6 @@ final class ProjectListRowView: UIView {
     private let trailingTextLabel = UILabel()
     private let elapsedLabel = ElapsedTimeLabel()
     private let timerButton = TaskTimerButton()
-    /// A control, because the list would select the row for any other view.
-    private let rowGap = UIControl()
     private let mainStack = UIStackView()
 
     private var summaryFullWidth: Constraint?
@@ -73,35 +71,18 @@ final class ProjectListRowView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    // The end of the row belongs to its timer button. A tap beside it would open the project,
-    // and one between two rows might start the wrong timer, so it does nothing.
-
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        super.point(inside: point, with: event) || isBesideTimer(point)
-    }
-
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard let hit = super.hitTest(point, with: event) else { return nil }
-        guard isBesideTimer(point), let superview else { return hit }
-        let isBetweenRows = superview.bounds.insetBy(dx: 0, dy: 6).contains(convert(point, to: superview)) == false
-        return isBetweenRows ? rowGap : timerButton
-    }
-
-    private func isBesideTimer(_ point: CGPoint) -> Bool {
-        guard timerButton.isHidden == false, accessoryStack.isHidden == false,
-              let superview, superview.bounds.contains(convert(point, to: superview))
-        else { return false }
-        let timer = timerButton.convert(timerButton.bounds, to: self).insetBy(dx: -16, dy: 0)
-        return mainStack.axis == .vertical
-            ? point.y >= timer.minY && point.x <= timer.maxX
-            : point.x >= timer.minX
-    }
-
-    /// While rows are selected a tap anywhere selects, so the timer button is away.
+    /// While rows are selected a tap anywhere selects. No row changes its height then: the
+    /// fingers that drag over the rows to select them must find them where they were.
     func configure(_ content: ProjectListRowContent, isSelecting: Bool) {
         guard content != shown || isSelecting != self.isSelecting else { return }
-        self.isSelecting = isSelecting
         let sameTask = shown?.taskID == content.taskID
+        if isSelecting != self.isSelecting {
+            self.isSelecting = isSelecting
+            timerButton.alpha = isSelecting ? 0 : 1
+            timerButton.isUserInteractionEnabled = isSelecting == false
+            updateForTraits()
+            if isSelecting, sameTask, titleLabel.bounds.height < titleLabel.font.lineHeight * 1.5 { titleLabel.numberOfLines = 1 }
+        }
         shown = content
 
         let apply = { [self] in
@@ -183,6 +164,9 @@ final class ProjectListRowView: UIView {
         accessoryStack.axis = .horizontal
         accessoryStack.spacing = 6
         accessoryStack.alignment = .center
+        accessoryStack.isLayoutMarginsRelativeArrangement = true
+        accessoryStack.insetsLayoutMarginsFromSafeArea = false
+        accessoryStack.directionalLayoutMargins = .zero
         accessoryStack.addArrangedSubview(runningDot)
         accessoryStack.addArrangedSubview(trailingTextLabel)
         accessoryStack.addArrangedSubview(elapsedLabel)
@@ -194,7 +178,6 @@ final class ProjectListRowView: UIView {
         mainStack.addArrangedSubview(summaryStack)
         mainStack.addArrangedSubview(accessoryStack)
         mainStack.pin(to: self)
-        addSubview(rowGap)
         // With the buttons below, nothing else gives the title its width.
         summaryStack.snp.makeConstraints { make in
             summaryFullWidth = make.width.equalTo(mainStack).constraint
@@ -235,12 +218,12 @@ final class ProjectListRowView: UIView {
         case let .timer(kind):
             elapsedLabel.stop()
             timerButton.configure(kind: kind, taskTitle: content.title, style: .quiet)
-            timerButton.hide(when: isSelecting)
+            timerButton.hide(when: false)
         case let .running(startedAt):
             elapsedLabel.configure(startedAt: startedAt, endedAt: nil)
             elapsedLabel.hide(when: false)
             timerButton.configure(kind: .stop, taskTitle: content.title, style: .quiet)
-            timerButton.hide(when: isSelecting)
+            timerButton.hide(when: false)
         case let .subtasks(label, hasRunningDescendant):
             elapsedLabel.stop()
             runningDot.hide(when: hasRunningDescendant == false)
@@ -265,6 +248,15 @@ final class ProjectListRowView: UIView {
         mainStack.axis = isLarge ? .vertical : .horizontal
         mainStack.alignment = isLarge ? .leading : .center
         summaryStack.alignment = isLarge ? .top : .center
+        // Below the title, not below the icon.
+        accessoryStack.directionalLayoutMargins.leading = isLarge
+            ? IconView.side(compatibleWith: traitCollection) + summaryStack.spacing : 0
+    }
+}
+
+extension ProjectListRowView: TrailingButtons {
+    var trailingButtons: [UIControl] {
+        isSelecting || mainStack.axis == .vertical ? [] : [timerButton]
     }
 }
 

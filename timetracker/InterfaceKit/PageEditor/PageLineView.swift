@@ -172,10 +172,13 @@ final class PageLineView: UIView {
         } else {
             nextActionsRow.setArranged([])
             swapButton.menu = nil
-            if isSelecting == false, let task, let timerKind = task.timerKind {
+            if let task, let timerKind = task.timerKind {
                 compactTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .quiet)
                 compactTimerButton.accessibilityIdentifier = task.runningIdentifier
                 if task.runningSince != nil { trailingItems.append(elapsedLabel) }
+                // It keeps its place while rows are selected, so that none of them changes its height.
+                compactTimerButton.alpha = isSelecting ? 0 : 1
+                compactTimerButton.isUserInteractionEnabled = isSelecting == false
                 trailingItems.append(compactTimerButton)
             }
         }
@@ -401,7 +404,7 @@ final class PageLineView: UIView {
 
 extension PageLineView: TrailingButtons {
     var trailingButtons: [UIControl] {
-        contentRow.axis == .vertical ? [] : trailingStack.arrangedSubviews.compactMap { $0 as? UIControl }
+        contentRow.axis == .vertical || isSelecting ? [] : trailingStack.arrangedSubviews.compactMap { $0 as? UIControl }
     }
 }
 

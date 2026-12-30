@@ -58,6 +58,8 @@ class PageEditorViewController: ListViewController {
             AppStrings.localized("page.toolbar.task"),
         ])
         control.selectedSegmentIndex = 0
+        // As wide as its words, so that the rest of the bar fits in every language.
+        control.apportionsSegmentWidthsByContent = true
         control.addAction(UIAction { [weak self] _ in self?.didSelectKindSegment() }, for: .valueChanged)
         return control
     }()
@@ -73,27 +75,27 @@ class PageEditorViewController: ListViewController {
         return item
     }()
 
+    /// The title shows in the menu of what does not fit on the bar.
+    private static func toolbarItem(_ titleKey: String, symbol: String, action: @escaping () -> Void) -> UIBarButtonItem {
+        let title = AppStrings.localized(titleKey)
+        let item = UIBarButtonItem(primaryAction: UIAction(title: title, image: UIImage(systemName: symbol)) { _ in action() })
+        item.accessibilityLabel = title
+        return item
+    }
+
     private lazy var outdentToolbarItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(
-            image: UIImage(systemName: "decrease.indent"),
-            primaryAction: UIAction { [weak self] _ in
-                if let id = self?.editingLine { self?.didOutdent(id) }
-            }
-        )
-        item.accessibilityLabel = AppStrings.localized("page.toolbar.outdent")
+        let item = Self.toolbarItem("page.toolbar.outdent", symbol: "decrease.indent") { [weak self] in
+            if let id = self?.editingLine { self?.didOutdent(id) }
+        }
         item.accessibilityIdentifier = "page.toolbar.outdent"
         item.isEnabled = false
         return item
     }()
 
     private lazy var indentToolbarItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(
-            image: UIImage(systemName: "increase.indent"),
-            primaryAction: UIAction { [weak self] _ in
-                if let id = self?.editingLine { self?.didIndent(id) }
-            }
-        )
-        item.accessibilityLabel = AppStrings.localized("page.toolbar.indent")
+        let item = Self.toolbarItem("page.toolbar.indent", symbol: "increase.indent") { [weak self] in
+            if let id = self?.editingLine { self?.didIndent(id) }
+        }
         item.accessibilityIdentifier = "page.toolbar.indent"
         item.isEnabled = false
         return item
@@ -101,8 +103,9 @@ class PageEditorViewController: ListViewController {
 
     private lazy var editingToolbar: UIToolbar = {
         let bar = BottomToolbar()
-        let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
-        dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
+        let dismiss = Self.toolbarItem("page.toolbar.dismissKeyboard", symbol: "keyboard.chevron.compact.down") { [weak self] in
+            self?.view.endEditing(true)
+        }
         let kind = UIBarButtonItem(customView: kindControl)
         kind.hidesSharedBackground = true
         bar.items = supportsIndentation

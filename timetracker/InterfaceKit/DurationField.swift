@@ -16,7 +16,7 @@ final class DurationField: UIStackView {
         field.borderStyle = .roundedRect
         field.backgroundColor = .tertiarySystemFill
         field.inputAccessoryView = ListRow.doneBar(for: field)
-        field.snp.makeConstraints { $0.width.greaterThanOrEqualTo(56) }
+        field.snp.makeConstraints { $0.width.greaterThanOrEqualTo(72) }
         field.onChange = { [weak self] text in
             self?.onChange?(min(text.compactMap(\.wholeNumberValue).reduce(0) { $0 * 10 + $1 }, maximum))
         }
@@ -34,7 +34,10 @@ final class DurationField: UIStackView {
             onChange?(minutes)
         }
         (field.accessibilityLabel, stepper.accessibilityLabel) = (title, title)
-        for view in [field, unit, stepper] { addArrangedSubview(view) }
+        for view in [field, unit, stepper] {
+            view.setContentHuggingPriority(.required, for: .horizontal)
+            addArrangedSubview(view)
+        }
         alignment = .center
         spacing = 6
     }

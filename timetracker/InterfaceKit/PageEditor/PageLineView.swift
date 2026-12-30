@@ -11,6 +11,20 @@ struct PageLineAttributeChips {
     let onToggleSkip: (TaskOccurrenceSkip) -> Void
 }
 
+/// What the line with the caret shows below its text.
+enum PageLineChips {
+    case attributes(PageLineAttributeChips)
+    case fields([PageLineField])
+}
+
+/// Something set for a line on its page, such as the time planned for the day.
+struct PageLineField {
+    let name: String
+    let symbol: String
+    let value: String?
+    let edit: () -> Void
+}
+
 /// Content view for one `PageEditorLine` inside `ViewConfiguration<PageLineView>`.
 /// Arranged subviews are added/removed rather than toggled with `isHidden` so
 /// `UIStackView` never retains stale zero-width constraints across animations.
@@ -40,6 +54,9 @@ final class PageLineView: UIView {
     /// Text column and (for normal task rows) the timer controls.
     private let contentRow = UIStackView()
     private let attributeChipsView = TaskAttributeChipsView()
+    private let fieldChips = UIStackView()
+    private let fieldChipsRow = UIView()
+    private var fieldChipsLeading: Constraint?
 
     private var completionLeading: Constraint?
     private var completionCenterY: Constraint?
@@ -73,7 +90,7 @@ final class PageLineView: UIView {
         depth: Int = 0,
         showPlaceholder: Bool,
         swapOptions: [(id: UUID, title: String)],
-        attributeChips: PageLineAttributeChips? = nil,
+        chips: PageLineChips? = nil,
         isSelecting: Bool = false,
         editor: PageEditorViewController
     ) {
@@ -137,9 +154,9 @@ final class PageLineView: UIView {
         }
 
         var showNextActions = false
+        var trailingItems: [UIView] = chips == nil ? [] : [openButton]
         if isNext, let task, let timerKind = task.timerKind {
             showNextActions = true
-            trailingStack.setArranged([])
             prominentTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .prominent)
             prominentTimerButton.accessibilityIdentifier = task.runningIdentifier ?? "home.nextUp.timer"
             swapButton.menu = swapOptions.isEmpty ? nil : UIMenu(children: swapOptions.map { opt in
@@ -155,15 +172,14 @@ final class PageLineView: UIView {
         } else {
             nextActionsRow.setArranged([])
             swapButton.menu = nil
-            var items: [UIView] = attributeChips == nil ? [] : [openButton]
             if isSelecting == false, let task, let timerKind = task.timerKind {
                 compactTimerButton.configure(kind: timerKind, taskTitle: line.text, style: .quiet)
                 compactTimerButton.accessibilityIdentifier = task.runningIdentifier
-                if task.runningSince != nil { items.append(elapsedLabel) }
-                items.append(compactTimerButton)
+                if task.runningSince != nil { trailingItems.append(elapsedLabel) }
+                trailingItems.append(compactTimerButton)
             }
-            trailingStack.setArranged(items)
         }
+        trailingStack.setArranged(trailingItems)
 
         var columnViews: [UIView] = []
         if isNext { columnViews.append(eyebrowLabel) }
@@ -175,13 +191,22 @@ final class PageLineView: UIView {
 
         contentRow.setArranged(trailingStack.arrangedSubviews.isEmpty ? [textColumn] : [textColumn, trailingStack])
 
-        if let attributeChips {
+        switch chips {
+        case let .attributes(attributeChips):
             attributeChipsView.presenter = attributeChips.presenter
             attributeChipsView.onChange = attributeChips.onChange
             attributeChipsView.onToggleSkip = attributeChips.onToggleSkip
             attributeChipsView.configure(values: attributeChips.values, context: attributeChips.context)
             outerStack.setArranged([topContainer, attributeChipsView])
-        } else {
+        case let .fields(fields):
+            fieldChips.setArranged(fields.map { field in
+                let button = UIButton(primaryAction: UIAction { _ in field.edit() })
+                TaskAttributeChipsView.styleChip(button, symbol: field.symbol, shortName: field.name, valueText: field.value)
+                button.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
+                return button
+            })
+            outerStack.setArranged([topContainer, fieldChipsRow])
+        case nil:
             // Keep callbacks intact if a picker sheet is still finishing after focus left.
             outerStack.setArranged([topContainer])
         }
@@ -307,7 +332,15 @@ final class PageLineView: UIView {
             completionBottom = make.bottom.lessThanOrEqualToSuperview().constraint
         }
 
-        for view in [outerStack, topContainer, attributeChipsView] { view.preservesSuperviewLayoutMargins = true }
+        for view in [outerStack, topContainer, attributeChipsView, fieldChipsRow] { view.preservesSuperviewLayoutMargins = true }
+        fieldChips.spacing = 8
+        fieldChipsRow.addSubview(fieldChips)
+        fieldChips.snp.makeConstraints { make in
+            make.top.equalToSuperview().offset(2)
+            make.bottom.equalToSuperview().offset(-6)
+            fieldChipsLeading = make.leading.equalTo(fieldChipsRow.layoutMarginsGuide).constraint
+            make.trailing.lessThanOrEqualTo(fieldChipsRow.layoutMarginsGuide)
+        }
         outerStack.axis = .vertical
         outerStack.spacing = 2
         outerStack.addArrangedSubview(topContainer)
@@ -318,6 +351,7 @@ final class PageLineView: UIView {
         let isAX = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         detailsLabel.numberOfLines = (isNext || isAX) ? 0 : 2
         reasonLabel.numberOfLines = (isNext || isAX) ? 0 : 1
+        fieldChips.axis = isAX ? .vertical : .horizontal
         nextActionsRow.axis = isAX ? .vertical : .horizontal
         nextActionsRow.alignment = isAX ? .leading : .center
         contentRow.axis = isAX ? .vertical : .horizontal
@@ -337,6 +371,7 @@ final class PageLineView: UIView {
             let leading = indent + (isSelecting ? 0 : circle.width + 4)
             contentLeading?.update(offset: leading)
             attributeChipsView.contentInsets = .init(top: 2, leading: leading, bottom: 6, trailing: 0)
+            fieldChipsLeading?.update(offset: leading)
             completionBottom?.activate()
             let margin = isNext ? 0 : max(0, floor((circle.height - lineH) / 2))
             textColumn.directionalLayoutMargins = .init(top: margin, leading: 0, bottom: margin, trailing: 0)

@@ -160,7 +160,7 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func actions(for line: PageEditorLine) -> [RowAction] {
-        guard line.kind == .task, let taskID = line.taskID else { return [] }
+        guard line.kind == .task, line.taskID != nil else { return [] }
         var items: [RowAction] = []
         if line.task?.timerKind == .switchTimer, let task = workTask(of: line) {
             items.append(TaskTimerButton.startAlongsideAction { [context] in
@@ -174,8 +174,8 @@ final class DayPageViewController: PageEditorViewController {
             RowAction(title: AppStrings.localized("page.menu.editEstimate"), symbol: "clock") { [weak self] in
                 self?.presentEstimateAlert(for: line.id)
             },
-            RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [store] in
-                store.openTaskDetail(store.pageLine(id: line.id).flatMap(store.pageTaskID) ?? taskID, in: .today)
+            RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [weak self] in
+                self?.openTask(line)
             },
         ]
         if line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) {
@@ -204,11 +204,24 @@ final class DayPageViewController: PageEditorViewController {
         return items
     }
 
-    override func toolbarAction(for line: PageEditorLine) -> RowAction? {
+    override func openTask(_ line: PageEditorLine) {
+        guard let taskID = store.pageLine(id: line.id).flatMap(store.pageTaskID) ?? line.taskID else { return }
+        store.openTaskDetail(taskID, in: .today)
+    }
+
+    override var showsChipsForEditingTask: Bool { true }
+
+    override func chips(for line: PageEditorLine) -> PageLineChips? {
         guard line.kind == .task, line.taskID != nil else { return nil }
-        return RowAction(title: AppStrings.localized("page.menu.editStep"), symbol: "pencil.line") { [weak self] in
-            self?.presentStepAlert(for: line.id)
-        }
+        let step = AppStrings.localized("page.menu.editStep")
+        return .fields([
+            // The step itself is the text of the line.
+            PageLineField(name: step, symbol: "pencil.line", value: line.isStep ? step : nil) { [weak self] in self?.presentStepAlert(for: line.id) },
+            PageLineField(
+                name: AppStrings.localized("task.attr.estimate"), symbol: "clock",
+                value: TaskAttributeFormatter.estimateText(minutes: store.pageLine(id: line.id)?.minutes)
+            ) { [weak self] in self?.presentEstimateAlert(for: line.id) },
+        ])
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {

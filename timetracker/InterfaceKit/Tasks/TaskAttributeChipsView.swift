@@ -195,7 +195,7 @@ final class TaskAttributeChipsView: UIView {
         }
     }
 
-    private func styleChip(
+    static func styleChip(
         _ button: UIButton,
         symbol: String,
         shortName: String,
@@ -234,11 +234,11 @@ final class TaskAttributeChipsView: UIView {
 
     private func refreshAppearance() {
         let now = Date()
-        styleChip(addButton, symbol: "plus", shortName: AppStrings.localized("tasks.add"), valueText: nil)
+        Self.styleChip(addButton, symbol: "plus", shortName: AppStrings.localized("tasks.add"), valueText: nil)
         addButton.accessibilityValue = nil
 
         let startText = TaskAttributeFormatter.startDayText(dayKey: values.startDayKey, now: now)
-        styleChip(
+        Self.styleChip(
             startButton,
             symbol: "calendar",
             shortName: AppStrings.localized("task.attr.start"),
@@ -247,7 +247,7 @@ final class TaskAttributeChipsView: UIView {
 
         let dueText = values.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) }
         let isOverdue = values.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } ?? false
-        styleChip(
+        Self.styleChip(
             dueButton,
             symbol: "flag",
             shortName: AppStrings.localized("task.attr.due"),
@@ -256,14 +256,14 @@ final class TaskAttributeChipsView: UIView {
         )
 
         let remindText = values.remindAt.map { TaskAttributeFormatter.remindText(date: $0, now: now) }
-        styleChip(
+        Self.styleChip(
             remindButton,
             symbol: "bell",
             shortName: AppStrings.localized("task.attr.remind"),
             valueText: remindText
         )
 
-        styleChip(
+        Self.styleChip(
             silencedButton,
             symbol: "bell.slash",
             shortName: AppStrings.localized("task.attr.remind.silenced"),
@@ -282,7 +282,7 @@ final class TaskAttributeChipsView: UIView {
         repeatButton.hide(when: context.isGeneratedRecurrence)
         let repeatText = TaskAttributeFormatter.recurrenceText(draft: values.recurrence)
         let repeatEnabled = !(context.isRecurrenceBlockedByActiveWork && values.activeRecurrence == nil)
-        styleChip(
+        Self.styleChip(
             repeatButton,
             symbol: "repeat",
             shortName: AppStrings.localized("task.attr.repeat"),
@@ -291,7 +291,7 @@ final class TaskAttributeChipsView: UIView {
         )
 
         let estimateText = TaskAttributeFormatter.estimateText(minutes: values.estimatedMinutes)
-        styleChip(
+        Self.styleChip(
             estimateButton,
             symbol: "hourglass",
             shortName: AppStrings.localized("task.attr.estimate"),
@@ -301,7 +301,7 @@ final class TaskAttributeChipsView: UIView {
         let quantityText = values.quantityGoal.map {
             TaskAttributeFormatter.quantityText(goal: $0, totalAmount: context.quantityTotalAmount)
         }
-        styleChip(
+        Self.styleChip(
             quantityButton,
             symbol: "number",
             shortName: AppStrings.localized("task.attr.quantity"),

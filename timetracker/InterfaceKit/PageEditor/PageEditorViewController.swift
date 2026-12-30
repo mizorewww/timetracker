@@ -64,14 +64,12 @@ class PageEditorViewController: ListViewController {
         return control
     }()
 
-    private var secondaryToolbarHandler: (() -> Void)?
-
-    private lazy var secondaryToolbarItem: UIBarButtonItem = {
+    private lazy var existingTaskToolbarItem: UIBarButtonItem = {
         let item = UIBarButtonItem(
             title: AppStrings.localized("page.toolbar.existingTask"),
             style: .plain,
             target: self,
-            action: #selector(runSecondaryToolbarAction)
+            action: #selector(insertExistingTask)
         )
         item.accessibilityIdentifier = "page.toolbar.existingTask"
         return item
@@ -111,7 +109,7 @@ class PageEditorViewController: ListViewController {
         kind.hidesSharedBackground = true
         bar.items = supportsIndentation
             ? [kind, outdentToolbarItem, indentToolbarItem, .flexibleSpace(), dismiss]
-            : [kind, secondaryToolbarItem, .flexibleSpace(), dismiss]
+            : [kind, existingTaskToolbarItem, .flexibleSpace(), dismiss]
         return bar
     }()
 
@@ -183,7 +181,7 @@ class PageEditorViewController: ListViewController {
     // MARK: - Subclass Hooks
 
     var supportsIndentation: Bool { false }
-    var showsAttributeChipsForEditingTask: Bool { false }
+    var showsChipsForEditingTask: Bool { false }
     var documentVerticalInsets: (top: CGFloat?, bottom: CGFloat?)? { nil }
     /// Shown in an "Undid / Redid" notice only when a body edit is undone while this page is off screen.
     var pageUndoNoticeName: String? { nil }
@@ -191,10 +189,9 @@ class PageEditorViewController: ListViewController {
     func storedLines() -> [PageEditorLine] { [] }
     @discardableResult func save(from _: [PageEditorLine], to _: [PageEditorLine], editing _: UUID?, discarding _: Set<UUID>) -> Set<UUID>? { [] }
     func actions(for _: PageEditorLine) -> [RowAction] { [] }
-    func toolbarAction(for _: PageEditorLine) -> RowAction? { nil }
     func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func canConvertOrRemoveLine(_: PageEditorLine) -> Bool { true }
-    func attributeChips(for _: PageEditorLine) -> PageLineAttributeChips? { nil }
+    func chips(for _: PageEditorLine) -> PageLineChips? { nil }
     func toggleCompletion(_: PageEditorLine) {}
     func openTask(_: PageEditorLine) {}
     func pickExistingTask(then _: @escaping (UUID, String) -> Void) {}
@@ -258,13 +255,13 @@ class PageEditorViewController: ListViewController {
         if !isDirty { adopt() }
         let isBlank = isBlankPlaceholder
         let depths = lines.depths()
-        let chipsRevision = showsAttributeChipsForEditingTask ? store.taskReadModelRevision : 0
+        let chipsRevision = showsChipsForEditingTask ? store.taskReadModelRevision : 0
         let rows = lines.map { line -> ListRow in
             let depth = depths[line.id] ?? 0
             let menu = isBlank ? [] : actions(for: line)
             let trailing = isBlank ? [] : trailingSwipeActions(for: line)
             let swaps = line.task?.isNext == true && line.task?.runningSince == nil ? swapOptions(excluding: line.id) : []
-            let showChips = showsAttributeChipsForEditingTask
+            let showChips = showsChipsForEditingTask
                 && editingLine == line.id
                 && line.kind == .task
                 && line.taskID != nil
@@ -287,15 +284,15 @@ class PageEditorViewController: ListViewController {
                         // The cell also asks again between two reloads, when more has been typed.
                         let current = self.lines.first { $0.id == line.id } ?? line
                         let currentDepth = self.lines.depth(of: current.id)
-                        let chips = (self.showsAttributeChipsForEditingTask && self.editingLine == current.id)
-                            ? self.attributeChips(for: current)
+                        let chips = (self.showsChipsForEditingTask && self.editingLine == current.id)
+                            ? self.chips(for: current)
                             : nil
                         view.configure(
                             line: current,
                             depth: currentDepth,
                             showPlaceholder: isBlank,
                             swapOptions: swaps,
-                            attributeChips: chips,
+                            chips: chips,
                             isSelecting: state.isEditing,
                             editor: self
                         )
@@ -525,7 +522,7 @@ class PageEditorViewController: ListViewController {
         typingLine = nil
         needsRevealEditingLine = true
         updateToolbarKind()
-        if showsAttributeChipsForEditingTask, changed { reload() }
+        if showsChipsForEditingTask, changed { reload() }
         viewIfLoaded?.setNeedsLayout()
     }
 
@@ -563,7 +560,7 @@ class PageEditorViewController: ListViewController {
         let wasEditing = editingLine == id
         if wasEditing { editingLine = nil }
         typingLine = nil
-        if showsAttributeChipsForEditingTask, wasEditing { reload() }
+        if showsChipsForEditingTask, wasEditing { reload() }
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in self?.settle() }
     }
@@ -712,15 +709,7 @@ class PageEditorViewController: ListViewController {
         }
     }
 
-    @objc private func runSecondaryToolbarAction() {
-        if let handler = secondaryToolbarHandler {
-            handler()
-        } else {
-            insertExistingTask()
-        }
-    }
-
-    private func insertExistingTask() {
+    @objc private func insertExistingTask() {
         let anchorID = editingLine
         // A closing sheet gives the caret back to the line that had it, not to the new one.
         view.endEditing(true); settle()
@@ -778,7 +767,7 @@ class PageEditorViewController: ListViewController {
         guard !collectionView.isDragging, !collectionView.isDecelerating, needsRevealEditingLine || changed, let view = textView(for: id), view.isFirstResponder else { return }
 
         needsRevealEditingLine = false
-        if showsAttributeChipsForEditingTask, let cell = cell(forRow: Self.rowPrefix + id.uuidString) {
+        if showsChipsForEditingTask, let cell = cell(forRow: Self.rowPrefix + id.uuidString) {
             collectionView.scrollRectToVisible(cell.frame.insetBy(dx: 0, dy: -8), animated: false)
         }
         view.revealCaret()
@@ -803,14 +792,9 @@ class PageEditorViewController: ListViewController {
         if supportsIndentation {
             outdentToolbarItem.isEnabled = lines.canOutdent(lineID: id)
             indentToolbarItem.isEnabled = lines.canIndent(lineID: id)
-        } else if let action = toolbarAction(for: line) {
-            secondaryToolbarItem.title = action.title
-            secondaryToolbarItem.accessibilityIdentifier = "page.toolbar.lineAction"
-            secondaryToolbarHandler = action.handler
         } else {
-            secondaryToolbarItem.title = AppStrings.localized("page.toolbar.existingTask")
-            secondaryToolbarItem.accessibilityIdentifier = "page.toolbar.existingTask"
-            secondaryToolbarHandler = nil
+            // A line that is a task already takes no other.
+            existingTaskToolbarItem.isHidden = line.taskID != nil
         }
     }
 

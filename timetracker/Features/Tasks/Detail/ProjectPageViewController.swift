@@ -70,7 +70,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override var supportsMultiSelect: Bool { true }
     override var supportsIndentation: Bool { true }
-    override var showsAttributeChipsForEditingTask: Bool { true }
+    override var showsChipsForEditingTask: Bool { true }
     override var documentVerticalInsets: (top: CGFloat?, bottom: CGFloat?)? { (top: 4, bottom: 48) }
     override var pageUndoNoticeName: String? {
         let title = store.task(for: taskID)?.title ?? navigationItem.backButtonTitle ?? ""
@@ -607,14 +607,14 @@ final class ProjectPageViewController: PageEditorViewController {
         if let id = line.taskID { openSubtask(id) }
     }
 
-    override func attributeChips(for line: PageEditorLine) -> PageLineAttributeChips? {
+    override func chips(for line: PageEditorLine) -> PageLineChips? {
         guard line.kind == .task,
               let id = line.taskID,
               !line.isBlank,
               let task = store.task(for: id)
         else { return nil }
         let draft = store.editorDraft(for: task)
-        return PageLineAttributeChips(
+        return .attributes(PageLineAttributeChips(
             taskID: id,
             values: TaskAttributeValues(draft: draft),
             context: TaskAttributeContext(draft: draft, store: store),
@@ -623,7 +623,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 self?.applyAttributes(nextValues, toTaskID: id)
             },
             onToggleSkip: { [weak self] in self?.toggleSkip($0) }
-        )
+        ))
     }
 
     override func actions(for line: PageEditorLine) -> [RowAction] {

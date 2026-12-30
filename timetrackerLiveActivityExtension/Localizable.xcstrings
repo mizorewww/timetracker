@@ -208,6 +208,29 @@
         }
       }
     },
+    "live.timer.openToStop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to open and stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按打开停止"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點按打開停止"
+          }
+        }
+      }
+    },
     "live.timer.stopped": {
       "extractionState": "manual",
       "localizations": {

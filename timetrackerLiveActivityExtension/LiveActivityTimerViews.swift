@@ -133,26 +133,24 @@ struct TimerRowStop: View {
     let undo: LiveActivityTimer.Undo?
 
     var body: some View {
-        if row.stoppedAt == nil {
-            HStack(spacing: 10) {
-                liveActivityStopwatchText(startedAt: row.startedAt, endsAt: row.endsAt)
-                    .font(.subheadline.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(.white)
+        if row.stoppedAt == nil, row.isStopHeld == true {
+            // Nothing draws it again without the app, so it does not wait for its Stop.
+            VStack(alignment: .trailing, spacing: 1) {
+                time
+                Text(String(localized: "live.timer.openToStop"))
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.66))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 76, alignment: .trailing)
-                    .accessibilityIdentifier("liveActivity.lockScreen.timer")
-                let isHeld = row.isStopHeld == true
+            }
+            .frame(width: Self.undoWidth + Self.width, alignment: .trailing)
+        } else if row.stoppedAt == nil {
+            HStack(spacing: 10) {
+                time
                 CircularStopButton(
                     intent: WidgetStopTimerIntent(segmentID: row.id.uuidString),
                     accessibilityLabel: "\(String(localized: "live.action.stop")), \(row.title)"
                 )
-                .opacity(isHeld ? 0.35 : 1)
-                .allowsHitTesting(isHeld == false)
-                .overlay {
-                    if isHeld { InertButton { Color.clear.contentShape(Rectangle()) } }
-                }
                 .frame(width: Self.width)
             }
         } else {
@@ -180,6 +178,17 @@ struct TimerRowStop: View {
                 }
             }
         }
+    }
+
+    private var time: some View {
+        liveActivityStopwatchText(startedAt: row.startedAt, endsAt: row.endsAt)
+            .font(.subheadline.monospacedDigit().weight(.semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .multilineTextAlignment(.trailing)
+            .frame(maxWidth: 76, alignment: .trailing)
+            .accessibilityIdentifier("liveActivity.lockScreen.timer")
     }
 }
 

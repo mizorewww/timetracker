@@ -155,15 +155,17 @@ final class TimelinePlanActions {
     }
 
     @discardableResult
-    func toggleCompletion(_ lineID: UUID, onUndone: (() -> Void)? = nil) -> Bool {
+    func toggleCompletion(_ lineID: UUID, showsToast: Bool = true, onUndone: (() -> Void)? = nil) -> Bool {
         guard let line = store.pageLine(id: lineID) else { return false }
         let presentation = TimelineLinePresentation(line: line, store: store)
         let isCompleted = !presentation.isCompleted
+        // Done with the step of the day is not done with the task.
+        let title = presentation.stepText ?? presentation.title
         let day = TaskRecurrenceDayKey.date(from: line.dayKey, timeZone: Calendar.current.timeZone) ?? Date()
-        let name = String(format: AppStrings.localized(isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"), DayPageViewController.undoDayText(for: day), presentation.title)
+        let name = String(format: AppStrings.localized(isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"), DayPageViewController.undoDayText(for: day), title)
         let undoDay = Self.day(for: PlanChange.Line(line, title: presentation.title))
-        let toastMessage = String(format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), presentation.title)
-        return context.setCompletionWithUndo(isCompleted: isCompleted, name: name, toastMessage: toastMessage, onUndone: { [onUndoNavigate] in
+        let toastMessage = String(format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
+        return context.setCompletionWithUndo(name: name, toastIn: showsToast ? toastHost : nil, toastMessage: toastMessage, onUndone: { [onUndoNavigate] in
             onUndoNavigate?(lineID, undoDay)
             onUndone?()
         }) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }

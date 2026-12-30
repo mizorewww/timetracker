@@ -18,6 +18,8 @@ extension UndoManager.UserInfoKey {
 extension Notification.Name {
     /// Carries `"message"` to show in a buttonless `UndoToast` after a step runs.
     static let undoManagerDidApplyNamedStep = Self("timetracker.undo.didApplyNamedStep")
+    /// The latest step waits to be shown in an `UndoToast` on whatever page is on screen.
+    static let undoManagerDidRecordVisibleStep = Self("timetracker.undo.didRecordVisibleStep")
 }
 
 /// Throwaway target used solely to clear the redo stack without touching undo items.
@@ -72,7 +74,6 @@ extension UndoManager {
         notifies: Bool = true,
         timerChange: TimerChange? = nil,
         retainOwner: Bool = false,
-        at now: Date = Date(),
         handler: @escaping () -> UndoStepOutcome
     ) -> AnyObject {
         let wasDisabled = isUndoRegistrationEnabled == false
@@ -103,7 +104,7 @@ extension UndoManager {
             }
         }
         if let name { setActionName(name) }
-        setActionUserInfoValue(now, forKey: .recordedAt)
+        setActionUserInfoValue(Date(), forKey: .recordedAt)
         if let timerChange {
             setActionUserInfoValue(timerChange, forKey: .timerChange)
         }
@@ -139,40 +140,11 @@ extension UIViewController {
         (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
     }
 
-    /// Drills down through container controllers to the active visible page
-    /// so toasts and notices respect its safe area and bottom bar.
+    /// The page on screen in this container, whose safe area and bottom bar a banner respects.
     var visibleToastHost: UIViewController {
-        var current = self
-        while true {
-            if let split = current as? UISplitViewController,
-               let secondary = split.viewController(for: .secondary)
-            {
-                current = secondary
-            } else if let tab = current as? UITabBarController,
-                      let selected = tab.selectedViewController
-            {
-                current = selected
-            } else if let nav = current as? UINavigationController,
-                      let top = nav.topViewController
-            {
-                current = top
-            } else if let shell = current as? ShellController,
-                      let child = shell.children.first
-            {
-                current = child
-            } else if let root = current as? RootViewController,
-                      let child = root.children.first
-            {
-                current = child
-            } else if let home = current as? HomeViewController,
-                      let active = home.activeToastHost
-            {
-                current = active
-            } else {
-                break
-            }
-        }
-        return current
+        let container = (self as? RootViewController)?.currentPage ?? self
+        let page = (container as? UINavigationController)?.topViewController ?? container
+        return (page as? HomeViewController)?.activeToastHost ?? page
     }
 }
 
@@ -281,16 +253,15 @@ extension SceneContext {
     /// without registering redo.
     @discardableResult
     func setCompletionWithUndo(
-        isCompleted: Bool,
-        name: String? = nil,
-        toastMessage: String? = nil,
+        name: String,
+        toastIn host: UIViewController?,
+        toastMessage: String,
         onUndone: (() -> Void)? = nil,
         apply: (TimeTrackerStore) throws -> CompletionChange
     ) -> Bool {
         guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
         guard change.lines.isEmpty == false || change.tasks.isEmpty == false else { return true }
-        let actionName = name ?? AppStrings.localized(isCompleted ? "task.action.complete" : "task.action.reopen")
-        registerUndo(name: actionName, message: toastMessage, onUndone: onUndone) {
+        registerUndo(name: name, toastIn: host, message: toastMessage, onUndone: onUndone) {
             try $0.restoreCompletion(change)
             return true
         }

@@ -21,6 +21,9 @@ final class RootViewController: UIViewController {
         NotificationCenter.default.addObserver(
             self, selector: #selector(presentUndoNotice), name: .undoManagerDidApplyNamedStep, object: context.undoManager
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(presentLatestUndoStep), name: .undoManagerDidRecordVisibleStep, object: context.undoManager
+        )
     }
 
     @available(*, unavailable)
@@ -43,6 +46,8 @@ final class RootViewController: UIViewController {
         // UI tests wait for this identifier before they touch the app.
         if showsShell { view.accessibilityIdentifier = "app.initialConfiguration.ready" }
     }
+
+    var currentPage: UIViewController? { (children.first as? ShellController)?.currentPage }
 
     // MARK: - Menu commands & window-wide undo
 
@@ -90,24 +95,21 @@ final class RootViewController: UIViewController {
 
     override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         super.motionEnded(motion, with: event)
-        // UIKit asks by itself when the view with the caret has something to undo.
-        guard motion == .motionShake,
-              viewIfLoaded?.window?.firstResponder?.undoManager?.canUndo != true,
-              let history = history(\.canUndo)
-        else {
-            return
-        }
+        guard motion == .motionShake, UIAccessibility.isShakeToUndoEnabled else { return }
+        let undoTitle = history(\.canUndo)?.undoMenuItemTitle, redoTitle = history(\.canRedo)?.redoMenuItemTitle
+        guard let title = undoTitle ?? redoTitle else { return }
         let presenter = topmostPresented
         guard presenter is UIAlertController == false else { return }
-        let alert = UIAlertController(
-            title: history.undoMenuItemTitle,
-            message: nil,
-            preferredStyle: .alert
-        )
+        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+        if undoTitle != nil {
+            alert.addAction(UIAlertAction(title: AppStrings.localized("common.undo"), style: .default) { [weak self] _ in
+                self?.undo(nil)
+            })
+        }
+        if let redoTitle {
+            alert.addAction(UIAlertAction(title: redoTitle, style: .default) { [weak self] _ in self?.redo(nil) })
+        }
         alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
-        alert.addAction(UIAlertAction(title: AppStrings.localized("common.undo"), style: .default) { [weak self] _ in
-            self?.undo(nil)
-        })
         presenter.present(alert, animated: true)
     }
 
@@ -118,12 +120,25 @@ final class RootViewController: UIViewController {
 
     @objc private func presentUndoNotice(_ notification: Notification) {
         guard let message = notification.userInfo?["message"] as? String else { return }
+        UndoToast.showNotice(in: toastHost, message: message)
+    }
+
+    @objc private func presentLatestUndoStep() {
+        UndoToast.showLatest(in: toastHost)
+    }
+
+    /// The page or the sheet on screen, also while what is above it leaves.
+    private var toastHost: UIViewController {
+        // A sheet the router has let go of is still there for a moment.
+        guard context.presentationRouter.sheet != nil || presentedViewController is RoutedSheet == false else {
+            return visibleToastHost
+        }
         var host = topmostPresented
         while host is UIAlertController || host.isBeingDismissed,
               let presenting = host.presentingViewController
         {
             host = presenting
         }
-        UndoToast.showNotice(in: host.visibleToastHost, message: message)
+        return host.visibleToastHost
     }
 }

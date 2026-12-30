@@ -14,6 +14,19 @@ enum UndoToast {
         _ = registerEntry(in: undoManager, message: message, actionName: actionName, undo: undo)
     }
 
+    /// Registers `undo` and shows its toast on whatever page or sheet is on screen, for
+    /// actions that any page, a menu or the timer bar can start.
+    static func show(
+        onScreenOf undoManager: UndoManager?,
+        message: String,
+        actionName: String,
+        timerChange: TimerChange,
+        undo: @escaping () -> UndoStepOutcome
+    ) {
+        _ = registerEntry(in: undoManager, message: message, actionName: actionName, timerChange: timerChange, undo: undo)
+        NotificationCenter.default.post(name: .undoManagerDidRecordVisibleStep, object: undoManager)
+    }
+
     /// Registers `undo` on the window's `UndoManager` and shows a bottom
     /// dismissible toast with an Undo button. When `onOpen` is provided,
     /// tapping the message area runs it and dismisses the toast.
@@ -35,9 +48,14 @@ enum UndoToast {
         if let entry = undoManager?.topRetainedOwner as? UndoToastEntry { present(entry, in: viewController, onOpen: nil) }
     }
 
-    private static func registerEntry(in undoManager: UndoManager?, message: String, actionName: String?, undo: @escaping () -> UndoStepOutcome) -> UndoToastEntry {
+    private static func registerEntry(
+        in undoManager: UndoManager?, message: String, actionName: String?, timerChange: TimerChange? = nil,
+        undo: @escaping () -> UndoStepOutcome
+    ) -> UndoToastEntry {
         let entry = UndoToastEntry(message: message, undoManager: undoManager, undo: undo)
-        undoManager?.record(name: actionName ?? message, owner: entry, retainOwner: true) { entry.performFromUndoManager() }
+        undoManager?.record(name: actionName ?? message, owner: entry, timerChange: timerChange, retainOwner: true) {
+            entry.performFromUndoManager()
+        }
         return entry
     }
 
@@ -56,12 +74,9 @@ enum UndoToast {
         present(toast, in: viewController, announcement: message)
     }
 
-    /// Dismisses any visible toast in `window`. Pass `onlyWithUndoButton: true`
-    /// so buttonless confirmation notices stay visible when the timer bar shows Undo.
-    static func dismiss(in window: UIWindow?, onlyWithUndoButton: Bool = false) {
-        guard let window, let toast = activeToasts.object(forKey: window) else { return }
-        if onlyWithUndoButton, toast.hasUndoButton == false { return }
-        toast.dismiss(animated: true)
+    static func dismiss(in window: UIWindow?) {
+        guard let window else { return }
+        activeToasts.object(forKey: window)?.dismiss(animated: true)
     }
 
     private static func present(
@@ -132,27 +147,22 @@ private final class UndoToastEntry {
     }
 }
 
-/// Takes the touches that `UndoToastView` leaves to it, wherever they start.
-private final class UndoToastButton: UIButton {
-    var claims: (CGPoint) -> Bool = { _ in false }
-
-    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool { claims(point) }
-}
-
-private final class UndoToastView: UIView {
-    let hasUndoButton: Bool
-
+/// One control: a tap anywhere on it undoes, except on the part that opens something.
+private final class UndoToastView: UIControl {
     private let surface = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
     private let stack = UIStackView()
     private let messageLabel = UILabel()
-    private let undoButton = UndoToastButton(configuration: .tinted())
-    private var openControl: UIControl?
+    private let undoButton = UIButton(configuration: .tinted())
+    private var openArea: UIView?
+    private let onOpen: (() -> Void)?
+    private let onUndo: (() -> Void)?
     private var dismissTask: Task<Void, Never>?
     private var onDismissed: (() -> Void)?
     private var isDismissing = false
 
     init(message: String, onOpen: (() -> Void)?, onUndo: (() -> Void)?) {
-        hasUndoButton = onUndo != nil
+        self.onOpen = onOpen
+        self.onUndo = onUndo
         super.init(frame: .zero)
         // Cap the banner so text and button stay side-by-side even at huge AX sizes.
         maximumContentSizeCategory = .accessibilityMedium
@@ -180,35 +190,26 @@ private final class UndoToastView: UIView {
         stack.axis = .horizontal
         stack.alignment = .center
         stack.spacing = 12
-        if let onOpen {
-            let openControl = UIControl()
-            openControl.accessibilityIdentifier = "undo.toast.open"
-            openControl.isAccessibilityElement = true
-            openControl.accessibilityLabel = message
-            openControl.accessibilityTraits = .button
-            openControl.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            openControl.snp.makeConstraints { make in
-                make.height.greaterThanOrEqualTo(Theme.minimumTarget)
-            }
-
+        if onOpen != nil {
             let chevron = UIImageView(image: UIImage(systemName: "chevron.right"))
             chevron.preferredSymbolConfiguration = .init(textStyle: .caption1)
             chevron.tintColor = .tertiaryLabel
             chevron.setContentHuggingPriority(.required, for: .horizontal)
             chevron.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-            let infoStack = UIStackView(arrangedSubviews: [messageLabel, chevron])
-            infoStack.spacing = 6
-            infoStack.alignment = .center
-            infoStack.isUserInteractionEnabled = false
-            infoStack.pin(to: openControl)
-
-            openControl.addAction(UIAction { [weak self] _ in
-                self?.dismiss(animated: true)
-                onOpen()
-            }, for: .touchUpInside)
-            stack.addArrangedSubview(openControl)
-            self.openControl = openControl
+            let area = UIStackView(arrangedSubviews: [messageLabel, chevron])
+            area.spacing = 6
+            area.alignment = .center
+            area.accessibilityIdentifier = "undo.toast.open"
+            area.isAccessibilityElement = true
+            area.accessibilityLabel = message
+            area.accessibilityTraits = .button
+            area.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            area.snp.makeConstraints { make in
+                make.height.greaterThanOrEqualTo(Theme.minimumTarget)
+            }
+            stack.addArrangedSubview(area)
+            openArea = area
         } else {
             // Wrap the label so multi-line text yields width to the trailing Undo button.
             let area = UIView()
@@ -218,7 +219,7 @@ private final class UndoToastView: UIView {
             stack.addArrangedSubview(area)
         }
 
-        if let onUndo {
+        if onUndo != nil {
             var buttonConfiguration = UIButton.Configuration.tinted()
             buttonConfiguration.cornerStyle = .capsule
             buttonConfiguration.title = AppStrings.localized("common.undo")
@@ -237,23 +238,15 @@ private final class UndoToastView: UIView {
                 make.height.greaterThanOrEqualTo(Theme.minimumTarget)
                 make.width.greaterThanOrEqualTo(Theme.minimumTarget)
             }
-            undoButton.addAction(UIAction { _ in
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                onUndo()
-            }, for: .primaryActionTriggered)
-            // All of the banner undoes, except for the part that opens something.
-            undoButton.claims = { [weak self] point in
-                guard let self else { return false }
-                let opens = openControl.map { $0.bounds.contains(self.undoButton.convert(point, to: $0)) } ?? false
-                return opens == false && self.point(inside: undoButton.convert(point, to: self), with: nil)
-            }
             stack.addArrangedSubview(undoButton)
         }
 
-        let insets = hasUndoButton
+        let insets = onUndo != nil
             ? NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 10)
             : NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
         stack.pin(to: surface.contentView, insets: insets)
+        surface.isUserInteractionEnabled = false
+        addTarget(self, action: #selector(handleTap(_:event:)), for: .touchUpInside)
 
         let swipeDown = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipeDown))
         swipeDown.direction = .down
@@ -278,18 +271,24 @@ private final class UndoToastView: UIView {
     }
 
     /// Absorb near-misses within 8pt around the banner so taps in the margin
-    /// never fall through to rows underneath.
+    /// never fall through to rows underneath, also while the banner leaves.
     override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
         bounds.insetBy(dx: -8, dy: -8).contains(point)
     }
 
-    /// A banner on its way out still takes the tap that was meant for it.
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        if isDismissing { return self.point(inside: point, with: event) ? self : nil }
-        guard hasUndoButton, undoButton.point(inside: convert(point, to: undoButton), with: event) else {
-            return super.hitTest(point, with: event)
+    override var isHighlighted: Bool {
+        didSet { undoButton.isHighlighted = isHighlighted }
+    }
+
+    @objc private func handleTap(_: UIControl, event: UIEvent) {
+        guard isDismissing == false else { return }
+        if let openArea, let onOpen, let touch = event.allTouches?.first, openArea.bounds.contains(touch.location(in: openArea)) {
+            dismiss(animated: true)
+            onOpen()
+        } else if let onUndo {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onUndo()
         }
-        return undoButton
     }
 
     /// Stays above `area`, safe area, and the keyboard (including candidate bar changes).
@@ -328,11 +327,11 @@ private final class UndoToastView: UIView {
             }
         }
 
-        let durationSeconds = UIAccessibility.isVoiceOverRunning ? 20 : (hasUndoButton ? 10 : 4)
+        let durationSeconds = UIAccessibility.isVoiceOverRunning ? 20 : (onUndo != nil ? 10 : 4)
         dismissTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(durationSeconds))
             // A finger already down on Undo gets to finish.
-            while self?.undoButton.isTracking == true { try? await Task.sleep(for: .milliseconds(100)) }
+            while self?.isTracking == true { try? await Task.sleep(for: .milliseconds(100)) }
             guard Task.isCancelled == false else { return }
             self?.dismiss(animated: true)
         }

@@ -10,8 +10,8 @@ enum TaskTimerActionKind: Hashable {
 
     var compactSystemImage: String {
         switch self {
-        case .start: "play.circle.fill"
-        case .switchTimer: "arrow.left.arrow.right.circle.fill"
+        // A tap starts the task either way. The word "Switch" stands only where there is room.
+        case .start, .switchTimer: "play.circle.fill"
         case .running: "timer.circle.fill"
         case .stop: "stop.circle.fill"
         }
@@ -121,15 +121,15 @@ extension SceneContext {
             }
             if didStart == true {
                 let taskTitle = store.taskDisplay(for: taskID).title
-                let actionName = if alongside {
-                    String(format: AppStrings.localized("timer.action.startAlongsideTaskFormat"), taskTitle)
-                } else if wasRunning {
-                    String(format: AppStrings.localized("timer.picker.switchTaskFormat"), taskTitle)
-                } else {
-                    String(format: AppStrings.localized("timer.picker.startTaskFormat"), taskTitle)
-                }
-                recordLatestTimerChange(actionName: actionName)
+                // A sheet it closes would take the message with it.
                 onStart()
+                if alongside {
+                    recordLatestTimerChange("timer.action.startAlongsideTaskFormat", message: "timer.toast.startedAlongsideFormat", taskTitle)
+                } else if wasRunning {
+                    recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle)
+                } else {
+                    recordLatestTimerChange("timer.picker.startTaskFormat", message: "timer.toast.startedFormat", taskTitle)
+                }
             }
         }
         guard alongside == false,
@@ -145,8 +145,7 @@ extension SceneContext {
             let taskTitle = store.displayTitle(for: segment)
             let didStop = feedbackRouter.perform { try store.stop(segment: segment) }
             if didStop == true {
-                let actionName = String(format: AppStrings.localized("timer.action.stopTaskFormat"), taskTitle)
-                recordLatestTimerChange(actionName: actionName)
+                recordLatestTimerChange("timer.action.stopTaskFormat", message: "timer.toast.stoppedFormat", taskTitle)
             }
             return
         }
@@ -176,27 +175,28 @@ extension SceneContext {
         }
     }
 
-    private func recordLatestTimerChange(actionName: String) {
+    private func recordLatestTimerChange(_ nameKey: String, message messageKey: String, _ taskTitle: String) {
         guard let latest = store.latestTimerChange(at: Date()),
               undoManager?.topTimerChange != latest.change
         else { return }
         let change = latest.change
-        let recordedAt = latest.date
-        undoManager?.record(
-            name: actionName,
-            owner: store,
-            timerChange: change,
-            at: recordedAt
+        let actionName = String(format: AppStrings.localized(nameKey), taskTitle)
+        UndoToast.show(
+            onScreenOf: undoManager,
+            message: String(format: AppStrings.localized(messageKey), taskTitle),
+            actionName: actionName,
+            timerChange: change
         ) { [feedbackRouter, store] in
-            guard TimerGoBackPolicy.canUndo(startedAt: recordedAt, now: Date()) else {
-                return .refused(String(format: AppStrings.localized("undo.refused.timerExpiredFormat"), actionName))
-            }
-            guard let result = feedbackRouter.perform({ try store.undoTimerChange(change) }) else {
+            do {
+                return try store.undoTimerChange(change).events.isEmpty
+                    ? .refused(AppStrings.localized("undo.refused.timerChanged"))
+                    : .undone
+            } catch let error as SegmentMutationError {
+                return .refused(error.localizedDescription)
+            } catch {
+                feedbackRouter.present(error)
                 return .failed
             }
-            return result.events.isEmpty
-                ? .refused(AppStrings.localized("undo.refused.timerChanged"))
-                : .undone
         }
     }
 
@@ -268,7 +268,7 @@ final class TaskTimerButton: PressableButton {
         case .quiet:
             configuration = .bare
             configuration.baseForegroundColor = kind == .stop ? .systemRed : .secondaryLabel
-            configuration.image = UIImage(systemName: kind.labeledSystemImage)
+            configuration.image = UIImage(systemName: (kind == .switchTimer ? .start : kind).labeledSystemImage)
             configuration.preferredSymbolConfigurationForImage = .init(textStyle: .body)
         case .prominent:
             configuration = .filled()

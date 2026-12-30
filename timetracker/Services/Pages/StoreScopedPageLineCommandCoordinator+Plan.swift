@@ -68,6 +68,7 @@ nonisolated struct PlanChange: Equatable, Sendable {
         let minutes: Int?
         let sortOrder: Double
         let isDeleted: Bool
+        let text: String
 
         init(_ line: PageLine, isDeleted: Bool? = nil) {
             dayKey = line.dayKey
@@ -75,12 +76,13 @@ nonisolated struct PlanChange: Equatable, Sendable {
             minutes = line.minutes
             sortOrder = line.sortOrder
             self.isDeleted = isDeleted ?? (line.deletedAt != nil)
+            text = line.text
         }
     }
 
     enum Task: Equatable, Sendable {
-        case created(UUID, fromInboxItem: UUID?)
-        case returnedToInbox(UUID, item: UUID, itemRevision: UUID)
+        case created(UUID, title: String, fromInboxItem: UUID?)
+        case returnedToInbox(UUID, item: UUID, title: String, notes: String?)
     }
 
     let lineID: UUID
@@ -189,7 +191,7 @@ extension StoreScopedPageLineCommandCoordinator {
                     iconName: TaskVisualPresentation.newTaskSymbolName
                 )
                 resolvedTaskID = task.id
-                created = .created(task.id, fromInboxItem: nil)
+                created = .created(task.id, title: task.title, fromInboxItem: nil)
                 events.insert(.tasksChanged)
             }
 
@@ -244,7 +246,7 @@ extension StoreScopedPageLineCommandCoordinator {
                 context: context
             )
             return (
-                Self.insertion(of: line, task: .created(task.id, fromInboxItem: item.id)),
+                Self.insertion(of: line, task: .created(task.id, title: task.title, fromInboxItem: item.id)),
                 [.inboxChanged, .tasksChanged, .pageLinesChanged]
             )
         }
@@ -287,14 +289,16 @@ extension StoreScopedPageLineCommandCoordinator {
             return (
                 PlanChange(
                     lineID: line.id, before: before, after: PlanChange.Line(line),
-                    task: .returnedToInbox(task.id, item: inboxItem.id, itemRevision: inboxItem.clientMutationID)
+                    task: .returnedToInbox(task.id, item: inboxItem.id, title: inboxItem.title, notes: inboxItem.notes)
                 ),
                 [.pageLinesChanged, .tasksChanged, .inboxChanged]
             )
         }
     }
 
-    /// Puts back what `change` did. Whatever was edited afterwards stays as it is.
+    /// Puts back what `change` did. Whatever was edited afterwards stays as it is: a line
+    /// that was added, or a task that changed places with an inbox item, is only taken
+    /// away again as long as nothing happened to it. Returns no events if nothing was put back.
     func undoPlanChange(_ change: PlanChange) throws -> Set<StoreDomainEvent> {
         try session.withFreshMutationContext { context in
             let now = Date()
@@ -303,41 +307,45 @@ extension StoreScopedPageLineCommandCoordinator {
             guard let line = try context.fetch(
                 FetchDescriptor<PageLine>(predicate: #Predicate { $0.id == lineID })
             ).deduplicatedByID().first else { return [] }
+            let (before, after, current) = (change.before, change.after, PlanChange.Line(line))
+            guard current.isDeleted == after.isDeleted else { return [] }
 
             var events: Set<StoreDomainEvent> = []
             let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+            if before.isDeleted, !after.isDeleted {
+                let task = try line.taskID.flatMap { try taskRepo.task(id: $0) }
+                guard current.dayKey == after.dayKey, current.startsAt == after.startsAt,
+                      current.minutes == after.minutes, current.text == after.text, line.completedAt == nil,
+                      task?.completedAt.map({ $0 > line.createdAt }) != true
+                else { return [] }
+            }
             switch change.task {
-            case let .created(taskID, itemID):
-                // A task that got something of its own stays, and only leaves the day.
+            case let .created(taskID, title, itemID):
                 let item = try itemID.flatMap { try Self.inboxItem(id: $0, context: context) }
-                if let task = try taskRepo.task(id: taskID),
-                   try Self.isLonelyTask(
-                       task, excludingLineID: lineID, notes: item?.notes, taskRepo: taskRepo, context: context
-                   )
-                {
-                    if itemID != nil {
-                        guard let item, item.deletedAt != nil else {
-                            throw StoreScopedInboxMutationError.inboxChanged
-                        }
-                        restore(item, now: now, deviceID: deviceID)
-                        events.insert(.inboxChanged)
-                    }
-                    task.markDeleted(at: now, deviceID: deviceID)
-                    events.insert(.tasksChanged)
+                guard let task = try taskRepo.task(id: taskID), task.title == title, (itemID == nil) == (item?.deletedAt == nil),
+                      try Self.isLonelyTask(
+                          task, excludingLineID: lineID, notes: item?.notes, taskRepo: taskRepo, context: context
+                      )
+                else { return [] }
+                if let item {
+                    restore(item, now: now, deviceID: deviceID)
+                    events.insert(.inboxChanged)
                 }
-            case let .returnedToInbox(taskID, itemID, itemRevision):
-                guard let item = try Self.inboxItem(id: itemID, context: context), item.clientMutationID == itemRevision,
+                task.markDeleted(at: now, deviceID: deviceID)
+                events.insert(.tasksChanged)
+            case let .returnedToInbox(taskID, itemID, title, notes):
+                guard let item = try Self.inboxItem(id: itemID, context: context), item.deletedAt == nil,
+                      item.isCompleted == false, item.title == title, item.notes == notes,
                       let task = try context.fetch(
                           FetchDescriptor<TaskNode>(predicate: #Predicate { $0.id == taskID })
                       ).deduplicatedByID().first
-                else { throw StoreScopedInboxMutationError.inboxChanged }
+                else { return [] }
                 item.markDeleted(at: now, deviceID: deviceID)
                 restore(task, now: now, deviceID: deviceID)
                 events.formUnion([.inboxChanged, .tasksChanged])
             case nil: break
             }
 
-            let (before, after, current) = (change.before, change.after, PlanChange.Line(line))
             var changed = false
             // The day and the time say where the line is, so they only go back together.
             if before.dayKey != after.dayKey || before.startsAt != after.startsAt,
@@ -352,7 +360,7 @@ extension StoreScopedPageLineCommandCoordinator {
                 line.minutes = before.minutes
                 changed = true
             }
-            if before.isDeleted != after.isDeleted, current.isDeleted == after.isDeleted {
+            if before.isDeleted != after.isDeleted {
                 line.deletedAt = before.isDeleted ? now : nil
                 changed = true
             }

@@ -10771,19 +10771,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show in Place"
+            "value": "Show"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "放回原处"
+            "value": "显示"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "放回原處"
+            "value": "顯示"
           }
         }
       }
@@ -19395,19 +19395,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose Existing Task"
+            "value": "Add Existing Task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选已有任务"
+            "value": "放进已有任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選已有任務"
+            "value": "放進已有任務"
           }
         }
       }

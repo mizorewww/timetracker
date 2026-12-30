@@ -411,6 +411,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
             self?.toggleHideCompleted()
         })
+        button.accessibilityLabel = AppStrings.localized(isHiding ? "project.menu.showCompleted" : "project.menu.hideCompleted")
         button.accessibilityIdentifier = "project.completed.hide"
         return .customView(configuration: .init(customView: button, placement: .trailing()))
     }

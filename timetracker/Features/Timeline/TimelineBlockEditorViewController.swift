@@ -215,7 +215,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 .filter { $0.id != editedLine?.id }
                 .compactMap { TimelineLinePresentation(line: $0, store: store).title.nilIfEmpty }
             if !conflicts.isEmpty {
-                timeRows.append(.message(id: "conflictWarning", text: String(format: AppStrings.localized("timeline.editor.conflictWarningFormat"), conflicts.joined(separator: "、")), symbol: "exclamationmark.triangle.fill", color: .systemOrange))
+                timeRows.append(.message(id: "conflictWarning", text: String(format: AppStrings.localized("timeline.editor.conflictWarningFormat"), conflicts.joined(separator: "、")), symbol: "exclamationmark.triangle.fill", color: Theme.conflict))
             }
         }
 

@@ -124,7 +124,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
 
         metaLabel.attributedText = meta(item, style: style)
         // The end may go below the start, but must be there.
-        metaLabel.numberOfLines = narrow ? 2 : 1
+        metaLabel.numberOfLines = narrow ? 3 : 1
         metaLabel.adjustsFontSizeToFitWidth = !crowded
         let titleStyle: UIFont.TextStyle = narrow ? .footnote : .subheadline
         titleLabel.numberOfLines = crowded ? 4 : 2
@@ -190,15 +190,16 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         ].compactMap(\.self).joined(separator: ", ")
     }
 
-    /// Orange says that it runs into its neighbor. "Yesterday" or "tomorrow" takes
-    /// the place of the duration.
+    /// That it runs into its neighbor, or "yesterday" or "tomorrow", takes the
+    /// place of the duration.
     private func meta(_ item: TimelinePlanBlockItem, style: UIFont.TextStyle) -> NSAttributedString {
         let place = item.placement
         let conflict = place.isConflicting
         let oneDay = Calendar.current.isDate(place.fullInterval.start, inSameDayAs: place.fullInterval.end)
-        return NSAttributedString(string: conflict || !oneDay ? item.timeRangeText : "\(item.timeRangeText) · \(item.durationText)", attributes: [
+        let more = conflict ? AppStrings.localized("timeline.conflict") : oneDay ? item.durationText : nil
+        return NSAttributedString(string: [item.timeRangeText, more].compactMap(\.self).joined(separator: place.isNarrowConflict ? "\n" : " · "), attributes: [
             .font: Theme.font(style, weight: conflict ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection),
-            .foregroundColor: conflict ? UIColor.systemOrange : .secondaryLabel,
+            .foregroundColor: conflict ? Theme.conflict : .secondaryLabel,
         ])
     }
 }

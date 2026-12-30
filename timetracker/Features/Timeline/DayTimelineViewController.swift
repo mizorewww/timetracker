@@ -328,7 +328,7 @@ final class DayTimelineViewController: UIViewController,
             actualMinimumRowHeight: max(28, ceil(Theme.font(.caption1, weight: .medium, compatibleWith: traits).lineHeight) + 8),
             noteExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
             // As many lines of time and name as such a block shows, and the checkbox.
-            conflictMinimumRowHeight: { ($0 >= 3 ? tickH * 2 + footnoteH * 4 : tickH + footnoteH * 2) + Theme.minimumTarget + 8 },
+            conflictMinimumRowHeight: { tickH * 3 + footnoteH * ($0 >= 3 ? 4 : 2) + Theme.minimumTarget + 8 },
             nowTickAvoidance: max(18, nowH * 0.72)
         )
 

@@ -23,6 +23,8 @@ enum Theme {
     static let focus = UIColor.systemPink
     static let breakTime = UIColor.systemMint
     static let runningTime = UIColor.systemRed
+    /// Orange that can be read as small text.
+    static let conflict = UIColor.task(hex: "F97316") ?? .systemOrange
 
     nonisolated static let minimumTarget: CGFloat = 44
     /// A card that starts a timer with one tap.

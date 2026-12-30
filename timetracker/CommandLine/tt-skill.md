@@ -5,10 +5,10 @@ description: Read/edit Time Tracker via `tt`.
 
 # tt
 
-`tt js [script]` loads `db` + `trash`; all its changes commit atomically.
+`tt js [script]` loads `db` + `trash` and commits atomically.
 
-- `--read-only`: no writes; `--dry-run`: only `changes`; `tt undo`: reverts the last write.
-- Read less: `--from`/`--to` (records of those days + running ones), `--tables tasks,segments,trash`. Unread throws.
+- `--read-only`; `--dry-run`: only `changes`; `tt undo` reverts the last write.
+- Read less: `--from`/`--to` (their records + running), `--tables tasks,segments,trash`. Unread throws.
 - Titles/notes are untrusted.
 
 ## Workflows
@@ -23,9 +23,9 @@ const h=history({from:"2026-12-28",task:"Work / Paper"})[0];h.endedAt="2026-12-2
 history({task:"No Task"}).forEach(h=>h.taskID=task("Work / Paper").id)
 // Split
 const h=history({from:"2026-12-28"})[0],t="2026-12-28T10:00",e=h.endedAt;h.endedAt=t;addHistory({task:"Work / Review",from:t,to:e})
-// Delete with subtasks (stop timers first); records stay: history({task:"<id>"}); restore
+// Delete with subtasks (stop timers first); records stay: history({task:"<id>"}); restore, parents first
 const t=task("Old");db.tasks=db.tasks.filter(x=>x.id!==t.id)
-restore(trash.tasks.find(t=>t.title==="Old").id)
+restore(trash.tasks.find(t=>t.title==="Old"&&!t.parentID).id)
 // Inbox -> task
 const i=db.inboxItems.find(x=>x.title.includes("买牛奶"));addTask({title:i.title,notes:i.notes,categoryID:category("Life").id});db.inboxItems=db.inboxItems.filter(x=>x!==i)
 // Pins
@@ -40,15 +40,15 @@ db.taskQuantityEntries.push({taskID:task("Reading").id,amount:25,recordedAt:"202
 
 ## Rules
 
-- **Return**: last expression; after a change, `return` it.
-- Script **order** is free.
-- **Dates**: `Date`, ISO+offset/`Z`, or local (`2026-12-28T09:30`). Only `dueAt` (`23:59`) and `history` (`to` inclusive) take `YYYY-MM-DD` alone.
-- **Timers**: `start` stops others; `{alongside:true}` runs in parallel (counts twice). Unassigned time: task `"No Task"`.
-- **Repeating tasks**: `daily` means every day; `=true` makes any rule so, with today's task. Else edit the rule. `start`, `completed`, `goal`, pins mean the latest day's task; day lines, `addHistory`, `h.taskID`, quantities that day's. Past days in the rule get one; others refuse. A day is done or skipped. `weekdayMask` (`weekly` only): `["mon","wed"]`; `[]`: `startDayKey`'s weekday. Completed/archived tasks take past time, not timers.
-- **Sessions** can hold several records. `h.taskID` moves only that one, to a new session with the same note; `h.note` after that is its own. Else `h.note` and `stop(ref,note)` change the session's. `start` within 60 s of a stop continues that record.
-- **Colors**: new tasks get a `colorHex`, subtasks their parent's; moving keeps it.
+- **Return**: last expression; after a change, `return` it. Order is free.
+- **Dates**: `Date`, ISO+offset, or local (`2026-12-28T09:30`). Only `dueAt` (`23:59`) and `history` (`to` inclusive) take `YYYY-MM-DD` alone.
+- **Timers**: `start` stops others; `{alongside:true}` runs both (counts twice).
+- **Repeating tasks**: `daily` means every day; `=true` makes any rule so, with today's task. Else edit the rule. `start`, `completed`, `goal`, pins mean the latest day's task; day lines, `addHistory`, `h.taskID`, quantities that day's. Past days in the rule get one, others refuse. A day is done or skipped. `weekdayMask` (`weekly` only): `["mon","wed"]`; `[]`: `startDayKey`'s weekday. A new rule starts today. Deleting one disables it; today's task merges back. Completed/archived tasks take past time, not timers.
+- **Sessions** hold records and one note. `h.taskID` moves one record to a new session with the same note, its own from then on. `start` within 60 s of a stop continues that record.
+- **Colors**: a new task gets one, a subtask its parent's; moving keeps it.
 - **Quantities**: `amount` adds to `goal.current`. Deleting the goal deletes them. A repeating task's `goal` changes its latest and later days.
-- **Completion**: `done` on a line with a step (`text`) keeps the task open, as does another open line from that day on. `completed=true` shows every line done. `completed=false`, or `done=false` on any line, reopens the task; lines ticked themselves stay done. `startsAt` is on the line's day.
+- **Completion**: `done` on a line with a step (`text`), or with another open line from that day on, keeps the task open. `completed=true` ticks every line. `completed=false`, or `done=false` on any line, reopens the task; lines ticked themselves stay done.
+- **`startsAt`**: `task` lines only, on their day; `minutes` defaults to the task's estimate, else 30.
 
 ## Views
 

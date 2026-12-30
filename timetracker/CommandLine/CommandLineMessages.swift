@@ -45,6 +45,14 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
         let after: [String: JSONValue]?
     }
 
+    /// What a script that deletes rows had read: the range of its records, and
+    /// when each row of each table last changed.
+    struct Known: Codable, Equatable, Sendable {
+        let from: String?
+        let to: String?
+        let versions: [String: [String: String]]
+    }
+
     /// A tick on a task or a page line; the app decides what it completes.
     struct Completion: Codable, Equatable, Sendable {
         let table: String
@@ -63,6 +71,8 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
     }
 
     let changes: [RowChange]
+    /// Only when rows are deleted.
+    var known: Known?
     /// Applied after row changes.
     var completions: [Completion] = []
     /// The timers to stop, before row changes are applied.

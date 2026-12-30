@@ -151,6 +151,8 @@ nonisolated struct CommandLineService: Sendable {
 
         try checkConflicts(commit.completions, created: upsertedByTable, in: preState, context: context)
 
+        let versions = try commit.known == nil ? [:] : touchedTables.reduce(into: [:]) { $0[$1.name] = try $1.versions(reader: reader) }
+
         // 2. Stop timers first.
         let ledger = LedgerTransaction(context: context, now: now)
         for stop in commit.stops {
@@ -191,6 +193,10 @@ nonisolated struct CommandLineService: Sendable {
             deletedSegSessions: deletedSegSessions, isUndo: isUndo, ledger: ledger,
             now: now, deviceID: deviceID, reader: reader
         )
+
+        if let known = commit.known {
+            try checkCascade(deletedByTable, known: known, versions: versions, in: preState, tables: touchedTables, reader: reader)
+        }
 
         // 4. Sync TimeSession bounds from segments, and align open Pomodoro runs using App's shared helper.
         try adjustSessionsAndPomodoro(
@@ -542,6 +548,49 @@ nonisolated struct CommandLineService: Sendable {
         if !unexpected.isEmpty {
             throw CommandLineError(code: .conflict, message: "Cannot undo: would delete rows added later: \(unexpected.prefix(8).joined(separator: ", ")).")
         }
+    }
+
+    /// Only what the script had read may go with the rows that it deletes.
+    private func checkCascade(
+        _ deleted: [String: Set<UUID>], known: CommandLineCommit.Known, versions: [String: [UUID: Date]],
+        in preState: WritableState, tables: [any AnyDatabaseTable], reader: DatabaseReader
+    ) throws {
+        var unread: [String] = [], unreadTables: Set<String> = [], unreadDays: Set<String> = []
+        for table in tables {
+            let live = try table.liveIDs(reader: reader)
+            let gone = (preState[table.name] ?? [:]).filter { !live.contains($0.key) && deleted[table.name]?.contains($0.key) != true }
+            let titles = try gone.isEmpty ? [:] : table.titleByID(reader: reader)
+            for (id, row) in gone {
+                let version = known.versions[table.name]?[id.uuidString]
+                if version != nil, version == versions[table.name]?[id]?.toJSON.stringValue { continue }
+                let name = "\(table.name) (\(id.uuidString))\(titles[id].map { " \"\($0)\"" } ?? "")\(table.name == "segments" ? " \(span(of: row))" : "")"
+                if known.versions[table.name] == nil {
+                    unread.append(name)
+                    unreadTables.insert(table.name)
+                } else if version == nil, table.name == "segments", !isRead(row, by: known) {
+                    unread.append(name)
+                    unreadDays.formUnion([row["startedAt"], row["endedAt"]].compactMap { ($0?.stringValue?.prefix(10)).map(String.init) })
+                } else {
+                    throw CommandLineError(code: .conflict, message: "\(name): \(version == nil ? "added" : "changed") since read, and would be deleted too.")
+                }
+            }
+        }
+        guard !unread.isEmpty else { return }
+        var hints: [String] = []
+        if !unreadTables.isEmpty { hints.append("Add \(unreadTables.sorted().joined(separator: ",")) to --tables.") }
+        if let first = unreadDays.min(), let last = unreadDays.max() { hints.append("Read \(first) to \(last) too, or delete only the segments that were read.") }
+        throw CommandLineError(code: .refused, message: "This would also delete what was not read: \(unread.sorted().joined(separator: "; ")). \(hints.joined(separator: " "))")
+    }
+
+    /// Whether a time record is in the range that was read.
+    private func isRead(_ segment: [String: JSONValue], by known: CommandLineCommit.Known) -> Bool {
+        func date(_ value: String?) -> Date? { value.flatMap(CommandLineDate.parse) }
+        guard let start = date(segment["startedAt"]?.stringValue) else { return true }
+        return start < date(known.to) ?? .distantFuture && date(segment["endedAt"]?.stringValue) ?? .distantFuture > date(known.from) ?? .distantPast
+    }
+
+    private func span(of segment: [String: JSONValue]) -> String {
+        ["startedAt", "endedAt"].map { "\($0) \(segment[$0]?.stringValue.map { CommandLineDate.short($0) } ?? "null")" }.joined(separator: ", ")
     }
 
     @MainActor

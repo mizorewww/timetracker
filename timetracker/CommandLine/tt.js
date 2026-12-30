@@ -618,7 +618,11 @@
     const stopMap = new Map()
     for (const s of stops) stopMap.set(s.segmentID, { segmentID: s.segmentID, note: s.note ?? stopMap.get(s.segmentID)?.note ?? null })
     const ticks = [...completions.values()].filter(c => db[c.table].some(r => r.id === c.id))
-    return [JSON.stringify({ changes, completions: ticks, stops: [...stopMap.values()], starts }), JSON.stringify(logs)]
+    // Other rows go with a deleted one. The app checks that this script knew them.
+    const known = changes.some(c => !c.after)
+      ? { from: readFrom, to: readTo, versions: Object.fromEntries(readList.map(s => [s.name, Object.fromEntries([...originalDB.get(s.name)].map(([id, r]) => [id, r.updatedAt]))])) }
+      : undefined
+    return [JSON.stringify({ changes, known, completions: ticks, stops: [...stopMap.values()], starts }), JSON.stringify(logs)]
   }
 
   // MARK: Commands for people

@@ -633,17 +633,18 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     override func chips(for line: PageEditorLine) -> PageLineChips? {
-        guard line.kind == .task,
-              let id = line.taskID,
-              !line.isBlank,
-              let task = store.task(for: id)
-        else { return nil }
-        let draft = store.editorDraft(for: task)
+        guard line.kind == .task else { return nil }
+        // They stand below a new task before it is saved. Coming with the save, they would move what is below.
+        let id = line.taskID ?? line.id
+        let task = store.task(for: id)
+        let draft = task.map(store.editorDraft) ?? TaskEditorDraft(parentID: nil)
+        let values = TaskAttributeValues(draft: draft)
         return .attributes(PageLineAttributeChips(
             taskID: id,
-            values: TaskAttributeValues(draft: draft),
+            isEnabled: task != nil,
+            values: values,
             context: TaskAttributeContext(draft: draft, store: store),
-            valuesWhenOpened: attributesWhenOpened(of: id, now: TaskAttributeValues(draft: draft)),
+            valuesWhenOpened: task == nil ? values : attributesWhenOpened(of: id, now: values),
             presenter: self,
             onChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: id)

@@ -282,8 +282,6 @@ class PageEditorViewController: ListViewController {
             let showChips = showsChipsForEditingTask
                 && editingLine == line.id
                 && line.kind == .task
-                && line.taskID != nil
-                && !line.isBlank
             var row = ListRow(
                 id: Self.rowPrefix + line.id.uuidString,
                 content: RowContent(

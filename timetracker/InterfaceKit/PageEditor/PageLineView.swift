@@ -4,6 +4,8 @@ import UIKit
 /// Inline attribute chips payload for a focused task row in a project page.
 struct PageLineAttributeChips {
     let taskID: UUID
+    /// Not before the task is saved.
+    let isEnabled: Bool
     let values: TaskAttributeValues
     let context: TaskAttributeContext
     let valuesWhenOpened: TaskAttributeValues
@@ -202,6 +204,8 @@ final class PageLineView: UIView {
 
         switch chips {
         case let .attributes(attributeChips):
+            attributeChipsView.isUserInteractionEnabled = attributeChips.isEnabled
+            attributeChipsView.alpha = attributeChips.isEnabled ? 1 : 0.5
             attributeChipsView.presenter = attributeChips.presenter
             attributeChipsView.onChange = attributeChips.onChange
             attributeChipsView.onToggleSkip = attributeChips.onToggleSkip

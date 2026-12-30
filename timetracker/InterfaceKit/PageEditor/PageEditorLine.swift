@@ -23,6 +23,8 @@ struct PageEditorLine: Identifiable, Hashable {
     var parentID: UUID?
     var isStep = false
     var task: Task?
+    /// Belongs to the page but is not on it, as finished tasks that are hidden.
+    var isHidden = false
 
     var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var isEmptyDraft: Bool { taskID == nil && isBlank }
@@ -360,12 +362,32 @@ extension [PageEditorLine] {
         return next
     }
 
+    /// The lines after an edit of `before`, with the places of those that are new or moved worked out among the
+    /// `hidden` ones too. These stay where they are, so that what was written is found there once they show again.
+    func placed(after before: [PageEditorLine], among hidden: [PageEditorLine]) -> [PageEditorLine] {
+        guard hidden.isEmpty == false else { return self }
+        let old = Dictionary(uniqueKeysWithValues: before.map { ($0.id, $0) })
+        var moved = Set(filter { old[$0.id]?.sortOrder != $0.sortOrder || old[$0.id]?.parentID != $0.parentID }.map(\.id))
+        var all = self
+        for line in hidden {
+            let next = all.firstIndex {
+                $0.parentID == line.parentID && $0.sortOrder > line.sortOrder && !moved.contains($0.id)
+            }
+            all.insert(line, at: next ?? all.count)
+        }
+        for index in all.indices where moved.remove(all[index].id) != nil {
+            all.assignSortOrder(at: index, before: moved)
+        }
+        return all
+    }
+
     /// Computes `sortOrder` at `index` strictly among siblings sharing the same `parentID`.
-    mutating func assignSortOrder(at index: Int) {
+    /// Those in `unplaced` have none yet.
+    mutating func assignSortOrder(at index: Int, before unplaced: Set<UUID> = []) {
         guard indices.contains(index) else { return }
         let parent = self[index].parentID
         let prevIndex = (0 ..< index).last(where: { self[$0].parentID == parent })
-        let nextIndex = ((index + 1) ..< count).first(where: { self[$0].parentID == parent })
+        let nextIndex = ((index + 1) ..< count).first(where: { self[$0].parentID == parent && !unplaced.contains(self[$0].id) })
         let before = prevIndex.map { self[$0].sortOrder }
         let after = nextIndex.map { self[$0].sortOrder }
         let placed: Double? = switch (before, after) {

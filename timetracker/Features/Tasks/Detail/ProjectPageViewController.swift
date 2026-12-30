@@ -542,9 +542,9 @@ final class ProjectPageViewController: PageEditorViewController {
         func appendTask(_ node: TaskNode, parentLineID: UUID?) {
             let isFinished = isTaskDone(node) && hasOpenDescendant(node) == false
             if isFinished { finished.append(node) }
-            if isFinished == false || hideCompleted == false {
-                result.append(makeEditorLine(for: node, parentLineID: parentLineID))
-            }
+            var line = makeEditorLine(for: node, parentLineID: parentLineID)
+            line.isHidden = isFinished && hideCompleted
+            result.append(line)
             for child in directSubtasks(of: node) {
                 appendTask(child, parentLineID: node.id)
             }

@@ -20649,6 +20649,29 @@
         }
       }
     },
+    "timeline.undo.partReopenedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”: reopened the %2$@ part"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”重开了 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」重開了 %2$@ 這一段"
+          }
+        }
+      }
+    },
     "timeline.undo.removed": {
       "localizations": {
         "en": {

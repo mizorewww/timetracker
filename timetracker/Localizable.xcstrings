@@ -19372,7 +19372,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Due %@"
+            "value": "%@ due"
           }
         },
         "zh-Hans": {

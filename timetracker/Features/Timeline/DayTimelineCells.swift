@@ -195,11 +195,10 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     private func meta(_ item: TimelinePlanBlockItem, style: UIFont.TextStyle) -> NSAttributedString {
         let place = item.placement
         let conflict = place.isConflicting
-        let muted: UIColor = item.presentation.isCompleted ? .tertiaryLabel : .secondaryLabel
         let oneDay = Calendar.current.isDate(place.fullInterval.start, inSameDayAs: place.fullInterval.end)
         return NSAttributedString(string: conflict || !oneDay ? item.timeRangeText : "\(item.timeRangeText) · \(item.durationText)", attributes: [
             .font: Theme.font(style, weight: conflict ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection),
-            .foregroundColor: conflict ? .systemOrange : muted,
+            .foregroundColor: conflict ? UIColor.systemOrange : .secondaryLabel,
         ])
     }
 }

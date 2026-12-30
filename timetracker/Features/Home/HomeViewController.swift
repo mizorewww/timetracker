@@ -278,9 +278,9 @@ final class HomeViewController: UIViewController {
         let isToday = Calendar.current.isDateInToday(selectedDay)
         let isPhone = splitViewController == nil
         navigationItem.leftBarButtonItem = isPhone && !isToday ? todayItem : nil
-        navigationItem.rightBarButtonItems = [
-            isPhone ? settingsItem : (isToday ? nil : todayItem), isWide ? nil : modeItem,
-        ].compactMap(\.self)
+        let trailing = isPhone ? settingsItem : (isToday ? nil : todayItem)
+        let mode = isWide ? nil : modeItem
+        navigationItem.rightBarButtonItems = [trailing, trailing != nil && mode != nil ? .fixedSpace(0) : nil, mode].compactMap(\.self)
     }
 
     private func presentCalendarPicker() {

@@ -57,7 +57,8 @@ class TaskAttributeSheetViewController: UIViewController, UIAdaptivePresentation
             primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
         )
         navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
-            self?.dismiss(animated: true) { self?.save() }
+            guard let self else { return }
+            dismiss(animated: true) { self.save() }
         })
     }
 

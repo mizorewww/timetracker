@@ -27,3 +27,35 @@ nonisolated enum TaskTrackingAvailabilityService {
             .subtracting(recurrenceOccurrences.filter { $0.skippedAt != nil }.map(\.generatedTaskID))
     }
 }
+
+/// Which task gets time that has passed. It happened, whatever became of the
+/// task since: a completed or archived one takes it and stays as it is.
+nonisolated struct RecordTaskRule {
+    let taskByID: [UUID: TaskNode]
+    let recurrence: TaskRecurrenceFacts
+
+    /// A repeating task has one for each day; the record goes to that of the day
+    /// it starts on. Nil for unassigned time.
+    func task(for taskID: UUID, startingAt date: Date) throws -> TaskNode? {
+        guard taskID != TimeSession.unassignedTaskID else { return nil }
+        let dayKey = Self.dayKey(date), id = recurrence.workTaskID(for: taskID, on: dayKey), day = recurrence.occurrence(ofTask: id)
+        guard let task = taskByID[id] else { throw TimeTrackingRepositoryError.taskUnavailable(.deleted) }
+        if recurrence.incompleteTemplateTaskIDs.contains(id)
+            || (recurrence.isRepeating(day?.templateTaskID ?? id) && day?.occurrenceDayKey != dayKey)
+        {
+            throw TimeTrackingRepositoryError.taskUnavailable(.noTaskOnDay)
+        }
+        if day?.skippedAt != nil { throw TimeTrackingRepositoryError.taskUnavailable(.skippedDay) }
+        return task
+    }
+
+    /// Whether an edit asks for the task anew: it names another one, or takes
+    /// the record of a repeating one to another day.
+    func isAsked(for taskID: UUID, replacing current: UUID, from oldStart: Date, to newStart: Date) -> Bool {
+        taskID != current || (recurrence.occurrence(ofTask: taskID) != nil && Self.dayKey(oldStart) != Self.dayKey(newStart))
+    }
+
+    private static func dayKey(_ date: Date) -> String {
+        TaskRecurrenceDayKey.value(for: date, timeZone: .autoupdatingCurrent)
+    }
+}

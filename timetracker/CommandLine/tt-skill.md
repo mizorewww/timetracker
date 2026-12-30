@@ -47,7 +47,7 @@ const g=db.taskQuantityGoals.find(x=>x.taskID===task("Reading").id);db.taskQuant
 - **Return**: last expression; after a mutation, `return` it.
 - **Dates**: `Date`, ISO+offset/`Z`, or local (`2026-12-28T09:30`). Only `dueAt` (`23:59`) and `history` (`to` inclusive) take `YYYY-MM-DD` alone.
 - **Timers**: `start` stops others at the same instant; `{alongside:true}` runs in parallel. Unassigned time is the task `"Unsorted"`/`"未归类"` (ID all zeros). `daily=true` creates today's instance.
-- **Repeating tasks**: `start`, `completed`, pins mean the latest day's task; day lines, `addHistory`, `h.taskID` that day's. Refused: a day without one, and new time for a completed, skipped or archived task.
+- **Repeating tasks**: `start`, `completed`, pins mean the latest day's task; day lines, `addHistory`, `h.taskID` that day's. A day without one is refused. Completed and archived tasks take past time, not timers.
 - **Sessions**: one can hold several records. `h.taskID` moves only that record, to a new session with the same note. The note is the session's: `h.note` and `stop(ref,note)` replace it for all. `start` within 60 s of stopping goes on with the old record.
 - **Parallel time** counts twice in summed `minutes`; merge overlaps for clock time.
 - **Quantities & completion**: `amount` adds to `goal.current`. Its unit cannot change once it has entries; deleting it deletes them. `done` on a line with a step (`text`) keeps the task open. `startsAt` must be on the line's day.

@@ -127,7 +127,7 @@ struct TaskRecurrenceWorkEligibilityTests {
     }
 
     @Test
-    func timerPomodoroAndManualTimeRejectTemplateAndAcceptGeneratedOccurrence() throws {
+    func timerAndPomodoroRejectTheTemplateAndPastTimeGoesToItsDay() throws {
         let fixture = try makeFixture()
         let timer = StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: fixture.container),
@@ -171,13 +171,13 @@ struct TaskRecurrenceWorkEligibilityTests {
         #expect(throws: TimeTrackingRepositoryError.taskUnavailable(.noTaskOnDay)) {
             _ = try timeRepository.addManualSegment(
                 taskID: fixture.templateTaskID,
-                startedAt: fixture.now.addingTimeInterval(-120),
-                endedAt: fixture.now.addingTimeInterval(-60),
+                startedAt: fixture.now.addingTimeInterval(-86520),
+                endedAt: fixture.now.addingTimeInterval(-86460),
                 note: nil
             )
         }
         let manual = try timeRepository.addManualSegment(
-            taskID: fixture.generatedTaskID,
+            taskID: fixture.templateTaskID,
             startedAt: fixture.now.addingTimeInterval(-120),
             endedAt: fixture.now.addingTimeInterval(-60),
             note: nil

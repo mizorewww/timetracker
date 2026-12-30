@@ -29,6 +29,11 @@ nonisolated extension SwiftDataTaskRepository {
         ).contains(id) ? task : nil
     }
 
+    func recordTaskRule() throws -> RecordTaskRule {
+        let tasks = try allNodes()
+        return try RecordTaskRule(taskByID: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }), recurrence: recurrenceFacts(tasks: tasks))
+    }
+
     /// Why `directWorkTask` has none.
     func trackingObstacle(id: UUID) throws -> TaskTrackingObstacle {
         let branch = try lineage(of: id)

@@ -25,9 +25,13 @@ struct StoreScopedSegmentCommandCoordinator {
             let (segment, run) = try target(draft.segmentID, expecting: draft.baseline, in: ledger)
             if draft.isActive, draft.startedAt > ledger.now { throw SegmentMutationError.activeTimerStartInFuture }
             let endedAt = draft.isActive ? nil : draft.endedAt
+            let oldStart = segment.startedAt
             try Self.noteSession(of: segment, in: ledger)
             try ledger.time.updateSegment(segmentID: segment.id, startedAt: draft.startedAt, endedAt: endedAt)
-            try Self.assign([segment.id: taskID], in: ledger)
+            let rule = try ledger.tasks.recordTaskRule()
+            if rule.isAsked(for: taskID, replacing: segment.taskID, from: oldStart, to: draft.startedAt) {
+                try Self.assign([segment.id: taskID], rule: rule, in: ledger)
+            }
             try ledger.setNote(draft.note, of: segment)
             try Self.noteSession(of: segment, in: ledger)
             if let run {
@@ -37,14 +41,25 @@ struct StoreScopedSegmentCommandCoordinator {
         }
     }
 
-    /// Gives records to other tasks, and no others with them. A session whose
-    /// records all go to one task goes along; otherwise those that leave it get
-    /// a session of their own, with the same note. A running one ends the timer
-    /// its new task already has.
-    static func assign(_ taskIDs: [UUID: UUID], in ledger: LedgerTransaction) throws {
-        let moved = try ledger.time.segments(ids: Set(taskIDs.keys)).filter { $0.taskID != taskIDs[$0.id] }
+    /// Gives records to the tasks named for them, and no others with them. A
+    /// session whose records all go to one task goes along; otherwise those that
+    /// leave it get a session of their own, with the same note. A running one
+    /// needs a task that can be timed, and ends the timer that has already.
+    static func assign(_ names: [UUID: UUID], rule: RecordTaskRule, in ledger: LedgerTransaction) throws {
+        var taskIDs: [UUID: UUID] = [:]
+        let named = try ledger.time.segments(ids: Set(names.keys))
+        for record in named {
+            guard let name = names[record.id] else { continue }
+            do {
+                let taskID = try rule.task(for: name, startingAt: record.startedAt)?.id ?? name
+                if record.endedAt == nil { _ = try ledger.time.trackableTaskTitle(taskID) }
+                taskIDs[record.id] = taskID
+            } catch let error as TimeTrackingRepositoryError {
+                throw RecordTaskError(segmentID: record.id, startedAt: record.startedAt, title: rule.taskByID[name]?.title, reason: error)
+            }
+        }
+        let moved = named.filter { $0.taskID != taskIDs[$0.id] }
         guard moved.isEmpty == false else { return }
-        let titles = try Set(moved.compactMap { taskIDs[$0.id] }).reduce(into: [:]) { $0[$1] = try ledger.time.trackableTaskTitle($1) }
         let sessions = try ledger.time.sessions(ids: Set(moved.map(\.sessionID))).latestByID()
         let records = try Dictionary(grouping: ledger.time.segments(sessionIDs: Set(moved.map(\.sessionID))), by: \.sessionID)
 
@@ -68,7 +83,7 @@ struct StoreScopedSegmentCommandCoordinator {
                     if running != nil { runs.forEach { $0.sessionID = owner.id } }
                 }
                 owner.taskID = taskID
-                owner.titleSnapshot = titles[taskID] ?? nil
+                owner.titleSnapshot = rule.taskByID[taskID]?.title
                 for record in group {
                     record.sessionID = owner.id
                     record.taskID = taskID

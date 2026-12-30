@@ -289,9 +289,10 @@ struct TaskDetailAutosaveTests {
         let before = try fixture.storedMutationIDs()
         #expect(before[fixture.taskID] == untouched[fixture.taskID])
         let first = session.draft.checklistItems[0].id
+        #expect(session.orderedChecklistItems.map(\.title) == ["One", "Two", "Three"])
 
         session.toggleChecklistItem(id: first)
-        #expect(session.orderedChecklistItems.map(\.title) == ["Two", "Three", "One"])
+        #expect(session.orderedChecklistItems.map(\.title) == ["One", "Two", "Three"])
         #expect(fixture.save())
         // Newer edits of the other rows may still be on their way from another device.
         let after = try fixture.storedMutationIDs()

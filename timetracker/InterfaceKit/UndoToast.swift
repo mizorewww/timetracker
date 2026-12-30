@@ -193,6 +193,7 @@ private final class UndoToastView: UIControl {
     private var onDismissed: (() -> Void)?
     private var isDismissing = false
     private var isAtTop = false
+    private var bottomConstraints: [Constraint] = []
 
     init(message: String, onOpen: (() -> Void)?, onUndo: (() -> Void)?) {
         self.onOpen = onOpen
@@ -343,7 +344,7 @@ private final class UndoToastView: UIControl {
     }
 
     /// Above `area`, safe area, and the keyboard (including candidate bar changes), or at the top
-    /// when it would cover `usedArea` there.
+    /// when it would cover `usedArea` or the line being written there.
     func present(
         in hostView: UIView, inside area: UILayoutGuide, avoiding usedArea: CGRect?, onDismissed: @escaping () -> Void
     ) {
@@ -355,7 +356,7 @@ private final class UndoToastView: UIControl {
             make.trailing.lessThanOrEqualTo(hostView.safeAreaLayoutGuide).inset(16)
             make.width.lessThanOrEqualTo(520)
         }
-        let atBottom = snp.prepareConstraints { make in
+        bottomConstraints = snp.prepareConstraints { make in
             make.bottom.lessThanOrEqualTo(hostView.safeAreaLayoutGuide.snp.bottom).offset(-12)
             // Use negative offset against `.top`; SnapKit `.inset` on `.top` evaluates to +12.
             make.bottom.lessThanOrEqualTo(hostView.keyboardLayoutGuide.snp.top).offset(-12)
@@ -366,14 +367,15 @@ private final class UndoToastView: UIControl {
             make.bottom.lessThanOrEqualTo(area.snp.bottom).offset(-12)
             make.bottom.equalTo(hostView.safeAreaLayoutGuide.snp.bottom).offset(-12).priority(.high)
         }
-        atBottom.forEach { $0.activate() }
-        if let usedArea {
-            UIView.performWithoutAnimation { hostView.layoutIfNeeded() }
-            if frame.intersects(usedArea) {
-                isAtTop = true
-                atBottom.forEach { $0.deactivate() }
-                snp.makeConstraints { $0.top.equalTo(hostView.safeAreaLayoutGuide).offset(8) }
-            }
+        bottomConstraints.forEach { $0.activate() }
+        UIView.performWithoutAnimation { hostView.layoutIfNeeded() }
+        if usedArea.map(frame.intersects) == true || coversEditedLine { moveToTop(of: hostView) }
+        // The keyboard may come later, and the line moves on while one writes.
+        for name in [
+            UIResponder.keyboardWillShowNotification, UITextField.textDidBeginEditingNotification,
+            UITextView.textDidBeginEditingNotification, UITextView.textDidChangeNotification,
+        ] {
+            NotificationCenter.default.addObserver(self, selector: #selector(clearEditedLine), name: name, object: nil)
         }
 
         if UIAccessibility.isReduceMotionEnabled {
@@ -399,6 +401,33 @@ private final class UndoToastView: UIControl {
             while self?.isTracking == true { try? await Task.sleep(for: .milliseconds(100)) }
             guard Task.isCancelled == false else { return }
             self?.dismiss(animated: true)
+        }
+    }
+
+    /// Also when the line is lower: the list scrolls it up to just above the keyboard.
+    private var coversEditedLine: Bool {
+        guard let superview, let editor = window?.firstResponder as? UIView & UITextInput,
+              let caret = editor.selectedTextRange.map({ editor.caretRect(for: $0.end) })
+        else { return false }
+        return editor.convert(caret, to: superview).maxY > frame.minY - 8
+    }
+
+    private func moveToTop(of hostView: UIView) {
+        isAtTop = true
+        bottomConstraints.forEach { $0.deactivate() }
+        snp.makeConstraints { $0.top.equalTo(hostView.safeAreaLayoutGuide).offset(8) }
+    }
+
+    @objc private func clearEditedLine() {
+        // The keyboard has its place in the layout only after it said that it comes.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, isAtTop == false, isDismissing == false, let superview else { return }
+            superview.layoutIfNeeded()
+            guard coversEditedLine else { return }
+            moveToTop(of: superview)
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                superview.layoutIfNeeded()
+            }
         }
     }
 

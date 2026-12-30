@@ -6,9 +6,9 @@ enum DurationFormatter {
         _ seconds: Int,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        let isShort = 1 ..< 60 ~= seconds
+        let isShort = seconds < 60
         let units: Set<Duration.UnitsFormatStyle.Unit> = isShort ? [.seconds] : [.hours, .minutes]
-        return Duration.seconds(isShort ? seconds : max(0, seconds) / 60 * 60).formatted(
+        return Duration.seconds(isShort ? max(0, seconds) : seconds / 60 * 60).formatted(
             .units(
                 allowed: units,
                 width: .abbreviated,

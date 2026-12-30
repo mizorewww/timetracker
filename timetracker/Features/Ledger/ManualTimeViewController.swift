@@ -40,7 +40,8 @@ final class ManualTimeViewController: LedgerEditorViewController {
                 dateRow("segment.start", draft.startedAt) { [weak self] in self?.draft.startedAt = $0 },
                 dateRow("segment.end", draft.endedAt) { [weak self] in self?.draft.endedAt = $0 },
                 durationRow(from: draft.startedAt, to: draft.endedAt),
-            ] + timeProblemRows(from: draft.startedAt, to: draft.endedAt)),
+            ] + timeProblemRows(from: draft.startedAt, to: draft.endedAt)
+                + overlapRows(from: draft.startedAt, to: draft.endedAt)),
             noteSection(draft.note) { [weak self] in self?.draft.note = $0 },
         ]
     }

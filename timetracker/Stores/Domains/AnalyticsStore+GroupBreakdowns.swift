@@ -32,10 +32,10 @@ nonisolated extension AnalyticsStore {
                 .flatMap { input.categoryByRootTaskID[$0.id] }
             return groupPoint(
                 id: "category-\(categoryID?.uuidString ?? "uncategorized")",
-                title: category?.title ?? AppStrings.localized("taskCategory.uncategorized"),
+                title: category?.title ?? AppStrings.localized("task.unassigned"),
                 subtitle: AppStrings.localized("analytics.group.category"),
                 visual: TaskVisualPresentation(
-                    iconName: category?.iconName ?? "tray", colorHex: category?.colorHex ?? "8E8E93"
+                    iconName: category?.iconName ?? UnassignedTask.iconName, colorHex: category?.colorHex ?? UnassignedTask.colorHex
                 ),
                 items: items
             )

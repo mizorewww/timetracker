@@ -100,6 +100,25 @@ class LedgerEditorViewController: EditorViewController {
         return [.message(id: "timeProblem", text: AppStrings.localized(key))]
     }
 
+    /// Which records the entered time overlaps and for how long. Running two things at once
+    /// is allowed, so this only tells.
+    func overlapRows(from start: Date, to end: Date) -> [ListRow] {
+        guard start < end else { return [] }
+        let interval = DateInterval(start: start, end: end)
+        return context.store.visibleSegments(overlapping: interval, now: now).prefix(3).compactMap { segment in
+            let shared = DateInterval(start: segment.startedAt, end: max(segment.startedAt, segment.endedAt ?? now))
+                .intersection(with: interval)
+            guard let shared, shared.duration >= 1 else { return nil }
+            let text = String(
+                format: AppStrings.localized("segment.overlapFormat"),
+                context.store.displayTitle(for: segment),
+                TimeDisplayFormatter.hourMinute(shared.start), TimeDisplayFormatter.hourMinute(shared.end),
+                DurationFormatter.compact(Int(shared.duration))
+            )
+            return .message(id: "overlap.\(segment.id)", text: text)
+        }
+    }
+
     func noteSection(_ note: String, onChange: @escaping (String) -> Void) -> ListSection {
         let rows = [ListRow.textView(
             id: "note",

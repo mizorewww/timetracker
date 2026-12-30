@@ -8810,29 +8810,6 @@
         }
       }
     },
-    "page.estimateEditor.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time Planned for This Day (minutes)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这天预计多久（分钟）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這天預計多久（分鐘）"
-          }
-        }
-      }
-    },
     "page.menu.completeWholeTask": {
       "extractionState": "manual",
       "localizations": {
@@ -8852,29 +8829,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "完成整個任務"
-          }
-        }
-      }
-    },
-    "page.menu.editEstimate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time Planned for This Day"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这天预计多久"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這天預計多久"
           }
         }
       }
@@ -12628,121 +12582,6 @@
         }
       }
     },
-    "settings.archivedTasks.empty.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tasks you archive will appear here."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "归档过的任务会显示在这里。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "封存過的任務會顯示在這裡。"
-          }
-        }
-      }
-    },
-    "settings.archivedTasks.empty.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Archived Tasks"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有归档任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "沒有封存任務"
-          }
-        }
-      }
-    },
-    "settings.archivedTasks.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archived tasks stay out of task lists and timers until you unarchive them. When both a parent and subtask are archived, unarchive the parent first."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "归档任务不会出现在任务列表和计时器中，取消归档后才会恢复。如果父任务和子任务都已归档，请先取消归档父任务。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "封存任務不會出現在任務列表和計時器中，取消封存後才會恢復。如果父任務和子任務都已封存，請先取消封存父任務。"
-          }
-        }
-      }
-    },
-    "settings.archivedTasks.parentFirst": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unarchive the parent task first."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先取消归档父任务。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請先取消封存父任務。"
-          }
-        }
-      }
-    },
-    "settings.archivedTasks.unarchive.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Returns this task to task lists and makes it available for tracking."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将此任务恢复到任务列表，并允许对其计时。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "將此任務恢復到任務列表，並允許對其計時。"
-          }
-        }
-      }
-    },
     "settings.category.advanced.subtitle": {
       "extractionState": "manual",
       "localizations": {
@@ -12785,52 +12624,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "進階"
-          }
-        }
-      }
-    },
-    "settings.category.archivedTasks.subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View and unarchive tasks"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看并取消归档任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看並取消封存任務"
-          }
-        }
-      }
-    },
-    "settings.category.archivedTasks.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archived Tasks"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "归档任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "封存任務"
           }
         }
       }
@@ -17780,29 +17573,6 @@
         }
       }
     },
-    "taskCategory.uncategorized": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uncategorized"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无分类"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無分類"
-          }
-        }
-      }
-    },
     "taskLocation.categoriesHeader": {
       "extractionState": "manual",
       "localizations": {
@@ -21220,29 +20990,6 @@
         }
       }
     },
-    "timerBar.notePlaceholder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Note where to pick up next time"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "写一句下次从哪继续"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "寫一句下次從哪繼續"
-          }
-        }
-      }
-    },
     "timerBar.notePlaceholderFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -21377,29 +21124,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已停止 %@"
-          }
-        }
-      }
-    },
-    "timerBar.undo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Undo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤销"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤銷"
           }
         }
       }
@@ -21676,29 +21400,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "修改分類「%@」"
-          }
-        }
-      }
-    },
-    "undo.category.reorder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reorder Categories"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移动分类"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移動分類"
           }
         }
       }
@@ -22067,29 +21768,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "整理「%@」"
-          }
-        }
-      }
-    },
-    "undo.inbox.reordered": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reorder Inbox"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "调整收件箱顺序"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "調整收件匣順序"
           }
         }
       }
@@ -22669,29 +22347,6 @@
         }
       }
     },
-    "undo.refused.timerExpiredFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ was over 1 minute ago and can’t be undone"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@已超过 1 分钟，不能撤销"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@已超過 1 分鐘，無法復原"
-          }
-        }
-      }
-    },
     "undo.refused.timerRecordedFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -23010,29 +22665,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新打開「%@」"
-          }
-        }
-      }
-    },
-    "undo.task.reorder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reorder Tasks"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移动任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移動任務"
           }
         }
       }

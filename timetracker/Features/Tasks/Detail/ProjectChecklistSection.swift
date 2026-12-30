@@ -10,9 +10,9 @@ final class ProjectChecklistSection {
     private let context: SceneContext
     private let session: TaskEditorSession
     private unowned let page: ListViewController
-    /// Baseline captured when editing a checklist item starts so debounced
-    /// auto-saves collapse into a single undo step when editing ends.
-    private var editingBaseline: (itemID: UUID, stored: TaskEditorDraft, wasNew: Bool)?
+    /// The item being typed in and the title it had before, nil for a new one. What is
+    /// saved while typing becomes one undo step of this item alone when editing ends.
+    private var editedItem: (id: UUID, titleBefore: String?)?
     /// Runs when a discrete checklist edit is ready to save.
     var onCommit: () -> Void = {}
     /// Runs while typing inside a checklist item so debounced saves preserve input.
@@ -65,7 +65,7 @@ final class ProjectChecklistSection {
             placeholder: AppStrings.localized("editor.checklist.itemPlaceholder"),
             showsTrailingWhenIdle: ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex) == false,
             onRename: { [self] title in
-                captureEditingBaselineIfNeeded(for: id)
+                rememberTitle(of: id)
                 session.updateChecklistItem(id: id) { $0.title = title }
             },
             onToggle: { [self] in
@@ -81,20 +81,16 @@ final class ProjectChecklistSection {
                 save(from: before, name: name)
             },
             onType: { [self] text in
-                captureEditingBaselineIfNeeded(for: id)
+                rememberTitle(of: id)
                 session.updateChecklistItem(id: id) { $0.title = text }
                 onTyping()
             },
             onReturn: { [self] in addChecklistItem(after: id) },
             onDeleteEmpty: { [self] in
-                if editingBaseline?.itemID == id { editingBaseline = nil }
                 session.deleteUnsavedChecklistItem(id: id)
                 onCommit()
             },
-            onEndEditing: { [self] in
-                session.finishEditingChecklistItem(id: id)
-                finishTextEditing(for: id)
-            }
+            onEndEditing: { [self] in finishTextEditing(for: id) }
         )
         var row = ListRow(id: rowID, configuration: { [weak self] _ in
             ViewConfiguration<ChecklistRowView>(
@@ -124,25 +120,38 @@ final class ProjectChecklistSection {
         return row
     }
 
-    private func captureEditingBaselineIfNeeded(for id: UUID) {
-        guard editingBaseline?.itemID != id else { return }
-        let wasNew = session.stored.checklistItems.contains(where: { $0.id == id }) == false
-        editingBaseline = (id, session.stored, wasNew)
+    private func rememberTitle(of id: UUID) {
+        guard editedItem?.id != id else { return }
+        editedItem = (id, session.stored.checklistItems.first { $0.id == id }?.title)
     }
 
     private func finishTextEditing(for id: UUID) {
-        let baseline = editingBaseline?.itemID == id ? editingBaseline : nil
-        if baseline != nil { editingBaseline = nil }
+        guard let edited = editedItem, edited.id == id else {
+            session.finishEditingChecklistItem(id: id)
+            onCommit()
+            return
+        }
+        editedItem = nil
+        // Part of a title that was cleared again may have been saved while typing.
+        if session.draft.checklistItems.first(where: { $0.id == id })?.isBlank == true {
+            if let title = edited.titleBefore {
+                session.updateChecklistItem(id: id) { $0.title = title }
+            } else {
+                session.deleteChecklistItem(id: id)
+            }
+        }
         onCommit()
-        guard let baseline else { return }
         let saved = session.stored
-        guard saved.hasChanges(from: baseline.stored),
-              let item = saved.checklistItems.first(where: { $0.id == id }),
-              item.isBlank == false
-        else { return }
-        let key = baseline.wasNew ? "undo.checklist.addedFormat" : "undo.checklist.renamedFormat"
-        let name = String(format: AppStrings.localized(key), item.title)
-        context.recordTaskSaveUndo(from: baseline.stored, to: saved, name: name)
+        guard let index = saved.checklistItems.firstIndex(where: { $0.id == id }) else { return }
+        var before = saved
+        if let title = edited.titleBefore {
+            before.checklistItems[index].title = title
+        } else {
+            before.checklistItems.remove(at: index)
+        }
+        let key = edited.titleBefore == nil ? "undo.checklist.addedFormat" : "undo.checklist.renamedFormat"
+        let name = String(format: AppStrings.localized(key), saved.checklistItems[index].title)
+        context.recordTaskSaveUndo(from: before, to: saved, name: name)
     }
 
     private func deleteChecklistItem(id: UUID) {

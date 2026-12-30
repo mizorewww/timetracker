@@ -220,25 +220,13 @@ struct TaskActions {
         guard unique.isEmpty == false else { return }
         let topLevelIDs = topLevelTasks(from: unique, in: context.store).map(\.id)
         let impact = context.store.taskDeletionImpact(for: unique.map(\.id))
-        let message = switch (impact.subtaskCount, impact.timeRecordCount) {
-        case let (subtasks, records) where subtasks > 0 && records > 0:
-            String.localizedStringWithFormat(
-                AppStrings.localized("tasks.delete.confirm.subtasksAndRecordsFormat"),
-                subtasks,
-                records
-            )
-        case let (subtasks, 0) where subtasks > 0:
-            String.localizedStringWithFormat(
-                AppStrings.localized("tasks.delete.confirm.subtasksOnlyFormat"),
-                subtasks
-            )
-        case let (0, records) where records > 0:
-            String.localizedStringWithFormat(
-                AppStrings.localized("tasks.delete.confirm.recordsOnlyFormat"),
-                records
-            )
-        default:
-            AppStrings.localized("tasks.delete.confirm.undoableOnly")
+        let message = switch (impact.subtaskCount, impact.hasTimeRecords) {
+        case (0, false): AppStrings.localized("tasks.delete.confirm.undoableOnly")
+        case (0, true): AppStrings.localized("tasks.delete.confirm.recordsKept")
+        case let (subtasks, hasRecords):
+            String.localizedStringWithFormat(AppStrings.localized(
+                hasRecords ? "tasks.delete.confirm.subtasksKeepRecordsFormat" : "tasks.delete.confirm.subtasksOnlyFormat"
+            ), subtasks)
         }
         let title = if unique.count == 1 {
             String(format: AppStrings.localized("common.deleteNamedFormat"), unique[0].title)

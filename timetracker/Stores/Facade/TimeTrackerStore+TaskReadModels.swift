@@ -20,7 +20,7 @@ struct TaskListSectionPartition: Equatable {
 
 struct TaskDeletionImpact: Equatable {
     let subtaskCount: Int
-    let timeRecordCount: Int
+    let hasTimeRecords: Bool
 }
 
 struct TaskRowActionTarget {
@@ -290,22 +290,23 @@ extension TimeTrackerStore {
         )
     }
 
-    /// How many additional non-generated subtasks and readable time records
-    /// would be hidden when deleting `taskIDs`.
+    /// How many additional non-generated subtasks would be hidden when deleting
+    /// `taskIDs`, and whether they have time records, which stay.
     func taskDeletionImpact(for taskIDs: [UUID]) -> TaskDeletionImpact {
         _ = taskReadModelRevision
         _ = analyticsRevision
         let uniqueIDs = Set(taskIDs)
         guard uniqueIDs.isEmpty == false else {
-            return TaskDeletionImpact(subtaskCount: 0, timeRecordCount: 0)
+            return TaskDeletionImpact(subtaskCount: 0, hasTimeRecords: false)
         }
         let branchIDs = TaskTreeService.withDescendants(uniqueIDs, childrenByParentID: childrenByParentID)
         let subtaskCount = branchIDs
             .subtracting(uniqueIDs)
             .filter { isGeneratedRecurrenceTask(taskID: $0) == false }
             .count
-        let timeRecordCount = ledgerDomainStore.segments(forTaskIDs: branchIDs).count
-        return TaskDeletionImpact(subtaskCount: subtaskCount, timeRecordCount: timeRecordCount)
+        return TaskDeletionImpact(
+            subtaskCount: subtaskCount, hasTimeRecords: ledgerDomainStore.segments(forTaskIDs: branchIDs).isEmpty == false
+        )
     }
 
     /// Live cumulative tracked seconds for `taskID` and its descendants at

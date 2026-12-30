@@ -18217,48 +18217,48 @@
         }
       }
     },
-    "tasks.delete.confirm.recordsOnlyFormat": {
+    "tasks.delete.confirm.recordsKept": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d time records will no longer be shown. You can undo this."
+            "value": "Time records will be kept. You can undo this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 条时间记录将不再显示。删除后可以撤销。"
+            "value": "时间记录会保留。删除后可以撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 筆時間記錄將不再顯示。刪除後可以復原。"
+            "value": "時間記錄會保留。刪除後可以復原。"
           }
         }
       }
     },
-    "tasks.delete.confirm.subtasksAndRecordsFormat": {
+    "tasks.delete.confirm.subtasksKeepRecordsFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This will also hide %1$d subtasks and %2$d time records. You can undo this."
+            "value": "This will also hide %d subtasks. Time records will be kept. You can undo this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这会连带隐藏 %1$d 个子任务和 %2$d 条时间记录。删除后可以撤销。"
+            "value": "这会连带隐藏 %d 个子任务，时间记录会保留。删除后可以撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這會連帶隱藏 %1$d 個子任務和 %2$d 筆時間記錄。刪除後可以復原。"
+            "value": "這會連帶隱藏 %d 個子任務，時間記錄會保留。刪除後可以復原。"
           }
         }
       }

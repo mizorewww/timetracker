@@ -21,19 +21,23 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private let actions: TimelinePlanActions
     private let mode: Mode
     private let disallowPast: Bool
-    private let onCommitted: ((TimelineUndoReceipt) -> Void)?
+    private let onUndone: (() -> Void)?
+    private let onCommitted: (() -> Void)?
     private let initialDraft: Draft
     private var draft: Draft
     private var didAutoFocusTitle = false
     private var userEditedDuration = false
+    /// Freezes the sheet while it dismisses so actions do not mutate buttons in place.
+    private var isClosing = false
     private var store: TimeTrackerStore { actions.store }
     private var editedLine: PageLine? { if case let .editLine(id, _, _) = mode { store.pageLine(id: id) } else { nil } }
     private var trimmedTitle: String { UserText.singleLine(draft.title) }
 
-    init(actions: TimelinePlanActions, mode: Mode, disallowPast: Bool = false, onCommitted: ((TimelineUndoReceipt) -> Void)? = nil) {
+    init(actions: TimelinePlanActions, mode: Mode, disallowPast: Bool = false, onUndone: (() -> Void)? = nil, onCommitted: (() -> Void)? = nil) {
         self.actions = actions
         self.mode = mode
         self.disallowPast = disallowPast
+        self.onUndone = onUndone
         self.onCommitted = onCommitted
         let cal = Calendar.current
         let store = actions.store
@@ -68,7 +72,13 @@ final class TimelineBlockEditorViewController: EditorViewController {
         }
     }
 
+    override func updateProperties() {
+        guard !isClosing else { return }
+        super.updateProperties()
+    }
+
     private var resolvedStart: Date? { draft.hasStartTime ? TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day) : nil }
+
     private var isPastViolation: Bool {
         guard disallowPast else { return false }
         let now = Date()
@@ -219,24 +229,47 @@ final class TimelineBlockEditorViewController: EditorViewController {
             ListSection(id: "identity", rows: identityRows),
             ListSection(id: "schedule", header: AppStrings.localized("timeline.editor.scheduleSection"), rows: timeRows),
         ]
-        let dismissThen: (@escaping () -> Void) -> Void = { [weak self] work in self?.dismiss(animated: true, completion: work) }
         // The replan sheet has these itself and goes on to the next one.
         if let line = editedLine, !disallowPast {
-            let rows = actions.rowActions(
-                lineID: line.id, taskID: line.taskID, isCompleted: store.isPageLineCompleted(line), isScheduled: true,
-                onRemoved: { [onCommitted] receipt in dismissThen { onCommitted?(receipt) } },
-                onOpenTask: { [store] taskID in dismissThen { store.openTaskDetail(taskID, in: .today) } }
-            ).enumerated().map { idx, action in
-                ListRow.button(id: "action.\(idx)", title: action.title, symbol: action.symbol, isDestructive: action.isDestructive || action.symbol == "stop.fill", action: action.handler)
+            let indexed = Array(actions.lineActions(lineID: line.id).enumerated())
+            func button(_ idx: Int, _ action: RowAction) -> ListRow {
+                let leaves = action.group == .leaveDay
+                return .button(id: "action.\(idx)", title: action.title, symbol: action.symbol, isDestructive: action.isDestructive, isEnabled: leaves || canSave) { [weak self] in
+                    guard let self, !isClosing else { return }
+                    if leaves {
+                        isClosing = true
+                        dismiss(animated: true) { action.handler() }
+                    } else {
+                        view.endEditing(true)
+                        if hasUnsavedChanges, actions.perform(reveals: false, showsToast: false, { try self.planEditedLine(lineID: line.id) }) == .failed { return }
+                        isClosing = true
+                        dismiss(animated: true)
+                        action.handler()
+                    }
+                }
             }
-            // What takes it away stands apart, each on its own, as in the replan sheet.
-            let leaving = store.canReturnLineToInbox(lineID: line.id) ? 2 : 1
-            sections.append(ListSection(id: "actions", rows: Array(rows.dropLast(leaving))))
-            sections += rows.suffix(leaving).reversed().map { ListSection(id: "leaving.\($0.id)", rows: [$0]) }
+            let primary = indexed.filter { $0.element.group != .leaveDay }.map(button)
+            if !primary.isEmpty { sections.append(ListSection(id: "actions", rows: primary)) }
+            for (idx, action) in indexed where action.group == .leaveDay {
+                sections.append(ListSection(id: "leaving.\(idx)", rows: [button(idx, action)]))
+            }
         } else if case let .create(_, _, _, taskID?) = mode {
-            sections.append(ListSection(id: "actions", rows: [.button(id: "openTask", title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [store] in dismissThen { store.openTaskDetail(taskID, in: .today) } }]))
+            sections.append(ListSection(id: "actions", rows: [
+                .button(id: "openTask", title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self, store] in
+                    guard let self, !isClosing else { return }
+                    isClosing = true
+                    dismiss(animated: true) { store.openTaskDetail(taskID, in: .today) }
+                },
+            ]))
         }
         return sections
+    }
+
+    private func planEditedLine(lineID: UUID) throws -> PlanChange? {
+        let dayKey = TaskRecurrenceDayKey.value(for: draft.day, timeZone: Calendar.current.timeZone)
+        let title = trimmedTitle != initialDraft.title ? trimmedTitle : nil
+        let minutes = (resolvedStart != nil || userEditedDuration || editedLine?.startsAt != nil) ? max(1, draft.durationMinutes) : editedLine?.minutes
+        return try store.planPageLine(lineID: lineID, dayKey: dayKey, startsAt: resolvedStart, minutes: minutes, title: title)
     }
 
     private func pushExistingTaskPicker() {
@@ -260,47 +293,27 @@ final class TimelineBlockEditorViewController: EditorViewController {
 
     override func save() {
         view.endEditing(true)
-        guard canSave else { return }
+        guard canSave, !isClosing else { return }
         let dayKey = TaskRecurrenceDayKey.value(for: draft.day, timeZone: Calendar.current.timeZone)
         let (start, minutes, trimmed) = (resolvedStart, max(1, draft.durationMinutes), trimmedTitle)
-        var receipt: TimelineUndoReceipt?
+        let fromReplan = onUndone != nil
 
-        switch mode {
-        case .create, .scheduleInbox:
-            if start == nil, let task = draft.selectedTaskID.flatMap(store.task(for:)), task.title == trimmed, let notice = actions.alreadyPlannedText(task, dayKey: dayKey) {
-                dismiss(animated: true) { [actions] in if let timeline = actions.timeline { UndoToast.showNotice(in: timeline, message: notice) } }
-                return
-            }
-            let undo: PlanChange? = if case let .scheduleInbox(itemID, _, _) = mode {
-                actions.perform { try self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: start, minutes: minutes, titleOverride: trimmed.nilIfEmpty) }
-            } else {
-                actions.perform {
-                    let existing = self.draft.selectedTaskID.flatMap(self.store.task(for:))
-                    let step = (existing != nil && trimmed != existing?.title) ? trimmed.nilIfEmpty : nil
-                    return try self.store.createPlannedPageLine(dayKey: dayKey, title: self.draft.selectedTaskID == nil ? trimmed : nil, taskID: self.draft.selectedTaskID, stepText: step, startsAt: start, minutes: minutes)
-                }
-            }
-            guard let undo else { return }
-            receipt = actions.receipt(for: undo, actions.undoText(undo.lineID, actions.targetMessage(key: "timeline.undo.addedFormat", dayKey: dayKey, startsAt: start), "undo.timeline.scheduledFormat"))
-        case let .editLine(lineID, _, _):
-            guard editedLine != nil else { break }
-            let oldTitle = initialDraft.title
-            let renamed = trimmed != oldTitle && !trimmed.isEmpty
-            if renamed, actions.context.feedbackRouter.perform({ try actions.rename(lineID, from: oldTitle, to: trimmed) }) != true { return }
-            let planUndo = actions.perform { try self.store.planPageLine(lineID: lineID, dayKey: dayKey, startsAt: start, minutes: minutes) }
-            if renamed || planUndo != nil {
-                let moved = planUndo.map { $0.before.dayKey != dayKey || $0.before.startsAt != start } ?? false
-                let (msg, name) = (start == nil && planUndo?.before.startsAt != nil && planUndo?.before.dayKey == dayKey) ? (AppStrings.localized("timeline.undo.unscheduled"), "undo.timeline.unscheduledFormat")
-                    : moved ? (actions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: start, from: initialDraft.day), "undo.timeline.movedFormat")
-                    : planUndo != nil ? (String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(minutes * 60)), "undo.timeline.resizedFormat")
-                    : (AppStrings.localized("timeline.undo.updated"), "undo.checklist.renamedFormat")
-                receipt = (lineID, actions.undoText(lineID, msg, name), planUndo.flatMap { actions.undoDay(for: $0.before) } ?? initialDraft.day, { [actions] store in
-                    if renamed, try !actions.rename(lineID, from: trimmed, to: oldTitle) { return false }
-                    return try planUndo.map(store.undoPlanChange) ?? true
-                })
+        let outcome = actions.perform(reveals: !fromReplan, showsToast: !fromReplan, onUndone: onUndone) { () throws -> CreatePlanOutcome? in
+            switch self.mode {
+            case .create:
+                let existing = self.draft.selectedTaskID.flatMap(self.store.task(for:))
+                let customStep = (existing != nil && trimmed != existing?.title) ? trimmed.nilIfEmpty : nil
+                return try self.store.createPlannedPageLine(dayKey: dayKey, title: self.draft.selectedTaskID == nil ? trimmed : nil, taskID: self.draft.selectedTaskID, stepText: customStep, startsAt: start, minutes: minutes)
+            case let .scheduleInbox(itemID, _, _):
+                return try .created(self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: start, minutes: minutes, titleOverride: trimmed.nilIfEmpty))
+            case let .editLine(lineID, _, _):
+                return try self.editedLine != nil ? self.planEditedLine(lineID: lineID).map(CreatePlanOutcome.created) : nil
             }
         }
-        let callback = onCommitted
-        dismiss(animated: true) { if let receipt { callback?(receipt) } }
+        guard outcome != .failed else { return }
+
+        isClosing = true
+        let committed = outcome == .changed ? onCommitted : nil
+        dismiss(animated: true) { committed?() }
     }
 }

@@ -4,6 +4,7 @@ import UIKit
 /// of the day and the countdowns below it.
 final class DayPageViewController: PageEditorViewController {
     private let supplementaryBuilder: HomeSupplementarySectionsBuilder
+    private lazy var planActions = TimelinePlanActions(context: context, toastHost: self)
 
     private(set) var selectedDay = Calendar.current.startOfDay(for: Date())
     var isRecordsExpanded = false { didSet { if isRecordsExpanded != oldValue { reload() } } }
@@ -316,13 +317,20 @@ final class DayPageViewController: PageEditorViewController {
 
     private func setMinutes(_ minutes: Int?, lineID: UUID) {
         guard let line = store.pageLine(id: lineID) else { return }
-        let title = line.taskID.flatMap(store.task(for:))?.title ?? ""
-        let name = String(format: AppStrings.localized("undo.page.dayEstimateFormat"), Self.undoDayText(for: selectedDay), title)
-        plan(name: name, toast: { change in
-            let message = change.after.minutes.map { String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact($0 * 60)) }
-            return String(format: AppStrings.localized("timeline.undo.titledFormat"), title, message ?? AppStrings.localized("timeline.undo.updated"))
-        }) {
-            try $0.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: line.startsAt, minutes: minutes)
+        let outcome = planActions.perform {
+            try self.store.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: line.startsAt, minutes: minutes)
+        }
+        if outcome == .unchanged, line.startsAt != nil, minutes == nil || minutes == 0 {
+            let mins = store.resolvedPlannedMinutes(for: line)
+            let title = TimelineLinePresentation(line: line, store: store).title
+            let detail = String(
+                format: AppStrings.localized("timeline.notice.stillDurationFormat"),
+                DurationFormatter.compact(mins * 60, locale: AppStrings.resolvedLocale)
+            )
+            UndoToast.showNotice(
+                in: self,
+                message: String(format: AppStrings.localized("timeline.undo.titledFormat"), title, detail)
+            )
         }
     }
 
@@ -330,15 +338,8 @@ final class DayPageViewController: PageEditorViewController {
         // The list may not drop the row that has the keyboard.
         if editingLine == line.id { view.endEditing(true) }
         settle()
-        let title = line.task?.title ?? line.text
-        let text = TimelineUndoText(title: title, message: AppStrings.localized("timeline.undo.removed"), nameKey: "undo.timeline.removedFormat")
-        plan(name: text.name, toast: { _ in text.banner }) {
-            try $0.removePlannedPageLine(lineID: line.id)
+        planActions.perform {
+            try self.store.removePlannedPageLine(lineID: line.id)
         }
-    }
-
-    private func plan(name: String, toast: (PlanChange) -> String, _ command: (TimeTrackerStore) throws -> PlanChange?) {
-        guard let change = context.feedbackRouter.perform({ try command(store) }) ?? nil else { return }
-        context.registerUndo(name: name, toastIn: self, message: toast(change)) { try $0.undoPlanChange(change) }
     }
 }

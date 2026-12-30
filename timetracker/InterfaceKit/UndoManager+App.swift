@@ -206,6 +206,8 @@ extension SceneContext {
                 onOpen: onOpen,
                 undo: step
             )
+        } else if let message {
+            UndoToast.record(in: undoManager, message: message, actionName: name, undo: step)
         } else {
             undoManager?.record(name: name, owner: store, handler: step)
         }
@@ -281,13 +283,14 @@ extension SceneContext {
     func setCompletionWithUndo(
         isCompleted: Bool,
         name: String? = nil,
+        toastMessage: String? = nil,
         onUndone: (() -> Void)? = nil,
         apply: (TimeTrackerStore) throws -> CompletionChange
     ) -> Bool {
         guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
         guard change.lines.isEmpty == false || change.tasks.isEmpty == false else { return true }
         let actionName = name ?? AppStrings.localized(isCompleted ? "task.action.complete" : "task.action.reopen")
-        registerUndo(name: actionName, onUndone: onUndone) {
+        registerUndo(name: actionName, message: toastMessage, onUndone: onUndone) {
             try $0.restoreCompletion(change)
             return true
         }
@@ -349,7 +352,7 @@ extension SceneContext {
                 return .refused(AppStrings.localized("undo.refused.itemChanged"))
             }
             let impact = store.taskDeletionImpact(for: [taskID])
-            if impact.subtaskCount > 0 || impact.timeRecordCount > 0 {
+            if impact.subtaskCount > 0 || impact.hasTimeRecords {
                 return .refused(AppStrings.localized("undo.refused.createdTaskHasData"))
             }
             guard let deletedAt = feedbackRouter.perform({ try store.deleteTasks(taskIDs: [taskID]) }) else {

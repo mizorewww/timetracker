@@ -41,13 +41,35 @@ enum TaskAttributeSheetPresenter {
     }
 }
 
+private extension UIViewController {
+    func setUpAttributeSheet(onDone: @escaping () -> Void) {
+        view.backgroundColor = .systemBackground
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            systemItem: .cancel,
+            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
+        )
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { _ in onDone() })
+    }
+
+    func scrollAttributeContent(_ content: UIView) {
+        let scrollView = UIScrollView()
+        scrollView.pin(to: view)
+        scrollView.addSubview(content)
+        content.snp.makeConstraints { make in
+            make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(
+                NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 20, trailing: 16)
+            )
+            make.width.equalTo(scrollView.frameLayoutGuide).offset(-32)
+        }
+    }
+}
+
 // MARK: - Start Day & Due Date Picker (UICalendarView + optional Time)
 
 final class TaskDateAttributePickerViewController: UIViewController, UICalendarSelectionSingleDateDelegate {
     private let includesTime: Bool
     private let onSelect: (Date) -> Void
 
-    private let scrollView = UIScrollView()
     private let stack = UIStackView()
     private let calendarView = UICalendarView()
     private let timeRow = UIStackView()
@@ -98,15 +120,7 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            systemItem: .cancel,
-            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
-        )
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            systemItem: .done,
-            primaryAction: UIAction { [weak self] _ in self?.commitSelection() }
-        )
+        setUpAttributeSheet { [weak self] in self?.commitSelection() }
 
         calendarView.calendar = .current
         calendarView.locale = AppStrings.resolvedLocale
@@ -158,14 +172,7 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
             stack.addArrangedSubview(timeRow)
         }
 
-        scrollView.pin(to: view)
-        scrollView.addSubview(stack)
-        stack.snp.makeConstraints { make in
-            make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(
-                NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 20, trailing: 16)
-            )
-            make.width.equalTo(scrollView.frameLayoutGuide).offset(-32)
-        }
+        scrollAttributeContent(stack)
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: Self, _) in
             controller.updateTimeRowAxis()
@@ -226,7 +233,6 @@ final class TaskDateAttributePickerViewController: UIViewController, UICalendarS
 final class TaskReminderPickerViewController: UIViewController {
     private let initialDate: Date
     private let onSelect: (Date) -> Void
-    private let scrollView = UIScrollView()
     private let datePicker = UIDatePicker()
 
     init(initialDate: Date?, onSelect: @escaping (Date) -> Void) {
@@ -243,15 +249,7 @@ final class TaskReminderPickerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            systemItem: .cancel,
-            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
-        )
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            systemItem: .done,
-            primaryAction: UIAction { [weak self] _ in self?.commit() }
-        )
+        setUpAttributeSheet { [weak self] in self?.commit() }
 
         datePicker.datePickerMode = .dateAndTime
         datePicker.preferredDatePickerStyle = .inline
@@ -259,14 +257,7 @@ final class TaskReminderPickerViewController: UIViewController {
         datePicker.locale = AppStrings.resolvedLocale
         datePicker.accessibilityLabel = AppStrings.localized("task.attr.remind.pickTitle")
 
-        scrollView.pin(to: view)
-        scrollView.addSubview(datePicker)
-        datePicker.snp.makeConstraints { make in
-            make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(
-                NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 20, trailing: 16)
-            )
-            make.width.equalTo(scrollView.frameLayoutGuide).offset(-32)
-        }
+        scrollAttributeContent(datePicker)
     }
 
     override func viewDidLayoutSubviews() {
@@ -304,15 +295,7 @@ final class TaskDurationPickerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            systemItem: .cancel,
-            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
-        )
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            systemItem: .done,
-            primaryAction: UIAction { [weak self] _ in self?.commit() }
-        )
+        setUpAttributeSheet { [weak self] in self?.commit() }
 
         picker.datePickerMode = .countDownTimer
         picker.minuteInterval = 1
@@ -358,7 +341,6 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
     private let settledDayKey: String?
     private let onSelect: (TaskRecurrenceDraft) -> Void
 
-    private let scrollView = UIScrollView()
     private let stack = UIStackView()
     private let picker = UIPickerView()
     private let weekdaysContainer = UIStackView()
@@ -393,15 +375,7 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            systemItem: .cancel,
-            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
-        )
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            systemItem: .done,
-            primaryAction: UIAction { [weak self] _ in self?.commit() }
-        )
+        setUpAttributeSheet { [weak self] in self?.commit() }
 
         picker.dataSource = self
         picker.delegate = self
@@ -424,14 +398,7 @@ final class CustomRecurrenceViewController: UIViewController, UIPickerViewDataSo
         stack.addArrangedSubview(nextDateLabel)
         stack.addArrangedSubview(weekdaysContainer)
 
-        scrollView.pin(to: view)
-        scrollView.addSubview(stack)
-        stack.snp.makeConstraints { make in
-            make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(
-                NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 20, trailing: 16)
-            )
-            make.width.equalTo(scrollView.frameLayoutGuide).offset(-32)
-        }
+        scrollAttributeContent(stack)
 
         if draft.cadence == .weekly, draft.weekdayMask == 0 {
             draft.weekdayMask = defaultWeekdayBit()

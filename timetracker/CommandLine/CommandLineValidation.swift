@@ -16,17 +16,18 @@ enum CommandLineValidation {
         let now: Date
     }
 
-    static func validate(_ v: Context, in context: ModelContext) throws {
+    static func validate(_ v: Context, reader: DatabaseReader) throws {
+        let context = reader.context
         let tables = DatabaseSchema.tables
         let tableByName = Dictionary(uniqueKeysWithValues: tables.map { ($0.name, $0) })
         var liveIDCache: [String: Set<UUID>] = [:]
         func liveIDs(_ name: String) throws -> Set<UUID> {
             if let cached = liveIDCache[name] { return cached }
-            let ids = try tableByName[name]!.liveIDs(context: context)
+            let ids = try tableByName[name]!.liveIDs(reader: reader)
             liveIDCache[name] = ids
             return ids
         }
-        func live<M>(_ t: DatabaseTable<M>) throws -> [M] { try t.fetchWinners(context: context).filter { $0.deletedAt == nil } }
+        func live<M>(_ t: DatabaseTable<M>) throws -> [M] { try t.fetchWinners(reader: reader).filter { $0.deletedAt == nil } }
         func touched(_ table: String) -> Set<UUID> { v.upsertedIDs[table] ?? [] }
         func fields(_ table: String, _ id: UUID) -> Set<String> { v.upsertedFields[table]?[id] ?? [] }
 
@@ -34,8 +35,8 @@ enum CommandLineValidation {
         for table in tables {
             let ids = touched(table.name)
             guard !ids.isEmpty else { continue }
-            try table.checkReferences(upsertedIDs: ids, upsertedFields: v.upsertedFields[table.name] ?? [:], liveIDsFor: liveIDs, context: context)
-            if table.hasLogicalKey { try table.checkUnique(touchedIDs: ids, context: context) }
+            try table.checkReferences(upsertedIDs: ids, upsertedFields: v.upsertedFields[table.name] ?? [:], liveIDsFor: liveIDs, reader: reader)
+            if table.hasLogicalKey { try table.checkUnique(touchedIDs: ids, reader: reader) }
         }
 
         var cachedTasks: ([TaskNode], [UUID: TaskNode])?
@@ -137,7 +138,7 @@ enum CommandLineValidation {
         // 5. Preferences (validate only newly added task IDs; PomodoroPlans uses App's normalizedMinute).
         let touchedPrefs = touched("syncedPreferences")
         if !touchedPrefs.isEmpty {
-            for pref in try context.fetch(FetchDescriptor<SyncedPreference>()).deduplicatedByID() where pref.deletedAt == nil && touchedPrefs.contains(pref.id) {
+            for pref in try reader.rows(SyncedPreference.self).deduplicatedByID() where pref.deletedAt == nil && touchedPrefs.contains(pref.id) {
                 try validatePreference(pref, preValue: v.prePreferences[pref.id]?["value"], liveTaskIDs: liveIDs("tasks"))
             }
         }

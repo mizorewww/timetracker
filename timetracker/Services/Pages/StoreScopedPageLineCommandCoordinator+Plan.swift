@@ -69,14 +69,16 @@ nonisolated struct PlanChange: Equatable, Sendable {
         let sortOrder: Double
         let isDeleted: Bool
         let text: String
+        let title: String
 
-        init(_ line: PageLine, isDeleted: Bool? = nil) {
+        init(_ line: PageLine, title: String, isDeleted: Bool? = nil) {
             dayKey = line.dayKey
             startsAt = line.startsAt
             minutes = line.minutes
             sortOrder = line.sortOrder
             self.isDeleted = isDeleted ?? (line.deletedAt != nil)
             text = line.text
+            self.title = title
         }
     }
 
@@ -89,6 +91,16 @@ nonisolated struct PlanChange: Equatable, Sendable {
     let before: Line
     let after: Line
     var task: Task?
+    var existingOnDay: Line?
+
+    var isRenamed: Bool { before.title != after.title || before.text != after.text }
+}
+
+/// Outcome of creating a planned line: either a line was scheduled/created, or
+/// the task is already on that day when no time was specified.
+nonisolated enum CreatePlanOutcome: Equatable, Sendable {
+    case created(PlanChange)
+    case alreadyPlanned(PlanChange.Line)
 }
 
 extension StoreScopedPageLineCommandCoordinator {
@@ -103,7 +115,7 @@ extension StoreScopedPageLineCommandCoordinator {
         taskRepo: SwiftDataTaskRepository,
         context: ModelContext
     ) throws -> (line: PageLine, task: TaskNode)? {
-        guard let line = try planVisibleLine(id: id, context: context),
+        guard let line = try visibleLine(id: id, context: context),
               line.kind == .task,
               line.hasCustomStep == false || line.completedAt == nil,
               let task = try line.taskID.flatMap({ try taskRepo.task(id: $0) }),
@@ -112,58 +124,91 @@ extension StoreScopedPageLineCommandCoordinator {
         return (line, task)
     }
 
-    /// Schedules, moves, resizes, moves across days, or unschedules a task line.
-    func planLine(
-        lineID: UUID,
-        dayKey: String,
-        startsAt: Date?,
-        minutes: Int?
-    ) throws -> PlanChange? {
+    /// Schedules, moves, resizes, moves across days, unschedules, or renames a task line in one transaction.
+    func planLine(lineID: UUID, dayKey: String, startsAt: Date?, minutes: Int?, title: String? = nil) throws -> (change: PlanChange, events: Set<StoreDomainEvent>)? {
         try session.withFreshMutationContext { context in
-            guard let line = try Self.planVisibleLine(id: lineID, context: context),
-                  line.kind == .task
-            else { return nil }
+            guard let line = try Self.visibleLine(id: lineID, context: context), line.kind == .task else { return nil }
+            let taskRepo = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+            let before = try PlanChange.Line(line, title: Self.lineTitle(line, taskRepo: taskRepo))
+            let (events, existingOnDay) = try Self.plan(line, dayKey: dayKey, startsAt: startsAt, minutes: minutes, title: title, in: context)
+            guard !events.isEmpty else { return nil }
+            let after = try PlanChange.Line(line, title: Self.lineTitle(line, taskRepo: taskRepo))
+            return (PlanChange(lineID: line.id, before: before, after: after, existingOnDay: existingOnDay), events)
+        }
+    }
 
-            let deviceID = DeviceIdentity.current
-            let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            let before = PlanChange.Line(line)
-            let resolvedMinutes = try resolveStoredMinutes(
-                requested: minutes,
-                startsAt: startsAt,
-                taskID: line.taskID,
-                taskRepo: taskRepo
-            )
+    /// Applies schedule and optional rename to `line`. On another day the line goes last.
+    @discardableResult
+    static func plan(_ line: PageLine, dayKey: String, startsAt: Date?, minutes: Int?, title: String? = nil, in context: ModelContext) throws -> (events: Set<StoreDomainEvent>, existingOnDay: PlanChange.Line?) {
+        let now = Date()
+        let deviceID = DeviceIdentity.current
+        let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+        let resolvedMinutes = try resolveStoredMinutes(requested: minutes, startsAt: startsAt, taskID: line.taskID, taskRepo: taskRepo)
+        var events: Set<StoreDomainEvent> = []
+        var existingOnDay: PlanChange.Line?
+        var lineChanged = false
 
-            guard line.dayKey != dayKey || line.startsAt != startsAt || line.minutes != resolvedMinutes else {
-                return nil
+        if let title {
+            if let liveTask = try line.taskID.flatMap({ try taskRepo.task(id: $0) }) {
+                let rename = try applyTaskLineTitle(title, isStep: line.hasCustomStep, clearsEmptyStep: false, to: line, taskID: liveTask.id, taskRepo: taskRepo, now: now)
+                if rename.lineChanged { lineChanged = true }
+                if rename.taskChanged { events.insert(.tasksChanged) }
+            } else {
+                let cleaned = UserText.singleLine(title)
+                if !cleaned.isEmpty, line.text != cleaned { line.text = cleaned; lineChanged = true }
             }
+        }
 
-            if line.dayKey != dayKey {
-                let targetLines = try planVisibleLines(dayKey: dayKey, context: context)
-                line.sortOrder = SortOrderPolicy.after(targetLines.map(\.sortOrder).max())
+        if line.dayKey != dayKey || line.startsAt != startsAt || line.minutes != resolvedMinutes {
+            let movingDay = line.dayKey != dayKey
+            let schedulingUnscheduled = !movingDay && line.startsAt == nil && startsAt != nil
+            if movingDay || schedulingUnscheduled {
+                let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
+                if movingDay { line.sortOrder = SortOrderPolicy.after(dayLines.map(\.sortOrder).max()) }
+                if let taskID = line.taskID,
+                   let existing = existingTaskLine(taskID: taskID, excluding: line.id, timedOnly: schedulingUnscheduled, in: dayLines)
+                {
+                    existingOnDay = try PlanChange.Line(existing, title: lineTitle(existing, taskRepo: taskRepo))
+                }
             }
             line.dayKey = dayKey
             line.startsAt = startsAt
             line.minutes = resolvedMinutes
-            line.markMutated(at: Date(), deviceID: deviceID)
-            return PlanChange(lineID: line.id, before: before, after: PlanChange.Line(line))
+            lineChanged = true
         }
+
+        if lineChanged {
+            line.markMutated(at: now, deviceID: deviceID)
+            events.insert(.pageLinesChanged)
+        }
+        return (events, existingOnDay)
+    }
+
+    /// Another line for `taskID` on the same day, preferring the earliest timed block.
+    static func existingTaskLine(taskID: UUID, excluding lineID: UUID? = nil, timedOnly: Bool = false, in dayLines: [PageLine]) -> PageLine? {
+        let matches = dayLines.filter { $0.kind == .task && $0.taskID == taskID && $0.id != lineID }
+        let timed = matches.filter { $0.startsAt != nil }.min { $0.startsAt! < $1.startsAt! }
+        return timedOnly ? timed : (timed ?? matches.first)
     }
 
     /// Removes a task line from its day in one transaction and returns a reversible `PlanChange`.
     func removePlannedLine(lineID: UUID) throws -> PlanChange? {
         try session.withFreshMutationContext { context in
-            guard let line = try Self.planVisibleLine(id: lineID, context: context),
+            guard let line = try Self.visibleLine(id: lineID, context: context),
                   line.kind == .task
             else { return nil }
-            let before = PlanChange.Line(line)
-            line.markDeleted(at: Date(), deviceID: DeviceIdentity.current)
-            return PlanChange(lineID: line.id, before: before, after: PlanChange.Line(line))
+            let deviceID = DeviceIdentity.current
+            let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+            let title = try Self.lineTitle(line, taskRepo: taskRepo)
+            let before = PlanChange.Line(line, title: title)
+            line.markDeleted(at: Date(), deviceID: deviceID)
+            return PlanChange(lineID: line.id, before: before, after: PlanChange.Line(line, title: title))
         }
     }
 
     /// Creates a planned task line (creating a new task from `title` or linking
-    /// an existing `taskID`) in one atomic transaction.
+    /// an existing `taskID`) in one atomic transaction. Without a start time,
+    /// refuses to duplicate a plain task already on `dayKey`.
     func createPlannedLine(
         dayKey: String,
         title: String?,
@@ -171,19 +216,36 @@ extension StoreScopedPageLineCommandCoordinator {
         stepText: String? = nil,
         startsAt: Date?,
         minutes: Int?
-    ) throws -> (change: PlanChange, events: Set<StoreDomainEvent>) {
+    ) throws -> (outcome: CreatePlanOutcome, events: Set<StoreDomainEvent>) {
         try session.withFreshMutationContext { context in
             let deviceID = DeviceIdentity.current
             let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             var events: Set<StoreDomainEvent> = [.pageLinesChanged]
+            let dayLines = try Self.planVisibleLines(dayKey: dayKey, context: context)
+            let cleanedStep = UserText.singleLine(stepText ?? "")
 
             let resolvedTaskID: UUID
+            let taskTitle: String
             var created: PlanChange.Task?
+            var existingOnDay: PlanChange.Line?
             if let existingTaskID = taskID {
-                guard try taskRepo.task(id: existingTaskID) != nil else {
+                guard let existingTask = try taskRepo.task(id: existingTaskID) else {
                     throw StoreScopedInboxMutationError.taskUnavailable
                 }
                 resolvedTaskID = existingTaskID
+                taskTitle = existingTask.title
+                if cleanedStep.isEmpty, let startsAt,
+                   let unscheduled = dayLines.first(where: { $0.kind == .task && $0.taskID == existingTaskID && $0.startsAt == nil && !$0.hasCustomStep && $0.completedAt == nil })
+                {
+                    let before = PlanChange.Line(unscheduled, title: taskTitle)
+                    let (planEvents, sibling) = try Self.plan(unscheduled, dayKey: dayKey, startsAt: startsAt, minutes: minutes, in: context)
+                    return (.created(PlanChange(lineID: unscheduled.id, before: before, after: PlanChange.Line(unscheduled, title: taskTitle), existingOnDay: sibling)), planEvents)
+                }
+                if let existing = Self.existingTaskLine(taskID: existingTaskID, in: dayLines) {
+                    let info = PlanChange.Line(existing, title: taskTitle)
+                    if startsAt == nil, cleanedStep.isEmpty { return (.alreadyPlanned(info), []) }
+                    existingOnDay = info
+                }
             } else {
                 let task = try taskRepo.createTask(
                     title: title ?? "",
@@ -191,21 +253,25 @@ extension StoreScopedPageLineCommandCoordinator {
                     iconName: TaskVisualPresentation.newTaskSymbolName
                 )
                 resolvedTaskID = task.id
+                taskTitle = task.title
                 created = .created(task.id, title: task.title, fromInboxItem: nil)
                 events.insert(.tasksChanged)
             }
 
             let line = try insertPlannedLine(
                 dayKey: dayKey,
+                dayLines: dayLines,
                 taskID: resolvedTaskID,
-                stepText: stepText ?? "",
+                stepText: cleanedStep,
                 startsAt: startsAt,
                 minutes: minutes,
                 deviceID: deviceID,
                 taskRepo: taskRepo,
                 context: context
             )
-            return (Self.insertion(of: line, task: created), events)
+            var change = Self.insertion(of: line, title: taskTitle, task: created)
+            change.existingOnDay = existingOnDay
+            return (.created(change), events)
         }
     }
 
@@ -235,8 +301,10 @@ extension StoreScopedPageLineCommandCoordinator {
             )
             item.markDeleted(at: Date(), deviceID: deviceID)
 
+            let dayLines = try Self.planVisibleLines(dayKey: dayKey, context: context)
             let line = try insertPlannedLine(
                 dayKey: dayKey,
+                dayLines: dayLines,
                 taskID: task.id,
                 stepText: "",
                 startsAt: startsAt,
@@ -246,7 +314,7 @@ extension StoreScopedPageLineCommandCoordinator {
                 context: context
             )
             return (
-                Self.insertion(of: line, task: .created(task.id, title: task.title, fromInboxItem: item.id)),
+                Self.insertion(of: line, title: task.title, task: .created(task.id, title: task.title, fromInboxItem: item.id)),
                 [.inboxChanged, .tasksChanged, .pageLinesChanged]
             )
         }
@@ -263,7 +331,7 @@ extension StoreScopedPageLineCommandCoordinator {
             let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             guard let (line, task) = try Self.returnableLine(id: lineID, taskRepo: taskRepo, context: context) else { return nil }
 
-            let before = PlanChange.Line(line)
+            let before = PlanChange.Line(line, title: task.title)
             line.markDeleted(at: now, deviceID: deviceID)
 
             let cleanedTitle = try UserText.name(task.title, of: .inboxItem)
@@ -288,7 +356,7 @@ extension StoreScopedPageLineCommandCoordinator {
 
             return (
                 PlanChange(
-                    lineID: line.id, before: before, after: PlanChange.Line(line),
+                    lineID: line.id, before: before, after: PlanChange.Line(line, title: task.title),
                     task: .returnedToInbox(task.id, item: inboxItem.id, title: inboxItem.title, notes: inboxItem.notes)
                 ),
                 [.pageLinesChanged, .tasksChanged, .inboxChanged]
@@ -296,9 +364,8 @@ extension StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    /// Puts back what `change` did. Whatever was edited afterwards stays as it is: a line
-    /// that was added, or a task that changed places with an inbox item, is only taken
-    /// away again as long as nothing happened to it. Returns no events if nothing was put back.
+    /// Puts back what `change` did as one atomic step. Any field modified by
+    /// this step must still equal `after`, or the whole step is refused.
     func undoPlanChange(_ change: PlanChange) throws -> Set<StoreDomainEvent> {
         try session.withFreshMutationContext { context in
             let now = Date()
@@ -307,18 +374,24 @@ extension StoreScopedPageLineCommandCoordinator {
             guard let line = try context.fetch(
                 FetchDescriptor<PageLine>(predicate: #Predicate { $0.id == lineID })
             ).deduplicatedByID().first else { return [] }
-            let (before, after, current) = (change.before, change.after, PlanChange.Line(line))
-            guard current.isDeleted == after.isDeleted else { return [] }
+            let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+            let liveTask = try line.taskID.flatMap { try taskRepo.task(id: $0) }
+            let (before, after, current) = (change.before, change.after, PlanChange.Line(line, title: liveTask?.title ?? line.text))
+            // A line that was added only goes away again as long as nothing happened to it.
+            let isInsertion = before.isDeleted && !after.isDeleted
+            let scheduleChanged = isInsertion || before.dayKey != after.dayKey || before.startsAt != after.startsAt
+            let minutesChanged = isInsertion || before.minutes != after.minutes
+            let textChanged = isInsertion || before.text != after.text
+            let titleChanged = before.title != after.title
+            guard current.isDeleted == after.isDeleted,
+                  !scheduleChanged || (current.dayKey == after.dayKey && current.startsAt == after.startsAt),
+                  !minutesChanged || current.minutes == after.minutes,
+                  !textChanged || current.text == after.text,
+                  !titleChanged || current.title == after.title,
+                  !isInsertion || (line.completedAt == nil && liveTask?.completedAt.map { $0 > line.createdAt } != true)
+            else { return [] }
 
             var events: Set<StoreDomainEvent> = []
-            let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            if before.isDeleted, !after.isDeleted {
-                let task = try line.taskID.flatMap { try taskRepo.task(id: $0) }
-                guard current.dayKey == after.dayKey, current.startsAt == after.startsAt,
-                      current.minutes == after.minutes, current.text == after.text, line.completedAt == nil,
-                      task?.completedAt.map({ $0 > line.createdAt }) != true
-                else { return [] }
-            }
             switch change.task {
             case let .created(taskID, title, itemID):
                 let item = try itemID.flatMap { try Self.inboxItem(id: $0, context: context) }
@@ -346,28 +419,28 @@ extension StoreScopedPageLineCommandCoordinator {
             case nil: break
             }
 
-            var changed = false
-            // The day and the time say where the line is, so they only go back together.
-            if before.dayKey != after.dayKey || before.startsAt != after.startsAt,
-               current.dayKey == after.dayKey, current.startsAt == after.startsAt
-            {
+            var lineChanged = false
+            if scheduleChanged {
                 line.dayKey = before.dayKey
                 line.startsAt = before.startsAt
                 if current.sortOrder == after.sortOrder { line.sortOrder = before.sortOrder }
-                changed = true
+                lineChanged = true
             }
-            if before.minutes != after.minutes, current.minutes == after.minutes {
-                line.minutes = before.minutes
-                changed = true
+            if minutesChanged { line.minutes = before.minutes; lineChanged = true }
+            if textChanged { line.text = before.text; lineChanged = true }
+            if titleChanged, let taskID = line.taskID, try taskRepo.updateTaskTitle(taskID: taskID, title: before.title, now: now) {
+                events.insert(.tasksChanged)
             }
             if before.isDeleted != after.isDeleted {
                 line.deletedAt = before.isDeleted ? now : nil
-                changed = true
+                lineChanged = true
             }
-            guard changed else { return events }
-            line.markMutated(at: now, deviceID: deviceID)
-            if line.deletedAt != nil { line.deletedAt = line.updatedAt }
-            return events.union([.pageLinesChanged])
+            if lineChanged {
+                line.markMutated(at: now, deviceID: deviceID)
+                if line.deletedAt != nil { line.deletedAt = line.updatedAt }
+                events.insert(.pageLinesChanged)
+            }
+            return events
         }
     }
 
@@ -375,6 +448,7 @@ extension StoreScopedPageLineCommandCoordinator {
 
     private func insertPlannedLine(
         dayKey: String,
+        dayLines: [PageLine],
         taskID: UUID,
         stepText: String,
         startsAt: Date?,
@@ -383,14 +457,13 @@ extension StoreScopedPageLineCommandCoordinator {
         taskRepo: SwiftDataTaskRepository,
         context: ModelContext
     ) throws -> PageLine {
-        let resolvedMinutes = try resolveStoredMinutes(
+        let resolvedMinutes = try Self.resolveStoredMinutes(
             requested: minutes, startsAt: startsAt, taskID: taskID, taskRepo: taskRepo
         )
-        let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
         let line = PageLine(
             dayKey: dayKey,
             kind: .task,
-            text: UserText.singleLine(stepText),
+            text: stepText,
             taskID: taskID,
             startsAt: startsAt,
             minutes: resolvedMinutes,
@@ -401,8 +474,12 @@ extension StoreScopedPageLineCommandCoordinator {
         return line
     }
 
-    private static func insertion(of line: PageLine, task: PlanChange.Task?) -> PlanChange {
-        PlanChange(lineID: line.id, before: PlanChange.Line(line, isDeleted: true), after: PlanChange.Line(line), task: task)
+    private static func lineTitle(_ line: PageLine, taskRepo: SwiftDataTaskRepository) throws -> String {
+        try line.taskID.flatMap { try taskRepo.task(id: $0)?.title } ?? line.text
+    }
+
+    private static func insertion(of line: PageLine, title: String, task: PlanChange.Task?) -> PlanChange {
+        PlanChange(lineID: line.id, before: PlanChange.Line(line, title: title, isDeleted: true), after: PlanChange.Line(line, title: title), task: task)
     }
 
     private func restore(_ model: some SoftDeletablePersistentUUIDModel, now: Date, deviceID: String) {
@@ -414,19 +491,13 @@ extension StoreScopedPageLineCommandCoordinator {
         try context.fetch(FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == id })).deduplicatedByID().first
     }
 
-    private static func planVisibleLine(id: UUID, context: ModelContext) throws -> PageLine? {
-        try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.id == id }))
-            .visibleDeduplicatedByID()
-            .first
-    }
-
-    private func planVisibleLines(dayKey: String, context: ModelContext) throws -> [PageLine] {
+    private static func planVisibleLines(dayKey: String, context: ModelContext) throws -> [PageLine] {
         try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.dayKey == dayKey }))
             .visibleDeduplicatedByID()
             .sorted { ($0.sortOrder, $0.createdAt, $0.id) < ($1.sortOrder, $1.createdAt, $1.id) }
     }
 
-    private func resolveStoredMinutes(
+    private static func resolveStoredMinutes(
         requested: Int?,
         startsAt: Date?,
         taskID: UUID?,

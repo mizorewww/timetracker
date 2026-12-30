@@ -6,6 +6,7 @@ struct RowAction {
     enum Group {
         case timer
         case standard
+        case leaveDay
     }
 
     let title: String
@@ -37,7 +38,7 @@ struct RowAction {
         guard actions.isEmpty == false else { return nil }
         let groups = [
             actions.filter { !$0.isDestructive && $0.group == .timer },
-            actions.filter { !$0.isDestructive && $0.group == .standard },
+            actions.filter { !$0.isDestructive && $0.group != .timer },
             actions.filter(\.isDestructive),
         ]
         return UIMenu(children: groups.filter { !$0.isEmpty }.map { group in

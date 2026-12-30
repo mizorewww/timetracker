@@ -92,9 +92,7 @@ nonisolated struct AnalyticsSnapshotInput: Sendable {
         self.calendar = calendar
         taskByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         let categoryByID = Dictionary(uniqueKeysWithValues: taskCategories.map { ($0.id, AnalyticsCategoryRecord($0)) })
-        categoryByRootTaskID = taskCategoryAssignments
-            .logicalWinners(by: \.taskID)
-            .compactMapValues { $0.deletedAt == nil ? categoryByID[$0.categoryID] : nil }
+        categoryByRootTaskID = taskCategoryAssignments.categoryIDByRootTaskID.compactMapValues { categoryByID[$0] }
         self.segments = segments
         recordedTitleByTaskID = sessions
             .filter { $0.titleSnapshot?.isEmpty == false }

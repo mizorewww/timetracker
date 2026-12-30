@@ -48,6 +48,15 @@ struct CommandLineScript {
         tool.invokeMethod("hasCommand", withArguments: [name]).toBool()
     }
 
+    /// What to ask the app for, and the words that are not options.
+    func reads(_ name: String, arguments: [String]) throws -> (read: CommandLineRead?, rest: [String]) {
+        struct Answer: Decodable { let read: CommandLineRead?, rest: [String] }
+        let text = tool.invokeMethod("reads", withArguments: [name, arguments])?.toString() ?? ""
+        try check()
+        let answer = try CommandLineCoding.decode(Answer.self, from: Data(text.utf8))
+        return (answer.read, answer.rest)
+    }
+
     func run(command: String, arguments: [String]) throws -> Output {
         let text = tool.invokeMethod("command", withArguments: [command, arguments])
         try check()

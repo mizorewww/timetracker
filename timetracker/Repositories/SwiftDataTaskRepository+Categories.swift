@@ -26,7 +26,7 @@ nonisolated extension SwiftDataTaskRepository {
 
     /// Every assignment row, tombstones included: several rows can name the
     /// same task, and the newest row decides its category even when it is a
-    /// deletion (`logicalWinners(by: \.taskID)` before filtering `deletedAt`).
+    /// deletion (see `categoryIDByRootTaskID`).
     func categoryAssignments() throws -> [TaskCategoryAssignment] {
         try context.fetch(FetchDescriptor<TaskCategoryAssignment>())
             .deduplicatedByID()
@@ -223,5 +223,12 @@ nonisolated extension SwiftDataTaskRepository {
             predicate: #Predicate { $0.taskID == rootTaskID }
         )
         return try context.fetch(descriptor).deduplicatedByID()
+    }
+}
+
+nonisolated extension Sequence<TaskCategoryAssignment> {
+    /// The category of each root task that has one.
+    var categoryIDByRootTaskID: [UUID: UUID] {
+        logicalWinners(by: \.taskID).compactMapValues { $0.deletedAt == nil ? $0.categoryID : nil }
     }
 }

@@ -9,6 +9,11 @@ enum UndoToast {
     /// displays at most one toast at a time.
     private static let activeToasts = NSMapTable<UIView, UndoToastView>.weakToWeakObjects()
 
+    /// Registers `undo` on `undoManager` with its banner text without showing a toast yet.
+    static func record(in undoManager: UndoManager?, message: String, actionName: String? = nil, undo: @escaping () -> UndoStepOutcome) {
+        _ = registerEntry(in: undoManager, message: message, actionName: actionName, undo: undo)
+    }
+
     /// Registers `undo` on the window's `UndoManager` and shows a bottom
     /// dismissible toast with an Undo button. When `onOpen` is provided,
     /// tapping the message area runs it and dismisses the toast.
@@ -20,20 +25,26 @@ enum UndoToast {
         undo: @escaping () -> UndoStepOutcome
     ) {
         let undoManager = viewController.viewIfLoaded?.window?.undoManager ?? viewController.undoManager
-        let entry = UndoToastEntry(undoManager: undoManager, undo: undo)
-        undoManager?.record(
-            name: actionName ?? message,
-            owner: entry,
-            retainOwner: true
-        ) {
-            entry.performFromUndoManager()
-        }
+        let entry = registerEntry(in: undoManager, message: message, actionName: actionName, undo: undo)
+        present(entry, in: viewController, onOpen: onOpen)
+    }
 
-        let toast = UndoToastView(message: message, onOpen: onOpen) {
-            entry.performFromButton()
-        }
+    /// Shows the banner for the `UndoToastEntry` already on top of `viewController`'s `UndoManager`.
+    static func showLatest(in viewController: UIViewController) {
+        let undoManager = viewController.viewIfLoaded?.window?.undoManager ?? viewController.undoManager
+        if let entry = undoManager?.topRetainedOwner as? UndoToastEntry { present(entry, in: viewController, onOpen: nil) }
+    }
+
+    private static func registerEntry(in undoManager: UndoManager?, message: String, actionName: String?, undo: @escaping () -> UndoStepOutcome) -> UndoToastEntry {
+        let entry = UndoToastEntry(message: message, undoManager: undoManager, undo: undo)
+        undoManager?.record(name: actionName ?? message, owner: entry, retainOwner: true) { entry.performFromUndoManager() }
+        return entry
+    }
+
+    private static func present(_ entry: UndoToastEntry, in viewController: UIViewController, onOpen: (() -> Void)?) {
+        let toast = UndoToastView(message: entry.message, onOpen: onOpen) { entry.performFromButton() }
         entry.toast = toast
-        present(toast, in: viewController, announcement: message)
+        present(toast, in: viewController, announcement: entry.message)
     }
 
     /// Shows a buttonless notice (e.g. "Undid: Archive") without registering undo.
@@ -79,11 +90,13 @@ enum UndoToast {
 
 @MainActor
 private final class UndoToastEntry {
+    let message: String
     private weak var undoManager: UndoManager?
     weak var toast: UndoToastView?
     private var handler: (() -> UndoStepOutcome)?
 
-    init(undoManager: UndoManager?, undo: @escaping () -> UndoStepOutcome) {
+    init(message: String, undoManager: UndoManager?, undo: @escaping () -> UndoStepOutcome) {
+        self.message = message
         self.undoManager = undoManager
         handler = undo
     }

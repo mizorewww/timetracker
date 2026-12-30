@@ -78,13 +78,14 @@ extension TimeTrackerStore {
         lineID: UUID,
         dayKey: String,
         startsAt: Date?,
-        minutes: Int?
+        minutes: Int?,
+        title: String? = nil
     ) throws -> PlanChange? {
-        try performStoreCommand(eventsForOutcome: { $0 != nil ? [.pageLinesChanged] : [] }) { session in
+        try performStoreCommand(eventsForOutcome: { $0?.events ?? [] }) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).planLine(
-                lineID: lineID, dayKey: dayKey, startsAt: startsAt, minutes: minutes
+                lineID: lineID, dayKey: dayKey, startsAt: startsAt, minutes: minutes, title: title
             )
-        }
+        }?.change
     }
 
     @discardableResult
@@ -95,12 +96,12 @@ extension TimeTrackerStore {
         stepText: String? = nil,
         startsAt: Date?,
         minutes: Int?
-    ) throws -> PlanChange {
+    ) throws -> CreatePlanOutcome {
         try performStoreCommand(eventsForOutcome: \.events) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).createPlannedLine(
                 dayKey: dayKey, title: title, taskID: taskID, stepText: stepText, startsAt: startsAt, minutes: minutes
             )
-        }.change
+        }.outcome
     }
 
     @discardableResult

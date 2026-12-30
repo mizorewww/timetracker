@@ -280,7 +280,7 @@ nonisolated enum TaskAttributeFormatter {
     ) -> String? {
         guard starts.isEmpty == false else { return nil }
         let places = starts.enumerated().map { index, start in
-            let time = TimeDisplayFormatter.hourMinute(start, calendar: calendar, locale: AppStrings.resolvedLocale)
+            let time = TimeDisplayFormatter.hourMinute(start, calendar: calendar)
             if index > 0, calendar.isDate(start, inSameDayAs: starts[index - 1]) { return time }
             return shortDayLabel(for: start, now: now, calendar: calendar) + " " + time
         }

@@ -51,13 +51,15 @@ nonisolated enum TaskTreeService {
             let parentID = parentIDs[task.id]
             let parentComponents = parentID.flatMap { componentCache[$0] } ?? []
             let inheritedTruncation = parentID.flatMap { pathWasTruncatedByTaskID[$0] } ?? false
-            let unboundedComponents = parentComponents + [task.title]
+            // Each time of a repeating task is under the task of the same name; the name is written once.
+            let repeatsParent = parentComponents.last == task.title
+            let unboundedComponents = repeatsParent ? parentComponents : parentComponents + [task.title]
             let wasTruncated = inheritedTruncation ||
                 unboundedComponents.count > Self.maximumDisplayedPathComponents
             let components = Array(unboundedComponents.suffix(Self.maximumDisplayedPathComponents))
             componentCache[task.id] = components
             pathWasTruncatedByTaskID[task.id] = wasTruncated
-            parentPathCache[task.id] = parentID.flatMap { pathCache[$0] } ?? ""
+            parentPathCache[task.id] = parentID.flatMap { repeatsParent ? parentPathCache[$0] : pathCache[$0] } ?? ""
             pathCache[task.id] = Self.displayPath(components: components, wasTruncated: wasTruncated)
             pending.append(contentsOf: childrenByParentID[task.id] ?? [])
         }

@@ -374,6 +374,7 @@ final class CommandLineTransaction {
             // A line that is given a task is a task line, and only such a line has a time.
             if line.taskID != nil, !asked.contains("kind") { line.kind = .task }
             if line.kind != .task {
+                try require(!edit.sets("startsAt") || edit.fields["startsAt"] == .null, "only a task line has a time. Give it a task, or leave out startsAt.")
                 line.startsAt = nil
             }
             if line.kind != .task || asked.contains("text") { line.dropWhatNoLongerApplies() }
@@ -381,6 +382,8 @@ final class CommandLineTransaction {
             try require(line.kind != .task || line.taskID != nil || asked.isDisjoint(with: ["kind", "taskID"]), "a task line needs a task.")
             try require(TaskRecurrenceDayKey.isCanonical(line.dayKey), "dayKey must be YYYY-MM-DD.")
             guard !asked.isDisjoint(with: ["dayKey", "startsAt", "minutes"]) else { continue }
+            let isCleared = edit.fields["minutes"] == .null && edit.before?["minutes"] ?? .null != .null
+            try require(line.startsAt == nil || !isCleared, "a line with a time takes some minutes. Set startsAt to null too.")
 
             let dayKey = line.dayKey, oldDayKey = edit.before?["dayKey"]?.stringValue
             var startsAt = line.startsAt

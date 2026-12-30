@@ -19779,6 +19779,28 @@
         }
       }
     },
+    "timeline.notice.alreadyPlannedFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already planned for %1$@ %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@已排了 %2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@已排了 %2$@"
+          }
+        }
+      }
+    },
     "timeline.replan.allDone": {
       "extractionState": "manual",
       "localizations": {

@@ -236,6 +236,10 @@ final class DayTimelineViewController: UIViewController,
         case let .inboxItem(id):
             return planActions.perform({ try self.store.scheduleInboxItemOnTimeline(itemID: id, dayKey: dayKey, startsAt: startsAt, minutes: mins) }, undo: added(store.inboxItems.first { $0.id == id }?.title)) != nil
         case let .dueTask(id, est):
+            if startsAt == nil, let task = store.task(for: id), let notice = planActions.alreadyPlannedText(task, dayKey: dayKey) {
+                UndoToast.showNotice(in: self, message: notice)
+                return false
+            }
             // It stays on the day it is due, so it may be dragged to the same day again.
             if let line = store.unscheduledTaskLines(forDayKey: dayKey).first(where: { $0.taskID == id }) {
                 return commitDrop(payload: .init(source: .pageLine(lineID: line.id, durationMinutes: est, grabOffsetY: nil)), dayKey: dayKey, startsAt: startsAt)

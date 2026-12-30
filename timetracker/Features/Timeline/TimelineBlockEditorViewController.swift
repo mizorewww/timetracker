@@ -266,6 +266,10 @@ final class TimelineBlockEditorViewController: EditorViewController {
 
         switch mode {
         case .create, .scheduleInbox:
+            if start == nil, let task = draft.selectedTaskID.flatMap(store.task(for:)), task.title == trimmed, let notice = actions.alreadyPlannedText(task, dayKey: dayKey) {
+                dismiss(animated: true) { [actions] in if let timeline = actions.timeline { UndoToast.showNotice(in: timeline, message: notice) } }
+                return
+            }
             let undo: PlanChange? = if case let .scheduleInbox(itemID, _, _) = mode {
                 actions.perform { try self.store.scheduleInboxItemOnTimeline(itemID: itemID, dayKey: dayKey, startsAt: start, minutes: minutes, titleOverride: trimmed.nilIfEmpty) }
             } else {

@@ -214,6 +214,17 @@ final class TimelinePlanActions {
         return String(format: AppStrings.localized(key), [dayText, time].compactMap(\.self).joined(separator: " "))
     }
 
+    /// For a day without a time, where a task that is there already gets no second line.
+    func alreadyPlannedText(_ task: TaskNode, dayKey: String) -> String? {
+        let lines = store.visiblePageLines(forDayKey: dayKey).filter { $0.kind == .task && $0.taskID == task.id }
+        guard let line = lines.first(where: { $0.startsAt != nil }) ?? lines.first else { return nil }
+        let cal = Calendar.current
+        let day = Self.relativeDayPrefix(TaskRecurrenceDayKey.date(from: dayKey, timeZone: cal.timeZone) ?? Date(), relativeTo: cal.startOfDay(for: Date()))
+        let time = line.startsAt.map { TimeDisplayFormatter.hourMinute($0, calendar: cal) } ?? ""
+        let message = String(format: AppStrings.localized("timeline.notice.alreadyPlannedFormat"), day, time).trimmingCharacters(in: .whitespaces)
+        return String(format: AppStrings.localized("timeline.undo.titledFormat"), task.title, message)
+    }
+
     func rowActions(
         lineID: UUID, taskID: UUID?, isCompleted: Bool, isScheduled: Bool,
         onEditTime: (() -> Void)? = nil, onRemoved: ((TimelineUndoReceipt) -> Void)? = nil, onOpenTask: ((UUID) -> Void)? = nil

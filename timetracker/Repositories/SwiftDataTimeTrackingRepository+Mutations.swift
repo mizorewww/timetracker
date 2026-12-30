@@ -24,18 +24,25 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     }
 
     func softDeleteSegment(segmentID: UUID) throws {
-        guard let segment = try segment(id: segmentID) else { return }
-        let session = try session(id: segment.sessionID)
-        let remaining = try segments(sessionIDs: [segment.sessionID]).filter { $0.id != segment.id }
-        segment.markDeleted(at: nowProvider(), deviceID: deviceID)
+        if let segment = try segment(id: segmentID) { try softDelete([segment]) }
+    }
 
-        guard let session else { return }
-        guard let first = remaining.first else {
-            session.markDeleted(at: nowProvider(), deviceID: deviceID)
-            return
+    /// A session goes with its last record.
+    func softDelete(_ deleted: [TimeSegment]) throws {
+        let ids = Set(deleted.map(\.id)), sessionIDs = Set(deleted.map(\.sessionID))
+        let records = try Dictionary(grouping: segments(sessionIDs: sessionIDs), by: \.sessionID)
+        for segment in deleted {
+            segment.markDeleted(at: nowProvider(), deviceID: deviceID)
         }
-        session.taskID = first.taskID
-        updateBounds(of: session, from: remaining)
+        for session in try sessions(ids: sessionIDs) {
+            let remaining = (records[session.id] ?? []).filter { ids.contains($0.id) == false }
+            guard let first = remaining.first else {
+                session.markDeleted(at: nowProvider(), deviceID: deviceID)
+                continue
+            }
+            session.taskID = first.taskID
+            updateBounds(of: session, from: remaining)
+        }
     }
 
     func stopSegment(segmentID: UUID) throws {

@@ -10,17 +10,22 @@ nonisolated struct TaskRecurrenceFacts {
     private(set) var incompleteGeneratedTaskIDs = Set<UUID>()
     private var occurrenceByTaskID: [UUID: TaskRecurrenceOccurrence] = [:]
     private var occurrencesByTemplateID: [UUID: [String: TaskRecurrenceOccurrence]] = [:]
-    private var repeatingTaskIDs = Set<UUID>()
+    private var ruleByTemplateID: [UUID: TaskRecurrenceRule] = [:]
+    private var startDayKeys: [UUID: String] = [:]
+    /// Tasks of days that have not synced yet.
+    private var unsyncedTaskIDs = Set<UUID>()
 
     init() {}
 
     /// Expects visible rows, one per ID.
     init(
-        taskIDs: Set<UUID>,
+        tasks: [TaskNode],
         deletedTaskIDs: Set<UUID> = [],
         rules: [TaskRecurrenceRule],
         occurrences: [TaskRecurrenceOccurrence]
     ) {
+        let taskIDs = Set(tasks.map(\.id))
+        startDayKeys = tasks.reduce(into: [:]) { $0[$1.id] = $1.startDayKey }
         self.rules = rules.filter { taskIDs.contains($0.templateTaskID) }
         let templateByRuleID = Dictionary(uniqueKeysWithValues: self.rules.map { ($0.id, $0.templateTaskID) })
         for occurrence in occurrences {
@@ -35,6 +40,7 @@ nonisolated struct TaskRecurrenceFacts {
             if taskIDs.contains(occurrence.templateTaskID) == false, deletedTaskIDs.contains(occurrence.templateTaskID) {
                 continue
             }
+            unsyncedTaskIDs.insert(occurrence.generatedTaskID)
             if taskIDs.contains(occurrence.templateTaskID) {
                 incompleteTemplateTaskIDs.insert(occurrence.templateTaskID)
             }
@@ -42,26 +48,73 @@ nonisolated struct TaskRecurrenceFacts {
                 incompleteGeneratedTaskIDs.insert(occurrence.generatedTaskID)
             }
         }
-        repeatingTaskIDs = Set(self.rules.filter(\.isEnabled).map(\.templateTaskID))
-        for occurrence in self.occurrences {
-            occurrenceByTaskID[occurrence.generatedTaskID] = occurrence
-            occurrencesByTemplateID[occurrence.templateTaskID, default: [:]][occurrence.occurrenceDayKey] = occurrence
-        }
+        ruleByTemplateID = self.rules.filter(\.isEnabled).reduce(into: [:]) { $0[$1.templateTaskID] = $1 }
+        self.occurrences.forEach { index($0) }
+    }
+
+    private mutating func index(_ occurrence: TaskRecurrenceOccurrence) {
+        occurrenceByTaskID[occurrence.generatedTaskID] = occurrence
+        occurrencesByTemplateID[occurrence.templateTaskID, default: [:]][occurrence.occurrenceDayKey] = occurrence
+    }
+
+    /// With a day that was just generated.
+    func adding(_ occurrence: TaskRecurrenceOccurrence) -> TaskRecurrenceFacts {
+        var facts = self
+        facts.occurrences.append(occurrence)
+        facts.index(occurrence)
+        return facts
     }
 
     /// The one rule for which task is meant where a repeating task, or the task
     /// it has on some day, is named. Everything that times, completes, counts
     /// or suggests a task asks here.
     ///
-    /// - A line on the page of `dayKey` means the task of that day. On a day
-    ///   without one it means the task it names.
+    /// - A line on the page of `dayKey` means the task of that day, and on a
+    ///   day without one the repeating task. It never means another day.
     /// - Elsewhere it is the latest one, or, once it no longer repeats, the
     ///   repeating task itself.
     func workTaskID(for taskID: UUID, on dayKey: String? = nil) -> UUID {
+        if let dayKey {
+            return switch day(of: taskID, on: dayKey) {
+            case let .task(id), let .refused(id, _): id
+            case let .missing(rule): rule.templateTaskID
+            }
+        }
         let templateID = occurrenceByTaskID[taskID]?.templateTaskID ?? taskID
-        if let dayKey { return occurrencesByTemplateID[templateID]?[dayKey]?.generatedTaskID ?? taskID }
         guard isRepeating(templateID) else { return templateID }
         return latestOccurrence(of: templateID)?.generatedTaskID ?? taskID
+    }
+
+    /// What a repeating task, or any other, has on a day.
+    enum Day {
+        case task(UUID)
+        /// The rule has this day, and nothing has generated its task yet.
+        case missing(TaskRecurrenceRule)
+        case refused(UUID, TaskTrackingObstacle)
+    }
+
+    /// The one rule for what is ticked, timed or counted on a day. It is never
+    /// that of another day.
+    func day(of taskID: UUID, on dayKey: String) -> Day {
+        let named = occurrenceByTaskID[taskID], templateID = named?.templateTaskID ?? taskID
+        func task(_ occurrence: TaskRecurrenceOccurrence) -> Day {
+            occurrence.skippedAt == nil ? .task(occurrence.generatedTaskID) : .refused(occurrence.generatedTaskID, .skippedDay)
+        }
+        if let occurrence = occurrencesByTemplateID[templateID]?[dayKey] { return task(occurrence) }
+        guard let rule = ruleByTemplateID[templateID] else {
+            if incompleteTemplateTaskIDs.contains(taskID) { return .refused(taskID, .noTaskOnDay) }
+            return named.map(task) ?? .task(taskID)
+        }
+        guard let schedule = TaskRecurrenceSchedule(rule: rule), let scheduled = schedule.latestOccurrence(onOrBefore: dayKey) else {
+            return .refused(templateID, .noTaskOnDay)
+        }
+        // Between two days of a weekly or monthly task, the one that is still due.
+        if let named, named.occurrenceDayKey == scheduled { return task(named) }
+        let isMissing = scheduled == dayKey
+            && dayKey <= TaskRecurrenceDayKey.value(for: Date(), timeZone: schedule.timeZone)
+            && dayKey >= startDayKeys[templateID] ?? ""
+            && !unsyncedTaskIDs.contains(TaskProgressIdentity.generatedTaskID(ruleID: rule.id, dayKey: dayKey))
+        return isMissing ? .missing(rule) : .refused(templateID, .noTaskOnDay)
     }
 
     /// The task that a row of `taskID` acts on: a repeating one on its latest day.
@@ -69,9 +122,16 @@ nonisolated struct TaskRecurrenceFacts {
         isRepeating(taskID) ? workTaskID(for: taskID) : taskID
     }
 
+    /// Why the task cannot be ticked: it repeats and has no day yet, or is a
+    /// day that was skipped.
+    func completionObstacle(of taskID: UUID) -> TaskTrackingObstacle? {
+        if isRepeating(taskID) { return .noTaskOnDay }
+        return occurrenceByTaskID[taskID]?.skippedAt == nil ? nil : .skippedDay
+    }
+
     /// While a task repeats, only the tasks of its days can be timed and completed.
     func isRepeating(_ taskID: UUID) -> Bool {
-        repeatingTaskIDs.contains(taskID)
+        ruleByTemplateID[taskID] != nil
     }
 
     func occurrence(ofTask taskID: UUID) -> TaskRecurrenceOccurrence? {

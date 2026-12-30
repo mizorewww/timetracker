@@ -21,7 +21,7 @@ nonisolated struct TrackableTaskCatalog {
         let deletedTaskIDs = Set(canonicalTaskRows.filter { $0.deletedAt != nil }.map(\.id))
         visibleTaskIDs = TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks)
         recurrence = try TaskRecurrenceFacts(
-            taskIDs: Set(tasks.map(\.id)),
+            tasks: tasks,
             deletedTaskIDs: deletedTaskIDs,
             rules: context
                 .fetch(FetchDescriptor<TaskRecurrenceRule>())

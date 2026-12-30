@@ -55,6 +55,10 @@ final class LedgerTransaction {
         ))
     }
 
+    func note(generatedDays: Set<UUID>) {
+        if generatedDays.isEmpty == false { events.insert(.tasksChanged) }
+    }
+
     func note(_ run: PomodoroRun) {
         events.insert(.pomodoroChanged(taskID: run.taskID))
     }

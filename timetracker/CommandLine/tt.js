@@ -100,7 +100,9 @@
   const hasKey = (table, row) => schemaByName.get(table).uniqueFields.every(f => typeof row[f] === "string" && row[f])
   function assignID(table, row) {
     const uf = schemaByName.get(table).uniqueFields
-    return uf.length && hasKey(table, row) ? deterministicID(table, uf.map(f => row[f])) : uuid()
+    if (!uf.length || !hasKey(table, row)) return uuid()
+    // One that was deleted comes back, or it would hide behind the new one.
+    return state.trash?.[table]?.find(r => uf.every(f => r[f] === row[f]))?.id ?? deterministicID(table, uf.map(f => row[f]))
   }
   // A pushed row has its id at once, so that the next one can name it.
   function withIDs(table, rows) {
@@ -131,13 +133,14 @@
 
   // Rules stay in the app: it says which task a repeating one stands for and which lines are done, and
   // a tick is sent to it like `start` and `stop`. A script reads back what it ticked.
-  const completions = new Map(), doneLines = new Set(state?.doneLineIDs)
+  const completions = new Map(), doneLines = new Set(state?.doneLineIDs), openTasks = new Set(state?.openTaskIDs)
   const workRow = row => byID(db.tasks, state.workTaskIDs[row.id]) ?? row
   function complete(table, id, isCompleted, stored, key = id) {
     completions.delete(key)
-    if (isCompleted !== stored) completions.set(key, { table, id, isCompleted })
+    if (isCompleted !== stored) completions.set(key, { table, id, completedAt: isCompleted ? localISO(new Date()) : null })
   }
-  const isDone = row => { const work = workRow(row); return completions.get(work.id)?.isCompleted ?? work.completedAt !== null }
+  const ticked = (key, stored) => completions.has(key) ? completions.get(key).completedAt !== null : stored
+  const isDone = row => { const work = workRow(row); return ticked(work.id, work.completedAt !== null) }
 
   function lineageRows(row, taskMap) {
     const line = [], seen = new Set()
@@ -192,7 +195,10 @@
 
   function makeGoalView(row) {
     const v = {}
-    readOnly(v, "current", () => (db.taskQuantityEntries ?? []).filter(x => x.taskID === row.taskID).reduce((s, x) => s + (x.amount ?? 0), 0))
+    readOnly(v, "current", () => {
+      const workID = state.workTaskIDs[row.taskID] ?? row.taskID
+      return (db.taskQuantityEntries ?? []).filter(x => x.taskID === workID).reduce((s, x) => s + (x.amount ?? 0), 0)
+    })
     rw(v, "targetAmount", () => row.targetAmount, n => { if (!Number.isInteger(n)) fail("goal.targetAmount: expected a whole number"); row.targetAmount = n })
     rw(v, "unitLabel", () => row.unitLabel, s => { row.unitLabel = text(s, "goal.unitLabel") })
     return sealView(v, "goal")
@@ -247,6 +253,7 @@
       return a ? (byID(db.taskCategories, a.categoryID)?.title ?? null) : null
     })
     readOnly(v, "hidden", () => isHidden(lineageRows(row)))
+    readOnly(v, "open", () => openTasks.has(row.id))
     readOnly(v, "isDailyOccurrence", () => (db.taskRecurrenceOccurrences ?? []).some(o => o.generatedTaskID === row.id))
     readOnly(v, "children", () => (db.tasks ?? []).filter(t => t.parentID === row.id).map(makeTaskView), false)
     rw(v, "title", () => row.title, s => { row.title = text(s, "title") })
@@ -254,7 +261,6 @@
     rw(v, "parentID", () => row.parentID, val => {
       const next = val ?? null
       if (next !== null && typeof next !== "string") fail("parentID: expected an ID or null")
-      if (row.parentID === null && next !== null) db.taskCategoryAssignments = db.taskCategoryAssignments.filter(a => a.taskID !== row.id)
       if (row.parentID !== next) row.sortOrder = endOf(next)
       row.parentID = next
     })
@@ -266,7 +272,7 @@
         const existing = db.taskCategoryAssignments.find(a => a.taskID === row.id)
         if (next === null) { if (existing) db.taskCategoryAssignments = db.taskCategoryAssignments.filter(a => a.taskID !== row.id) }
         else if (existing) existing.categoryID = next
-        else db.taskCategoryAssignments.push({ id: uuid(), taskID: row.id, categoryID: next })
+        else db.taskCategoryAssignments.push({ taskID: row.id, categoryID: next })
       }
     )
     rw(v, "estimatedMinutes",
@@ -300,23 +306,26 @@
         )
       }
     )
-    rw(v, "daily",
-      () => (db.taskRecurrenceRules ?? []).find(r => r.templateTaskID === row.id)?.isEnabled === true,
-      val => {
-        const next = flag(val, "daily")
-        if (!next && !db.taskRecurrenceRules.some(r => r.templateTaskID === row.id)) return
-        const base = { templateTaskID: row.id, cadence: "daily", startDayKey: todayDayKey(), timeZoneIdentifier: state?.timeZoneIdentifier ?? "UTC", isEnabled: true }
-        upsertLogical("taskRecurrenceRules", r => r.templateTaskID === row.id,
-          () => ({ id: assignID("taskRecurrenceRules", base), ...base }),
-          r => { r.isEnabled = next }
-        )
-      }
-    )
+    rw(v, "daily", () => isDaily(ruleOf(row.id)), val => {
+      const rule = ruleOf(row.id), next = flag(val, "daily")
+      if (isDaily(rule) === next) return
+      const everyDay = { cadence: "daily", interval: 1, weekdayMask: [], isEnabled: true }
+      if (next && rule) Object.assign(rule, everyDay)
+      else if (next) db.taskRecurrenceRules.push({ templateTaskID: row.id, startDayKey: todayDayKey(), timeZoneIdentifier: state.timeZoneIdentifier, ...everyDay })
+      else if (originalIDByObject.has(rule)) rule.isEnabled = false
+      else db.taskRecurrenceRules = db.taskRecurrenceRules.filter(r => r !== rule)
+    })
     rw(v, "checklist",
       () => makeLiveListProxy(() => sortedChecklistRows(row.id).map(r => makeCheckableView(r, "checklistItem")), items => replaceTaskChecklist(row.id, items)),
       val => replaceTaskChecklist(row.id, val)
     )
     return sealView(v, "task")
+  }
+
+  const ruleOf = taskID => (db.taskRecurrenceRules ?? []).find(r => r.templateTaskID === taskID)
+  function isDaily(rule) {
+    const { isEnabled, cadence, interval } = { ...schemaByName.get("taskRecurrenceRules").defaults, ...rule }
+    return Boolean(rule) && isEnabled && cadence === "daily" && interval === 1
   }
 
   function makeCategoryView(row) {
@@ -359,7 +368,7 @@
     const existing = new Set([...readQuickStart(), ...(Array.isArray(origPref?.value) ? origPref.value : [])])
     const cleaned = refs.map(ref => (typeof ref === "string" && existing.has(ref)) ? ref : task(ref).id)
     upsertLogical("syncedPreferences", x => x.key === "QuickStartTaskIDs",
-      () => ({ id: uuid(), key: "QuickStartTaskIDs", value: cleaned }),
+      () => ({ key: "QuickStartTaskIDs", value: cleaned }),
       x => { x.value = cleaned }
     )
   }
@@ -375,22 +384,22 @@
       .map(s => Object.freeze({ id: s.id, taskID: s.taskID, path: historyPathOf(s.taskID, s.sessionID, taskMap, sessionMap, occMap), startedAt: s.startedAt }))
   }
 
-  const listed = (ms, name) => ms.slice(0, 8).map(e => `${e.id} ${name(e)}`).join("; ")
-  function find(ref, all, what, name) {
+  const listed = (ms, name) => ms.slice(0, 8).map(r => `${r.id} ${name(r)}`).join("; ")
+  // Looks in the rows, as a view for each of them is slow in a loop. A name ends with the title.
+  function find(ref, rows, what, name, isShown = () => true) {
     if (ref && typeof ref === "object") ref = ref.id
     const wanted = String(ref ?? "").trim().toLowerCase()
     if (!wanted) fail(`${what}: expected an ID, a path or a title`)
     for (const test of [
-      e => e.id.toLowerCase() === wanted, e => name(e).toLowerCase() === wanted,
-      e => e.title.toLowerCase() === wanted, e => wanted.length >= 4 && e.id.toLowerCase().startsWith(wanted),
+      r => r.id.toLowerCase() === wanted, r => wanted.endsWith(r.title.toLowerCase()) && name(r).toLowerCase() === wanted,
+      r => r.title.toLowerCase() === wanted, r => wanted.length >= 4 && r.id.toLowerCase().startsWith(wanted),
     ]) {
-      let m = all.filter(test)
-      const cur = m.filter(e => !e.hidden)
-      if (cur.length) m = cur
+      let m = rows.filter(test)
+      if (m.length > 1) { const shown = m.filter(isShown); if (shown.length) m = shown }
       if (m.length === 1) return m[0]
       if (m.length) fail(`"${ref}" matches several ${what}: ${listed(m, name)}`)
     }
-    const near = all.filter(e => !e.hidden && name(e).toLowerCase().includes(wanted))
+    const near = rows.filter(r => name(r).toLowerCase().includes(wanted) && isShown(r))
     return fail(`"${ref}" matches no ${what}` + (near.length ? `. Similar: ${listed(near, name)}` : ""))
   }
 
@@ -401,10 +410,11 @@
       for (const [k, value] of [["id", unassigned.id], ["title", unassigned.title], ["path", unassigned.title]]) readOnly(v, k, () => value)
       return sealView(v, "unassigned time")
     }
-    const map = idMap(db.tasks)
-    return find(ref, (db.tasks ?? []).map(makeTaskView), "tasks", e => pathOfRow(map.get(e.id), map))
+    let map
+    const taskMap = () => map ??= idMap(db.tasks)
+    return makeTaskView(find(ref, db.tasks ?? [], "tasks", r => pathOfRow(r, taskMap()), r => !isHidden(lineageRows(r, taskMap()))))
   }
-  const category = ref => find(ref, (db.taskCategories ?? []).map(makeCategoryView), "categories", e => e.title)
+  const category = ref => makeCategoryView(find(ref, db.taskCategories ?? [], "categories", r => r.title))
 
   function addTask(values) {
     const order = ["title", "parentID", "categoryID", "notes", "estimatedMinutes", "dueAt", "remindAt", "startDay", "goal", "daily", "checklist", "completed", "archived"]
@@ -455,7 +465,7 @@
     rw(v, "startsAt", () => row.startsAt, val => { row.startsAt = formatDate(val, "startsAt") })
     rw(v, "minutes", () => row.minutes, val => { row.minutes = val ?? null })
     rw(v, "reason", () => row.reason, val => { row.reason = (val == null || val === "") ? null : text(val, "reason") })
-    rw(v, "done", () => completions.get(row.id)?.isCompleted ?? doneLines.has(row.id),
+    rw(v, "done", () => ticked(row.id, doneLines.has(row.id)),
       val => complete("pageLines", row.id, flag(val, "done"), doneLines.has(row.id)))
     const proxy = sealView(v, "day line")
     lineRowByView.set(proxy, row)
@@ -612,11 +622,12 @@
         if (row.id == null) row.id = assignID(table, row)
         else if (typeof row.id !== "string" || !row.id.trim()) fail(`${table}[${i}].id: expected a non-empty string`)
         const id = row.id
-        if (seen.has(id)) fail(`${table} (${id}): duplicate id`)
+        if (seen.has(id)) fail(`${table} (${id}): there already is a row with ${s.uniqueFields.length ? `this ${s.uniqueFields.join(" and ")}` : "this id"}. Edit that one, or take it out first`)
         seen.add(id)
         const orig = origMap.get(id), trashed = orig ? null : trashMap.get(id), before = {}, after = {}
         const compare = f => {
-          const raw = row[f]
+          // A new row in the place of one with the same key starts from the defaults.
+          const raw = row[f] === undefined && orig && !tracked ? (roSet.has(f) ? orig[f] : s.defaults[f]) : row[f]
           if (f === "id" || (orig ? raw === orig[f] && (raw === null || typeof raw !== "object") : raw === undefined)) return
           const value = norm(id, f, raw ?? null), was = orig ? orig[f] ?? null : trashed && roSet.has(f) ? trashed[f] : undefined
           if (was !== undefined && sameField(f, was, value)) return
@@ -625,10 +636,11 @@
         }
         for (const f of s.fields) compare(f)
         for (const f in row) if (!known.has(f)) compare(f)
-        if (hasCompletion && Object.hasOwn(after, "isCompleted") && !Object.hasOwn(after, "completedAt")) {
-          const autoAt = after.isCompleted ? nowISO : null
-          if (orig) { if (!sameDate(orig.completedAt, autoAt)) { before.completedAt = orig.completedAt; after.completedAt = autoAt } }
-          else if (autoAt) after.completedAt = autoAt
+        if (hasCompletion && Object.hasOwn(after, "isCompleted") !== Object.hasOwn(after, "completedAt")) { // one follows from the other
+          const f = Object.hasOwn(after, "isCompleted") ? "completedAt" : "isCompleted"
+          const value = f === "isCompleted" ? after.completedAt !== null : after.isCompleted ? nowISO : null
+          if (orig && !sameField(f, orig[f], value)) before[f] = orig[f]
+          if (!orig || f in before) after[f] = value
         }
         if (!orig || Object.keys(after).length) changes.push({ table, id, before: orig ? before : null, after })
       }
@@ -753,11 +765,11 @@ you better than the commands below.
     show: [[], words => {
       const e = task(words.join(" "))
       return [
-        line(e) + details(e), e.category && `Category: ${e.category}`, e.daily && "Repeats every day",
+        line(e) + details(e), e.category && `Category: ${e.category}`, state.schedules[e.id] && `Repeats: ${state.schedules[e.id]}`,
         e.goal && `Goal: ${e.goal.current}/${e.goal.targetAmount} ${e.goal.unitLabel}`, e.notes && `\n${e.notes}\n`,
         ...e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`),
       ].filter(Boolean).join("\n")
-    }, [...DETAILS, "taskQuantityGoals", "taskQuantityEntries", "taskRecurrenceRules"]],
+    }, [...DETAILS, "taskQuantityGoals", "taskQuantityEntries"]],
     add: [Object.keys(editors), (words, opt) => {
       const e = addTask({ title: words.join(" ") }); for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
     }, [...DETAILS, "pageLines"]],

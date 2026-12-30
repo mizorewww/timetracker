@@ -69,7 +69,7 @@ struct StoreScopedPageLineCommandCoordinator {
 
                 if line.kind != .task {
                     // Keep minutes / reason / completedAt so undo restores them.
-                    if row.taskID != nil || row.text != line.text { row.taskID = nil; row.text = line.text; changed = true }
+                    if row.taskID != nil || row.text != line.text { row.text = line.text; row.dropWhatNoLongerApplies(); changed = true }
                 } else if let liveTask = try line.taskID.flatMap({ try taskRepo.task(id: $0) }) {
                     if row.taskID != liveTask.id { row.taskID = liveTask.id; changed = true }
                     let rename = try Self.applyTaskLineTitle(
@@ -117,6 +117,7 @@ struct StoreScopedPageLineCommandCoordinator {
             guard let line = try Self.visibleLine(id: lineID, context: context), line.kind == .task else { return change }
             let tasks = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
             try Self.setCompleted(line, isCompleted: isCompleted, recurrence: tasks.recurrenceFacts(), now: Date(), tasks: tasks, recordingIn: &change)
+            change.generatedDays = TaskRecurrenceService(context: context, deviceID: tasks.deviceID, now: Date()).generatedDays
             return change
         }
     }
@@ -124,10 +125,16 @@ struct StoreScopedPageLineCommandCoordinator {
     /// Ticks the line. The task is done with the last line planned for it that day
     /// or later, unless the line `keepsOwnCompletion`. Taking a tick off reopens
     /// the task too, or the line would stay done.
+    /// Without a `date` it keeps the time from before, or takes `now`.
     static func setCompleted(
         _ line: PageLine, isCompleted: Bool, at date: Date? = nil, recurrence: TaskRecurrenceFacts, now: Date,
         tasks: SwiftDataTaskRepository, recordingIn change: inout CompletionChange
     ) throws {
+        var recurrence = recurrence
+        if isCompleted, !line.hasCustomStep, let taskID = line.taskID {
+            recurrence = try TaskRecurrenceService(context: tasks.context, deviceID: tasks.deviceID, now: now)
+                .generatingDay(of: taskID, on: line.dayKey, in: recurrence)
+        }
         let next = { (completedAt: Date?) in isCompleted ? date ?? completedAt ?? now : nil }
         let taskID = line.workTaskID(in: recurrence)
         let keepsOwn = line.keepsOwnCompletion(in: recurrence)
@@ -184,7 +191,7 @@ struct StoreScopedPageLineCommandCoordinator {
         if isStep {
             if cleaned.isEmpty {
                 guard clearsEmptyStep, !row.text.isEmpty || row.completedAt != nil else { return (false, false) }
-                row.text = ""; row.completedAt = nil
+                row.text = ""; row.dropWhatNoLongerApplies()
                 return (true, false)
             }
             guard row.text != cleaned else { return (false, false) }
@@ -192,7 +199,7 @@ struct StoreScopedPageLineCommandCoordinator {
             return (true, false)
         }
         var lineChanged = false
-        if !row.text.isEmpty { row.text = ""; row.completedAt = nil; lineChanged = true }
+        if !row.text.isEmpty { row.text = ""; row.dropWhatNoLongerApplies(); lineChanged = true }
         let taskChanged = try !cleaned.isEmpty && (taskRepo.updateTaskTitle(taskID: taskID, title: cleaned, now: now))
         return (lineChanged, taskChanged)
     }

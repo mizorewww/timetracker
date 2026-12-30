@@ -25,6 +25,8 @@ nonisolated struct TaskQuantityEntryChange: Equatable, Sendable {
     /// Nil when the entry was newly recorded.
     let before: Snapshot?
     let after: Snapshot
+    /// The day of a repeating task that had to be generated for it.
+    var generatedDays: Set<UUID> = []
 }
 
 /// Records, changes, deletes and restores the amounts logged against a task's
@@ -38,7 +40,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
     @discardableResult
     func record(_ shown: TaskQuantityProgressSnapshot, amount: Int, recordedAt: Date) throws -> TaskQuantityEntryChange {
         try session.withFreshMutationContext { context in
-            try Self.check(amount)
+            try Self.check(amount, recordedAt: recordedAt)
             guard try Self.goal(taskID: shown.taskID, in: context).clientMutationID == shown.goalMutationID else {
                 throw TaskQuantityEntryMutationError.quantityGoalChanged
             }
@@ -53,7 +55,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
             context.insert(entry)
             let goal = try Self.assign(entry, rule: SwiftDataTaskRepository(context: context).recordTaskRule(), in: context)
             guard goal.unitLabel == shown.unitLabel else { throw TaskQuantityEntryMutationError.quantityGoalChanged }
-            return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: nil, after: .init(entry))
+            return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: nil, after: .init(entry), generatedDays: Self.recurrence(context).generatedDays)
         }
     }
 
@@ -61,7 +63,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
     func update(_ shown: TaskQuantityEntrySnapshot, amount: Int, recordedAt: Date) throws -> TaskQuantityEntryChange {
         try session.withFreshMutationContext { context in
             let entry = try currentEntry(shown, in: context)
-            try Self.check(amount)
+            try Self.check(amount, recordedAt: recordedAt == entry.recordedAt ? nil : recordedAt)
             let before = TaskQuantityEntryChange.Snapshot(entry), rule = try SwiftDataTaskRepository(context: context).recordTaskRule()
             entry.amount = amount
             entry.recordedAt = recordedAt
@@ -69,7 +71,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
                 try Self.assign(entry, rule: rule, in: context)
             }
             entry.markMutated(at: Date(), deviceID: DeviceIdentity.current)
-            return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: before, after: .init(entry))
+            return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: before, after: .init(entry), generatedDays: Self.recurrence(context).generatedDays)
         }
     }
 
@@ -107,8 +109,13 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
             } else {
                 entry.markDeleted(at: now, deviceID: DeviceIdentity.current)
             }
+            try Self.recurrence(context).removeDays(change.generatedDays)
             return true
         }
+    }
+
+    private static func recurrence(_ context: ModelContext) -> TaskRecurrenceService {
+        TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: Date())
     }
 
     /// The stored entry, provided it is still what the editor was opened with.
@@ -129,8 +136,10 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
         return entry
     }
 
-    private static func check(_ amount: Int) throws {
+    /// `recordedAt` when it is new.
+    static func check(_ amount: Int, recordedAt: Date?) throws {
         guard TaskQuantityPolicy.valueRange.contains(amount) else { throw TaskQuantityEntryMutationError.invalidAmount }
+        if let recordedAt, recordedAt > Date() { throw TaskQuantityEntryMutationError.futureTime }
     }
 
     /// Gives an amount to the goal of its task, by the same rule as past time.

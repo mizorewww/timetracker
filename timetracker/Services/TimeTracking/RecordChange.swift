@@ -135,6 +135,8 @@ struct RecordChange: Equatable {
     var segments: [RowChange] = []
     var sessions: [RowChange] = []
     var pomodoroRuns: [RowChange] = []
+    /// The days of repeating tasks that had to be generated for it.
+    var generatedDays: Set<UUID> = []
 
     var isEmpty: Bool {
         segments.isEmpty && sessions.isEmpty && pomodoroRuns.isEmpty
@@ -237,7 +239,8 @@ struct RecordTransactionSnapshot {
         RecordChange(
             segments: segments.diff(in: context),
             sessions: sessions.diff(in: context),
-            pomodoroRuns: runs.diff(in: context)
+            pomodoroRuns: runs.diff(in: context),
+            generatedDays: TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: Date()).generatedDays
         )
     }
 }

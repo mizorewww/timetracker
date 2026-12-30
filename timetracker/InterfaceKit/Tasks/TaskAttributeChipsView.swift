@@ -733,7 +733,7 @@ final class TaskAttributeChipsView: UIView {
         var targetFieldRef: UITextField?
         var unitFieldRef: UITextField?
 
-        let saveAction = UIAlertAction(title: AppStrings.done, style: .default) { [weak self] _ in
+        let saveAction = UIAlertAction(title: AppStrings.save, style: .default) { [weak self] _ in
             guard let self else { return }
             let rawTarget = targetFieldRef?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let targetAmount = Int(rawTarget) ?? 0

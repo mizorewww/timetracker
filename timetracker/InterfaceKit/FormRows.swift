@@ -443,6 +443,8 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     var onEndEditing: (() -> Void)?
     /// What a number field takes, whatever is typed or pasted.
     var maximumDigits = 9
+    /// Gives a number the focus. The system's own tap would then place the caret and undo the selection.
+    private lazy var numberTap = UITapGestureRecognizer(target: self, action: #selector(becomeFirstResponder))
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -455,11 +457,20 @@ final class FormTextField: UITextField, UITextFieldDelegate {
             echo.typed(text ?? "")
             onChange?(text ?? "")
         }
+        addGestureRecognizer(numberTap)
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        let isIdleNumber = keyboardType == .numberPad && isEditing == false
+        if gesture === numberTap { return isIdleNumber }
+        // Holding the finger down still places the caret.
+        if isIdleNumber, gesture.view === self, gesture is UILongPressGestureRecognizer == false { return false }
+        return super.gestureRecognizerShouldBegin(gesture)
     }
 
     /// What the row asked for while the user was typing.
@@ -513,10 +524,8 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     }
 
     func textFieldDidBeginEditing(_: UITextField) {
-        guard keyboardType == .numberPad else { return }
-        // A number is replaced more often than extended. The tap that got here
-        // places the caret after this call.
-        DispatchQueue.main.async { [weak self] in self?.selectAll(nil) }
+        // A number is replaced more often than extended.
+        if keyboardType == .numberPad { selectAll(nil) }
     }
 
     func textFieldDidEndEditing(_: UITextField) {

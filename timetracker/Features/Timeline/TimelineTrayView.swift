@@ -59,7 +59,7 @@ final class TimelineTrayView: UIView,
         super.init(frame: frame)
         backgroundColor = .systemBackground
         maximumContentSizeCategory = IconView.maximumContentSizeCategory
-        emptyLabel.textColor = .tertiaryLabel
+        emptyLabel.textColor = .label
         emptyLabel.textAlignment = .center
         collectionView.backgroundColor = .clear
         collectionView.backgroundView = emptyLabel

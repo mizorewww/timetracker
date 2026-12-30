@@ -105,7 +105,7 @@ final class TaskAttributeChipsView: UIView {
         conflictLabel.configuration?.contentInsets = .zero
         conflictLabel.configuration?.image = UIImage(systemName: "exclamationmark.triangle.fill")
         conflictLabel.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
-        conflictLabel.configuration?.imageColorTransformer = .init { _ in .systemOrange }
+        conflictLabel.configuration?.imageColorTransformer = .init { _ in Theme.conflict }
         conflictLabel.configuration?.imagePadding = 4
         conflictLabel.configuration?.title = AppStrings.localized("task.attr.start.afterDue")
         conflictLabel.configuration?.titleTextAttributesTransformer = .init { incoming in
@@ -295,7 +295,7 @@ final class TaskAttributeChipsView: UIView {
             valueText: nil
         )
         silencedButton.configuration?.titleLineBreakMode = .byWordWrapping
-        silencedButton.configuration?.baseForegroundColor = .systemOrange
+        silencedButton.configuration?.baseForegroundColor = Theme.conflict
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
         let isSilenced = values.remindAt != nil && areNotificationsDenied

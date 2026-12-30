@@ -69,12 +69,17 @@ extension UndoManager {
         return value as AnyObject
     }
 
+    /// What is typed goes on after its step was named.
+    var undoTitle: String {
+        (topRetainedOwner as? PageHistory.Step).map { undoMenuTitle(forUndoActionName: $0.name) } ?? undoMenuItemTitle
+    }
+
     /// Single registration entry point for the window's undo history.
     /// Registration stays disabled outside this call so system typing/paste never leak in.
     /// What is being typed becomes a step before this one, unless this one is typing too (`allowsRedo`).
     @discardableResult
     func record(
-        name: String? = nil,
+        name: @autoclosure @escaping () -> String? = nil,
         owner: AnyObject,
         allowsRedo: Bool = false,
         timerChange: TimerChange? = nil,
@@ -98,9 +103,9 @@ extension UndoManager {
                     self?.clearRedoStack()
                 }
             }
-            postNotice(of: outcome, name: name, isRedo: wasRedo)
+            postNotice(of: outcome, name: name().map(Self.shortened), isRedo: wasRedo)
         }
-        if let name { setActionName(name) }
+        if let name = name() { setActionName(Self.shortened(name)) }
         setActionUserInfoValue(Date(), forKey: .recordedAt)
         if let timerChange {
             setActionUserInfoValue(timerChange, forKey: .timerChange)
@@ -114,6 +119,11 @@ extension UndoManager {
         if manualGroup { endUndoGrouping() }
         if wasDisabled { disableUndoRegistration() }
         return owner
+    }
+
+    /// Cuts a long title within its quotation marks, so that what was done to it stays readable in a menu.
+    private static func shortened(_ name: String) -> String {
+        name.replacing(/([“「][^”」]{20})[^”」]+([”」])/) { "\($0.1)…\($0.2)" }
     }
 
     /// Drops the redo stack without disturbing the remaining undo stack.
@@ -149,16 +159,24 @@ extension UIViewController {
 extension SceneContext {
     /// Registers one non-redoable undo step (showing an `UndoToast` when `host`
     /// is provided) whose closure returns whether the undo applied or should be
-    /// refused with `refusal`; thrown errors go through `feedbackRouter`.
+    /// refused with `refusal`; thrown errors go through `feedbackRouter`. Both texts name the
+    /// day they are `about`, unless it is today.
     func registerUndo(
         name: String,
+        about day: Date? = nil,
         toastIn host: UIViewController? = nil,
+        avoiding usedView: UIView? = nil,
         message: String? = nil,
         onOpen: (() -> Void)? = nil,
         onUndone: (() -> Void)? = nil,
         refusal: String = AppStrings.localized("undo.refused.itemChanged"),
         _ undo: @escaping (TimeTrackerStore) throws -> Bool
     ) {
+        func dated(_ text: String) -> String {
+            guard let day, Calendar.current.isDateInToday(day) == false else { return text }
+            return String(format: AppStrings.localized("undo.otherDayFormat"), text, DayPageViewController.undoDayText(for: day))
+        }
+        let name = dated(name), message = message.map(dated)
         let step: () -> UndoStepOutcome = { [feedbackRouter, store] in
             guard let didUndo = feedbackRouter.perform({ try undo(store) }) else {
                 return .failed
@@ -172,6 +190,7 @@ extension SceneContext {
                 in: host,
                 message: message ?? name,
                 actionName: name,
+                avoiding: usedView,
                 onOpen: onOpen,
                 undo: step
             )
@@ -216,6 +235,7 @@ extension SceneContext {
     @discardableResult
     func performRecordChange(
         name: String,
+        about day: Date? = nil,
         toastIn host: UIViewController? = nil,
         toastMessage: String? = nil,
         onError: ((Error) -> Void)? = nil,
@@ -235,6 +255,7 @@ extension SceneContext {
         guard change.isEmpty == false else { return true }
         registerUndo(
             name: name,
+            about: day,
             toastIn: host,
             message: toastMessage,
             refusal: AppStrings.localized("undo.refused.recordChanged")
@@ -247,6 +268,7 @@ extension SceneContext {
     @discardableResult
     func setCompletionWithUndo(
         name: String,
+        about day: Date? = nil,
         toastIn host: UIViewController?,
         toastMessage: @autoclosure () -> String,
         onUndone: (() -> Void)? = nil,
@@ -254,11 +276,30 @@ extension SceneContext {
     ) -> Bool {
         guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
         guard change.lines.isEmpty == false || change.tasks.isEmpty == false else { return true }
-        registerUndo(name: name, toastIn: host, message: toastMessage(), onUndone: onUndone) {
+        registerUndo(name: name, about: day, toastIn: host, message: toastMessage(), onUndone: onUndone) {
             try $0.restoreCompletion(change)
             return true
         }
         return true
+    }
+
+    /// Skips a day of a repeating task, or takes that back.
+    func setSkipped(_ skip: TaskOccurrenceSkip, toastIn host: UIViewController?) {
+        guard feedbackRouter.perform({
+            try store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped == false)
+        }) != nil else { return }
+        let title = store.task(for: skip.taskID)?.title ?? ""
+        registerUndo(
+            name: String(format: AppStrings.localized(skip.isSkipped ? "undo.task.unskippedFormat" : "undo.task.skippedFormat"), title),
+            toastIn: host,
+            message: String(
+                format: AppStrings.localized("project.undo.taskFormat"),
+                title, AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
+            )
+        ) {
+            try $0.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
+            return true
+        }
     }
 
     /// Saves edits from `stored` to `draft` and registers a single undo step that
@@ -269,6 +310,7 @@ extension SceneContext {
         from stored: TaskEditorDraft,
         name: String,
         toastIn host: UIViewController? = nil,
+        avoiding usedView: UIView? = nil,
         toastMessage: String? = nil
     ) -> Bool {
         let savedDraft = draft.normalized(over: stored)
@@ -281,7 +323,7 @@ extension SceneContext {
         }) else { return false }
         recordTaskSaveUndo(
             from: stored, to: savedDraft, name: name, clearedEntryIDs: clearedEntryIDs, endedDay: saved.endedDay,
-            toastIn: host, toastMessage: toastMessage
+            toastIn: host, avoiding: usedView, toastMessage: toastMessage
         )
         return true
     }
@@ -295,10 +337,11 @@ extension SceneContext {
         clearedEntryIDs: Set<UUID> = [],
         endedDay: EndedRecurrenceDay? = nil,
         toastIn host: UIViewController? = nil,
+        avoiding usedView: UIView? = nil,
         toastMessage: String? = nil
     ) {
         guard savedDraft.hasChanges(from: stored) else { return }
-        registerUndo(name: name, toastIn: host, message: toastMessage) {
+        registerUndo(name: name, toastIn: host, avoiding: usedView, message: toastMessage) {
             try $0.saveTaskDraft(
                 stored, from: savedDraft, selectsSavedTask: false, restoringEntryIDs: clearedEntryIDs, restoringDay: endedDay
             )

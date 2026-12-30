@@ -7620,19 +7620,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a category for a new task, or a task below for a subtask. Touch and hold a task to add to its checklist."
+            "value": "Choose a category for a new task, or a task below for a subtask. To add to a task’s checklist, choose ••• next to it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点分类建为新任务；点下方任务建为子任务，长按任务可加入清单。"
+            "value": "点分类建为新任务；点下方任务建为子任务，点任务右边的“•••”可加入清单。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點選分類建為新任務；點選下方任務建為子任務，長按任務可加入清單。"
+            "value": "點選分類建為新任務；點選下方任務建為子任務，點選任務右邊的「•••」可加入清單。"
           }
         }
       }
@@ -9109,6 +9109,29 @@
         }
       }
     },
+    "page.meta.futureDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can be ticked on that day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到那天才能勾"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到那天才能勾"
+          }
+        }
+      }
+    },
     "page.meta.lastNoteFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -9276,19 +9299,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave empty to clear today’s step"
+            "value": "Leave empty to clear this step"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "留空就清掉今天这一步"
+            "value": "留空就清掉这一步"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "留空就清掉今天這一步"
+            "value": "留空就清掉這一步"
           }
         }
       }
@@ -9368,19 +9391,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today’s Step"
+            "value": "This Step"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天这一步"
+            "value": "这一步"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天這一步"
+            "value": "這一步"
           }
         }
       }
@@ -12887,19 +12910,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timing behavior and countdown events"
+            "value": "Live Activities, heatmap, and countdowns"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "计时行为与倒计时事件"
+            "value": "实时活动、热力图与倒计时"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "計時行為與倒數事件"
+            "value": "即時動態、熱力圖與倒數"
           }
         }
       }
@@ -17182,6 +17205,52 @@
         }
       }
     },
+    "task.recurrence.future.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That Day Has Not Come Yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没到那一天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還沒到那一天"
+          }
+        }
+      }
+    },
+    "task.recurrence.future.trackingUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task repeats. It can be ticked and timed when that day comes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复的任务每天各算一次，到那天才能勾选和计时。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重複的任務每天各算一次，到那天才能勾選和計時。"
+          }
+        }
+      }
+    },
     "task.recurrence.row.generated": {
       "extractionState": "manual",
       "localizations": {
@@ -17201,6 +17270,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "重複任務"
+          }
+        }
+      }
+    },
+    "task.recurrence.skipped.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped on That Day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "那一天已跳过"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "那一天已跳過"
           }
         }
       }
@@ -21289,6 +21381,29 @@
         }
       }
     },
+    "timer.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止"
+          }
+        }
+      }
+    },
     "timer.task.startHint": {
       "extractionState": "manual",
       "localizations": {
@@ -21354,6 +21469,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "先停止其他正在執行的計時，再為此任務開始計時。"
+          }
+        }
+      }
+    },
+    "timer.toast.continuedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Went on with the last record of “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接着上一段计时：“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接著上一段計時：「%@」"
           }
         }
       }
@@ -21584,6 +21722,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "已停止 · 寫一句下次從哪繼續"
+          }
+        }
+      }
+    },
+    "timerBar.stoppedShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped · Add a note"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止 · 写一句"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止 · 寫一句"
           }
         }
       }
@@ -22278,48 +22439,25 @@
         }
       }
     },
-    "undo.page.dayCompleteFormat": {
+    "undo.otherDayFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Complete “%2$@” on %1$@"
+            "value": "%1$@ · %2$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "完成 %1$@ 的“%2$@”"
+            "value": "%1$@ · %2$@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "完成 %1$@ 的「%2$@」"
-          }
-        }
-      }
-    },
-    "undo.page.dayReopenFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reopen “%2$@” on %1$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新打开 %1$@ 的“%2$@”"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新打開 %1$@ 的「%2$@」"
+            "value": "%1$@ · %2$@"
           }
         }
       }

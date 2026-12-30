@@ -30,11 +30,13 @@ enum UndoToast {
     /// Registers `undo` on the window's `UndoManager` and shows a bottom
     /// dismissible toast with an Undo button. When `onOpen` is provided,
     /// tapping the message area runs it and dismisses the toast.
-    /// `allowsRedo` is that of `UndoManager.record`.
+    /// `allowsRedo` is that of `UndoManager.record`. It goes to the top when it would cover
+    /// `usedView`, or without one the place that was touched last.
     static func show(
         in viewController: UIViewController,
         message: String,
         actionName: String? = nil,
+        avoiding usedView: UIView? = nil,
         allowsRedo: Bool = false,
         onOpen: (() -> Void)? = nil,
         undo: @escaping () -> UndoStepOutcome
@@ -43,7 +45,7 @@ enum UndoToast {
         let entry = registerEntry(
             in: undoManager, message: message, actionName: actionName, allowsRedo: allowsRedo, undo: undo
         )
-        present(entry, in: viewController, onOpen: onOpen)
+        present(entry, in: viewController, avoiding: usedView, onOpen: onOpen)
     }
 
     /// Shows the banner for the `UndoToastEntry` already on top of `viewController`'s `UndoManager`.
@@ -70,9 +72,11 @@ enum UndoToast {
         return entry
     }
 
-    private static func present(_ entry: UndoToastEntry, in viewController: UIViewController, onOpen: (() -> Void)?) {
+    private static func present(
+        _ entry: UndoToastEntry, in viewController: UIViewController, avoiding usedView: UIView? = nil, onOpen: (() -> Void)?
+    ) {
         let toast = UndoToastView(message: entry.message, onOpen: onOpen) { entry.performFromButton() }
-        present(toast, in: viewController, announcement: entry.message)
+        present(toast, in: viewController, avoiding: usedView, announcement: entry.message)
     }
 
     /// Shows a buttonless notice (e.g. "Undid: Archive") without registering undo.
@@ -92,6 +96,7 @@ enum UndoToast {
     private static func present(
         _ toast: UndoToastView,
         in viewController: UIViewController,
+        avoiding usedView: UIView? = nil,
         announcement: String
     ) {
         guard let hostView = viewController.viewIfLoaded else { return }
@@ -99,17 +104,48 @@ enum UndoToast {
         activeToasts.object(forKey: key)?.dismiss(animated: true)
         activeToasts.setObject(toast, forKey: key)
 
-        let list = viewController as? ListViewController
-        let area = list?.areaAboveBottomBar ?? hostView.safeAreaLayoutGuide
-        toast.present(in: hostView, inside: area) { [weak key, weak toast, weak list] in
+        let area = (viewController as? ListViewController)?.areaAboveBottomBar ?? hostView.safeAreaLayoutGuide
+        let usedArea = usedView.map { $0.convert($0.bounds, to: hostView) } ?? LastTouch.area(in: hostView)
+        toast.present(in: hostView, inside: area, avoiding: usedArea) { [weak key, weak toast] in
             guard let key, let toast else { return }
-            if list?.bottomMessage === toast { list?.bottomMessage = nil }
             if activeToasts.object(forKey: key) === toast {
                 activeToasts.removeObject(forKey: key)
             }
         }
-        list?.bottomMessage = toast
         UIAccessibility.post(notification: .announcement, argument: announcement)
+    }
+}
+
+/// Remembers where a window was touched last, and recognizes nothing.
+final class LastTouch: UIGestureRecognizer {
+    private static var last: (window: UIWindow, point: CGPoint, date: Date)?
+
+    init() {
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesEnded = false
+    }
+
+    static func remember(_ point: CGPoint, in view: UIView) {
+        last = view.window.map { ($0, view.convert(point, to: $0), Date()) }
+    }
+
+    /// Where a finger can still be, or come back to.
+    static func area(in view: UIView) -> CGRect? {
+        guard let last, last.window === view.window, last.date.timeIntervalSinceNow > -1 else { return nil }
+        return CGRect(origin: view.convert(last.point, from: last.window), size: .zero)
+            .insetBy(dx: -Theme.minimumTarget / 2, dy: -Theme.minimumTarget / 2)
+    }
+
+    override func canPrevent(_: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by _: UIGestureRecognizer) -> Bool { false }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with _: UIEvent) { end(touches) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with _: UIEvent) { end(touches) }
+
+    private func end(_ touches: Set<UITouch>) {
+        Self.last = touches.first.flatMap { touch in touch.window.map { ($0, touch.location(in: $0), Date()) } }
+        state = .failed
     }
 }
 
@@ -155,6 +191,7 @@ private final class UndoToastView: UIControl {
     private var dismissTask: Task<Void, Never>?
     private var onDismissed: (() -> Void)?
     private var isDismissing = false
+    private var isAtTop = false
 
     init(message: String, onOpen: (() -> Void)?, onUndo: (() -> Void)?) {
         self.onOpen = onOpen
@@ -244,9 +281,11 @@ private final class UndoToastView: UIControl {
         surface.isUserInteractionEnabled = false
         addTarget(self, action: #selector(handleTap(_:event:)), for: .touchUpInside)
 
-        let swipeDown = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipeDown))
-        swipeDown.direction = .down
-        addGestureRecognizer(swipeDown)
+        for direction in [UISwipeGestureRecognizer.Direction.down, .up] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe))
+            swipe.direction = direction
+            addGestureRecognizer(swipe)
+        }
 
         registerForTraitChanges([
             UITraitUserInterfaceStyle.self,
@@ -302,8 +341,11 @@ private final class UndoToastView: UIControl {
         }
     }
 
-    /// Stays above `area`, safe area, and the keyboard (including candidate bar changes).
-    func present(in hostView: UIView, inside area: UILayoutGuide, onDismissed: @escaping () -> Void) {
+    /// Above `area`, safe area, and the keyboard (including candidate bar changes), or at the top
+    /// when it would cover `usedArea` there.
+    func present(
+        in hostView: UIView, inside area: UILayoutGuide, avoiding usedArea: CGRect?, onDismissed: @escaping () -> Void
+    ) {
         self.onDismissed = onDismissed
         hostView.addSubview(self)
         snp.makeConstraints { make in
@@ -311,6 +353,8 @@ private final class UndoToastView: UIControl {
             make.leading.greaterThanOrEqualTo(hostView.safeAreaLayoutGuide).inset(16)
             make.trailing.lessThanOrEqualTo(hostView.safeAreaLayoutGuide).inset(16)
             make.width.lessThanOrEqualTo(520)
+        }
+        let atBottom = snp.prepareConstraints { make in
             make.bottom.lessThanOrEqualTo(hostView.safeAreaLayoutGuide.snp.bottom).offset(-12)
             // Use negative offset against `.top`; SnapKit `.inset` on `.top` evaluates to +12.
             make.bottom.lessThanOrEqualTo(hostView.keyboardLayoutGuide.snp.top).offset(-12)
@@ -321,13 +365,22 @@ private final class UndoToastView: UIControl {
             make.bottom.lessThanOrEqualTo(area.snp.bottom).offset(-12)
             make.bottom.equalTo(hostView.safeAreaLayoutGuide.snp.bottom).offset(-12).priority(.high)
         }
+        atBottom.forEach { $0.activate() }
+        if let usedArea {
+            UIView.performWithoutAnimation { hostView.layoutIfNeeded() }
+            if frame.intersects(usedArea) {
+                isAtTop = true
+                atBottom.forEach { $0.deactivate() }
+                snp.makeConstraints { $0.top.equalTo(hostView.safeAreaLayoutGuide).offset(8) }
+            }
+        }
 
         if UIAccessibility.isReduceMotionEnabled {
             alpha = 0
             UIView.animate(withDuration: 0.2) { self.alpha = 1 }
         } else {
             alpha = 0
-            transform = CGAffineTransform(translationX: 0, y: 18)
+            transform = CGAffineTransform(translationX: 0, y: isAtTop ? -18 : 18)
             UIView.animate(
                 springDuration: 0.38,
                 bounce: 0.16,
@@ -374,15 +427,15 @@ private final class UndoToastView: UIControl {
             animations: {
                 self.alpha = 0
                 if UIAccessibility.isReduceMotionEnabled == false {
-                    self.transform = CGAffineTransform(translationX: 0, y: 12)
+                    self.transform = CGAffineTransform(translationX: 0, y: self.isAtTop ? -12 : 12)
                 }
             },
             completion: { _ in finish() }
         )
     }
 
-    @objc private func handleSwipeDown() {
-        dismiss(animated: true)
+    @objc private func handleSwipe(_ swipe: UISwipeGestureRecognizer) {
+        if swipe.direction == (isAtTop ? .up : .down) { dismiss(animated: true) }
     }
 
     private func updateAppearance() {

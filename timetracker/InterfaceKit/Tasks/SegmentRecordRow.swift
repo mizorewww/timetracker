@@ -128,7 +128,7 @@ extension ListRow {
                 ) { [weak presenter] in
                     let name = String(format: AppStrings.localized("undo.record.deletedFormat"), taskTitle)
                     let toastMessage = String(format: AppStrings.localized("undo.record.deletedToastFormat"), taskTitle)
-                    context.performRecordChange(name: name, toastIn: presenter, toastMessage: toastMessage) {
+                    context.performRecordChange(name: name, about: day, toastIn: presenter, toastMessage: toastMessage) {
                         try $0.deleteSegment(segmentID, expectedBaseline: baseline)
                     }
                 }

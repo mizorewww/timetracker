@@ -104,7 +104,7 @@ class PageEditorViewController: ListViewController {
     private lazy var editingToolbar: UIToolbar = {
         let bar = BottomToolbar()
         let dismiss = Self.toolbarItem("page.toolbar.dismissKeyboard", symbol: "keyboard.chevron.compact.down") { [weak self] in
-            self?.view.endEditing(true)
+            self?.finishEditing()
         }
         let kind = UIBarButtonItem(customView: kindControl)
         kind.hidesSharedBackground = true
@@ -445,8 +445,13 @@ class PageEditorViewController: ListViewController {
         let before = lines
         // Skip registering steps that only add/drop empty drafts or leave persisted lines identical.
         if before.hasSamePersistedContent(as: new) == false {
-            let step = PageHistory.Step(name: name, page: page, before: before, after: new)
-            context.pageHistory.record(step, in: context, toastIn: self, message: message)
+            if message == nil, let step = context.pageHistory.step(ofBlankLine: editingLine, on: page, showing: before, in: context) {
+                step.goOn(to: new, lineID: focus?.id)
+                if step.before.hasSamePersistedContent(as: new) { context.undoManager?.removeAllActions(withTarget: step) }
+            } else {
+                let step = PageHistory.Step(name: name, page: page, before: before, after: new, lineID: focus?.id)
+                context.pageHistory.record(step, in: context, toastIn: self, message: message)
+            }
         }
         for line in before where line.taskID != nil { formerTasks[line.id] = line }
 
@@ -489,9 +494,10 @@ class PageEditorViewController: ListViewController {
         return (id, (line.text as NSString).length)
     }
 
-    /// Says which line it is about, or on which page where the line has no text or the change is in the text itself.
-    private func undoName(_ key: String, line id: UUID? = nil) -> String {
-        let name = lines.first { $0.id == id && !$0.isBlank }.map(shortName) ?? PageHistory.name(of: page, in: store)
+    /// Says which line it is about, or the one before it where that has no text, or else on which page.
+    private func undoName(_ key: String, line id: UUID) -> String {
+        let shown = lines.prefix { $0.id != id }.suffix(1) + lines.filter { $0.id == id }
+        let name = shown.last { !$0.isBlank }.map(shortName) ?? PageHistory.name(of: page, in: store)
         return String(format: AppStrings.localized(key), name)
     }
 
@@ -571,9 +577,15 @@ class PageEditorViewController: ListViewController {
         var after = lines
         after[idx].text = text
         guard before.hasSamePersistedContent(as: after) == false else { return }
-        let step = PageHistory.Step(name: undoName("undo.editor.typeFormat"), page: page, before: before, after: after)
-        context.pageHistory.record(step, in: context)
-        typing = (id, step)
+        if let step = context.pageHistory.step(ofBlankLine: id, on: page, showing: before, in: context) {
+            step.goOn(to: after, lineID: id)
+            typing = (id, step)
+        } else {
+            let name = undoName("undo.editor.typeFormat", line: id)
+            let step = PageHistory.Step(name: name, page: page, before: before, after: after, lineID: id)
+            context.pageHistory.record(step, in: context)
+            typing = (id, step)
+        }
     }
 
     func didChangeText(_ text: String, for id: UUID) {
@@ -581,6 +593,7 @@ class PageEditorViewController: ListViewController {
         beginTypingStep(text, for: id)
         typing?.step.type(text, in: id)
         lines[idx].text = text
+        if lines[idx].isBlank == false { typing?.step.name = undoName("undo.editor.typeFormat", line: id) }
         isDirty = true
         settleSoon()
     }
@@ -612,14 +625,14 @@ class PageEditorViewController: ListViewController {
         let name = if line.kind != .text, line.isEmptyDraft {
             undoName(line.parentID != nil ? "undo.editor.outdentFormat" : "undo.editor.makeTextFormat", line: id)
         } else {
-            undoName("undo.editor.newLineFormat")
+            undoName("undo.editor.newLineFormat", line: id)
         }
         edit(r.lines, focus: r.focus, name: name)
     }
 
     func didPaste(_ parts: [String], into id: UUID, range: NSRange) {
         guard let r = lines.pasting(parts: parts, into: id, replacing: range) else { return }
-        edit(r.lines, focus: r.focus, name: undoName("undo.editor.pasteFormat"))
+        edit(r.lines, focus: r.focus, name: undoName("undo.editor.pasteFormat", line: id))
     }
 
     func didBackspaceAtStart(on id: UUID) {
@@ -640,7 +653,7 @@ class PageEditorViewController: ListViewController {
         } else if line.kind != .text {
             undoName("undo.editor.makeTextFormat", line: id)
         } else {
-            undoName("undo.editor.mergeLinesFormat")
+            undoName("undo.editor.mergeLinesFormat", line: id)
         }
         edit(r.lines, focus: r.focus, name: name)
     }
@@ -656,8 +669,13 @@ class PageEditorViewController: ListViewController {
     }
 
     func performOnLine(_ id: UUID, _ action: (PageEditorViewController, PageEditorLine) -> Void) {
-        view.endEditing(true); editingLine = nil; settle()
+        finishEditing()
         if let line = lines.first(where: { $0.id == id }) { action(self, line) }
+    }
+
+    /// A Return still queued moves on to a new line while the caret leaves, so no line is left as the edited one.
+    private func finishEditing() {
+        view.endEditing(true); editingLine = nil; settle()
     }
 
     func swapNext(currentID: UUID, with candidateID: UUID) {
@@ -673,9 +691,7 @@ class PageEditorViewController: ListViewController {
     override func willChangeMultiSelecting(_ isMultiSelecting: Bool) {
         guard isMultiSelecting else { return }
         let hadEditingLine = editingLine != nil
-        view.endEditing(true)
-        editingLine = nil
-        settle()
+        finishEditing()
         if hadEditingLine { reload() }
     }
 

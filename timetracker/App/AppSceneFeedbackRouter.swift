@@ -7,17 +7,20 @@ struct AppSceneFeedback: Identifiable {
     let message: String?
     /// What the user is asked to confirm; nil only informs.
     let confirmation: (title: String, action: () -> Void)?
+    let isDestructive: Bool
 
     init(
         id: UUID = UUID(),
         title: String,
         message: String?,
-        confirmation: (title: String, action: () -> Void)? = nil
+        confirmation: (title: String, action: () -> Void)? = nil,
+        isDestructive: Bool = true
     ) {
         self.id = id
         self.title = title
         self.message = message
         self.confirmation = confirmation
+        self.isDestructive = isDestructive
     }
 }
 
@@ -39,9 +42,10 @@ final class AppSceneFeedbackRouter {
         present(AppSceneFeedback(title: title, message: message))
     }
 
-    /// Presents a failed command's error under the generic error title.
+    /// Presents a failed command's error, under the generic title unless it has one.
     func present(_ error: Error, title: String = AppStrings.localized("error.title")) {
-        present(title: title, message: error.localizedDescription)
+        let dayTitle = if case let .taskUnavailable(obstacle)? = error as? TimeTrackingRepositoryError { obstacle.dayTitle } else { String?.none }
+        present(title: dayTitle ?? title, message: error.localizedDescription)
     }
 
     /// Runs a user-initiated command and presents its failure, returning nil

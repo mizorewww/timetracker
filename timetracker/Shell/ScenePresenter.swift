@@ -143,7 +143,7 @@ final class ScenePresenter {
             self?.context.feedbackRouter.dismiss(feedbackID: feedback.id)
         }
         if let confirmation = feedback.confirmation {
-            alert.addAction(UIAlertAction(title: confirmation.title, style: .destructive) { _ in
+            alert.addAction(UIAlertAction(title: confirmation.title, style: feedback.isDestructive ? .destructive : .default) { _ in
                 close()
                 confirmation.action()
             })

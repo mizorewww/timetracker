@@ -110,8 +110,10 @@ nonisolated struct TaskRecurrenceFacts {
         }
         // Between two days of a weekly or monthly task, the one that is still due.
         if let named, named.occurrenceDayKey == scheduled { return task(named) }
+        if scheduled == dayKey, dayKey > TaskRecurrenceDayKey.value(for: Date(), timeZone: schedule.timeZone) {
+            return .refused(templateID, .futureDay)
+        }
         let isMissing = scheduled == dayKey
-            && dayKey <= TaskRecurrenceDayKey.value(for: Date(), timeZone: schedule.timeZone)
             && dayKey >= startDayKeys[templateID] ?? ""
             && !unsyncedTaskIDs.contains(TaskProgressIdentity.generatedTaskID(ruleID: rule.id, dayKey: dayKey))
         return isMissing ? .missing(rule) : .refused(templateID, .noTaskOnDay)

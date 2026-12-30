@@ -255,12 +255,17 @@ nonisolated enum TaskAttributeFormatter {
         return String(format: AppStrings.localized("task.attr.start.valueFormat"), label)
     }
 
+    /// On the page of another day the date is written out: "yesterday" would be read from that day.
     static func dueText(
         date: Date,
+        on day: Date? = nil,
         now: Date = Date(),
         calendar: Calendar = .autoupdatingCurrent
     ) -> String {
-        let dayText = shortDayLabel(for: date, now: now, calendar: calendar)
+        let isOtherDay = day.map { calendar.isDate($0, inSameDayAs: now) == false } ?? false
+        let dayText = isOtherDay
+            ? DayPageViewController.undoDayText(for: date, now: now, calendar: calendar)
+            : shortDayLabel(for: date, now: now, calendar: calendar)
         if hasExplicitDueTime(date, calendar: calendar) {
             let timeText = TimeDisplayFormatter.hourMinute(date, calendar: calendar)
             return String(

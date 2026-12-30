@@ -34,6 +34,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         windowScene.titlebar?.titleVisibility = .hidden
         windowScene.titlebar?.toolbar = nil
         #endif
+        window.addGestureRecognizer(LastTouch())
         window.rootViewController = coordinator.rootViewController
         self.window = window
         window.makeKeyAndVisible()

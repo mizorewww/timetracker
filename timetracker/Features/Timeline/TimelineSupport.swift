@@ -93,6 +93,7 @@ struct TimelineLinePresentation: Equatable {
     let symbolName: String
     let accentColor: UIColor
     let isCompleted: Bool
+    let canComplete: Bool
     let minutes: Int
     /// While it is not done.
     let due: Due?
@@ -106,7 +107,7 @@ struct TimelineLinePresentation: Equatable {
         init(_ dueAt: Date, on day: Date, plannedEnd: Date?) {
             text = TaskAttributeFormatter.hasExplicitDueTime(dueAt) && Calendar.current.isDate(dueAt, inSameDayAs: day)
                 ? String(format: AppStrings.localized("timeline.due.timeFormat"), TimeDisplayFormatter.hourMinute(dueAt))
-                : TaskAttributeFormatter.dueText(date: dueAt)
+                : TaskAttributeFormatter.dueText(date: dueAt, on: day)
             // A plan may end just when it is due.
             isLate = TaskAttributeFormatter.isDueOverdue(dueAt, now: max(Date(), plannedEnd?.addingTimeInterval(-1) ?? day))
         }
@@ -134,6 +135,7 @@ struct TimelineLinePresentation: Equatable {
         symbolName = visual.symbolName
         accentColor = UIColor.task(hex: visual.colorHex) ?? .systemBlue
         isCompleted = store.isPageLineCompleted(line)
+        canComplete = store.completionObstacle(of: line) == nil
         minutes = store.resolvedPlannedMinutes(for: line)
         due = isCompleted ? nil : store.workTask(of: line)?.dueAt.map {
             Due($0, on: TimelinePlanActions.day(startsAt: line.startsAt, dayKey: line.dayKey), plannedEnd: store.plannedInterval(for: line)?.end)
@@ -217,10 +219,21 @@ final class TimelinePlanActions {
         guard let line = store.pageLine(id: lineID) else { return false }
         let presentation = TimelineLinePresentation(line: line, store: store)
         let isCompleted = !presentation.isCompleted
+        if let obstacle = store.completionObstacle(of: line), let title = obstacle.dayTitle {
+            let skip = store.workTask(of: line).flatMap(store.occurrenceSkip).flatMap { $0.isSkipped ? $0 : nil }
+            context.feedbackRouter.present(AppSceneFeedback(
+                title: title, message: AppStrings.localized(obstacle.rawValue),
+                confirmation: skip.map { [context, weak toastHost] skip in
+                    (skip.actionTitle, { context.setSkipped(skip, toastIn: toastHost) })
+                },
+                isDestructive: false
+            ))
+            return false
+        }
         // Done with the step of the day is not done with the task.
         let title = presentation.stepText ?? presentation.title
         let day = Self.day(startsAt: line.startsAt, dayKey: line.dayKey)
-        let name = String(format: AppStrings.localized(isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"), DayPageViewController.undoDayText(for: day), title)
+        let name = String(format: AppStrings.localized(isCompleted ? "undo.task.completeFormat" : "undo.task.reopenFormat"), title)
         let wasTaskCompleted = store.workTask(of: line)?.isCompleted
         func message() -> String {
             // Of a task with several plans only this part may have changed.
@@ -229,7 +242,7 @@ final class TimelinePlanActions {
             }
             return String(format: AppStrings.localized(isCompleted ? "timeline.undo.partDoneFormat" : "timeline.undo.partReopenedFormat"), title, Self.placeText(PlanChange.Line(line, title: title), from: Calendar.current.startOfDay(for: Date())))
         }
-        return context.setCompletionWithUndo(name: name, toastIn: showsToast ? toastHost : nil, toastMessage: message(), onUndone: { [onUndoNavigate] in
+        return context.setCompletionWithUndo(name: name, about: day, toastIn: showsToast ? toastHost : nil, toastMessage: message(), onUndone: { [onUndoNavigate] in
             if reveals { onUndoNavigate?(lineID, day) }
             onUndone?()
         }) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }

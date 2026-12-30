@@ -12,6 +12,10 @@ final class DayPageViewController: PageEditorViewController {
 
     private var dayKey: String { TaskRecurrenceDayKey.value(for: selectedDay, timeZone: Calendar.current.timeZone) }
 
+    private var stepTitle: String {
+        AppStrings.localized(Calendar.current.isDateInToday(selectedDay) ? "page.menu.editStep" : "page.stepEditor.title")
+    }
+
     override var page: PageTarget { .day(dayKey) }
 
     static func undoDayText(for date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
@@ -98,8 +102,11 @@ final class DayPageViewController: PageEditorViewController {
             }
             let due = TimelineLinePresentation(line: line, store: store).due
             if let due { details.append(due.text) }
-            if !isCompleted, let workTask, store.isSkipped(workTask) {
-                details.append(AppStrings.localized("project.occurrences.status.skipped"))
+            let obstacle = store.completionObstacle(of: line)
+            switch obstacle {
+            case .skippedDay: details.append(AppStrings.localized("project.occurrences.status.skipped"))
+            case .futureDay: details.append(AppStrings.localized("page.meta.futureDay"))
+            default: break
             }
             if isStep, workTask?.isCompleted == true { details.append(AppStrings.localized("page.meta.wholeTaskDone")) }
             if let plan = store.plannedInterval(for: line) {
@@ -140,7 +147,7 @@ final class DayPageViewController: PageEditorViewController {
                 sortOrder: line.sortOrder, taskID: task?.id, isStep: isStep,
                 task: .init(
                     title: task?.title ?? line.text,
-                    isCompleted: isCompleted, colorHex: task?.colorHex, details: details,
+                    isCompleted: isCompleted, canComplete: obstacle == nil, colorHex: task?.colorHex, details: details,
                     lateDetail: due.flatMap { $0.isLate ? $0.text : nil },
                     reason: UserText.note(line.reason), timerKind: timer.timerKind, runningSince: timer.runningSince,
                     isNext: isNext,
@@ -163,7 +170,7 @@ final class DayPageViewController: PageEditorViewController {
             })
         }
         items += [
-            RowAction(title: AppStrings.localized("page.menu.editStep"), symbol: "pencil.line") { [weak self] in
+            RowAction(title: stepTitle, symbol: "pencil.line") { [weak self] in
                 self?.presentStepAlert(for: line.id)
             },
             RowAction(title: AppStrings.localized("task.attr.estimate"), symbol: "clock") { [weak self] in
@@ -193,7 +200,7 @@ final class DayPageViewController: PageEditorViewController {
 
     override func chips(for line: PageEditorLine) -> PageLineChips? {
         guard line.kind == .task, line.taskID != nil else { return nil }
-        let step = AppStrings.localized("page.menu.editStep")
+        let step = stepTitle
         var fields = [
             PageLineField(
                 name: AppStrings.localized("page.chip.open"), symbol: "arrow.up.forward.square", value: nil, isAction: true
@@ -247,7 +254,7 @@ final class DayPageViewController: PageEditorViewController {
         return [
             remove,
             RowAction(
-                title: AppStrings.localized("page.menu.editStep"),
+                title: stepTitle,
                 symbol: "pencil.line", allowsFullSwipe: false, tint: UIColor(resource: .accent)
             ) { [weak self] in self?.presentStepAlert(for: line.id) },
         ]
@@ -273,7 +280,7 @@ final class DayPageViewController: PageEditorViewController {
         let current = row?.text ?? ""
         let fallback = row?.taskID.flatMap(store.task(for:))?.title ?? ""
         presentFieldAlert(
-            title: AppStrings.localized("page.stepEditor.title"),
+            title: stepTitle,
             message: fallback.nilIfEmpty,
             text: current,
             placeholder: AppStrings.localized("page.stepEditor.placeholder"),

@@ -34,6 +34,16 @@ enum TaskTrackingObstacle: String {
     case focusNeedsTask = "segment.error.focusNeedsTask"
     case noTaskOnDay = "task.recurrence.day.trackingUnavailable"
     case skippedDay = "task.recurrence.skipped.trackingUnavailable"
+    case futureDay = "task.recurrence.future.trackingUnavailable"
+
+    /// What to say where it is no failure but the state of that day.
+    var dayTitle: String? {
+        switch self {
+        case .skippedDay: AppStrings.localized("task.recurrence.skipped.title")
+        case .futureDay: AppStrings.localized("task.recurrence.future.title")
+        case .archived, .completed, .deleted, .focusNeedsTask, .noTaskOnDay: nil
+        }
+    }
 }
 
 enum TimeTrackingRepositoryError: LocalizedError, Equatable {

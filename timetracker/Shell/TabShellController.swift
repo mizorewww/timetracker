@@ -117,6 +117,8 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
     private func hoistBarAboveKeyboard() {
         guard isHoistedAboveKeyboard == false else { return }
         isHoistedAboveKeyboard = true
+        // The bar takes its place.
+        UndoToast.dismiss(in: view.window)
         timerBar.removeFromSuperview()
         setBottomAccessory(nil, animated: false)
 

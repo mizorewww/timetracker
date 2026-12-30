@@ -319,7 +319,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             bodyControl.largeContentTitle = running.title
             bodyControl.largeContentImage = UIImage(systemName: running.visual.symbolName)
 
-        case let .recentlyStopped(stopped):
+        case let .recentlyStopped(stopped, otherRunningCount):
             elapsedLabel.stop()
             iconView.configure(TaskVisualPresentation(iconName: stopped.iconName, colorHex: stopped.colorHex))
             iconView.hide(when: singleLine)
@@ -328,9 +328,13 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             // The name has the line to itself.
             titleLabel.text = stopped.title
             elapsedLabel.hide(when: true)
-            detailLabel.text = AppStrings.localized("timerBar.stoppedNotePlaceholder")
-            detailLabel.hide(when: singleLine)
-            detailRow.hide(when: singleLine)
+            detailLabel.text = AppStrings.localized(singleLine ? "timerBar.stoppedShort" : "timerBar.stoppedNotePlaceholder")
+            if otherRunningCount > 0 {
+                let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
+                detailLabel.text? += singleLine ? " +\(otherRunningCount)" : " · \(more)"
+            }
+            detailLabel.hide(when: false)
+            detailRow.hide(when: false)
 
             bodyControl.hide(when: isEditingNote)
             noteField.hide(when: isEditingNote == false)
@@ -416,7 +420,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case let .running(running):
             guard let segment = store.activeSegments.first(where: { $0.id == running.segmentID }) else { return }
             context.toggleTimer(for: segment.taskID)
-        case let .recentlyStopped(stopped):
+        case let .recentlyStopped(stopped, _):
             if isEditingNote {
                 finishInlineEditing(save: true)
             } else {
@@ -430,7 +434,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     // MARK: - Inline Note Editing
 
     private func beginInlineEditing() {
-        guard isEditingNote == false, case let .recentlyStopped(stopped) = currentMode else { return }
+        guard isEditingNote == false, case let .recentlyStopped(stopped, _) = currentMode else { return }
         isEditingNote = true
         noteField.text = store.recentlyStoppedDraftNote ?? stopped.note
         onWillBeginInlineEditing?()
@@ -488,7 +492,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             return
         }
 
-        guard let wakeDate = mode.nextRefreshDate(isEditingNote: isEditingNote, now: now) else { return }
+        guard let wakeDate = mode.nextRefreshDate(in: store, isEditingNote: isEditingNote, now: now) else { return }
         let delay = max(0.05, wakeDate.timeIntervalSince(now))
         scheduledRefresh = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(delay))

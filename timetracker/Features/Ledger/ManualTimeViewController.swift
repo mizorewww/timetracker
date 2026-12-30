@@ -29,7 +29,8 @@ final class ManualTimeViewController: LedgerEditorViewController {
         let name = String(format: AppStrings.localized("undo.record.addedFormat"), taskTitle)
         let message = String(format: AppStrings.localized("undo.record.addedToastFormat"), taskTitle)
         if context.performRecordChange(
-            name: name, toastIn: toastHostBelowSheet, toastMessage: message, operation: { try $0.saveManualTimeDraft(draft) }
+            name: name, about: draft.startedAt, toastIn: toastHostBelowSheet, toastMessage: message,
+            operation: { try $0.saveManualTimeDraft(draft) }
         ) {
             dismiss(animated: true)
         }

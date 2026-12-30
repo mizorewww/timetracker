@@ -69,14 +69,15 @@ final class CompletionButton: PressableButton {
 
     /// `animated` is for the user's own change; a reused row just shows its state.
     /// The items of a checklist are square, so that they are no tasks at a glance.
-    func configure(isCompleted: Bool, colorHex: String, isSquare: Bool = false, animated: Bool) {
+    /// One that cannot be ticked is dashed. It still answers why.
+    func configure(isCompleted: Bool, isAvailable: Bool = true, colorHex: String, isSquare: Bool = false, animated: Bool) {
         let state = isCompleted ? "completed" : "incomplete"
         accessibilityValue = AppStrings.localized("editor.checklist.state.\(state)")
-        accessibilityHint = AppStrings.localized(
+        accessibilityHint = isAvailable == false ? nil : AppStrings.localized(
             isCompleted ? "editor.checklist.action.markIncomplete" : "editor.checklist.action.markComplete"
         )
         configuration?.image = UIImage(
-            systemName: (isSquare ? ["checkmark.square.fill", "square"] : ["checkmark.circle.fill", "circle"])[isCompleted ? 0 : 1],
+            systemName: (isSquare ? ["checkmark.square.fill", "square"] : ["checkmark.circle.fill", isAvailable ? "circle" : "circle.dashed"])[isCompleted ? 0 : 1],
             withConfiguration: UIImage.SymbolConfiguration(textStyle: .title3)
         )
         configuration?.symbolContentTransition = animated ? Motion.symbolReplacement : nil

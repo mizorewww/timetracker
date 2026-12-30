@@ -46,7 +46,7 @@ struct TimerRows: View {
         ForEach(first ..< TimerPlaces.count, id: \.self) { index in
             if index < rows.count, let row = rows[index] {
                 HStack(spacing: 10) {
-                    TimerRowTitle(row: row, caption: state.caption(at: index, in: rows))
+                    TimerRowTitle(row: row, caption: state.caption(at: index, in: rows), isNarrow: first > 0)
                     TimerRowStop(row: row, undo: state.undo)
                 }
                 .frame(height: TimerRowStop.height)
@@ -97,7 +97,7 @@ struct WatchSmartStackTimerView: View {
 struct TimerRowTitle: View {
     let row: SystemSurfaceTimerSnapshot
     let caption: String?
-    /// Beside the camera there is half the width.
+    /// On the island, where the first row has half the width beside the camera.
     var isNarrow = false
 
     var body: some View {
@@ -149,7 +149,8 @@ struct TimerRowStop: View {
                 time
                 CircularStopButton(
                     intent: WidgetStopTimerIntent(segmentID: row.id.uuidString),
-                    accessibilityLabel: "\(String(localized: "live.action.stop")), \(row.title)"
+                    accessibilityLabel: "\(String(localized: "live.action.stop")), \(row.title)",
+                    isCompact: true
                 )
                 .frame(width: Self.width)
             }

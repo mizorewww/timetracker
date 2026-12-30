@@ -111,11 +111,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
     }
 
-    /// A message above the bar for a few seconds. The rows make room for it.
-    weak var bottomMessage: UIView? {
-        didSet { if bottomMessage !== oldValue { viewIfLoaded?.setNeedsLayout() } }
-    }
-
     /// Fills the page when nothing can be listed; nil shows the list. It is behind the rows,
     /// because `contentUnavailableConfiguration` hides the undo message from VoiceOver.
     func showEmptyState(_ configuration: UIContentUnavailableConfiguration?) {
@@ -162,7 +157,11 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let height = [bottomBar, bottomMessage].compactMap(\.self).reduce(0) { $0 + $1.bounds.height + Self.bottomBarSpacing }
+        var height = bottomBar.map { $0.bounds.height + Self.bottomBarSpacing } ?? 0
+        // Room below the last row for an `UndoToast`, also without one: rows that move when it
+        // comes or goes would come under a finger that meant another one.
+        let isAboveKeyboard = view.keyboardLayoutGuide.layoutFrame.minY < view.safeAreaLayoutGuide.layoutFrame.maxY
+        if listAppearance != .sidebar, isAboveKeyboard == false { height += Theme.minimumTarget + 24 }
         guard collectionView.contentInset.bottom != height else { return }
         collectionView.contentInset.bottom = height
         collectionView.verticalScrollIndicatorInsets.bottom = height
@@ -722,6 +721,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// Left to the data source, a row dropped on the edge of a section landed
     /// above the section's title row, wherever the gap was shown.
     func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
+        LastTouch.remember(coordinator.session.location(in: view), in: view)
         guard let item = coordinator.items.first, let source = item.sourceIndexPath,
               let proposed = coordinator.destinationIndexPath,
               let id = dataSource.itemIdentifier(for: source),
@@ -941,7 +941,7 @@ final class BottomToolbar: UIToolbar {
 }
 
 /// Takes touches up to the edges of its row, where a thumb lands.
-private final class RowMenuButton: UIButton {
+private final class AccessoryMenuButton: RowMenuButton {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard let superview else { return super.point(inside: point, with: event) }
         let place = convert(point, to: superview)
@@ -954,7 +954,7 @@ private final class RowCell: UICollectionViewListCell {
     let icon = IconView()
 
     private(set) lazy var menuButton: UIButton = {
-        let button = RowMenuButton(configuration: .plain())
+        let button = AccessoryMenuButton(configuration: .plain())
         button.configuration?.image = UIImage(systemName: "ellipsis")
         // Without a text style of its own the symbol keeps the largest size it had.
         button.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .body)
@@ -962,7 +962,6 @@ private final class RowCell: UICollectionViewListCell {
         button.configuration?.contentInsets.top = 12
         button.configuration?.contentInsets.bottom = 12
         button.configuration?.baseForegroundColor = .secondaryLabel
-        button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = AppStrings.localized("common.more")
         button.toolTip = button.accessibilityLabel
         button.maximumContentSizeCategory = IconView.maximumContentSizeCategory

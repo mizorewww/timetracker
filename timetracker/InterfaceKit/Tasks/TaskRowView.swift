@@ -64,10 +64,17 @@ struct TaskRowContent: Hashable {
     var timer: Timer?
     /// Counts up from here, before the timer button.
     var runningSince: Date?
+    /// Its timer was stopped a moment ago. Says so in the place of the time.
+    var isStopped = false
     var summaryIdentifier: String?
     /// Read after the title. Defaults to the visible facts.
     var accessibilityValue: String?
     var accessibilityHint: String?
+
+    mutating func setTimer(_ segment: TimeSegment) {
+        runningSince = segment.endedAt == nil ? segment.startedAt : nil
+        isStopped = segment.endedAt != nil
+    }
 }
 
 extension Int {
@@ -258,8 +265,11 @@ final class TaskRowView: UIView {
             elapsedLabel.configure(startedAt: start, endedAt: nil)
         } else {
             elapsedLabel.stop()
+            if content.isStopped { elapsedLabel.text = AppStrings.localized("timer.stopped") }
         }
-        reveal(elapsedLabel, content.runningSince != nil)
+        elapsedLabel.font = content.isStopped ? .preferredFont(forTextStyle: .subheadline) : Theme.font(.title3, weight: .semibold, monospacedDigits: true)
+        elapsedLabel.textColor = content.isStopped ? .secondaryLabel : .label
+        reveal(elapsedLabel, content.runningSince != nil || content.isStopped)
         if let timer = content.timer {
             timerButton.configure(kind: timer.kind, taskTitle: content.identity.title)
             timerButton.isEnabled = timer.isEnabled
@@ -311,7 +321,6 @@ final class TaskRowView: UIView {
         pathLabel.font = .preferredFont(forTextStyle: .caption1)
         pathLabel.numberOfLines = 2
         progressLabel.font = Theme.font(.caption1, monospacedDigits: true)
-        elapsedLabel.font = Theme.font(.title3, weight: .semibold, monospacedDigits: true)
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
         workedLabel.font = Theme.font(.subheadline, monospacedDigits: true)
         for label in [titleLabel, pathLabel, progressLabel, workedLabel] {

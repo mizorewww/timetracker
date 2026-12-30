@@ -55,17 +55,19 @@ struct InertButton<Label: View>: View {
 struct CircularStopButton<Intent: AppIntent>: View {
     let intent: Intent
     let accessibilityLabel: String
+    /// Smaller where others are right above and below. The whole row stays tappable.
+    var isCompact = false
 
     var body: some View {
         Button(intent: intent) {
             Image(systemName: "stop.fill")
-                .font(.subheadline.weight(.bold))
-                .frame(width: 20, height: 20)
+                .font((isCompact ? Font.caption : .subheadline).weight(.bold))
+                .frame(width: isCompact ? 12 : 20, height: isCompact ? 12 : 20)
         }
         .buttonStyle(.borderedProminent)
         .tint(.red)
         .buttonBorderShape(.circle)
-        .frame(minWidth: 44, minHeight: 44)
+        .frame(minWidth: 44, minHeight: isCompact ? nil : 44)
         .contentShape(Rectangle())
         .accessibilityLabel(Text(accessibilityLabel))
     }

@@ -74,7 +74,7 @@ final class RootViewController: UIViewController {
     override func validate(_ command: UICommand) {
         super.validate(command)
         if command.action == #selector(undo(_:)), let history = history(\.canUndo) {
-            command.title = history.undoMenuItemTitle
+            command.title = history.undoTitle
             return
         }
         if command.action == #selector(redo(_:)), let history = history(\.canRedo) {
@@ -112,7 +112,7 @@ final class RootViewController: UIViewController {
         let presenter = topmostPresented
         guard presenter is UIAlertController == false else { return }
         let undoing = history(\.canUndo), redoing = history(\.canRedo)
-        guard let title = undoing?.undoMenuItemTitle ?? redoing?.redoMenuItemTitle else { return }
+        guard let title = undoing?.undoTitle ?? redoing?.redoMenuItemTitle else { return }
         let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
         if let undoing {
             alert.addAction(UIAlertAction(title: AppStrings.localized("common.undo"), style: .default) { _ in undoing.undo() })

@@ -68,7 +68,7 @@ final class TimeTrackerStore {
         (taskRevision: UInt64, analyticsRevision: UInt, validUntil: Date?, value: PreviousTimer?)?
     /// In-memory post-stop prompt shown in `TimerBarView` right after a local stop.
     var recentlyStoppedTimer: RecentlyStoppedTimer?
-    /// The last stop made here, also while another timer goes on.
+    /// The last stop made here, until a timer starts here.
     @ObservationIgnored var lastStop: (taskID: UUID, date: Date)?
     /// Nil until a note is typed for it.
     @ObservationIgnored var recentlyStoppedDraftNote: String?

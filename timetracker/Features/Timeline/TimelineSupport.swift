@@ -93,6 +93,7 @@ struct TimelineLinePresentation: Equatable {
     let symbolName: String
     let accentColor: UIColor
     let isCompleted: Bool
+    let canComplete: Bool
     let minutes: Int
     /// While it is not done.
     let due: Due?
@@ -134,6 +135,7 @@ struct TimelineLinePresentation: Equatable {
         symbolName = visual.symbolName
         accentColor = UIColor.task(hex: visual.colorHex) ?? .systemBlue
         isCompleted = store.isPageLineCompleted(line)
+        canComplete = store.completionObstacle(of: line) == nil
         minutes = store.resolvedPlannedMinutes(for: line)
         due = isCompleted ? nil : store.workTask(of: line)?.dueAt.map {
             Due($0, on: TimelinePlanActions.day(startsAt: line.startsAt, dayKey: line.dayKey), plannedEnd: store.plannedInterval(for: line)?.end)
@@ -194,6 +196,17 @@ final class TimelinePlanActions {
         guard let line = store.pageLine(id: lineID) else { return false }
         let presentation = TimelineLinePresentation(line: line, store: store)
         let isCompleted = !presentation.isCompleted
+        if let obstacle = store.completionObstacle(of: line), let title = obstacle.dayTitle {
+            let skip = store.workTask(of: line).flatMap(store.occurrenceSkip).flatMap { $0.isSkipped ? $0 : nil }
+            context.feedbackRouter.present(AppSceneFeedback(
+                title: title, message: AppStrings.localized(obstacle.rawValue),
+                confirmation: skip.map { [context, weak toastHost] skip in
+                    (skip.actionTitle, { context.setSkipped(skip, toastIn: toastHost) })
+                },
+                isDestructive: false
+            ))
+            return false
+        }
         // Done with the step of the day is not done with the task.
         let title = presentation.stepText ?? presentation.title
         let day = Self.day(startsAt: line.startsAt, dayKey: line.dayKey)

@@ -177,7 +177,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         }
 
         var check = UIButton.Configuration.bare
-        check.image = UIImage(systemName: p.isCompleted ? "checkmark.circle.fill" : "circle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22))
+        check.image = UIImage(systemName: p.isCompleted ? "checkmark.circle.fill" : p.canComplete ? "circle" : "circle.dashed", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22))
         check.baseForegroundColor = p.isCompleted ? p.accentColor.withAlphaComponent(0.75) : p.accentColor
         checkboxButton.configuration = check
         checkboxButton.isHidden = isSelectedForResize

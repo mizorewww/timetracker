@@ -944,25 +944,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func toggleSkip(_ skip: TaskOccurrenceSkip) {
-        guard context.feedbackRouter.perform({
-            try store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped == false)
-        }) != nil else { return }
-        let taskTitle = store.task(for: skip.taskID)?.title ?? store.task(for: taskID)?.title ?? ""
-        let actionName = String(
-            format: AppStrings.localized(skip.isSkipped ? "undo.task.unskippedFormat" : "undo.task.skippedFormat"),
-            taskTitle
-        )
-        context.registerUndo(
-            name: actionName,
-            toastIn: self,
-            message: String(
-                format: AppStrings.localized("project.undo.taskFormat"),
-                taskTitle, AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
-            )
-        ) {
-            try $0.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
-            return true
-        }
+        context.setSkipped(skip, toastIn: self)
     }
 
     static func completedTimestampText(_ date: Date) -> String {

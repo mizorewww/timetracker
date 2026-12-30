@@ -263,6 +263,25 @@ extension SceneContext {
         return true
     }
 
+    /// Skips a day of a repeating task, or takes that back.
+    func setSkipped(_ skip: TaskOccurrenceSkip, toastIn host: UIViewController?) {
+        guard feedbackRouter.perform({
+            try store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped == false)
+        }) != nil else { return }
+        let title = store.task(for: skip.taskID)?.title ?? ""
+        registerUndo(
+            name: String(format: AppStrings.localized(skip.isSkipped ? "undo.task.unskippedFormat" : "undo.task.skippedFormat"), title),
+            toastIn: host,
+            message: String(
+                format: AppStrings.localized("project.undo.taskFormat"),
+                title, AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
+            )
+        ) {
+            try $0.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
+            return true
+        }
+    }
+
     /// Saves edits from `stored` to `draft` and registers a single undo step that
     /// writes back only the changed fields via `saveTaskDraft(stored, from: savedDraft)`.
     @discardableResult

@@ -131,7 +131,7 @@ final class PageLineView: UIView {
         completionButton.isHidden = line.kind != .task || isSelecting
         if line.kind == .task {
             completionButton.configure(
-                isCompleted: isDone, colorHex: task?.colorHex ?? ChecklistVisualSanitizer.defaultColor,
+                isCompleted: isDone, isAvailable: task?.canComplete != false, colorHex: task?.colorHex ?? ChecklistVisualSanitizer.defaultColor,
                 animated: isSame && window != nil
             )
             completionButton.accessibilityLabel = line.text.isEmpty ? AppStrings.localized("editor.checklist.completionControl") : line.text

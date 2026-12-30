@@ -5,6 +5,7 @@ struct PageEditorLine: Identifiable, Hashable {
     struct Task: Hashable {
         var title: String
         var isCompleted: Bool
+        var canComplete = true
         var colorHex: String?
         var details: [String]
         /// The one of `details` that is overdue.

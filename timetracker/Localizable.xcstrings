@@ -9109,6 +9109,29 @@
         }
       }
     },
+    "page.meta.futureDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can be ticked on that day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到那天才能勾"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到那天才能勾"
+          }
+        }
+      }
+    },
     "page.meta.lastNoteFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -17182,6 +17205,52 @@
         }
       }
     },
+    "task.recurrence.future.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That Day Has Not Come Yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没到那一天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還沒到那一天"
+          }
+        }
+      }
+    },
+    "task.recurrence.future.trackingUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task repeats. It can be ticked and timed when that day comes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复的任务每天各算一次，到那天才能勾选和计时。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重複的任務每天各算一次，到那天才能勾選和計時。"
+          }
+        }
+      }
+    },
     "task.recurrence.row.generated": {
       "extractionState": "manual",
       "localizations": {
@@ -17201,6 +17270,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "重複任務"
+          }
+        }
+      }
+    },
+    "task.recurrence.skipped.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped on That Day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "那一天已跳过"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "那一天已跳過"
           }
         }
       }

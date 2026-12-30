@@ -98,8 +98,11 @@ final class DayPageViewController: PageEditorViewController {
             }
             let due = TimelineLinePresentation(line: line, store: store).due
             if let due { details.append(due.text) }
-            if !isCompleted, let workTask, store.isSkipped(workTask) {
-                details.append(AppStrings.localized("project.occurrences.status.skipped"))
+            let obstacle = store.completionObstacle(of: line)
+            switch obstacle {
+            case .skippedDay: details.append(AppStrings.localized("project.occurrences.status.skipped"))
+            case .futureDay: details.append(AppStrings.localized("page.meta.futureDay"))
+            default: break
             }
             if isStep, workTask?.isCompleted == true { details.append(AppStrings.localized("page.meta.wholeTaskDone")) }
             if let plan = store.plannedInterval(for: line) {
@@ -140,7 +143,7 @@ final class DayPageViewController: PageEditorViewController {
                 sortOrder: line.sortOrder, taskID: task?.id, isStep: isStep,
                 task: .init(
                     title: task?.title ?? line.text,
-                    isCompleted: isCompleted, colorHex: task?.colorHex, details: details,
+                    isCompleted: isCompleted, canComplete: obstacle == nil, colorHex: task?.colorHex, details: details,
                     lateDetail: due.flatMap { $0.isLate ? $0.text : nil },
                     reason: UserText.note(line.reason), timerKind: timer.timerKind, runningSince: timer.runningSince,
                     isNext: isNext,

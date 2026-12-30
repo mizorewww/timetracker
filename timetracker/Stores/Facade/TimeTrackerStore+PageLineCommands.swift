@@ -50,6 +50,14 @@ extension TimeTrackerStore {
         return line.isCompleted(taskByID: taskByID, recurrence: taskDomainStore.recurrence)
     }
 
+    /// Why the day of the line has nothing to tick.
+    func completionObstacle(of line: PageLine) -> TaskTrackingObstacle? {
+        guard line.hasCustomStep == false, isPageLineCompleted(line) == false, let taskID = line.taskID,
+              case let .refused(_, obstacle) = taskDomainStore.recurrence.day(of: taskID, on: line.dayKey)
+        else { return nil }
+        return obstacle
+    }
+
     @discardableResult
     func savePageLines(
         page: PageTarget,

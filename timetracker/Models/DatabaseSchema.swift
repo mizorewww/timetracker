@@ -397,6 +397,8 @@ nonisolated protocol AnyDatabaseTable: Sendable {
     func deterministicID(keyParts: [String]) -> UUID?
     func project(reader: DatabaseReader) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]])
     func activeWritableRows(ids: Set<UUID>?, reader: DatabaseReader) throws -> [UUID: [String: JSONValue]]
+    /// Deleted rows, with when that was.
+    func trashedRows(reader: DatabaseReader) throws -> [UUID: [String: JSONValue]]
     func exportRows(reader: DatabaseReader) throws -> [[String: ExportValue]]
     func liveIDs(reader: DatabaseReader) throws -> Set<UUID>
     /// Every row there is, deleted ones too.
@@ -407,6 +409,8 @@ nonisolated protocol AnyDatabaseTable: Sendable {
     /// The fields that a description says already.
     var describedFields: Set<String> { get }
     func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader) throws
+    /// Puts rows back into the trash as they were there.
+    func applyTrash(_ rows: [UUID: [String: JSONValue]], at now: Date, deviceID: String, reader: DatabaseReader) throws
     func applyUpserts(
         _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
         protectedIDs: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader
@@ -496,10 +500,17 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     }
 
     func activeWritableRows(ids: Set<UUID>?, reader: DatabaseReader) throws -> [UUID: [String: JSONValue]] {
+        try writableRows(fetchWinners(reader: reader).filter { $0.deletedAt == nil && ids?.contains($0.id) ?? true })
+    }
+
+    func trashedRows(reader: DatabaseReader) throws -> [UUID: [String: JSONValue]] {
+        let rows = try fetchWinners(reader: reader).filter { $0.deletedAt != nil }
+        return rows.reduce(into: writableRows(rows)) { $0[$1.id]?["deletedAt"] = $1.deletedAt.toJSON }
+    }
+
+    private func writableRows(_ rows: [Model]) -> [UUID: [String: JSONValue]] {
         let writable = fields.filter { !$0.isReadOnly }
-        return try fetchWinners(reader: reader).filter { $0.deletedAt == nil && ids?.contains($0.id) ?? true }.reduce(into: [:]) { map, row in
-            map[row.id] = writable.reduce(into: [:]) { $0[$1.name] = $1.read(row) }
-        }
+        return rows.reduce(into: [:]) { map, row in map[row.id] = writable.reduce(into: [:]) { $0[$1.name] = $1.read(row) } }
     }
 
     func exportRows(reader: DatabaseReader) throws -> [[String: ExportValue]] {
@@ -516,6 +527,16 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         guard !ids.isEmpty else { return }
         for target in try fetchWinners(reader: reader) where ids.contains(target.id) && target.deletedAt == nil {
             target.markDeleted(at: now, deviceID: deviceID)
+        }
+    }
+
+    func applyTrash(_ rows: [UUID: [String: JSONValue]], at now: Date, deviceID: String, reader: DatabaseReader) throws {
+        guard !rows.isEmpty else { return }
+        for target in try fetchWinners(reader: reader) {
+            guard let row = rows[target.id] else { continue }
+            for field in fields { if let value = row[field.name] { try write(field: field, value: value, to: target, id: target.id) } }
+            target.markMutated(at: now, deviceID: deviceID)
+            target.deletedAt = try Date?.fromJSON(row["deletedAt"] ?? .null, field: "deletedAt")
         }
     }
 

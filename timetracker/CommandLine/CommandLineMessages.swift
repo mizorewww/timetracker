@@ -48,6 +48,8 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
         let before: [String: JSONValue]?
         /// New values of changed (or inserted) fields; `nil` for deletions.
         let after: [String: JSONValue]?
+        /// Of a row that came back from the trash, all it was there.
+        var trashed: [String: JSONValue]?
     }
 
     /// What a script that deletes rows had read: the range of its records, and

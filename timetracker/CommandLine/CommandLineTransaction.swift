@@ -133,6 +133,9 @@ final class CommandLineTransaction {
         deleted.merge(rows.laterDays(of: deleted, besides: logged)) { $0.union($1) }
         try rows.checkAddedLater(to: deleted, besides: logged)
         for (name, ids) in deleted { try rows.table(name).applyDeletes(ids: ids, at: now, deviceID: deviceID, reader: reader) }
+        for (name, back) in Dictionary(grouping: log.filter { $0.trashed != nil }, by: \.table) {
+            try rows.table(name).applyTrash(back.reduce(into: [:]) { $0[$1.id] = $1.trashed }, at: now, deviceID: deviceID, reader: reader)
+        }
         for (name, changes) in grouped {
             let table = try rows.table(name), back = changes.compactMap { ch in ch.after.map { (id: ch.id, after: $0, isCreateOrRestore: ch.before == nil) } }
             try table.applyUpserts(back, protectedIDs: Set((rows.before[name] ?? [:]).keys), at: now, deviceID: deviceID, reader: reader)

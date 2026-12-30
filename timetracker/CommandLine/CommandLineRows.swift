@@ -10,6 +10,8 @@ final class CommandLineRows {
     let reader: DatabaseReader
     private(set) var tables = DatabaseSchema.tables
     private(set) var before: [String: [UUID: Row]] = [:]
+    /// Those in the trash.
+    private(set) var trashed: [String: [UUID: Row]] = [:]
     private let tableByName = Dictionary(uniqueKeysWithValues: DatabaseSchema.tables.map { ($0.name, $0) })
 
     init(reader: DatabaseReader) {
@@ -24,7 +26,10 @@ final class CommandLineRows {
     /// Reads the tables that the write can change.
     func capture(_ isTouched: (String) -> Bool = { _ in true }) throws {
         tables.removeAll { !isTouched($0.name) }
-        for table in tables { before[table.name] = try table.activeWritableRows(ids: nil, reader: reader) }
+        for table in tables {
+            before[table.name] = try table.activeWritableRows(ids: nil, reader: reader)
+            trashed[table.name] = try table.trashedRows(reader: reader)
+        }
     }
 
     /// The start and end of a session follow from its records. A new one may
@@ -163,7 +168,9 @@ final class CommandLineRows {
             let new = try table.activeWritableRows(ids: table.hasLogicalKey ? nil : changedIDs, reader: reader)
             let changes = Set(new.keys).union(table.hasLogicalKey ? Set(old.keys) : changedIDs).compactMap { id -> RowChange? in
                 guard let was = old[id], let row = new[id] else {
-                    return old[id] == nil && new[id] == nil ? nil : RowChange(table: table.name, id: id, before: old[id], after: new[id])
+                    return old[id] == nil && new[id] == nil ? nil : RowChange(
+                        table: table.name, id: id, before: old[id], after: new[id], trashed: old[id] == nil ? trashed[table.name]?[id] : nil
+                    )
                 }
                 let changed = Set(fields.filter { !Self.isEqual(was[$0], row[$0], isDate: dates.contains($0)) })
                 return changed.isEmpty ? nil : RowChange(

@@ -539,7 +539,7 @@ nonisolated struct CommandLineService: Sendable {
         ledgerEvents: Set<StoreDomainEvent>, effectiveChanges: [CommandLineCommit.RowChange],
         preState: WritableState, postState: WritableState
     ) -> Set<StoreDomainEvent> {
-        var events = ledgerEvents, touchedLedgerHistory = false
+        var events = ledgerEvents, sessionIDs: Set<JSONValue> = [], records: [[String: JSONValue]] = []
         for ch in effectiveChanges {
             switch ch.table {
             case "tasks", "taskCategories", "taskCategoryAssignments", "taskRecurrenceRules", "taskRecurrenceOccurrences", "taskQuantityGoals", "taskQuantityEntries":
@@ -549,11 +549,8 @@ nonisolated struct CommandLineService: Sendable {
             case "countdownEvents": events.insert(.countdownChanged)
             case "pageLines": events.insert(.pageLinesChanged)
             case "syncedPreferences": events.insert(.preferenceChanged)
-            case "segments", "sessions":
-                touchedLedgerHistory = true
-                if ch.table == "segments", preState["segments"]?[ch.id]?["endedAt"] == .null || postState["segments"]?[ch.id]?["endedAt"] == .null {
-                    events.insert(.ledgerChanged(taskID: nil, dateInterval: nil, isVisible: true))
-                }
+            case "segments": records += [preState, postState].compactMap { $0["segments"]?[ch.id] }
+            case "sessions": sessionIDs.insert(.string(ch.id.uuidString))
             case "pomodoroRuns":
                 for row in [preState["pomodoroRuns"]?[ch.id], postState["pomodoroRuns"]?[ch.id]].compactMap(\.self) {
                     if let tid = row["taskID"]?.stringValue.flatMap(UUID.init(uuidString:)) { events.insert(.pomodoroChanged(taskID: tid)) }
@@ -561,11 +558,17 @@ nonisolated struct CommandLineService: Sendable {
             default: break
             }
         }
-        if touchedLedgerHistory {
-            events = Set(events.map {
-                if case let .ledgerChanged(tid, _, vis) = $0 { .ledgerChanged(taskID: tid, dateInterval: nil, isVisible: vis) } else { $0 }
-            })
-            events.insert(.ledgerChanged(taskID: nil, dateInterval: nil, isVisible: false))
+        if !sessionIDs.isEmpty {
+            records += [preState, postState].flatMap { ($0["segments"] ?? [:]).values.filter { $0["sessionID"].map(sessionIDs.contains) == true } }
+        }
+        if records.contains(where: { $0["endedAt"] == .null }) { events.insert(.ledgerChanged(taskID: nil, dateInterval: nil, isVisible: true)) }
+        // One range around every record that ended, before and after. A second on
+        // each side covers dates that lost a fraction of a millisecond.
+        let dates = records.filter { $0["endedAt"] != .null }
+            .flatMap { [$0["startedAt"], $0["endedAt"]] }.compactMap { $0?.stringValue.flatMap(CommandLineDate.parse) }
+        if let start = dates.min(), let end = dates.max() {
+            let range = StoreInvalidationRange(start: start.addingTimeInterval(-1), end: end.addingTimeInterval(1))
+            events.insert(.ledgerChanged(taskID: nil, dateInterval: range, isVisible: false))
         }
         return events
     }

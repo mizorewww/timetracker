@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// A JSON value exchanged between Swift and JavaScript for database rows.
-nonisolated enum JSONValue: Codable, Equatable, Sendable {
+nonisolated enum JSONValue: Codable, Hashable, Sendable {
     case null, bool(Bool), int(Int), double(Double), string(String), array([JSONValue]), object([String: JSONValue])
 
     init(from decoder: any Decoder) throws {

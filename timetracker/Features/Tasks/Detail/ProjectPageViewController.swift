@@ -891,7 +891,10 @@ final class ProjectPageViewController: PageEditorViewController {
         guard let task = store.task(for: targetTaskID) else { return }
         let previous = TaskAttributeValues(draft: store.editorDraft(for: task))
         guard previous != nextValues else { return }
-        let message = Self.attributeUndoMessage(from: previous, to: nextValues)
+        let message = String(
+            format: AppStrings.localized("project.undo.taskFormat"),
+            task.title, Self.attributeUndoMessage(from: previous, to: nextValues)
+        )
         let attributeName = AppStrings.localized(Self.changedAttributeNameKey(from: previous, to: nextValues))
         let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, attributeName)
         if TaskAttributeChipsView.save(
@@ -924,7 +927,10 @@ final class ProjectPageViewController: PageEditorViewController {
         context.registerUndo(
             name: actionName,
             toastIn: self,
-            message: AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
+            message: String(
+                format: AppStrings.localized("project.undo.taskFormat"),
+                taskTitle, AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
+            )
         ) {
             try $0.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
             return true

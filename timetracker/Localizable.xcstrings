@@ -11179,6 +11179,29 @@
         }
       }
     },
+    "project.undo.taskFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」%2$@"
+          }
+        }
+      }
+    },
     "project.undo.unskipped": {
       "extractionState": "manual",
       "localizations": {

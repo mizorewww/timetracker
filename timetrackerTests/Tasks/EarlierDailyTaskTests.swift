@@ -62,9 +62,11 @@ struct EarlierDailyTaskTests {
                     taskID: id, title: title, isCompleted: isCompleted, sortOrder: 0, deviceID: "seed"
                 ))
             }
-            let end = now.addingTimeInterval(id == today ? -60 : -120 * 60)
+            let end = id == today ? now : now.addingTimeInterval(-120 * 60)
+            let start = end.addingTimeInterval(Double(-minutes * 60))
             try ledger.addManualSegment(
-                taskID: id, startedAt: end.addingTimeInterval(Double(-minutes * 60)), endedAt: end, note: nil
+                // A record belongs to the day it starts on, and midnight may be minutes ago.
+                taskID: id, startedAt: id == today ? max(start, Calendar.current.startOfDay(for: now)) : start, endedAt: end, note: nil
             )
         }
         try context.save()

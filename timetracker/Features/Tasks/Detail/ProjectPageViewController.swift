@@ -264,7 +264,7 @@ final class ProjectPageViewController: PageEditorViewController {
         if isTimeAndRecordsExpanded {
             lowerSections += quantitySections
             if let forecast = forecastSection { lowerSections.append(forecast) }
-            lowerSections += analyticsSections(task)
+            lowerSections += analyticsSections(task, workedSeconds: workedSeconds)
             lowerSections.append(heatmapSection(for: task))
         }
 
@@ -482,17 +482,15 @@ final class ProjectPageViewController: PageEditorViewController {
                 palette.configure(colorHex: colorHex)
             })
         }
-        let footer = if isAvailable == false {
+        let reason: String? = if isAvailable == false {
             "unavailable"
-        } else if isLimitReached {
-            "limitReached"
         } else {
-            isOccurrence ? "recurringFooter" : "footer"
+            isLimitReached ? "limitReached" : nil
         }
         return ListSection(
             id: "heatmap",
             header: AppStrings.localized("task.detail.heatmap.title"),
-            footer: AppStrings.localized("task.detail.heatmap.\(footer)"),
+            footer: reason.map { AppStrings.localized("task.detail.heatmap.\($0)") },
             rows: rows
         )
     }

@@ -142,7 +142,13 @@ final class PageLineView: UIView {
         eyebrowLabel.textColor = isRunning ? .systemRed : UIColor(resource: .accent)
 
         let details = task?.details.joined(separator: " · ") ?? ""
-        detailsLabel.text = details
+        let styled = NSMutableAttributedString(string: details, attributes: [
+            .font: UIFont.preferredFont(forTextStyle: .footnote), .foregroundColor: UIColor.secondaryLabel,
+        ])
+        if let late = task?.lateDetail {
+            styled.addAttribute(.foregroundColor, value: UIColor.systemRed, range: (details as NSString).range(of: late))
+        }
+        detailsLabel.attributedText = styled
         let reason = task?.reason ?? ""
         reasonLabel.text = reason
         reasonLabel.font = .preferredFont(forTextStyle: isNext ? .subheadline : .footnote)

@@ -96,6 +96,8 @@ final class DayPageViewController: PageEditorViewController {
                     details.append(parent)
                 }
             }
+            let due = TimelineLinePresentation(line: line, store: store).due
+            if let due { details.append(due.text) }
             if !isCompleted, let workTask, store.isSkipped(workTask) {
                 details.append(AppStrings.localized("project.occurrences.status.skipped"))
             }
@@ -139,6 +141,7 @@ final class DayPageViewController: PageEditorViewController {
                 task: .init(
                     title: task?.title ?? line.text,
                     isCompleted: isCompleted, colorHex: task?.colorHex, details: details,
+                    lateDetail: due.flatMap { $0.isLate ? $0.text : nil },
                     reason: UserText.note(line.reason), timerKind: timer.timerKind, runningSince: timer.runningSince,
                     isNext: isNext,
                     runningIdentifier: timer.runningIdentifier

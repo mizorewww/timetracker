@@ -19,7 +19,6 @@ extension TimeTrackerStore {
         alongside: Bool = false
     ) throws -> Bool {
         finishRecentlyStoppedTimer(saveDraft: true)
-        lastStop = nil
         return try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0)
                 .start(taskID: taskID, source: source, movesToToday: movesToToday, alongside: alongside)
@@ -35,6 +34,16 @@ extension TimeTrackerStore {
         try? timeRepository?.latestTimerChange(at: now)
     }
 
+    /// When `taskID` was stopped, if that was moments ago and is still the latest
+    /// thing that happened: not undone, and nothing else started or stopped since.
+    func lastStop(of taskID: UUID) -> Date? {
+        guard let latest = try? timeRepository?.latestTimerChange(at: Date(), within: TimerPlaces.hold),
+              case let .stop(segmentID) = latest.change,
+              ledgerDomainStore.segment(for: segmentID)?.taskID == taskID
+        else { return nil }
+        return latest.date
+    }
+
     /// Whether `recorded` resolves to the same change as `target` after any coalesced restart.
     func matchesTimerChange(_ recorded: TimerChange, target: TimerChange) -> Bool {
         recorded == target
@@ -43,10 +52,10 @@ extension TimeTrackerStore {
 
     /// In the app a change can be undone for as long as it is the latest one.
     @discardableResult
-    func undoTimerChange(_ change: TimerChange, source: TimeSessionSource = .timer) throws -> LedgerCommandResult {
+    func undoTimerChange(_ change: TimerChange) throws -> LedgerCommandResult {
         finishRecentlyStoppedTimer(saveDraft: true)
         return try performLedgerCommand {
-            try StoreScopedTimerCommandCoordinator(session: $0).undo(change, source: source, within: .infinity)
+            try StoreScopedTimerCommandCoordinator(session: $0).undo(change, within: .infinity)
         }
     }
 
@@ -73,7 +82,6 @@ extension TimeTrackerStore {
     func recordRecentlyStopped(segmentID: UUID) {
         finishRecentlyStoppedTimer(saveDraft: true)
         guard let segment = ledgerDomainStore.segment(for: segmentID) else { return }
-        lastStop = (segment.taskID, Date())
         recentlyStoppedTimer = RecentlyStoppedTimer(segmentID: segment.id, stoppedAt: segment.endedAt ?? Date())
     }
 

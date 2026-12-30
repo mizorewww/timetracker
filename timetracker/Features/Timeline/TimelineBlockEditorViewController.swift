@@ -262,7 +262,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
         view.endEditing(true)
         let selectedID = draft.selectedTaskID
         navigationController?.pushViewController(TaskPickerViewController(
-            context: actions.context, mode: .singleSelection(selectedTaskID: selectedID, context: .pageLineTask), showsCancel: false,
+            context: actions.context, mode: .singleSelection(selectedTaskID: selectedID, context: .pageLineTask()), showsCancel: false,
             onSelect: { [weak self] taskID in
                 guard let self else { return }
                 let oldTitle = draft.selectedTaskID.flatMap { self.store.task(for: $0)?.title }

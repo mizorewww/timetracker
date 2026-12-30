@@ -180,7 +180,7 @@ struct LiveActivityUndoTimerIntent: LiveActivityIntent {
         // The system takes about a minute longer than asked to take the button away. Until then it works.
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).undo(change, source: .widget, within: TimerGoBackPolicy.lateUndoWindow)
+        ).undo(change, within: TimerGoBackPolicy.lateUndoWindow)
         // Force a Live Activity update even on a no-op so an Undo button for an older change clears at once.
         SystemActionEffects.apply(events: outcome.events, forcedSinks: [.liveActivity])
         return .result()

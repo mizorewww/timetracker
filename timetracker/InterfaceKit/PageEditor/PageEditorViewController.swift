@@ -470,9 +470,9 @@ class PageEditorViewController: ListViewController {
     }
 
     /// Another line than the one with the caret may change, so the caret stays.
-    func commit(name: String, _ transform: ([PageEditorLine]) -> [PageEditorLine]) {
+    func commit(name: String, message: String? = nil, _ transform: ([PageEditorLine]) -> [PageEditorLine]) {
         let next = transform(lines)
-        if next != lines { edit(next, focus: caret(in: next), name: name) }
+        if next != lines { edit(next, focus: caret(in: next), name: name, message: message) }
     }
 
     private func caret(in target: [PageEditorLine]) -> (id: UUID, offset: Int)? {
@@ -494,10 +494,9 @@ class PageEditorViewController: ListViewController {
         return (id, (line.text as NSString).length)
     }
 
-    /// Says which line it is about, or the one before it where that has no text, or else on which page.
+    /// Says which line it is about, or on which page where that has no text.
     private func undoName(_ key: String, line id: UUID) -> String {
-        let shown = lines.prefix { $0.id != id }.suffix(1) + lines.filter { $0.id == id }
-        let name = shown.last { !$0.isBlank }.map(shortName) ?? PageHistory.name(of: page, in: store)
+        let name = lines.first { $0.id == id && !$0.isBlank }.map(shortName) ?? PageHistory.name(of: page, in: store)
         return String(format: AppStrings.localized(key), name)
     }
 
@@ -653,7 +652,7 @@ class PageEditorViewController: ListViewController {
         } else if line.kind != .text {
             undoName("undo.editor.makeTextFormat", line: id)
         } else {
-            undoName("undo.editor.mergeLinesFormat", line: id)
+            undoName("undo.editor.mergeLinesFormat", line: line.isBlank ? r.focus.id : id)
         }
         edit(r.lines, focus: r.focus, name: name)
     }

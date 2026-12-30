@@ -84,17 +84,16 @@ extension SceneContext {
         func isJustNow(_ date: Date?) -> Bool {
             date.map { (0 ..< 1).contains(Date().timeIntervalSince($0)) } ?? false
         }
-        let lastStop = store.lastStop
         if let segment = store.activeSegment(for: taskID) {
             guard !isJustNow(segment.createdAt) else { return }
             stop(segment)
         } else {
-            guard lastStop?.taskID != taskID || !isJustNow(lastStop?.date) else { return }
-            // One that was stopped beside others goes on beside them: it may only be a tap too many.
-            let isBack = lastStop.map { $0.taskID == taskID && $0.date.timeIntervalSinceNow > -TimerPlaces.hold } ?? false
+            let stoppedAt = store.lastStop(of: taskID)
+            guard !isJustNow(stoppedAt) else { return }
             start(
                 taskID: taskID, movesToToday: movesToToday,
-                alongside: alongside || isBack && store.activeSegments.isEmpty == false, onStart: onStart
+                // One that was stopped beside others goes on beside them: it may only be a tap too many.
+                alongside: alongside || stoppedAt != nil && store.activeSegments.isEmpty == false, onStart: onStart
             )
         }
     }

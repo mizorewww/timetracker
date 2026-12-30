@@ -174,6 +174,19 @@ final nonisolated class SwiftDataPomodoroRepository {
         markCancelled(run, endedAt: nowProvider())
     }
 
+    /// Puts the run that ended with its timer at `date` back into that focus.
+    func reopenRun(sessionID: UUID, cancelledAt date: Date) throws -> PomodoroRun? {
+        let target: UUID? = sessionID
+        guard let run = try canonicalRuns(
+            nominating: FetchDescriptor<PomodoroRun>(predicate: #Predicate { $0.sessionID == target }),
+            matching: { $0.sessionID == target && $0.state == .cancelled && $0.endedAt == date }
+        ).first else { return nil }
+        run.state = .focusing
+        run.endedAt = nil
+        run.markMutated(at: nowProvider(), deviceID: deviceID)
+        return run
+    }
+
     /// Ends the run of a record that an edit closed at `endedAt`. The record
     /// stays however short it is, because someone just saved it.
     func close(_ run: PomodoroRun, endedAt: Date) throws {

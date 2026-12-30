@@ -76,6 +76,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             name: UIApplication.didBecomeActiveNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(self, selector: #selector(leaveStoppedTimer), name: .windowTouchDidEnd, object: nil)
     }
 
     @available(*, unavailable)
@@ -98,7 +99,18 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     @objc private func handleDidBecomeActive() {
-        TimerBarMode.finalizeExpiredPostStopIfNeeded(in: store, isEditingNote: isEditingNote, now: Date())
+        leaveStoppedTimer()
+        refresh()
+    }
+
+    /// What the bar shows after a stop does not change by itself, only once the finger has moved on
+    /// to something else. While no other timer waits to be shown, there is time to write the note.
+    @objc private func leaveStoppedTimer() {
+        guard isEditingNote == false, let stopped = store.recentlyStoppedTimer,
+              LastTouch.area(in: self)?.intersects(bounds) != true,
+              store.activeSegments.isEmpty == false || stopped.stoppedAt.timeIntervalSinceNow < -5 * 60
+        else { return }
+        store.finishRecentlyStoppedTimer(saveDraft: true)
         refresh()
     }
 
@@ -106,11 +118,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     /// the bar should be shown in the shell.
     @discardableResult
     func refresh(now: Date = Date()) -> Bool {
-        let mode = TimerBarMode.resolve(
-            store: store,
-            isEditingNote: isEditingNote,
-            now: now
-        )
+        let mode = TimerBarMode.resolve(store: store)
         if case .recentlyStopped = mode {
             // Keep editing state intact while still in the same post-stop prompt.
         } else if isEditingNote {
@@ -121,7 +129,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
         currentMode = mode
         applyCurrentMode(now: now)
-        scheduleNextRefresh(for: mode, now: now)
+        scheduleNextRefresh(for: mode)
         return mode != .hidden
     }
 
@@ -293,7 +301,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             elapsedLabel.hide(when: false)
             if showsMore {
                 let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), running.otherRunningCount)
-                detailLabel.text = singleLine ? " +\(running.otherRunningCount)" : " · \(more)"
+                detailLabel.text = " · \(more)"
                 detailLabel.hide(when: false)
             } else {
                 detailLabel.text = nil
@@ -328,10 +336,13 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             // The name has the line to itself.
             titleLabel.text = stopped.title
             elapsedLabel.hide(when: true)
-            detailLabel.text = AppStrings.localized(singleLine ? "timerBar.stoppedShort" : "timerBar.stoppedNotePlaceholder")
+            // One line has no room for the name, the note and how many more run.
+            detailLabel.text = AppStrings.localized(
+                !singleLine ? "timerBar.stoppedNotePlaceholder" : otherRunningCount > 0 ? "timer.stopped" : "timerBar.stoppedShort"
+            )
             if otherRunningCount > 0 {
                 let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
-                detailLabel.text? += singleLine ? " +\(otherRunningCount)" : " · \(more)"
+                detailLabel.text? += " · \(more)"
             }
             detailLabel.hide(when: false)
             detailRow.hide(when: false)
@@ -420,11 +431,11 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case let .running(running):
             guard let segment = store.activeSegments.first(where: { $0.id == running.segmentID }) else { return }
             context.toggleTimer(for: segment.taskID)
-        case let .recentlyStopped(stopped, _):
+        case let .recentlyStopped(stopped, otherRunningCount):
             if isEditingNote {
                 finishInlineEditing(save: true)
             } else {
-                context.toggleTimer(for: stopped.taskID, movesToToday: true)
+                context.toggleTimer(for: stopped.taskID, movesToToday: true, alongside: otherRunningCount > 0)
             }
         case let .idle(previous):
             context.toggleTimer(for: previous.taskID, movesToToday: true)
@@ -476,28 +487,18 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
     // MARK: - Timed Refresh
 
-    private func scheduleNextRefresh(for mode: TimerBarMode, now: Date) {
+    private func scheduleNextRefresh(for mode: TimerBarMode) {
         scheduledRefresh?.cancel()
         scheduledRefresh = nil
 
-        if case .recentlyStopped = mode {
-            // Handled by the timed wake below.
-        } else if store.recentlyStoppedTimer != nil {
-            // Finalize an expired or deleted post-stop prompt outside `updateProperties()`.
-            scheduledRefresh = Task { @MainActor [weak self] in
-                guard let self, Task.isCancelled == false else { return }
-                TimerBarMode.finalizeExpiredPostStopIfNeeded(in: store, isEditingNote: isEditingNote, now: Date())
-                refresh()
-            }
-            return
-        }
-
-        guard let wakeDate = mode.nextRefreshDate(in: store, isEditingNote: isEditingNote, now: now) else { return }
-        let delay = max(0.05, wakeDate.timeIntervalSince(now))
+        let isStoppedTimerGone = if case .recentlyStopped = mode { false } else { store.recentlyStoppedTimer != nil }
+        let showsAge = if case let .idle(previous) = mode { previous.note == nil } else { false }
+        guard isStoppedTimerGone || showsAge else { return }
         scheduledRefresh = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
+            // The prompt of a deleted record ends at once, but outside `updateProperties()`.
+            if isStoppedTimerGone == false { try? await Task.sleep(for: .seconds(60)) }
             guard let self, Task.isCancelled == false else { return }
-            TimerBarMode.finalizeExpiredPostStopIfNeeded(in: store, isEditingNote: isEditingNote, now: Date())
+            if isStoppedTimerGone { store.finishRecentlyStoppedTimer(saveDraft: true) }
             refresh()
         }
     }

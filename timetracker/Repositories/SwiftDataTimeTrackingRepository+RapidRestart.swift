@@ -126,7 +126,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             guard TimerGoBackPolicy.canUndo(startedAt: stopDate, now: now, within: window),
                   try isFocusSegment(stop) == false,
                   running.contains(where: { $0.taskID == stop.taskID }) == false,
-                  try isTrackableTask(id: stop.taskID)
+                  try hasTask(id: stop.taskID)
             else {
                 return nil
             }

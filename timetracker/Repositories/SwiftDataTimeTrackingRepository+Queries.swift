@@ -307,10 +307,8 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             .sorted(byKey: \.startOrderKey, by: order)
     }
 
-    func isTrackableTask(id taskID: UUID) throws -> Bool {
-        if taskID == TimeSession.unassignedTaskID { return true }
-        let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-        return try taskRepository.directWorkTask(id: taskID) != nil
+    func hasTask(id taskID: UUID) throws -> Bool {
+        try taskID == TimeSession.unassignedTaskID || SwiftDataTaskRepository(context: context, deviceID: deviceID).task(id: taskID) != nil
     }
 
     func trackableTaskTitle(_ taskID: UUID) throws -> String? {

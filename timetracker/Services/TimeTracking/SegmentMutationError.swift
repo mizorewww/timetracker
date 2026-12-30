@@ -8,6 +8,8 @@ enum SegmentMutationError: LocalizedError, Equatable {
     case cannotUndoFocus
     /// Undoing the start would delete this much recorded time.
     case startKeepsTime(seconds: Int)
+    /// The timer to go on with has no task any more.
+    case taskDeleted(title: String?)
 
     var errorDescription: String? {
         switch self {
@@ -23,6 +25,8 @@ enum SegmentMutationError: LocalizedError, Equatable {
             AppStrings.localized("segment.error.cannotUndoFocus")
         case let .startKeepsTime(seconds):
             String(format: AppStrings.localized("undo.refused.timerRecordedFormat"), DurationFormatter.compact(seconds))
+        case let .taskDeleted(title):
+            String(format: AppStrings.localized("undo.refused.taskDeletedFormat"), title ?? AppStrings.localized("task.unavailable"))
         }
     }
 }

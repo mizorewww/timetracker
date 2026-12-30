@@ -109,6 +109,7 @@ final class TaskPickerViewController: SearchableListViewController {
         revealedTaskIDs = selected
 
         let availableTaskIDs = mode.selectionEligibleTaskIDs(in: store)
+            .subtracting(query.isEmpty ? mode.taskIDsOnPage(in: store) : [])
         // A tree also needs the parents of the tasks that can be chosen.
         let neededParentIDs = Set(availableTaskIDs.map(store.repeatingTaskID)).reduce(into: Set<UUID>()) {
             $0.formUnion(store.ancestorTaskIDs(for: $1))
@@ -289,7 +290,7 @@ final class TaskPickerViewController: SearchableListViewController {
         // A timer list has the running ones and the previous one in rows of their own.
         let excluded = mode == .timer
             ? Set(openedWith.timers.map(\.taskID) + [openedWith.previous?.taskID].compactMap(\.self))
-            : Set<UUID>()
+            : mode.taskIDsOnPage(in: store)
         let ids = store.rankedSuggestedTasks(
             excluding: excluded,
             pinnedTaskIDs: store.quickStartTaskIDs,
@@ -318,13 +319,15 @@ final class TaskPickerViewController: SearchableListViewController {
         }
 
         if let previous = openedWith.previous {
-            let title = previous.taskID == TimeSession.unassignedTaskID
+            let title = startsAlongside
+                ? String(format: AppStrings.localized("timer.action.startAlongsideTaskFormat"), previous.title)
+                : previous.taskID == TimeSession.unassignedTaskID
                 ? AppStrings.localized("timer.picker.goBackUnassigned")
                 : String(format: AppStrings.localized("timer.picker.goBackFormat"), previous.title)
             rows.append(.detail(
                 id: "quick.goBack",
                 DetailRow(
-                    icon: .init(symbol: "arrow.uturn.backward.circle.fill", tint: .tintColor),
+                    icon: .init(symbol: startsAlongside ? "plus.circle.fill" : "arrow.uturn.backward.circle.fill", tint: .tintColor),
                     title: title
                 ),
                 minimumHeight: Theme.timerCardHeight

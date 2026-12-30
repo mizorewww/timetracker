@@ -246,7 +246,8 @@ final class TaskAttributeChipsView: UIView {
             config.baseForegroundColor = UIColor(resource: .accent)
             config.baseBackgroundColor = UIColor(resource: .accent)
         } else {
-            config.baseForegroundColor = .secondaryLabel
+            // Gray on gray would look as if it could not be tapped.
+            config.baseForegroundColor = .label
             config.baseBackgroundColor = .systemGray
         }
         button.configuration = config

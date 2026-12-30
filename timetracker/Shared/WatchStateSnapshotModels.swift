@@ -194,18 +194,17 @@ nonisolated struct WatchStateSnapshot: Codable, Equatable, Sendable {
                 noteByActiveID.removeValue(forKey: current.id)
                 var runningTaskIDs = Set(active.map(\.taskID))
                 var nextID: UUID? = command.id
-                for prev in ended where prev.endedAt == switchTime && prev.isManual == false && prev.isTrackable {
+                for prev in ended where prev.endedAt == switchTime && prev.isManual == false {
                     guard runningTaskIDs.insert(prev.taskID).inserted else { continue }
-                    let id = nextID ?? UUID()
+                    // One that cannot continue in a new record goes on as the record it is.
+                    let id = prev.canContinue ? nextID ?? UUID() : prev.id
                     nextID = nil
                     knownIDs.insert(id)
-                    if prev.canContinue {
-                        ended.removeAll { $0.id == prev.id }
-                        if let note = prev.note { noteByActiveID[id] = note }
-                    }
+                    ended.removeAll { $0.id == prev.id }
+                    if let note = prev.note { noteByActiveID[id] = note }
                     active.append(WatchActiveTimerSnapshot(
                         id: id, taskID: prev.taskID, title: prev.title, path: prev.path,
-                        startedAt: prev.canContinue ? prev.startedAt : t, endsAt: nil,
+                        startedAt: prev.startedAt, endsAt: nil,
                         colorHex: prev.colorHex, iconName: prev.iconName
                     ))
                 }

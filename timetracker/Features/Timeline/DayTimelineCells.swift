@@ -385,6 +385,8 @@ final class TimelineAxisLineView: UICollectionReusableView {
     func configure(_ axisLine: DayTimelineGeometry.AxisLine, gutterWidth: CGFloat) {
         self.gutterWidth = gutterWidth
         isNow = axisLine.isNow
+        // Below the hint of an empty day.
+        layer.zPosition = isNow ? 0 : -2
         label.font = Theme.font(isNow ? .caption2 : .caption1, weight: isNow ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection)
         label.text = TimeDisplayFormatter.hourMinute(axisLine.date)
         label.isHidden = axisLine.hidesLabel

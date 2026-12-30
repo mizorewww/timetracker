@@ -61,16 +61,15 @@ final class TimelineReplanViewController: ListViewController {
                 return line.dayKey == item.originalDayKey && line.startsAt == item.originalStartsAt
             }
             var empty = UIContentUnavailableConfiguration.empty()
-            empty.background.backgroundColor = .systemGroupedBackground
             empty.image = UIImage(systemName: remaining == 0 ? "checkmark.circle" : "calendar.badge.clock")
             empty.text = remaining == 0
                 ? AppStrings.localized("timeline.replan.allDone")
                 : String.localizedStringWithFormat(AppStrings.localized("timeline.replan.remainingFormat"), remaining)
-            contentUnavailableConfiguration = empty
+            showEmptyState(empty)
             return []
         }
 
-        contentUnavailableConfiguration = nil
+        showEmptyState(nil)
         navigationItem.title = String(format: AppStrings.localized("timeline.replan.titleFormat"), currentIndex + 1, items.count)
         let item = items[currentIndex]
 

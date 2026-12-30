@@ -20330,6 +20330,29 @@
         }
       }
     },
+    "timeline.replan.next": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一项"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一項"
+          }
+        }
+      }
+    },
     "timeline.replan.pickTime": {
       "extractionState": "manual",
       "localizations": {

@@ -8,9 +8,12 @@ final class TimelineReplanViewController: ListViewController {
     private let displayedDay: Date
     private let openedAt = Date()
     private var currentIndex = 0
+    /// What was done with the current item. It stays, so that another tap at the same place does not reach the next one.
+    private var outcome: String?
+    private var isLast: Bool { currentIndex == items.count - 1 }
     private var store: TimeTrackerStore { actions.store }
 
-    private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in self?.skip() })
+    private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in self?.goOn() })
 
     private lazy var undoBarItem = UIBarButtonItem(title: AppStrings.localized("common.undo"), primaryAction: UIAction { [weak self] _ in
         guard let undoManager = self?.actions.context.undoManager else { return }
@@ -52,8 +55,10 @@ final class TimelineReplanViewController: ListViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        undoBarItem.isEnabled = currentIndex > 0
+        undoBarItem.isEnabled = currentIndex > 0 || outcome != nil
         skipBarItem.isEnabled = items.indices.contains(currentIndex)
+        skipBarItem.title = AppStrings.localized(outcome == nil ? "timeline.replan.skip" : isLast ? "action.done" : "timeline.replan.next")
+        skipBarItem.style = outcome == nil ? .plain : .prominent
         guard items.indices.contains(currentIndex) else {
             navigationItem.title = nil
             let remaining = items.count { item in
@@ -82,12 +87,13 @@ final class TimelineReplanViewController: ListViewController {
         } else {
             "\(dayText) · \(AppStrings.localized("timeline.replan.unscheduled")) · \(duration)"
         }
-        let subtitle = [timeText, item.presentation.stepText].compactMap(\.self).joined(separator: " · ")
+        let isOpen = outcome == nil
+        let subtitle = outcome ?? [timeText, item.presentation.stepText].compactMap(\.self).joined(separator: " · ")
 
-        var summary = ListRow.detail(id: "replan.item.\(item.lineID)", DetailRow(icon: .init(symbol: item.presentation.symbolName, tint: item.presentation.accentColor), title: item.presentation.title, lines: [.caption(subtitle)]))
+        var summary = ListRow.detail(id: "replan.item.\(item.lineID)", DetailRow(icon: .init(symbol: isOpen ? item.presentation.symbolName : "checkmark", tint: item.presentation.accentColor), title: item.presentation.title, lines: [.caption(subtitle)]))
         summary.identifier = "timeline.replan.summary"
 
-        var moveRow = ListRow.prominentButton(id: "replan.move.\(currentIndex)", title: moveTitle, symbol: "arrow.forward.circle.fill") { [weak self] in
+        var moveRow = ListRow.prominentButton(id: "replan.move.\(currentIndex)", title: moveTitle, symbol: "arrow.forward.circle.fill", isEnabled: isOpen) { [weak self] in
             let dayKey = TaskRecurrenceDayKey.value(for: slot.day, timeZone: Calendar.current.timeZone)
             self?.resolve { try $0.planPageLine(lineID: item.lineID, dayKey: dayKey, startsAt: slot.startsAt, minutes: item.presentation.minutes) }
         }
@@ -95,7 +101,7 @@ final class TimelineReplanViewController: ListViewController {
         moveRow.background = { _ in .clear() }
 
         func row(_ id: String, _ key: String, _ symbol: String, destructive: Bool = false, _ run: @escaping () -> Void) -> ListRow {
-            var r = ListRow.button(id: "\(id).\(currentIndex)", title: AppStrings.localized(key), symbol: symbol, isDestructive: destructive, action: run)
+            var r = ListRow.button(id: "\(id).\(currentIndex)", title: AppStrings.localized(key), symbol: symbol, isDestructive: destructive, isEnabled: isOpen, action: run)
             r.identifier = id
             return r
         }
@@ -107,7 +113,7 @@ final class TimelineReplanViewController: ListViewController {
                     actions: actions,
                     mode: .editLine(lineID: item.lineID, displayedDay: displayedDay, suggestsFreeSlot: true),
                     onUndone: backToCurrentItem()
-                ) { [weak self] in self?.advance() }
+                ) { [weak self] in self?.showOutcome() }
                 let nav = SheetNavigationController(rootViewController: editor)
                 nav.modalPresentationStyle = .formSheet
                 nav.sheetPresentationController?.detents = [.large()]
@@ -116,8 +122,8 @@ final class TimelineReplanViewController: ListViewController {
             },
             row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
                 guard let self else { return }
-                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return skip() }
-                if actions.toggleCompletion(item.lineID, reveals: false, showsToast: false, onUndone: backToCurrentItem()) { advance() }
+                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return goOn() }
+                if actions.toggleCompletion(item.lineID, reveals: false, showsToast: false, onUndone: backToCurrentItem()) { showOutcome() }
             },
         ]
         let removeRows = [
@@ -128,25 +134,31 @@ final class TimelineReplanViewController: ListViewController {
         let inbox = actions.returnToInboxAction(lineID: item.lineID) { [weak self] in
             self?.resolve { try $0.returnPageLineToInbox(lineID: item.lineID) }
         }
-        var inboxRow = ListRow.button(id: "timeline.replan.returnInbox.\(currentIndex)", title: inbox.title, symbol: inbox.symbol, isEnabled: inbox.isEnabled, action: inbox.handler)
+        var inboxRow = ListRow.button(id: "timeline.replan.returnInbox.\(currentIndex)", title: inbox.title, symbol: inbox.symbol, isEnabled: isOpen && inbox.isEnabled, action: inbox.handler)
         inboxRow.identifier = "timeline.replan.returnInbox"
         return [
             ListSection(id: "summary", rows: [summary]),
             ListSection(id: "primary", rows: [moveRow]),
             ListSection(id: "resolve", rows: resolveRows),
             ListSection(id: "remove", rows: removeRows),
-            ListSection(id: "inbox", footer: inbox.isEnabled ? nil : inbox.disabledReason, rows: [inboxRow]),
+            ListSection(id: "inbox", footer: isOpen ? inbox.disabledReason : nil, rows: [inboxRow]),
         ]
     }
 
     private func resolve(_ command: (TimeTrackerStore) throws -> PlanChange?) {
         if actions.perform(reveals: false, showsToast: false, onUndone: backToCurrentItem(), { try command(store) }) == .changed {
-            advance()
+            showOutcome()
         }
     }
 
-    /// Nothing was written, so the step leaves the history with the sheet.
-    private func skip() {
+    private func showOutcome() {
+        outcome = UndoToast.latestMessage(in: actions.context.undoManager)
+        reload()
+    }
+
+    private func goOn() {
+        guard outcome == nil else { return isLast ? dismiss(animated: true) : advance() }
+        // Nothing was written, so the step leaves the history with the sheet.
         let back = backToCurrentItem()
         actions.context.undoManager?.record(owner: self) {
             back()
@@ -157,6 +169,7 @@ final class TimelineReplanViewController: ListViewController {
 
     private func advance() {
         currentIndex += 1
+        outcome = nil
         reload()
         scrollToTop()
     }
@@ -165,6 +178,7 @@ final class TimelineReplanViewController: ListViewController {
         let index = currentIndex
         return { [weak self] in
             self?.currentIndex = index
+            self?.outcome = nil
             self?.reload()
         }
     }

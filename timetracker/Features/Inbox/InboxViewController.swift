@@ -259,9 +259,9 @@ final class InboxViewController: ListViewController {
     private func route(_ baseline: InboxManualRouteBaseline, to destination: InboxManualRouteDestination?) -> Bool {
         let destinationName: String = switch destination {
         case let .category(categoryID):
-            store.taskCategory(for: categoryID)?.title ?? AppStrings.localized("task.unassigned")
+            store.taskCategory(for: categoryID)?.title ?? AppStrings.localized("task.noCategory")
         case nil:
-            AppStrings.localized("task.unassigned")
+            AppStrings.localized("task.noCategory")
         case let .childTask(parentTaskID):
             store.task(for: parentTaskID)?.title ?? ""
         case let .checklist(taskID):

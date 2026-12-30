@@ -4,7 +4,7 @@ import UIKit
 extension TaskPickerViewController {
     func categorySection(current: TaskMoveDestination?, hasMatchingTasks: Bool) -> ListSection {
         let categories = ([nil] + store.taskCategories).filter { category in
-            let title = category?.title ?? AppStrings.localized("task.unassigned")
+            let title = category?.title ?? AppStrings.localized("task.noCategory")
             return query.isEmpty || title.localizedStandardContains(query)
         }
         var section = ListSection(id: "categories", header: AppStrings.localized("taskLocation.categoriesHeader"), rows: [])
@@ -27,7 +27,7 @@ extension TaskPickerViewController {
 
     private func categoryRow(for category: TaskCategory?, current: TaskMoveDestination?) -> ListRow {
         let id = category?.id
-        let title = category?.title ?? AppStrings.localized("task.unassigned")
+        let title = category?.title ?? AppStrings.localized("task.noCategory")
         let symbol = category?.iconName ?? (category == nil ? "tray" : "square.grid.2x2")
         let color = UIColor.task(hex: category?.colorHex) ?? .secondaryLabel
         let isSelected = current == .root(categoryID: id)

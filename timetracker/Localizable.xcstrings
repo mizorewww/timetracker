@@ -12174,7 +12174,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focus time needs a task, so it can’t be unassigned."
+            "value": "Focus time needs a task, so it can’t be unsorted."
           }
         },
         "zh-Hans": {
@@ -15986,6 +15986,29 @@
         }
       }
     },
+    "task.noCategory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Category"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无分类"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無分類"
+          }
+        }
+      }
+    },
     "task.parent.archivedLocked": {
       "extractionState": "manual",
       "localizations": {
@@ -17372,7 +17395,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tasks in this category will remain and become uncategorized."
+            "value": "Tasks in this category will remain, without a category."
           }
         },
         "zh-Hans": {
@@ -20559,7 +20582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose Task for Unassigned…"
+            "value": "Choose Task for Unsorted…"
           }
         },
         "zh-Hans": {
@@ -20628,7 +20651,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back to Unassigned Timer"
+            "value": "Back to Unsorted Timer"
           }
         },
         "zh-Hans": {

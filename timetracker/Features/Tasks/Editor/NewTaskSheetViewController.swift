@@ -305,7 +305,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
             symbol = category.iconName ?? "square.grid.2x2"
             tint = UIColor.task(hex: category.colorHex) ?? .secondaryLabel
         } else {
-            label = AppStrings.localized("task.unassigned")
+            label = AppStrings.localized("task.noCategory")
             symbol = "tray"
             tint = .secondaryLabel
         }

@@ -345,7 +345,7 @@ struct TaskActions {
         let destinationName: String = switch destination {
         case let .root(categoryID):
             categoryID.flatMap(context.store.taskCategory(for:))?.title
-                ?? AppStrings.localized("task.unassigned")
+                ?? AppStrings.localized("task.noCategory")
         case let .parent(parentID):
             context.store.task(for: parentID)?.title ?? ""
         }

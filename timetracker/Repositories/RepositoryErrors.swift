@@ -14,10 +14,20 @@ enum TaskRepositoryError: LocalizedError, Equatable {
     }
 }
 
+/// Why a task cannot receive time.
+enum TaskTrackingObstacle: String {
+    case archived = "task.archived.trackingUnavailable"
+    case completed = "task.completed.trackingUnavailable"
+    case deleted = "task.deleted.trackingUnavailable"
+    case focusNeedsTask = "segment.error.focusNeedsTask"
+    case noTaskOnDay = "task.recurrence.day.trackingUnavailable"
+    case skippedDay = "task.recurrence.skipped.trackingUnavailable"
+}
+
 enum TimeTrackingRepositoryError: LocalizedError, Equatable {
     case invalidTimeRange
     case futureTime
-    case taskUnavailable
+    case taskUnavailable(TaskTrackingObstacle)
     case closedSegmentCannotReopen
 
     var errorDescription: String? {
@@ -26,8 +36,8 @@ enum TimeTrackingRepositoryError: LocalizedError, Equatable {
             AppStrings.localized("time.endAfterStart")
         case .futureTime:
             AppStrings.localized("segment.error.timeNotFuture")
-        case .taskUnavailable:
-            AppStrings.localized("task.archived.trackingUnavailable")
+        case let .taskUnavailable(obstacle):
+            AppStrings.localized(obstacle.rawValue)
         case .closedSegmentCannotReopen:
             AppStrings.localized("segment.error.cannotReopen")
         }

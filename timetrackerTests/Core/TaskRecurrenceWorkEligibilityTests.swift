@@ -168,7 +168,7 @@ struct TaskRecurrenceWorkEligibilityTests {
             deviceID: "manual",
             nowProvider: { fixture.now }
         )
-        #expect(throws: TimeTrackingRepositoryError.taskUnavailable) {
+        #expect(throws: TimeTrackingRepositoryError.taskUnavailable(.noTaskOnDay)) {
             _ = try timeRepository.addManualSegment(
                 taskID: fixture.templateTaskID,
                 startedAt: fixture.now.addingTimeInterval(-120),

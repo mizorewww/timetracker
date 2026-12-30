@@ -186,7 +186,7 @@ nonisolated struct CommandLineService: Sendable {
         // What has rules goes through the app's commands. Undo puts back the rows as they were.
         if !isUndo {
             try moveLines(upsertsByTable["pageLines"] ?? [], in: context)
-            try reassign((upsertsByTable["segments"] ?? []).filter(isReassignment), ledger: ledger)
+            try assign(upsertsByTable["segments"] ?? [], sessions: preState["sessions"] ?? [:], ledger: ledger)
             try complete(commit.completions, now: now, deviceID: deviceID, in: context)
         }
         if let ids = deletedByTable["tasks"] { try deleteTasks(ids, undoing: writtenAt, now: now, reader: reader) }
@@ -376,11 +376,35 @@ nonisolated struct CommandLineService: Sendable {
         ch.table == "segments" && ch.before != nil && ch.after?["taskID"] != nil && ch.after?["sessionID"] == nil
     }
 
+    /// Gives new and reassigned records to the task they name, if the app would
+    /// add time to it. A repeating task has one for each day. What comes back
+    /// from the trash, or into a session of that task, is not new to it.
     @MainActor
-    private func reassign(_ changes: [CommandLineCommit.RowChange], ledger: LedgerTransaction) throws {
-        try StoreScopedSegmentCommandCoordinator.assign(
-            changes.reduce(into: [:]) { $0[$1.id] = try UUID.fromJSON($1.after!["taskID"]!, field: "taskID") }, in: ledger
-        )
+    private func assign(
+        _ changes: [CommandLineCommit.RowChange], sessions: [UUID: [String: JSONValue]], ledger: LedgerTransaction
+    ) throws {
+        let named = try changes.reduce(into: [UUID: UUID]()) { $0[$1.id] = try $1.after!["taskID"].map { try UUID.fromJSON($0, field: "taskID") } }
+        guard !named.isEmpty else { return }
+        let new = Set(ledger.context.insertedModelsArray.compactMap { ($0 as? TimeSegment)?.id }), existing = Set(changes.filter { $0.before != nil }.map(\.id))
+        let facts = try ledger.tasks.recurrenceFacts()
+        var taskIDs: [UUID: UUID] = [:], checked: Set<UUID> = []
+        for record in try ledger.time.segments(ids: Set(named.keys).intersection(new.union(existing))) {
+            guard let name = named[record.id] else { continue }
+            taskIDs[record.id] = name
+            guard sessions[record.sessionID]?["taskID"] != name.toJSON else { continue }
+            let day = TaskRecurrenceDayKey.value(for: record.startedAt, timeZone: .autoupdatingCurrent), taskID = facts.workTaskID(for: name, on: day)
+            do {
+                if let other = facts.occurrence(ofTask: taskID), other.occurrenceDayKey != day, facts.isRepeating(other.templateTaskID) {
+                    throw TimeTrackingRepositoryError.taskUnavailable(.noTaskOnDay)
+                }
+                if checked.insert(taskID).inserted { _ = try ledger.time.trackableTaskTitle(taskID) }
+            } catch {
+                let title = try ledger.tasks.task(id: name).map { " \"\($0.title)\"" } ?? ""
+                throw CommandLineError(code: .refused, message: "segments (\(record.id.uuidString))\(title) \(day): \(error.localizedDescription)")
+            }
+            taskIDs[record.id] = taskID
+        }
+        try StoreScopedSegmentCommandCoordinator.assign(taskIDs, in: ledger)
     }
 
     /// A line that goes to another day keeps its time of day.

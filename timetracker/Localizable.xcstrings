@@ -12122,6 +12122,29 @@
         }
       }
     },
+    "segment.error.focusNeedsTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus time needs a task, so it can’t be unassigned."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专注的时间必须属于一个任务，不能改成未归类。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專注的時間必須屬於一個任務，不能改成未歸類。"
+          }
+        }
+      }
+    },
     "segment.error.startNotFuture": {
       "extractionState": "manual",
       "localizations": {
@@ -15641,6 +15664,52 @@
         }
       }
     },
+    "task.completed.trackingUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task is completed. Reopen it to add time."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此任务已完成。先取消完成，再记时间。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此任務已完成。先取消完成，再記時間。"
+          }
+        }
+      }
+    },
+    "task.deleted.trackingUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task no longer exists."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此任务已不存在。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此任務已不存在。"
+          }
+        }
+      }
+    },
     "task.detail.analysis": {
       "extractionState": "manual",
       "localizations": {
@@ -16952,6 +17021,29 @@
         }
       }
     },
+    "task.recurrence.day.trackingUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task repeats and has no task on that day, so the time has nowhere to go."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个重复任务那天没有安排，时间没有地方记。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個重複任務那天沒有安排，時間沒有地方記。"
+          }
+        }
+      }
+    },
     "task.recurrence.error.cannotSkip": {
       "extractionState": "manual",
       "localizations": {
@@ -17086,6 +17178,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "重複任務"
+          }
+        }
+      }
+    },
+    "task.recurrence.skipped.trackingUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task was skipped on that day."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个任务那天已跳过，不能记时间。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個任務那天已跳過，不能記時間。"
           }
         }
       }

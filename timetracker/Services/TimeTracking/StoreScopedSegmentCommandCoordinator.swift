@@ -55,7 +55,7 @@ struct StoreScopedSegmentCommandCoordinator {
             let keptTaskID = byTask[session.taskID] == nil ? records.first.map { taskIDs[$0.id] ?? $0.taskID } : session.taskID
             for (taskID, group) in byTask where group.contains(where: { $0.taskID != taskID }) {
                 if taskID == TimeSession.unassignedTaskID, runs.isEmpty == false || group.contains(where: { $0.source == .pomodoro }) {
-                    throw TimeTrackingRepositoryError.taskUnavailable
+                    throw TimeTrackingRepositoryError.taskUnavailable(.focusNeedsTask)
                 }
                 group.forEach(ledger.note)
                 let running = group.first { $0.endedAt == nil }

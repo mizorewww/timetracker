@@ -5,11 +5,15 @@ import SwiftData
 /// `delete`) so undo can verify nothing changed since and restore it.
 nonisolated struct TaskQuantityEntryChange: Equatable, Sendable {
     struct Snapshot: Equatable, Sendable {
+        let taskID: UUID
+        let quantityGoalID: UUID
         let amount: Int
         let recordedAt: Date
         let deletedAt: Date?
 
         init(_ entry: TaskQuantityEntry) {
+            taskID = entry.taskID
+            quantityGoalID = entry.quantityGoalID
             amount = entry.amount
             recordedAt = entry.recordedAt
             deletedAt = entry.deletedAt
@@ -29,12 +33,13 @@ nonisolated struct TaskQuantityEntryChange: Equatable, Sendable {
 struct StoreScopedTaskQuantityEntryCommandCoordinator {
     let session: StoreMutationSession
 
-    /// Fails when the goal is no longer the one shown, as its unit may differ.
+    /// A repeating task has a goal for each day, and the amount goes to that of
+    /// `recordedAt`. Fails when it is not counted as the goal shown was.
     @discardableResult
     func record(_ shown: TaskQuantityProgressSnapshot, amount: Int, recordedAt: Date) throws -> TaskQuantityEntryChange {
         try session.withFreshMutationContext { context in
-            let goal = try recordableGoal(taskID: shown.taskID, amount: amount, in: context)
-            guard goal.clientMutationID == shown.goalMutationID else {
+            try Self.check(amount)
+            guard try Self.goal(taskID: shown.taskID, in: context).clientMutationID == shown.goalMutationID else {
                 throw TaskQuantityEntryMutationError.quantityGoalChanged
             }
             let entry = TaskQuantityEntry(
@@ -46,6 +51,8 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
                 deviceID: DeviceIdentity.current
             )
             context.insert(entry)
+            let goal = try Self.assign(entry, rule: SwiftDataTaskRepository(context: context).recordTaskRule(), in: context)
+            guard goal.unitLabel == shown.unitLabel else { throw TaskQuantityEntryMutationError.quantityGoalChanged }
             return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: nil, after: .init(entry))
         }
     }
@@ -54,10 +61,13 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
     func update(_ shown: TaskQuantityEntrySnapshot, amount: Int, recordedAt: Date) throws -> TaskQuantityEntryChange {
         try session.withFreshMutationContext { context in
             let entry = try currentEntry(shown, in: context)
-            _ = try recordableGoal(taskID: entry.taskID, amount: amount, in: context)
-            let before = TaskQuantityEntryChange.Snapshot(entry)
+            try Self.check(amount)
+            let before = TaskQuantityEntryChange.Snapshot(entry), rule = try SwiftDataTaskRepository(context: context).recordTaskRule()
             entry.amount = amount
             entry.recordedAt = recordedAt
+            if rule.isAsked(for: entry.taskID, replacing: entry.taskID, from: before.recordedAt, to: recordedAt) {
+                try Self.assign(entry, rule: rule, in: context)
+            }
             entry.markMutated(at: Date(), deviceID: DeviceIdentity.current)
             return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: before, after: .init(entry))
         }
@@ -88,6 +98,8 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
             }
             let now = Date()
             if let before = change.before {
+                entry.taskID = before.taskID
+                entry.quantityGoalID = before.quantityGoalID
                 entry.amount = before.amount
                 entry.recordedAt = before.recordedAt
                 entry.deletedAt = before.deletedAt
@@ -117,24 +129,27 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
         return entry
     }
 
-    private func recordableGoal(
-        taskID: UUID,
-        amount: Int,
-        in context: ModelContext
-    ) throws -> TaskQuantityGoal {
-        guard TaskQuantityPolicy.valueRange.contains(amount) else {
-            throw TaskQuantityEntryMutationError.invalidAmount
-        }
-        guard try SwiftDataTaskRepository(context: context).directWorkTask(id: taskID) != nil else {
+    private static func check(_ amount: Int) throws {
+        guard TaskQuantityPolicy.valueRange.contains(amount) else { throw TaskQuantityEntryMutationError.invalidAmount }
+    }
+
+    /// Gives an amount to the goal of its task, by the same rule as past time.
+    @discardableResult
+    static func assign(_ entry: TaskQuantityEntry, rule: RecordTaskRule, in context: ModelContext) throws -> TaskQuantityGoal {
+        guard let task = try rule.task(for: entry.taskID, startingAt: entry.recordedAt) else {
             throw TaskQuantityEntryMutationError.taskUnavailable
         }
+        let goal = try goal(taskID: task.id, in: context)
+        entry.taskID = task.id
+        entry.quantityGoalID = goal.id
+        return goal
+    }
+
+    private static func goal(taskID: UUID, in context: ModelContext) throws -> TaskQuantityGoal {
         let goalID = TaskProgressIdentity.quantityGoalID(taskID: taskID)
-        let goals = try context.fetch(
-            FetchDescriptor<TaskQuantityGoal>(predicate: #Predicate { $0.id == goalID })
-        )
-        guard let goal = goals.visibleDeduplicatedByID().first else {
-            throw TaskQuantityEntryMutationError.quantityGoalUnavailable
-        }
+        guard let goal = try context.fetch(FetchDescriptor<TaskQuantityGoal>(predicate: #Predicate { $0.id == goalID }))
+            .visibleDeduplicatedByID().first
+        else { throw TaskQuantityEntryMutationError.quantityGoalUnavailable }
         return goal
     }
 }

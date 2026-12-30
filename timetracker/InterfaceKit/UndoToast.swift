@@ -146,6 +146,7 @@ final class LastTouch: UIGestureRecognizer {
     private func end(_ touches: Set<UITouch>) {
         Self.last = touches.first.flatMap { touch in touch.window.map { ($0, touch.location(in: $0), Date()) } }
         state = .failed
+        NotificationCenter.default.post(name: .windowTouchDidEnd, object: view)
     }
 }
 

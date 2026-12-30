@@ -16,6 +16,8 @@ extension UndoManager.UserInfoKey {
 }
 
 extension Notification.Name {
+    /// `LastTouch` has a new place, in this window.
+    static let windowTouchDidEnd = Self("timetracker.window.touchDidEnd")
     /// Every step posts it after it ran, with the `"message"` to show in place of the last
     /// `UndoToast`. Without one that is only taken away.
     static let undoManagerDidRunStep = Self("timetracker.undo.didRunStep")

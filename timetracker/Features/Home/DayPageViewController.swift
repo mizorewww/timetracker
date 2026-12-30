@@ -192,6 +192,9 @@ final class DayPageViewController: PageEditorViewController {
         guard line.kind == .task, line.taskID != nil else { return nil }
         let step = AppStrings.localized("page.menu.editStep")
         var fields = [
+            PageLineField(
+                name: AppStrings.localized("page.chip.open"), symbol: "arrow.up.forward.square", value: nil, isAction: true
+            ) { [weak self] in self?.performOnLine(line.id) { $0.openTask($1) } },
             // The step itself is the text of the line.
             PageLineField(name: step, symbol: "pencil.line", value: line.isStep ? step : nil) { [weak self] in self?.presentStepAlert(for: line.id) },
             PageLineField(

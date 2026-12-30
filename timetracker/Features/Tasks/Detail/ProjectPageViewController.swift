@@ -606,7 +606,8 @@ final class ProjectPageViewController: PageEditorViewController {
             onChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: id)
             },
-            onToggleSkip: { [weak self] in self?.toggleSkip($0) }
+            onToggleSkip: { [weak self] in self?.toggleSkip($0) },
+            onOpen: { [weak self] in self?.openSubtask(id) }
         ))
     }
 

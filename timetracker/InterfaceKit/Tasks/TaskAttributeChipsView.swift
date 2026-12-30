@@ -18,9 +18,15 @@ final class TaskAttributeChipsView: UIView {
         }
     }
 
+    /// Opens the page of the task, for a row that is written in place.
+    var onOpen: (() -> Void)? {
+        didSet { openButton.hide(when: onOpen == nil) }
+    }
+
     private let scrollView = ChipRowView()
     private var stack: UIStackView { scrollView.stack }
 
+    private let openButton = UIButton(configuration: .tinted())
     private let addButton = UIButton(configuration: .tinted())
     private let startButton = UIButton(configuration: .tinted())
     private let dueButton = UIButton(configuration: .tinted())
@@ -75,6 +81,10 @@ final class TaskAttributeChipsView: UIView {
             stack.addArrangedSubview(button)
         }
         addButton.hide(when: true)
+        configureBaseChip(openButton)
+        openButton.onlyAction(for: .primaryActionTriggered) { [weak self] in self?.onOpen?() }
+        openButton.accessibilityIdentifier = "page.line.open"
+        openButton.hide(when: true)
         configureBaseChip(quantityButton)
         quantityButton.addAction(UIAction { [weak self] _ in
             self?.presentQuantityEditor()
@@ -221,6 +231,10 @@ final class TaskAttributeChipsView: UIView {
         Self.styleChip(addButton, symbol: "plus", shortName: AppStrings.localized("tasks.add"), valueText: nil)
         addButton.accessibilityValue = nil
 
+        Self.styleChip(
+            openButton, symbol: "arrow.up.forward.square", shortName: AppStrings.localized("page.chip.open"), valueText: nil
+        )
+        openButton.accessibilityValue = nil
         let startText = TaskAttributeFormatter.startDayText(dayKey: values.startDayKey, now: now)
         Self.styleChip(
             startButton,
@@ -300,7 +314,7 @@ final class TaskAttributeChipsView: UIView {
 
     /// What a task has is in view without scrolling.
     private func placeSetChipsFirst(_ chips: [(button: UIButton, isSet: Bool)]) {
-        let order = [addButton] + chips.filter(\.isSet).map(\.button) + chips.filter { $0.isSet == false }.map(\.button)
+        let order = [openButton, addButton] + chips.filter(\.isSet).map(\.button) + chips.filter { $0.isSet == false }.map(\.button)
         guard stack.arrangedSubviews != order else { return }
         stack.setArranged(order)
         scrollView.setContentOffset(.zero, animated: window != nil)

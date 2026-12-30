@@ -64,6 +64,7 @@ final class ProjectChecklistSection {
             title: item.title,
             isCompleted: item.isCompleted,
             colorHex: item.colorHex,
+            isSquare: true,
             placeholder: AppStrings.localized("editor.checklist.itemPlaceholder"),
             showsTrailingWhenIdle: ChecklistVisualSanitizer.isDefault(iconName: item.iconName, colorHex: item.colorHex) == false,
             onRename: { [self] title in

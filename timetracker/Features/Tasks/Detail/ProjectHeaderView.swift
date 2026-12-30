@@ -57,6 +57,7 @@ final class ProjectHeaderView: UIView {
     private let timerButton = TaskTimerButton()
     private let elapsedLabel = ElapsedTimeLabel()
     private let notesContainer = UIView()
+    private let notesTitle = UILabel()
     private let notesView = PageTextView(isInteractiveWhenIdle: true)
     private let separatorContainer = UIView()
     private let separator = UIView()
@@ -144,7 +145,7 @@ final class ProjectHeaderView: UIView {
         notesView.apply(
             text: content.notes,
             font: .preferredFont(forTextStyle: .body),
-            color: .secondaryLabel,
+            color: .label,
             struckThrough: false
         )
 
@@ -231,9 +232,20 @@ final class ProjectHeaderView: UIView {
         notesView.placeholder = AppStrings.localized("project.notes.placeholder")
         notesView.accessibilityLabel = AppStrings.localized("editor.task.notes")
         notesView.accessibilityIdentifier = "project.header.notes.field"
+        notesTitle.text = AppStrings.localized("editor.task.notes")
+        notesTitle.font = Theme.font(.subheadline, weight: .semibold)
+        notesTitle.textColor = .secondaryLabel
+        notesTitle.adjustsFontForContentSizeCategory = true
+        notesTitle.isAccessibilityElement = false
+        notesContainer.addSubview(notesTitle)
+        notesTitle.snp.makeConstraints { make in
+            make.top.equalToSuperview().inset(20)
+            make.horizontalEdges.equalTo(notesContainer.layoutMarginsGuide)
+        }
         notesContainer.addSubview(notesView)
         notesView.snp.makeConstraints { make in
-            make.verticalEdges.equalToSuperview().inset(6)
+            make.top.equalTo(notesTitle.snp.bottom).offset(4)
+            make.bottom.equalToSuperview().inset(6)
             make.horizontalEdges.equalTo(notesContainer.layoutMarginsGuide)
         }
 

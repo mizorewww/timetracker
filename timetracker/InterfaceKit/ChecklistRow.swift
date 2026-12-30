@@ -62,14 +62,15 @@ final class CompletionButton: PressableButton {
     }
 
     /// `animated` is for the user's own change; a reused row just shows its state.
-    func configure(isCompleted: Bool, colorHex: String, animated: Bool) {
+    /// The items of a checklist are square, so that they are no tasks at a glance.
+    func configure(isCompleted: Bool, colorHex: String, isSquare: Bool = false, animated: Bool) {
         let state = isCompleted ? "completed" : "incomplete"
         accessibilityValue = AppStrings.localized("editor.checklist.state.\(state)")
         accessibilityHint = AppStrings.localized(
             isCompleted ? "editor.checklist.action.markIncomplete" : "editor.checklist.action.markComplete"
         )
         configuration?.image = UIImage(
-            systemName: isCompleted ? "checkmark.circle.fill" : "circle",
+            systemName: (isSquare ? ["checkmark.square.fill", "square"] : ["checkmark.circle.fill", "circle"])[isCompleted ? 0 : 1],
             withConfiguration: UIImage.SymbolConfiguration(textStyle: .title3)
         )
         configuration?.symbolContentTransition = animated ? Motion.symbolReplacement : nil
@@ -90,6 +91,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         var subtitle: String?
         let isCompleted: Bool
         var colorHex = ChecklistVisualSanitizer.defaultColor
+        var isSquare = false
         let placeholder: String
         /// For UI tests: "<prefix>.<id>" is the title, "<prefix>.completion.<id>" the circle.
         var identifierPrefix: String?
@@ -170,7 +172,8 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         self.content = content
         updateTrailing(isEditing: titleView.isFirstResponder)
         completionButton.configure(
-            isCompleted: content.isCompleted, colorHex: content.colorHex, animated: isSameItem && window != nil
+            isCompleted: content.isCompleted, colorHex: content.colorHex, isSquare: content.isSquare,
+            animated: isSameItem && window != nil
         )
         completionButton.accessibilityIdentifier = content.identifierPrefix.map { "\($0).completion.\(content.id)" }
         if content.title.isEmpty == false { completionButton.accessibilityLabel = content.title }

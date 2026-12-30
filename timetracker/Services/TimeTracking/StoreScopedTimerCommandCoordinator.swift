@@ -63,13 +63,15 @@ struct StoreScopedTimerCommandCoordinator {
     func undo(
         _ change: TimerChange,
         source: TimeSessionSource = .timer,
-        replacementID: UUID? = nil
+        replacementID: UUID? = nil,
+        within window: TimeInterval = TimerGoBackPolicy.undoWindow
     ) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
             try Self.undo(
                 change,
                 source: source,
                 replacementID: replacementID,
+                within: window,
                 in: ledger
             )
         }
@@ -210,6 +212,7 @@ struct StoreScopedTimerCommandCoordinator {
         _ change: TimerChange,
         source: TimeSessionSource = .timer,
         replacementID: UUID? = nil,
+        within window: TimeInterval = TimerGoBackPolicy.undoWindow,
         in ledger: LedgerTransaction
     ) throws -> UUID? {
         if let replacementID, try ledger.time.hasAnySegment(id: replacementID) {
@@ -223,7 +226,7 @@ struct StoreScopedTimerCommandCoordinator {
             throw SegmentMutationError.cannotUndoFocus
         }
         // Only undo when this exact change is still the latest; stale commands must be no-ops.
-        guard try ledger.time.latestTimerChange(at: ledger.now)?.change == change else {
+        guard try ledger.time.latestTimerChange(at: ledger.now, within: window)?.change == change else {
             return nil
         }
 

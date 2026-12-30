@@ -18,10 +18,13 @@ nonisolated enum TimerChange: Hashable, Sendable {
 /// Watch, and Live Activity.
 nonisolated enum TimerGoBackPolicy {
     static let undoWindow: TimeInterval = 60
+    /// For a button that outlives the window. Undoing a start drops what was timed since,
+    /// so it ends soon too.
+    static let lateUndoWindow: TimeInterval = 3 * undoWindow
 
-    static func canUndo(startedAt: Date?, isFocus: Bool = false, now: Date) -> Bool {
+    static func canUndo(startedAt: Date?, isFocus: Bool = false, now: Date, within window: TimeInterval = undoWindow) -> Bool {
         guard isFocus == false, let startedAt else { return false }
         let elapsed = now.timeIntervalSince(startedAt)
-        return elapsed >= 0 && elapsed < undoWindow
+        return elapsed >= 0 && elapsed < window
     }
 }

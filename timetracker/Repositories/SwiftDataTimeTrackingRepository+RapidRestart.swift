@@ -95,7 +95,9 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     /// Single source of truth for the latest undoable timer start or stop at `now`.
     /// Evaluated at `now` (not live `activeSegments()`) so offline replays with past
     /// timestamps see the state that existed when the command was issued.
-    func latestTimerChange(at now: Date) throws -> (change: TimerChange, date: Date)? {
+    func latestTimerChange(
+        at now: Date, within window: TimeInterval = TimerGoBackPolicy.undoWindow
+    ) throws -> (change: TimerChange, date: Date)? {
         let running = try readableSegments(segmentsRunning(at: now))
             .filter { $0.source != .manual }
 
@@ -121,7 +123,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
            latestStart.map({ stopDate > $0.date }) ?? true
         {
             // Do not fall back to an earlier change if the latest one cannot be undone.
-            guard TimerGoBackPolicy.canUndo(startedAt: stopDate, now: now),
+            guard TimerGoBackPolicy.canUndo(startedAt: stopDate, now: now, within: window),
                   try isFocusSegment(stop) == false,
                   running.contains(where: { $0.taskID == stop.taskID }) == false,
                   try isTrackableTask(id: stop.taskID)
@@ -132,7 +134,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         }
 
         guard let start = latestStart,
-              TimerGoBackPolicy.canUndo(startedAt: start.date, now: now),
+              TimerGoBackPolicy.canUndo(startedAt: start.date, now: now, within: window),
               try isFocusSegment(start.segment) == false
         else {
             return nil

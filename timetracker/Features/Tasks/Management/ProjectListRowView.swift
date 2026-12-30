@@ -249,8 +249,8 @@ final class ProjectListRowView: UIView {
         mainStack.alignment = isLarge ? .leading : .center
         summaryStack.alignment = isLarge ? .top : .center
         // Below the title, not below the icon.
-        accessoryStack.directionalLayoutMargins.leading = isLarge
-            ? IconView.side(compatibleWith: traitCollection) + summaryStack.spacing : 0
+        icon.updateTraitsIfNeeded()
+        accessoryStack.directionalLayoutMargins.leading = isLarge ? icon.intrinsicContentSize.width + summaryStack.spacing : 0
     }
 }
 

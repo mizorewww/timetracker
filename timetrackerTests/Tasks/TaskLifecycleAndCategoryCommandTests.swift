@@ -71,7 +71,7 @@ struct TaskLifecycleAndCategoryCommandTests {
 
         #expect(store.visibleTaskIDs == [top.id])
         let timer = StoreScopedTimerCommandCoordinator(session: StoreMutationSession(container: context.container))
-        #expect(throws: SystemActionCommandError.taskNotFound) { try timer.start(taskID: below.id) }
+        #expect(throws: TimeTrackingRepositoryError.taskUnavailable(.archived)) { try timer.start(taskID: below.id) }
         #expect(try timer.start(taskID: top.id).segmentID == store.activeSegments.first?.id)
     }
 

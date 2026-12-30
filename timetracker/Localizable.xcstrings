@@ -15670,19 +15670,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task is completed. Reopen it to add time."
+            "value": "This task is completed. Reopen it to start a timer."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务已完成。先取消完成，再记时间。"
+            "value": "此任务已完成。先取消完成，再开始计时。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務已完成。先取消完成，再記時間。"
+            "value": "此任務已完成。先取消完成，再開始計時。"
           }
         }
       }

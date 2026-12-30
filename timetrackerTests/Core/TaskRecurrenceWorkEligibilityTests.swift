@@ -134,7 +134,7 @@ struct TaskRecurrenceWorkEligibilityTests {
             nowProvider: { fixture.now }
         )
 
-        #expect(throws: SystemActionCommandError.taskNotFound) {
+        #expect(throws: TimeTrackingRepositoryError.taskUnavailable(.noTaskOnDay)) {
             _ = try timer.start(taskID: fixture.templateTaskID)
         }
         let timerOutcome = try timer.start(taskID: fixture.generatedTaskID)
@@ -145,7 +145,7 @@ struct TaskRecurrenceWorkEligibilityTests {
             session: StoreMutationSession(container: fixture.container),
             nowProvider: { fixture.now }
         )
-        #expect(throws: SystemActionCommandError.taskNotFound) {
+        #expect(throws: TimeTrackingRepositoryError.taskUnavailable(.noTaskOnDay)) {
             _ = try pomodoro.start(
                 taskID: fixture.templateTaskID,
                 focusSeconds: 1500,

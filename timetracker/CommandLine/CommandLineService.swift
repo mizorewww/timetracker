@@ -16,20 +16,18 @@ nonisolated struct CommandLineService: Sendable {
     /// Runs off the main actor so large reads and JSON encoding never block UI.
     @concurrent
     func reply(to data: Data) async -> Data {
-        let reply: CommandLineReply
         do {
             let request = try CommandLineCoding.decode(CommandLineRequest.self, from: data)
             if request.undo == true {
-                reply = try await CommandLineReply(changes: undo(isDryRun: request.isDryRun == true))
+                return try await CommandLineCoding.encode(CommandLineReply(changes: undo(isDryRun: request.isDryRun == true)))
             } else if let commit = request.commit {
-                reply = try await CommandLineReply(changes: save(commit))
+                return try await CommandLineCoding.encode(CommandLineReply(changes: save(commit)))
             } else {
-                reply = try CommandLineReply(state: state(request.read))
+                return try CommandLineCoding.encode(CommandLineReply(state: state(request.read)))
             }
         } catch {
-            reply = CommandLineReply(error: CommandLineError(refusal: error))
+            return (try? CommandLineCoding.encode(CommandLineReply(error: CommandLineError(refusal: error)))) ?? Data()
         }
-        return (try? CommandLineCoding.encode(reply)) ?? Data()
     }
 
     func state(_ read: CommandLineRead? = nil) throws -> CommandLineState {
@@ -707,7 +705,7 @@ private nonisolated extension CommandLineError {
     init(refusal error: any Error) {
         self = switch error {
         case let error as CommandLineError: error
-        case let error as DecodingError: CommandLineError(code: .refused, message: String(describing: error))
+        case is DecodingError, is EncodingError: CommandLineError(code: .refused, message: String(describing: error))
         default: CommandLineError(code: .refused, message: error.localizedDescription)
         }
     }

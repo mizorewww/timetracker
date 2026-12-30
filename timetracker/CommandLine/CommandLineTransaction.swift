@@ -151,6 +151,7 @@ final class CommandLineTransaction {
             try table.checkUnique(touchedIDs: Set(back.map(\.id)), reader: reader)
         }
         _ = try updateBounds(records: Set(grouped["segments"]?.map(\.id) ?? []), sessions: Set(grouped["sessions"]?.map(\.id) ?? []))
+        try checkTasks(of: grouped)
         try checkResult(changes)
         return try finish(named: nil)
     }
@@ -180,6 +181,18 @@ final class CommandLineTransaction {
         }
         for ch in commit.changes { try rows.checkConflict(ch) }
         try rows.checkKeys(commit.changes)
+    }
+
+    /// Undo does not run a timer for a task that was deleted since, or put a
+    /// subtask below one.
+    private func checkTasks(of changes: [String: [RowChange]]) throws {
+        let live = try DatabaseSchema.tasksTable.liveIDs(reader: reader)
+        for (name, field) in [("segments", "taskID"), ("pomodoroRuns", "taskID"), ("tasks", "parentID")] {
+            for row in try rows.table(name).activeWritableRows(ids: Set((changes[name] ?? []).map(\.id)), reader: reader).values {
+                guard name == "tasks" || row["endedAt"] == .null, let taskID = row[field]?.uuid, taskID != TimeSession.unassignedTaskID, !live.contains(taskID) else { continue }
+                throw try CommandLineError(code: .conflict, message: "Cannot undo: \"\(RowNames(reader).task(taskID) ?? taskID.uuidString)\" was deleted since.")
+            }
+        }
     }
 
     /// Whether tasks and lines are still as done as they were read. That was

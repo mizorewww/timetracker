@@ -23,6 +23,7 @@ final class TaskAttributeChipsView: UIView {
         didSet { openButton.hide(when: onOpen == nil) }
     }
 
+    private let rows = UIStackView()
     private let scrollView = ChipRowView()
     private var stack: UIStackView { scrollView.stack }
 
@@ -62,6 +63,7 @@ final class TaskAttributeChipsView: UIView {
     }
 
     private func updateInsets() {
+        rows.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
         scrollView.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
         scrollView.chipInsets = contentInsets
         warnings.directionalLayoutMargins = .init(top: 6, leading: scrollView.resolvedInsets.leading, bottom: 6, trailing: 16)
@@ -71,7 +73,7 @@ final class TaskAttributeChipsView: UIView {
         super.init(frame: frame)
         scrollView.alwaysBounceHorizontal = true
         scrollView.chipInsets = contentInsets
-        let rows = UIStackView(arrangedSubviews: [scrollView, warnings])
+        for view in [scrollView, warnings] { rows.addArrangedSubview(view) }
         rows.axis = .vertical
         rows.pin(to: self)
 

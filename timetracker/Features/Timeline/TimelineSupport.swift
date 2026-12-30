@@ -107,7 +107,7 @@ struct TimelineLinePresentation: Equatable {
         init(_ dueAt: Date, on day: Date, plannedEnd: Date?) {
             text = TaskAttributeFormatter.hasExplicitDueTime(dueAt) && Calendar.current.isDate(dueAt, inSameDayAs: day)
                 ? String(format: AppStrings.localized("timeline.due.timeFormat"), TimeDisplayFormatter.hourMinute(dueAt))
-                : TaskAttributeFormatter.dueText(date: dueAt)
+                : TaskAttributeFormatter.dueText(date: dueAt, on: day)
             // A plan may end just when it is due.
             isLate = TaskAttributeFormatter.isDueOverdue(dueAt, now: max(Date(), plannedEnd?.addingTimeInterval(-1) ?? day))
         }

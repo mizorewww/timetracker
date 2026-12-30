@@ -18,6 +18,7 @@ nonisolated enum AppStrings {
     static let addTime = localized("action.addTime")
     static let cancel = localized("action.cancel")
     static let done = localized("action.done")
+    static let save = localized("action.save")
     static let edit = localized("action.edit")
     static let delete = localized("action.delete")
     static let running = localized("status.running")

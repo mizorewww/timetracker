@@ -261,7 +261,7 @@ class PageEditorViewController: ListViewController {
         if let clearTitle {
             alert.addAction(UIAlertAction(title: clearTitle, style: .destructive) { _ in onSave(nil) })
         }
-        alert.addAction(UIAlertAction(title: AppStrings.done, style: .default) { _ in
+        alert.addAction(UIAlertAction(title: AppStrings.save, style: .default) { _ in
             onSave(alert.textFields?.first?.text)
         })
         present(alert, animated: true)

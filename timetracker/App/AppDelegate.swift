@@ -77,7 +77,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
 // MARK: - The end of a focus or break
 
-extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
+extension AppDelegate: UNUserNotificationCenterDelegate {
     func userNotificationCenter(
         _: UNUserNotificationCenter, willPresent _: UNNotification
     ) async -> UNNotificationPresentationOptions {

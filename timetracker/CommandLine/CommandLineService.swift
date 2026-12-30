@@ -627,9 +627,10 @@ nonisolated struct CommandLineService: Sendable {
         let openRuns = try DatabaseSchema.pomodoroRunsTable.fetchWinners(reader: reader)
             .filter { $0.deletedAt == nil && $0.isOpen && $0.sessionID.map(affected.contains) == true && !upsertedRuns.contains($0.id) }
         guard !openRuns.isEmpty else { return }
+        let preOpen = preSegments.filter { $0.value["endedAt"] == .null }
         for run in openRuns {
             guard let sid = run.sessionID, let session = liveSessions[sid] else { continue }
-            let wasActive = bySession[sid]?.contains { preSegments[$0.id]?["endedAt"] == .null } == true
+            let wasActive = preOpen.values.contains { $0["sessionID"] == sid.toJSON } || bySession[sid]?.contains { preOpen[$0.id] != nil } == true
             try StoreScopedSegmentCommandCoordinator.syncPomodoro(run, wasActive: wasActive, endedAt: session.endedAt, in: ledger)
         }
     }

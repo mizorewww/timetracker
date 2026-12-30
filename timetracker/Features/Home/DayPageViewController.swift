@@ -18,7 +18,7 @@ final class DayPageViewController: PageEditorViewController {
 
     override var page: PageTarget { .day(dayKey) }
 
-    static func undoDayText(for date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+    nonisolated static func undoDayText(for date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         let style = Date.FormatStyle(locale: AppStrings.resolvedLocale, calendar: calendar, timeZone: calendar.timeZone)
             .month(.abbreviated)
             .day()

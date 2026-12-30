@@ -415,7 +415,7 @@
 
   function task(ref) {
     const wanted = String((ref && typeof ref === "object" ? ref.id : ref) ?? "").trim().toLowerCase()
-    if (unassigned && wanted && [unassigned.id, unassigned.title].some(x => x.toLowerCase() === wanted)) {
+    if (unassigned && wanted && [unassigned.id, ...unassigned.names].some(x => x.toLowerCase() === wanted)) {
       const v = {}
       for (const [k, value] of [["id", unassigned.id], ["title", unassigned.title], ["path", unassigned.title]]) readOnly(v, k, () => value)
       return sealView(v, "unassigned time")

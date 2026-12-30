@@ -6,6 +6,8 @@ nonisolated struct CommandLineState: Codable, Sendable {
     struct UnassignedTask: Codable, Equatable, Sendable {
         let id: UUID
         let title: String
+        /// In every language, as the instructions do not know which one the app is in.
+        let names: [String]
     }
 
     let schema: [CommandLineTableSchema]

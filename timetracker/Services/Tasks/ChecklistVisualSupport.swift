@@ -4,12 +4,12 @@ enum ChecklistVisualSanitizer {
     nonisolated static let defaultIcon = "checkmark.circle"
     nonisolated static let defaultColor = "1677FF"
 
-    nonisolated static func sanitizedIcon(_ iconName: String?) -> String {
+    nonisolated static func sanitizedIcon(_ iconName: String?, fallback: String = defaultIcon) -> String {
         let trimmed = iconName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !trimmed.isEmpty,
               SymbolCatalog.symbolNameSet.contains(trimmed)
         else {
-            return defaultIcon
+            return fallback
         }
         return trimmed
     }

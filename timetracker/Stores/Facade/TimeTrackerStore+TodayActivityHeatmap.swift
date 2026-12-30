@@ -70,7 +70,7 @@ extension TimeTrackerStore {
             return TaskActivityHeatmapSnapshot(
                 taskID: taskID,
                 title: task.title,
-                iconName: ChecklistVisualSanitizer.sanitizedIcon(task.iconName),
+                iconName: TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex).symbolName,
                 colorHex: ChecklistVisualSanitizer.sanitizedColor(task.colorHex),
                 metric: activity.metric,
                 interval: interval,

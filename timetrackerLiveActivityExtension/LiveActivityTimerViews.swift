@@ -122,6 +122,8 @@ struct LiveActivityActionButtons: View {
                 .buttonStyle(.bordered)
                 .tint(.white)
                 .privacySensitive()
+                // The Stop of a third timer was here. Tapped once more, it must not undo the stop.
+                .padding(.trailing, 54)
         }
     }
 

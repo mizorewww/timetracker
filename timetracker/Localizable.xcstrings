@@ -21288,29 +21288,6 @@
         }
       }
     },
-    "undo.editor.deleteLine": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Line"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除一行"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除一行"
-          }
-        }
-      }
-    },
     "undo.editor.editStepFormat": {
       "extractionState": "manual",
       "localizations": {

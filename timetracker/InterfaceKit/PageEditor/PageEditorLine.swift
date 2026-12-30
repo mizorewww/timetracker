@@ -355,8 +355,6 @@ extension [PageEditorLine] {
         return combined.sortedInTreeOrder()
     }
 
-    func removing(lineID: UUID) -> [PageEditorLine] { filter { $0.id != lineID } }
-
     /// Removes trailing empty lines and empty unlinked headings or tasks once the caret leaves.
     func cleaningEmptyDrafts(keeping editingID: UUID?) -> [PageEditorLine] {
         var next = filter { $0.id == editingID || !$0.isEmptyDraft || $0.kind == .text }

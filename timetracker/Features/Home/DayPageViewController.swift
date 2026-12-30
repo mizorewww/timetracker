@@ -230,9 +230,7 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
-        guard line.kind == .task, line.taskID != nil else {
-            return super.trailingSwipeActions(for: line)
-        }
+        guard line.kind == .task, line.taskID != nil else { return [] }
         let remove = RowAction(
             title: AppStrings.localized("page.menu.removeFromToday"),
             swipeTitle: AppStrings.localized("page.swipe.remove"),

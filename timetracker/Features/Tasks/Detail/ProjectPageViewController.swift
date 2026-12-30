@@ -639,9 +639,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
-        guard line.kind == .task, let id = line.taskID, let task = store.task(for: id) else {
-            return super.trailingSwipeActions(for: line)
-        }
+        guard line.kind == .task, let id = line.taskID, let task = store.task(for: id) else { return [] }
         return taskRowTrailingSwipeActions(for: task)
     }
 

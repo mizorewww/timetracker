@@ -190,13 +190,7 @@ class PageEditorViewController: ListViewController {
     @discardableResult func save(from _: [PageEditorLine], to _: [PageEditorLine], editing _: UUID?, discarding _: Set<UUID>) -> Set<UUID>? { [] }
     func actions(for _: PageEditorLine) -> [RowAction] { [] }
     func leadingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
-    /// Deletes a line of text. Pages add what their tasks offer.
-    func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
-        [RowAction(title: AppStrings.delete, symbol: "trash", allowsFullSwipe: false, tint: .systemRed) { [weak self] in
-            self?.commit(name: AppStrings.localized("undo.editor.deleteLine")) { $0.removing(lineID: line.id) }
-        }]
-    }
-
+    func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func canConvertOrRemoveLine(_: PageEditorLine) -> Bool { true }
     func chips(for _: PageEditorLine) -> PageLineChips? { nil }
     func toggleCompletion(_: PageEditorLine) {}

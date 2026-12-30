@@ -60,6 +60,7 @@ struct StoreScopedSegmentCommandCoordinator {
         }
         let moved = named.filter { $0.taskID != taskIDs[$0.id] }
         guard moved.isEmpty == false else { return }
+        let finishedRuns = try ledger.pomodoro.finishedRuns(of: moved)
         let sessions = try ledger.time.sessions(ids: Set(moved.map(\.sessionID))).latestByID()
         let records = try Dictionary(grouping: ledger.time.segments(sessionIDs: Set(moved.map(\.sessionID))), by: \.sessionID)
 
@@ -99,6 +100,14 @@ struct StoreScopedSegmentCommandCoordinator {
                 try ledger.pomodoro.followEditedSession(run)
                 ledger.note(run)
             }
+        }
+        // A finished run goes along once all its records have.
+        for (run, records) in finishedRuns where try ledger.pomodoro.hasNoRecords(run) {
+            guard let last = records.max(by: { $0.startedAt < $1.startedAt }) else { continue }
+            ledger.note(run)
+            run.taskID = last.taskID
+            run.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
+            ledger.note(run)
         }
     }
 
@@ -241,7 +250,16 @@ struct StoreScopedSegmentCommandCoordinator {
                 try ledger.pomodoro.discard(run)
             }
             try ledger.time.softDeleteSegment(segmentID: segmentID)
+            try Self.deleteRuns(of: [segment], in: ledger)
             return segmentID
+        }
+    }
+
+    /// Deletes the finished runs that lost their last record with these.
+    static func deleteRuns(of deleted: [TimeSegment], in ledger: LedgerTransaction) throws {
+        for (run, _) in try ledger.pomodoro.finishedRuns(of: deleted) where try ledger.pomodoro.hasNoRecords(run) {
+            ledger.note(run)
+            run.markDeleted(at: ledger.now, deviceID: ledger.time.deviceID)
         }
     }
 

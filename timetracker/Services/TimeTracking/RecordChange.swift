@@ -226,7 +226,9 @@ struct RecordTransactionSnapshot {
         for sessionID in sessionIDs {
             try snapshot.runs.record(ledger.pomodoro.openRuns(sessionID: sessionID))
         }
-        try snapshot.segments.record(ledger.time.segments(sessionIDs: sessionIDs))
+        let segments = try ledger.time.segments(sessionIDs: sessionIDs)
+        try snapshot.runs.record(ledger.pomodoro.finishedRuns(of: segments).map(\.run))
+        snapshot.segments.record(segments)
         try snapshot.sessions.record(ledger.time.sessions(ids: sessionIDs))
         return snapshot
     }

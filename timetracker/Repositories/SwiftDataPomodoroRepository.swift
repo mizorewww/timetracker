@@ -46,6 +46,34 @@ final nonisolated class SwiftDataPomodoroRepository {
         )
     }
 
+    /// Whether `record` is a focus of a finished run. The run keeps no link to
+    /// its records: they are those of its task from while it went on.
+    private func isRecord(_ record: TimeSegment, of run: PomodoroRun) -> Bool {
+        guard record.taskID == run.taskID, let runEnd = run.endedAt else { return false }
+        return record.sessionID == run.sessionID
+            || (record.source == .pomodoro && record.startedAt < runEnd && record.endedAt ?? .distantFuture > firstStart(of: run))
+    }
+
+    /// `startedAt` is that of the last focus.
+    private func firstStart(of run: PomodoroRun) -> Date {
+        min(run.createdAt, run.startedAt ?? run.createdAt)
+    }
+
+    func finishedRuns(of records: [TimeSegment]) throws -> [(run: PomodoroRun, records: [TimeSegment])] {
+        guard records.isEmpty == false else { return [] }
+        return try runs().compactMap { run in
+            let own = records.filter { isRecord($0, of: run) }
+            return own.isEmpty ? nil : (run, own)
+        }
+    }
+
+    /// Whether none of its records are left, as they were moved or deleted.
+    func hasNoRecords(_ run: PomodoroRun) throws -> Bool {
+        let near = try timeRepository.segments(from: firstStart(of: run), to: run.endedAt ?? .distantFuture)
+        let linked = try run.sessionID.map { try timeRepository.segments(sessionIDs: [$0]) } ?? []
+        return (near + linked).contains { isRecord($0, of: run) } == false
+    }
+
     func activeRuns() throws -> [PomodoroRun] {
         let completed = PomodoroState.completed.rawValue
         let cancelled = PomodoroState.cancelled.rawValue

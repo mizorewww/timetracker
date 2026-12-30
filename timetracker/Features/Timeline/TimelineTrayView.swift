@@ -245,7 +245,7 @@ final class TimelineTrayView: UIView,
             switch item {
             case let .label(text):
                 content.directionalLayoutMargins = .init(top: 0, leading: 2, bottom: 0, trailing: 2)
-                content.attributedText = NSAttributedString(string: text, attributes: [.font: Theme.font(.caption1, weight: .semibold, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel])
+                content.attributedText = .strikethrough(text, completed: false, font: Theme.font(.caption1, weight: .semibold, compatibleWith: traitCollection), color: .secondaryLabel)
                 accessibilityLabel = text
                 accessibilityTraits = .staticText
             case let .chip(chip):

@@ -97,7 +97,7 @@ final class ProjectChecklistSection {
             },
             onEndEditing: { [self] in finishTextEditing(for: id) }
         )
-        var row = ListRow(id: rowID, configuration: { [weak self] _ in
+        var row = ListRow(id: rowID, configuration: { [weak self] state in
             ViewConfiguration<ChecklistRowView>(
                 insets: .init(top: 0, leading: 0, bottom: 0, trailing: 8),
                 leadingOutset: CompletionButton.leadingInset,
@@ -109,7 +109,7 @@ final class ProjectChecklistSection {
                 update: { row in
                     let button = row.trailing.arrangedSubviews.first as? ChecklistSymbolButton
                     button?.configure(item) { self?.openSymbolPicker(for: id) }
-                    row.configure(content)
+                    row.configure(content, isSelecting: state.isEditing)
                 }
             )
         })

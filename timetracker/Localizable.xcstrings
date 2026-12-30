@@ -18746,6 +18746,29 @@
         }
       }
     },
+    "tasks.selection.stopFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop timers to archive or delete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先停止计时，才能归档或删除"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先停止計時，才能封存或刪除"
+          }
+        }
+      }
+    },
     "tasks.subtaskProgressFormat": {
       "extractionState": "manual",
       "localizations": {

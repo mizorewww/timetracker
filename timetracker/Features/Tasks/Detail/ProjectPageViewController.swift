@@ -208,6 +208,7 @@ final class ProjectPageViewController: PageEditorViewController {
             toolbarItems = multiSelectToolbar.items
         } else {
             updateTitle()
+            navigationItem.subtitle = nil
             navigationItem.hidesBackButton = false
             navigationItem.rightBarButtonItems = [moreItem, .fixedSpace(Self.barItemSpacing), favoriteItem, selectItem]
         }
@@ -368,9 +369,9 @@ final class ProjectPageViewController: PageEditorViewController {
                 details: details,
                 revision: store.taskReadModelRevision
             ),
-            configuration: { _ in
+            configuration: { state in
                 ViewConfiguration<ProjectHeaderView>(insets: .zero, fillsWidth: true) { view in
-                    view.configure(content)
+                    view.configure(content, isSelecting: state.isEditing)
                 }
             }
         )

@@ -166,7 +166,9 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(_ content: Content) {
+    /// While rows are selected, only those that can be have a circle.
+    func configure(_ content: Content, isSelecting: Bool = false) {
+        completionButton.alpha = isSelecting ? 0 : 1
         let isSameItem = self.content?.id == content.id
         let changesState = isSameItem && self.content?.isCompleted != content.isCompleted
         self.content = content

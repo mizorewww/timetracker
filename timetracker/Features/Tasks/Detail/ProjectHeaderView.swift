@@ -85,7 +85,10 @@ final class ProjectHeaderView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(_ content: Content) {
+    func configure(_ content: Content, isSelecting: Bool) {
+        // None of it can be used while rows are selected.
+        completionButton.alpha = isSelecting ? 0 : 1
+        for view in [symbolContainer, chipsView, timerContainer] { view.alpha = isSelecting ? 0.35 : 1 }
         let isSameTask = shownTaskID == content.taskID
         shownTaskID = content.taskID
 

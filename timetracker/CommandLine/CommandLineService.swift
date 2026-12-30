@@ -679,9 +679,9 @@ nonisolated struct CommandLineService: Sendable {
                     let isDate = dateFields.contains(k), old = before[k] ?? .null, new = after[k] ?? .null
                     let sameDay = isDate && old.stringValue != nil && old.stringValue?.prefix(10) == new.stringValue?.prefix(10)
                     return "\(k) \(fmtVal(old, isDate: isDate, timeOnly: sameDay)) → \(fmtVal(new, isDate: isDate, timeOnly: sameDay))"
-                }
+                } + (ch.table == "segments" && after["taskID"] != nil ? [span(of: row)] : [])
                 return parts.isEmpty ? head : "\(head)  \(parts.joined(separator: ", "))"
-            default: return head
+            default: return ch.table == "segments" ? "\(head)  \(span(of: row))" : head
             }
         }
     }

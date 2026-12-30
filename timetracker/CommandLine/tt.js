@@ -83,7 +83,10 @@
   const { from: readFrom = null, to: readTo = null } = state?.read ?? {}
   const unread = what => fail(`${what} was not read. Add ${what.replace(/^\w+\./, "")} to --tables, or leave out --tables, --from and --to`)
   const readList = schemaList.filter(s => state.db[s.name])
-  for (const s of schemaList) if (!state.db[s.name]) for (const [o, name] of [[db, "db"], [trash, "trash"]]) readOnly(o, s.name, () => unread(`${name}.${s.name}`), false)
+  for (const s of schemaList) if (!state.db[s.name]) for (const [o, name] of [[db, "db"], [trash, "trash"]]) {
+    const refuse = () => unread(`${name}.${s.name}`)
+    Object.defineProperty(o, s.name, { get: refuse, set: refuse })
+  }
 
   for (const s of readList) {
     const active = state.db[s.name], trashed = state.trash?.[s.name] ?? []
@@ -118,7 +121,7 @@
   // MARK: Live views over `db`
 
   const SORT_STEP = 10
-  const idMap = rows => new Map((rows ?? []).map(r => [r.id, r]))
+  const idMap = rows => new Map(rows.map(r => [r.id, r]))
   const byID = (rows, id, map) => map ? map.get(id) : rows?.find(r => r.id === id)
   const nextSortOrder = rows => rows.reduce((m, r) => (typeof r.sortOrder === "number" && r.sortOrder > m ? r.sortOrder : m), 0) + SORT_STEP
   // After the last subtask or line of text on the project page.
@@ -132,7 +135,7 @@
   const isAsked = (row, field) => asked.get(row)?.has(field) === true
 
   // Rules stay in the app: it says which task a repeating one stands for and which lines are done, and
-  // a tick is sent to it like `start` and `stop`. A script reads back what it ticked.
+  // every tick is sent to it like `start` and `stop`. A script reads back what it ticked.
   const completions = new Map(), doneLines = new Set(state?.doneLineIDs), openTasks = new Set(state?.openTaskIDs)
   const workID = taskID => state.workTaskIDs[taskID] ?? taskID
   const workRow = row => byID(db.tasks, workID(row.id)) ?? row
@@ -160,7 +163,7 @@
     return t ? pathOfRow(t, taskMap) : (byID(db.sessions, sessionID, sessionMap)?.titleSnapshot ?? "")
   }
 
-  function subtreeTaskIDs(rootID, rows = db.tasks ?? []) {
+  function subtreeTaskIDs(rootID, rows = db.tasks) {
     const children = new Map()
     for (const r of rows) if (r.parentID) {
       const list = children.get(r.parentID); if (list) list.push(r.id); else children.set(r.parentID, [r.id])
@@ -205,58 +208,58 @@
     return sealView(v, "goal")
   }
 
-  const checkableRowByView = new WeakMap()
+  const rowByView = new WeakMap()
   function makeCheckableView(row, label) {
     const v = {}
     readOnly(v, "id", () => row.id)
     rw(v, "title", () => row.title, s => { row.title = text(s, `${label} title`) })
     rw(v, "done", () => Boolean(row.isCompleted), b => { row.isCompleted = flag(b, "done") })
     const proxy = sealView(v, label)
-    checkableRowByView.set(proxy, row)
+    rowByView.set(proxy, row)
     return proxy
   }
 
-  const sortedChecklistRows = taskID => {
-    const rows = (db.checklistItems ?? []).filter(r => r.taskID === taskID)
-    return new Set(rows.map(r => r.id)).size !== rows.length ? rows : rows.sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
+  const inOrder = rows => rows.sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
+  // The rows of a list become `items`: a view in it is its row, also one of another list, and text
+  // (for the first of `fields`) or values make a new one. `place` is what puts a row in the list.
+  function replaceRows(table, what, prev, items, { fields, blank, place, viewOf }) {
+    if (!Array.isArray(items)) fail(`${what}: expected an array`)
+    let next = nextSortOrder(prev)
+    const rows = items.map(item => {
+      const known = item && typeof item === "object" ? rowByView.get(item) : null
+      if (known) {
+        if (Object.keys(place).some(f => known[f] !== place[f])) ask(known, "sortOrder")
+        return Object.assign(known, place)
+      }
+      const values = typeof item === "string" ? { [fields[0]]: item } : item
+      checkFields(values, fields, what)
+      const row = { id: uuid(), ...blank, ...place, sortOrder: next }, view = viewOf(row)
+      next += SORT_STEP
+      for (const f of fields) if (values[f] !== undefined) view[f] = values[f]
+      return row
+    })
+    if (rows.some((r, i) => i > 0 && r.sortOrder <= rows[i - 1].sortOrder)) rows.forEach((r, i) => { r.sortOrder = (i + 1) * SORT_STEP })
+    const gone = new Set([...prev, ...rows].map(r => r.id))
+    db[table] = db[table].filter(r => !gone.has(r.id)).concat(rows)
   }
 
-  function replaceTaskChecklist(taskID, items) {
-    if (!Array.isArray(items)) fail("checklist: expected an array")
-    const prev = sortedChecklistRows(taskID), prevIDs = prev.map(r => r.id), prevByID = idMap(prev), origCL = originalDB.get("checklistItems")
-    let order = nextSortOrder(prev)
-    const resolved = items.map(item => {
-      if (typeof item === "string") { const r = { id: uuid(), taskID, title: item, isCompleted: false, sortOrder: order }; order += SORT_STEP; return r }
-      if (!item || typeof item !== "object" || Array.isArray(item)) fail("checklist item: expected an object or string")
-      const backed = checkableRowByView.get(item)
-      if (backed && backed.taskID === taskID) return backed
-      if (typeof item.id === "string" && prevByID.has(item.id)) return prevByID.get(item.id)
-      checkFields(item, ["id", "title", "done"], "checklist item")
-      const id = typeof item.id === "string" ? item.id : uuid(), orig = origCL?.get(id)
-      const r = { ...(orig ? copyRow(orig) : { id }), taskID, title: text(item.title, "checklistItem title"), isCompleted: flag(item.done ?? false, "done"), sortOrder: order }
-      order += SORT_STEP; return r
-    })
-    const nextIDs = new Set(resolved.map(r => r.id))
-    if (nextIDs.size === resolved.length) {
-      const keptPrev = prevIDs.filter(id => nextIDs.has(id)), keptNext = resolved.filter(r => prevByID.has(r.id)).map(r => r.id)
-      if (prevByID.size !== prev.length || keptPrev.length !== keptNext.length || keptPrev.some((id, i) => id !== keptNext[i])
-        || resolved.some((r, i) => i > 0 && r.sortOrder <= resolved[i - 1].sortOrder)) resolved.forEach((r, i) => { r.sortOrder = (i + 1) * SORT_STEP })
-    }
-    db.checklistItems = db.checklistItems.filter(r => r.taskID !== taskID).concat(resolved)
-  }
+  const sortedChecklistRows = taskID => inOrder(db.checklistItems.filter(r => r.taskID === taskID))
+  const replaceChecklist = (taskID, items) => replaceRows("checklistItems", "checklist", sortedChecklistRows(taskID), items, {
+    fields: ["title", "done"], blank: { title: "", isCompleted: false }, place: { taskID }, viewOf: r => makeCheckableView(r, "checklistItem"),
+  })
 
   function makeTaskView(row) {
     const v = {}
     readOnly(v, "id", () => row.id)
     readOnly(v, "path", () => pathOfRow(row))
     readOnly(v, "category", () => {
-      const a = (db.taskCategoryAssignments ?? []).find(x => x.taskID === lineageRows(row).at(-1).id)
+      const a = db.taskCategoryAssignments.find(x => x.taskID === lineageRows(row).at(-1).id)
       return a ? (byID(db.taskCategories, a.categoryID)?.title ?? null) : null
     })
     readOnly(v, "hidden", () => isHidden(lineageRows(row)))
     readOnly(v, "open", () => openTasks.has(row.id))
-    readOnly(v, "isDailyOccurrence", () => (db.taskRecurrenceOccurrences ?? []).some(o => o.generatedTaskID === row.id))
-    readOnly(v, "children", () => (db.tasks ?? []).filter(t => t.parentID === row.id).map(makeTaskView), false)
+    readOnly(v, "isDailyOccurrence", () => db.taskRecurrenceOccurrences.some(o => o.generatedTaskID === row.id))
+    readOnly(v, "children", () => db.tasks.filter(t => t.parentID === row.id).map(makeTaskView), false)
     rw(v, "title", () => row.title, s => { row.title = text(s, "title") })
     rw(v, "notes", () => row.notes ?? "", s => { row.notes = (s == null || s === "") ? null : text(s, "notes") })
     rw(v, "parentID", () => row.parentID, val => {
@@ -266,7 +269,7 @@
       row.parentID = next
     })
     rw(v, "categoryID",
-      () => row.parentID !== null ? null : ((db.taskCategoryAssignments ?? []).find(a => a.taskID === row.id)?.categoryID ?? null),
+      () => row.parentID !== null ? null : (db.taskCategoryAssignments.find(a => a.taskID === row.id)?.categoryID ?? null),
       val => {
         const next = val ?? null
         if (next !== null && typeof next !== "string") fail("categoryID: expected an ID or null")
@@ -294,7 +297,7 @@
       row.archivedAt = flag(val, "archived") ? (row.archivedAt ?? localISO(new Date())) : null
     })
     rw(v, "goal",
-      () => { const g = (db.taskQuantityGoals ?? []).find(x => x.taskID === row.id); return g ? makeGoalView(g) : null },
+      () => { const g = db.taskQuantityGoals.find(x => x.taskID === row.id); return g ? makeGoalView(g) : null },
       val => {
         if (val == null) { db.taskQuantityGoals = db.taskQuantityGoals.filter(g => g.taskID !== row.id); return }
         checkFields(val, ["targetAmount", "unitLabel"], "goal")
@@ -313,13 +316,13 @@
       else db.taskRecurrenceRules = db.taskRecurrenceRules.filter(r => r !== rule)
     })
     rw(v, "checklist",
-      () => makeLiveListProxy(() => sortedChecklistRows(row.id).map(r => makeCheckableView(r, "checklistItem")), items => replaceTaskChecklist(row.id, items)),
-      val => replaceTaskChecklist(row.id, val)
+      () => makeLiveListProxy(() => sortedChecklistRows(row.id).map(r => makeCheckableView(r, "checklistItem")), items => replaceChecklist(row.id, items)),
+      val => replaceChecklist(row.id, val)
     )
     return sealView(v, "task")
   }
 
-  const ruleOf = taskID => (db.taskRecurrenceRules ?? []).find(r => r.templateTaskID === taskID)
+  const ruleOf = taskID => db.taskRecurrenceRules.find(r => r.templateTaskID === taskID)
   function isDaily(rule) {
     const { isEnabled, cadence, interval } = { ...schemaByName.get("taskRecurrenceRules").defaults, ...rule }
     return Boolean(rule) && isEnabled && cadence === "daily" && interval === 1
@@ -348,18 +351,18 @@
     rw(v, "note", () => byID(db.sessions, seg.sessionID, sessionMap)?.note ?? null, val => {
       const session = byID(db.sessions, seg.sessionID, sessionMap)
       if (!session) fail(`history entry ${seg.id}: owning session ${seg.sessionID} not found`)
+      ask(session, "note")
       session.note = (val == null || val === "") ? null : text(val, "note")
     })
     return sealView(v, "history")
-      ask(session, "note")
   }
 
   // MARK: Quick Start & Script Globals
 
+  const quickStartRow = rows => rows.find(x => x.key === "QuickStartTaskIDs")
   function readQuickStart() {
     const p = quickStartRow(db.syncedPreferences)
     return Array.isArray(p?.value) ? [...p.value] : []
-  const quickStartRow = rows => rows.find(x => x.key === "QuickStartTaskIDs")
   }
   function writeQuickStart(refs) {
     if (!Array.isArray(refs)) fail("quickStart: expected an array of tasks or IDs")
@@ -373,7 +376,7 @@
 
   const starts = [], stops = [], logs = []
   const currentTimers = () => {
-    const open = (db.segments ?? []).filter(s => s.endedAt === null)
+    const open = db.segments.filter(s => s.endedAt === null)
     if (!open.length) return []
     const sessionMap = idMap(db.sessions), taskMap = idMap(db.tasks), occMap = templateByGenerated()
     return open.filter(s => sessionMap.has(s.sessionID) && (taskMap.has(s.taskID) || s.taskID === unassigned?.id))
@@ -409,9 +412,9 @@
     }
     let map
     const taskMap = () => map ??= idMap(db.tasks)
-    return makeTaskView(find(ref, db.tasks ?? [], "tasks", r => pathOfRow(r, taskMap()), r => !isHidden(lineageRows(r, taskMap()))))
+    return makeTaskView(find(ref, db.tasks, "tasks", r => pathOfRow(r, taskMap()), r => !isHidden(lineageRows(r, taskMap()))))
   }
-  const category = ref => makeCategoryView(find(ref, db.taskCategories ?? [], "categories", r => r.title))
+  const category = ref => makeCategoryView(find(ref, db.taskCategories, "categories", r => r.title))
 
   function addTask(values) {
     const order = ["title", "parentID", "categoryID", "notes", "estimatedMinutes", "dueAt", "remindAt", "startDay", "goal", "daily", "checklist", "completed", "archived"]
@@ -424,11 +427,11 @@
   }
   function addCategory(values) {
     checkFields(values, ["title"], "addCategory")
-    const row = { id: uuid(), title: text(values.title, "category title"), colorHex: null, iconName: null, includesInForecast: true, sortOrder: nextSortOrder(db.taskCategories ?? []) }
+    const row = { id: uuid(), title: text(values.title, "category title"), colorHex: null, iconName: null, includesInForecast: true, sortOrder: nextSortOrder(db.taskCategories) }
     db.taskCategories.push(row); return makeCategoryView(row)
   }
   function addInboxItem(title) {
-    const row = { id: uuid(), title: text(title, "inbox item"), notes: null, isCompleted: false, sortOrder: nextSortOrder((db.inboxItems ?? []).filter(i => !i.isCompleted)), completedAt: null }
+    const row = { id: uuid(), title: text(title, "inbox item"), notes: null, isCompleted: false, sortOrder: nextSortOrder(db.inboxItems.filter(i => !i.isCompleted)), completedAt: null }
     db.inboxItems.push(row); return makeCheckableView(row, "inboxItem")
   }
   function addHistory(values) {
@@ -444,10 +447,8 @@
   // MARK: Day pages
 
   const LINE_KINDS = ["text", "heading", "task"]
-  const lineRowByView = new WeakMap()
   const lineKind = v => LINE_KINDS.includes(v) ? v : fail(`kind: expected ${LINE_KINDS.join(", ")}`)
-  const sortedDayLineRows = key => (db.pageLines ?? []).filter(r => r.dayKey === key && !r.projectID)
-    .sort((a, b) => (a.sortOrder - b.sortOrder) || String(a.id).localeCompare(String(b.id)))
+  const sortedDayLineRows = key => inOrder(db.pageLines.filter(r => r.dayKey === key && !r.projectID))
 
   function makeDayLineView(row) {
     const v = {}
@@ -464,29 +465,14 @@
     rw(v, "reason", () => row.reason, val => { row.reason = (val == null || val === "") ? null : text(val, "reason") })
     rw(v, "done", () => isLineDone(row), val => complete("pageLines", row.id, flag(val, "done"), doneLines.has(row.id)))
     const proxy = sealView(v, "day line")
-    lineRowByView.set(proxy, row)
+    rowByView.set(proxy, row)
     return proxy
   }
 
-  function replaceDayLines(key, items) {
-    if (!Array.isArray(items)) fail("day: expected an array")
-    const prev = sortedDayLineRows(key), order = ["kind", "text", "task", "startsAt", "minutes", "reason", "done"]
-    let next = nextSortOrder(prev)
-    const rows = items.map(item => {
-      const backed = item && typeof item === "object" ? lineRowByView.get(item) : null
-      if (backed) { backed.dayKey = key; return backed }
-      const values = typeof item === "string" ? { text: item } : item
-      checkFields(values, order, "day line")
-      const row = { id: uuid(), dayKey: key, projectID: null, kind: "text", text: "", taskID: null, startsAt: null, minutes: null, reason: null, completedAt: null, sortOrder: next }
-      next += SORT_STEP
-      const view = makeDayLineView(row)
-      for (const k of order) if (values[k] !== undefined) view[k] = values[k]
-      return row
-    })
-    if (rows.some((r, i) => i > 0 && r.sortOrder <= rows[i - 1].sortOrder)) rows.forEach((r, i) => { r.sortOrder = (i + 1) * SORT_STEP })
-    const gone = new Set([...prev, ...rows].map(r => r.id))
-    db.pageLines = db.pageLines.filter(r => !gone.has(r.id)).concat(rows)
-  }
+  const replaceDayLines = (key, items) => replaceRows("pageLines", "day", sortedDayLineRows(key), items, {
+    fields: ["text", "kind", "task", "startsAt", "minutes", "reason", "done"], place: { dayKey: key }, viewOf: makeDayLineView,
+    blank: { projectID: null, kind: "text", text: "", taskID: null, startsAt: null, minutes: null, reason: null, completedAt: null },
+  })
 
   function day(date) {
     const key = date == null ? todayDayKey() : dayKey(date, "day")
@@ -498,15 +484,15 @@
     const wanted = String(ref ?? "").trim().toLowerCase()
     if (!wanted) fail("restore: expected an ID from trash")
     if (readList.length < schemaList.length || !state.trash) fail("restore: needs the whole database. Leave out --tables, --from and --to")
-    const all = schemaList.flatMap(s => (trash[s.name] ?? []).map(row => ({ table: s.name, row })))
+    const all = schemaList.flatMap(s => trash[s.name].map(row => ({ table: s.name, row })))
     let hits = all.filter(x => x.row.id.toLowerCase() === wanted)
     if (!hits.length && wanted.length >= 4) hits = all.filter(x => x.row.id.toLowerCase().startsWith(wanted))
     if (hits.length !== 1) fail(hits.length ? `"${ref}" matches several trashed rows: ${hits.slice(0, 8).map(h => `${h.table} ${h.row.id}`).join("; ")}` : `"${ref}" matches nothing in trash`)
     const { table: rootTable, row: root } = hits[0]
     const sameDel = r => r.deletedAt === root.deletedAt // what is deleted at once has the same time
     const restored = new Map(schemaList.map(s => [s.name, new Set()]))
-    const live = new Map(schemaList.map(s => [s.name, new Set((db[s.name] ?? []).map(r => r.id))]))
-    const uniq = new Map(schemaList.map(s => [s.name, new Set(s.uniqueFields.length ? (db[s.name] ?? []).map(r => s.uniqueFields.map(f => r[f]).join("|")) : [])]))
+    const live = new Map(schemaList.map(s => [s.name, new Set(db[s.name].map(r => r.id))]))
+    const uniq = new Map(schemaList.map(s => [s.name, new Set(s.uniqueFields.length ? db[s.name].map(r => s.uniqueFields.map(f => r[f]).join("|")) : [])]))
     const bring = (tbl, row) => {
       const s = schemaByName.get(tbl), key = s.uniqueFields.length ? s.uniqueFields.map(f => row[f]).join("|") : null
       if (live.get(tbl).has(row.id) || (key && uniq.get(tbl).has(key))) return false
@@ -515,12 +501,12 @@
     }
     bring(rootTable, root)
     if (rootTable === "segments" && !live.get("sessions").has(root.sessionID)) {
-      const s = (trash.sessions ?? []).find(x => x.id === root.sessionID && sameDel(x)); if (s) bring("sessions", s)
+      const s = trash.sessions.find(x => x.id === root.sessionID && sameDel(x)); if (s) bring("sessions", s)
     }
     for (let grew = true; grew;) {
       grew = false
       for (const s of schemaList) {
-        for (const row of [...(trash[s.name] ?? [])]) {
+        for (const row of [...trash[s.name]]) {
           if (sameDel(row) && s.references.some(r => row[r.field] && restored.get(r.table).has(row[r.field]))
             && s.references.every(r => !row[r.field] || row[r.field] === r.placeholder || live.get(r.table).has(row[r.field])) && bring(s.name, row)) grew = true
         }
@@ -541,7 +527,7 @@
   }
   // A repeating task runs as the task of one of its days.
   function isTimerOf(id) {
-    const ids = new Set([id, ...(db.taskRecurrenceOccurrences ?? []).filter(o => o.templateTaskID === id).map(o => o.generatedTaskID)])
+    const ids = new Set([id, ...db.taskRecurrenceOccurrences.filter(o => o.templateTaskID === id).map(o => o.generatedTaskID)])
     return t => ids.has(t.taskID)
   }
   function stop(ref, note) {
@@ -571,7 +557,7 @@
     }
     const allowed = options.task != null ? deletedTaskIDs(options.task) ?? subtreeTaskIDs(task(options.task).id) : null
     const nowMs = Date.now(), matched = []
-    for (const s of db.segments ?? []) {
+    for (const s of db.segments) {
       if (allowed && !allowed.has(s.taskID)) continue
       const startMs = Date.parse(s.startedAt), endMs = s.endedAt ? Date.parse(s.endedAt) : Math.max(nowMs, startMs)
       if ((toMs === null || startMs < toMs) && (fromMs === null || endMs > fromMs)) matched.push([s, startMs])
@@ -583,11 +569,11 @@
 
   readOnly(globalThis, "db", () => db, true, true)
   readOnly(globalThis, "trash", () => state.trash ? trash : unread("trash"), true, true)
-  readOnly(globalThis, "tasks", () => Object.freeze((db.tasks ?? []).map(makeTaskView)), true, true)
-  readOnly(globalThis, "categories", () => Object.freeze((db.taskCategories ?? []).map(makeCategoryView)), true, true)
+  readOnly(globalThis, "tasks", () => Object.freeze(db.tasks.map(makeTaskView)), true, true)
+  readOnly(globalThis, "categories", () => Object.freeze(db.taskCategories.map(makeCategoryView)), true, true)
   readOnly(globalThis, "timers", () => Object.freeze(currentTimers()), true, true)
   readOnly(globalThis, "inbox", () => Object.freeze(
-    (db.inboxItems ?? []).filter(i => !i.isCompleted).sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id)).map(r => makeCheckableView(r, "inboxItem"))
+    db.inboxItems.filter(i => !i.isCompleted).sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id)).map(r => makeCheckableView(r, "inboxItem"))
   ), true, true)
   rw(globalThis, "quickStart", () => quickStartProxy, writeQuickStart, true)
 
@@ -748,10 +734,10 @@ you better than the commands below.
     list: [["category", "archived"], (words, opt) => {
       const q = words.join(" ").toLowerCase(), wanted = opt.category && category(opt.category).title
       const taskMap = idMap(db.tasks), catMap = idMap(db.taskCategories)
-      const assignByTask = new Map((db.taskCategoryAssignments ?? []).map(a => [a.taskID, a.categoryID]))
+      const assignByTask = new Map(db.taskCategoryAssignments.map(a => [a.taskID, a.categoryID]))
       const counts = new Map()
-      for (const i of db.checklistItems ?? []) { const c = counts.get(i.taskID) ?? [0, 0]; if (i.isCompleted) c[0]++; c[1]++; counts.set(i.taskID, c) }
-      return (db.tasks ?? []).flatMap(r => {
+      for (const i of db.checklistItems) { const c = counts.get(i.taskID) ?? [0, 0]; if (i.isCompleted) c[0]++; c[1]++; counts.set(i.taskID, c) }
+      return db.tasks.flatMap(r => {
         const lin = lineageRows(r, taskMap), path = lin.map(x => x.title).reverse().join(" / ")
         if (isHidden(lin) !== Boolean(opt.archived)) return []
         if ((wanted && (catMap.get(assignByTask.get(lin.at(-1).id))?.title ?? null) !== wanted) || !path.toLowerCase().includes(q)) return []

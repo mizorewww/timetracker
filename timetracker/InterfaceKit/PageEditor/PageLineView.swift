@@ -121,12 +121,6 @@ final class PageLineView: UIView {
             color: isDone ? .secondaryLabel : .label, struckThrough: isDone,
             detectsLinks: line.kind == .text
         )
-        textView.accessibilityCustomActions = textView.detectedLinks().map { link in
-            UIAccessibilityCustomAction(name: link.title) { [weak self] _ in
-                self?.openURL(link.url)
-                return true
-            }
-        }
 
         completionButton.isHidden = line.kind != .task || isSelecting
         if line.kind == .task {
@@ -221,20 +215,8 @@ final class PageLineView: UIView {
             textView.placeCaret(at: point)
             return
         }
-        if let url = textView.url(at: point) {
-            openURL(url)
-            return
-        }
         textView.becomeFirstResponder()
         textView.placeCaret(at: point)
-    }
-
-    private func openURL(_ url: URL) {
-        if let scene = window?.windowScene {
-            scene.open(url, options: nil, completionHandler: nil)
-        } else {
-            UIApplication.shared.open(url)
-        }
     }
 
     private func setUp() {
@@ -419,6 +401,8 @@ final class PageLineView: UIView {
 
 extension PageLineView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        // The text itself takes a touch only while it is edited, or on a link.
+        if touch.view?.isDescendant(of: textView) == true { return false }
         var view = touch.view
         while let current = view, current !== self {
             if current is UIControl { return false }
@@ -441,11 +425,6 @@ extension PageLineView: UIGestureRecognizerDelegate {
         {
             return false
         }
-        if textView.isFirstResponder,
-           touch.view?.isDescendant(of: textView) == true || textView.bounds.contains(touch.location(in: textView))
-        {
-            return false
-        }
-        return true
+        return textView.isFirstResponder == false || textView.bounds.contains(touch.location(in: textView)) == false
     }
 }

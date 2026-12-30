@@ -45,6 +45,7 @@ nonisolated enum JSONValue: Codable, Hashable, Sendable {
     }
 
     var stringValue: String? { if case let .string(v) = self { v } else { nil } }
+    var uuid: UUID? { stringValue.flatMap(UUID.init(uuidString:)) }
     var boolValue: Bool? { if case let .bool(v) = self { v } else { nil } }
     var arrayValue: [JSONValue]? { if case let .array(v) = self { v } else { nil } }
     var intValue: Int? {
@@ -81,12 +82,15 @@ nonisolated enum CommandLineDate {
         return parsed.map { Date(timeIntervalSince1970: ($0.timeIntervalSince1970 * 1000.0).rounded() / 1000.0) }
     }
 
-    static func short(_ iso: String, timeOnly: Bool = false) -> String {
+    static func short(_ iso: String) -> String {
         guard iso.count >= 19 else { return iso }
         let day = iso.prefix(10), hm = iso.dropFirst(11).prefix(5), sec = iso.dropFirst(17).prefix(2)
         let ms = iso.count >= 23 && iso.dropFirst(19).prefix(1) == "." ? String(iso.dropFirst(20).prefix(3)) : "000"
-        let time = "\(hm)\(sec != "00" || ms != "000" ? ":\(sec)" : "")\(ms != "000" ? ".\(ms)" : "")"
-        return timeOnly ? time : "\(day) \(time)"
+        return "\(day) \(hm)\(sec != "00" || ms != "000" ? ":\(sec)" : "")\(ms != "000" ? ".\(ms)" : "")"
+    }
+
+    static func short(_ date: Date) -> String {
+        short(format(date))
     }
 
     static func ceilToMillisecond(_ date: Date) -> Date {
@@ -271,7 +275,64 @@ nonisolated struct CommandLineTableSchema: Codable, Equatable, Sendable {
     let dateFields: [String]
     let references: [DatabaseReference]
     let uniqueFields: [String]
-    let titleField: String?
+}
+
+/// Names rows for people: what the changes and errors of `tt` say about them.
+final nonisolated class RowNames {
+    private let taskByID: [UUID: TaskNode]
+    private let categoryByID: [UUID: TaskCategory]
+    private let itemByID: [UUID: ChecklistItem]
+    private let dayByTaskID: [UUID: TaskRecurrenceOccurrence]
+
+    /// Deleted rows keep their names.
+    init(_ reader: DatabaseReader) throws {
+        func byID<Model>(_ table: DatabaseTable<Model>) throws -> [UUID: Model] {
+            try Dictionary(uniqueKeysWithValues: table.fetchDeduplicated(reader: reader).map { ($0.id, $0) })
+        }
+        taskByID = try byID(DatabaseSchema.tasksTable)
+        categoryByID = try byID(DatabaseSchema.taskCategoriesTable)
+        itemByID = try byID(DatabaseSchema.checklistItemsTable)
+        dayByTaskID = try byID(DatabaseSchema.taskRecurrenceOccurrencesTable).values
+            .reduce(into: [:]) { $0[$1.generatedTaskID] = $1 }
+    }
+
+    /// The path of a task. That of one day of a repeating task ends with the day.
+    func task(_ id: UUID?) -> String? {
+        guard let id else { return nil }
+        if id == TimeSession.unassignedTaskID { return AppStrings.localized("task.unassigned") }
+        let day = dayByTaskID[id]
+        var titles: [String] = [], seen: Set<UUID> = [], next: UUID? = day?.templateTaskID ?? id
+        while let id = next, seen.insert(id).inserted, let task = taskByID[id] {
+            titles.append(task.title)
+            next = task.parentID
+        }
+        guard titles.isEmpty == false else { return nil }
+        return titles.reversed().joined(separator: " / ") + (day.map { " (\($0.occurrenceDayKey))" } ?? "")
+    }
+
+    func category(_ id: UUID) -> String? {
+        categoryByID[id]?.title
+    }
+
+    func checklistItem(_ id: UUID) -> String? {
+        itemByID[id].map { [task($0.taskID), $0.title].compactMap(\.self).joined(separator: ": ") }
+    }
+
+    func row(_ id: UUID, in table: String) -> String? {
+        switch table {
+        case "tasks": task(id)
+        case "taskCategories": category(id)
+        case "checklistItems": checklistItem(id)
+        default: nil
+        }
+    }
+
+    /// From when to when. An end on the same day is only a time.
+    static func span(_ start: Date?, _ end: Date?) -> String? {
+        guard let start else { return nil }
+        let from = CommandLineDate.short(start), to = end.map { CommandLineDate.short($0) }
+        return "\(from) – \(to.map { $0.prefix(10) == from.prefix(10) ? String($0.dropFirst(11)) : $0 } ?? "now")"
+    }
 }
 
 /// Reads each table once. Later reads add the rows inserted since; the others
@@ -315,7 +376,10 @@ nonisolated protocol AnyDatabaseTable: Sendable {
     func exportRows(reader: DatabaseReader) throws -> [[String: ExportValue]]
     func liveIDs(reader: DatabaseReader) throws -> Set<UUID>
     func versions(reader: DatabaseReader) throws -> [UUID: Date]
-    func titleByID(reader: DatabaseReader) throws -> [UUID: String]
+    /// What each of these rows is, deleted ones too.
+    func descriptions(of ids: Set<UUID>, names: RowNames, reader: DatabaseReader) throws -> [UUID: String]
+    /// The fields that a description says already.
+    var describedFields: Set<String> { get }
     func applyDeletes(ids: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader) throws
     func applyUpserts(
         _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
@@ -338,6 +402,9 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
     let name: String
     var titleField: String?
     let fields: [DatabaseField<Model>]
+    /// Which row it is, for a person: the day, the time and the task where it has them.
+    let describe: (Model, RowNames) -> [String?]
+    let describedFields: Set<String>
     var logicalKey: ((Model) -> String)?
     var uniqueFields: [String] = []
     var makeID: (([String]) -> UUID?)?
@@ -358,7 +425,7 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
             readOnlyFields: fields.filter(\.isReadOnly).map(\.name),
             defaults: fields.reduce(into: [:]) { if !$1.isReadOnly, let v = $1.defaultValue { $0[$1.name] = v } },
             dateFields: fields.filter(\.isDate).map(\.name),
-            references: references, uniqueFields: uniqueFields, titleField: titleField
+            references: references, uniqueFields: uniqueFields
         )
     }
 
@@ -380,18 +447,23 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         try fetchWinners(reader: reader).reduce(into: [:]) { if $1.deletedAt == nil { $0[$1.id] = $1.updatedAt } }
     }
 
-    func titleByID(reader: DatabaseReader) throws -> [UUID: String] {
-        guard let titleField, let field = fields.first(where: { $0.name == titleField }) else { return [:] }
-        return try fetchDeduplicated(reader: reader).reduce(into: [:]) { if let s = field.read($1).stringValue { $0[$1.id] = s } }
+    func descriptions(of ids: Set<UUID>, names: RowNames, reader: DatabaseReader) throws -> [UUID: String] {
+        try fetchDeduplicated(reader: reader).filter { ids.contains($0.id) }.reduce(into: [:]) { result, row in
+            let parts = describe(row, names).compactMap { $0?.nilIfEmpty }
+            if parts.isEmpty == false { result[row.id] = parts.joined(separator: " ") }
+        }
     }
 
     func project(reader: DatabaseReader) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]]) {
         let winners = try fetchWinners(reader: reader)
-        return (project(winners.filter { $0.deletedAt == nil }), project(winners.filter { $0.deletedAt != nil }))
+        // Deleted last comes first, so that looking for a name finds that one.
+        return (project(winners.filter { $0.deletedAt == nil }), project(winners.filter { $0.deletedAt != nil }) {
+            ($1.deletedAt!, $0.id) < ($0.deletedAt!, $1.id)
+        })
     }
 
-    func project(_ rows: [Model]) -> [[String: JSONValue]] {
-        rows.sorted(by: sortRows).map { row in
+    func project(_ rows: [Model], by order: ((Model, Model) -> Bool)? = nil) -> [[String: JSONValue]] {
+        rows.sorted(by: order ?? sortRows).map { row in
             var obj = fields.reduce(into: [:]) { $0[$1.name] = $1.read(row) }
             if let deletedAt = row.deletedAt { obj["deletedAt"] = deletedAt.toJSON }
             return obj
@@ -581,6 +653,8 @@ nonisolated enum DatabaseSchema {
                 .col("startDayKey", \.startDayKey), .col("dueAt", \.dueAt), .col("remindAt", \.remindAt),
                 .col("notes", \.notes), .col("completedAt", \.completedAt), .col("archivedAt", \.archivedAt),
             ],
+            describe: { [$1.task($0.id)] },
+            describedFields: ["title", "parentID"],
             sortRows: { ($0.sortOrder, $0.title, $0.createdAt, $0.id) < ($1.sortOrder, $1.title, $1.createdAt, $1.id) },
             makeEmpty: { TaskNode(title: "", parentID: nil, deviceID: $1) }
         )
@@ -593,6 +667,8 @@ nonisolated enum DatabaseSchema {
                 .col("title", \.title), .col("colorHex", \.colorHex), .col("iconName", \.iconName),
                 .col("includesInForecast", default: true, \.includesInForecast), .col("sortOrder", default: 0.0, \.sortOrder),
             ],
+            describe: { row, _ in [row.title] },
+            describedFields: ["title"],
             sortRows: { ($0.sortOrder, $0.title, $0.createdAt, $0.id) < ($1.sortOrder, $1.title, $1.createdAt, $1.id) },
             makeEmpty: { TaskCategory(title: "", deviceID: $1) }
         )
@@ -605,6 +681,8 @@ nonisolated enum DatabaseSchema {
                 .col("taskID", references: "tasks", \.taskID),
                 .col("categoryID", references: "taskCategories", \.categoryID),
             ],
+            describe: { [$1.task($0.taskID), "→", $1.category($0.categoryID)] },
+            describedFields: ["taskID", "categoryID"],
             logicalKey: { $0.taskID.uuidString }, uniqueFields: ["taskID"],
             sortRows: { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) },
             makeEmpty: { TaskCategoryAssignment(taskID: UUID(), categoryID: UUID(), deviceID: $1) }
@@ -619,6 +697,8 @@ nonisolated enum DatabaseSchema {
                 .col("source", exportName: "sourceRaw", default: TimeSessionSource.manual.rawValue, \.sourceRaw),
                 .readOnly("startedAt", \.startedAt), .readOnly("endedAt", \.endedAt), .col("note", \.note),
             ],
+            describe: { [$1.task($0.taskID) ?? $0.titleSnapshot, RowNames.span($0.startedAt, $0.endedAt)] },
+            describedFields: ["taskID", "titleSnapshot"],
             sortRows: { ($0.startedAt, $0.id) < ($1.startedAt, $1.id) },
             makeEmpty: { TimeSession(taskID: UUID(), source: .manual, deviceID: $1, startedAt: $0) }
         )
@@ -633,6 +713,8 @@ nonisolated enum DatabaseSchema {
                 .col("startedAt", \.startedAt), .col("endedAt", \.endedAt),
                 .col("source", exportName: "sourceRaw", default: TimeSessionSource.manual.rawValue, \.sourceRaw),
             ],
+            describe: { [$1.task($0.taskID), RowNames.span($0.startedAt, $0.endedAt)] },
+            describedFields: ["taskID", "sessionID", "startedAt", "endedAt"],
             sortRows: { ($0.startedAt, $0.id) < ($1.startedAt, $1.id) },
             makeEmpty: { TimeSegment(sessionID: UUID(), taskID: UUID(), source: .manual, deviceID: $1, startedAt: $0) }
         )
@@ -650,6 +732,8 @@ nonisolated enum DatabaseSchema {
                 .col("startedAt", \.startedAt), .col("endedAt", \.endedAt),
                 .col("completedFocusRounds", default: 0, \.completedFocusRounds), .col("targetRounds", default: 1, \.targetRounds),
             ],
+            describe: { [$1.task($0.taskID), RowNames.span($0.startedAt, $0.endedAt)] },
+            describedFields: ["taskID", "sessionID", "startedAt", "endedAt"],
             sortRows: { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) },
             makeEmpty: { PomodoroRun(taskID: UUID(), deviceID: $1) }
         )
@@ -659,6 +743,8 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "countdownEvents", titleField: "title",
             fields: meta() + [.col("title", \.title), .col("date", \.date)],
+            describe: { row, _ in [row.title, CommandLineDate.short(row.date)] },
+            describedFields: ["title", "date"],
             sortRows: { ($0.date, $0.createdAt, $0.id) < ($1.date, $1.createdAt, $1.id) },
             makeEmpty: { CountdownEvent(title: "", date: $0, deviceID: $1) }
         )
@@ -668,6 +754,8 @@ nonisolated enum DatabaseSchema {
         DatabaseTable(
             name: "syncedPreferences", titleField: "key",
             fields: meta() + [.col("key", \.key), .jsonString("value", exportName: "valueJSON", \.valueJSON)],
+            describe: { row, _ in [row.key] },
+            describedFields: ["key"],
             logicalKey: { $0.key }, uniqueFields: ["key"],
             includeRow: { AppPreferenceKey(rawValue: $0.key) != nil },
             sortRows: { ($0.key, $0.id) < ($1.key, $1.id) },
@@ -683,6 +771,8 @@ nonisolated enum DatabaseSchema {
                 .col("isCompleted", default: false, \.isCompleted),
                 .col("sortOrder", default: 0.0, \.sortOrder), .col("completedAt", \.completedAt),
             ],
+            describe: { [$1.checklistItem($0.id)] },
+            describedFields: ["taskID", "title"],
             sortRows: { ($0.taskID, $0.sortOrder, $0.createdAt, $0.id) < ($1.taskID, $1.sortOrder, $1.createdAt, $1.id) },
             makeEmpty: { ChecklistItem(taskID: UUID(), title: "", deviceID: $1) }
         )
@@ -697,6 +787,8 @@ nonisolated enum DatabaseSchema {
                 .col("colorHex", default: ChecklistVisualSanitizer.defaultColor, \.colorHex),
                 .col("userEditedAt", \.userEditedAt),
             ],
+            describe: { [$1.checklistItem($0.checklistItemID)] },
+            describedFields: ["checklistItemID"],
             logicalKey: { $0.checklistItemID.uuidString }, uniqueFields: ["checklistItemID"],
             sortRows: { ($0.checklistItemID, $0.id) < ($1.checklistItemID, $1.id) },
             exportExtras: [
@@ -717,6 +809,8 @@ nonisolated enum DatabaseSchema {
                 .col("sortOrder", default: 0.0, \.sortOrder), .col("completedAt", \.completedAt),
                 .col("trackedTaskID", references: "tasks", \.trackedTaskID),
             ],
+            describe: { row, _ in [row.title] },
+            describedFields: ["title"],
             sortRows: { ($0.sortOrder, $0.createdAt, $0.id) < ($1.sortOrder, $1.createdAt, $1.id) },
             exportExtras: [
                 ("suggestionRevisionID", { .uuid($0.suggestionRevisionID) }),
@@ -736,6 +830,8 @@ nonisolated enum DatabaseSchema {
                 .col("startDayKey", \.startDayKey), .col("timeZoneIdentifier", \.timeZoneIdentifier),
                 .col("isEnabled", default: true, \.isEnabled),
             ],
+            describe: { [$1.task($0.templateTaskID)] },
+            describedFields: ["templateTaskID"],
             logicalKey: { $0.templateTaskID.uuidString }, uniqueFields: ["templateTaskID"],
             makeID: { $0.count == 1 ? UUID(uuidString: $0[0]).map(TaskProgressIdentity.recurrenceRuleID(templateTaskID:)) : nil },
             sortRows: { $0.id < $1.id },
@@ -752,6 +848,8 @@ nonisolated enum DatabaseSchema {
                 .col("occurrenceDayKey", \.occurrenceDayKey), .col("timeZoneIdentifier", \.timeZoneIdentifier),
                 .col("generatedTaskID", references: "tasks", \.generatedTaskID), .col("skippedAt", \.skippedAt),
             ],
+            describe: { [$1.task($0.generatedTaskID) ?? $0.occurrenceDayKey] },
+            describedFields: ["ruleID", "templateTaskID", "generatedTaskID", "occurrenceDayKey"],
             logicalKey: { "\($0.ruleID.uuidString)|\($0.occurrenceDayKey)" }, uniqueFields: ["ruleID", "occurrenceDayKey"],
             makeID: { parts in parts.count == 2 && !parts[1].isEmpty ? UUID(uuidString: parts[0]).map { TaskProgressIdentity.recurrenceOccurrenceID(ruleID: $0, dayKey: parts[1]) } : nil },
             sortRows: { ($0.occurrenceDayKey, $0.id) < ($1.occurrenceDayKey, $1.id) },
@@ -766,6 +864,8 @@ nonisolated enum DatabaseSchema {
                 .col("taskID", references: "tasks", \.taskID),
                 .col("targetAmount", \.targetAmount), .col("unitLabel", \.unitLabel),
             ],
+            describe: { [$1.task($0.taskID)] },
+            describedFields: ["taskID"],
             logicalKey: { $0.taskID.uuidString }, uniqueFields: ["taskID"],
             makeID: { $0.count == 1 ? UUID(uuidString: $0[0]).map(TaskProgressIdentity.quantityGoalID(taskID:)) : nil },
             sortRows: { $0.id < $1.id },
@@ -781,6 +881,8 @@ nonisolated enum DatabaseSchema {
                 .col("quantityGoalID", references: "taskQuantityGoals", \.quantityGoalID),
                 .col("amount", \.amount), .col("recordedAt", \.recordedAt),
             ],
+            describe: { [$1.task($0.taskID), CommandLineDate.short($0.recordedAt)] },
+            describedFields: ["taskID", "quantityGoalID", "recordedAt"],
             sortRows: { ($0.recordedAt, $0.id) < ($1.recordedAt, $1.id) },
             makeEmpty: { TaskQuantityEntry(id: UUID(), taskID: UUID(), amount: 1, recordedAt: $0, createdAt: $0, deviceID: $1) }
         )
@@ -796,6 +898,8 @@ nonisolated enum DatabaseSchema {
                 .col("startsAt", \.startsAt), .col("minutes", \.minutes), .col("reason", \.reason),
                 .col("completedAt", \.completedAt), .col("sortOrder", default: 0.0, \.sortOrder),
             ],
+            describe: { [$0.projectID == nil ? $0.dayKey : $1.task($0.projectID), $0.kindRaw, $1.task($0.taskID), $0.taskID != nil && $0.hasCustomStep ? "– \($0.text)" : $0.text] },
+            describedFields: ["dayKey", "projectID", "kind", "taskID", "text"],
             sortRows: { ($0.dayKey, $0.sortOrder, $0.createdAt, $0.id) < ($1.dayKey, $1.sortOrder, $1.createdAt, $1.id) },
             makeEmpty: { PageLine(dayKey: "", deviceID: $1) }
         )

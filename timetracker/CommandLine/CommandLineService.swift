@@ -274,7 +274,7 @@ nonisolated struct CommandLineService: Sendable {
         // 8. Diff effective changes (for undo), format single-line summary, & derive StoreDomainEvents.
         let postState = try captureWritableState(tables: touchedTables, since: preState, reader: reader)
         let effectiveChanges = diffState(before: preState, after: postState, tables: touchedTables)
-        let changeLines = try formatChanges(effectiveChanges, preState: preState, postState: postState, tableByName: tableByName, reader: reader)
+        let changeLines = try formatChanges(effectiveChanges, tableByName: tableByName, reader: reader)
         let events = deriveEvents(ledgerEvents: ledger.events.union(extraEvents), effectiveChanges: effectiveChanges, preState: preState, postState: postState)
         return (effectiveChanges, changeLines, events)
     }
@@ -558,11 +558,11 @@ nonisolated struct CommandLineService: Sendable {
         for table in tables {
             let live = try table.liveIDs(reader: reader)
             let gone = (preState[table.name] ?? [:]).filter { !live.contains($0.key) && deleted[table.name]?.contains($0.key) != true }
-            let titles = try gone.isEmpty ? [:] : table.titleByID(reader: reader)
+            let names = try gone.isEmpty ? [:] : table.descriptions(of: Set(gone.keys), names: RowNames(reader), reader: reader)
             for (id, row) in gone {
                 let version = known.versions[table.name]?[id.uuidString]
                 if version != nil, version == versions[table.name]?[id]?.toJSON.stringValue { continue }
-                let name = "\(table.name) (\(id.uuidString))\(titles[id].map { " \"\($0)\"" } ?? "")\(table.name == "segments" ? " of session \(row["sessionID"]?.stringValue?.prefix(8) ?? "null"), \(span(of: row))" : "")"
+                let name = "\(table.name) (\(id.uuidString))\(names[id].map { " \"\($0)\"" } ?? "")\(table.name == "segments" ? " of session \(row["sessionID"]?.stringValue?.prefix(8) ?? "null")" : "")"
                 if known.versions[table.name] == nil {
                     unread.append(name)
                     unreadTables.insert(table.name)
@@ -586,10 +586,6 @@ nonisolated struct CommandLineService: Sendable {
         func date(_ value: String?) -> Date? { value.flatMap(CommandLineDate.parse) }
         guard let start = date(segment["startedAt"]?.stringValue) else { return true }
         return start < date(known.to) ?? .distantFuture && date(segment["endedAt"]?.stringValue) ?? .distantFuture > date(known.from) ?? .distantPast
-    }
-
-    private func span(of segment: [String: JSONValue]) -> String {
-        ["startedAt", "endedAt"].map { "\($0) \(segment[$0]?.stringValue.map { CommandLineDate.short($0) } ?? "null")" }.joined(separator: ", ")
     }
 
     @MainActor
@@ -673,65 +669,40 @@ nonisolated struct CommandLineService: Sendable {
         return changes
     }
 
+    /// Each line says which row it is and what changed in it.
     private func formatChanges(
-        _ changes: [CommandLineCommit.RowChange], preState: WritableState, postState: WritableState,
-        tableByName: [String: any AnyDatabaseTable], reader: DatabaseReader
+        _ changes: [CommandLineCommit.RowChange], tableByName: [String: any AnyDatabaseTable], reader: DatabaseReader
     ) throws -> [String] {
         guard !changes.isEmpty else { return [] }
-        let schemas = tableByName.mapValues(\.schemaDescriptor)
-        var titlesCache: [String: [UUID: String]] = [:]
-        func titles(of name: String) throws -> [UUID: String] {
-            if let cached = titlesCache[name] { return cached }
-            var map = try tableByName[name]?.titleByID(reader: reader) ?? [:]
-            if let tf = tableByName[name]?.titleField {
-                for (id, row) in preState[name] ?? [:] where map[id] == nil { map[id] = row[tf]?.stringValue }
-            }
-            titlesCache[name] = map
-            return map
+        let names = try RowNames(reader)
+        let descriptions = try Dictionary(grouping: changes, by: \.table).reduce(into: [:]) { result, item in
+            result[item.key] = try tableByName[item.key]!.descriptions(of: Set(item.value.map(\.id)), names: names, reader: reader)
         }
-        func rowName(_ table: any AnyDatabaseTable, _ row: [String: JSONValue]) throws -> String? {
-            if let tf = table.titleField { return row[tf]?.stringValue }
-            let refs = try table.references.compactMap { ref -> String? in
-                guard tableByName[ref.table]?.titleField != nil, let id = row[ref.field]?.stringValue.flatMap(UUID.init(uuidString:)) else { return nil }
-                if id == ref.placeholder { return AppStrings.localized("task.unassigned") }
-                return try titles(of: ref.table)[id]
-            }
-            return refs.isEmpty ? row["titleSnapshot"]?.stringValue : (table.name == "taskCategoryAssignments" ? refs.joined(separator: " → ") : refs.first)
-        }
-        func fmtVal(_ v: JSONValue, isDate: Bool, timeOnly: Bool = false) -> String {
-            switch v {
+        func format(_ value: JSONValue, isDate: Bool, table: String?) -> String {
+            switch value {
             case .null: "null"
             case let .bool(b): b ? "true" : "false"
             case let .int(n): "\(n)"
             case let .double(d): d.rounded() == d ? "\(Int(d))" : "\(d)"
-            case let .string(s): isDate ? CommandLineDate.short(s, timeOnly: timeOnly) : (UUID(uuidString: s) != nil ? String(s.prefix(8)) : s)
-            default: (try? String(decoding: CommandLineCoding.encode(v), as: UTF8.self)) ?? ""
+            case let .string(s) where isDate: CommandLineDate.short(s)
+            case let .string(s): UUID(uuidString: s).map { id in table.flatMap { names.row(id, in: $0) } ?? String(s.prefix(8)) } ?? s
+            default: (try? String(decoding: CommandLineCoding.encode(value), as: UTF8.self)) ?? ""
             }
         }
 
-        return try changes.map { ch in
-            let table = tableByName[ch.table]!, dateFields = table.dateFieldNames, defaults = schemas[ch.table]?.defaults ?? [:]
-            let row = postState[ch.table]?[ch.id] ?? preState[ch.table]?[ch.id] ?? ch.after ?? ch.before ?? [:]
-            let name = try rowName(table, row).flatMap { $0.isEmpty ? nil : $0 }
-            let head = "\(ch.before == nil ? "+" : (ch.after == nil ? "-" : "~")) \(ch.table) \(String(ch.id.uuidString.prefix(8)))\(name.map { " \($0)" } ?? "")"
-            switch (ch.before, ch.after) {
-            case let (nil, .some(after)):
-                var skip = Set(["sortOrder", "titleSnapshot"] + table.references.map(\.field) + [table.titleField].compactMap(\.self))
-                if ch.table == "tasks" { skip.remove("parentID") }
-                let parts = after.keys.sorted().compactMap { k -> String? in
-                    guard !skip.contains(k), let v = after[k], v != .null, defaults[k] != v else { return nil }
-                    return "\(k) \(fmtVal(v, isDate: dateFields.contains(k)))"
-                }
-                return parts.isEmpty ? head : "\(head)  \(parts.joined(separator: ", "))"
-            case let (.some(before), .some(after)):
-                let parts = after.keys.sorted().map { k -> String in
-                    let isDate = dateFields.contains(k), old = before[k] ?? .null, new = after[k] ?? .null
-                    let sameDay = isDate && old.stringValue != nil && old.stringValue?.prefix(10) == new.stringValue?.prefix(10)
-                    return "\(k) \(fmtVal(old, isDate: isDate, timeOnly: sameDay)) → \(fmtVal(new, isDate: isDate, timeOnly: sameDay))"
-                } + (ch.table == "segments" && after["taskID"] != nil ? [span(of: row)] : [])
-                return parts.isEmpty ? head : "\(head)  \(parts.joined(separator: ", "))"
-            default: return ch.table == "segments" ? "\(head)  \(span(of: row))" : head
+        return changes.map { ch in
+            let table = tableByName[ch.table]!, dates = table.dateFieldNames, defaults = table.schemaDescriptor.defaults
+            let tables = Dictionary(uniqueKeysWithValues: table.references.map { ($0.field, $0.table) })
+            func text(_ field: String, _ value: JSONValue?) -> String { format(value ?? .null, isDate: dates.contains(field), table: tables[field]) }
+            let sign = ch.before == nil ? "+" : (ch.after == nil ? "-" : "~")
+            let head = [sign, ch.table, String(ch.id.uuidString.prefix(8)), descriptions[ch.table]?[ch.id]].compactMap(\.self).joined(separator: " ")
+            let fields = (ch.after ?? [:]).keys.sorted().compactMap { field -> String? in
+                let new = ch.after?[field]
+                if let before = ch.before { return "\(field) \(text(field, before[field])) → \(text(field, new))" }
+                let isPlain = field == "sortOrder" || new == .null || new == defaults[field] || table.describedFields.contains(field)
+                return isPlain ? nil : "\(field) \(text(field, new))"
             }
+            return fields.isEmpty ? head : "\(head)  \(fields.joined(separator: ", "))"
         }
     }
 

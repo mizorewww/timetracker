@@ -80,10 +80,11 @@ final class CommandLineTransaction {
         }
         let days = try changesDays ? recurrence.currentDays() : [:]
         for stop in commit.stops { _ = try StoreScopedTimerCommandCoordinator.stop(segmentID: stop.segmentID, note: stop.note, in: ledger) }
+        let running = try edits["inboxItems"] == nil ? nil : StoreScopedInboxCommandCoordinator.trackedTaskID(at: now, context: context)
 
         for table in rows.tables where !time.union(["taskRecurrenceRules", "taskQuantityEntries"]).contains(table.name) { try put(table.name) }
         try placeTasks()
-        try fillInbox()
+        try fillInbox(running: running)
         try planLines()
 
         try events.formUnion(saveRules())
@@ -261,12 +262,12 @@ final class CommandLineTransaction {
         }
     }
 
-    /// A new inbox item remembers the task that is running.
-    private func fillInbox() throws {
+    /// A new inbox item remembers the task that was running, also where the
+    /// script stops it.
+    private func fillInbox(running: UUID?) throws {
         let named = (edits["inboxItems"] ?? []).filter { $0.fields["title"] != nil }
         guard !named.isEmpty else { return }
         let items = try DatabaseSchema.inboxItemsTable.fetchWinners(reader: reader).latestByID()
-        let running = try StoreScopedInboxCommandCoordinator.trackedTaskID(at: now, context: context)
         for edit in named {
             items[edit.id]?.suggestionRevisionID = UUID()
             if edit.isNew, edit.fields["trackedTaskID"] == nil { items[edit.id]?.trackedTaskID = running }

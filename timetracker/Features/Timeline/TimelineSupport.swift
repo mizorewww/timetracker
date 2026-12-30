@@ -289,7 +289,13 @@ final class TimelinePlanActions {
                 nameKey = "undo.timeline.resizedFormat"
             }
         } else {
-            (body, nameKey) = (text("timeline.undo.movedFormat", placeText(after, from: day(for: before))), "undo.timeline.movedFormat")
+            var place = placeText(after, from: day(for: before))
+            if before.startsAt != nil, after.startsAt == nil {
+                place += " · " + text("timeline.replan.unscheduled")
+            } else if before.minutes != after.minutes, let end = after.end {
+                place += "–" + TimeDisplayFormatter.hourMinute(end)
+            }
+            (body, nameKey) = (text("timeline.undo.movedFormat", place), "undo.timeline.movedFormat")
         }
         if change.isRenamed {
             body = body.map { text("timeline.undo.renamedAndFormat", $0.prefix(1).lowercased(with: AppStrings.resolvedLocale) + $0.dropFirst()) } ?? text("timeline.undo.renamed")

@@ -215,7 +215,8 @@ extension SceneContext {
     }
 }
 
-/// Starts or stops a task's timer.
+/// Starts or stops a task's timer. It has no menu: a finger that is slow to scroll would open it
+/// and run what it is lifted on.
 final class TaskTimerButton: PressableButton {
     enum Style {
         case iconOnly
@@ -226,15 +227,9 @@ final class TaskTimerButton: PressableButton {
     }
 
     var onTap: (() -> Void)?
-    var onStartAlongside: (() -> Void)? {
-        didSet { updateMenu() }
-    }
-
-    private var currentKind: TaskTimerActionKind = .start
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        showsMenuAsPrimaryAction = false
         setContentHuggingPriority(.required, for: .horizontal)
         setContentCompressionResistancePriority(.required, for: .horizontal)
         NSLayoutConstraint.activate([
@@ -301,8 +296,6 @@ final class TaskTimerButton: PressableButton {
             ? IconView.maximumContentSizeCategory
             : nil
         self.configuration = configuration
-        currentKind = kind
-        updateMenu()
         accessibilityLabel = kind.accessibilityLabel(for: taskTitle)
         toolTip = configuration.title == nil ? kind.title : nil
         accessibilityHint = kind.accessibilityHint
@@ -337,16 +330,5 @@ final class TaskTimerButton: PressableButton {
             },
             startAlongsideAction(onAlongside),
         ]
-    }
-
-    private func updateMenu() {
-        guard currentKind == .switchTimer, onStartAlongside != nil else {
-            menu = nil
-            return
-        }
-        menu = RowAction.menu(Self.switchOrAlongsideActions(
-            onSwitch: { [weak self] in self?.onTap?() },
-            onAlongside: { [weak self] in self?.onStartAlongside?() }
-        ))
     }
 }

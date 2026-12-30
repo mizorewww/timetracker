@@ -69,7 +69,6 @@ final class HomeSupplementarySectionsBuilder {
                 minimumHeight: Theme.timerCardHeight,
                 actions: TaskActions(task: task, context: context, presenter: presenter),
                 onTimer: { [context] in context.toggleTimer(for: task.id) },
-                onStartAlongside: { [context] in context.start(task, alongside: true) },
                 onSelect: { [context] in
                     TaskTimerButton.playFeedback()
                     context.toggleTimer(for: task.id)

@@ -340,10 +340,6 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self, let latest = store.task(for: taskID) else { return }
                 context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask.id)
             },
-            onStartAlongside: { [weak self] in
-                guard let self, let latest = store.task(for: taskID) else { return }
-                context.start(store.rowActionTarget(for: latest).actionTask, alongside: true)
-            },
             onNotesChange: { [weak self] text in
                 guard let self else { return }
                 if draftBeforeNotes == nil { draftBeforeNotes = session.stored }

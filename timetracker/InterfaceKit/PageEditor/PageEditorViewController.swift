@@ -223,11 +223,6 @@ class PageEditorViewController: ListViewController {
         context.toggleTimer(for: task.id)
     }
 
-    func startTimerAlongside(_ line: PageEditorLine) {
-        guard let task = workTask(of: line) else { return }
-        context.start(task, alongside: true)
-    }
-
     // MARK: - Shared Helpers
 
     func taskTimerState(

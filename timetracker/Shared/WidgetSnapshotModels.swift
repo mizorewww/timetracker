@@ -14,17 +14,16 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     var settlesAt: Date? = nil
 
     func timerRows(at date: Date) -> [WidgetTimerSnapshot?] {
-        activeTimers.shown(until: unsettled(at: date))
+        activeTimers.shown(settlesAt: settlesAt, at: date)
     }
 
-    /// The task before, to go back to. Until it is settled only without a running
-    /// timer: a second tap on it would otherwise go back again.
+    /// The task to go back to once the rows are settled. Before, only the row of that timer offers it.
     func previousTimer(at date: Date) -> WidgetRecentTaskSnapshot? {
-        unsettled(at: date) == nil || activeTimers.running.isEmpty ? previousTimer : nil
+        isSettled(at: date) ? previousTimer : nil
     }
 
-    private func unsettled(at date: Date) -> Date? {
-        settlesAt.flatMap { date < $0 ? $0 : nil }
+    func isSettled(at date: Date) -> Bool {
+        settlesAt.map { $0 <= date } ?? true
     }
 
     /// What is suggested from the newest slot that has begun by `date`.
@@ -36,23 +35,50 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// How many suggestions a widget shows.
     static let tileCount = 3
 
-    /// A task that is still suggested keeps the place it has in `old`; a new one
-    /// takes the place of the one that went. The hours of a day follow on each other.
+    struct Tile {
+        let task: WidgetRecentTaskSnapshot
+        /// False while another task may still be drawn in its place.
+        let isReady: Bool
+        let isRunning: Bool
+    }
+
+    func tile(_ index: Int, at date: Date) -> Tile? {
+        let tasks = suggestedTasks(at: date)
+        guard tasks.indices.contains(index) else { return nil }
+        let before = suggestedTasks(at: date.addingTimeInterval(-TimerPlaces.hold))
+        return Tile(
+            task: tasks[index],
+            isReady: before.isEmpty || (before.indices.contains(index) && before[index].taskID == tasks[index].taskID),
+            isRunning: activeTimers.running.contains { $0.taskID == tasks[index].taskID }
+        )
+    }
+
+    /// When something looks different without a new snapshot.
+    var changeDates: [Date] {
+        suggestions.flatMap { [$0.from, $0.from.addingTimeInterval(TimerPlaces.hold)] } + (settlesAt.map { [$0, $0.addingTimeInterval(TimerPlaces.hold)] } ?? [])
+    }
+
+    /// A task that is still suggested keeps the place it has in `old`; a new one takes the
+    /// place of the one that went, but not before `TimerPlaces.hold` is over. The hours of a
+    /// day follow on each other.
     func keepingPlaces(of old: WidgetSnapshot?) -> WidgetSnapshot {
+        guard let old else { return self }
         var result = self
-        let oldTasks = Array(old?.suggestedTasks(at: generatedAt).prefix(Self.tileCount) ?? [])
-        var shown = oldTasks.map(\.taskID)
+        if previousTimer?.taskID != old.previousTimer?.taskID, settlesAt == nil {
+            result.settlesAt = generatedAt.addingTimeInterval(TimerPlaces.hold)
+        }
+        var shown = old.suggestedTasks(at: generatedAt).prefix(Self.tileCount).map(\.taskID)
         for index in suggestions.indices {
             let ranked = suggestions[index].taskIDs
             shown = ranked.prefix(Self.tileCount).keepingPlaces(of: shown)
             result.suggestions[index].taskIDs = shown + ranked.dropFirst(Self.tileCount)
         }
-        if let settlesAt, settlesAt > generatedAt, oldTasks.isEmpty == false,
-           let next = result.suggestions.last(where: { $0.from <= settlesAt })
-        {
-            result.suggestions = [.init(from: generatedAt, taskIDs: oldTasks.map(\.taskID)), .init(from: settlesAt, taskIDs: next.taskIDs)]
-                + result.suggestions.filter { $0.from > settlesAt }
-            result.recentTasks += oldTasks.filter { task in recentTasks.contains { $0.taskID == task.taskID } == false }
+        let change = generatedAt.addingTimeInterval(TimerPlaces.hold)
+        let past = old.suggestions.filter { $0.from <= generatedAt }.suffix(2)
+        if past.isEmpty == false, let next = result.suggestions.last(where: { $0.from <= change }) {
+            result.suggestions = past + [.init(from: change, taskIDs: next.taskIDs)] + result.suggestions.filter { $0.from > change }
+            let pastIDs = Set(past.flatMap { $0.taskIDs.prefix(Self.tileCount) }).subtracting(recentTasks.map(\.taskID))
+            result.recentTasks += old.recentTasks.filter { pastIDs.contains($0.taskID) }
         }
         return result
     }

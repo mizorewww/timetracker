@@ -67,33 +67,47 @@ nonisolated struct SystemSurfaceTimerSnapshot: Codable, Hashable, Identifiable, 
     var iconName: String?
     /// Set once it was stopped: it keeps its row for a while, see `TimerPlaces`.
     var stoppedAt: Date?
+    /// It took the row of one that was stopped just before: its Stop does nothing for a while.
+    var isStopHeld: Bool?
 }
 
 /// The rows of the timers on the widget, the Lock Screen and the Dynamic Island.
 ///
 /// The system may draw a surface long after it changed, and until then a tap lands on what
-/// the new one has in that place. So a running timer never moves, not even when another row
-/// gets free. The row of one that was stopped has no other action for `hold`; then only a
-/// timer that starts can take it.
+/// the new one has in that place. So whatever is in a place acts on what was drawn there, or
+/// does nothing for `hold`. A running timer never moves, not even when another row gets free.
 nonisolated enum TimerPlaces {
     static let hold: TimeInterval = 90
     /// How many rows the surfaces have.
     static let count = 3
 
-    static func rows<Timer>(_ timers: [Timer], start: (Timer) -> Date, end: (Timer) -> Date?) -> [Timer] {
+    /// `isStopHeld` for one that had to take the row of a timer that was stopped just before.
+    static func rows<Timer>(
+        _ timers: [Timer], start: (Timer) -> Date, end: (Timer) -> Date?
+    ) -> [(timer: Timer, isStopHeld: Bool)] {
         timers.sorted { start($0) < start($1) }.reduce(into: []) { rows, timer in
-            let ends = rows.map { end($0) ?? .distantFuture }
+            func ended(_ row: (timer: Timer, isStopHeld: Bool)) -> Date {
+                end(row.timer) ?? .distantFuture
+            }
+            fill(&rows) { ended($0).addingTimeInterval(hold) <= start(timer) }
+            let ends = rows.map(ended)
             let free = ends.map { $0.addingTimeInterval(hold) <= start(timer) }
             if free.contains(false) == false {
-                rows = [timer]
+                rows = [(timer, false)]
             } else if let row = free.firstIndex(of: true) {
-                rows[row] = timer
+                rows[row] = (timer, false)
             } else if rows.count >= count, let first = ends.min(), first <= start(timer), let row = ends.firstIndex(of: first) {
-                // With no row left it takes the one of the timer that was stopped first.
-                rows[row] = timer
+                rows[row] = (timer, true)
             } else {
-                rows.append(timer)
+                rows.append((timer, false))
             }
+        }
+    }
+
+    /// Those there was no room for take the rows that got free.
+    static func fill<Row>(_ rows: inout [Row], isFree: (Row) -> Bool) {
+        while let free = rows.prefix(count).firstIndex(where: isFree), let next = rows.dropFirst(count).firstIndex(where: { isFree($0) == false }) {
+            rows[free] = rows.remove(at: next)
         }
     }
 }
@@ -103,15 +117,22 @@ nonisolated extension [SystemSurfaceTimerSnapshot] {
         filter { $0.stoppedAt == nil }
     }
 
-    /// What the rows show until `settlesAt`, or after it without one; nil for a free one with
-    /// another below it.
-    func shown(until settlesAt: Date?) -> [Element?] {
+    /// What the rows show at `date`; nil for a free one with another below it.
+    func shown(settlesAt: Date?, at date: Date) -> [Element?] {
         // One that was free before the last change stays free.
-        let lastChange = settlesAt?.addingTimeInterval(-TimerPlaces.hold) ?? .distantFuture
+        let lastChange = settlesAt.map { $0 > date ? $0.addingTimeInterval(-TimerPlaces.hold) : date } ?? date
         func isFree(_ timer: Element) -> Bool {
             timer.stoppedAt.map { $0.addingTimeInterval(TimerPlaces.hold) <= lastChange } ?? false
         }
-        return prefix((lastIndex { isFree($0) == false } ?? -1) + 1).map { isFree($0) ? nil : $0 }
+        var rows = self
+        TimerPlaces.fill(&rows, isFree: isFree)
+        for index in rows.indices.prefix(TimerPlaces.count) {
+            let heldSince = rows[index].id == self[index].id
+                ? rows[index].isStopHeld.map { _ in rows[index].startedAt }
+                : self[index].stoppedAt?.addingTimeInterval(TimerPlaces.hold)
+            rows[index].isStopHeld = heldSince.map { $0.addingTimeInterval(TimerPlaces.hold) > date }
+        }
+        return rows.prefix((rows.lastIndex { isFree($0) == false } ?? -1) + 1).map { isFree($0) ? nil : $0 }
     }
 }
 

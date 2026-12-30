@@ -32,6 +32,25 @@ extension Text {
     }
 }
 
+/// For a place that must do nothing: without a button a tap there opens the app.
+struct NoActionIntent: AppIntent {
+    static let title: LocalizedStringResource = "No Action"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        .result()
+    }
+}
+
+struct InertButton<Label: View>: View {
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button(intent: NoActionIntent(), label: label)
+            .buttonStyle(.plain)
+    }
+}
+
 /// Circular red stop button shared by widgets and Watch Smart Stack Live Activities.
 struct CircularStopButton<Intent: AppIntent>: View {
     let intent: Intent

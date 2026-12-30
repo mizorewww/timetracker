@@ -39,6 +39,8 @@ final class LiveActivityCoordinator {
     /// activity is requested until `retry()` or another timer; one that the
     /// system ended is requested again.
     @ObservationIgnored private var shown: (segmentID: UUID, requestedAt: Date)?
+    /// The latest state with an undo.
+    @ObservationIgnored private var offered: LiveActivityTimer?
     /// How long the system keeps an activity running.
     private static let maximumActivityDuration: TimeInterval = 8 * 60 * 60
     /// For the next reconcile only: set by `retry()` and while the feature is off.
@@ -111,7 +113,6 @@ final class LiveActivityCoordinator {
             return
         }
 
-        let staleDate = timer.settlesAt.flatMap { $0 > Date() ? $0 : nil }
         let running = activities.filter { [.pending, .active, .stale].contains($0.activityState) }
         // One that the system ended stays on the Lock Screen for hours.
         for activity in activities
@@ -122,10 +123,13 @@ final class LiveActivityCoordinator {
         // One that is young enough goes on with the next timer: a new one takes seconds to appear.
         var current = running.first { $0.content.state.segmentID == timer.segmentID }
             ?? running.first { $0.attributes.requestedAt.addingTimeInterval(Self.maximumActivityDuration / 2) > Date() }
-        // Once the shown change is undone, the one before it must not be offered in its place.
-        if let undo = timer.undo, let shown = current?.content.state.undo, undo.until < shown.until {
-            timer.undo = nil
+        let now = Date()
+        if let state = current?.content.state, state.previousTaskID != timer.previousTaskID, timer.settlesAt == nil {
+            timer.settlesAt = now.addingTimeInterval(TimerPlaces.hold)
         }
+        if let offered { timer.keepUndoPlace(of: offered) }
+        if timer.undo != nil { offered = timer }
+        let staleDate = timer.settlesAt.flatMap { $0 > now ? $0 : nil }
         let content = ActivityContent(state: timer, staleDate: staleDate)
         if current == nil {
             // Before asking who removed it: turning the feature off removes it

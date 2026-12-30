@@ -22,27 +22,16 @@ struct LockScreenTimerView: View {
 }
 
 extension LiveActivityTimer {
-    /// Once the rows are settled the system draws them as stale.
-    func isSettled(isStale: Bool) -> Bool {
-        isStale || settlesAt == nil
-    }
-
-    /// See `TimerPlaces`.
-    func shownRows(isStale: Bool) -> [SystemSurfaceTimerSnapshot?] {
-        let rows = rows ?? [.init(
-            id: segmentID, taskID: segmentID, title: taskTitle, path: taskPath, startedAt: startedAt,
-            endsAt: endsAt, colorHex: colorHex, iconName: iconName
-        )]
-        return Array(rows.shown(until: isSettled(isStale: isStale) ? nil : settlesAt).prefix(TimerPlaces.count))
-    }
-
     func caption(at index: Int, in shown: [SystemSurfaceTimerSnapshot?]) -> String? {
         let hidden = (runningCount ?? 0) - shown.compactMap(\.self).running.count
         if index == TimerPlaces.count - 1, hidden > 0 {
-            return String(localized: "live.timer.more \(hidden)")
+            return String(format: String(localized: "live.timer.more"), hidden)
         }
-        guard let path = shown[index]?.path, path.isEmpty == false else { return nil }
-        return path
+        guard let row = shown[index] else { return nil }
+        if let stoppedAt = row.stoppedAt {
+            return ElapsedClockFormatter.padded(Int(stoppedAt.timeIntervalSince(row.startedAt)))
+        }
+        return row.path.isEmpty ? nil : row.path
     }
 }
 
@@ -58,7 +47,7 @@ struct TimerRows: View {
             if index < rows.count, let row = rows[index] {
                 HStack(spacing: 10) {
                     TimerRowTitle(row: row, caption: state.caption(at: index, in: rows))
-                    TimerRowStop(row: row)
+                    TimerRowStop(row: row, undo: state.undo)
                 }
                 .frame(height: TimerRowStop.height)
             } else if index == rows.firstFree {
@@ -135,82 +124,97 @@ struct TimerRowTitle: View {
     }
 }
 
-/// The time and the Stop of one timer. Nothing else is ever in the place of a Stop.
+/// The time and the Stop of one timer, or once it was stopped the undo of that.
 struct TimerRowStop: View {
     static let width: CGFloat = 44
     static let height: CGFloat = 39
+    static let undoWidth: CGFloat = 86
     let row: SystemSurfaceTimerSnapshot
+    let undo: LiveActivityTimer.Undo?
 
     var body: some View {
-        HStack(spacing: 10) {
-            elapsed
-                .font(.subheadline.monospacedDigit().weight(.semibold))
-                .foregroundStyle(.white.opacity(row.stoppedAt == nil ? 1 : 0.66))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 76, alignment: .trailing)
-                .accessibilityIdentifier("liveActivity.lockScreen.timer")
-            if row.stoppedAt == nil {
+        if row.stoppedAt == nil {
+            HStack(spacing: 10) {
+                liveActivityStopwatchText(startedAt: row.startedAt, endsAt: row.endsAt)
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 76, alignment: .trailing)
+                    .accessibilityIdentifier("liveActivity.lockScreen.timer")
+                let isHeld = row.isStopHeld == true
                 CircularStopButton(
                     intent: WidgetStopTimerIntent(segmentID: row.id.uuidString),
                     accessibilityLabel: "\(String(localized: "live.action.stop")), \(row.title)"
                 )
+                .opacity(isHeld ? 0.35 : 1)
+                .allowsHitTesting(isHeld == false)
+                .overlay {
+                    if isHeld { InertButton { Color.clear.contentShape(Rectangle()) } }
+                }
                 .frame(width: Self.width)
-            } else {
-                // It does nothing. Without it the tap would open the app.
-                Button(intent: WidgetStopTimerIntent(segmentID: row.id.uuidString)) {
+            }
+        } else {
+            HStack(spacing: 0) {
+                if let undo, undo.kind == .stop, undo.segmentID == row.id {
+                    Button(intent: LiveActivityUndoTimerIntent(undo: undo)) {
+                        Text(String(localized: "live.action.undoStop"))
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.white)
+                    .buttonBorderShape(.capsule)
+                    .frame(width: Self.undoWidth, height: Self.height)
+                    .accessibilityLabel("\(String(localized: "live.action.undoStop")), \(row.title)")
+                }
+                InertButton {
                     Text(String(localized: "live.timer.stopped"))
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.66))
                         .frame(width: Self.width, height: Self.height)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
             }
-        }
-    }
-
-    private var elapsed: Text {
-        if let stoppedAt = row.stoppedAt {
-            Text(ElapsedClockFormatter.padded(Int(stoppedAt.timeIntervalSince(row.startedAt))))
-        } else {
-            liveActivityStopwatchText(startedAt: row.startedAt, endsAt: row.endsAt)
         }
     }
 }
 
-/// Undo until the rows are settled, and then the task to go back to: a second tap on that one
-/// would otherwise go back again. Each has a place of its own.
+/// Undo of the start until the rows are settled, and then the task to go back to: a second tap
+/// on that one would otherwise go back again. Each has a place of its own.
 struct LiveActivityActionButtons: View {
     let state: TimeTrackingActivityAttributes.ContentState
     let isStale: Bool
 
     var body: some View {
         HStack(spacing: 8) {
-            if isStale == false, let undo = state.undo {
+            if isStale == false, let undo = state.undo, undo.kind == .start {
                 LiveActivityActionButton(
-                    title: title(of: undo),
-                    accessibilityLabel: "\(title(of: undo)), \(undo.taskTitle)",
+                    title: String(localized: "live.action.undoStart"),
+                    accessibilityLabel: "\(String(localized: "live.action.undoStart")), \(undo.taskTitle)",
                     intent: LiveActivityUndoTimerIntent(undo: undo)
                 )
                 .fixedSize(horizontal: true, vertical: false)
             } else {
-                Text(String(localized: "live.action.undoStart"))
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 12)
-                    .fixedSize()
-                    .hidden()
+                InertButton {
+                    Text(String(localized: "live.action.undoStart"))
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .fixedSize()
+                        .opacity(0)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityHidden(true)
             }
             PreviousTimerButton(state: state, isStale: isStale)
                 .frame(maxWidth: .infinity)
         }
         .frame(height: TimerRowStop.height)
-        .padding(.trailing, TimerRowStop.width + 10)
-    }
-
-    private func title(of undo: LiveActivityTimer.Undo) -> String {
-        undo.kind == .start ? String(localized: "live.action.undoStart") : String(localized: "live.action.undoStop")
+        .padding(.trailing, TimerRowStop.undoWidth + TimerRowStop.width)
     }
 }
 

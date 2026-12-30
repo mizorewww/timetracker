@@ -192,7 +192,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
             .filter { $0 <= now && $0.addingTimeInterval(TimerPlaces.hold) > now }.max()?.addingTimeInterval(TimerPlaces.hold)
         let timerRows = TimerPlaces.rows(recentTimers, start: \.startedAt, end: \.endedAt)
             .prefix(SystemSurfaceLimits.maximumActiveTimers)
-            .map { segment in
+            .map { segment, isStopHeld in
                 let display = TrackedTaskDisplay.resolve(
                     taskID: segment.taskID,
                     task: tree.taskByID[segment.taskID],
@@ -208,7 +208,8 @@ actor CommittedMutationSystemSurfaceMaterializer {
                     endsAt: focusEndBySessionID[segment.sessionID],
                     colorHex: display.visual.colorHex,
                     iconName: display.visual.symbolName,
-                    stoppedAt: segment.endedAt
+                    stoppedAt: segment.endedAt,
+                    isStopHeld: isStopHeld ? true : nil
                 )
             }
         let widgetSnapshot = WidgetSnapshotProjection.snapshot(

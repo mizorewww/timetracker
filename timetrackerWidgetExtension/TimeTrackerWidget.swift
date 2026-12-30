@@ -28,26 +28,25 @@ struct ActiveTimerProvider: TimelineProvider {
             return
         }
         var dates = [now]
-        dates += Set(snapshot.suggestions.map(\.from) + [snapshot.settlesAt].compactMap(\.self)).filter { $0 > now }.sorted()
+        dates += Set(snapshot.changeDates).filter { $0 > now }.sorted()
         let entries = dates.map { ActiveTimerEntry(date: $0, snapshot: snapshot) }
         completion(Timeline(entries: entries, policy: .never))
     }
 
     private static func previewSnapshot(now: Date = Date()) -> WidgetSnapshot {
-        let taskID = UUID(uuidString: "510DF5D1-2F55-41E6-A0D5-6E5B6BD13A5A")!
-        let sample = WidgetRecentTaskSnapshot(
-            taskID: taskID,
-            title: localized("widget.preview.task"),
-            path: localized("widget.preview.path"),
-            colorHex: "3478F6",
-            iconName: "hammer.fill"
+        let next = WidgetRecentTaskSnapshot(
+            taskID: UUID(uuidString: "510DF5D1-2F55-41E6-A0D5-6E5B6BD13A5A")!,
+            title: localized("widget.preview.nextTask"),
+            path: "",
+            colorHex: "34C759",
+            iconName: "book.fill"
         )
         return WidgetSnapshot(
             generatedAt: now,
             activeTimers: [
                 WidgetTimerSnapshot(
                     id: UUID(uuidString: "E13DC2F2-4F2B-46A0-8FF0-7BA77252B86B")!,
-                    taskID: taskID,
+                    taskID: UUID(uuidString: "2C1C1D55-0B1B-4D43-9A63-5B4B3F1E8A10")!,
                     title: localized("widget.preview.task"),
                     path: localized("widget.preview.path"),
                     startedAt: now.addingTimeInterval(-15 * 60),
@@ -55,9 +54,9 @@ struct ActiveTimerProvider: TimelineProvider {
                     iconName: "hammer.fill"
                 ),
             ],
-            recentTasks: [sample],
-            suggestions: [SystemSurfaceSuggestionSlot(from: now, taskIDs: [taskID])],
-            previousTimer: sample
+            recentTasks: [next],
+            suggestions: [SystemSurfaceSuggestionSlot(from: now, taskIDs: [next.taskID])],
+            previousTimer: next
         )
     }
 }

@@ -23,7 +23,7 @@ struct TimeTrackerLiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     // The first row is beside the camera: below it is only room for two more.
                     if let first {
-                        TimerRowTitle(row: first, caption: nil, isNarrow: true)
+                        TimerRowTitle(row: first, caption: context.state.caption(at: 0, in: [first]), isNarrow: true)
                             .frame(height: TimerRowStop.height)
                     } else {
                         PreviousTimerButton(state: context.state, isStale: context.isStale)
@@ -31,7 +31,7 @@ struct TimeTrackerLiveActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if let first {
-                        TimerRowStop(row: first)
+                        TimerRowStop(row: first, undo: context.state.undo)
                             .frame(height: TimerRowStop.height)
                     }
                 }

@@ -36,7 +36,7 @@ struct SmallWidgetContent: View {
     let date: Date
 
     var body: some View {
-        WidgetTimerRows(snapshot: snapshot, date: date, suggestion: snapshot.suggestedTasks(at: date).first)
+        WidgetTimerRows(snapshot: snapshot, date: date, suggestion: snapshot.tile(0, at: date).flatMap { $0.isReady ? $0.task : nil })
             .padding(contentMargins)
     }
 }

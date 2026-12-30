@@ -19028,19 +19028,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ worked"
+            "value": "%@ tracked"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已投入 %@"
+            "value": "已记 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已投入 %@"
+            "value": "已記 %@"
           }
         }
       }

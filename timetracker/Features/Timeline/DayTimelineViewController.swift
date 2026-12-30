@@ -6,7 +6,7 @@ import UIKit
 /// drag/resize placeholder, and Apple-Calendar-style resize handles.
 final class DayTimelineViewController: UIViewController,
     UICollectionViewDataSource, UICollectionViewDelegate,
-    UICollectionViewDragDelegate, UICollectionViewDropDelegate, UIGestureRecognizerDelegate
+    UICollectionViewDragDelegate, UICollectionViewDropDelegate, UIGestureRecognizerDelegate, UIPointerInteractionDelegate
 {
     let context: SceneContext
     var onSelectDay: ((Date) -> Void)?
@@ -56,6 +56,9 @@ final class DayTimelineViewController: UIViewController,
     }
 
     private let canvasTap = UITapGestureRecognizer()
+    /// A pointer drags the edge of a block at once, a finger the handles of a selected one.
+    private let edgePan = UIPanGestureRecognizer()
+    private var pointedEdge: (lineID: UUID, edge: TimelineResizeOverlayView.Edge, startY: CGFloat)?
     private lazy var clock = PageClock { [weak self] in self?.setNeedsUpdateProperties() }
 
     private lazy var planCellReg = UICollectionView.CellRegistration<TimelinePlanBlockCell, TimelinePlanBlockItem> { [weak self] cell, _, item in
@@ -160,8 +163,16 @@ final class DayTimelineViewController: UIViewController,
         canvasTap.cancelsTouchesInView = false
         canvasTap.delegate = self
         collectionView.addGestureRecognizer(canvasTap)
+        edgePan.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
+        edgePan.delegate = self
+        edgePan.addTarget(self, action: #selector(handleEdgePan))
+        collectionView.addGestureRecognizer(edgePan)
+        collectionView.addInteraction(UIPointerInteraction(delegate: self))
 
-        resizeOverlay.onResize = { [weak self] in self?.handleOverlayResize(edge: $0, state: $1, dy: $2) }
+        resizeOverlay.onResize = { [weak self] in
+            guard let self, let selectedResizeLineID else { return }
+            handleResize(lineID: selectedResizeLineID, edge: $0, state: $1, dy: $2)
+        }
         columnDividerView.backgroundColor = UIColor.separator.withAlphaComponent(0.45)
         columnDividerView.isUserInteractionEnabled = false
         emptyPlanHintLabel.textColor = .secondaryLabel
@@ -505,11 +516,43 @@ final class DayTimelineViewController: UIViewController,
         resizeOverlay.isHidden = true
     }
 
-    private func handleOverlayResize(edge: TimelineResizeOverlayView.Edge, state: UIGestureRecognizer.State, dy: CGFloat) {
+    /// The edge of a block within a few points, that of the block below the pointer first.
+    private func planEdge(at point: CGPoint) -> (lineID: UUID, edge: TimelineResizeOverlayView.Edge, frame: CGRect)? {
+        guard let g = geometry, activeResize == nil, !resizeOverlay.hitsHandle(atSuperviewPoint: point) else { return nil }
+        let reach: CGFloat = 6
+        return planItems.compactMap { item -> (lineID: UUID, edge: TimelineResizeOverlayView.Edge, frame: CGRect)? in
+            guard let frame = layout.frameForPlanBlock(lineID: item.lineID), frame.insetBy(dx: 0, dy: -reach).contains(point) else { return nil }
+            let full = item.placement.fullInterval
+            if abs(point.y - frame.minY) <= reach, full.start >= g.dayInterval.start { return (item.lineID, .top, frame) }
+            if abs(point.y - frame.maxY) <= reach, full.end <= g.dayInterval.end { return (item.lineID, .bottom, frame) }
+            return nil
+        }
+        .min { $0.frame.contains(point) && !$1.frame.contains(point) }
+    }
+
+    @objc private func handleEdgePan(_ pan: UIPanGestureRecognizer) {
+        guard let pointedEdge else { return }
+        handleResize(lineID: pointedEdge.lineID, edge: pointedEdge.edge, state: pan.state, dy: pan.location(in: collectionView).y - pointedEdge.startY)
+    }
+
+    func pointerInteraction(_: UIPointerInteraction, regionFor request: UIPointerRegionRequest, defaultRegion _: UIPointerRegion) -> UIPointerRegion? {
+        planEdge(at: request.location).map { found in
+            let y = found.edge == .top ? found.frame.minY : found.frame.maxY
+            return UIPointerRegion(rect: CGRect(x: found.frame.minX, y: y - 6, width: found.frame.width, height: 12), identifier: "\(found.lineID) \(found.edge)")
+        }
+    }
+
+    func pointerInteraction(_: UIPointerInteraction, styleFor _: UIPointerRegion) -> UIPointerStyle? {
+        let style = UIPointerStyle(shape: .horizontalBeam(length: 24), constrainedAxes: .vertical)
+        style.accessories = [.arrow(.top), .arrow(.bottom)]
+        return style
+    }
+
+    private func handleResize(lineID: UUID, edge: TimelineResizeOverlayView.Edge, state: UIGestureRecognizer.State, dy: CGFloat) {
         guard let g = geometry else { return }
         switch state {
         case .began:
-            guard let lineID = selectedResizeLineID, let line = store.pageLine(id: lineID), let interval = store.plannedInterval(for: line) else { return }
+            guard let line = store.pageLine(id: lineID), let interval = store.plannedInterval(for: line) else { return }
             UndoToast.dismiss(in: view.window)
             activeResize = (lineID, line.dayKey, edge, interval, interval)
             resizeOverlay.setChromeVisible(false)
@@ -598,7 +641,20 @@ final class DayTimelineViewController: UIViewController,
 
     func scrollViewDidScroll(_: UIScrollView) { if activeDrop != nil { updateDropPlaceholder() } }
 
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard recognizer === edgePan else { return true }
+        let point = touch.location(in: collectionView)
+        pointedEdge = planEdge(at: point).map { ($0.lineID, $0.edge, point.y) }
+        return pointedEdge != nil
+    }
+
+    /// Else the block would be moved.
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        recognizer === edgePan && other.view === collectionView
+    }
+
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer !== edgePan else { return true }
         let point = gestureRecognizer.location(in: collectionView)
         guard activeResize == nil, !resizeOverlay.hitsHandle(atSuperviewPoint: point), !(collectionView.hitTest(point, with: nil) is UIControl) else { return false }
         if selectedResizeLineID != nil { return true }

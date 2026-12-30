@@ -720,7 +720,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gross and wall time, comparisons, and definitions."
+            "value": "Total and actual time, comparisons, and definitions."
           }
         },
         "zh-Hans": {
@@ -881,19 +881,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Groups root tasks into work, study, life, or custom contexts."
+            "value": "The time of each category, with everything in it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按工作、学习、生活或自定义语境汇总根任务。"
+            "value": "每个分类一共花了多少时间。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按工作、學習、生活或自訂語境彙總根任務。"
+            "value": "每個分類一共花了多少時間。"
           }
         }
       }
@@ -950,7 +950,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bars show each day’s Wall Time, the line its Gross Time."
+            "value": "Bars show each day’s Actual Time, the line its Total Time."
           }
         },
         "zh-Hans": {
@@ -1019,19 +1019,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Decision Summary"
+            "value": "Key Points"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "决策摘要"
+            "value": "要点"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "決策摘要"
+            "value": "要點"
           }
         }
       }
@@ -1226,19 +1226,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task A and Task B both run from 9:00 to 9:30. Gross Time is 1 hr, Wall Time is 30 min, and Overlap Excess is 30 min."
+            "value": "Task A and Task B both run from 9:00 to 9:30. Total Time is 1 hr, Actual Time is 30 min, and 30 min are counted twice."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任务 A 和任务 B 都从 9:00 运行到 9:30：累计时间为 1 小时，实际时间为 30 分钟，并发超额为 30 分钟。"
+            "value": "任务 A 和任务 B 都从 9:00 记到 9:30：累计时间为 1 小时，实际时间为 30 分钟，重复计入 30 分钟。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "任務 A 和任務 B 都從 9:00 執行到 9:30：累計時間為 1 小時，實際時間為 30 分鐘，並行超額為 30 分鐘。"
+            "value": "任務 A 和任務 B 都從 9:00 記到 9:30：累計時間為 1 小時，實際時間為 30 分鐘，重複計入 30 分鐘。"
           }
         }
       }
@@ -1318,19 +1318,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows how much time Gross counts more than once because timers overlap."
+            "value": "How much Total Time counts more than once."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "表示累计时间因计时重叠而被重复计算了多少。"
+            "value": "累计时间里重复算了多少。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "表示累計時間因計時重疊而被重複計算了多少。"
+            "value": "累計時間裡重複算了多少。"
           }
         }
       }
@@ -1341,7 +1341,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calculation: Gross Time − Wall Time."
+            "value": "Calculation: Total Time − Actual Time."
           }
         },
         "zh-Hans": {
@@ -1364,19 +1364,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gross, Wall, and Overlap answer different questions when timers run at the same time."
+            "value": "They differ when timers run at the same time."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "多个计时器同时运行时，累计时间、实际时间和并发超额回答的是不同问题。"
+            "value": "同时记几件事时，这三个数字会不一样。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "多個計時器同時執行時，累計時間、實際時間和並行超額回答的是不同問題。"
+            "value": "同時記幾件事時，這三個數字會不一樣。"
           }
         }
       }
@@ -1387,19 +1387,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Definitions"
+            "value": "What These Numbers Mean"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "术语"
+            "value": "这些数字的意思"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "術語"
+            "value": "這些數字的意思"
           }
         }
       }
@@ -2008,19 +2008,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parallel timers are inflating total task time. Review overlap before making decisions."
+            "value": "Some timers ran at the same time, so Total Time is more than the time that passed. Check which ones."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "并行计时正在抬高累计时间，做决策前建议先检查重叠。"
+            "value": "有几段是同时计时的，所以累计时间比实际时间多。可以看看是哪几段。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "並行計時正在抬高累計時間，做決策前建議先檢查重疊。"
+            "value": "有幾段是同時計時的，所以累計時間比實際時間多。可以看看是哪幾段。"
           }
         }
       }
@@ -2215,19 +2215,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overlap Excess"
+            "value": "Counted Twice"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "并发超额"
+            "value": "重复计入"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "並行超額"
+            "value": "重複計入"
           }
         }
       }
@@ -2307,19 +2307,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Concurrent records: %d · Tasks: %d"
+            "value": "%d timers at once · %d tasks"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "并发记录：%d · 任务：%d"
+            "value": "同时 %d 条记录 · %d 个任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "並行記錄：%d · 任務：%d"
+            "value": "同時 %d 筆記錄 · %d 個任務"
           }
         }
       }
@@ -2330,19 +2330,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Concurrent records: %d · Task: %d"
+            "value": "%d timers at once · %d task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "并发记录：%d · 任务：%d"
+            "value": "同时 %d 条记录 · %d 个任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "並行記錄：%d · 任務：%d"
+            "value": "同時 %d 筆記錄 · %d 個任務"
           }
         }
       }
@@ -2353,19 +2353,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Excess"
+            "value": "Extra"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "超额"
+            "value": "多计"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "超額"
+            "value": "多計"
           }
         }
       }
@@ -2376,19 +2376,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ excess"
+            "value": "%@ extra"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "超额 %@"
+            "value": "多计 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "超額 %@"
+            "value": "多計 %@"
           }
         }
       }
@@ -2399,19 +2399,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Excess from simultaneous records"
+            "value": "From timers at the same time"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "并发记录额外计入"
+            "value": "同时计时多算的部分"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "並行記錄額外計入"
+            "value": "同時計時多算的部分"
           }
         }
       }
@@ -2422,19 +2422,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d more windows · Hidden excess: %@"
+            "value": "%d more times · %@ extra"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更多时段：%d · 隐藏超额：%@"
+            "value": "还有 %d 段 · 多计 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "更多時段：%d · 隱藏超額：%@"
+            "value": "還有 %d 段 · 多計 %@"
           }
         }
       }
@@ -2445,19 +2445,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d more window · Hidden excess: %@"
+            "value": "%d more time · %@ extra"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更多时段：%d · 隐藏超额：%@"
+            "value": "还有 %d 段 · 多计 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "更多時段：%d · 隱藏超額：%@"
+            "value": "還有 %d 段 · 多計 %@"
           }
         }
       }
@@ -2514,19 +2514,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each row separates the wall-clock window from extra Gross Time. With N concurrent records, excess is (N − 1) × the window length."
+            "value": "Each row is a time when several timers ran. Extra is what Total Time counts beyond the time that passed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每行分别显示真实时段和多计入的累计时间。N 条记录并发时，超额 =（N − 1）× 时段长度。"
+            "value": "每一行是几件事同时计时的一段。“多计”是累计时间比实际时间多算的部分。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每列分別顯示真實時段和多計入的累計時間。N 筆記錄並行時，超額 =（N − 1）× 時段長度。"
+            "value": "每一列是幾件事同時計時的一段。「多計」是累計時間比實際時間多算的部分。"
           }
         }
       }
@@ -2560,19 +2560,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overlap Excess"
+            "value": "Timers at the Same Time"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "并发超额明细"
+            "value": "同时计时的时段"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "並行超額明細"
+            "value": "同時計時的時段"
           }
         }
       }
@@ -3135,19 +3135,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Root Task Distribution"
+            "value": "Time by Project"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "根任务分布"
+            "value": "各项目的时间"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "根任務分布"
+            "value": "各專案的時間"
           }
         }
       }
@@ -3217,6 +3217,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "這個範圍還沒有計時"
+          }
+        }
+      }
+    },
+    "analytics.summary.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When several things are timed at once, total time adds each of them; actual time counts the clock once."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "几件事同时计时的时候，累计时间把每件都算上，实际时间只算一次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "幾件事同時計時的時候，累計時間把每件都算上，實際時間只算一次。"
           }
         }
       }
@@ -6539,19 +6562,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose the default range and the tasks shown in Analytics heatmaps. Every selection includes its subtasks. Repeating tasks count for their repeating template; ordinary parent tasks and subtasks can still have separate heatmaps."
+            "value": "Choose the default range and the tasks shown in Analytics heatmaps. Every selection includes its subtasks. All days of a repeating task count together."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择“分析”中热力图的默认范围和任务。每项选择都会包含其子任务；重复任务汇总到重复模板，普通父子任务仍可分别显示热力图。"
+            "value": "选择“分析”中热力图的默认范围和任务。每项都包含它的子任务；重复任务会把每一次合在一起。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇「分析」中熱力圖的預設範圍和任務。每項選擇都會包含其子任務；重複任務會彙總到重複範本，普通父子任務仍可分別顯示熱力圖。"
+            "value": "選擇「分析」中熱力圖的預設範圍和任務。每項都包含它的子任務；重複任務會把每一次合在一起。"
           }
         }
       }
@@ -6884,7 +6907,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daily gross tracked time for this task and its subtasks. Shades are relative to the busiest day (%@)."
+            "value": "Daily total tracked time for this task and its subtasks. Shades are relative to the busiest day (%@)."
           }
         },
         "zh-Hans": {
@@ -8540,7 +8563,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gross Time"
+            "value": "Total Time"
           }
         },
         "zh-Hans": {
@@ -8563,7 +8586,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wall Time"
+            "value": "Actual Time"
           }
         },
         "zh-Hans": {
@@ -15831,19 +15854,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Repeating Template in Heatmaps"
+            "value": "Show Repeating Task in Heatmaps"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在热力图中显示重复模板"
+            "value": "在热力图中显示这个重复任务"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在熱力圖中顯示重複範本"
+            "value": "在熱力圖中顯示這個重複任務"
           }
         }
       }
@@ -15900,19 +15923,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This heatmap is temporarily unavailable until its repeating template has synced."
+            "value": "This repeating task has not synced yet, so its heatmap cannot be changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重复模板尚未同步完成，暂时无法设置此热力图。"
+            "value": "这个重复任务还没同步完，暂时不能设置热力图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重複範本尚未同步完成，暫時無法設定此熱力圖。"
+            "value": "這個重複任務還沒同步完，暫時不能設定熱力圖。"
           }
         }
       }
@@ -16199,19 +16222,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the repeating template. Record progress on its generated task."
+            "value": "This holds the settings for every repeat. Record amounts on one of its days."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是重复模板。请在生成的任务上记录进度。"
+            "value": "这里是每次重复共用的设置。请在某一天的那一次里记数量。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這是重複範本。請在產生的任務上記錄進度。"
+            "value": "這裡是每次重複共用的設定。請在某一天的那一次裡記數量。"
           }
         }
       }
@@ -16958,19 +16981,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task cannot be used as a repeating template."
+            "value": "This task cannot repeat."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任务不能用作重复模板。"
+            "value": "这个任务不能设为重复。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此任務不能用作重複範本。"
+            "value": "這個任務不能設為重複。"
           }
         }
       }

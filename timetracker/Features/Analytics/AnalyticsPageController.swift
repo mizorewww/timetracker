@@ -94,7 +94,12 @@ final class AnalyticsViewController: AnalyticsPageController {
             }
         })
         return [
-            ListSection(id: "summary", header: header, rows: [summary]),
+            ListSection(
+                id: "summary",
+                header: header,
+                footer: isEmpty ? nil : AppStrings.localized("analytics.summary.footer"),
+                rows: [summary]
+            ),
             ListSection(id: "categories", rows: AnalyticsCategory.allCases.map { category in
                 row(for: category, figure: isEmpty ? nil : category.keyFigure(in: snapshot, range: loaded.request.range))
             }),

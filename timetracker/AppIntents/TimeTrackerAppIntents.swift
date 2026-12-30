@@ -389,11 +389,9 @@ struct TaskNodeEntityQuery: EntityStringQuery {
             context: SystemActionContextProvider.makeContext()
         )
         let todayKey = TaskRecurrenceDayKey.value(for: Date(), timeZone: .autoupdatingCurrent)
-        let tasks = catalog.trackableTasks.filter {
-            suggestedOnly == false
-                || (catalog.recurrence.workTaskID(for: $0.id) == $0.id
-                    && $0.isStartDayInFuture(on: todayKey) == false)
-        }
+        let tasks = suggestedOnly
+            ? TaskRankingInput.suggested(catalog.trackableTasks, recurrence: catalog.recurrence, todayKey: todayKey)
+            : catalog.trackableTasks
         return tasks.map { task in
             TaskNodeAppEntity(
                 id: task.id.uuidString,

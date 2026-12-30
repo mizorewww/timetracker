@@ -2,8 +2,7 @@ import SnapKit
 import UIKit
 
 /// Editable header of a project/task page:
-/// - Icon and color button above the title, not above the circle, which completes
-///   the whole project
+/// - Icon and color button above the title
 /// - Leading completion circle + large multi-line editable title
 /// - All that follows starts below the title, so that a tap a little too high
 ///   lands on the title and not on the circle
@@ -48,7 +47,7 @@ final class ProjectHeaderView: UIView {
     private let stack = UIStackView()
     private let symbolContainer = UIView()
     private let titleContainer = UIView()
-    private let completionButton = CompletionButton()
+    private let completionButton = CompletionButton(alignment: .leading)
     private let titleView = PageTextView(isInteractiveWhenIdle: true)
     private let symbolButton = PressableButton(type: .system)
     private let detailsLabel = UILabel()
@@ -65,9 +64,6 @@ final class ProjectHeaderView: UIView {
     private var completionCenterY: Constraint?
     private var detailsTop: Constraint?
     private var detailsBottom: Constraint?
-    private var symbolLeading: Constraint?
-    private var timerLeading: Constraint?
-    private var notesLeading: Constraint?
     private var separatorHeight: Constraint?
     private var shownTaskID: UUID?
 
@@ -192,12 +188,12 @@ final class ProjectHeaderView: UIView {
         titleContainer.addSubview(titleView)
 
         completionButton.snp.makeConstraints { make in
-            make.leading.equalTo(titleContainer.layoutMarginsGuide)
+            make.leading.equalTo(titleContainer.layoutMarginsGuide).offset(-CompletionButton.leadingInset)
             completionCenterY = make.centerY.equalTo(titleView.snp.top).constraint
             make.bottom.lessThanOrEqualToSuperview()
         }
         symbolButton.snp.makeConstraints { make in
-            symbolLeading = make.leading.equalTo(symbolContainer.layoutMarginsGuide).constraint
+            make.leading.equalTo(symbolContainer.layoutMarginsGuide)
             make.verticalEdges.equalToSuperview()
         }
         titleView.snp.makeConstraints { make in
@@ -228,7 +224,7 @@ final class ProjectHeaderView: UIView {
         timerRow.snp.makeConstraints { make in
             make.top.equalToSuperview().inset(Self.layerSpacing)
             make.bottom.equalToSuperview().inset(4)
-            timerLeading = make.leading.equalTo(timerContainer.layoutMarginsGuide).constraint
+            make.leading.equalTo(timerContainer.layoutMarginsGuide)
             make.trailing.lessThanOrEqualTo(timerContainer.layoutMarginsGuide)
         }
 
@@ -238,8 +234,7 @@ final class ProjectHeaderView: UIView {
         notesContainer.addSubview(notesView)
         notesView.snp.makeConstraints { make in
             make.verticalEdges.equalToSuperview().inset(6)
-            notesLeading = make.leading.equalTo(notesContainer.layoutMarginsGuide).constraint
-            make.trailing.equalTo(notesContainer.layoutMarginsGuide)
+            make.horizontalEdges.equalTo(notesContainer.layoutMarginsGuide)
         }
 
         separator.backgroundColor = .separator
@@ -255,6 +250,7 @@ final class ProjectHeaderView: UIView {
         for view in [stack, symbolContainer, titleContainer, chipsView, timerContainer, notesContainer, separatorContainer] {
             view.preservesSuperviewLayoutMargins = true
         }
+        chipsView.contentInsets = .init(top: Self.layerSpacing, leading: 0, bottom: 0, trailing: 0)
         stack.axis = .vertical
         stack.spacing = 2
         stack.pin(to: self)
@@ -288,12 +284,6 @@ final class ProjectHeaderView: UIView {
         detailsTop?.update(offset: -verticalMargin)
         detailsBottom?.update(inset: verticalMargin)
 
-        let titleLeading = completionButton.intrinsicContentSize.width + Self.titleSpacing
-        symbolLeading?.update(offset: titleLeading)
-        chipsView.contentInsets = .init(top: Self.layerSpacing, leading: titleLeading, bottom: 0, trailing: 0)
-        timerLeading?.update(offset: titleLeading)
-        notesLeading?.update(offset: titleLeading)
-
         separatorHeight?.update(offset: 1 / max(traitCollection.displayScale, 1))
     }
 }
@@ -310,7 +300,7 @@ final class ProjectCompletedRowView: UIView {
 
     var onToggle: (() -> Void)?
 
-    private let completionButton = CompletionButton()
+    private let completionButton = CompletionButton(alignment: .leading)
     private let titleLabel = UILabel()
     private let completedLabel = UILabel()
     private let textStack = UIStackView()

@@ -99,6 +99,7 @@ final class ProjectChecklistSection {
         var row = ListRow(id: rowID, configuration: { [weak self] _ in
             ViewConfiguration<ChecklistRowView>(
                 insets: .init(top: 0, leading: 0, bottom: 0, trailing: 8),
+                leadingOutset: CompletionButton.leadingInset,
                 make: {
                     let row = ChecklistRowView()
                     row.trailing.addArrangedSubview(ChecklistSymbolButton())

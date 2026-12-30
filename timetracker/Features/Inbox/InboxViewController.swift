@@ -120,7 +120,7 @@ final class InboxViewController: ListViewController {
             id: id,
             content: [item.clientMutationID, item.title, item.isCompleted, subtitle, menu.map(\.title)] as [AnyHashable?],
             configuration: { _ in
-                ViewConfiguration<ChecklistRowView>(insets: .zero) { row in
+                ViewConfiguration<ChecklistRowView>(insets: .zero, leadingOutset: CompletionButton.leadingInset) { row in
                     row.configure(content)
                 }
             }

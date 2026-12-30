@@ -444,7 +444,7 @@ final class ProjectPageViewController: PageEditorViewController {
             content: [AnyHashable(content), menu.map(\.title)],
             configuration: { [weak self] _ in
                 ViewConfiguration<ProjectCompletedRowView>(
-                    insets: .init(top: 0, leading: 12, bottom: 0, trailing: 12)
+                    insets: .init(top: 0, leading: 16, bottom: 0, trailing: 12), leadingOutset: CompletionButton.leadingInset
                 ) { view in
                     view.configure(content)
                     view.onToggle = {

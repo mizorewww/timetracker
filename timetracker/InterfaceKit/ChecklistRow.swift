@@ -3,17 +3,19 @@ import UIKit
 
 /// The circle that marks a checklist or Inbox item done.
 final class CompletionButton: PressableButton {
-    /// Leading card margin so the hit target starts right at the card's edge.
-    private static let leadingInset: CGFloat = 16
+    /// How far the hit target reaches into the margin of the row. The button starts that much before the
+    /// margin, so that the circle stands where rows without one begin.
+    static let leadingInset: CGFloat = 16
     /// Between an icon and its title in other rows.
     private static let trailingInset: CGFloat = 12
     /// Matches `ChecklistRowView`'s vertical text inset so the circle aligns with line 1.
     private static let titleTopInset: CGFloat = 13
 
-    init() {
+    /// `.center` is the place of an `IconView`, `.leading` that of a text.
+    init(alignment: UIControl.ContentHorizontalAlignment = .center) {
         super.init(frame: .zero)
         configuration = .bare
-        contentHorizontalAlignment = .center
+        contentHorizontalAlignment = alignment
         contentVerticalAlignment = .top
         maximumContentSizeCategory = IconView.maximumContentSizeCategory
         setContentHuggingPriority(.required, for: .horizontal)
@@ -31,7 +33,7 @@ final class CompletionButton: PressableButton {
     }
 
     /// The circle and the title line up with `IconView` rows, while the hit area
-    /// spans from the leading edge of the card to the start of the title (>= 44pt).
+    /// spans from the margin of the row to the start of the title (>= 44pt).
     override var intrinsicContentSize: CGSize {
         let iconSide = IconView.side(compatibleWith: traitCollection)
         let width = max(Self.leadingInset + iconSide + Self.trailingInset, Theme.minimumTarget)

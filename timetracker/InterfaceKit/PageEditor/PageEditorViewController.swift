@@ -834,9 +834,8 @@ class PageEditorViewController: ListViewController {
     }
 
     private static func insets(for line: PageEditorLine) -> NSDirectionalEdgeInsets {
-        switch line.kind {
-        case .heading, .text: .init(top: 0, leading: 16, bottom: 0, trailing: 16)
-        case .task: line.task?.isNext == true ? .init(top: 18, leading: 28, bottom: 18, trailing: 28) : .init(top: 0, leading: 12, bottom: 0, trailing: 12)
-        }
+        line.task?.isNext == true
+            ? .init(top: 18, leading: 28, bottom: 18, trailing: 28)
+            : .init(top: 0, leading: 16, bottom: 0, trailing: line.kind == .task ? 12 : 16)
     }
 }

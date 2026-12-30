@@ -34,8 +34,8 @@ final class SplitShellController: UISplitViewController, PageShell {
         preferredDisplayMode = .oneBesideSecondary
         preferredSplitBehavior = .tile
         primaryBackgroundStyle = .sidebar
-        minimumPrimaryColumnWidth = 220
-        // Room for the name of a nested task.
+        // Room for the name of a nested task. A Mac does not follow it and has a width of its
+        // own, which any `minimumPrimaryColumnWidth` below that would make smaller.
         preferredPrimaryColumnWidth = 340
         maximumPrimaryColumnWidth = 400
         // Else it would merge both columns into one before `ShellController`

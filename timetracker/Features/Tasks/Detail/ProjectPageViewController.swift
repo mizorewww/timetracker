@@ -9,6 +9,8 @@ final class ProjectPageViewController: PageEditorViewController {
     private static let headerRowID = "project.header.row"
     private static let completedSectionID = "project.completed"
     private static let completedRowPrefix = "project.completed."
+    /// Apart, the star and the menu are two targets and not one.
+    private static let barItemSpacing: CGFloat = 16
     private static let hideCompletedDefaultsKey = "project.hideCompletedTaskIDs"
 
     let taskID: UUID
@@ -105,7 +107,7 @@ final class ProjectPageViewController: PageEditorViewController {
         view.backgroundColor = .systemBackground
         collectionView.accessibilityIdentifier = "task.detail"
         favoriteItem.accessibilityIdentifier = "project.nav.favorite"
-        navigationItem.rightBarButtonItems = [moreItem, favoriteItem, selectItem]
+        navigationItem.rightBarButtonItems = [moreItem, .fixedSpace(Self.barItemSpacing), favoriteItem, selectItem]
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -203,7 +205,7 @@ final class ProjectPageViewController: PageEditorViewController {
         } else {
             updateTitle()
             navigationItem.hidesBackButton = false
-            navigationItem.rightBarButtonItems = [moreItem, favoriteItem, selectItem]
+            navigationItem.rightBarButtonItems = [moreItem, .fixedSpace(Self.barItemSpacing), favoriteItem, selectItem]
         }
     }
 

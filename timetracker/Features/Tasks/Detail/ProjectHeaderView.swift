@@ -41,8 +41,8 @@ final class ProjectHeaderView: UIView {
 
     /// Between the circle's hit area and the title.
     private static let titleSpacing: CGFloat = 4
-    /// The space that the circle and the timer button keep from the chips, and take as their own.
-    private static let reach: CGFloat = 16
+    /// Between the title, the chips and the timer button, so that a tap a little off meets none of the others.
+    private static let layerSpacing: CGFloat = 24
 
     private let stack = UIStackView()
     private let symbolContainer = UIView()
@@ -158,20 +158,6 @@ final class ProjectHeaderView: UIView {
         updateMetrics()
     }
 
-    /// A tap that just misses the circle or the timer button must not open the menu of a chip.
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard let hit = super.hitTest(point, with: event) else { return nil }
-        let nearest = [completionButton, timerButton].first { button in
-            guard button.window != nil else { return false }
-            let place = button.convert(button.bounds, to: self)
-            let isBesideTitle = button === completionButton
-            return place.inset(by: .init(
-                top: -Self.reach, left: -Self.reach, bottom: -Self.reach, right: isBesideTitle ? 0 : -Self.reach
-            )).contains(point)
-        }
-        return nearest ?? hit
-    }
-
     /// What changed elsewhere since the caret came, outside a refresh of the list.
     func writePending() {
         titleView.writePending()
@@ -237,7 +223,7 @@ final class ProjectHeaderView: UIView {
         timerRow.alignment = .center
         timerContainer.addSubview(timerRow)
         timerRow.snp.makeConstraints { make in
-            make.top.equalToSuperview().inset(Self.reach)
+            make.top.equalToSuperview().inset(Self.layerSpacing)
             make.bottom.equalToSuperview().inset(4)
             timerLeading = make.leading.equalTo(timerContainer.layoutMarginsGuide).constraint
             make.trailing.lessThanOrEqualTo(timerContainer.layoutMarginsGuide)
@@ -301,7 +287,7 @@ final class ProjectHeaderView: UIView {
 
         let titleLeading = completionButton.intrinsicContentSize.width + Self.titleSpacing
         symbolLeading?.update(offset: titleLeading)
-        chipsView.contentInsets = .init(top: Self.reach, leading: titleLeading, bottom: 12, trailing: 0)
+        chipsView.contentInsets = .init(top: Self.layerSpacing, leading: titleLeading, bottom: 0, trailing: 0)
         timerLeading?.update(offset: titleLeading)
         notesLeading?.update(offset: titleLeading)
 

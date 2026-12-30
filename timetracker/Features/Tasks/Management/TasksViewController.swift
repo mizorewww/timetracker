@@ -530,7 +530,7 @@ final class TasksViewController: SearchableListViewController {
         }) else {
             return false
         }
-        context.recordTaskCreation(taskID: createdID, title: title)
+        context.recordTaskCreation(taskID: createdID)
         return true
     }
 

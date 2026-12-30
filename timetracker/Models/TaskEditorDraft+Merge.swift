@@ -9,6 +9,19 @@ nonisolated extension TaskEditorDraft {
         self != stored && normalized(over: stored) != stored
     }
 
+    /// Whether more than the name, the look and the place is different from `original`.
+    func hasContent(beyond original: TaskEditorDraft) -> Bool {
+        let (current, original) = (normalized(over: original), original.normalized(over: original))
+        return current.notes != original.notes
+            || current.estimatedMinutes != original.estimatedMinutes
+            || current.startDayKey != original.startDayKey
+            || current.dueAt != original.dueAt
+            || current.remindAt != original.remindAt
+            || current.checklistItems != original.checklistItems
+            || current.quantityGoal != original.quantityGoal
+            || current.recurrence != original.recurrence
+    }
+
     /// As it is stored: without stray whitespace, and without checklist items
     /// that never got a title. A stored item keeps its title when it is empty.
     func normalized(over stored: TaskEditorDraft) -> TaskEditorDraft {

@@ -125,7 +125,9 @@ extension StoreScopedInboxCommandCoordinator {
                 guard let task = try repository.task(id: targetTaskID) else {
                     throw StoreScopedInboxMutationError.undoRouteUnavailable
                 }
-                if try StoreScopedPageLineCommandCoordinator.hasProtectedContent(task, notes: item.notes, context: context) {
+                var created = TaskEditorDraft(parentID: nil)
+                created.notes = item.notes ?? ""
+                if try StoreScopedPageLineCommandCoordinator.hasProtectedContent(task, created: created, context: context) {
                     throw StoreScopedInboxMutationError.undoRouteUnavailable
                 }
 

@@ -148,6 +148,17 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         return try session.withFreshMutationContext { try Self.delete(taskIDs: Set(taskIDs), now: now, in: $0) }
     }
 
+    /// Takes back creating a task. Refuses once anything was put into it that it was not `created` with.
+    func undoCreation(of taskID: UUID, created: TaskEditorDraft, now: Date = Date()) throws -> Bool {
+        try session.withFreshMutationContext { context in
+            guard let task = try SwiftDataTaskRepository(context: context).task(id: taskID),
+                  try StoreScopedPageLineCommandCoordinator.hasProtectedContent(task, created: created, context: context) == false
+            else { return false }
+            _ = try Self.delete(taskIDs: [taskID], now: now, in: context)
+            return true
+        }
+    }
+
     static func delete(taskIDs: Set<UUID>, now: Date, in context: ModelContext) throws -> Date {
         let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
         let indexes = try TaskTreeService.indexes(tasks: taskRepository.allNodes())
@@ -511,7 +522,7 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
         }
     }
 
-    private static func currentDraft(
+    static func currentDraft(
         of task: TaskNode,
         taskRepository: SwiftDataTaskRepository,
         context: ModelContext

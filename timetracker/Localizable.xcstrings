@@ -22169,19 +22169,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task already has time records or subtasks and can’t be undone"
+            "value": "Something has been written in this task, so it stays"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个任务已有时间记录或子任务，不能撤销"
+            "value": "里面已经写了内容，不能撤销新建"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個任務已有時間記錄或子任務，無法復原"
+            "value": "裡面已經寫了內容，無法復原新增"
           }
         }
       }

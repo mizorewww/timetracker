@@ -313,23 +313,20 @@ extension SceneContext {
         }
     }
 
-    /// Registers undo for a newly created task; refuses if time records or
-    /// subtasks were added afterwards so undoing creation never hides user data.
-    func recordTaskCreation(taskID: UUID, title: String, toastIn host: UIViewController? = nil) {
-        let cleanTitle = UserText.singleLine(title)
+    /// Registers undo for a newly created task. It refuses once more was put into the task than it has now.
+    func recordTaskCreation(taskID: UUID, toastIn host: UIViewController? = nil) {
+        guard let task = store.task(for: taskID) else { return }
+        let created = store.editorDraft(for: task)
+        let cleanTitle = task.title
         let name = String(format: AppStrings.localized("undo.task.createdFormat"), cleanTitle)
         let step: () -> UndoStepOutcome = { [feedbackRouter, store] in
             guard store.task(for: taskID) != nil else {
                 return .refused(AppStrings.localized("undo.refused.itemChanged"))
             }
-            let impact = store.taskDeletionImpact(for: [taskID])
-            if impact.subtaskCount > 0 || impact.hasTimeRecords {
-                return .refused(AppStrings.localized("undo.refused.createdTaskHasData"))
-            }
-            guard let deletedAt = feedbackRouter.perform({ try store.deleteTasks(taskIDs: [taskID]) }) else {
-                return .failed
-            }
-            return deletedAt != nil ? .undone : .refused(AppStrings.localized("undo.refused.itemChanged"))
+            guard let isUndone = feedbackRouter.perform({
+                try store.undoTaskCreation(taskID: taskID, created: created)
+            }) else { return .failed }
+            return isUndone ? .undone : .refused(AppStrings.localized("undo.refused.createdTaskHasData"))
         }
         if let host {
             let message = String(format: AppStrings.localized("tasks.undo.createdFormat"), cleanTitle)

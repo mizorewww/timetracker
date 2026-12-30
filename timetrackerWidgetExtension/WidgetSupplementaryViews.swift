@@ -43,6 +43,7 @@ struct MediumWidgetContent: View {
                         Text(timer.title)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .privacySensitive()
                         HStack(spacing: 4) {
                             Text(elapsedSince: timer.startedAt, until: timer.endsAt)
@@ -87,7 +88,8 @@ struct MediumWidgetContent: View {
                             previous.title
                         ))
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                         .privacySensitive()
                         Spacer(minLength: 0)
                     }
@@ -161,7 +163,8 @@ struct MediumWidgetContent: View {
                         Text(task.title)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.primary)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
                             .privacySensitive()
 
                         Spacer(minLength: 0)

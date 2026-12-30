@@ -338,8 +338,7 @@ class PageEditorViewController: ListViewController {
         }
         var section = ListSection(id: Self.documentSectionID, rows: rows, appearance: .plain, onReorder: isBlank ? nil : { [weak self] rowIDs in
             guard let self, let moved = movedRowID.flatMap(Self.lineID(from:)) else { return }
-            let levels = supportsIndentation ? Int(movedSideways / PageLineView.indentStep) : 0
-            let next = lines.reordered(rowIDs.compactMap(Self.lineID(from:)), movedID: moved, levels: levels)
+            let next = moving(moved, in: rowIDs, sideways: movedSideways)
             guard next != lines else { return }
             edit(
                 next, focus: caret(in: next), name: undoName("undo.task.moveFormat", line: moved),
@@ -348,6 +347,16 @@ class PageEditorViewController: ListViewController {
         })
         section.verticalInsets = documentVerticalInsets
         return section
+    }
+
+    private func moving(_ id: UUID, in rowIDs: [String], sideways: CGFloat) -> [PageEditorLine] {
+        let levels = supportsIndentation ? Int(sideways / PageLineView.indentStep) : 0
+        return lines.reordered(rowIDs.compactMap(Self.lineID(from:)), movedID: id, levels: levels)
+    }
+
+    override func dropParent(ofRow rowID: String, in rowIDs: [String], sideways: CGFloat) -> String? {
+        guard let id = Self.lineID(from: rowID) else { return nil }
+        return moving(id, in: rowIDs, sideways: sideways).first { $0.id == id }?.parentID.map(Self.rowID(for:))
     }
 
     private func moveMessage(for id: UUID, in next: [PageEditorLine]) -> String? {

@@ -32,7 +32,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// The row the latest `onReorder` is about, and how far sideways the finger went with it.
     private(set) var movedRowID: String?
     private(set) var movedSideways: CGFloat = 0
-    private var dragStart = CGPoint.zero
+    private var drag: (rowID: String, start: CGPoint)?
+    /// Marked while the finger is down.
+    private var dropParentRowID: String? {
+        didSet {
+            guard dropParentRowID != oldValue else { return }
+            for id in [oldValue, dropParentRowID] { id.flatMap(cell(forRow:))?.setNeedsUpdateConfiguration() }
+        }
+    }
+
     private(set) var selectedEditingRowIDs: Set<String> = []
 
     /// Subclasses that allow multi-select return true and mark selectable rows
@@ -548,7 +556,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                         background.backgroundColor = color
                     }
                 }
-                if state.isSelected { background.backgroundColor = .quaternarySystemFill }
+                if state.isSelected || self?.dropParentRowID == rowID { background.backgroundColor = .quaternarySystemFill }
                 cell.backgroundConfiguration = background
                 cell.contentView.alpha = row.isStale ? 0.35 : 1
                 cell.contentView.isUserInteractionEnabled = state.isEditing == false
@@ -648,8 +656,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     func collectionView(
         _: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath
     ) -> [UIDragItem] {
-        guard canDrag(at: indexPath) else { return [] }
-        dragStart = session.location(in: collectionView)
+        guard canDrag(at: indexPath), let id = dataSource.itemIdentifier(for: indexPath) else { return [] }
+        drag = (id, session.location(in: collectionView))
         let item = UIDragItem(itemProvider: NSItemProvider())
         item.localObject = dataSource.sectionIdentifier(for: indexPath.section)
         return [item]
@@ -665,8 +673,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }
 
     func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) {
+        dropParentRowID = nil
         isHoldingUpdates = false
         reload()
+    }
+
+    /// The row that the dragged one would become a child of, for lists with levels.
+    func dropParent(ofRow _: String, in _: [String], sideways _: CGFloat) -> String? { nil }
+
+    private func sideways(_ session: any UIDropSession) -> CGFloat {
+        drag.map { session.location(in: collectionView).x - $0.start.x } ?? 0
     }
 
     func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool {
@@ -680,7 +696,16 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         guard let source = session.localDragSession?.items.first?.localObject as? String,
               let target = destination.flatMap({ dataSource.sectionIdentifier(for: $0.section) }),
               canMoveRows(from: source, to: target)
-        else { return UICollectionViewDropProposal(operation: .cancel) }
+        else {
+            dropParentRowID = nil
+            return UICollectionViewDropProposal(operation: .cancel)
+        }
+        if let id = drag?.rowID, let from = dataSource.indexPath(for: id), let destination, target == source {
+            var rowIDs = dataSource.snapshot().itemIdentifiers(inSection: target)
+            rowIDs.remove(at: from.item)
+            rowIDs.insert(id, at: self.destination(ofRowAt: from, proposed: destination).item)
+            dropParentRowID = dropParent(ofRow: id, in: rowIDs, sideways: sideways(session))
+        }
         return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
     }
 
@@ -706,7 +731,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             UISelectionFeedbackGenerator().selectionChanged()
         }
         movedRowID = id
-        movedSideways = coordinator.session.location(in: collectionView).x - dragStart.x
+        movedSideways = sideways(coordinator.session)
         sections[sectionID]?.onReorder?(snapshot.itemIdentifiers(inSection: sectionID))
     }
 

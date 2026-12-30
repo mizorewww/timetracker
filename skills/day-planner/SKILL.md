@@ -29,24 +29,26 @@ description: 用 Time Tracker 的 tt 命令做三件事：早上写好今天这�
 tt js --read-only <<'JS'
 const from = "2026-12-29", to = "2026-12-29"
 const T = new Map(tasks.map(t => [t.id, t])), taskOf = new Map(db.pageLines.map(l => [l.id, l.taskID])), out = []
+const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o.templateTaskID]))
 for (const d = new Date(from + "T12:00"); d <= new Date(to + "T12:00"); d.setDate(d.getDate() + 1)) {
   const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-  const spent = {}, planned = new Set(), records = history({ from: key, to: key })
+  const spent = {}, totals = {}, records = history({ from: key, to: key })
   const up = id => { const ids = []; for (let t = T.get(id); t; t = T.get(t.parentID)) ids.push(t.id); return ids }
   for (const h of records) for (const id of up(h.taskID)) spent[id] = (spent[id] ?? 0) + h.minutes
   const lines = day(key).map(l => {
-    const t = T.get(taskOf.get(l.id))
-    if (!t) return { line: l.id.slice(0, 8), text: l.text }
-    planned.add(t.id)
-    return { line: l.id.slice(0, 8), task: t.path, step: l.text, startsAt: l.startsAt, planned: l.minutes, actual: Math.round(spent[t.id] ?? 0), done: l.done }
+    const id = taskOf.get(l.id), t = T.get(repeats.get(id) ?? id)
+    if (!t) return { line: l.id.slice(0, 8), [l.kind]: l.text }
+    const total = totals[t.id] ??= { task: t.path, planned: null, actual: Math.round(spent[t.id] ?? 0) } // 有几行也只算一次
+    if (l.minutes) total.planned += l.minutes
+    return { line: l.id.slice(0, 8), task: t.path, step: l.text, startsAt: l.startsAt, planned: l.minutes, done: l.done }
   })
-  out.push({ day: key, lines, records: records.map(h => ({ id: h.id.slice(0, 8), task: h.path, from: h.startedAt.startsWith(key) ? h.startedAt.slice(11, 16) : h.startedAt.slice(5, 16), minutes: Math.round(h.minutes), note: h.note, unplanned: !up(h.taskID).some(id => planned.has(id)) })) })
+  out.push({ day: key, lines, totals: Object.values(totals), records: records.map(h => ({ id: h.id.slice(0, 8), task: h.path, from: h.startedAt.startsWith(key) ? h.startedAt.slice(11, 16) : h.startedAt.slice(5, 16), minutes: Math.round(h.minutes), note: h.note, unplanned: !up(h.taskID).some(id => totals[id]) })) })
 }
 out
 JS
 ```
 
-没有记录只说明没有记，不说明没有做。
+打算和实际按任务比，用 `totals`；同一任务一天有几行时，记录分不出是哪一行的。没有记录只说明没有记，不说明没有做。
 
 ## 早上：写今天
 
@@ -57,6 +59,8 @@ JS
    const today = "2026-12-30", weekAgo = "2026-12-23", last = {}, spent = {}
    const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o]))
    const root = id => repeats.get(id)?.templateTaskID ?? id // 重复任务每天各有一个 id，历史合在一起看
+   const all = tasks, T = new Map(all.map(t => [t.id, t]))
+   const up = t => { const line = []; for (; t; t = T.get(t.parentID)) line.push(t); return line } // 它和它的上级
    const isDue = t => { const o = repeats.get(t.id); return !o || (o.occurrenceDayKey === today && !o.skippedAt) }
    for (const h of history()) { // 暂停过的几段是同一次
      const k = root(h.taskID), once = (spent[k] ??= {})[h.sessionID] ??= [h.startedAt.slice(5, 10), 0]
@@ -69,12 +73,15 @@ JS
      if (added > 0) { d.minutes += added / 60000; d.end = end; d.to = h.endedAt?.startsWith(k) ? h.endedAt.slice(11, 16) : "24:00" }
    }
    delete recent[today]
+   const open = all.filter(t => !t.completed && !t.hidden && !t.daily && (!t.startDay || t.startDay <= today) && isDue(t))
+   const above = new Set(open.flatMap(t => up(t).slice(1).map(p => p.id))) // 做下面的就行；下面今天没有能做的，到期了仍要列出
+   const due = t => up(t).filter(p => p.dueAt && !p.completed).map(p => [p.dueAt, p.path]).sort((a, b) => a[0] < b[0] ? -1 : 1)[0]
    const median = k => Object.values(recent).map(d => d[k]).sort((a, b) => a < b ? -1 : 1)[(Object.keys(recent).length - 1) >> 1]
    ;({
      today: day(today).map(l => ({ kind: l.kind, task: l.task, text: l.text, minutes: l.minutes, startsAt: l.startsAt, reason: l.reason, done: l.done })),
      usual: { minutes: Math.round(median("minutes")), from: median("from"), to: median("to") }, // 最近一周有记录的日子，取中位数
-     candidates: tasks.filter(t => !t.completed && !t.archived && !t.daily && !t.children.some(c => !c.completed && !c.archived) && (!t.startDay || t.startDay <= today) && isDue(t))
-       .map(t => ({ id: t.id, path: t.path, dueAt: t.dueAt, estimate: t.estimatedMinutes, lastTimes: Object.values(spent[root(t.id)] ?? {}).slice(-5).map(([day, m]) => [day, Math.round(m)]), lastNote: last[root(t.id)], goal: t.goal, notes: t.notes,
+     candidates: open.filter(t => !above.has(t.id) && (t.dueAt?.slice(0, 10) <= today || !t.children.some(c => !c.completed && !c.archived)))
+       .map(t => ({ id: t.id, path: t.path, due: due(t), estimate: t.estimatedMinutes, lastTimes: Object.values(spent[root(t.id)] ?? {}).slice(-5).map(([day, m]) => [day, Math.round(m)]), lastNote: last[root(t.id)], goal: t.goal, notes: t.notes,
          later: db.pageLines.find(l => !l.projectID && l.dayKey > today && root(l.taskID) === root(t.id))?.dayKey })),
      countdown: db.countdownEvents.map(e => [e.title, e.date]),
      inbox: inbox.map(i => i.title),
@@ -82,7 +89,7 @@ JS
    JS
    ```
 
-2. 从候选里选，按这个次序：过期和今天到期的，目标里最要紧的那件，昨天没做完的，其余。不为了排满而加；有 `later` 的已经排在那一天，不用再选；吃饭这类只计时的活动不是待办，不写。昨天的纯文字行看不出做没做，在回复里提一句。收件箱里今天就得办、又能按「晚上」第 3 步直接变成任务的，和今天这一页放在同一次写入里；过了今天就来不及的问题在回复里先问，其余留到晚上。
+2. 从候选里选（`due` 是它和上级里最早的截止日，以及是哪一个的），按这个次序：过期和今天到期的，目标里最要紧的那件，昨天没做完的，其余。不为了排满而加；有 `later` 的已经排在那一天，不用再选；吃饭这类只计时的活动不是待办，不写。昨天的纯文字行看不出做没做，在回复里提一句。收件箱里今天就得办、又能按「晚上」第 3 步直接变成任务的，和今天这一页放在同一次写入里；过了今天就来不及的问题在回复里先问，其余留到晚上。
 3. 每行四样东西：
    - `task`：候选里的 `id`。App 只把挂着任务的行当作下一步，所以不要写成纯文字。
    - `text`：今天具体做哪一步，有 `lastNote` 就接着它写。今天一次就能做完的任务留空，拿不准就写第一步：App 会显示任务名，勾掉就是整个任务做完；写了 `text`，勾掉的只是这一步。
@@ -94,7 +101,7 @@ JS
    - 不管排不排得下都写：过期的、今天到期的、有固定时刻的、目标里最要紧的那件。
    - 其余的按次序写到满为止，剩下的在回复里列出来，让本人选。
    - 超了就明说，不缩短 `minutes`：在新写的第一行的 `reason` 里加上「今天排不下，共多出 40 分钟」。和日历或别的行撞时刻的，在那一行写明和什么撞了。
-5. 写进去。已有的行一个字不改，也不挪位置；今天已经有的任务、本人从今天拿掉或挪到以后的任务，都会被跳过，所以重跑不会多出行：
+5. 写进去。已有的行一个字不改，也不挪位置；今天已经有的任务、本人从今天拿掉或挪到以后的任务，都会被跳过，所以重跑不会多出行。`tt undo` 之后要重排，把它输出里 `- pageLines` 后面的 8 位 id 填进 `undone`，那几行才不算本人拿掉的：
 
    ```sh
    tt js --dry-run <<'JS'
@@ -102,10 +109,11 @@ JS
    const plan = [
      { task: "候选的 id", text: "从第 5 题接着做", minutes: 50, reason: "周五交作业" },
    ]
+   const undone = []
    const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o.templateTaskID]))
    const root = id => repeats.get(id) ?? id
    const taken = new Set([...db.pageLines, ...trash.pageLines]
-     .filter(l => !l.projectID && (l.dayKey === today || (l.dayKey > today && l.createdAt.slice(0, 10) === today))).map(l => root(l.taskID)))
+     .filter(l => !l.projectID && !undone.includes(l.id.slice(0, 8)) && (l.dayKey === today || (l.dayKey > today && l.createdAt.slice(0, 10) === today))).map(l => root(l.taskID)))
    const isNew = p => !taken.has(root(task(p.task).id))
    day(today).push(...plan.filter(isNew))
    return { skipped: plan.filter(p => !isNew(p)).map(p => task(p.task).path) }
@@ -118,7 +126,7 @@ JS
 
 过了零点还没睡，「今天」指刚结束的那天。
 
-1. 读今天的事实，告诉本人：做完了什么；哪些行实际比打算多或少，各多少分钟；没做的；没打算却做了的（`unplanned`）；「未归类」的时间；纯文字行看不出做没做，照实说。只陈述，不评价，不猜原因。
+1. 读今天的事实，告诉本人：做完了什么；哪些任务实际比打算多或少（`totals`），各多少分钟；没做的；没打算却做了的（`unplanned`）；「未归类」的时间；纯文字行看不出做没做，照实说。只陈述，不评价，不猜原因。
 2. 没做完的留在原处，明早会读到。计时记录有漏的、错的，指出来问本人，不替本人补。
 3. 读收件箱和能归到哪里，每条给一个建议：
 
@@ -126,7 +134,7 @@ JS
    tt js --read-only <<'JS'
    ({
      inbox: db.inboxItems.filter(i => !i.isCompleted).map(i => ({ id: i.id, title: i.title, notes: i.notes, whileDoing: tasks.find(t => t.id === i.trackedTaskID)?.path })),
-     tasks: tasks.filter(t => !t.archived && !t.isDailyOccurrence).map(t => [t.path, t.category, t.completed]),
+     tasks: tasks.filter(t => !t.hidden && !t.isDailyOccurrence).map(t => [t.path, t.category, t.completed]),
      categories: categories.map(c => c.title),
      trashed: trash.tasks.map(t => t.title),
    })

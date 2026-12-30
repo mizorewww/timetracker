@@ -308,7 +308,8 @@ final class DayTimelineViewController: UIViewController,
         let sample = TimeDisplayFormatter.hourMinute(cal.date(bySettingHour: 23, minute: 59, second: 0, of: Date())!) as NSString
         let gutterW = max(50, max(ceil(sample.size(withAttributes: [.font: tickFont]).width), ceil(sample.size(withAttributes: [.font: nowFont]).width) + 14) + 14)
         let showsToggle = view.traitCollection.preferredContentSizeCategory.isAccessibilityCategory && width < 520 && hasActual
-        let actualLanes = TimelineLaneAssigner.assign(snap.timeline.entries.map(\.interval)).placements.map(\.laneCount).max() ?? 1
+        let actualPlaces = TimelineLaneAssigner.assign(snap.timeline.entries.map(\.interval)).placements
+        let actualLanes = actualPlaces.map(\.laneCount).max() ?? 1
         let planIntervals = scheduled.compactMap { store.plannedInterval(for: $0)?.intersection(with: dayInterval) }.filter { $0.duration > 0 }
         let planLanes = TimelineLaneAssigner.assign(planIntervals.sorted { ($0.start, $0.end) < ($1.start, $1.end) }).placements.map(\.laneCount).max() ?? 1
         let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both), actualLanes: actualLanes, planLanes: planLanes)
@@ -322,10 +323,12 @@ final class DayTimelineViewController: UIViewController,
         let g = DayTimelineGeometry(
             dayInterval: dayInterval, now: now, dayRelation: relation,
             planItems: scheduled.compactMap { l in store.plannedInterval(for: l).map { (l.id, $0, presentations[l.id]?.stepText != nil || runningLineIDs.contains(l.id)) } },
-            actualItems: hasActual ? snap.timeline.entries.map { ($0.id, $0.interval) } : [],
+            actualItems: hasActual ? zip(snap.timeline.entries, actualPlaces).map { entry, place in
+                let width = ((metrics.actual?.width ?? width) - CGFloat(place.laneCount - 1) * 3) / CGFloat(place.laneCount)
+                return (entry.id, entry.interval, TimelineActualSegmentCell.minimumHeight(title: entry.title, width: width, laneCount: place.laneCount, traits: traits))
+            } : [],
             planColumnWidth: metrics.plan?.width ?? width,
             minimumRowHeight: max(Theme.minimumTarget, tickH + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
-            actualMinimumRowHeight: max(28, ceil(Theme.font(.caption1, weight: .medium, compatibleWith: traits).lineHeight) + 8),
             noteExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
             // As many lines of time and name as such a block shows, and the checkbox.
             conflictMinimumRowHeight: { tickH * 3 + footnoteH * ($0 >= 3 ? 4 : 2) + Theme.minimumTarget + 8 },

@@ -60,8 +60,8 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
 
     init(
         dayInterval: DateInterval, now: Date, dayRelation: TimelineDayRelation,
-        planItems: [(id: UUID, interval: DateInterval, hasNote: Bool)], actualItems: [(id: UUID, interval: DateInterval)],
-        planColumnWidth: CGFloat, minimumRowHeight: CGFloat, actualMinimumRowHeight: CGFloat, noteExtraHeight: CGFloat,
+        planItems: [(id: UUID, interval: DateInterval, hasNote: Bool)], actualItems: [(id: UUID, interval: DateInterval, minimumHeight: CGFloat)],
+        planColumnWidth: CGFloat, minimumRowHeight: CGFloat, noteExtraHeight: CGFloat,
         conflictMinimumRowHeight: (Int) -> CGFloat, nowTickAvoidance: CGFloat
     ) {
         self.dayInterval = dayInterval
@@ -82,7 +82,7 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
             minimumSpans: plans.indices.map { i in
                 let base = narrow[i] ? conflictMinimumRowHeight(planLanes[i].laneCount) : minimumRowHeight
                 return (plans[i].clipped, base + (plans[i].hasNote ? noteExtraHeight : 0))
-            } + actuals.map { ($0.interval, actualMinimumRowHeight) }
+            } + actuals.map { ($0.interval, $0.minimumHeight) }
         )
         self.axis = axis
 

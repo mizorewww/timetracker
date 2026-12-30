@@ -299,7 +299,7 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
     func configure(item: TimelineActualSegmentItem) {
         laneCount = item.placement.laneCount
         isRunning = item.isRunning
-        titleLabel.font = Theme.font(.caption1, weight: .medium, compatibleWith: traitCollection)
+        titleLabel.font = Self.titleFont(traitCollection)
         titleLabel.text = item.title
         solidBar.backgroundColor = item.accentColor
         contentView.backgroundColor = UIColor { item.accentColor.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.22 : 0.12) }
@@ -315,36 +315,36 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         setNeedsLayout()
     }
 
+    private static func metrics(width: CGFloat, laneCount: Int) -> (bar: CGFloat, textX: CGFloat, textWidth: CGFloat, isNarrow: Bool) {
+        let bar: CGFloat = laneCount > 1 ? 4 : 5
+        let isNarrow = width < 56
+        let x = bar + (isNarrow ? 3 : 5)
+        return (bar, x, max(0, width - x - (isNarrow ? 1 : 4)), isNarrow)
+    }
+
+    private static func titleFont(_ traits: UITraitCollection) -> UIFont { Theme.font(.caption1, weight: .medium, compatibleWith: traits) }
+
+    /// The whole name and the time below it, however short the record.
+    static func minimumHeight(title: String, width: CGFloat, laneCount: Int, traits: UITraitCollection) -> CGFloat {
+        let m = metrics(width: width, laneCount: laneCount)
+        let titleHeight = (title as NSString).boundingRect(with: CGSize(width: m.textWidth, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: [.font: titleFont(traits)], context: nil).height
+        let timeHeight = m.isNarrow ? 8 : ceil(Theme.font(.caption2, compatibleWith: traits).lineHeight) + 1
+        // The cell is a point shorter at both ends.
+        return ceil(titleHeight) + timeHeight + 8
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         let b = contentView.bounds
         guard b.width > 0 else { return }
-        let barW: CGFloat = laneCount > 1 ? 4 : 5
+        let (barW, x, w, isNarrow) = Self.metrics(width: b.width, laneCount: laneCount)
         solidBar.frame = CGRect(x: 0, y: 0, width: barW, height: b.height)
         solidBar.layer.cornerRadius = barW / 2
-        let isNarrow = b.width < 56
-        let x = barW + (isNarrow ? 3 : 5)
-        let w = max(0, b.width - x - (isNarrow ? 1 : 4))
-        let (lineH, durH) = (ceil(titleLabel.font.lineHeight), ceil(elapsedLabel.font.lineHeight))
+        let durH = ceil(elapsedLabel.font.lineHeight)
         runningDot.isHidden = !isRunning
-        if b.height < lineH + durH + 6 {
-            titleLabel.numberOfLines = 1
-            elapsedLabel.isHidden = false
-            let dotW: CGFloat = isRunning ? 8 : 0
-            let durW = min(max(0, w - dotW), ceil(elapsedLabel.sizeThatFits(CGSize(width: w, height: durH)).width))
-            let maxTitleW = max(0, w - dotW - durW - 4)
-            let titleW = min(maxTitleW, ceil(titleLabel.sizeThatFits(CGSize(width: maxTitleW, height: lineH)).width))
-            titleLabel.frame = CGRect(x: x, y: ((b.height - lineH) / 2).rounded(.down), width: titleW, height: lineH)
-            let durX = titleLabel.frame.maxX + (titleW > 0 ? 4 : 0)
-            runningDot.frame = CGRect(x: durX, y: (b.height - 6) / 2, width: 6, height: 6)
-            elapsedLabel.frame = CGRect(x: durX + dotW, y: ((b.height - durH) / 2).rounded(.down), width: durW, height: durH)
-            return
-        }
-        titleLabel.numberOfLines = 0
         elapsedLabel.isHidden = isNarrow
-        // The title takes the height that is left. Without room for the time the dot says that it runs.
-        let titleH = max(0, b.height - 6 - (elapsedLabel.isHidden ? (isRunning ? 8 : 0) : durH + 1))
-        titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(titleLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height, titleH))
+        // Without room for the time the dot says that it runs.
+        titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(titleLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height, b.height - 6))
         if elapsedLabel.isHidden {
             runningDot.frame = CGRect(x: x, y: titleLabel.frame.maxY + 2, width: 6, height: 6)
         } else {

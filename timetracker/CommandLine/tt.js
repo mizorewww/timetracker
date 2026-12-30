@@ -134,7 +134,13 @@
     return Object.defineProperty(rows, "push", {
       configurable: true, writable: true,
       value: (...added) => {
-        for (const r of added) if (r && typeof r === "object" && r.id == null && hasKey(table, r)) r.id = assignID(table, r)
+        for (const r of added) if (r && typeof r === "object" && r.id == null && hasKey(table, r)) {
+          r.id = assignID(table, r)
+          // A goal in the place of one that this script took out counts from zero.
+          if (table === "taskQuantityGoals" && originalDB.get(table).has(r.id)) {
+            db.taskQuantityEntries = db.taskQuantityEntries.filter(e => ![r.taskID, workID(r.taskID)].includes(e.taskID) || !originalDB.get("taskQuantityEntries").has(e.id))
+          }
+        }
         return Array.prototype.push.apply(rows, added)
       },
     })

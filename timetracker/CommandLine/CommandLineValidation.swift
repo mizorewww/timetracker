@@ -52,14 +52,15 @@ enum CommandLineValidation {
             try require(TaskRecurrenceDayKey.isCanonical(day.occurrenceDayKey), "occurrenceDayKey must be YYYY-MM-DD")
             try require(TimeZone(identifier: day.timeZoneIdentifier) != nil, "unknown timeZoneIdentifier \"\(day.timeZoneIdentifier)\"")
         }
-        let counted = try fields["taskQuantityGoals"] == nil ? [] : DatabaseSchema.taskQuantityEntriesTable.fetchWinners(reader: reader).filter { $0.deletedAt == nil }.map(\.quantityGoalID)
+        let counted = try fields["taskQuantityGoals"] == nil ? [] : DatabaseSchema.taskQuantityEntriesTable.fetchWinners(reader: reader)
+            .filter { $0.deletedAt == nil && before["taskQuantityEntries"]?[$0.id] != nil }.map(\.quantityGoalID)
         let countedIDs = Set(counted)
         try each(DatabaseSchema.taskQuantityGoalsTable) { goal, names, require in
             try require(TaskQuantityPolicy.valueRange.contains(goal.targetAmount), "targetAmount must be in \(TaskQuantityPolicy.valueRange)")
             guard names.contains("unitLabel"), let oldUnit = before["taskQuantityGoals"]?[goal.id]?["unitLabel"]?.stringValue else { return }
             try require(!TaskDraftProgressMutationService.unitChangeWouldReinterpretProgress(
                 oldUnitLabel: oldUnit, newUnitLabel: goal.unitLabel, hasActiveEntries: countedIDs.contains(goal.id)
-            ), TaskProgressDraftMutationError.unitChangeRequiresProgressReset.localizedDescription)
+            ), "unitLabel cannot change while the goal has amounts. Delete its taskQuantityEntries, or set goal to null and to the new one in one script")
         }
     }
 

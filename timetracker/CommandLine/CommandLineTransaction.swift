@@ -425,7 +425,9 @@ final class CommandLineTransaction {
         guard !edited.isEmpty else { return }
         try put("taskQuantityGoals", only: Set(edited.filter { $0.before != nil }.map(\.id)))
         let facts = try ledger.tasks.recurrenceFacts(), goals = try ledger.tasks.taskQuantityGoals().latestByID()
-        for edit in edited where edit.before != nil || edit.isNew {
+        for edit in edited {
+            // One from the trash with the values it had there only comes back.
+            if let old = rows.trashed["taskQuantityGoals"]?[edit.id], old["targetAmount"] == edit.fields["targetAmount"], old["unitLabel"] == edit.fields["unitLabel"] { continue }
             guard let goal = goals[edit.id], let day = facts.isRepeating(goal.taskID) ? facts.latestOccurrence(of: goal.taskID) : nil else { continue }
             let id = TaskProgressIdentity.quantityGoalID(taskID: day.generatedTaskID), old = rows.before["taskQuantityGoals"]?[id]
             guard !edited.contains(where: { $0.id == id }), deleted["taskQuantityGoals"]?.contains(id) != true else { continue }

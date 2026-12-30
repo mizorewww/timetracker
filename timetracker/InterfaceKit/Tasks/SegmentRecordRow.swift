@@ -49,8 +49,8 @@ extension ListRow {
             }
         )
         return row.recordMenu(
-            for: record.id,
-            taskID: taskID,
+            for: segment,
+            on: record.startedAt,
             context: context,
             presenter: presenter,
             openTask: hasPage ? { openTask(taskID) } : nil
@@ -60,37 +60,39 @@ extension ListRow {
     /// What every ledger record offers, from an ellipsis and a context menu:
     /// edit, open task (when applicable), repeat or delete.
     func recordMenu(
-        for segmentID: UUID,
-        taskID: UUID,
+        for segment: TimeSegment,
+        on day: Date,
         context: SceneContext,
         presenter: UIViewController,
         openTask: (() -> Void)? = nil
     ) -> ListRow {
         var row = self
         row.menu = Self.recordActions(
-            segmentID,
-            taskID: taskID,
+            segment,
+            on: day,
             context: context,
             presenter: presenter,
             openTask: openTask
         )
-        row.menuButtonTitle = context.store.taskDisplay(for: taskID).title
+        row.menuButtonTitle = context.store.taskDisplay(for: segment.taskID).title
         return row
     }
 
     private static func recordActions(
-        _ segmentID: UUID,
-        taskID: UUID,
+        _ segment: TimeSegment,
+        on day: Date,
         context: SceneContext,
         presenter: UIViewController,
         openTask: (() -> Void)?
     ) -> [RowAction] {
         let store = context.store
-        var actions = [
+        let segmentID = segment.id, taskID = segment.taskID
+        var actions: [RowAction] = []
+        actions.append(
             RowAction(title: AppStrings.localized("timeline.editSegment"), symbol: "pencil") {
                 context.presentationRouter.presentEditSegment(segmentID, using: store)
-            },
-        ]
+            }
+        )
         if let openTask {
             actions.append(
                 RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") {
@@ -100,7 +102,7 @@ extension ListRow {
         }
         actions += [
             RowAction(title: AppStrings.addTime, symbol: "calendar.badge.plus") {
-                context.presentationRouter.presentManualTime(taskID: taskID, using: store)
+                context.presentationRouter.presentManualTime(taskID: taskID, on: day, using: store)
             },
             RowAction(
                 title: AppStrings.localized("timeline.deleteSegment"),

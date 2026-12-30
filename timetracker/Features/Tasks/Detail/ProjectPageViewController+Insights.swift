@@ -448,7 +448,7 @@ extension ProjectPageViewController {
         ) { [context] in
             context.presentationRouter.presentEditSegment(record.id, using: context.store)
         }
-        return row.recordMenu(for: record.id, taskID: record.taskID, context: context, presenter: self)
+        return row.recordMenu(for: record, on: record.startedAt, context: context, presenter: self)
     }
 }
 

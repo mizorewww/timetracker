@@ -66,6 +66,8 @@ final class AppPresentationRouter {
     /// The scene's feedback router; a presentation that cannot open because
     /// its target is stale reports why there.
     @ObservationIgnored let feedbackRouter: AppSceneFeedbackRouter
+    /// The day the Today page shows.
+    @ObservationIgnored var shownDay: Date?
 
     /// The open task detail's synchronous save of its pending edit, keyed by
     /// the detail instance so a disappearing detail cannot clear its
@@ -170,7 +172,12 @@ extension AppPresentationRouter {
         ))
     }
 
-    /// Starts with the last half hour, at the same time on `day` when that is over, or with `interval`:
+    /// The day new records start on: that of the page they are made from, or of the task opened on it.
+    func pageDay(in store: TimeTrackerStore) -> Date? {
+        store.desktopDestination == .today ? shownDay : nil
+    }
+
+    /// Starts with the last half hour, at the same time on `day` or the day of the page when that is over, or with `interval`:
     /// time nothing was tracked in, so no task is chosen for it.
     @discardableResult
     func presentManualTime(
@@ -179,7 +186,7 @@ extension AppPresentationRouter {
         // A task that no longer takes time leaves the choice open.
         let shownID = taskID ?? (interval == nil ? store.openWorkTask?.id ?? store.defaultTask?.id : nil)
         let target = shownID.flatMap { store.canRecordTime(forTaskID: $0) ? $0 : nil }
-        let start = store.recordDate(forTaskID: target, on: day, at: Date().addingTimeInterval(-30 * 60))
+        let start = store.recordDate(forTaskID: target, on: day ?? pageDay(in: store), at: Date().addingTimeInterval(-30 * 60))
         return present(.manualTime(ManualTimeDraft(
             taskID: target, interval: interval ?? DateInterval(start: start, duration: 30 * 60)
         )))

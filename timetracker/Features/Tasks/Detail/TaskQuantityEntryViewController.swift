@@ -21,7 +21,9 @@ final class TaskQuantityEntryViewController: EditorViewController {
         self.entry = entry
         initialDraft = Draft(
             amount: entry?.amount ?? 0,
-            recordedAt: entry?.recordedAt ?? context.store.recordDate(forTaskID: progress.taskID, at: Date())
+            recordedAt: entry?.recordedAt ?? context.store.recordDate(
+                forTaskID: progress.taskID, on: context.presentationRouter.pageDay(in: context.store), at: Date()
+            )
         )
         draft = initialDraft
         super.init()
@@ -74,7 +76,9 @@ final class TaskQuantityEntryViewController: EditorViewController {
             .date(
                 id: "date",
                 title: AppStrings.localized("task.quantity.entry.editor.date"),
-                date: draft.recordedAt
+                date: draft.recordedAt,
+                // One that was in the future already keeps its time.
+                range: (nil, max(Date(), initialDraft.recordedAt))
             ) { [weak self] in
                 self?.draft.recordedAt = $0
                 self?.reload()

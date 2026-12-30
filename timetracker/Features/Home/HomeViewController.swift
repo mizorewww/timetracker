@@ -215,6 +215,7 @@ final class HomeViewController: UIViewController {
             self?.dots(on: day, calendar: calendar, now: now) ?? []
         })
 
+        context.presentationRouter.shownDay = selectedDay
         dayPage.show(selectedDay)
         dayPage.isRecordsExpanded = isRecordsExpanded
 

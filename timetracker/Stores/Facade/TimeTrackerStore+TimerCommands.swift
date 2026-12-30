@@ -43,10 +43,10 @@ extension TimeTrackerStore {
 
     /// In the app a change can be undone for as long as it is the latest one.
     @discardableResult
-    func undoTimerChange(_ change: TimerChange, source: TimeSessionSource = .timer) throws -> LedgerCommandResult {
+    func undoTimerChange(_ change: TimerChange) throws -> LedgerCommandResult {
         finishRecentlyStoppedTimer(saveDraft: true)
         return try performLedgerCommand {
-            try StoreScopedTimerCommandCoordinator(session: $0).undo(change, source: source, within: .infinity)
+            try StoreScopedTimerCommandCoordinator(session: $0).undo(change, within: .infinity)
         }
     }
 

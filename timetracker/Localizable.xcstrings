@@ -22784,6 +22784,29 @@
         }
       }
     },
+    "undo.refused.taskDeletedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” was deleted, so this can’t be undone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”已删除，不能撤销"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」已刪除，無法復原"
+          }
+        }
+      }
+    },
     "undo.refused.timerChanged": {
       "extractionState": "manual",
       "localizations": {

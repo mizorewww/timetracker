@@ -62,14 +62,12 @@ struct StoreScopedTimerCommandCoordinator {
     /// command time. Focus segments are rejected.
     func undo(
         _ change: TimerChange,
-        source: TimeSessionSource = .timer,
         replacementID: UUID? = nil,
         within window: TimeInterval = TimerGoBackPolicy.undoWindow
     ) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
             try Self.undo(
                 change,
-                source: source,
                 replacementID: replacementID,
                 within: window,
                 in: ledger
@@ -208,7 +206,6 @@ struct StoreScopedTimerCommandCoordinator {
     @discardableResult
     static func undo(
         _ change: TimerChange,
-        source: TimeSessionSource = .timer,
         replacementID: UUID? = nil,
         within window: TimeInterval = TimerGoBackPolicy.undoWindow,
         in ledger: LedgerTransaction
@@ -223,6 +220,7 @@ struct StoreScopedTimerCommandCoordinator {
         if try ledger.time.isFocusSegment(target) {
             throw SegmentMutationError.cannotUndoFocus
         }
+        if case .stop = change { try requireTask(of: target, in: ledger) }
         // Only undo when this exact change is still the latest; stale commands must be no-ops.
         guard try ledger.time.latestTimerChange(at: ledger.now, within: window)?.change == change else {
             return nil
@@ -249,11 +247,12 @@ struct StoreScopedTimerCommandCoordinator {
             let inheritedEnd = target.endedAt
             let runningAtT = try ledger.time.readableSegments(ledger.time.segmentsRunning(at: ledger.now))
             var runningTaskIDs = Set(runningAtT.filter { $0.id != target.id }.map(\.taskID))
-            // What the switch ended goes on, and takes the time back.
-            let endedAtSwitch = try ledger.time.readableSegments(ledger.time.segmentsEnded(at: switchTime)).filter {
-                try $0.id != target.id && $0.source != .manual && !runningTaskIDs.contains($0.taskID)
-                    && ledger.time.isTrackableTask(id: $0.taskID)
+            // What the switch ended goes on, and takes the time back, whether or
+            // not its task could be started now. All of it, or nothing is undone.
+            let endedAtSwitch = try ledger.time.segmentsEnded(at: switchTime).filter {
+                $0.id != target.id && $0.source != .manual && !runningTaskIDs.contains($0.taskID)
             }
+            for previous in endedAtSwitch { try requireTask(of: previous, in: ledger) }
             if endedAtSwitch.isEmpty { try requireShort(since: switchTime, in: ledger) }
 
             for sibling in try ledger.time.segments(sessionIDs: [target.sessionID]) {
@@ -266,10 +265,8 @@ struct StoreScopedTimerCommandCoordinator {
             for previous in endedAtSwitch where runningTaskIDs.contains(previous.taskID) == false {
                 let id = try resumeSegment(
                     previous,
-                    source: source,
                     replacementID: pendingSegmentID,
                     endedAt: inheritedEnd,
-                    takingBackFrom: switchTime,
                     in: ledger
                 )
                 runningTaskIDs.insert(previous.taskID)
@@ -281,7 +278,6 @@ struct StoreScopedTimerCommandCoordinator {
         case .stop:
             return try resumeSegment(
                 target,
-                source: source,
                 replacementID: replacementID,
                 endedAt: nil,
                 in: ledger
@@ -297,13 +293,16 @@ struct StoreScopedTimerCommandCoordinator {
         }
     }
 
-    @discardableResult
+    private static func requireTask(of segment: TimeSegment, in ledger: LedgerTransaction) throws {
+        guard try ledger.time.hasTask(id: segment.taskID) == false else { return }
+        throw try SegmentMutationError.taskDeleted(title: ledger.time.session(id: segment.sessionID)?.titleSnapshot)
+    }
+
+    /// Lets a stopped timer go on from its own start, as if it had not been stopped.
     private static func resumeSegment(
         _ previous: TimeSegment,
-        source: TimeSessionSource,
         replacementID: UUID?,
         endedAt: Date?,
-        takingBackFrom switchTime: Date? = nil,
         in ledger: LedgerTransaction
     ) throws -> UUID {
         if let continued = try ledger.time.continueSegment(
@@ -315,15 +314,20 @@ struct StoreScopedTimerCommandCoordinator {
             ledger.note(continued.segment)
             return continued.segment.id
         }
-        // Segments that cannot be stitched back resume as a fresh ordinary timer.
-        if let switchTime { try requireShort(since: switchTime, in: ledger) }
-        let restarted = try ledger.time.startTask(
-            taskID: previous.taskID,
-            source: source,
-            segmentID: replacementID,
-            endedAt: endedAt
-        )
-        ledger.note(restarted)
-        return restarted.id
+        // A focus, or one of several records of a session, goes on as the record it is.
+        ledger.note(previous)
+        let stoppedAt = previous.endedAt
+        previous.endedAt = endedAt
+        previous.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
+        ledger.note(previous)
+        if let session = try ledger.time.session(id: previous.sessionID) {
+            try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
+        }
+        if endedAt == nil, let stoppedAt, let run = try ledger.pomodoro.reopenRun(sessionID: previous.sessionID, cancelledAt: stoppedAt) {
+            ledger.note(run)
+            // The focus itself ends there, so what came after it would be lost.
+            if let deadline = run.phaseDeadline { try requireShort(since: deadline, in: ledger) }
+        }
+        return previous.id
     }
 }

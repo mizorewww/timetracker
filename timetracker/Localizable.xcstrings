@@ -7620,19 +7620,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a category for a new project, or a task below for a subtask. Touch and hold a task to add to its checklist."
+            "value": "Choose a category for a new project, or a task below for a subtask. To add to a task’s checklist, choose ••• next to it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点分类建为新项目；点下方任务建为子任务，长按任务可加入清单。"
+            "value": "点分类建为新项目；点下方任务建为子任务，点任务右边的“•••”可加入清单。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點選分類建為新專案；點選下方任務建為子任務，長按任務可加入清單。"
+            "value": "點選分類建為新專案；點選下方任務建為子任務，點選任務右邊的「•••」可加入清單。"
           }
         }
       }

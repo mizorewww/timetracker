@@ -48,7 +48,7 @@ final class TaskPickerViewController: SearchableListViewController {
     ///     tapping a running row in timer mode.
     ///   - onSelectCategory: receives the tapped category in location mode; nil
     ///     for no category.
-    ///   - onChecklist: adds "Add to Checklist" to the menu of each task.
+    ///   - onChecklist: adds a menu with "Add to Checklist" to each task.
     init(
         context: SceneContext,
         title: String? = nil,
@@ -563,6 +563,7 @@ final class TaskPickerViewController: SearchableListViewController {
             onSelect: onRowSelect
         )
         row.menu = menu
+        if menu.isEmpty == false { row.menuButtonTitle = task.title }
         return row
     }
 

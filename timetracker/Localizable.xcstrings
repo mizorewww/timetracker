@@ -10972,29 +10972,6 @@
         }
       }
     },
-    "project.occurrences.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No occurrences yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂无记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暫無記錄"
-          }
-        }
-      }
-    },
     "project.occurrences.status.archived": {
       "extractionState": "manual",
       "localizations": {

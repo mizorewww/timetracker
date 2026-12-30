@@ -98,9 +98,7 @@ extension ProjectPageViewController {
                 }
                 return lhs.id.uuidString > rhs.id.uuidString
             }
-        guard store.isTaskRecurrenceTemplate(task) || occurrences.isEmpty == false else {
-            return nil
-        }
+        guard occurrences.isEmpty == false else { return nil }
 
         let title = AppStrings.localized("project.occurrences.title")
         let countText = "\(occurrences.count)"
@@ -131,19 +129,7 @@ extension ProjectPageViewController {
             return ListSection(id: "project.occurrences", rows: [toggleRow])
         }
 
-        var rows = [toggleRow]
-        if occurrences.isEmpty {
-            var empty = ListRow.text(
-                id: "project.occurrences.empty",
-                title: AppStrings.localized("project.occurrences.empty"),
-                titleColor: .secondaryLabel
-            )
-            empty.isReorderable = false
-            rows.append(empty)
-        } else {
-            rows += occurrences.map(pastOccurrenceRow)
-        }
-        return ListSection(id: "project.occurrences", rows: rows)
+        return ListSection(id: "project.occurrences", rows: [toggleRow] + occurrences.map(pastOccurrenceRow))
     }
 
     /// The one of today is still to do, until it is done or skipped.

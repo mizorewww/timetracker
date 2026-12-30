@@ -790,13 +790,11 @@ you better than the commands below.
     const query = name === "history" ? historyQuery(rest, options) : isScript ? options : {}
     const listed = isScript ? options.tables?.split(",").map(t => t.trim()).filter(Boolean) : commands[name][2]
     const isWhole = isScript && !Object.keys(options).length
+    const from = ["status", "start", "stop"].includes(name) ? localISO(new Date()) : formatDate(query.from, "from", "start"), to = formatDate(query.to, "to", "end")
+    if (from && to && Date.parse(from) >= Date.parse(to)) fail(`${name}: --from ${query.from} is not before --to ${query.to}`)
     return JSON.stringify({
       rest,
-      read: isWhole ? undefined : {
-        tables: listed?.filter(t => t !== "trash"), trash: Boolean(listed?.includes("trash")),
-        from: ["status", "start", "stop"].includes(name) ? localISO(new Date()) : formatDate(query.from, "from", "start"),
-        to: formatDate(query.to, "to", "end"),
-      },
+      read: isWhole ? undefined : { tables: listed?.filter(t => t !== "trash"), trash: Boolean(listed?.includes("trash")), from, to },
     })
   }
 

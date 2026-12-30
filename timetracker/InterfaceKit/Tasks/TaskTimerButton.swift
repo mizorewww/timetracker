@@ -158,6 +158,15 @@ extension SceneContext {
         }
     }
 
+    /// Asks for the task that a record without one was for.
+    func presentClassification(of segment: TimeSegment, toastIn host: UIViewController) {
+        presentationRouter.presentSingleTaskPicker(
+            selectedTaskID: nil, context: .classify(isRunning: segment.endedAt == nil)
+        ) { [segmentID = segment.id, weak host] taskID in
+            host.map { classifyRecord(segmentID, to: taskID, toastIn: $0) } ?? false
+        }
+    }
+
     /// Classifies an unassigned running segment to `taskID` and records it as a
     /// standard time-record undo step with an Undo toast.
     @discardableResult

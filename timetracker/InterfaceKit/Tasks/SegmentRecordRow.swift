@@ -58,7 +58,7 @@ extension ListRow {
     }
 
     /// What every ledger record offers, from an ellipsis and a context menu:
-    /// edit, open task (when applicable), repeat or delete.
+    /// edit, choose a task for time without one, open task (when applicable), repeat or delete.
     func recordMenu(
         for segment: TimeSegment,
         on day: Date,
@@ -88,6 +88,11 @@ extension ListRow {
         let store = context.store
         let segmentID = segment.id, taskID = segment.taskID
         var actions: [RowAction] = []
+        if taskID == TimeSession.unassignedTaskID {
+            actions.append(RowAction(title: AppStrings.localized("segment.classify.title"), symbol: "tag") { [weak presenter] in
+                if let presenter { context.presentClassification(of: segment, toastIn: presenter) }
+            })
+        }
         actions.append(
             RowAction(title: AppStrings.localized("timeline.editSegment"), symbol: "pencil") {
                 context.presentationRouter.presentEditSegment(segmentID, using: store)

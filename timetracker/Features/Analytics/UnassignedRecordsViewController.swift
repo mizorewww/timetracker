@@ -30,18 +30,11 @@ final class UnassignedRecordsViewController: ListViewController {
                     id: segment.id.uuidString, segment: segment, showsDate: true, context: context, presenter: self,
                     openTask: { _ in }
                 )
-                row.onSelect = { [weak self] in self?.chooseTask(for: segment) }
+                row.onSelect = { [weak self] in
+                    if let self { context.presentClassification(of: segment, toastIn: self) }
+                }
                 return row
             }
         )]
-    }
-
-    private func chooseTask(for segment: TimeSegment) {
-        context.presentationRouter.presentSingleTaskPicker(
-            selectedTaskID: nil, context: .classify(isRunning: segment.endedAt == nil)
-        ) { [weak self, segmentID = segment.id] taskID in
-            guard let self else { return false }
-            return context.classifyRecord(segmentID, to: taskID, toastIn: self)
-        }
     }
 }

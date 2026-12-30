@@ -183,10 +183,13 @@ final class DayTimelineViewController: UIViewController,
         scrollToDefaultPositionIfNeeded()
     }
 
-    /// A phone that was turned shows other hours.
+    /// A phone that was turned shows other hours. Whoever looked at the current one goes on looking at it.
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
-        guard geometry?.nowLineY != nil, coordinator.targetTransform != .identity else { return }
+        let shown = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
+        guard let nowY = geometry?.nowLineY.map(layout.collectionY(fromAxisY:)), shown.minY ... shown.maxY ~= nowY,
+              coordinator.targetTransform != .identity
+        else { return }
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             self?.needsInitialScroll = true
             self?.scrollToDefaultPositionIfNeeded()

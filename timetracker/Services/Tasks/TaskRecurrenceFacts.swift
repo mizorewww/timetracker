@@ -51,7 +51,7 @@ nonisolated struct TaskRecurrenceFacts {
 
     /// The one rule for which task is meant where a repeating task, or the task
     /// it has on some day, is named. Everything that times, completes, counts
-    /// or suggests a task asks here (`workTaskID` in `tt.js` is the same rule).
+    /// or suggests a task asks here.
     ///
     /// - A line on the page of `dayKey` means the task of that day. On a day
     ///   without one it means the task it names.
@@ -62,6 +62,11 @@ nonisolated struct TaskRecurrenceFacts {
         if let dayKey { return occurrencesByTemplateID[templateID]?[dayKey]?.generatedTaskID ?? taskID }
         guard isRepeating(templateID) else { return templateID }
         return latestOccurrence(of: templateID)?.generatedTaskID ?? taskID
+    }
+
+    /// The task that a row of `taskID` acts on: a repeating one on its latest day.
+    func actionTaskID(for taskID: UUID) -> UUID {
+        isRepeating(taskID) ? workTaskID(for: taskID) : taskID
     }
 
     /// While a task repeats, only the tasks of its days can be timed and completed.

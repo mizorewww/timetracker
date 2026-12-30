@@ -325,11 +325,11 @@ extension TimeTrackerStore {
     /// a certain day, like the page of that day, acts on that day.
     func rowActionTarget(for task: TaskNode) -> TaskRowActionTarget {
         _ = taskReadModelRevision
-        let isRepeating = taskDomainStore.recurrence.isRepeating(task.id)
+        let recurrence = taskDomainStore.recurrence
         return TaskRowActionTarget(
             displayTask: task,
-            actionTask: isRepeating ? taskByID[latestTaskID(for: task.id)] ?? task : task,
-            isRepeating: isRepeating
+            actionTask: taskByID[recurrence.actionTaskID(for: task.id)] ?? task,
+            isRepeating: recurrence.isRepeating(task.id)
         )
     }
 

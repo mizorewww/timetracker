@@ -15,6 +15,10 @@ nonisolated struct CommandLineState: Codable, Sendable {
     let trash: [String: [[String: JSONValue]]]?
     /// The time the records are from, or `nil` when all were read.
     let read: CommandLineRead?
+    /// The task that each repeating one is completed as, and the lines that are
+    /// done: rules of the app, so a script does not have to know them.
+    let workTaskIDs: [String: UUID]
+    let doneLineIDs: [UUID]
     let timeZoneIdentifier: String
     let unassignedTask: UnassignedTask
 }
@@ -41,6 +45,13 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
         let after: [String: JSONValue]?
     }
 
+    /// A tick on a task or a page line; the app decides what it completes.
+    struct Completion: Codable, Equatable, Sendable {
+        let table: String
+        let id: UUID
+        let isCompleted: Bool
+    }
+
     struct TimerStop: Codable, Equatable, Sendable {
         let segmentID: UUID
         let note: String?
@@ -52,6 +63,8 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
     }
 
     let changes: [RowChange]
+    /// Applied after row changes.
+    var completions: [Completion] = []
     /// The timers to stop, before row changes are applied.
     let stops: [TimerStop]
     /// The tasks to start, after row changes are applied.
@@ -59,7 +72,7 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
     var isDryRun: Bool?
 
     var isEmpty: Bool {
-        changes.isEmpty && stops.isEmpty && starts.isEmpty
+        changes.isEmpty && completions.isEmpty && stops.isEmpty && starts.isEmpty
     }
 }
 

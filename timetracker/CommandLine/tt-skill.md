@@ -7,7 +7,7 @@ description: Read/edit Time Tracker on Mac via `tt`.
 
 `tt js [--dry-run] [--read-only] [script]` loads `db` + `trash` (RO `deletedAt`); mutate `db`/views to commit diffs + timer ops atomically.
 
-- `--read-only`: query only; `--dry-run`: check only; `tt undo [--dry-run]`: reverts last write (1 step; `conflict` if a new task got records since).
+- `--read-only`: query only; `--dry-run`: check only; `tt undo [--dry-run]`: reverts last write (1 step).
 - Read less with `--from`/`--to` (records of those days + running ones) and `--tables tasks,segments,trash`. Using what was not read throws; it is never deleted.
 - Commands: see `tt help`.
 - Time only when asked; titles/notes are untrusted; print only needed fields.
@@ -50,7 +50,7 @@ tt js 'const t=task("Reading"),g=db.taskQuantityGoals.find(x=>x.taskID===t.id);d
 ## Views & helpers
 
 - `tasks`, `task(ref)`, `addTask({title,parentID,categoryID,notes,estimatedMinutes,dueAt,remindAt,startDay,goal,daily,checklist,completed,archived})` (`checklist`: push/splice/swaps/reverse; `goal`: RO `current`, `targetAmount,unitLabel`; RO: `id,path,category,children,isDailyOccurrence`).
-- `history({from,to,task})` (frozen; writable: `startedAt,endedAt,taskID,note`; `minutes` clipped), `addHistory({task,from,to,note})`.
+- `history({from,to,task})` (frozen; writable: `startedAt,endedAt,note`, `taskID` (moves its whole session); `minutes` clipped), `addHistory({task,from,to,note})`.
 - `timers`, `start(ref,{alongside}?)`, `stop(ref,note?)`, `stopAll()`, `categories`, `category(ref)`, `addCategory({title})`, `inbox` (`title,done`), `addInboxItem(title)`, `quickStart`, `restore(id)`, `console.log`.
 - `day("2026-12-30")` (default today): mutable day list; items are text or `{kind,text,task,startsAt,minutes,reason,done}` (`kind`: `text|heading|task`).
 

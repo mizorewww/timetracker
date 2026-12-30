@@ -45,8 +45,13 @@ nonisolated struct CommandLineService: Sendable {
                 db[table.name] = db[table.name] ?? p.active
                 if readsTrash { trash[table.name] = p.trashed }
             }
+            let tasks = SwiftDataTaskRepository(context: context), nodes = try tasks.allNodes()
+            let facts = try tasks.recurrenceFacts(tasks: nodes), taskByID = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) })
+            let lines = try db["pageLines"] == nil ? [] : DatabaseSchema.pageLinesTable.fetchWinners(context: context)
             return CommandLineState(
                 schema: all.map(\.schemaDescriptor), db: db.filter { read?.tables?.contains($0.key) ?? true }, trash: readsTrash ? trash : nil, read: read,
+                workTaskIDs: facts.rules.reduce(into: [:]) { $0[$1.templateTaskID.uuidString] = facts.actionTaskID(for: $1.templateTaskID) },
+                doneLineIDs: lines.filter { $0.deletedAt == nil && $0.isCompleted(taskByID: taskByID, recurrence: facts) }.map(\.id),
                 timeZoneIdentifier: TimeZone.autoupdatingCurrent.identifier,
                 unassignedTask: .init(id: TimeSession.unassignedTaskID, title: AppStrings.localized("task.unassigned"))
             )
@@ -167,7 +172,8 @@ nonisolated struct CommandLineService: Sendable {
         for name in upsertsByTable.keys.sorted() {
             let table = tableByName[name]!
             let batch = try upsertsByTable[name]!.map { ch -> (UUID, [String: JSONValue], Bool) in
-                let after = try normalizedText(in: ch.after!, table: table, id: ch.id)
+                var after = try normalizedText(in: ch.after!, table: table, id: ch.id)
+                if !isUndo, isReassignment(ch) { after["taskID"] = nil }
                 upsertedFields[name, default: [:]][ch.id] = Set(after.keys)
                 return (ch.id, after, ch.before == nil)
             }
@@ -175,6 +181,12 @@ nonisolated struct CommandLineService: Sendable {
             try table.applyUpserts(batch, protectedIDs: protectedIDs, at: now, deviceID: deviceID, context: context)
         }
 
+        // What has rules goes through the app's commands. Undo puts back the rows as they were.
+        if !isUndo {
+            try moveLines(upsertsByTable["pageLines"] ?? [], in: context)
+            try reassign((upsertsByTable["segments"] ?? []).filter(isReassignment), ledger: ledger)
+            try complete(commit.completions, now: now, deviceID: deviceID, in: context)
+        }
         if let ids = deletedByTable["tasks"] { try deleteTasks(ids, undoing: writtenAt, now: now, in: context) }
         try cascadeDeletes(
             tables: tables, deletedByTable: deletedByTable, upsertedByTable: upsertedByTable,
@@ -254,6 +266,7 @@ nonisolated struct CommandLineService: Sendable {
         for commit: CommandLineCommit, deletedTables: Set<String>, upsertedTables: Set<String>, tables: [any AnyDatabaseTable]
     ) -> [any AnyDatabaseTable] {
         var names = Set(commit.changes.map(\.table))
+        if !commit.completions.isEmpty { names.formUnion(["tasks", "pageLines"]) }
         if !commit.stops.isEmpty || !commit.starts.isEmpty {
             names.formUnion(["sessions", "segments", "pomodoroRuns", "tasks", "taskRecurrenceOccurrences", "taskQuantityGoals"])
         }
@@ -328,6 +341,57 @@ nonisolated struct CommandLineService: Sendable {
             throw CommandLineError(code: .refused, message: "\(table.name) (\(id.uuidString)): iconName \"\(icon)\" is not a known SF Symbol.")
         }
         return result
+    }
+
+    // MARK: - Commands of the App
+
+    /// A record given to another task, without naming another session for it.
+    private func isReassignment(_ ch: CommandLineCommit.RowChange) -> Bool {
+        ch.table == "segments" && ch.before != nil && ch.after?["taskID"] != nil && ch.after?["sessionID"] == nil
+    }
+
+    /// The whole session goes to the other task.
+    @MainActor
+    private func reassign(_ changes: [CommandLineCommit.RowChange], ledger: LedgerTransaction) throws {
+        let targets = try changes.reduce(into: [UUID: UUID]()) { $0[$1.id] = try UUID.fromJSON($1.after!["taskID"]!, field: "taskID") }
+        let segments = try ledger.time.segments(ids: Set(targets.keys))
+        for segment in segments where segment.taskID != targets[segment.id] {
+            try StoreScopedSegmentCommandCoordinator.assign(
+                segment, to: targets[segment.id]!, startedAt: segment.startedAt, endedAt: segment.endedAt,
+                note: ledger.time.sessions(ids: [segment.sessionID]).first?.note, in: ledger
+            )
+        }
+        for segment in segments where segment.taskID != targets[segment.id] {
+            throw CommandLineError(code: .refused, message: "segments (\(segment.id.uuidString)).taskID: records of one session belong to one task.")
+        }
+    }
+
+    /// A line that goes to another day keeps its time of day.
+    @MainActor
+    private func moveLines(_ changes: [CommandLineCommit.RowChange], in context: ModelContext) throws {
+        for ch in changes where ch.before?["dayKey"] != nil && ch.after?["startsAt"] == nil {
+            guard let line = try StoreScopedPageLineCommandCoordinator.visibleLine(id: ch.id, context: context), let startsAt = line.startsAt,
+                  let day = TaskRecurrenceDayKey.date(from: line.dayKey, timeZone: .current) else { continue }
+            try StoreScopedPageLineCommandCoordinator.plan(
+                line, dayKey: line.dayKey, startsAt: TimelineDateMath.movingTimeOfDay(startsAt, toDay: day), minutes: line.minutes, in: context
+            )
+        }
+    }
+
+    @MainActor
+    private func complete(_ completions: [CommandLineCommit.Completion], now: Date, deviceID: String, in context: ModelContext) throws {
+        guard !completions.isEmpty else { return }
+        let tasks = SwiftDataTaskRepository(context: context, deviceID: deviceID), facts = try tasks.recurrenceFacts()
+        var change = CompletionChange()
+        for item in completions {
+            if item.table == "tasks" {
+                try tasks.setCompletedAt(taskID: facts.actionTaskID(for: item.id), now: now, recordingIn: &change) { item.isCompleted ? $0 ?? now : nil }
+            } else if let line = try StoreScopedPageLineCommandCoordinator.visibleLine(id: item.id, context: context), line.kind == .task {
+                try StoreScopedPageLineCommandCoordinator.setCompleted(line, isCompleted: item.isCompleted, recurrence: facts, now: now, tasks: tasks, recordingIn: &change)
+            } else if item.isCompleted {
+                throw CommandLineError(code: .refused, message: "pageLines (\(item.id.uuidString)): only a task line can be done.")
+            }
+        }
     }
 
     // MARK: - Schema-Driven Cascades & Session / Pomodoro Sync

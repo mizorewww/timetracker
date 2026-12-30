@@ -103,7 +103,7 @@ extension StoreScopedPageLineCommandCoordinator {
         taskRepo: SwiftDataTaskRepository,
         context: ModelContext
     ) throws -> (line: PageLine, task: TaskNode)? {
-        guard let line = try planVisibleLine(id: id, context: context),
+        guard let line = try visibleLine(id: id, context: context),
               line.kind == .task,
               line.hasCustomStep == false || line.completedAt == nil,
               let task = try line.taskID.flatMap({ try taskRepo.task(id: $0) }),
@@ -120,40 +120,43 @@ extension StoreScopedPageLineCommandCoordinator {
         minutes: Int?
     ) throws -> PlanChange? {
         try session.withFreshMutationContext { context in
-            guard let line = try Self.planVisibleLine(id: lineID, context: context),
+            guard let line = try Self.visibleLine(id: lineID, context: context),
                   line.kind == .task
             else { return nil }
 
-            let deviceID = DeviceIdentity.current
-            let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
             let before = PlanChange.Line(line)
-            let resolvedMinutes = try resolveStoredMinutes(
-                requested: minutes,
-                startsAt: startsAt,
-                taskID: line.taskID,
-                taskRepo: taskRepo
-            )
-
-            guard line.dayKey != dayKey || line.startsAt != startsAt || line.minutes != resolvedMinutes else {
-                return nil
-            }
-
-            if line.dayKey != dayKey {
-                let targetLines = try planVisibleLines(dayKey: dayKey, context: context)
-                line.sortOrder = SortOrderPolicy.after(targetLines.map(\.sortOrder).max())
-            }
-            line.dayKey = dayKey
-            line.startsAt = startsAt
-            line.minutes = resolvedMinutes
-            line.markMutated(at: Date(), deviceID: deviceID)
+            guard try Self.plan(line, dayKey: dayKey, startsAt: startsAt, minutes: minutes, in: context) else { return nil }
             return PlanChange(lineID: line.id, before: before, after: PlanChange.Line(line))
         }
+    }
+
+    /// Returns whether anything changed. On another day the line goes last.
+    @discardableResult
+    static func plan(_ line: PageLine, dayKey: String, startsAt: Date?, minutes: Int?, in context: ModelContext) throws -> Bool {
+        let deviceID = DeviceIdentity.current
+        let resolvedMinutes = try resolveStoredMinutes(
+            requested: minutes,
+            startsAt: startsAt,
+            taskID: line.taskID,
+            taskRepo: SwiftDataTaskRepository(context: context, deviceID: deviceID)
+        )
+        guard line.dayKey != dayKey || line.startsAt != startsAt || line.minutes != resolvedMinutes else { return false }
+
+        if line.dayKey != dayKey {
+            let targetLines = try planVisibleLines(dayKey: dayKey, context: context)
+            line.sortOrder = SortOrderPolicy.after(targetLines.map(\.sortOrder).max())
+        }
+        line.dayKey = dayKey
+        line.startsAt = startsAt
+        line.minutes = resolvedMinutes
+        line.markMutated(at: Date(), deviceID: deviceID)
+        return true
     }
 
     /// Removes a task line from its day in one transaction and returns a reversible `PlanChange`.
     func removePlannedLine(lineID: UUID) throws -> PlanChange? {
         try session.withFreshMutationContext { context in
-            guard let line = try Self.planVisibleLine(id: lineID, context: context),
+            guard let line = try Self.visibleLine(id: lineID, context: context),
                   line.kind == .task
             else { return nil }
             let before = PlanChange.Line(line)
@@ -383,10 +386,10 @@ extension StoreScopedPageLineCommandCoordinator {
         taskRepo: SwiftDataTaskRepository,
         context: ModelContext
     ) throws -> PageLine {
-        let resolvedMinutes = try resolveStoredMinutes(
+        let resolvedMinutes = try Self.resolveStoredMinutes(
             requested: minutes, startsAt: startsAt, taskID: taskID, taskRepo: taskRepo
         )
-        let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
+        let dayLines = try Self.planVisibleLines(dayKey: dayKey, context: context)
         let line = PageLine(
             dayKey: dayKey,
             kind: .task,
@@ -414,19 +417,13 @@ extension StoreScopedPageLineCommandCoordinator {
         try context.fetch(FetchDescriptor<InboxItem>(predicate: #Predicate { $0.id == id })).deduplicatedByID().first
     }
 
-    private static func planVisibleLine(id: UUID, context: ModelContext) throws -> PageLine? {
-        try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.id == id }))
-            .visibleDeduplicatedByID()
-            .first
-    }
-
-    private func planVisibleLines(dayKey: String, context: ModelContext) throws -> [PageLine] {
+    private static func planVisibleLines(dayKey: String, context: ModelContext) throws -> [PageLine] {
         try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.dayKey == dayKey }))
             .visibleDeduplicatedByID()
             .sorted { ($0.sortOrder, $0.createdAt, $0.id) < ($1.sortOrder, $1.createdAt, $1.id) }
     }
 
-    private func resolveStoredMinutes(
+    private static func resolveStoredMinutes(
         requested: Int?,
         startsAt: Date?,
         taskID: UUID?,

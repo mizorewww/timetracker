@@ -296,17 +296,16 @@ final class CommandLineTransaction {
             try require(TaskRecurrenceDayKey.isCanonical(line.dayKey), "dayKey must be YYYY-MM-DD.")
             guard !asked.isDisjoint(with: ["dayKey", "startsAt", "minutes"]) else { continue }
 
-            let dayKey = line.dayKey
+            let dayKey = line.dayKey, oldDayKey = edit.before?["dayKey"]?.stringValue
             var startsAt = line.startsAt
-            if let old = edit.before?["dayKey"]?.stringValue {
-                if edit.fields["sortOrder"] == nil { line.dayKey = old }
-                if edit.fields["startsAt"] == nil, let time = startsAt, let day = TaskRecurrenceDayKey.date(from: dayKey, timeZone: .current) {
-                    startsAt = TimelineDateMath.movingTimeOfDay(time, toDay: day)
-                }
+            if oldDayKey != nil, edit.fields["startsAt"] == nil, let time = startsAt, let day = TaskRecurrenceDayKey.date(from: dayKey, timeZone: .current) {
+                startsAt = TimelineDateMath.movingTimeOfDay(time, toDay: day)
             }
             let day = startsAt.map { TaskRecurrenceDayKey.value(for: $0, timeZone: .autoupdatingCurrent) }
             try require(day ?? dayKey == dayKey, "startsAt is on \(day ?? ""), not on dayKey \(dayKey).")
-            try StoreScopedPageLineCommandCoordinator.plan(line, dayKey: dayKey, startsAt: startsAt, minutes: line.minutes, in: context)
+            try StoreScopedPageLineCommandCoordinator.plan(
+                line, from: edit.fields["sortOrder"] == nil ? oldDayKey : nil, dayKey: dayKey, startsAt: startsAt, minutes: line.minutes, in: context
+            )
         }
     }
 

@@ -138,9 +138,10 @@ extension StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    /// Applies schedule and optional rename to `line`. On another day the line goes last.
+    /// Applies schedule and optional rename to `line`. On another day the line goes
+    /// last. With `oldDayKey`, it is on `dayKey` already and came from there.
     @discardableResult
-    static func plan(_ line: PageLine, dayKey: String, startsAt: Date?, minutes: Int?, title: String? = nil, in context: ModelContext) throws -> (events: Set<StoreDomainEvent>, existingOnDay: PlanChange.Line?) {
+    static func plan(_ line: PageLine, from oldDayKey: String? = nil, dayKey: String, startsAt: Date?, minutes: Int?, title: String? = nil, in context: ModelContext) throws -> (events: Set<StoreDomainEvent>, existingOnDay: PlanChange.Line?) {
         let now = Date()
         let deviceID = DeviceIdentity.current
         let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
@@ -160,11 +161,11 @@ extension StoreScopedPageLineCommandCoordinator {
             }
         }
 
-        if line.dayKey != dayKey || line.startsAt != startsAt || line.minutes != resolvedMinutes {
-            let movingDay = line.dayKey != dayKey
+        let movingDay = oldDayKey ?? line.dayKey != dayKey
+        if movingDay || line.startsAt != startsAt || line.minutes != resolvedMinutes {
             if movingDay || (line.startsAt == nil && startsAt != nil) {
                 let dayLines = try planVisibleLines(dayKey: dayKey, context: context)
-                if movingDay { line.sortOrder = SortOrderPolicy.after(dayLines.map(\.sortOrder).max()) }
+                if movingDay { line.sortOrder = SortOrderPolicy.after(dayLines.filter { $0.id != line.id }.map(\.sortOrder).max()) }
                 if let taskID = line.taskID,
                    let existing = existingTaskLine(taskID: taskID, excluding: line.id, in: dayLines)
                 {

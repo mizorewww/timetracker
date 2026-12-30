@@ -4,16 +4,11 @@ enum AppDeepLinkAction: Equatable {
     case open(TimeTrackerStore.DesktopDestination)
     case openSettings
     case startTimerPicker
-    case startTimer(UUID, source: TimeSessionSource)
-    case stopTimer(AppDeepLinkStopTarget?)
+    case startTimer(UUID)
+    case stopTimer(UUID?)
     case newTask
     case newInboxItem
     case openTask(UUID)
-}
-
-enum AppDeepLinkStopTarget: Equatable {
-    case segment(UUID)
-    case task(UUID)
 }
 
 struct AppDeepLinkRouter {
@@ -37,15 +32,11 @@ struct AppDeepLinkRouter {
         case ("timer", "start", []):
             return .startTimerPicker
         case ("timer", "start", ["taskID"]):
-            return ids[0].map { .startTimer($0, source: .timer) }
-        case ("timer", "start", ["source", "taskID"]) where items[0].value == "widget":
-            return ids[1].map { .startTimer($0, source: .widget) }
+            return ids[0].map(AppDeepLinkAction.startTimer)
         case ("timer", "stop", []):
             return .stopTimer(nil)
         case ("timer", "stop", ["taskID"]):
-            return ids[0].map { .stopTimer(.task($0)) }
-        case ("timer", "stop", ["segmentID"]):
-            return ids[0].map { .stopTimer(.segment($0)) }
+            return ids[0].map(AppDeepLinkAction.stopTimer)
         case ("task", "new", []):
             return .newTask
         case ("inbox", "new", []):

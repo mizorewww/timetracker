@@ -184,7 +184,7 @@ struct WidgetTimerRows: View {
         } else if timer.isStopHeld == true {
             InertButton { stopIcon.opacity(0.35) }
         } else {
-            Button(intent: WidgetTimerIntents.stop(segmentID: timer.id)) { stopIcon }
+            Button(intent: WidgetStopTimerIntent(segmentID: timer.id.uuidString)) { stopIcon }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(localized("widget.action.stop")))
         }

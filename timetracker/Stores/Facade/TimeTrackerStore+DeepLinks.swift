@@ -33,25 +33,18 @@ extension TimeTrackerStore {
             guard presentationRouter.present(.startTaskPicker) else { return .deferred }
             showDestination(.today)
             return .handled
-        case let .startTimer(taskID, source):
+        case let .startTimer(taskID):
             let feedback = presentationRouter.feedbackRouter
             guard feedback.perform({
-                try startTask(taskID: taskID, source: source, movesToToday: true)
+                try startTask(taskID: taskID, movesToToday: true)
             }) == true else {
                 return .rejected
             }
             showDestination(.today)
             return .handled
-        case let .stopTimer(target):
+        case let .stopTimer(taskID):
             let didStop = presentationRouter.feedbackRouter.perform {
-                switch target {
-                case let .some(.segment(segmentID)):
-                    try stopTimer(segmentID: segmentID)
-                case let .some(.task(taskID)):
-                    try stopTimer(taskID: taskID)
-                case .none:
-                    try stopTimer()
-                }
+                if let taskID { try stopTimer(taskID: taskID) } else { try stopTimer() }
             }
             guard didStop == true else {
                 return .rejected

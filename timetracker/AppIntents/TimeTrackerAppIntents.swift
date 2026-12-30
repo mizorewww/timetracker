@@ -111,7 +111,7 @@ struct StopAllTimersIntent: AppIntent {
 
 /// Interactive widget button intent: starts or switches to a task directly in
 /// the app process without foregrounding the app.
-struct WidgetStartTimerIntent: AppIntent {
+struct WidgetStartTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Start Timer"
     static var openAppWhenRun = false
     static var isDiscoverable = false
@@ -133,7 +133,7 @@ struct WidgetStartTimerIntent: AppIntent {
 }
 
 /// Interactive widget and Live Activity stop button intent.
-struct WidgetStopTimerIntent: AppIntent {
+struct WidgetStopTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Stop Timer"
     static var openAppWhenRun = false
     static var isDiscoverable = false
@@ -155,7 +155,7 @@ struct WidgetStopTimerIntent: AppIntent {
 }
 
 /// Live Activity undo button intent: undoes the latest start or stop change.
-struct LiveActivityUndoTimerIntent: AppIntent {
+struct LiveActivityUndoTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Undo Timer Change"
     static var openAppWhenRun = false
     static var isDiscoverable = false
@@ -200,28 +200,8 @@ struct OpenInboxCaptureIntent: AppIntent {
     }
 }
 
-/// What a Mac Catalyst widget button runs: the widget has an intent of the same
-/// name, and the system opens the app to run this one.
-struct OpenWidgetLinkIntent: AppIntent {
-    static var title: LocalizedStringResource = "Open Time Tracker"
-    static var openAppWhenRun = true
-    static var isDiscoverable = false
-
-    @Parameter(title: "Link")
-    var link: URL
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        await UIApplication.shared.open(link)
-        return .result()
-    }
-}
-
 #if !targetEnvironment(macCatalyst)
 extension StartTimerIntent: LiveActivityIntent {}
-extension WidgetStartTimerIntent: LiveActivityIntent {}
-extension WidgetStopTimerIntent: LiveActivityIntent {}
-extension LiveActivityUndoTimerIntent: LiveActivityIntent {}
 #endif
 
 struct ActiveTimerAppEntity: AppEntity, Identifiable {

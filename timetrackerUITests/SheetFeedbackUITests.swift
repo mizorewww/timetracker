@@ -25,7 +25,7 @@ final class SheetFeedbackUITests: XCTestCase {
         // Through the system, as a widget tap does, so the running app keeps
         // its sheet; `XCUIApplication.open` relaunches the app.
         XCUIDevice.shared.system.open(URL(
-            string: "timetracker://timer/start?taskID=\(missingTaskID)&source=widget"
+            string: "timetracker://timer/start?taskID=\(missingTaskID)"
         )!)
 
         let alert = app.alerts.firstMatch

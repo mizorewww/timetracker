@@ -112,7 +112,7 @@ extension TimeTrackerStore {
 
     /// The task that repeats, of which the given one is a day, or the task itself.
     func repeatingTaskID(for taskID: UUID) -> UUID {
-        taskDomainStore.recurrence.occurrence(ofTask: taskID)?.templateTaskID ?? taskID
+        taskDomainStore.recurrence.repeatingTaskID(for: taskID)
     }
 
     /// The task the timer and the tick of a page line act on.

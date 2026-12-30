@@ -78,6 +78,11 @@ nonisolated struct TaskRecurrenceFacts {
         occurrenceByTaskID[taskID]
     }
 
+    /// The task that repeats, of which the given one is a day, or the task itself.
+    func repeatingTaskID(for taskID: UUID) -> UUID {
+        occurrenceByTaskID[taskID]?.templateTaskID ?? taskID
+    }
+
     func latestOccurrence(of templateTaskID: UUID) -> TaskRecurrenceOccurrence? {
         occurrencesByTemplateID[templateTaskID]?.max { $0.key < $1.key }?.value
     }

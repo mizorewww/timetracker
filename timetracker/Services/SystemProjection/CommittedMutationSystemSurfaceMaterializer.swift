@@ -430,11 +430,10 @@ actor CommittedMutationSystemSurfaceMaterializer {
         titleSnapshotBySessionID: [UUID: String],
         now: Date
     ) throws -> WidgetRecentTaskSnapshot? {
-        let trackableIDs = Set(catalog.trackableTasks.map(\.id))
         guard let previous = try ledger.previousTrackableEndedSegment(
             before: now,
             excludingTaskIDs: activeTaskIDs,
-            trackableTaskIDs: trackableIDs
+            catalog: catalog
         ) else {
             return nil
         }

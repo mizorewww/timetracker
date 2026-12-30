@@ -41,7 +41,12 @@ extension TimeTrackerStore {
         for snapshot in ledgerDomainStore.segmentSnapshotByID.values {
             guard let endedAt = snapshot.endedAt,
                   ledgerDomainStore.isReadable(snapshot),
-                  SwiftDataTimeTrackingRepository.canResume(snapshot.taskID, running: activeTaskIDs, trackable: trackableTaskIDs)
+                  SwiftDataTimeTrackingRepository.canResume(
+                      snapshot.taskID,
+                      running: activeTaskIDs,
+                      trackable: trackableTaskIDs,
+                      recurrence: taskDomainStore.recurrence
+                  )
             else {
                 continue
             }

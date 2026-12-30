@@ -182,16 +182,20 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     func previousTrackableEndedSegment(
         before date: Date,
         excludingTaskIDs: Set<UUID>,
-        trackableTaskIDs: Set<UUID>
+        catalog: TrackableTaskCatalog
     ) throws -> TimeSegment? {
-        try latestReadableEndedSegment(before: date, inclusive: true) {
-            Self.canResume($0.taskID, running: excludingTaskIDs, trackable: trackableTaskIDs)
+        let trackableTaskIDs = Set(catalog.trackableTasks.map(\.id))
+        return try latestReadableEndedSegment(before: date, inclusive: true) {
+            Self.canResume($0.taskID, running: excludingTaskIDs, trackable: trackableTaskIDs, recurrence: catalog.recurrence)
         }
     }
 
-    /// Whether an ended timer can be the previous one.
-    static func canResume(_ taskID: UUID, running: Set<UUID>, trackable: Set<UUID>) -> Bool {
-        running.contains(taskID) == false && (taskID == TimeSession.unassignedTaskID || trackable.contains(taskID))
+    /// Whether an ended timer can be the previous one. One of an earlier day
+    /// cannot while its repeating task runs: it would start what is running.
+    static func canResume(_ taskID: UUID, running: Set<UUID>, trackable: Set<UUID>, recurrence: TaskRecurrenceFacts) -> Bool {
+        guard taskID == TimeSession.unassignedTaskID || trackable.contains(taskID) else { return false }
+        let repeatingTaskID = recurrence.repeatingTaskID(for: taskID)
+        return running.contains { recurrence.repeatingTaskID(for: $0) == repeatingTaskID } == false
     }
 
     static func endedLater(

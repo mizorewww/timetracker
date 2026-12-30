@@ -153,7 +153,7 @@ struct LiveActivityActionButtons: View {
                 let title = state.previousTaskTitle ?? String(localized: "live.action.previous")
                 actionButton(
                     title: title,
-                    systemImage: "arrow.left.arrow.right",
+                    systemImage: "play.fill",
                     accessibilityLabel: "\(String(localized: "live.action.previous")), \(title)",
                     intent: WidgetStartTimerIntent(taskID: previousTaskID.uuidString)
                 )

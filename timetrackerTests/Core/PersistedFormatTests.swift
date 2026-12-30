@@ -99,6 +99,15 @@ struct PersistedFormatTests {
             v1Context.insert(category)
             v1Context.insert(task)
             v1Context.insert(session)
+            v1Context.insert(TimeTrackerSchemaV1.InboxItem(title: "Buy milk", deviceID: "v1-device"))
+            let rule = TimeTrackerSchemaV1.TaskRecurrenceRule(
+                templateTaskID: task.id, startDayKey: "2026-12-01", timeZoneIdentifier: "Asia/Shanghai", deviceID: "v1-device"
+            )
+            v1Context.insert(rule)
+            v1Context.insert(TimeTrackerSchemaV1.TaskRecurrenceOccurrence(
+                ruleID: rule.id, templateTaskID: task.id, occurrenceDayKey: "2026-12-02",
+                timeZoneIdentifier: "Asia/Shanghai", deviceID: "v1-device"
+            ))
             try v1Context.save()
             taskID = task.id
             categoryID = category.id
@@ -124,6 +133,13 @@ struct PersistedFormatTests {
 
         let sessions = try v2Context.fetch(FetchDescriptor<TimeSession>())
         #expect(sessions.first { $0.id == sessionID }?.note == "Stopped at p.214")
+
+        let item = try #require(try v2Context.fetch(FetchDescriptor<InboxItem>()).first)
+        #expect(item.title == "Buy milk" && item.trackedTaskID == nil)
+        let rule = try #require(try v2Context.fetch(FetchDescriptor<TaskRecurrenceRule>()).first)
+        #expect(rule.templateTaskID == taskID && rule.isEnabled && rule.interval == 1 && rule.weekdayMask == 0)
+        let occurrence = try #require(try v2Context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>()).first)
+        #expect(occurrence.ruleID == rule.id && occurrence.occurrenceDayKey == "2026-12-02" && occurrence.skippedAt == nil)
 
         // Verify V2 writes work on the migrated store.
         let line = PageLine(

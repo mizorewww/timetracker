@@ -918,9 +918,10 @@ private final class RowCell: UICollectionViewListCell {
 final class ListCollectionView: UICollectionView {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard super.point(inside: point, with: event) else { return false }
-        guard point.y >= bounds.maxY - safeAreaInsets.bottom,
-              let tabs = sequence(first: self as UIResponder, next: \.next).lazy
-                  .compactMap({ $0 as? UIViewController }).first?.tabBarController
+        // What a page adds to the safe area for a button of its own is not theirs.
+        guard let page = sequence(first: self as UIResponder, next: \.next).lazy.compactMap({ $0 as? UIViewController }).first,
+              let tabs = page.tabBarController,
+              point.y >= bounds.maxY - safeAreaInsets.bottom + page.additionalSafeAreaInsets.bottom
         else { return true }
         return tabs.tabBar.isHidden || tabs.tabBar.frame.midY < tabs.view.bounds.midY
     }

@@ -105,6 +105,14 @@ final class LedgerTransaction {
         return true
     }
 
+    /// A session keeps the name its task has now, for when that is deleted. The
+    /// task of a day may have been generated just before.
+    func nameSessions(_ sessions: [TimeSession]) throws {
+        let taskIDs = Array(Set(sessions.map(\.taskID)))
+        let taskByID = try context.fetch(FetchDescriptor<TaskNode>(predicate: #Predicate { taskIDs.contains($0.id) })).latestByID()
+        for session in sessions { session.titleSnapshot = taskByID[session.taskID]?.title }
+    }
+
     /// Commands within this window of wall clock count as live and also close
     /// clock-skewed future active segments; older commands are late replays and
     /// leave segments started at or after `now` untouched.

@@ -63,6 +63,7 @@ struct StoreScopedSegmentCommandCoordinator {
         let finishedRuns = try ledger.pomodoro.finishedRuns(of: moved)
         let sessions = try ledger.time.sessions(ids: Set(moved.map(\.sessionID))).latestByID()
         let records = try Dictionary(grouping: ledger.time.segments(sessionIDs: Set(moved.map(\.sessionID))), by: \.sessionID)
+        var owners: [TimeSession] = []
 
         for (sessionID, records) in records {
             guard let session = sessions[sessionID] else { throw SegmentMutationError.staleDraft }
@@ -84,7 +85,7 @@ struct StoreScopedSegmentCommandCoordinator {
                     if running != nil { runs.forEach { $0.sessionID = owner.id } }
                 }
                 owner.taskID = taskID
-                owner.titleSnapshot = rule.taskByID[taskID]?.title
+                owners.append(owner)
                 for record in group {
                     record.sessionID = owner.id
                     record.taskID = taskID
@@ -101,6 +102,7 @@ struct StoreScopedSegmentCommandCoordinator {
                 ledger.note(run)
             }
         }
+        try ledger.nameSessions(owners)
         // A finished run goes along once all its records have.
         for (run, records) in finishedRuns where try ledger.pomodoro.hasNoRecords(run) {
             guard let last = records.max(by: { $0.startedAt < $1.startedAt }) else { continue }

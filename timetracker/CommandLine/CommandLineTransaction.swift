@@ -479,9 +479,6 @@ final class CommandLineTransaction {
         }
         for table in ["sessions", "segments", "pomodoroRuns"] { try put(table) }
         let rule = try ledger.tasks.recordTaskRule()
-        for owner in try ledger.time.sessions(ids: Set(owners.filter { $0.isNew && !$0.sets("titleSnapshot") }.map(\.id))) {
-            owner.titleSnapshot = rule.taskByID[owner.taskID]?.title
-        }
 
         let records = try ledger.time.segments(ids: Set(edited.map(\.id))).latestByID(), limit = CommandLineDate.ceilToMillisecond(Date())
         var names: [UUID: UUID] = [:]
@@ -510,6 +507,12 @@ final class CommandLineTransaction {
         catch let error as RecordTaskError {
             throw try refusal("segments", error.segmentID, "cannot go to \"\(RowNames(reader).task(error.taskID) ?? error.taskID.uuidString)\": \(error.localizedDescription)")
         }
+        // Whatever task they went to, a name that the script gives stays.
+        try ledger.nameSessions(ledger.time.sessions(ids: Set(owners.filter { ($0.isNew || $0.sets("taskID")) && !$0.sets("titleSnapshot") }.map(\.id))))
+        try rows.table("sessions").applyUpserts(
+            owners.filter { $0.sets("titleSnapshot") }.map { (id: $0.id, after: $0.fields.filter { $0.key == "titleSnapshot" }, isCreateOrRestore: false) },
+            protectedIDs: [], at: now, deviceID: deviceID, reader: reader
+        )
         try checkSessions(edited, owners: owners)
         try checkRuns(runs, limit: limit)
     }

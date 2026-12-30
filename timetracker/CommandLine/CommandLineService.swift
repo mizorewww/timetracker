@@ -376,20 +376,11 @@ nonisolated struct CommandLineService: Sendable {
         ch.table == "segments" && ch.before != nil && ch.after?["taskID"] != nil && ch.after?["sessionID"] == nil
     }
 
-    /// The whole session goes to the other task.
     @MainActor
     private func reassign(_ changes: [CommandLineCommit.RowChange], ledger: LedgerTransaction) throws {
-        let targets = try changes.reduce(into: [UUID: UUID]()) { $0[$1.id] = try UUID.fromJSON($1.after!["taskID"]!, field: "taskID") }
-        let segments = try ledger.time.segments(ids: Set(targets.keys))
-        for segment in segments where segment.taskID != targets[segment.id] {
-            try StoreScopedSegmentCommandCoordinator.assign(
-                segment, to: targets[segment.id]!, startedAt: segment.startedAt, endedAt: segment.endedAt,
-                note: ledger.time.sessions(ids: [segment.sessionID]).first?.note, in: ledger
-            )
-        }
-        for segment in segments where segment.taskID != targets[segment.id] {
-            throw CommandLineError(code: .refused, message: "segments (\(segment.id.uuidString)).taskID: records of one session belong to one task.")
-        }
+        try StoreScopedSegmentCommandCoordinator.assign(
+            changes.reduce(into: [:]) { $0[$1.id] = try UUID.fromJSON($1.after!["taskID"]!, field: "taskID") }, in: ledger
+        )
     }
 
     /// A line that goes to another day keeps its time of day.
@@ -565,14 +556,10 @@ nonisolated struct CommandLineService: Sendable {
         let openRuns = try DatabaseSchema.pomodoroRunsTable.fetchWinners(reader: reader)
             .filter { $0.deletedAt == nil && $0.isOpen && $0.sessionID.map(affected.contains) == true && !upsertedRuns.contains($0.id) }
         guard !openRuns.isEmpty else { return }
-        let preOpenSessions = Set(preSegments.values.compactMap {
-            $0["endedAt"] == .null ? $0["sessionID"]?.stringValue.flatMap(UUID.init(uuidString:)) : nil
-        })
         for run in openRuns {
             guard let sid = run.sessionID, let session = liveSessions[sid] else { continue }
-            try StoreScopedSegmentCommandCoordinator.syncPomodoro(
-                run, taskID: session.taskID, wasActive: preOpenSessions.contains(sid), endedAt: session.endedAt, in: ledger
-            )
+            let wasActive = bySession[sid]?.contains { preSegments[$0.id]?["endedAt"] == .null } == true
+            try StoreScopedSegmentCommandCoordinator.syncPomodoro(run, wasActive: wasActive, endedAt: session.endedAt, in: ledger)
         }
     }
 

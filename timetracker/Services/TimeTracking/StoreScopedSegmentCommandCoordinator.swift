@@ -24,45 +24,79 @@ struct StoreScopedSegmentCommandCoordinator {
         try withRecordChange(targetSegmentID: draft.segmentID) { ledger in
             let (segment, run) = try target(draft.segmentID, expecting: draft.baseline, in: ledger)
             if draft.isActive, draft.startedAt > ledger.now { throw SegmentMutationError.activeTimerStartInFuture }
-            try Self.assign(
-                segment, to: taskID, startedAt: draft.startedAt, endedAt: draft.isActive ? nil : draft.endedAt,
-                note: draft.note.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty, in: ledger
-            )
+            let endedAt = draft.isActive ? nil : draft.endedAt
+            try Self.noteSession(of: segment, in: ledger)
+            try ledger.time.updateSegment(segmentID: segment.id, startedAt: draft.startedAt, endedAt: endedAt)
+            try Self.assign([segment.id: taskID], in: ledger)
+            try ledger.setNote(draft.note, of: segment)
+            try Self.noteSession(of: segment, in: ledger)
             if let run {
-                try Self.syncPomodoro(
-                    run, taskID: taskID, wasActive: draft.wasActive,
-                    endedAt: draft.isActive ? nil : draft.endedAt, in: ledger
-                )
+                try Self.syncPomodoro(run, wasActive: draft.wasActive, endedAt: endedAt, in: ledger)
             }
             return segment.id
         }
     }
 
-    /// Writes a record. Moving it to another task moves its whole session, and
-    /// a running one ends the timer that task already has.
-    static func assign(
-        _ segment: TimeSegment, to taskID: UUID, startedAt: Date, endedAt: Date?, note: String?, in ledger: LedgerTransaction
-    ) throws {
-        if taskID == TimeSession.unassignedTaskID,
-           try segment.source == .pomodoro || ledger.pomodoro.openRuns(sessionID: segment.sessionID).isEmpty == false
-        { throw TimeTrackingRepositoryError.taskUnavailable }
-        if endedAt == nil, taskID != segment.taskID { try ledger.stopOthers(than: segment, for: taskID, alongside: true) }
-        try noteSession(of: segment, in: ledger)
-        try ledger.time.updateSegment(segmentID: segment.id, taskID: taskID, startedAt: startedAt, endedAt: endedAt, note: note)
-        try noteSession(of: segment, in: ledger)
+    /// Gives records to other tasks, and no others with them. A session whose
+    /// records all go to one task goes along; otherwise those that leave it get
+    /// a session of their own, with the same note. A running one ends the timer
+    /// its new task already has.
+    static func assign(_ taskIDs: [UUID: UUID], in ledger: LedgerTransaction) throws {
+        let moved = try ledger.time.segments(ids: Set(taskIDs.keys)).filter { $0.taskID != taskIDs[$0.id] }
+        guard moved.isEmpty == false else { return }
+        let titles = try Set(moved.compactMap { taskIDs[$0.id] }).reduce(into: [:]) { $0[$1] = try ledger.time.trackableTaskTitle($1) }
+        let sessions = try ledger.time.sessions(ids: Set(moved.map(\.sessionID))).latestByID()
+        let records = try Dictionary(grouping: ledger.time.segments(sessionIDs: Set(moved.map(\.sessionID))), by: \.sessionID)
+
+        for (sessionID, records) in records {
+            guard let session = sessions[sessionID] else { throw SegmentMutationError.staleDraft }
+            let runs = try ledger.pomodoro.openRuns(sessionID: sessionID)
+            let byTask = Dictionary(grouping: records) { taskIDs[$0.id] ?? $0.taskID }
+            let keptTaskID = byTask[session.taskID] == nil ? records.first.map { taskIDs[$0.id] ?? $0.taskID } : session.taskID
+            for (taskID, group) in byTask where group.contains(where: { $0.taskID != taskID }) {
+                if taskID == TimeSession.unassignedTaskID, runs.isEmpty == false || group.contains(where: { $0.source == .pomodoro }) {
+                    throw TimeTrackingRepositoryError.taskUnavailable
+                }
+                group.forEach(ledger.note)
+                let running = group.first { $0.endedAt == nil }
+                if let running { try ledger.stopOthers(than: running, for: taskID, alongside: true) }
+                var owner = session
+                if taskID != keptTaskID {
+                    owner = TimeSession(taskID: taskID, source: group[0].source, deviceID: ledger.time.deviceID)
+                    owner.note = session.note
+                    ledger.context.insert(owner)
+                    if running != nil { runs.forEach { $0.sessionID = owner.id } }
+                }
+                owner.taskID = taskID
+                owner.titleSnapshot = titles[taskID] ?? nil
+                for record in group {
+                    record.sessionID = owner.id
+                    record.taskID = taskID
+                    record.markMutated(at: ledger.now, deviceID: ledger.time.deviceID)
+                    ledger.note(record)
+                }
+                ledger.time.updateBounds(of: owner, from: group)
+            }
+            let remaining = records.filter { $0.sessionID == sessionID }
+            if remaining.count < records.count { ledger.time.updateBounds(of: session, from: remaining) }
+            for run in runs {
+                ledger.note(run)
+                try ledger.pomodoro.followEditedSession(run)
+                ledger.note(run)
+            }
+        }
     }
 
     /// Keeps an open Pomodoro run aligned with an edited session, closing it
     /// when a running record is given an end time.
     static func syncPomodoro(
         _ run: PomodoroRun,
-        taskID: UUID,
         wasActive: Bool,
         endedAt: Date?,
         in ledger: LedgerTransaction
     ) throws {
         ledger.note(run)
-        try ledger.pomodoro.followEditedSession(run, taskID: taskID)
+        try ledger.pomodoro.followEditedSession(run)
         if wasActive, let endedAt {
             try ledger.pomodoro.close(run, endedAt: endedAt)
         }
@@ -150,18 +184,13 @@ struct StoreScopedSegmentCommandCoordinator {
             }
             for sessionID in sessionIDs {
                 let records = try ledger.time.segments(sessionIDs: [sessionID])
-                if let session = sessionsByID[sessionID], let earliest = records.map(\.startedAt).min() {
-                    session.startedAt = earliest
-                    ledger.time.updateEnd(of: session, from: records)
-                }
+                if let session = sessionsByID[sessionID] { ledger.time.updateBounds(of: session, from: records) }
                 for record in records {
                     ledger.note(record)
                 }
-                if let run = try ledger.pomodoro.openRuns(sessionID: sessionID).first,
-                   let first = records.first
-                {
+                if let run = try ledger.pomodoro.openRuns(sessionID: sessionID).first {
                     ledger.note(run)
-                    try ledger.pomodoro.followEditedSession(run, taskID: first.taskID)
+                    try ledger.pomodoro.followEditedSession(run)
                 }
             }
             return target.id

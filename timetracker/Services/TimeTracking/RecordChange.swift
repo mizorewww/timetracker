@@ -33,6 +33,7 @@ protocol UndoableRecordRow: PersistentModel, SoftDeletablePersistentUUIDModel {
 
 extension TimeSegment: UndoableRecordRow {
     static let undoFields: [UndoField<TimeSegment>] = [
+        UndoField(\.sessionID),
         UndoField(\.taskID),
         UndoField(\.startedAt, role: .start),
         UndoField(\.endedAt, role: .end),

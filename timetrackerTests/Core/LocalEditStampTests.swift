@@ -98,9 +98,7 @@ struct LocalEditStampTests {
 
         switch change {
         case .edit:
-            try repository.updateSegment(
-                segmentID: segment.id, taskID: task.id, startedAt: start - 60, endedAt: nil, note: "Edited"
-            )
+            try repository.updateSegment(segmentID: segment.id, startedAt: start - 60, endedAt: nil)
         case .stop:
             try repository.stopSession(sessionID: session.id)
         case .delete:
@@ -117,7 +115,7 @@ struct LocalEditStampTests {
         switch change {
         case .edit:
             #expect(shown.map(\.startedAt) == [start - 60])
-            #expect(try stored.sessions(ids: [session.id]).map(\.note) == ["Edited"])
+            #expect(try stored.sessions(ids: [session.id]).map(\.startedAt) == [start - 60])
         case .stop:
             #expect(shown.count == 1 && shown.first?.endedAt != nil)
             #expect(try stored.sessions(ids: [session.id]).first?.endedAt != nil)

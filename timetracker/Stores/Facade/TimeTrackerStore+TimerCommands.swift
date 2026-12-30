@@ -34,23 +34,18 @@ extension TimeTrackerStore {
         try? timeRepository?.latestTimerChange(at: now)
     }
 
-    /// Whether `change` is still the latest one and can be undone.
-    func isLatestTimerChange(_ change: TimerChange, at now: Date) -> Bool {
-        guard let latest = latestTimerChange(at: now) else { return false }
-        return (try? timeRepository?.current(change)) == latest.change
-    }
-
     /// Whether `recorded` resolves to the same change as `target` after any coalesced restart.
     func matchesTimerChange(_ recorded: TimerChange, target: TimerChange) -> Bool {
         recorded == target
             || (try? timeRepository?.current(recorded)) == (try? timeRepository?.current(target))
     }
 
+    /// In the app a change can be undone for as long as it is the latest one.
     @discardableResult
     func undoTimerChange(_ change: TimerChange, source: TimeSessionSource = .timer) throws -> LedgerCommandResult {
         finishRecentlyStoppedTimer(saveDraft: true)
         return try performLedgerCommand {
-            try StoreScopedTimerCommandCoordinator(session: $0).undo(change, source: source)
+            try StoreScopedTimerCommandCoordinator(session: $0).undo(change, source: source, within: .infinity)
         }
     }
 

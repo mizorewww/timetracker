@@ -91,7 +91,7 @@ struct AnalyticsSnapshotLoadingTests {
         #expect(snapshot.rootBreakdown.map(\.title) == ["Writing", "Reading"])
         #expect(snapshot.rootBreakdown.map(\.grossSeconds) == [4800, 3600])
         #expect(snapshot.categoryBreakdown.map(\.title) == [
-            "Work", AppStrings.localized("taskCategory.uncategorized"),
+            "Work", AppStrings.localized("task.unassigned"),
         ])
         #expect(snapshot.categoryBreakdown.map(\.grossSeconds) == [4800, 3600])
         #expect(snapshot.comparison.window.basis == .completePeriods)

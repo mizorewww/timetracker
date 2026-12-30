@@ -21,7 +21,16 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     }
 
     override var canSave: Bool {
-        hasUnsavedChanges && isValid(taskID: draft.taskID, start: draft.startedAt, end: end)
+        hasUnsavedChanges && isValid(taskID: draft.taskID, start: draft.startedAt, end: end) && taskProblem == nil
+    }
+
+    /// Asked only of what the edit changes: another task, or another day for a repeating one.
+    private var taskProblem: String? {
+        guard let taskID = draft.taskID else { return nil }
+        let changesDay = Calendar.current.isDate(draft.startedAt, inSameDayAs: initialDraft.startedAt) == false
+        guard taskID != initialDraft.taskID || (changesDay && context.store.isGeneratedRecurrenceTask(taskID: taskID))
+        else { return nil }
+        return taskProblem(taskID: taskID, startedAt: draft.startedAt, isRunning: draft.isActive)
     }
 
     // MARK: - Form
@@ -30,7 +39,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         let allowsUnassigned = draft.source != .pomodoro && draft.baseline.pomodoroPhase == nil
         return [
             ListSection(id: "assignment", header: AppStrings.localized("segment.assignment"), rows: [
-                taskRow(selectedTaskID: draft.taskID, allowsUnassigned: allowsUnassigned) { [weak self] in
+                taskRow(selectedTaskID: draft.taskID, allowsUnassigned: allowsUnassigned, isRunning: draft.isActive) { [weak self] in
                     self?.draft.taskID = $0
                 },
                 .text(
@@ -38,7 +47,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
                     title: AppStrings.localized("segment.source"),
                     value: draft.source.displayName
                 ),
-            ]),
+            ] + (taskProblem.map { [.message(id: "taskProblem", text: $0)] } ?? [])),
             ListSection(id: "time", header: AppStrings.localized("segment.time"), rows: timeRows),
             noteSection(draft.note) { [weak self] in self?.draft.note = $0 },
             ListSection(id: "delete", rows: [

@@ -2,6 +2,7 @@ import AppIntents
 import SwiftUI
 
 struct MediumWidgetContent: View {
+    private static let stopWidth: CGFloat = 48
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let snapshot: WidgetSnapshot
     let date: Date
@@ -71,7 +72,7 @@ struct MediumWidgetContent: View {
                         .foregroundStyle(.white)
                         .frame(width: 38, height: 38)
                         .background(Color.red, in: Circle())
-                        .frame(minWidth: 48, minHeight: 44)
+                        .frame(minWidth: Self.stopWidth, minHeight: 44)
                         .frame(maxHeight: .infinity)
                         .contentShape(Rectangle())
                 }
@@ -98,6 +99,9 @@ struct MediumWidgetContent: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                // The system may still draw the widget from before the last tap. A tap on the
+                // Stop it shows then must not start anything.
+                .padding(.trailing, Self.stopWidth)
             } else {
                 HStack(spacing: 8) {
                     Image(systemName: "timer")

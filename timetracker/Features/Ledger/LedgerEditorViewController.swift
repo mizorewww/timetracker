@@ -24,6 +24,7 @@ class LedgerEditorViewController: EditorViewController {
     func taskRow(
         selectedTaskID: UUID?,
         allowsUnassigned: Bool = true,
+        isRunning: Bool = false,
         onSelect: @escaping (UUID) -> Void
     ) -> ListRow {
         let context = context
@@ -42,7 +43,7 @@ class LedgerEditorViewController: EditorViewController {
             let isUnassigned = selectedTaskID.map { context.store.taskDisplay(for: $0).isUnassigned } ?? false
             let picker = TaskPickerViewController(
                 context: context,
-                mode: .singleSelection(selectedTaskID: selectedTaskID, context: .timeRecord),
+                mode: .singleSelection(selectedTaskID: selectedTaskID, context: .timeRecord(isRunning: isRunning)),
                 showsCancel: false,
                 noneTitle: TrackedTaskDisplay.unassignedTitle,
                 isNoneSelected: isUnassigned,
@@ -85,6 +86,11 @@ class LedgerEditorViewController: EditorViewController {
         )
     }
 
+    /// Why the record cannot go to the task it names.
+    func taskProblem(taskID: UUID?, startedAt: Date, isRunning: Bool = false) -> String? {
+        taskID.flatMap { context.store.recordProblem(taskID: $0, startedAt: startedAt, isRunning: isRunning) }
+    }
+
     /// The problem with the entered times, if there is one. A nil end is a
     /// timer that keeps running.
     func timeProblemRows(from start: Date, to end: Date?) -> [ListRow] {
@@ -98,6 +104,28 @@ class LedgerEditorViewController: EditorViewController {
             key = end == nil ? "segment.error.startNotFuture" : "segment.error.timeNotFuture"
         }
         return [.message(id: "timeProblem", text: AppStrings.localized(key))]
+    }
+
+    /// Which records the entered time overlaps and for how long. Running two things at once
+    /// is allowed, so this only tells.
+    func overlapRows(from start: Date, to end: Date) -> [ListRow] {
+        guard start < end else { return [] }
+        let interval = DateInterval(start: start, end: end)
+        let overlaps = context.store.visibleSegments(overlapping: interval, now: now).compactMap { segment in
+            DateInterval(start: segment.startedAt, end: max(segment.startedAt, segment.endedAt ?? now))
+                .intersection(with: interval).map { (segment: segment, shared: $0) }
+        }.filter { $0.shared.duration >= 1 }
+        return overlaps.sorted { $0.shared.duration > $1.shared.duration }.prefix(3).map { segment, shared in
+            let text = String(
+                format: AppStrings.localized("segment.overlapFormat"),
+                context.store.displayTitle(for: segment),
+                TimeDisplayFormatter.hourMinute(shared.start), TimeDisplayFormatter.hourMinute(shared.end),
+                DurationFormatter.compact(Int(shared.duration))
+            )
+            return .message(
+                id: "overlap.\(segment.id)", text: text, symbol: "rectangle.2.swap", color: .secondaryLabel
+            )
+        }
     }
 
     func noteSection(_ note: String, onChange: @escaping (String) -> Void) -> ListSection {

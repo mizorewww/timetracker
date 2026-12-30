@@ -51,6 +51,12 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
         synchronizeAccessory(shouldShow: shouldShow)
     }
 
+    /// What takes the place of the tabs, for choosing rows or for writing, takes that of the timer too.
+    override func setTabBarHidden(_ hidden: Bool, animated: Bool) {
+        super.setTabBarHidden(hidden, animated: animated)
+        synchronizeAccessory(shouldShow: timerBar.refresh())
+    }
+
     func show(_ destination: TimeTrackerStore.DesktopDestination) {
         selectedTab = tab(forIdentifier: destination.rawValue)
     }
@@ -90,7 +96,7 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
 
     private func synchronizeAccessory(shouldShow: Bool) {
         guard isHoistedAboveKeyboard == false else { return }
-        if shouldShow {
+        if shouldShow, isTabBarHidden == false {
             if timerBar.superview !== accessoryContainer {
                 timerBar.removeFromSuperview()
                 timerBar.pin(to: accessoryContainer)

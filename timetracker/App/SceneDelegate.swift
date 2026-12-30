@@ -16,6 +16,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func connect(to windowScene: UIWindowScene) {
         let window = UIWindow(windowScene: windowScene)
+        // UIKit would ask about the field with the caret alone, and stop at its redo.
+        UIApplication.shared.applicationSupportsShakeToEdit = false
         if let undoManager = window.undoManager {
             // Keep system typing/paste out; every undoable step registers via UndoManager.record.
             undoManager.groupsByEvent = false

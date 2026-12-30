@@ -17,13 +17,20 @@ final class ManualTimeViewController: LedgerEditorViewController {
     }
 
     override var canSave: Bool {
-        isValid(taskID: draft.taskID, start: draft.startedAt, end: draft.endedAt)
+        isValid(taskID: draft.taskID, start: draft.startedAt, end: draft.endedAt) && taskProblem == nil
+    }
+
+    private var taskProblem: String? {
+        taskProblem(taskID: draft.taskID, startedAt: draft.startedAt)
     }
 
     override func save() {
         let taskTitle = draft.taskID.map { context.store.taskDisplay(for: $0).title } ?? ""
         let name = String(format: AppStrings.localized("undo.record.addedFormat"), taskTitle)
-        if context.performRecordChange(name: name, operation: { try $0.saveManualTimeDraft(draft) }) {
+        let message = String(format: AppStrings.localized("undo.record.addedToastFormat"), taskTitle)
+        if context.performRecordChange(
+            name: name, toastIn: toastHostBelowSheet, toastMessage: message, operation: { try $0.saveManualTimeDraft(draft) }
+        ) {
             dismiss(animated: true)
         }
     }
@@ -32,12 +39,13 @@ final class ManualTimeViewController: LedgerEditorViewController {
         [
             ListSection(id: "assignment", header: AppStrings.localized("segment.assignment"), rows: [
                 taskRow(selectedTaskID: draft.taskID) { [weak self] in self?.draft.taskID = $0 },
-            ]),
+            ] + (taskProblem.map { [.message(id: "taskProblem", text: $0)] } ?? [])),
             ListSection(id: "time", header: AppStrings.localized("segment.time"), rows: [
                 dateRow("segment.start", draft.startedAt) { [weak self] in self?.draft.startedAt = $0 },
                 dateRow("segment.end", draft.endedAt) { [weak self] in self?.draft.endedAt = $0 },
                 durationRow(from: draft.startedAt, to: draft.endedAt),
-            ] + timeProblemRows(from: draft.startedAt, to: draft.endedAt)),
+            ] + timeProblemRows(from: draft.startedAt, to: draft.endedAt)
+                + overlapRows(from: draft.startedAt, to: draft.endedAt)),
             noteSection(draft.note) { [weak self] in self?.draft.note = $0 },
         ]
     }

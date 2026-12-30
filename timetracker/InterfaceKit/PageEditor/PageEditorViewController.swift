@@ -155,6 +155,14 @@ class PageEditorViewController: ListViewController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         let isEditing = editingLine != nil
+        // The formats are the one bar while writing, also with a keyboard of glass and keys.
+        if isMultiSelecting == false, let tabs = tabBarController, tabs.isTabBarHidden != isEditing {
+            // This is within a layout.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, isMultiSelecting == false, viewIfLoaded?.window != nil else { return }
+                tabs.setTabBarHidden(editingLine != nil, animated: true)
+            }
+        }
         guard isEditing != (bottomBar === editingToolbar) else { return }
         bottomBar = isEditing ? editingToolbar : nil
         onEditingChange?(isEditing)
@@ -535,6 +543,8 @@ class PageEditorViewController: ListViewController {
         let wasEditing = editingLine == id
         if wasEditing { editingLine = nil }
         typing = nil
+        // An emptied step is cleared only now; the reload must not read it back before that.
+        if let line = lines.first(where: { $0.id == id }), line.isStep, line.isBlank { isDirty = true }
         if showsChipsForEditingTask, wasEditing { reload() }
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in self?.settle() }

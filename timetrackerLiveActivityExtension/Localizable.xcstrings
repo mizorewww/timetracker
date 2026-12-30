@@ -116,29 +116,6 @@
         }
       }
     },
-    "live.action.undo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Undo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤销"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤銷"
-          }
-        }
-      }
-    },
     "live.action.undoStart": {
       "extractionState": "manual",
       "localizations": {
@@ -204,29 +181,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已計時"
-          }
-        }
-      }
-    },
-    "live.timer.moreFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d more running"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还有 %d 个在计时"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "還有 %d 個在計時"
           }
         }
       }

@@ -24,6 +24,8 @@ final class ShellController: UIViewController {
         fatalError("init(coder:) is not supported")
     }
 
+    var currentPage: UINavigationController { pages[context.store.desktopDestination] }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         clock.start()

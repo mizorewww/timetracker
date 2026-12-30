@@ -120,7 +120,9 @@ final class LiveActivityCoordinator {
         {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
+        // One that is young enough goes on with the next timer: a new one takes seconds to appear.
         var current = running.first { $0.content.state.segmentID == timer.segmentID }
+            ?? running.first { $0.attributes.requestedAt.addingTimeInterval(Self.maximumActivityDuration / 2) > Date() }
         if current == nil {
             // Before asking who removed it: turning the feature off removes it
             // too, and that is still so when it is back on.
@@ -142,8 +144,6 @@ final class LiveActivityCoordinator {
                 return
             }
             do {
-                // Another timer gets an activity of its own, so that it can be
-                // shown for the whole time the system allows.
                 current = try Activity.request(
                     attributes: TimeTrackingActivityAttributes(requestedAt: Date()), content: content, pushType: nil
                 )

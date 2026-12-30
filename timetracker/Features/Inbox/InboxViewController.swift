@@ -141,7 +141,7 @@ final class InboxViewController: ListViewController {
             allowsFullSwipe: false
         ) { [weak self] in self?.delete(item) }]
         row.menu = menu
-        row.showsMenuButton = true
+        row.menuButtonTitle = item.title
         return row
     }
 
@@ -222,7 +222,8 @@ final class InboxViewController: ListViewController {
         let previousIDs = store.openInboxItems.map(\.id)
         let itemIDs = rowIDs.compactMap { UUID(uuidString: String($0.dropFirst("item.".count))) }
         guard context.feedbackRouter.perform({ try store.reorderInboxItems(itemIDs) }) == true else { return }
-        context.registerUndo(name: AppStrings.localized("undo.inbox.reordered")) { store in
+        let title = store.openInboxItems.first { movedRowID == "item.\($0.id.uuidString)" }?.title ?? ""
+        context.registerUndo(name: String(format: AppStrings.localized("undo.task.moveFormat"), title)) { store in
             guard Set(store.openInboxItems.map(\.id)) == Set(previousIDs) else { return false }
             return try store.reorderInboxItems(previousIDs)
         }
@@ -258,9 +259,9 @@ final class InboxViewController: ListViewController {
     private func route(_ baseline: InboxManualRouteBaseline, to destination: InboxManualRouteDestination?) -> Bool {
         let destinationName: String = switch destination {
         case let .category(categoryID):
-            store.taskCategory(for: categoryID)?.title ?? AppStrings.localized("taskCategory.uncategorized")
+            store.taskCategory(for: categoryID)?.title ?? AppStrings.localized("task.unassigned")
         case nil:
-            AppStrings.localized("taskCategory.uncategorized")
+            AppStrings.localized("task.unassigned")
         case let .childTask(parentTaskID):
             store.task(for: parentTaskID)?.title ?? ""
         case let .checklist(taskID):

@@ -2,8 +2,10 @@ import Foundation
 
 enum TaskHierarchyPickerSelectionContext: Equatable {
     case pomodoro
-    case timeRecord
-    case classifyRunningSegment
+    /// A running record needs a task that can be timed. Time that has passed can
+    /// also go to a completed or archived one.
+    case timeRecord(isRunning: Bool)
+    case classify(isRunning: Bool)
     case todayHeatmap
     case pageLineTask
 }
@@ -40,10 +42,26 @@ extension TaskHierarchyPickerMode {
     }
 }
 
+extension TaskHierarchyPickerMode {
+    /// Tasks the tree leaves out, which can still take time that has passed.
+    func archivedTaskIDs(matching query: String, in store: TimeTrackerStore) -> [UUID] {
+        guard case let .singleSelection(_, context) = self,
+              context == .timeRecord(isRunning: false) || context == .classify(isRunning: false)
+        else { return [] }
+        return store.tasks.filter {
+            store.recordableTaskIDs.contains($0.id) && !store.visibleTaskIDs.contains($0.id)
+                && !store.isGeneratedRecurrenceTask(taskID: $0.id)
+                && (query.isEmpty || store.path(for: $0).localizedStandardContains(query))
+        }.map(\.id)
+    }
+}
+
 private extension TaskHierarchyPickerSelectionContext {
     func selectionEligibleTaskIDs(in store: TimeTrackerStore) -> Set<UUID> {
         switch self {
-        case .pomodoro, .timeRecord, .classifyRunningSegment, .pageLineTask:
+        case .timeRecord(isRunning: false), .classify(isRunning: false):
+            store.recordableTaskIDs
+        case .pomodoro, .timeRecord, .classify, .pageLineTask:
             store.trackableTaskIDs
         case .todayHeatmap:
             store.todayHeatmapSelectableTaskIDs
@@ -58,7 +76,7 @@ extension TaskHierarchyPickerSelectionContext {
             AppStrings.localized("pomodoro.chooseTask")
         case .timeRecord:
             AppStrings.localized("segment.task")
-        case .classifyRunningSegment:
+        case .classify:
             AppStrings.localized("segment.classify.title")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.title")
@@ -71,7 +89,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.taskPicker.selectionHint")
-        case .timeRecord, .classifyRunningSegment:
+        case .timeRecord, .classify:
             AppStrings.localized("segment.task.selectionHint")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.selectionHint")
@@ -84,7 +102,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.noTasks.title")
-        case .timeRecord, .classifyRunningSegment, .todayHeatmap, .pageLineTask:
+        case .timeRecord, .classify, .todayHeatmap, .pageLineTask:
             AppStrings.localized("tasks.empty.title")
         }
     }
@@ -93,7 +111,7 @@ extension TaskHierarchyPickerSelectionContext {
         switch self {
         case .pomodoro:
             AppStrings.localized("pomodoro.noTasks.description")
-        case .timeRecord, .classifyRunningSegment, .pageLineTask:
+        case .timeRecord, .classify, .pageLineTask:
             AppStrings.localized("tasks.empty.description")
         case .todayHeatmap:
             AppStrings.localized("heatmap.picker.emptyDescription")

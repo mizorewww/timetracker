@@ -16,6 +16,8 @@ struct RowAction {
     var group: Group = .standard
     var isDestructive = false
     var isEnabled = true
+    /// Said in the menu while the action is off.
+    var disabledReason: String?
     /// Destructive actions never run on a full swipe.
     var allowsFullSwipe = true
     var tint: UIColor?
@@ -27,6 +29,7 @@ struct RowAction {
         if isEnabled == false { attributes.insert(.disabled) }
         return UIAction(
             title: title,
+            subtitle: isEnabled ? nil : disabledReason,
             image: symbol.flatMap { UIImage(systemName: $0) },
             attributes: attributes
         ) { _ in handler() }
@@ -34,14 +37,15 @@ struct RowAction {
 
     /// Timer actions get their own leading inline section so mis-taps never hit
     /// completion or management actions; destructive actions go in their own final section.
-    static func menu(_ actions: [RowAction]) -> UIMenu? {
+    /// `title` names what the actions are for where the row it came from may not be the one meant.
+    static func menu(_ actions: [RowAction], title: String = "") -> UIMenu? {
         guard actions.isEmpty == false else { return nil }
         let groups = [
             actions.filter { !$0.isDestructive && $0.group == .timer },
             actions.filter { !$0.isDestructive && $0.group != .timer },
             actions.filter(\.isDestructive),
         ]
-        return UIMenu(children: groups.filter { !$0.isEmpty }.map { group in
+        return UIMenu(title: title, children: groups.filter { !$0.isEmpty }.map { group in
             UIMenu(options: .displayInline, children: group.map(\.menuElement))
         })
     }
@@ -83,8 +87,8 @@ struct ListRow {
     var leadingSwipe: [RowAction] = []
     var trailingSwipe: [RowAction] = []
     var menu: [RowAction] = []
-    /// Offers `menu` from an ellipsis as well.
-    var showsMenuButton = false
+    /// Offers `menu` from an ellipsis as well, headed by this title.
+    var menuButtonTitle: String?
     /// A pointer cannot swipe, so a row without a menu offers its swipe actions.
     var contextMenu: [RowAction] { menu.isEmpty ? leadingSwipe + trailingSwipe : menu }
 

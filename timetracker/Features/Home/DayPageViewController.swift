@@ -163,7 +163,7 @@ final class DayPageViewController: PageEditorViewController {
             RowAction(title: AppStrings.localized("page.menu.editStep"), symbol: "pencil.line") { [weak self] in
                 self?.presentStepAlert(for: line.id)
             },
-            RowAction(title: AppStrings.localized("page.menu.editEstimate"), symbol: "clock") { [weak self] in
+            RowAction(title: AppStrings.localized("task.attr.estimate"), symbol: "clock") { [weak self] in
                 self?.presentEstimateAlert(for: line.id)
             },
             RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [weak self] in
@@ -191,34 +191,44 @@ final class DayPageViewController: PageEditorViewController {
     override func chips(for line: PageEditorLine) -> PageLineChips? {
         guard line.kind == .task, line.taskID != nil else { return nil }
         let step = AppStrings.localized("page.menu.editStep")
-        return .fields([
+        var fields = [
             // The step itself is the text of the line.
             PageLineField(name: step, symbol: "pencil.line", value: line.isStep ? step : nil) { [weak self] in self?.presentStepAlert(for: line.id) },
             PageLineField(
                 name: AppStrings.localized("task.attr.estimate"), symbol: "clock",
                 value: TaskAttributeFormatter.estimateText(minutes: store.pageLine(id: line.id)?.minutes)
             ) { [weak self] in self?.presentEstimateAlert(for: line.id) },
-        ])
+        ]
+        if let whole = wholeTaskAction(for: line), let symbol = whole.symbol {
+            fields.append(PageLineField(name: whole.title, symbol: symbol, value: nil, isAction: true, edit: whole.handler))
+        }
+        return .fields(fields)
     }
 
     /// A line with a step of its own has a tick for the step, so the whole task needs another.
-    override func leadingSwipeActions(for line: PageEditorLine) -> [RowAction] {
-        guard line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) else { return [] }
-        let completeWhole = task.isCompleted == false
-        let taskTitle = task.title
-        return [RowAction(
-            title: AppStrings.localized(completeWhole ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
-            symbol: completeWhole ? "checkmark.circle" : "arrow.uturn.backward.circle",
+    private func wholeTaskAction(for line: PageEditorLine) -> RowAction? {
+        guard line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) else { return nil }
+        let isCompleted = task.isCompleted == false
+        func text(_ completed: String, _ reopened: String) -> String {
+            String(format: AppStrings.localized(isCompleted ? completed : reopened), task.title)
+        }
+        let name = text("undo.task.completeFormat", "undo.task.reopenFormat")
+        let message = text("tasks.undo.completedFormat", "tasks.undo.reopenedFormat")
+        return RowAction(
+            title: AppStrings.localized(isCompleted ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
+            symbol: isCompleted ? "checkmark.circle" : "arrow.uturn.backward.circle",
             tint: .systemGreen
-        ) { [context] in
-            let name = String(
-                format: AppStrings.localized(completeWhole ? "undo.task.completeFormat" : "undo.task.reopenFormat"),
-                taskTitle
-            )
-            context.setCompletionWithUndo(isCompleted: completeWhole, name: name) {
-                try $0.setTasksCompleted(taskIDs: [task.id], isCompleted: completeWhole)
+        ) { [weak self] in
+            guard let self else { return }
+            settle()
+            context.setCompletionWithUndo(name: name, toastIn: self, toastMessage: message) {
+                try $0.setTasksCompleted(taskIDs: [task.id], isCompleted: isCompleted)
             }
-        }]
+        }
+    }
+
+    override func leadingSwipeActions(for line: PageEditorLine) -> [RowAction] {
+        [wholeTaskAction(for: line)].compactMap(\.self)
     }
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
@@ -238,17 +248,7 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func toggleCompletion(_ line: PageEditorLine) {
-        let isCompleted = !(line.task?.isCompleted ?? false)
-        let dateText = Self.undoDayText(for: selectedDay)
-        let taskTitle = line.task?.title ?? line.text
-        let name = String(
-            format: AppStrings.localized(isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"),
-            dateText,
-            taskTitle
-        )
-        context.setCompletionWithUndo(isCompleted: isCompleted, name: name) {
-            try $0.setPageLineCompleted(lineID: line.id, isCompleted: isCompleted)
-        }
+        planActions.toggleCompletion(line.id)
     }
 
     override func pickExistingTask(then: @escaping (UUID, String) -> Void) {
@@ -294,7 +294,7 @@ final class DayPageViewController: PageEditorViewController {
         // A line with a time always has a length: cleared, it takes the one of its task.
         let cleared = row?.startsAt.map { _ in TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task?.estimatedSeconds) }
         presentFieldAlert(
-            title: AppStrings.localized("page.estimateEditor.title"),
+            title: AppStrings.localized("task.attr.estimate"),
             message: task?.title.nilIfEmpty,
             text: current.map(String.init) ?? "",
             placeholder: AppStrings.localized("page.estimateEditor.placeholder"),

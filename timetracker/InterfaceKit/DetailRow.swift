@@ -54,13 +54,14 @@ extension ListRow {
         showsDisclosure: Bool = false,
         accessory: UICellAccessory? = nil,
         hint: String? = nil,
+        minimumHeight: CGFloat = Theme.minimumTarget,
         onSelect: (() -> Void)? = nil
     ) -> ListRow {
         var row = ListRow(
             id: id,
             content: [detail, hint, onSelect != nil] as [AnyHashable],
             configuration: { _ in
-                ViewConfiguration<DetailRowView>(minimumHeight: Theme.minimumTarget) { view in
+                ViewConfiguration<DetailRowView>(minimumHeight: minimumHeight) { view in
                     view.configure(detail, id: id)
                     view.accessibilityHint = hint
                     view.accessibilityTraits = onSelect == nil ? .staticText : .button

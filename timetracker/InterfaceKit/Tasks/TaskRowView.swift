@@ -90,6 +90,7 @@ extension ListRow {
         id: String? = nil,
         style: TaskRowView.Style = .list,
         identifier: String? = nil,
+        minimumHeight: CGFloat = Theme.minimumTarget,
         actions: TaskActions? = nil,
         onToggleExpansion: (() -> Void)? = nil,
         onTimer: (() -> Void)? = nil,
@@ -111,7 +112,7 @@ extension ListRow {
                         bottom: style == .list ? 9 : 0,
                         trailing: content.timer == nil ? 16 : 8
                     ),
-                    minimumHeight: Theme.minimumTarget,
+                    minimumHeight: minimumHeight,
                     make: { TaskRowView(style: style) },
                     update: { view in
                         view.configure(content)
@@ -462,6 +463,10 @@ final class TaskRowView: UIView {
         factsLabel.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 0 : 1
         factsLabel.attributedText = line
     }
+}
+
+extension TaskRowView: TrailingButtons {
+    var trailingButtons: [UIControl] { [timerButton] }
 }
 
 private extension NSMutableAttributedString {

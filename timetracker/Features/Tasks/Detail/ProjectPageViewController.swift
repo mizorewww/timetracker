@@ -199,7 +199,7 @@ final class ProjectPageViewController: PageEditorViewController {
         if isMultiSelecting {
             navigationItem.hidesBackButton = true
             navigationItem.rightBarButtonItems = [multiSelectToolbar.doneItem]
-            bottomBar = multiSelectToolbar.bar
+            toolbarItems = multiSelectToolbar.items
         } else {
             updateTitle()
             navigationItem.hidesBackButton = false

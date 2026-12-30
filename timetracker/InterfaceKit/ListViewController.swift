@@ -29,6 +29,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// row cannot move away.
     private var isHoldingUpdates = false
     private(set) var isMultiSelecting = false
+    /// The row the latest `onReorder` is about.
+    private(set) var movedRowID: String?
     private(set) var selectedEditingRowIDs: Set<String> = []
 
     /// Subclasses that allow multi-select return true and mark selectable rows
@@ -198,8 +200,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
         willChangeMultiSelecting(editing)
         isMultiSelecting = editing
-        // The actions take the place of the tabs, as in the system's apps.
+        // The actions take the place of the tabs, as in Mail.
         tabBarController?.setTabBarHidden(editing, animated: animated)
+        navigationController?.setToolbarHidden(editing == false, animated: animated)
         if editing {
             selectedEditingRowIDs = []
             collectionView.isEditing = true
@@ -214,7 +217,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
                 collectionView.deselectItem(at: indexPath, animated: animated)
             }
             collectionView.isEditing = false
-            bottomBar = nil
             synchronizeSelection()
         }
         didChangeMultiSelecting(editing)
@@ -483,8 +485,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             cell.chevron.setExpanded(isExpanded, animated: cell.shownRowID == rowID)
             accessories.append(.customView(configuration: .init(customView: cell.chevron, placement: .trailing())))
         }
-        if row.showsMenuButton {
-            cell.menuButton.menu = RowAction.menu(row.menu)
+        if let title = row.menuButtonTitle {
+            cell.menuButton.menu = RowAction.menu(row.menu, title: title)
+            cell.menuButton.accessibilityLabel = "\(AppStrings.localized("common.more")), \(title)"
             accessories.append(.customView(configuration: .init(
                 customView: cell.menuButton, placement: .trailing(), reservedLayoutWidth: .custom(28)
             )))
@@ -686,6 +689,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         dataSource.apply(snapshot, animatingDifferences: UIAccessibility.isReduceMotionEnabled == false)
         coordinator.drop(item.dragItem, toItemAt: target)
         UISelectionFeedbackGenerator().selectionChanged()
+        movedRowID = id
         sections[sectionID]?.onReorder?(snapshot.itemIdentifiers(inSection: sectionID))
     }
 
@@ -704,6 +708,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         var ids = section.rows.map(\.id).filter(canReorder)
         guard let index = ids.firstIndex(of: id), ids.indices.contains(index + offset) else { return false }
         ids.swapAt(index, index + offset)
+        movedRowID = id
         onReorder(ids)
         return true
     }

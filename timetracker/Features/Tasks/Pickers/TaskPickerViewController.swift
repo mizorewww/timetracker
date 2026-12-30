@@ -215,6 +215,11 @@ final class TaskPickerViewController: SearchableListViewController {
                 )
             }
         }
+        sections.append(ListSection(
+            id: "archived",
+            header: AppStrings.localized("tasks.archived.title"),
+            rows: mode.archivedTaskIDs(matching: query, in: store).compactMap { row(for: $0, choosing: $0) }
+        ))
         sections.removeAll(where: \.rows.isEmpty)
         if query.isEmpty == false, sections.isEmpty {
             let searchQuery = query
@@ -225,7 +230,7 @@ final class TaskPickerViewController: SearchableListViewController {
                         self?.createAndStart(title: searchQuery)
                     },
                 ]))
-            } else if case .singleSelection(_, .classifyRunningSegment) = mode {
+            } else if case .singleSelection(_, .classify) = mode {
                 let title = String(
                     format: AppStrings.localized("taskPicker.classify.createAndAssignFormat"),
                     searchQuery
@@ -280,7 +285,8 @@ final class TaskPickerViewController: SearchableListViewController {
                     icon: .init(symbol: "tag", tint: .tintColor),
                     title: AppStrings.localized("timer.picker.classifyUnassigned")
                 ),
-                showsDisclosure: true
+                showsDisclosure: true,
+                minimumHeight: Theme.timerCardHeight
             ) { [weak self] in
                 self?.presentClassifyPicker(for: segmentID)
             })
@@ -295,7 +301,8 @@ final class TaskPickerViewController: SearchableListViewController {
                 DetailRow(
                     icon: .init(symbol: "arrow.uturn.backward.circle.fill", tint: .tintColor),
                     title: title
-                )
+                ),
+                minimumHeight: Theme.timerCardHeight
             ) { [weak self] in
                 self?.runGoBack(to: previous)
             })
@@ -307,7 +314,8 @@ final class TaskPickerViewController: SearchableListViewController {
                 DetailRow(
                     icon: .init(symbol: "questionmark.circle", tint: .secondaryLabel),
                     title: AppStrings.localized("timer.picker.startUnassigned")
-                )
+                ),
+                minimumHeight: Theme.timerCardHeight
             ) { [weak self] in
                 TaskTimerButton.playFeedback()
                 self?.startUnassigned(alongside: false)
@@ -347,13 +355,13 @@ final class TaskPickerViewController: SearchableListViewController {
         var didClassify = false
         let classifyPicker = TaskPickerViewController(
             context: context,
-            mode: .singleSelection(selectedTaskID: nil, context: .classifyRunningSegment),
+            mode: .singleSelection(selectedTaskID: nil, context: .classify(isRunning: true)),
             showsCancel: false,
             onDismiss: onDismiss,
             onSelect: { [weak self, context, onDismiss] chosenTaskID in
                 guard let self, didClassify == false, navigationController?.isBeingDismissed != true else { return }
                 let host = toastHostBelowSheet
-                if context.classifyRunningSegment(segmentID, to: chosenTaskID, toastIn: host) {
+                if context.classifyRecord(segmentID, to: chosenTaskID, toastIn: host) {
                     didClassify = true
                     onDismiss()
                 }
@@ -491,6 +499,10 @@ final class TaskPickerViewController: SearchableListViewController {
             content.checklist = store.checklistProgress(for: task)
             if store.isTaskRecurrenceTemplate(task) || store.isGeneratedRecurrenceTask(taskID: taskID) {
                 content.note = .init(symbol: "repeat", text: AppStrings.localized("task.recurrence.row.generated"))
+            } else if task.isCompleted {
+                content.note = .init(
+                    symbol: "checkmark.circle", text: AppStrings.localized("editor.checklist.state.completed")
+                )
             }
         }
         if mode == .timer, let runningSegment {
@@ -519,6 +531,8 @@ final class TaskPickerViewController: SearchableListViewController {
 
         var row = ListRow.task(
             content,
+            // Those in the tree below stay as close together as in any other list.
+            minimumHeight: mode == .timer && tree == nil ? Theme.timerCardHeight : Theme.minimumTarget,
             onToggleExpansion: { [weak self] in
                 self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()
@@ -547,6 +561,7 @@ final class TaskPickerViewController: SearchableListViewController {
         return .task(
             content,
             id: "running.\(segment.id)",
+            minimumHeight: Theme.timerCardHeight,
             onTimer: { [context] in context.toggleTimer(for: segment.taskID) },
             onSelect: onEditRunningSegment.map { edit in
                 { edit(segment.id) }
@@ -609,7 +624,7 @@ private extension TaskHierarchyPickerMode {
     var showsSuggestions: Bool {
         switch self {
         case .timer: true
-        case .singleSelection(_, .timeRecord), .singleSelection(_, .classifyRunningSegment),
+        case .singleSelection(_, .timeRecord), .singleSelection(_, .classify),
              .singleSelection(_, .pageLineTask): true
         case .singleSelection, .multipleSelection, .location: false
         }

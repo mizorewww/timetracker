@@ -67,7 +67,7 @@ extension TaskTreeService {
             sections.append(TaskTreeSection(
                 id: "uncategorized",
                 categoryID: nil,
-                title: AppStrings.localized("taskCategory.uncategorized"),
+                title: AppStrings.localized("task.unassigned"),
                 iconName: "tray",
                 colorHex: "8E8E93",
                 includesInForecast: true,

@@ -11,6 +11,16 @@ struct LockScreenTimerView: View {
     var body: some View {
         if activityFamily == .small {
             WatchSmartStackTimerView(state: context.state)
+        } else if let others = context.state.others, others.isEmpty == false {
+            VStack(spacing: 4) {
+                ParallelTimerRows(state: context.state, maximumCount: 3)
+                // Three timers fill the height the system gives.
+                if others.count == 1 {
+                    LiveActivityActionButtons(state: context.state, isStale: context.isStale)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
         } else {
             VStack(spacing: 10) {
                 LiveActivityTimerRow(
@@ -55,6 +65,46 @@ struct WatchSmartStackTimerView: View {
     }
 }
 
+/// Timers that run at the same time, each with a Stop of its own.
+struct ParallelTimerRows: View {
+    let state: TimeTrackingActivityAttributes.ContentState
+    let maximumCount: Int
+
+    private var timers: [LiveActivityTimer.Other] {
+        let current = LiveActivityTimer.Other(
+            id: state.segmentID, taskTitle: state.taskTitle, iconName: state.iconName, colorHex: state.colorHex,
+            startedAt: state.startedAt, endsAt: state.endsAt
+        )
+        return Array(([current] + (state.others ?? [])).prefix(maximumCount))
+    }
+
+    var body: some View {
+        ForEach(timers) { timer in
+            HStack(spacing: 10) {
+                ActivityIconView(iconName: timer.iconName, colorHex: timer.colorHex, size: 28)
+                Text(timer.taskTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .privacySensitive()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                liveActivityStopwatchText(startedAt: timer.startedAt, endsAt: timer.endsAt)
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 76, alignment: .trailing)
+                CircularStopButton(
+                    intent: WidgetStopTimerIntent(segmentID: timer.id.uuidString),
+                    accessibilityLabel: "\(String(localized: "live.action.stop")), \(timer.taskTitle)"
+                )
+            }
+            .frame(height: 44)
+        }
+    }
+}
+
 struct LiveActivityActionButtons: View {
     let state: TimeTrackingActivityAttributes.ContentState
     let isStale: Bool
@@ -65,21 +115,34 @@ struct LiveActivityActionButtons: View {
     }
 
     var body: some View {
+        if state.others?.isEmpty != false {
+            switchButtons
+        } else if let undo = activeUndo {
+            actionButton(title: "\(title(of: undo)) \(undo.taskTitle)", intent: LiveActivityUndoTimerIntent(undo: undo))
+                .buttonStyle(.bordered)
+                .tint(.white)
+                .privacySensitive()
+        }
+    }
+
+    private func title(of undo: LiveActivityTimer.Undo) -> String {
+        undo.kind == .start ? String(localized: "live.action.undoStart") : String(localized: "live.action.undoStop")
+    }
+
+    private var switchButtons: some View {
         // Undo keeps its place after it expires, so that Previous does not move under the finger.
         HStack(spacing: 8) {
             if let undo = activeUndo {
                 actionButton(
-                    title: undoLabel,
-                    accessibilityLabel: undo.kind == .start
-                        ? String(localized: "live.action.undoStart")
-                        : String(localized: "live.action.undoStop"),
+                    title: title(of: undo),
+                    accessibilityLabel: "\(title(of: undo)), \(undo.taskTitle)",
                     intent: LiveActivityUndoTimerIntent(undo: undo)
                 )
                 .buttonStyle(.bordered)
                 .tint(.white)
                 .fixedSize(horizontal: true, vertical: false)
             } else {
-                Text(undoLabel)
+                Text(String(localized: "live.action.undoStart"))
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 12)
                     .fixedSize()
@@ -111,8 +174,6 @@ struct LiveActivityActionButtons: View {
             .fixedSize(horizontal: true, vertical: false)
         }
     }
-
-    private var undoLabel: String { String(localized: "live.action.undo") }
 
     private func actionButton<Intent: AppIntent>(
         title: String,
@@ -215,12 +276,7 @@ struct ActivityTaskSummary: View {
                 .privacySensitive()
                 .accessibilityIdentifier(showsPath ? "liveActivity.lockScreen.title" : "")
 
-            if let count = state.otherRunningCount {
-                Text(String(format: String(localized: "live.timer.moreFormat"), count))
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.66))
-                    .lineLimit(1)
-            } else if showsPath, state.taskPath.isEmpty == false {
+            if showsPath, state.taskPath.isEmpty == false {
                 Text(state.taskPath)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.66))
@@ -235,13 +291,24 @@ struct ActivityTaskSummary: View {
 }
 
 struct ActivityIconView: View {
-    let state: TimeTrackingActivityAttributes.ContentState
+    let iconName: String
+    let colorHex: String
     let size: CGFloat
 
+    init(iconName: String, colorHex: String, size: CGFloat) {
+        self.iconName = iconName
+        self.colorHex = colorHex
+        self.size = size
+    }
+
+    init(state: TimeTrackingActivityAttributes.ContentState, size: CGFloat) {
+        self.init(iconName: state.iconName, colorHex: state.colorHex, size: size)
+    }
+
     var body: some View {
-        Image(systemName: TaskSymbolDefaults.resolvedIconName(state.iconName))
+        Image(systemName: TaskSymbolDefaults.resolvedIconName(iconName))
             .font(.system(size: size * 0.7, weight: .medium))
-            .foregroundStyle(Color(hex: state.colorHex) ?? .blue)
+            .foregroundStyle(Color(hex: colorHex) ?? .blue)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

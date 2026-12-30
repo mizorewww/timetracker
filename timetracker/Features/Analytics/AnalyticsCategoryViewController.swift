@@ -286,7 +286,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 })
             }
         })
-        return section(name, rows: [bar] + rows(for: distribution, prefix: name))
+        return section(name, rows: [bar] + rows(for: distribution, request, prefix: name))
     }
 
     private func taskUsage(_ snapshot: AnalyticsSnapshot, _ request: AnalyticsSnapshotRequest) -> ListSection {
@@ -325,19 +325,32 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                 )
             }
         })
-        return section("taskUsage", rows: [donut] + rows(for: distribution, prefix: "taskUsage"))
+        return section("taskUsage", rows: [donut] + rows(for: distribution, request, prefix: "taskUsage"))
     }
 
-    private func rows(for distribution: AnalyticsDistribution, prefix: String) -> [ListRow] {
-        distribution.items.map { item in
-            .detail(id: "\(prefix).\(item.id)", DetailRow(
+    private func rows(
+        for distribution: AnalyticsDistribution, _ request: AnalyticsSnapshotRequest, prefix: String
+    ) -> [ListRow] {
+        // Time without a task can be given one from here.
+        let hasUnassigned = context.store.visibleSegments(
+            overlapping: request.evaluationKey.interval, taskIDs: [TimeSession.unassignedTaskID], now: session.now
+        ).isEmpty == false
+        return distribution.items.map { item in
+            let isUnassigned = hasUnassigned
+                && (item.id == "category-uncategorized" || item.id.hasSuffix(TimeSession.unassignedTaskID.uuidString))
+            return .detail(id: "\(prefix).\(item.id)", DetailRow(
                 icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue),
                 title: item.title,
                 lines: item.subtitle.isEmpty ? [] : [.caption(item.subtitle)],
                 value: DurationFormatter.compact(item.grossSeconds),
                 amount: item.grossSeconds,
                 valueCaption: distribution.percentage(of: item)
-            ))
+            ), showsDisclosure: isUnassigned, onSelect: isUnassigned ? { [weak self] in
+                guard let self else { return }
+                show(UnassignedRecordsViewController(
+                    context: context, interval: request.evaluationKey.interval
+                ), sender: nil)
+            } : nil)
         }
     }
 

@@ -10,7 +10,17 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     struct Undo: Codable, Hashable, Sendable {
         var kind: UndoKind
         var segmentID: UUID
+        var taskTitle: String
         var until: Date
+    }
+
+    struct Other: Codable, Hashable, Sendable, Identifiable {
+        var id: UUID
+        var taskTitle: String
+        var iconName: String
+        var colorHex: String
+        var startedAt: Date
+        var endsAt: Date?
     }
 
     var segmentID: UUID
@@ -25,8 +35,9 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     /// Previous eligible task for the Previous button (nil if none).
     var previousTaskID: UUID? = nil
     var previousTaskTitle: String? = nil
-    /// How many more timers run at the same time.
-    var otherRunningCount: Int? = nil
+    /// The others that run at the same time, latest first. The Lock Screen has room for no more.
+    var others: [Other]? = nil
+    static let maximumOthers = 2
     /// Latest undoable timer change (start of this segment, or a concurrent stop).
     var undo: Undo? = nil
 }

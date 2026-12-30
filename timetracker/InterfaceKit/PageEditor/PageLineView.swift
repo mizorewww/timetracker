@@ -17,11 +17,12 @@ enum PageLineChips {
     case fields([PageLineField])
 }
 
-/// Something set for a line on its page, such as the time planned for the day.
+/// Something set for a line on its page, such as the time planned for the day, or done to its task.
 struct PageLineField {
     let name: String
     let symbol: String
     let value: String?
+    var isAction = false
     let edit: () -> Void
 }
 
@@ -54,9 +55,7 @@ final class PageLineView: UIView {
     /// Text column and (for normal task rows) the timer controls.
     private let contentRow = UIStackView()
     private let attributeChipsView = TaskAttributeChipsView()
-    private let fieldChips = UIStackView()
-    private let fieldChipsRow = UIView()
-    private var fieldChipsLeading: Constraint?
+    private let fieldChips = ChipRowView()
 
     private var completionLeading: Constraint?
     private var completionCenterY: Constraint?
@@ -103,7 +102,14 @@ final class PageLineView: UIView {
         let task = line.kind == .task ? line.task : nil
         isNext = task?.isNext == true
 
-        textView.placeholder = showPlaceholder ? AppStrings.localized("page.placeholder.writeSomething") : nil
+        textView.placeholder = if showPlaceholder {
+            AppStrings.localized("page.placeholder.writeSomething")
+        } else if line.isStep {
+            AppStrings.localized("page.placeholder.emptyStep")
+        } else {
+            // Left empty, the line keeps the name of its task.
+            line.taskID == nil ? nil : task?.title
+        }
         let kindKey = switch line.kind { case .heading: "page.toolbar.heading"; case .text: "page.toolbar.text"; case .task: "page.toolbar.task" }
         textView.accessibilityLabel = AppStrings.localized(kindKey)
 
@@ -193,13 +199,14 @@ final class PageLineView: UIView {
             attributeChipsView.configure(values: attributeChips.values, context: attributeChips.context)
             outerStack.setArranged([topContainer, attributeChipsView])
         case let .fields(fields):
-            fieldChips.setArranged(fields.map { field in
+            fieldChips.stack.setArranged(fields.map { field in
                 let button = UIButton(primaryAction: UIAction { _ in field.edit() })
                 TaskAttributeChipsView.styleChip(button, symbol: field.symbol, shortName: field.name, valueText: field.value)
+                if field.isAction { button.accessibilityValue = nil }
                 button.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
                 return button
             })
-            outerStack.setArranged([topContainer, fieldChipsRow])
+            outerStack.setArranged([topContainer, fieldChips])
         case nil:
             // Keep callbacks intact if a picker sheet is still finishing after focus left.
             outerStack.setArranged([topContainer])
@@ -314,15 +321,7 @@ final class PageLineView: UIView {
             completionBottom = make.bottom.lessThanOrEqualToSuperview().constraint
         }
 
-        for view in [outerStack, topContainer, attributeChipsView, fieldChipsRow] { view.preservesSuperviewLayoutMargins = true }
-        fieldChips.spacing = 8
-        fieldChipsRow.addSubview(fieldChips)
-        fieldChips.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(2)
-            make.bottom.equalToSuperview().offset(-6)
-            fieldChipsLeading = make.leading.equalTo(fieldChipsRow.layoutMarginsGuide).constraint
-            make.trailing.lessThanOrEqualTo(fieldChipsRow.layoutMarginsGuide)
-        }
+        for view in [outerStack, topContainer, attributeChipsView, fieldChips] { view.preservesSuperviewLayoutMargins = true }
         outerStack.axis = .vertical
         outerStack.spacing = 2
         outerStack.addArrangedSubview(topContainer)
@@ -333,7 +332,7 @@ final class PageLineView: UIView {
         let isAX = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         detailsLabel.numberOfLines = (isNext || isAX) ? 0 : 2
         reasonLabel.numberOfLines = (isNext || isAX) ? 0 : 1
-        fieldChips.axis = isAX ? .vertical : .horizontal
+        fieldChips.stack.axis = isAX ? .vertical : .horizontal
         nextActionsRow.axis = isAX ? .vertical : .horizontal
         nextActionsRow.alignment = isAX ? .leading : .center
         contentRow.axis = isAX ? .vertical : .horizontal
@@ -353,7 +352,8 @@ final class PageLineView: UIView {
             let leading = indent + (isSelecting ? 0 : circle.width + 4)
             contentLeading?.update(offset: leading)
             attributeChipsView.contentInsets = .init(top: 2, leading: leading, bottom: 6, trailing: 0)
-            fieldChipsLeading?.update(offset: leading)
+            // They start at the margin, so that all of them fit. In the card they keep away from the buttons above.
+            fieldChips.chipInsets = .init(top: isNext ? 14 : 2, leading: 0, bottom: 6, trailing: 0)
             completionBottom?.activate()
             let margin = isNext ? 0 : max(0, floor((circle.height - lineH) / 2))
             textColumn.directionalLayoutMargins = .init(top: margin, leading: 0, bottom: margin, trailing: 0)
@@ -399,6 +399,12 @@ final class PageLineView: UIView {
     }
 }
 
+extension PageLineView: TrailingButtons {
+    var trailingButtons: [UIControl] {
+        contentRow.axis == .vertical ? [] : trailingStack.arrangedSubviews.compactMap { $0 as? UIControl }
+    }
+}
+
 extension PageLineView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         // The text itself takes a touch only while it is edited, or on a link.
@@ -406,7 +412,7 @@ extension PageLineView: UIGestureRecognizerDelegate {
         var view = touch.view
         while let current = view, current !== self {
             if current is UIControl { return false }
-            if current === attributeChipsView { return false }
+            if current === attributeChipsView || current === fieldChips { return false }
             view = current.superview
         }
         if attributeChipsView.superview != nil,

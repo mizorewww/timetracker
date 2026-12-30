@@ -536,7 +536,7 @@ final class ProjectPageViewController: PageEditorViewController {
         }
 
         let hideCompleted = isHidingCompleted
-        var finished: [TaskNode] = []
+        var finished: [(node: TaskNode, completedAt: Date)] = []
 
         func directSubtasks(of parent: TaskNode) -> [TaskNode] {
             store.children(of: parent).filter { store.isGeneratedRecurrenceTask(taskID: $0.id) == false }
@@ -559,11 +559,11 @@ final class ProjectPageViewController: PageEditorViewController {
         var result: [PageEditorLine] = []
 
         func appendTask(_ node: TaskNode, parentLineID: UUID?) {
-            var isFinished = isTaskDone(node) && hasOpenDescendant(node) == false
-            if hideCompleted { isFinished = finishedPlaces.isFinished(node.id, now: isFinished) }
-            if isFinished { finished.append(node) }
+            var completedAt = hasOpenDescendant(node) ? nil : store.rowActionTarget(for: node).actionTask.completedAt
+            if hideCompleted { completedAt = finishedPlaces.completedAt(node.id, now: completedAt) }
+            if let completedAt { finished.append((node, completedAt)) }
             var line = makeEditorLine(for: node, parentLineID: parentLineID)
-            line.isHidden = isFinished && hideCompleted
+            line.isHidden = completedAt != nil && hideCompleted
             result.append(line)
             for child in directSubtasks(of: node) {
                 appendTask(child, parentLineID: node.id)
@@ -602,11 +602,9 @@ final class ProjectPageViewController: PageEditorViewController {
         }
 
         finishedTasks = finished.sorted { lhs, rhs in
-            let lhsDate = store.rowActionTarget(for: lhs).actionTask.completedAt ?? .distantPast
-            let rhsDate = store.rowActionTarget(for: rhs).actionTask.completedAt ?? .distantPast
-            if lhsDate != rhsDate { return lhsDate > rhsDate }
-            return lhs.id < rhs.id
-        }
+            if lhs.completedAt != rhs.completedAt { return lhs.completedAt > rhs.completedAt }
+            return lhs.node.id < rhs.node.id
+        }.map(\.node)
         return result
     }
 

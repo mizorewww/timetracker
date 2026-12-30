@@ -1011,15 +1011,19 @@ final class ListCollectionView: UICollectionView {
     }
 }
 
-/// Whether each row stood with the finished ones when its page was opened. A row that is ticked
-/// stays there until the page is left: what took its place would get a second tap.
+/// When each row was finished, as its page was opened. A row that is ticked, or no longer is,
+/// stays in its place until the page is left: what took its place would get a second tap.
 struct FinishedPlaces {
-    private var places: [UUID: Bool] = [:]
+    private var places: [UUID: Date?] = [:]
+
+    mutating func completedAt(_ id: UUID, now completedAt: Date?) -> Date? {
+        let place = places[id] ?? completedAt
+        places[id] = .some(place)
+        return place
+    }
 
     mutating func isFinished(_ id: UUID, now isFinished: Bool) -> Bool {
-        let place = places[id] ?? isFinished
-        places[id] = place
-        return place
+        completedAt(id, now: isFinished ? .distantPast : nil) != nil
     }
 
     mutating func settle() {

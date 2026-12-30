@@ -23,6 +23,7 @@ final class TasksViewController: SearchableListViewController {
     }
 
     private var expandedCompletedSectionIDs: Set<String> = []
+    private var finishedPlaces = FinishedPlaces()
     private var inlineAddSectionID: String?
     /// Every new project is typed in a row of its own. Clearing one while keys are still
     /// on their way would lose them.
@@ -64,6 +65,16 @@ final class TasksViewController: SearchableListViewController {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         collectionView.backgroundColor = .systemBackground
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        finishedPlaces.settle()
+        reload()
+    }
+
+    private func partition(of section: TaskTreeSection) -> TaskListSectionPartition {
+        store.partitionedRootTasks(in: section) { finishedPlaces.completedAt($0, now: $1) }
     }
 
     override func willChangeMultiSelecting(_ isMultiSelecting: Bool) {
@@ -209,7 +220,10 @@ final class TasksViewController: SearchableListViewController {
         }
         showEmptyState(nil)
         // What is still to do comes before what is done.
-        let ordered = targets.filter { $0.actionTask.isCompleted == false } + targets.filter(\.actionTask.isCompleted)
+        let isFinished = targets.map {
+            finishedPlaces.completedAt($0.displayTask.id, now: $0.actionTask.completedAt) != nil
+        }
+        let ordered = [false, true].flatMap { place in zip(targets, isFinished).filter { $1 == place }.map(\.0) }
         return [ListSection(
             id: SectionID.search,
             header: AppStrings.localized("tasks.searchResults"),
@@ -266,7 +280,7 @@ final class TasksViewController: SearchableListViewController {
             isFirstGroup: isFirstGroup
         )]
         if isExpanded {
-            let partition = store.partitionedRootTasks(in: section)
+            let partition = partition(of: section)
             rows += partition.openRootTaskIDs.compactMap { rootTaskRow($0, in: section) }
             rows.append(inlineAddRow(sectionID: section.id, categoryID: section.categoryID))
 
@@ -321,7 +335,7 @@ final class TasksViewController: SearchableListViewController {
             iconName: section.iconName,
             colorHex: section.colorHex,
             includesInForecast: section.includesInForecast,
-            hiddenCount: isExpanded ? nil : store.partitionedRootTasks(in: section).openRootTaskIDs.count,
+            hiddenCount: isExpanded ? nil : partition(of: section).openRootTaskIDs.count,
             isExpanded: isExpanded,
             isFirstGroup: isFirstGroup,
             hasMenu: menu.isEmpty == false
@@ -657,10 +671,9 @@ final class TasksViewController: SearchableListViewController {
 
     /// A task that comes from another category moves here.
     private func didReorder(_ rowIDs: [String], in section: TaskTreeSection, isExpanded: Bool) {
-        let previous = store.partitionedRootTasks(in: section).openRootTaskIDs
-        let next = rowIDs.compactMap(UUID.init).filter {
-            store.task(for: $0).map(store.rowActionTarget)?.actionTask.isCompleted == false
-        }
+        let partition = partition(of: section)
+        let previous = partition.openRootTaskIDs
+        let next = rowIDs.compactMap(UUID.init).filter { partition.completedRootTaskIDs.contains($0) == false }
         if let moved = next.first(where: { previous.contains($0) == false }).flatMap(store.task) {
             _ = TaskActions.move(
                 tasks: [moved],

@@ -11,6 +11,11 @@ final class CompletionButton: PressableButton {
     /// Matches `ChecklistRowView`'s vertical text inset so the circle aligns with line 1.
     private static let titleTopInset: CGFloat = 13
 
+    /// The first line of the title, which grows on where the circle stops.
+    var titleLineHeight: CGFloat? {
+        didSet { updateMetrics() }
+    }
+
     /// `.center` is the place of an `IconView`, `.leading` that of a text.
     init(alignment: UIControl.ContentHorizontalAlignment = .center) {
         super.init(frame: .zero)
@@ -42,7 +47,8 @@ final class CompletionButton: PressableButton {
     }
 
     private func updateMetrics() {
-        let bodyLineHeight = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection).lineHeight
+        let bodyLineHeight = titleLineHeight
+            ?? UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection).lineHeight
         let symbolTraits = traitCollection.preferredContentSizeCategory > IconView.maximumContentSizeCategory
             ? UITraitCollection(preferredContentSizeCategory: IconView.maximumContentSizeCategory)
             : traitCollection
@@ -154,6 +160,10 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         }
         titleView.onEndEditing = { [weak self] in self?.commit() }
         titleView.onAccessibilityActivate = { [weak self] in self?.beginEditing() }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateTitleLineHeight()
+        }
+        updateTitleLineHeight()
         completionButton.onlyAction(for: .primaryActionTriggered) { [weak self] in
             // Saves a title still being typed first.
             self?.titleView.resignFirstResponder()
@@ -164,6 +174,11 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
     @available(*, unavailable)
     required init(coder _: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    private func updateTitleLineHeight() {
+        completionButton.titleLineHeight = UIFont
+            .preferredFont(forTextStyle: .body, compatibleWith: traitCollection).lineHeight
     }
 
     /// While rows are selected, only those that can be have a circle.

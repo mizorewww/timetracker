@@ -143,7 +143,12 @@ class PageEditorViewController: ListViewController {
         settle()
     }
 
-    override func viewWillDisappear(_ animated: Bool) { super.viewWillDisappear(animated); settle() }
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        settle()
+        navigationController?.setNavigationBarHidden(false, animated: animated)
+    }
+
     @objc private func handleWillResignActive() { settle() }
 
     /// A date or a timer the task gets meanwhile changes what the toolbar offers.
@@ -161,6 +166,14 @@ class PageEditorViewController: ListViewController {
             DispatchQueue.main.async { [weak self] in
                 guard let self, isMultiSelecting == false, viewIfLoaded?.window != nil else { return }
                 tabs.setTabBarHidden(editingLine != nil, animated: true)
+            }
+        }
+        // On its side a phone has room for either a bar or a third line.
+        let hidesNavigationBar = isEditing && traitCollection.verticalSizeClass == .compact
+        if let navigation = navigationController, navigation.isNavigationBarHidden != hidesNavigationBar {
+            DispatchQueue.main.async { [weak self] in
+                guard self?.viewIfLoaded?.window != nil else { return }
+                navigation.setNavigationBarHidden(hidesNavigationBar, animated: true)
             }
         }
         guard isEditing != (bottomBar === editingToolbar) else { return }

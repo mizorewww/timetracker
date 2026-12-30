@@ -367,9 +367,9 @@ final class CommandLineTransaction {
                 try refusing(table, id) {
                     let date = try Date?.fromJSON(value ?? .null, field: "completedAt")
                     if table == "tasks" {
-                        let taskID = facts.actionTaskID(for: current(id))
-                        if date != nil, let obstacle = facts.completionObstacle(of: taskID) { throw TimeTrackingRepositoryError.taskUnavailable(obstacle) }
-                        return try ledger.tasks.setCompletedAt(taskID: taskID, now: now, recordingIn: &change) { _ in date }
+                        return try ledger.tasks.setCompletedAt(
+                            taskID: facts.actionTaskID(for: current(id)), recurrence: facts, now: now, recordingIn: &change
+                        ) { _ in date }
                     }
                     guard let line = try StoreScopedPageLineCommandCoordinator.visibleLine(id: id, context: context) else { return }
                     guard line.kind == .task else {

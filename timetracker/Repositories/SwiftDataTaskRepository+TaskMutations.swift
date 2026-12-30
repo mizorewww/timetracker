@@ -104,15 +104,20 @@ nonisolated extension SwiftDataTaskRepository {
     }
 
     /// The only place that completes or reopens a stored task. `completedAt`
-    /// gets the time from before.
+    /// gets the time from before. A task that `recurrence` has an obstacle for
+    /// can be reopened, but not completed.
     func setCompletedAt(
         taskID: UUID,
+        recurrence: TaskRecurrenceFacts,
         now: Date,
         recordingIn change: inout CompletionChange,
         _ completedAt: (Date?) -> Date?
     ) throws {
         guard let node = try task(id: taskID) else { throw TaskLifecycleMutationError.taskNotFound }
         let next = completedAt(node.completedAt)
+        if next != nil, let obstacle = recurrence.completionObstacle(of: taskID) {
+            throw TimeTrackingRepositoryError.taskUnavailable(obstacle)
+        }
         guard node.completedAt != next else { return }
         change.tasks.updateValue(node.completedAt, forKey: taskID)
         node.completedAt = next

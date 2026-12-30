@@ -145,7 +145,7 @@ struct StoreScopedPageLineCommandCoordinator {
             line.setCompletedAt(next(line.completedAt), now: now, deviceID: tasks.deviceID, recordingIn: &change)
         }
         if let taskID, !isCompleted || !keepsOwn && isLast {
-            try tasks.setCompletedAt(taskID: taskID, now: now, recordingIn: &change, next)
+            try tasks.setCompletedAt(taskID: taskID, recurrence: recurrence, now: now, recordingIn: &change, next)
         }
     }
 

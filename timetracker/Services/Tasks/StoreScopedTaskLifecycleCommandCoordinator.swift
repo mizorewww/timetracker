@@ -113,9 +113,12 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
     ) throws -> CompletionChange {
         try session.withFreshMutationContext { context in
             let taskRepository = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
+            let recurrence = try taskRepository.recurrenceFacts()
             var change = CompletionChange()
             for id in Set(taskIDs) {
-                try taskRepository.setCompletedAt(taskID: id, now: now, recordingIn: &change) { isCompleted ? $0 ?? now : nil }
+                try taskRepository.setCompletedAt(taskID: id, recurrence: recurrence, now: now, recordingIn: &change) {
+                    isCompleted ? $0 ?? now : nil
+                }
             }
             return change
         }
@@ -133,8 +136,9 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             {
                 line.setCompletedAt(change.lines[line.id] ?? nil, now: now, deviceID: deviceID, recordingIn: &replaced)
             }
+            let recurrence = try taskRepository.recurrenceFacts()
             for (id, completedAt) in change.tasks {
-                try taskRepository.setCompletedAt(taskID: id, now: now, recordingIn: &replaced) { _ in completedAt }
+                try taskRepository.setCompletedAt(taskID: id, recurrence: recurrence, now: now, recordingIn: &replaced) { _ in completedAt }
             }
             try TaskRecurrenceService(context: context, deviceID: deviceID, now: now).removeDays(change.generatedDays)
             replaced.generatedDays = change.generatedDays

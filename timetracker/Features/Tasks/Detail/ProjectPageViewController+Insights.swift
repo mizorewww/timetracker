@@ -306,7 +306,7 @@ extension ProjectPageViewController {
     /// Opens the editor on the goal as it is once pending edits are saved.
     func editQuantity(for targetTaskID: UUID? = nil, entry: TaskQuantityEntrySnapshot? = nil) {
         view.endEditing(true)
-        _ = saveNow()
+        settle()
         let targetID = targetTaskID ?? taskID
         guard case let .available(detail) = store.taskQuantityDetail(for: targetID) else { return }
         context.presentationRouter.present(.quantityEntryEditor(progress: detail.progress, entry: entry))

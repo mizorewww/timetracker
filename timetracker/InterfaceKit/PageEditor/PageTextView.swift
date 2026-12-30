@@ -5,22 +5,18 @@ import UIKit
 /// A line owns its `isUserInteractionEnabled` lifecycle: enabled right before becoming
 /// first responder and disabled after resigning, so cell reconfiguration never disturbs
 /// editing or first responder state.
-final class PageTextView: UITextView, UITextViewDelegate {
+final class PageTextView: GrowingTextView {
     private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
     /// False for a line, whose row takes the taps and drags until it has the caret.
     private let isInteractiveWhenIdle: Bool
-    /// Keeps a pasted text in one paragraph.
-    var isSingleParagraph = false
 
     var onBeginEditing: (() -> Void)?
-    var onChange: ((String) -> Void)?
     /// Characters are being composed (pinyin, for one) and are not part of the text yet.
     var onCompose: ((String) -> Void)?
     var onReturn: ((NSRange) -> Void)?
     var onPasteLines: (([String], NSRange) -> Void)?
     var onBackspaceAtStart: (() -> Void)?
-    var onEndEditing: (() -> Void)?
     var onIndent: (() -> Void)?
     var onOutdent: (() -> Void)?
 
@@ -64,19 +60,8 @@ final class PageTextView: UITextView, UITextViewDelegate {
 
     init(isInteractiveWhenIdle: Bool = false) {
         self.isInteractiveWhenIdle = isInteractiveWhenIdle
-        super.init(frame: .zero, textContainer: nil)
-        backgroundColor = .clear
+        super.init()
         isUserInteractionEnabled = isInteractiveWhenIdle
-        isScrollEnabled = false
-        scrollsToTop = false
-        showsHorizontalScrollIndicator = false
-        showsVerticalScrollIndicator = false
-        textContainerInset = .zero
-        textContainer.lineFragmentPadding = 0
-        adjustsFontForContentSizeCategory = true
-        smartDashesType = .no
-        smartQuotesType = .no
-        delegate = self
 
         placeholderLabel.textColor = .tertiaryLabel
         placeholderLabel.numberOfLines = 0
@@ -283,14 +268,7 @@ final class PageTextView: UITextView, UITextViewDelegate {
         guard markedTextRange == nil else { return true }
         if replacement == "\t", let onIndent { onIndent(); return false }
         if replacement == "\n", let onReturn { onReturn(range); return false }
-        if isSingleParagraph, replacement.contains(where: \.isNewline),
-           let start = position(from: beginningOfDocument, offset: range.location),
-           let end = position(from: start, offset: range.length),
-           let target = textRange(from: start, to: end)
-        {
-            replace(target, withText: UserText.singleLine(replacement))
-            return false
-        }
+        if isSingleParagraph, replacement.contains(where: \.isNewline) { insertOnOneLine(replacement, in: range); return false }
         if let onPasteLines, replacement.contains(where: \.isNewline) {
             let parts = replacement
                 .replacingOccurrences(of: "\r\n", with: "\n")
@@ -302,19 +280,18 @@ final class PageTextView: UITextView, UITextViewDelegate {
         return true
     }
 
-    func textViewDidChange(_: UITextView) {
+    override func textViewDidChange(_ view: UITextView) {
         // What was typed is newer than what waits to be written.
         if markedTextRange == nil { pending?.text = text ?? "" }
         updatePlaceholderVisibility()
-        invalidateCellSize()
-        revealCaret()
+        super.textViewDidChange(view)
         guard markedTextRange == nil else { onCompose?(text ?? ""); return }
         onChange?(text ?? "")
     }
 
-    func textViewDidEndEditing(_: UITextView) {
+    override func textViewDidEndEditing(_ view: UITextView) {
         isUserInteractionEnabled = isInteractiveWhenIdle
         refreshLinkStyling()
-        onEndEditing?()
+        super.textViewDidEndEditing(view)
     }
 }

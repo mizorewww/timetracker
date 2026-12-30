@@ -28,8 +28,6 @@ final class ProjectPageViewController: PageEditorViewController {
     private var editingNotesText: String?
     private var titleStep: HeaderTextStep?
     private var notesStep: HeaderTextStep?
-    private var pendingHeaderSave: Task<Void, Never>?
-    private var pendingChecklistSave: Task<Void, Never>?
     /// Done, with nothing left to do below them.
     private var finishedTasks: [TaskNode] = []
     private struct HeaderRowKey: Hashable {
@@ -98,8 +96,8 @@ final class ProjectPageViewController: PageEditorViewController {
         super.init(context: context, appearance: .insetGrouped)
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.backButtonTitle = task.title
-        checklistSectionController.onCommit = { [weak self] in _ = self?.saveChecklistNow() }
-        checklistSectionController.onTyping = { [weak self] in self?.scheduleChecklistSave() }
+        checklistSectionController.onCommit = { [weak self] in self?.saveTask() }
+        checklistSectionController.onTyping = { [weak self] in self?.settleSoon() }
     }
 
     override func viewDidLoad() {
@@ -109,41 +107,28 @@ final class ProjectPageViewController: PageEditorViewController {
         collectionView.accessibilityIdentifier = "task.detail"
         favoriteItem.accessibilityIdentifier = "project.nav.favorite"
         navigationItem.rightBarButtonItems = [moreItem, favoriteItem]
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleProjectWillResignActive),
-            name: UIApplication.willResignActiveNotification,
-            object: nil
-        )
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         context.presentationRouter.registerOpenTaskDetailSave(id: registrationID, taskID: taskID) { [weak self] in
-            self?.saveNow() ?? true
+            self?.settle() ?? true
         }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         // Commit in-progress typing/IME text before saving and leaving the page.
         view.endEditing(true)
-        _ = saveHeaderNow()
-        _ = saveChecklistNow()
         super.viewWillDisappear(animated)
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        _ = saveNow()
+        settle()
         let stack = navigationController?.viewControllers ?? []
         if stack.contains(self) == false || stack.last === self {
             context.presentationRouter.unregisterOpenTaskDetailSave(id: registrationID)
         }
-    }
-
-    @objc private func handleProjectWillResignActive() {
-        _ = saveHeaderNow()
-        _ = saveChecklistNow()
     }
 
     override func updateProperties() {
@@ -170,86 +155,38 @@ final class ProjectPageViewController: PageEditorViewController {
         if title != shown { title = shown }
     }
 
-    // MARK: - Saving (Header, Checklist, Body)
+    // MARK: - Saving
 
-    /// Saves any pending title, notes, checklist, and body edits.
+    /// Saves the task as well as the text below it.
     @discardableResult
-    func saveNow() -> Bool {
-        let headerOK = saveHeaderNow()
-        let checklistOK = saveChecklistNow()
-        let bodyOK = settle()
-        return headerOK && checklistOK && bodyOK
+    override func settle() -> Bool {
+        let isTaskSaved = saveTask()
+        return super.settle() && isTaskSaved
     }
 
+    /// Saves the title, the notes and the checklist.
     @discardableResult
-    private func saveHeaderNow() -> Bool {
-        pendingHeaderSave?.cancel()
-        pendingHeaderSave = nil
-        guard store.task(for: taskID) != nil, store.isTaskDetailRouteValid(taskID) else { return true }
+    private func saveTask() -> Bool {
+        guard store.isTaskDetailRouteValid(taskID) else { return true }
         let title = editingTitleText.map(UserText.singleLine)
-        guard title?.isEmpty != true else { return false }
         let notes = editingNotesText.map { UserText.note($0) ?? "" }
-        let saved = editTask { draft in
-            if let title { draft.title = title }
-            if let notes, UserText.note(notes) != UserText.note(draft.notes) {
-                draft.notes = notes
+        guard title?.isEmpty != true else { return false }
+        if let title { session.draft.title = title }
+        if let notes, UserText.note(notes) != UserText.note(session.draft.notes) { session.draft.notes = notes }
+        if session.hasUnsavedChanges {
+            guard session.isValid else { return false }
+            let saved = context.feedbackRouter.perform { try session.save(selectsSavedTask: false) } != nil
+            reload()
+            guard saved else {
+                // Text that could not be saved must not come back with a later edit.
+                session.draft.title = session.stored.title
+                session.draft.notes = session.stored.notes
+                return false
             }
         }
-        if saved {
-            if let title { titleStep?.after.title = title }
-            if let notes { notesStep?.after.notes = notes }
-        }
-        return saved
-    }
-
-    /// Changes fields of the page's task and saves them, if any are different.
-    @discardableResult
-    private func editTask(_ change: (inout TaskEditorDraft) -> Void) -> Bool {
-        guard let task = store.task(for: taskID) else { return false }
-        let stored = store.editorDraft(for: task)
-        var draft = stored
-        change(&draft)
-        guard draft != stored else { return true }
-        return context.feedbackRouter.perform {
-            try store.saveTaskDraft(draft, from: stored, selectsSavedTask: false)
-        } != nil
-    }
-
-    @discardableResult
-    private func saveChecklistNow() -> Bool {
-        pendingChecklistSave?.cancel()
-        pendingChecklistSave = nil
-        guard session.hasUnsavedChanges, store.isTaskDetailRouteValid(taskID) else { return true }
-        guard session.isValid else { return false }
-        let saved = context.feedbackRouter.perform {
-            try session.save(selectsSavedTask: false)
-        } != nil
-        reload()
-        return saved
-    }
-
-    private func scheduleChecklistSave() {
-        pendingChecklistSave?.cancel()
-        pendingChecklistSave = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(350))
-            if !Task.isCancelled { _ = self?.saveChecklistNow() }
-        }
-    }
-
-    private func scheduleHeaderSave() {
-        pendingHeaderSave?.cancel()
-        pendingHeaderSave = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(350))
-            if !Task.isCancelled { _ = self?.saveHeaderNow() }
-        }
-    }
-
-    override func willChangeMultiSelecting(_ isMultiSelecting: Bool) {
-        if isMultiSelecting {
-            _ = saveHeaderNow()
-            _ = saveChecklistNow()
-        }
-        super.willChangeMultiSelecting(isMultiSelecting)
+        if let title { titleStep?.after.title = title }
+        if let notes { notesStep?.after.notes = notes }
+        return true
     }
 
     override func didChangeMultiSelecting(_ isMultiSelecting: Bool) {
@@ -369,7 +306,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self else { return }
                 editingTitleText = text
                 titleStep?.register()
-                scheduleHeaderSave()
+                settleSoon()
             },
             onTitleReturn: { [weak self] in
                 guard let self else { return }
@@ -404,7 +341,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self else { return }
                 editingNotesText = text
                 notesStep?.register()
-                scheduleHeaderSave()
+                settleSoon()
             },
             onNotesEnd: { [weak self] in
                 self?.finishNotesEditing()
@@ -780,7 +717,7 @@ final class ProjectPageViewController: PageEditorViewController {
         _ action: (ProjectPageViewController, TaskNode) -> Void
     ) {
         view.endEditing(true)
-        saveNow()
+        settle()
         guard let latest = store.task(for: targetID) else { return }
         action(self, latest)
     }
@@ -789,7 +726,7 @@ final class ProjectPageViewController: PageEditorViewController {
     private func taskActions(for task: TaskNode, toastHost: UIViewController? = nil) -> TaskActions {
         TaskActions(task: task, context: context, presenter: self, toastHost: toastHost) { [weak self] in
             self?.view.endEditing(true)
-            self?.saveNow()
+            self?.settle()
         }
     }
 
@@ -909,7 +846,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private func toggleHideCompleted() {
         view.endEditing(true)
-        _ = saveNow()
+        settle()
         isHidingCompleted.toggle()
         if isHidingCompleted == false { isCompletedExpanded = false }
         adopt()
@@ -917,7 +854,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func finishTitleEditing() {
-        _ = saveHeaderNow()
+        saveTask()
         titleStep?.finish()
         titleStep = nil
         editingTitleText = nil
@@ -925,7 +862,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func finishNotesEditing() {
-        _ = saveHeaderNow()
+        saveTask()
         notesStep?.finish()
         notesStep = nil
         editingNotesText = nil
@@ -947,7 +884,6 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private func openHeaderSymbolPicker() {
         view.endEditing(true)
-        _ = saveHeaderNow()
         guard let task = store.task(for: taskID) else { return }
         let draft = store.editorDraft(for: task)
         let picker = SymbolPickerViewController(symbolName: draft.iconName, colorHex: draft.colorHex) { [weak self] symbol, color in

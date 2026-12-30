@@ -64,7 +64,6 @@ final class ActivityHeatmapCardView: UIStackView {
     }
 
     func configure(_ snapshot: TaskActivityHeatmapSnapshot) {
-        let id = snapshot.taskID.uuidString
         let metric = Self.metricTitle(snapshot.metric)
         let spokenTotal = ActivityHeatmapValueFormatter.spoken(snapshot.totalValue, metric: snapshot.metric)
         icon.configure(TaskVisualPresentation(iconName: snapshot.iconName, colorHex: snapshot.colorHex))

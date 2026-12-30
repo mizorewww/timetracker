@@ -111,7 +111,7 @@ struct TaskDetailAutosaveTests {
 
         try shown.changeElsewhere(TaskNode.self) { $0.title = "Elsewhere" }
         page.session.draft.iconName = "paintbrush"
-        #expect(page.saveNow())
+        #expect(page.settle())
 
         let saved = try #require(ModelContext(shown.container).fetch(FetchDescriptor<TaskNode>()).first)
         #expect(saved.iconName == "paintbrush")
@@ -131,7 +131,7 @@ struct TaskDetailAutosaveTests {
         page.reload()
         page.updatePropertiesIfNeeded()
 
-        #expect(page.saveNow())
+        #expect(page.settle())
         #expect(try Set(shown.savedItems().map(\.title)) == ["First", "Typed"])
         #expect(page.session.draft.checklistItems.first?.iconName == "book")
     }
@@ -143,7 +143,7 @@ struct TaskDetailAutosaveTests {
         let page = shown.page
         if wasAddedHere {
             page.session.draft.checklistItems.append(ChecklistEditorDraft(title: "First"))
-            #expect(page.saveNow())
+            #expect(page.settle())
             page.reload()
         }
         let row = try shown.rowID(of: "First")
@@ -153,7 +153,7 @@ struct TaskDetailAutosaveTests {
         try shown.changeElsewhere(ChecklistItem.self, where: { $0.title == "Second" }) { $0.title = "Renamed elsewhere" }
         page.cell(forRow: row)?.firstDescendant(CompletionButton.self)?.sendActions(for: .primaryActionTriggered)
 
-        #expect(page.saveNow())
+        #expect(page.settle())
         let saved = try shown.savedItems()
         #expect(saved.first { $0.title == "First" }?.isCompleted == true)
         // The heatmap counts the item on this day.
@@ -179,7 +179,7 @@ struct TaskDetailAutosaveTests {
         page.updatePropertiesIfNeeded()
         if types { field.insertText("!") }
         page.view.endEditing(true)
-        page.saveNow()
+        page.settle()
 
         let title = try #require(shown.savedItems().first { $0.id.uuidString == second }).title
         #expect(title == (types ? "Renamed elsewhere!" : "Renamed elsewhere"))

@@ -547,6 +547,11 @@ class PageEditorViewController: ListViewController {
         beginTypingStep(text, for: id)
         lines[idx].text = text
         isDirty = true
+        settleSoon()
+    }
+
+    /// Saves once the typing pauses.
+    func settleSoon() {
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(350))

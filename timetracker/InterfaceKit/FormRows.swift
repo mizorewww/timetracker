@@ -572,15 +572,12 @@ final class SegmentedControl: UISegmentedControl {
     }
 }
 
-/// A text view that grows with its content.
-final class FormTextView: UITextView, UITextViewDelegate {
+final class FormTextView: GrowingTextView {
     private var echo = TypingEcho()
     private lazy var typingHistory = FieldUndoManager(field: self)
-    var onChange: ((String) -> Void)?
-    var onEndEditing: (() -> Void)?
     /// Return ends editing, or runs `onReturn`, instead of starting a new line.
     /// Tab ends it too.
-    var isSingleParagraph = false {
+    override var isSingleParagraph: Bool {
         didSet { returnKeyType = isSingleParagraph ? .done : .default }
     }
 
@@ -611,30 +608,6 @@ final class FormTextView: UITextView, UITextViewDelegate {
         if text.isEmpty, let onDeleteEmpty { onDeleteEmpty() } else { super.deleteBackward() }
     }
 
-    init() {
-        super.init(frame: .zero, textContainer: nil)
-        font = .preferredFont(forTextStyle: .body)
-        adjustsFontForContentSizeCategory = true
-        backgroundColor = .clear
-        // A tap on the status bar works while only the page itself takes it.
-        scrollsToTop = false
-        isScrollEnabled = false
-        // One flashed while the view changed its width.
-        showsHorizontalScrollIndicator = false
-        showsVerticalScrollIndicator = false
-        textContainerInset = .zero
-        textContainer.lineFragmentPadding = 0
-        // Markdown stays as typed: "---" is a line, not a dash.
-        smartDashesType = .no
-        smartQuotesType = .no
-        delegate = self
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
     /// A view being edited keeps its own text, as in `FormTextField`.
     func setTextIfNeeded(_ value: String) {
         guard isFirstResponder == false, echo.isNew(value), text != value else { return }
@@ -660,24 +633,16 @@ final class FormTextView: UITextView, UITextViewDelegate {
             resignFirstResponder()
         } else if replacementText == "\n" {
             if let onReturn { onReturn() } else { resignFirstResponder() }
-        } else if let start = position(from: beginningOfDocument, offset: range.location),
-                  let end = position(from: start, offset: range.length),
-                  let target = textRange(from: start, to: end)
-        {
-            replace(target, withText: UserText.singleLine(replacementText))
+        } else {
+            insertOnOneLine(replacementText, in: range)
         }
         return false
     }
 
-    func textViewDidChange(_: UITextView) {
+    override func textViewDidChange(_ view: UITextView) {
         echo.typed(text)
         onChange?(text)
-        invalidateCellSize()
-        revealCaret()
-    }
-
-    func textViewDidEndEditing(_: UITextView) {
-        onEndEditing?()
+        super.textViewDidChange(view)
     }
 }
 

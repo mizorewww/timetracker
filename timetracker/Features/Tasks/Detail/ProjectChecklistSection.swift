@@ -39,12 +39,7 @@ final class ProjectChecklistSection {
                 let before = session.stored
                 session.reorderChecklistItems(rowIDs.compactMap(UUID.init(uuidString:)))
                 let name = String(format: AppStrings.localized("undo.checklist.reorderedFormat"), before.title)
-                if context.saveTask(session.draft, from: before, name: name) {
-                    session.synchronize()
-                } else {
-                    session.draft = before
-                }
-                page.reload()
+                save(from: before, name: name)
             }
         )
     }
@@ -83,12 +78,7 @@ final class ProjectChecklistSection {
                     format: AppStrings.localized(isCompleted ? "undo.task.completeFormat" : "undo.task.reopenFormat"),
                     title
                 )
-                if context.saveTask(session.draft, from: before, name: name) {
-                    session.synchronize()
-                } else {
-                    session.draft = before
-                }
-                page.reload()
+                save(from: before, name: name)
             },
             onType: { [self] text in
                 captureEditingBaselineIfNeeded(for: id)
@@ -165,13 +155,14 @@ final class ProjectChecklistSection {
         }
         let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), removed.item.title)
         let actionName = String(format: AppStrings.localized("undo.task.deleteFormat"), removed.item.title)
-        if context.saveTask(
-            session.draft,
-            from: before,
-            name: actionName,
-            toastIn: page,
-            toastMessage: message
-        ) {
+        save(from: before, name: actionName, toastIn: page, toastMessage: message)
+    }
+
+    /// Saves the draft as one step to undo. An edit that cannot be saved is dropped.
+    private func save(
+        from before: TaskEditorDraft, name: String, toastIn host: UIViewController? = nil, toastMessage: String? = nil
+    ) {
+        if context.saveTask(session.draft, from: before, name: name, toastIn: host, toastMessage: toastMessage) {
             session.synchronize()
         } else {
             session.draft = before
@@ -192,12 +183,7 @@ final class ProjectChecklistSection {
             }
             let title = session.draft.checklistItems.first(where: { $0.id == id })?.title ?? item.title
             let name = String(format: AppStrings.localized("undo.task.symbolFormat"), title)
-            if context.saveTask(session.draft, from: before, name: name) {
-                session.synchronize()
-            } else {
-                session.draft = before
-            }
-            page.reload()
+            save(from: before, name: name)
         }, sender: nil)
     }
 }

@@ -1,6 +1,6 @@
 import UIKit
 
-/// Shared navigation Done button and system bottom toolbar for multi-selecting
+/// Shared navigation Done button and toolbar items for multi-selecting
 /// tasks in both the Projects list and a project page. The actions are words, as
 /// in Mail, so that Archive and Delete cannot be mixed up.
 @MainActor
@@ -51,20 +51,15 @@ final class TaskMultiSelectToolbar {
         return item
     }()
 
-    private(set) lazy var bar: UIToolbar = {
-        let toolbar = BottomToolbar()
-        toolbar.items = [
-            completeItem,
-            .flexibleSpace(),
-            moveItem,
-            .flexibleSpace(),
-            archiveItem,
-            .flexibleSpace(),
-            deleteItem,
-        ]
-        toolbar.accessibilityIdentifier = "tasks.multiselect.toolbar"
-        return toolbar
-    }()
+    private(set) lazy var items: [UIBarButtonItem] = [
+        completeItem,
+        .flexibleSpace(),
+        moveItem,
+        .flexibleSpace(),
+        archiveItem,
+        .flexibleSpace(),
+        deleteItem,
+    ]
 
     init(
         context: SceneContext,

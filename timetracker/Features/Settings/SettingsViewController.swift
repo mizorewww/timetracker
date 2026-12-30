@@ -2,7 +2,6 @@ import UIKit
 
 enum SettingsCategory: String, CaseIterable {
     case general
-    case archivedTasks
     case focus
     case dataAndSync
     case advanced
@@ -18,7 +17,6 @@ enum SettingsCategory: String, CaseIterable {
     var icon: (symbol: String, tint: UIColor) {
         switch self {
         case .general: ("switch.2", .systemBlue)
-        case .archivedTasks: ("archivebox", .systemOrange)
         case .focus: ("timer", Theme.focus)
         case .dataAndSync: ("externaldrive.badge.icloud", .systemCyan)
         case .advanced: ("gearshape.2", .systemIndigo)
@@ -60,7 +58,6 @@ final class SettingsViewController: ListViewController {
     func page(for category: SettingsCategory) -> UIViewController {
         switch category {
         case .general: GeneralSettingsViewController(category: category, context: context)
-        case .archivedTasks: ArchivedTasksViewController(category: category, context: context)
         case .focus: FocusPlansViewController(category: category, context: context)
         case .dataAndSync: DataSettingsViewController(category: category, context: context)
         case .advanced: AdvancedSettingsViewController(category: category, context: context)

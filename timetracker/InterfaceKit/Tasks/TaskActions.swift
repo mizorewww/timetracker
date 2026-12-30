@@ -127,6 +127,7 @@ struct TaskActions {
             title: AppStrings.localized("task.action.archive"),
             symbol: "archivebox",
             isEnabled: isBlocked == false,
+            disabledReason: AppStrings.localized("task.action.stopTimerFirst"),
             allowsFullSwipe: false,
             tint: .systemIndigo
         ) { [weak toastHost] in
@@ -138,6 +139,7 @@ struct TaskActions {
             symbol: "trash",
             isDestructive: true,
             isEnabled: isBlocked == false,
+            disabledReason: AppStrings.localized("task.action.stopTimerFirst"),
             allowsFullSwipe: false,
             tint: .systemRed
         ) { [weak toastHost] in
@@ -343,7 +345,7 @@ struct TaskActions {
         let destinationName: String = switch destination {
         case let .root(categoryID):
             categoryID.flatMap(context.store.taskCategory(for:))?.title
-                ?? AppStrings.localized("taskCategory.uncategorized")
+                ?? AppStrings.localized("task.unassigned")
         case let .parent(parentID):
             context.store.task(for: parentID)?.title ?? ""
         }

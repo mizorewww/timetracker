@@ -171,6 +171,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
             isCompleted: content.isCompleted, colorHex: content.colorHex, animated: isSameItem && window != nil
         )
         completionButton.accessibilityIdentifier = content.identifierPrefix.map { "\($0).completion.\(content.id)" }
+        if content.title.isEmpty == false { completionButton.accessibilityLabel = content.title }
         titleView.accessibilityIdentifier = content.identifierPrefix.map { "\($0).\(content.id)" }
         titleView.accessibilityLabel = content.placeholder
         titleView.accessibilityHint = AppStrings.localized("inbox.editTitleHint")

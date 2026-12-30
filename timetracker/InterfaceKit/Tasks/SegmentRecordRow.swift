@@ -31,6 +31,7 @@ extension ListRow {
             sourceTint: source?.tint,
             startedAt: entry?.startedAt ?? segment.startedAt,
             endedAt: entry.map { $0.isRunning ? nil : $0.endedAt } ?? segment.endedAt,
+            startedEarlier: entry.flatMap { segment.startedAt < $0.startedAt ? segment.startedAt : nil },
             showsDate: showsDate
         )
         // Left alone while nothing it shows changes, so an open menu stays open.
@@ -73,7 +74,7 @@ extension ListRow {
             presenter: presenter,
             openTask: openTask
         )
-        row.showsMenuButton = true
+        row.menuButtonTitle = context.store.taskDisplay(for: taskID).title
         return row
     }
 
@@ -142,6 +143,8 @@ final class SegmentRecordView: UIStackView {
         let startedAt: Date
         /// Nil while running.
         let endedAt: Date?
+        /// Where a record that reaches in from an earlier day really began.
+        var startedEarlier: Date?
         let showsDate: Bool
 
         var timeRange: String {
@@ -149,9 +152,14 @@ final class SegmentRecordView: UIStackView {
             let end = isOpen
                 ? AppStrings.localized("common.now")
                 : TimeDisplayFormatter.hourMinute(endedAt ?? startedAt)
-            let start = showsDate
-                ? TimeDisplayFormatter.monthDayHourMinute(startedAt)
-                : TimeDisplayFormatter.hourMinute(startedAt)
+            let start = if let startedEarlier {
+                TimelinePlanActions.relativeDayPrefix(startedEarlier, relativeTo: startedAt)
+                    + " " + TimeDisplayFormatter.hourMinute(startedEarlier)
+            } else if showsDate {
+                TimeDisplayFormatter.monthDayHourMinute(startedAt)
+            } else {
+                TimeDisplayFormatter.hourMinute(startedAt)
+            }
             return "\(start) – \(end)"
         }
     }

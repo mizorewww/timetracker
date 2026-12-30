@@ -77,7 +77,7 @@ final class TasksViewController: SearchableListViewController {
     override func didChangeMultiSelecting(_ isMultiSelecting: Bool) {
         if isMultiSelecting {
             navigationItem.rightBarButtonItems = [multiSelectToolbar.doneItem]
-            bottomBar = multiSelectToolbar.bar
+            toolbarItems = multiSelectToolbar.items
         } else {
             title = AppStrings.tasks
             navigationItem.rightBarButtonItems = [addButton, selectItem]
@@ -153,9 +153,11 @@ final class TasksViewController: SearchableListViewController {
         let categorySections = store.taskTreeReadIndex.sections
         let favorites = store.visibleFavoriteActionTargets()
 
+        let archived = archivedSection()
         if store.visibleTaskCount == 0, categorySections.isEmpty {
-            showEmptyState(emptyStateConfiguration())
-            return []
+            // The archive below says enough where that is all there is.
+            showEmptyState(archived == nil ? emptyStateConfiguration() : nil)
+            return [archived].compactMap(\.self)
         }
         showEmptyState(nil)
 
@@ -168,7 +170,21 @@ final class TasksViewController: SearchableListViewController {
             makeCategorySection(
                 section, isFirstGroup: favorites.isEmpty && section.id == categorySections.first?.id
             )
-        }
+        } + [archived].compactMap(\.self)
+    }
+
+    private func archivedSection() -> ListSection? {
+        let count = store.archivedTasks.count
+        guard count > 0 else { return nil }
+        return ListSection(id: "archived", rows: [ListRow.text(
+            id: "archived",
+            title: AppStrings.localized("tasks.archived.title"),
+            value: count.formatted(),
+            showsDisclosure: true
+        ) { [weak self] in
+            guard let self else { return }
+            show(ArchivedTasksViewController(context: context), sender: nil)
+        }.icon("archivebox", .secondaryLabel)])
     }
 
     // MARK: - Search & Empty State
@@ -565,7 +581,7 @@ final class TasksViewController: SearchableListViewController {
         }]
         guard let category = section.categoryID.flatMap(store.taskCategory) else { return actions }
         let router = context.presentationRouter
-        actions += categoryMoveActions(category.id)
+        actions += categoryMoveActions(category)
         actions += [
             RowAction(
                 title: AppStrings.localized("tasks.category.renameAndIcon"),
@@ -584,9 +600,10 @@ final class TasksViewController: SearchableListViewController {
         return actions
     }
 
-    private func categoryMoveActions(_ categoryID: UUID) -> [RowAction] {
+    private func categoryMoveActions(_ category: TaskCategory) -> [RowAction] {
         let ordered = store.taskCategories.map(\.id)
-        guard let index = ordered.firstIndex(of: categoryID) else { return [] }
+        guard let index = ordered.firstIndex(of: category.id) else { return [] }
+        let actionName = String(format: AppStrings.localized("undo.task.moveFormat"), category.title)
         return [("list.moveUp", "arrow.up", index - 1), ("list.moveDown", "arrow.down", index + 1)]
             .filter { ordered.indices.contains($0.2) }
             .map { key, symbol, target in
@@ -597,7 +614,7 @@ final class TasksViewController: SearchableListViewController {
                         from: ordered,
                         to: next,
                         message: "tasks.undo.categoriesReordered",
-                        actionName: "undo.category.reorder"
+                        actionName: actionName
                     ) {
                         try $0.reorderTaskCategories(orderedCategoryIDs: $1)
                     }
@@ -652,10 +669,15 @@ final class TasksViewController: SearchableListViewController {
                 presenter: self
             )
         } else if next.count == previous.count {
-            reorder(from: previous, to: next) {
+            reorder(from: previous, to: next, actionName: movedTaskActionName) {
                 try $0.reorderRootTasks(categoryID: section.categoryID, orderedIDs: $1)
             }
         }
+    }
+
+    private var movedTaskActionName: String {
+        let title = movedRowID.flatMap(Self.taskID(fromRowID:)).flatMap(store.task(for:))?.title ?? ""
+        return String(format: AppStrings.localized("undo.task.moveFormat"), title)
     }
 
     private func reorderFavorites(_ rowIDs: [String], targets: [TaskRowActionTarget]) {
@@ -664,19 +686,19 @@ final class TasksViewController: SearchableListViewController {
             targets.first { $0.displayTask.id == id }?.actionTask.id
         }
         let next = reordered + previous.filter { reordered.contains($0) == false }
-        reorder(from: previous, to: next) { try $0.setQuickStartTaskIDs($1) }
+        reorder(from: previous, to: next, actionName: movedTaskActionName) { try $0.setQuickStartTaskIDs($1) }
     }
 
     private func reorder(
         from previous: [UUID],
         to next: [UUID],
         message: String = "tasks.undo.reordered",
-        actionName: String = "undo.task.reorder",
+        actionName: String,
         save: @escaping (TimeTrackerStore, [UUID]) throws -> Void
     ) {
         guard next != previous, context.feedbackRouter.perform({ try save(store, next) }) != nil else { return }
         context.registerUndo(
-            name: AppStrings.localized(actionName),
+            name: actionName,
             toastIn: self,
             message: AppStrings.localized(message)
         ) {

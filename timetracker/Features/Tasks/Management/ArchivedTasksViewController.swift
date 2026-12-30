@@ -1,11 +1,22 @@
 import UIKit
 
-final class ArchivedTasksViewController: SettingsPageViewController {
+/// Opened from the end of the task list.
+final class ArchivedTasksViewController: ListViewController {
+    private let context: SceneContext
+    private var store: TimeTrackerStore { context.store }
+
+    init(context: SceneContext) {
+        self.context = context
+        super.init()
+        title = AppStrings.localized("tasks.archived.title")
+        navigationItem.largeTitleDisplayMode = .never
+    }
+
     override func makeSections() -> [ListSection] {
         let tasks = store.archivedTasks
         return [ListSection(
             id: "archivedTasks",
-            footer: AppStrings.localized("settings.archivedTasks.footer"),
+            footer: AppStrings.localized("tasks.archived.footer"),
             rows: tasks.isEmpty ? [emptyRow] : tasks.map(row(for:))
         )]
     }
@@ -13,8 +24,8 @@ final class ArchivedTasksViewController: SettingsPageViewController {
     private var emptyRow: ListRow {
         ListRow.text(
             id: "empty",
-            title: AppStrings.localized("settings.archivedTasks.empty.title"),
-            subtitle: AppStrings.localized("settings.archivedTasks.empty.description")
+            title: AppStrings.localized("tasks.archived.empty.title"),
+            subtitle: AppStrings.localized("tasks.archived.empty.description")
         )
         .icon("archivebox", .systemOrange)
     }
@@ -23,7 +34,7 @@ final class ArchivedTasksViewController: SettingsPageViewController {
         let taskID = task.id
         let identity = store.taskIdentityPresentation(for: task)
         let canUnarchive = store.hasArchivedAncestor(for: task) == false
-        let parentFirst = AppStrings.localized("settings.archivedTasks.parentFirst")
+        let parentFirst = AppStrings.localized("tasks.archived.parentFirst")
         let subtitle = [identity.parentPath, canUnarchive ? nil : parentFirst].compactMap(\.self)
         return ListRow.control(
             id: taskID.uuidString,
@@ -34,11 +45,11 @@ final class ArchivedTasksViewController: SettingsPageViewController {
                 button.configuration?.title = AppStrings.localized("task.action.unarchive")
                 button.isEnabled = canUnarchive
                 button.accessibilityHint = canUnarchive
-                    ? AppStrings.localized("settings.archivedTasks.unarchive.hint")
+                    ? AppStrings.localized("tasks.archived.unarchive.hint")
                     : parentFirst
                 button.onlyAction(for: .primaryActionTriggered) {
                     guard let self else { return }
-                    self.perform(AppStrings.localized("task.action.unarchive")) {
+                    self.context.feedbackRouter.perform(title: AppStrings.localized("task.action.unarchive")) {
                         try self.store.unarchiveTasks(taskIDs: [taskID])
                     }
                 }

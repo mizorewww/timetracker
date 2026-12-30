@@ -121,21 +121,33 @@ struct StoreScopedPageLineCommandCoordinator {
         }
     }
 
-    /// Ticks the task of the line, or only the line where it `keepsOwnCompletion`.
-    /// Taking that tick off reopens the task too, or the line would stay done.
-    /// Without a `date` it keeps the time from before, or takes `now`.
+    /// Ticks the line. The task is done with the last line planned for it that day
+    /// or later, unless the line `keepsOwnCompletion`. Taking a tick off reopens
+    /// the task too, or the line would stay done.
     static func setCompleted(
         _ line: PageLine, isCompleted: Bool, at date: Date? = nil, recurrence: TaskRecurrenceFacts, now: Date,
         tasks: SwiftDataTaskRepository, recordingIn change: inout CompletionChange
     ) throws {
-        let keepsOwn = line.keepsOwnCompletion(in: recurrence)
         let next = { (completedAt: Date?) in isCompleted ? date ?? completedAt ?? now : nil }
-        if keepsOwn {
+        let taskID = line.workTaskID(in: recurrence)
+        let keepsOwn = line.keepsOwnCompletion(in: recurrence)
+        let others = try keepsOwn || !isCompleted ? [] : otherLines(for: taskID, besides: line, recurrence: recurrence, context: tasks.context)
+        let isLast = !others.contains { $0.completedAt == nil && $0.dayKey >= line.dayKey }
+        // Where the others have ticks of their own this one needs one too, or taking off theirs takes it along.
+        if keepsOwn || !isCompleted || !isLast || others.contains(where: { $0.completedAt != nil && !$0.hasCustomStep }) {
             line.setCompletedAt(next(line.completedAt), now: now, deviceID: tasks.deviceID, recordingIn: &change)
         }
-        if let taskID = line.workTaskID(in: recurrence), !(keepsOwn && isCompleted) {
+        if let taskID, !isCompleted || !keepsOwn && isLast {
             try tasks.setCompletedAt(taskID: taskID, now: now, recordingIn: &change, next)
         }
+    }
+
+    /// The other lines, on any day, whose tick acts on the same task.
+    private static func otherLines(for taskID: UUID?, besides line: PageLine, recurrence: TaskRecurrenceFacts, context: ModelContext) throws -> [PageLine] {
+        let ids = [taskID, line.taskID]
+        return try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { ids.contains($0.taskID) }))
+            .visibleDeduplicatedByID()
+            .filter { $0.id != line.id && $0.kind == .task && $0.workTaskID(in: recurrence) == taskID }
     }
 
     private func fetchLines(for page: PageTarget, context: ModelContext) throws -> [PageLine] {

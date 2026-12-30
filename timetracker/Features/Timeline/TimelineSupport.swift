@@ -166,8 +166,13 @@ final class TimelinePlanActions {
         let title = presentation.stepText ?? presentation.title
         let day = Self.day(startsAt: line.startsAt, dayKey: line.dayKey)
         let name = String(format: AppStrings.localized(isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"), DayPageViewController.undoDayText(for: day), title)
-        let toastMessage = String(format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
-        return context.setCompletionWithUndo(name: name, toastIn: showsToast ? toastHost : nil, toastMessage: toastMessage, onUndone: { [onUndoNavigate] in
+        func message() -> String {
+            guard isCompleted, presentation.stepText == nil, let task = store.workTask(of: line), !task.isCompleted, !store.isTaskRecurrenceTemplate(task) else {
+                return String(format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
+            }
+            return String(format: AppStrings.localized("timeline.undo.partDoneFormat"), title, Self.placeText(PlanChange.Line(line, title: title), from: Calendar.current.startOfDay(for: Date())))
+        }
+        return context.setCompletionWithUndo(name: name, toastIn: showsToast ? toastHost : nil, toastMessage: message(), onUndone: { [onUndoNavigate] in
             onUndoNavigate?(lineID, day)
             onUndone?()
         }) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }

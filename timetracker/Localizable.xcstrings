@@ -20166,6 +20166,29 @@
         }
       }
     },
+    "timeline.undo.partDoneFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”: finished the %2$@ part"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”完成了 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」完成了 %2$@ 這一段"
+          }
+        }
+      }
+    },
     "timeline.undo.removed": {
       "localizations": {
         "en": {

@@ -26,6 +26,16 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private let onCommitted: (() -> Void)?
     private let initialDraft: Draft
     private var draft: Draft
+    private lazy var startTimeSwitch: UISwitch = {
+        let toggle = UISwitch()
+        toggle.accessibilityLabel = AppStrings.localized("timeline.editor.hasStartTime")
+        toggle.addAction(UIAction { [weak self, weak toggle] _ in
+            if let toggle { self?.draft.hasStartTime = toggle.isOn }
+            self?.reload()
+        }, for: .valueChanged)
+        return toggle
+    }()
+
     private var didAutoFocusTitle = false
     private var userEditedDuration = false
     /// Freezes the sheet while it dismisses so actions do not mutate buttons in place.
@@ -143,6 +153,20 @@ final class TimelineBlockEditorViewController: EditorViewController {
             return String(format: AppStrings.localized("timeline.editor.endsAtFormat"), text)
         }
 
+        startTimeSwitch.setOn(draft.hasStartTime, animated: startTimeSwitch.window != nil)
+        var startTimeRow = ListRow.control(id: "startTime", title: startTitle, make: { DateField(mode: .time) }, update: { [weak self] field in
+            guard let self else { return }
+            // It keeps its place, so that the switch does too.
+            field.alpha = draft.hasStartTime ? 1 : 0
+            let earliest = isReplanning && cal.isDate(draft.day, inSameDayAs: today) ? Date() : nil
+            field.configure(title: startTitle, date: draft.startTime, range: (earliest, nil)) { [weak self] in
+                guard let self else { return }
+                draft.startTime = TimelineDateMath.movingTimeOfDay($0, toDay: draft.day, calendar: cal)
+                reload()
+            }
+        })
+        startTimeRow.accessories = [.customView(configuration: .init(customView: startTimeSwitch, placement: .trailing()))]
+
         var timeRows: [ListRow] = [
             .date(id: "date", title: AppStrings.localized("timeline.editor.date"), date: draft.day, mode: .date, range: (minimum: isReplanning ? today : nil, maximum: nil)) { [weak self] picked in
                 guard let self else { return }
@@ -150,28 +174,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 draft.startTime = TimelineDateMath.movingTimeOfDay(draft.startTime, toDay: draft.day, calendar: cal)
                 reload()
             },
-            .control(id: "startTime", title: startTitle, make: { () -> UIStackView in
-                let toggle = UISwitch()
-                toggle.accessibilityLabel = startTitle
-                let stack = UIStackView(arrangedSubviews: [DateField(mode: .time), toggle])
-                stack.alignment = .center
-                stack.spacing = 8
-                return stack
-            }, update: { [weak self] stack in
-                guard let self, let field = stack.arrangedSubviews.first as? DateField, let toggle = stack.arrangedSubviews.last as? UISwitch else { return }
-                if toggle.isOn != draft.hasStartTime { toggle.setOn(draft.hasStartTime, animated: stack.window != nil) }
-                toggle.onlyAction(for: .valueChanged) { [weak self, weak toggle] in
-                    if let toggle { self?.draft.hasStartTime = toggle.isOn }
-                    self?.reload()
-                }
-                field.hide(when: !draft.hasStartTime)
-                let earliest = isReplanning && cal.isDate(draft.day, inSameDayAs: today) ? Date() : nil
-                field.configure(title: startTitle, date: draft.startTime, range: (earliest, nil)) { [weak self] in
-                    guard let self else { return }
-                    draft.startTime = TimelineDateMath.movingTimeOfDay($0, toDay: draft.day, calendar: cal)
-                    reload()
-                }
-            }),
+            startTimeRow,
             .control(id: "duration", title: durTitle, subtitle: durationCaption, make: { () -> UIStackView in
                 let (field, unit, stepper) = (FormTextField(), UILabel(), UIStepper())
                 field.keyboardType = .numberPad

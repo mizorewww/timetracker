@@ -72,12 +72,7 @@ final class PageHistory {
         } else if save(step, in: context) == false {
             return .failed
         }
-        if isVisible == false {
-            let page = Self.name(of: step.page, in: context.store)
-            context.undoManager?.postNotice(
-                actionName: String(format: AppStrings.localized("undo.page.textFormat"), page), isRedo: isRedo
-            )
-        }
+        if isVisible == false { context.undoManager?.postNotice(actionName: step.name, isRedo: isRedo) }
         return .undone
     }
 

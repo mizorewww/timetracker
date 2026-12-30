@@ -11,7 +11,7 @@ enum PomodoroState: String, Codable, CaseIterable {
     case interrupted
 }
 
-struct PomodoroPlan: Identifiable, Codable, Equatable {
+nonisolated struct PomodoroPlan: Identifiable, Codable, Equatable {
     static let minuteOptions = Array(stride(from: 5, through: 60, by: 5))
     static let roundRange = 1 ... 24
     /// A long break follows every fourth focus, unless it was the last one.

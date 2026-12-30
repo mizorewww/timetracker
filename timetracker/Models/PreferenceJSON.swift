@@ -1,7 +1,7 @@
 import Foundation
 
 /// Synced preferences are stored as JSON text, one record per key.
-enum PreferenceJSON {
+nonisolated enum PreferenceJSON {
     static func encode(_ value: some Encodable) throws -> String {
         try String(decoding: JSONEncoder().encode(value), as: UTF8.self)
     }

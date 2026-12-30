@@ -7,7 +7,7 @@ nonisolated enum AppPreferenceKey: String, CaseIterable {
     case todayHeatmapPeriod = "TodayHeatmapPeriod"
 }
 
-struct AppPreferences: Equatable {
+nonisolated struct AppPreferences: Equatable {
     var pomodoroPlans = PomodoroPlan.defaultPlans
     var cloudSyncEnabled = AppCloudSync.isEnabled
     var quickStartTaskIDs: [UUID] = []

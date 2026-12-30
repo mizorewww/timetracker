@@ -115,7 +115,7 @@ actor CommittedMutationSystemSurfaceMaterializer {
         let activeSegments = readableSegments.filter { $0.endedAt == nil }
         let activeTaskIDs = Set(activeSegments.map(\.taskID))
         let quickStartTaskIDs = AppPreferenceValueSanitizer.quickStartTaskIDs(
-            pinnedTaskIDs(preferences: preferences).map { catalog.recurrence.workTaskID(for: $0) }
+            AppPreferences(syncedPreferences: preferences).quickStartTaskIDs.map { catalog.recurrence.workTaskID(for: $0) }
         )
         let availableTasks = catalog.trackableTasks.filter {
             catalog.recurrence.workTaskID(for: $0.id) == $0.id || activeTaskIDs.contains($0.id)
@@ -477,16 +477,5 @@ actor CommittedMutationSystemSurfaceMaterializer {
             colorHex: display.colorHex,
             iconName: display.iconName
         )
-    }
-
-    private func pinnedTaskIDs(preferences: [SyncedPreference]) -> [UUID] {
-        let key = AppPreferenceKey.quickStartTaskIDs.rawValue
-        guard let preference = preferences.logicalWinners(by: \.key)[key],
-              preference.deletedAt == nil,
-              let values = try? JSONDecoder().decode([String].self, from: Data(preference.valueJSON.utf8))
-        else {
-            return []
-        }
-        return values.compactMap(UUID.init(uuidString:))
     }
 }

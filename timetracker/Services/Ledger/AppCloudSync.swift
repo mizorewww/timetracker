@@ -38,13 +38,13 @@ enum AppCloudSync {
     #if WITHOUT_ICLOUD
     /// The public nightly (`make nightly`) is not signed with
     /// the iCloud entitlement: CloudKit ends a process that lacks it.
-    static let isAvailable = false
+    nonisolated static let isAvailable = false
     #else
-    static let isAvailable = true
+    nonisolated static let isAvailable = true
     #endif
 
     /// Takes effect on the next launch.
-    static var isEnabled: Bool {
+    nonisolated static var isEnabled: Bool {
         guard isAvailable else { return false }
         if AppDefaults.shared.object(forKey: enabledKey) == nil {
             return true

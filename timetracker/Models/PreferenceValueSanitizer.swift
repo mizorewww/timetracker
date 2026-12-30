@@ -1,9 +1,9 @@
 import Foundation
 
 /// Shapes preference values on their way in and out of the store.
-enum AppPreferenceValueSanitizer {
+nonisolated enum AppPreferenceValueSanitizer {
     static let maximumPomodoroPlanCount = 24
-    nonisolated static let maximumQuickStartTaskCount = 24
+    static let maximumQuickStartTaskCount = 24
     static let maximumTodayHeatmapTaskCount = 64
 
     static func pomodoroPlans(_ plans: [PomodoroPlan]) -> [PomodoroPlan] {
@@ -12,7 +12,7 @@ enum AppPreferenceValueSanitizer {
             .prefix(maximumPomodoroPlanCount).map { $0.normalized() }
     }
 
-    nonisolated static func quickStartTaskIDs(_ ids: [UUID]) -> [UUID] {
+    static func quickStartTaskIDs(_ ids: [UUID]) -> [UUID] {
         distinct(ids, limit: maximumQuickStartTaskCount)
     }
 
@@ -20,7 +20,7 @@ enum AppPreferenceValueSanitizer {
         distinct(ids, limit: maximumTodayHeatmapTaskCount)
     }
 
-    private nonisolated static func distinct(_ ids: [UUID], limit: Int) -> [UUID] {
+    private static func distinct(_ ids: [UUID], limit: Int) -> [UUID] {
         var seen = Set<UUID>()
         return Array(ids.filter { seen.insert($0).inserted }.prefix(limit))
     }

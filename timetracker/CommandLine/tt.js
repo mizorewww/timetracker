@@ -115,12 +115,6 @@
     })
   }
 
-  function upsertLogical(table, match, make, update) {
-    const row = db[table].find(match)
-    if (row) { update(row); return }
-    db[table].push(make())
-  }
-
   // MARK: Live views over `db`
 
   const SORT_STEP = 10
@@ -128,19 +122,27 @@
   const byID = (rows, id, map) => map ? map.get(id) : rows?.find(r => r.id === id)
   const nextSortOrder = rows => rows.reduce((m, r) => (typeof r.sortOrder === "number" && r.sortOrder > m ? r.sortOrder : m), 0) + SORT_STEP
   // After the last subtask or line of text on the project page.
-  const endOf = parentID => nextSortOrder([...(db.tasks ?? []).filter(r => r.parentID === parentID), ...(db.pageLines ?? []).filter(r => parentID !== null && r.projectID === parentID)])
-  const templateByGenerated = () => new Map((db.taskRecurrenceOccurrences ?? []).map(o => [o.generatedTaskID, o.templateTaskID]))
+  const endOf = parentID => nextSortOrder([...db.tasks.filter(r => r.parentID === parentID), ...db.pageLines.filter(r => parentID !== null && r.projectID === parentID)])
+  const templateByGenerated = () => new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o.templateTaskID]))
+
+  // A value given through a view goes to the app even when it is the one that was read: what else the
+  // script changes can give it another meaning, and only the app knows.
+  const asked = new WeakMap()
+  const ask = (row, field) => asked.set(row, new Set(asked.get(row)).add(field))
+  const isAsked = (row, field) => asked.get(row)?.has(field) === true
 
   // Rules stay in the app: it says which task a repeating one stands for and which lines are done, and
   // a tick is sent to it like `start` and `stop`. A script reads back what it ticked.
   const completions = new Map(), doneLines = new Set(state?.doneLineIDs), openTasks = new Set(state?.openTaskIDs)
-  const workRow = row => byID(db.tasks, state.workTaskIDs[row.id]) ?? row
-  function complete(table, id, isCompleted, stored, key = id) {
-    completions.delete(key)
-    if (isCompleted !== stored) completions.set(key, { table, id, completedAt: isCompleted ? localISO(new Date()) : null })
+  const workID = taskID => state.workTaskIDs[taskID] ?? taskID
+  const workRow = row => byID(db.tasks, workID(row.id)) ?? row
+  function complete(table, id, isCompleted, wasCompleted) {
+    completions.delete(id) // the last one counts
+    // A new row is not done until it is ticked.
+    if (isCompleted || originalDB.get(table).has(id) || originalTrash.get(table).has(id)) completions.set(id, { table, id, isCompleted, wasCompleted })
   }
-  const ticked = (key, stored) => completions.has(key) ? completions.get(key).completedAt !== null : stored
-  const isDone = row => { const work = workRow(row); return ticked(work.id, work.completedAt !== null) }
+  const isLineDone = row => completions.get(row.id)?.isCompleted ?? doneLines.has(row.id)
+  const isDone = row => [...completions.values()].findLast(c => c.table === "tasks" && workID(c.id) === workID(row.id))?.isCompleted ?? workRow(row).completedAt !== null
 
   function lineageRows(row, taskMap) {
     const line = [], seen = new Set()
@@ -194,13 +196,12 @@
   }
 
   function makeGoalView(row) {
-    const v = {}
-    readOnly(v, "current", () => {
-      const workID = state.workTaskIDs[row.taskID] ?? row.taskID
-      return (db.taskQuantityEntries ?? []).filter(x => x.taskID === workID).reduce((s, x) => s + (x.amount ?? 0), 0)
-    })
-    rw(v, "targetAmount", () => row.targetAmount, n => { if (!Number.isInteger(n)) fail("goal.targetAmount: expected a whole number"); row.targetAmount = n })
-    rw(v, "unitLabel", () => row.unitLabel, s => { row.unitLabel = text(s, "goal.unitLabel") })
+    // Of a repeating task it is that of the latest day; the app gives that day what is changed here.
+    const v = {}, id = workID(row.taskID), shown = f => (isAsked(row, f) ? row : db.taskQuantityGoals.find(g => g.taskID === id) ?? row)[f]
+    const set = (f, value) => { row[f] = value; ask(row, f) }
+    readOnly(v, "current", () => db.taskQuantityEntries.filter(x => x.taskID === id).reduce((s, x) => s + (x.amount ?? 0), 0))
+    rw(v, "targetAmount", () => shown("targetAmount"), n => set("targetAmount", Number.isInteger(n) ? n : fail("goal.targetAmount: expected a whole number")))
+    rw(v, "unitLabel", () => shown("unitLabel"), s => set("unitLabel", text(s, "goal.unitLabel")))
     return sealView(v, "goal")
   }
 
@@ -287,8 +288,7 @@
     rw(v, "remindAt", () => row.remindAt, val => { row.remindAt = formatDate(val, "remindAt") })
     rw(v, "startDay", () => row.startDayKey, val => { row.startDayKey = val == null ? null : dayKey(val, "startDay") })
     rw(v, "completed", () => isDone(row), val => {
-      const work = workRow(row)
-      complete("tasks", row.id, flag(val, "completed"), work.completedAt !== null, work.id)
+      complete("tasks", row.id, flag(val, "completed"), (originalDB.get("tasks").get(workID(row.id)) ?? row).completedAt !== null)
     })
     rw(v, "archived", () => row.archivedAt !== null, val => {
       row.archivedAt = flag(val, "archived") ? (row.archivedAt ?? localISO(new Date())) : null
@@ -298,12 +298,9 @@
       val => {
         if (val == null) { db.taskQuantityGoals = db.taskQuantityGoals.filter(g => g.taskID !== row.id); return }
         checkFields(val, ["targetAmount", "unitLabel"], "goal")
-        if (!Number.isInteger(val.targetAmount)) fail("goal.targetAmount: expected a whole number")
-        const unitLabel = text(val.unitLabel, "goal.unitLabel"), base = { taskID: row.id, targetAmount: val.targetAmount, unitLabel }
-        upsertLogical("taskQuantityGoals", g => g.taskID === row.id,
-          () => ({ id: assignID("taskQuantityGoals", base), ...base }),
-          g => { g.targetAmount = val.targetAmount; g.unitLabel = unitLabel }
-        )
+        const old = db.taskQuantityGoals.find(g => g.taskID === row.id), goal = old ?? { taskID: row.id }
+        Object.assign(makeGoalView(goal), { targetAmount: val.targetAmount, unitLabel: val.unitLabel })
+        if (!old) db.taskQuantityGoals.push(goal)
       }
     )
     rw(v, "daily", () => isDaily(ruleOf(row.id)), val => {
@@ -354,23 +351,23 @@
       session.note = (val == null || val === "") ? null : text(val, "note")
     })
     return sealView(v, "history")
+      ask(session, "note")
   }
 
   // MARK: Quick Start & Script Globals
 
   function readQuickStart() {
-    const p = (db.syncedPreferences ?? []).find(x => x.key === "QuickStartTaskIDs")
+    const p = quickStartRow(db.syncedPreferences)
     return Array.isArray(p?.value) ? [...p.value] : []
+  const quickStartRow = rows => rows.find(x => x.key === "QuickStartTaskIDs")
   }
   function writeQuickStart(refs) {
     if (!Array.isArray(refs)) fail("quickStart: expected an array of tasks or IDs")
-    const origPref = [...(originalDB.get("syncedPreferences")?.values() ?? [])].find(x => x.key === "QuickStartTaskIDs")
+    const origPref = quickStartRow([...originalDB.get("syncedPreferences").values()]), row = quickStartRow(db.syncedPreferences)
     const existing = new Set([...readQuickStart(), ...(Array.isArray(origPref?.value) ? origPref.value : [])])
     const cleaned = refs.map(ref => (typeof ref === "string" && existing.has(ref)) ? ref : task(ref).id)
-    upsertLogical("syncedPreferences", x => x.key === "QuickStartTaskIDs",
-      () => ({ key: "QuickStartTaskIDs", value: cleaned }),
-      x => { x.value = cleaned }
-    )
+    if (row) row.value = cleaned
+    else db.syncedPreferences.push({ key: "QuickStartTaskIDs", value: cleaned })
   }
   const quickStartProxy = makeLiveListProxy(readQuickStart, writeQuickStart)
 
@@ -456,7 +453,7 @@
     const v = {}
     readOnly(v, "id", () => row.id)
     readOnly(v, "dayKey", () => row.dayKey)
-    rw(v, "kind", () => row.kind, val => { row.kind = lineKind(val) })
+    rw(v, "kind", () => row.kind, val => { row.kind = lineKind(val); ask(row, "kind") })
     rw(v, "text", () => row.text, val => { row.text = text(val ?? "", "text") })
     rw(v, "task", () => { const t = byID(db.tasks, row.taskID); return t ? pathOfRow(t) : null }, val => {
       row.taskID = val == null ? null : task(val).id
@@ -465,8 +462,7 @@
     rw(v, "startsAt", () => row.startsAt, val => { row.startsAt = formatDate(val, "startsAt") })
     rw(v, "minutes", () => row.minutes, val => { row.minutes = val ?? null })
     rw(v, "reason", () => row.reason, val => { row.reason = (val == null || val === "") ? null : text(val, "reason") })
-    rw(v, "done", () => ticked(row.id, doneLines.has(row.id)),
-      val => complete("pageLines", row.id, flag(val, "done"), doneLines.has(row.id)))
+    rw(v, "done", () => isLineDone(row), val => complete("pageLines", row.id, flag(val, "done"), doneLines.has(row.id)))
     const proxy = sealView(v, "day line")
     lineRowByView.set(proxy, row)
     return proxy
@@ -609,7 +605,7 @@
       if (!Array.isArray(rows)) fail(`db.${table}: expected an array`)
       const known = new Set(s.fields), roSet = new Set([...s.readOnlyFields, "deletedAt"]), dateSet = new Set([...s.dateFields, "deletedAt"])
       const writable = s.fields.filter(f => !roSet.has(f))
-      const origMap = originalDB.get(table), trashMap = originalTrash.get(table), seen = new Set()
+      const origMap = originalDB.get(table), trashMap = originalTrash.get(table), seen = new Set(), keyOf = r => s.uniqueFields.length ? s.uniqueFields.map(f => r[f]).join("|") : r.id
       const hasCompletion = table === "inboxItems" || table === "checklistItems"
       const norm = (id, f, raw) => dateSet.has(f) ? formatDate(raw, `${table} (${id}).${f}`, f === "dueAt" ? "due" : null) : copy(raw)
       const sameField = (f, a, b) => dateSet.has(f) ? sameDate(a, b) : same(a, b)
@@ -622,15 +618,15 @@
         if (row.id == null) row.id = assignID(table, row)
         else if (typeof row.id !== "string" || !row.id.trim()) fail(`${table}[${i}].id: expected a non-empty string`)
         const id = row.id
-        if (seen.has(id)) fail(`${table} (${id}): there already is a row with ${s.uniqueFields.length ? `this ${s.uniqueFields.join(" and ")}` : "this id"}. Edit that one, or take it out first`)
-        seen.add(id)
+        if (seen.has(id) || seen.has(keyOf(row))) fail(`${table} (${id}): there already is a row with ${s.uniqueFields.length ? `this ${s.uniqueFields.join(" and ")}` : "this id"}. Edit that one, or take it out first`)
+        seen.add(id); seen.add(keyOf(row))
         const orig = origMap.get(id), trashed = orig ? null : trashMap.get(id), before = {}, after = {}
         const compare = f => {
           // A new row in the place of one with the same key starts from the defaults.
           const raw = row[f] === undefined && orig && !tracked ? (roSet.has(f) ? orig[f] : s.defaults[f]) : row[f]
-          if (f === "id" || (orig ? raw === orig[f] && (raw === null || typeof raw !== "object") : raw === undefined)) return
+          if (f === "id" || (orig ? raw === orig[f] && !isAsked(row, f) && (raw === null || typeof raw !== "object") : raw === undefined)) return
           const value = norm(id, f, raw ?? null), was = orig ? orig[f] ?? null : trashed && roSet.has(f) ? trashed[f] : undefined
-          if (was !== undefined && sameField(f, was, value)) return
+          if (was !== undefined && !isAsked(row, f) && sameField(f, was, value)) return
           if (orig) before[f] = was
           after[f] = value
         }

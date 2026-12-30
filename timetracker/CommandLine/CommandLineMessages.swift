@@ -58,12 +58,14 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
         let versions: [String: [String: String]]
     }
 
-    /// A tick on a task or a page line, or one taken off; the app decides what
-    /// it completes.
+    /// Whether a script wants a task or a page line done, also where it was read
+    /// so; the app decides what that completes, and whether it changes anything.
     struct Completion: Codable, Equatable, Sendable {
         let table: String
         let id: UUID
-        let completedAt: JSONValue?
+        let isCompleted: Bool
+        /// As it was read.
+        let wasCompleted: Bool
     }
 
     struct TimerStop: Codable, Equatable, Sendable {

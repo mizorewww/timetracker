@@ -63,6 +63,7 @@ final class CommandLineTransaction {
 
     func write(_ commit: CommandLineCommit) throws -> Outcome {
         try commit.changes.forEach(rows.checkColumns)
+        try checkTicks(commit)
         // A day that has begun does not belong to the script, so undo leaves it.
         var events = try recurrence.generateToday()
         let begun = reader.changedIDs
@@ -79,16 +80,18 @@ final class CommandLineTransaction {
             deleted[table] = Set(changes.filter { $0.after == nil }.map(\.id))
         }
         let days = try changesDays ? recurrence.currentDays() : [:]
-        for stop in commit.stops { _ = try StoreScopedTimerCommandCoordinator.stop(segmentID: stop.segmentID, note: stop.note, in: ledger) }
         let running = try edits["inboxItems"] == nil ? nil : StoreScopedInboxCommandCoordinator.trackedTaskID(at: now, context: context)
+        for stop in commit.stops { _ = try StoreScopedTimerCommandCoordinator.stop(segmentID: stop.segmentID, note: stop.note, in: ledger) }
 
-        for table in rows.tables where !time.union(["taskRecurrenceRules", "taskQuantityEntries"]).contains(table.name) { try put(table.name) }
+        for table in rows.tables where !time.union(["taskRecurrenceRules", "taskQuantityGoals", "taskQuantityEntries"]).contains(table.name) { try put(table.name) }
+        try put("taskQuantityGoals", only: Set((edits["taskQuantityGoals"] ?? []).filter { $0.before == nil }.map(\.id)))
         try placeTasks()
         try fillInbox(running: running)
         try planLines()
 
         try events.formUnion(saveRules())
         if changesDays { try events.formUnion(recurrence.generateToday(after: days)) }
+        try changeGoals()
 
         // A day that was skipped cannot be done, nor the other way around.
         try skipDays(false)
@@ -162,16 +165,19 @@ final class CommandLineTransaction {
             throw CommandLineError(code: .conflict, message: "segments (\(stop.segmentID.uuidString)).endedAt: timer is no longer running.")
         }
         for ch in commit.changes { try rows.checkConflict(ch) }
+        try rows.checkKeys(commit.changes)
+    }
+
+    /// Whether tasks and lines are still as done as they were read. That was
+    /// before today's tasks were generated, so it is asked before that too.
+    private func checkTicks(_ commit: CommandLineCommit) throws {
         guard !commit.completions.isEmpty else { return }
-        // A script only sends ticks that change something, so one that is
-        // already there was made since it read.
-        let isDone = try completionLookup()
-        for item in commit.completions {
-            guard rows.before[item.table]?[item.id] != nil else {
-                if commit.changes.contains(where: { $0.id == item.id && $0.before == nil }) { continue }
+        let isDone = try completionLookup(), added = Set(commit.changes.filter { $0.before == nil }.map(\.id))
+        for item in commit.completions where !added.contains(item.id) {
+            guard let isDone = try isDone(item.table, item.id) else {
                 throw CommandLineError(code: .conflict, message: "\(item.table) (\(item.id.uuidString)): row was deleted or does not exist.")
             }
-            guard try isDone(item.table, item.id) == (item.completedAt == nil) else {
+            guard isDone == item.wasCompleted else {
                 throw CommandLineError(code: .conflict, message: "\(item.table) (\(item.id.uuidString)).completedAt: changed since read.")
             }
         }
@@ -330,6 +336,24 @@ final class CommandLineTransaction {
         return events
     }
 
+    /// The goal of a repeating task is that of its latest day too, whose amounts
+    /// it is shown with, unless the script gives that day one of its own.
+    private func changeGoals() throws {
+        let edited = edits["taskQuantityGoals"] ?? []
+        guard !edited.isEmpty else { return }
+        try put("taskQuantityGoals", only: Set(edited.filter { $0.before != nil }.map(\.id)))
+        let facts = try ledger.tasks.recurrenceFacts(), goals = try ledger.tasks.taskQuantityGoals().latestByID()
+        for edit in edited where edit.before != nil || edit.isNew {
+            guard let goal = goals[edit.id], let day = facts.isRepeating(goal.taskID) ? facts.latestOccurrence(of: goal.taskID) : nil else { continue }
+            let id = TaskProgressIdentity.quantityGoalID(taskID: day.generatedTaskID), old = rows.before["taskQuantityGoals"]?[id]
+            guard !edited.contains(where: { $0.id == id }), deleted["taskQuantityGoals"]?.contains(id) != true else { continue }
+            let row: Row = ["taskID": day.generatedTaskID.toJSON, "targetAmount": .int(goal.targetAmount), "unitLabel": .string(goal.unitLabel)]
+            let fields = goals[id] == nil ? row : row.filter { edit.fields[$0.key] != nil && $0.key != "taskID" }
+            edits["taskQuantityGoals", default: []].append(Edit(id: id, before: goals[id] == nil ? nil : old ?? [:], fields: fields, isNew: goals[id] == nil))
+            try put("taskQuantityGoals", only: [id])
+        }
+    }
+
     private func noteEnd(_ day: EndedRecurrenceDay?) {
         if let day, day.removedOccurrenceID != nil { mergedTaskIDs[day.dayTaskID] = day.templateTaskID }
     }
@@ -354,38 +378,65 @@ final class CommandLineTransaction {
 
     // MARK: - 3. The task of a day
 
-    /// A time that was given stays.
-    private func complete(_ completions: [CommandLineCommit.Completion]) throws {
-        let facts = try ledger.tasks.recurrenceFacts()
-        var change = CompletionChange()
-        let ticks = completions.map { ($0.table, $0.id, $0.completedAt) } + ["pageLines", "tasks"].flatMap { table in
-            (edits[table] ?? []).filter { $0.sets("completedAt") }.map { (table, $0.id, $0.fields["completedAt"]) }
+    private struct Tick {
+        let table: String
+        let id: UUID
+        let isDone: Bool
+        /// One that was given stays.
+        var date: Date?
+        var line: PageLine?
+
+        /// Tasks open before lines are ticked and close after, or a line would
+        /// take the tick of its task for its own. Of the lines the earliest day
+        /// goes first, as only the last one of a task completes it.
+        var order: (Int, String) {
+            isDone ? (table == "tasks" ? 3 : 2, line?.dayKey ?? "") : (table == "tasks" ? 0 : 1, "")
         }
-        guard !ticks.isEmpty else { return }
-        for isTask in [false, true] {
-            for (table, id, value) in ticks where (table == "tasks") == isTask {
-                try refusing(table, id) {
-                    let date = try Date?.fromJSON(value ?? .null, field: "completedAt")
-                    if table == "tasks" {
-                        return try ledger.tasks.setCompletedAt(
-                            taskID: facts.actionTaskID(for: current(id)), recurrence: facts, now: now, recordingIn: &change
-                        ) { _ in date }
+    }
+
+    private func complete(_ completions: [CommandLineCommit.Completion]) throws {
+        let given = try ["pageLines", "tasks"].flatMap { table in
+            try (edits[table] ?? []).filter { $0.sets("completedAt") }.map { edit in
+                let date = try refusing(table, edit.id) { try Date?.fromJSON(edit.fields["completedAt"] ?? .null, field: "completedAt") }
+                return Tick(table: table, id: current(edit.id), isDone: date != nil, date: date)
+            }
+        }
+        guard !completions.isEmpty || !given.isEmpty else { return }
+        let facts = try ledger.tasks.recurrenceFacts(), isDone = try completionLookup()
+        // A repeating task and its latest day are one: the last word counts.
+        var targets: Set<UUID> = [], change = CompletionChange(), kept: [Tick] = []
+        for item in completions.reversed() where targets.insert(item.table == "tasks" ? facts.actionTaskID(for: current(item.id)) : item.id).inserted {
+            kept.append(Tick(table: item.table, id: current(item.id), isDone: item.isCompleted))
+        }
+        var ticks = kept.reversed() + given
+        for index in ticks.indices where ticks[index].table == "pageLines" {
+            ticks[index].line = try StoreScopedPageLineCommandCoordinator.visibleLine(id: ticks[index].id, context: context)
+        }
+        var asked: [Tick] = []
+        for tick in ticks.sorted(by: { $0.order < $1.order }) {
+            let isSo = try isDone(tick.table, tick.id) == tick.isDone
+            if tick.isDone || !isSo { asked.append(tick) }
+            if isSo, tick.date == nil { continue }
+            try refusing(tick.table, tick.id) {
+                if tick.table == "tasks" {
+                    return try ledger.tasks.setCompletedAt(taskID: facts.actionTaskID(for: tick.id), recurrence: facts, now: now, recordingIn: &change) {
+                        tick.isDone ? tick.date ?? $0 ?? now : nil
                     }
-                    guard let line = try StoreScopedPageLineCommandCoordinator.visibleLine(id: id, context: context) else { return }
-                    guard line.kind == .task else {
-                        guard date == nil else { throw refusal(table, id, "only a task line can be done.") }
-                        return line.setCompletedAt(nil, now: now, deviceID: deviceID, recordingIn: &change)
-                    }
-                    try StoreScopedPageLineCommandCoordinator.setCompleted(
-                        line, isCompleted: date != nil, at: date, recurrence: facts, now: now, tasks: ledger.tasks, recordingIn: &change
-                    )
                 }
+                guard let line = tick.line else { return }
+                guard line.kind == .task else {
+                    guard !tick.isDone else { throw refusal(tick.table, tick.id, "only a task line can be done.") }
+                    return line.setCompletedAt(nil, now: now, deviceID: deviceID, recordingIn: &change)
+                }
+                try StoreScopedPageLineCommandCoordinator.setCompleted(
+                    line, isCompleted: tick.isDone, at: tick.date, recurrence: facts, now: now, tasks: ledger.tasks, recordingIn: &change
+                )
             }
         }
         // A line and its task can ask for opposite things. Neither is dropped in silence.
-        let isDone = try completionLookup()
-        for (table, id, value) in ticks where try isDone(table, current(id)) != (value ?? .null != .null) {
-            throw refusal(table, id, "a line of a task and the task itself cannot be ticked and reopened in one script.")
+        let isDoneNow = try completionLookup()
+        for tick in asked where try isDoneNow(tick.table, tick.id) != tick.isDone {
+            throw refusal(tick.table, tick.id, "a line of a task and the task itself cannot be ticked and reopened in one script.")
         }
     }
 

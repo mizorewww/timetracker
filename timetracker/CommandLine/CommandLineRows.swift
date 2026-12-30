@@ -65,6 +65,20 @@ final class CommandLineRows {
         }
     }
 
+    /// A script gives a row its key only where it had read none like it, so one
+    /// that is there was added since.
+    func checkKeys(_ changes: [RowChange]) throws {
+        for (name, changes) in Dictionary(grouping: changes, by: \.table) {
+            let fields = try table(name).schemaDescriptor.uniqueFields, ids = Set(changes.map(\.id))
+            guard !fields.isEmpty, changes.contains(where: { $0.before == nil }) else { continue }
+            func key(_ row: Row?) -> [JSONValue?] { fields.map { row?[$0] } }
+            let taken = Set((before[name] ?? [:]).filter { !ids.contains($0.key) }.map { key($0.value) })
+            for ch in changes where ch.before == nil && taken.contains(key(ch.after)) {
+                throw CommandLineError(code: .conflict, message: "\(name) (\(ch.id.uuidString)): a row with this \(fields.joined(separator: " and ")) was added since read.")
+            }
+        }
+    }
+
     /// The days that began since of a task that undo takes away, or that will
     /// not repeat any more.
     func laterDays(of removed: [String: Set<UUID>], besides logged: [String: Set<UUID>]) -> [String: Set<UUID>] {

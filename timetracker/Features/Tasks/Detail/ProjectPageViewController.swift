@@ -277,8 +277,12 @@ final class ProjectPageViewController: PageEditorViewController {
         if let pastOccurrences = pastOccurrencesSection(for: task) {
             lowerSections.append(pastOccurrences)
         }
-        lowerSections.append(timeAndRecordsToggleSection(workedSeconds: workedSeconds, isLive: isLive))
-        if isTimeAndRecordsExpanded {
+        let quantitySections = quantitySections
+        let hasRecords = isLive || workedSeconds > 0 || quantitySections.isEmpty == false || isTrackedInHeatmap
+        if hasRecords {
+            lowerSections.append(timeAndRecordsToggleSection(workedSeconds: workedSeconds, isLive: isLive))
+        }
+        if hasRecords, isTimeAndRecordsExpanded {
             lowerSections += quantitySections
             if let forecast = forecastSection { lowerSections.append(forecast) }
             lowerSections += analyticsSections(task)
@@ -472,10 +476,14 @@ final class ProjectPageViewController: PageEditorViewController {
         return row
     }
 
+    private var isTrackedInHeatmap: Bool {
+        store.todayHeatmapOwnerTaskID(for: taskID).map(store.todayHeatmapSelectedTaskIDs.contains) ?? false
+    }
+
     private func heatmapSection(for task: TaskNode) -> ListSection {
         let ownerID = store.todayHeatmapOwnerTaskID(for: taskID)
         let selected = store.todayHeatmapSelectedTaskIDs
-        let isTracking = ownerID.map(selected.contains) ?? false
+        let isTracking = isTrackedInHeatmap
         let isAvailable = ownerID.map(store.todayHeatmapSelectableTaskIDs.contains) ?? false
         let isLimitReached = selected.count >= AppPreferenceValueSanitizer.maximumTodayHeatmapTaskCount && !isTracking
         let isOccurrence = ownerID != nil && ownerID != taskID

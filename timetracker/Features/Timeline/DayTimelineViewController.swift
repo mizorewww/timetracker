@@ -154,6 +154,8 @@ final class DayTimelineViewController: UIViewController,
         emptyPlanHintLabel.textColor = .secondaryLabel
         emptyPlanHintLabel.textAlignment = .center
         emptyPlanHintLabel.numberOfLines = 0
+        // Over the hour lines.
+        emptyPlanHintLabel.backgroundColor = .systemBackground
         emptyPlanHintLabel.text = AppStrings.localized("timeline.emptyPlan.hint")
         for overlay in [columnDividerView, emptyPlanHintLabel, resizeOverlay, placeholderView] { collectionView.addSubview(overlay) }
 
@@ -344,8 +346,11 @@ final class DayTimelineViewController: UIViewController,
         emptyPlanHintLabel.isHidden = !(planItems.isEmpty && metrics.plan != nil)
         if !emptyPlanHintLabel.isHidden, let plan = metrics.plan {
             emptyPlanHintLabel.font = Theme.font(.footnote, compatibleWith: traits)
-            let y = layout.collectionY(fromAxisY: min(g.nowLineY.map { $0 + 28 } ?? (8.5 * DayTimelineGeometry.pointsPerHour), max(0, g.contentHeight - 90)))
-            emptyPlanHintLabel.frame = CGRect(x: plan.x + 12, y: y, width: max(0, plan.width - 24), height: 64)
+            let (hintW, clear) = (max(0, plan.width - 24), nowH / 2 + 8)
+            let hintH = ceil(emptyPlanHintLabel.sizeThatFits(CGSize(width: hintW, height: .greatestFiniteMagnitude)).height) + 8
+            let axisY = g.nowLineY.map { $0 + clear + hintH <= g.contentHeight ? $0 + clear : max(0, $0 - clear - hintH) }
+                ?? min(8.5 * DayTimelineGeometry.pointsPerHour, max(0, g.contentHeight - hintH))
+            emptyPlanHintLabel.frame = CGRect(x: plan.x + 12, y: layout.collectionY(fromAxisY: axisY), width: hintW, height: hintH)
         }
         updateResizeOverlay()
         scrollToDefaultPositionIfNeeded()

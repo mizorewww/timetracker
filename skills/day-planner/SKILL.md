@@ -30,6 +30,7 @@ tt js --read-only <<'JS'
 const from = "2026-12-29", to = "2026-12-29"
 const T = new Map(tasks.map(t => [t.id, t])), taskOf = new Map(db.pageLines.map(l => [l.id, l.taskID])), out = []
 const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o.templateTaskID]))
+const skips = new Set(db.taskRecurrenceOccurrences.filter(o => o.skippedAt).map(o => o.templateTaskID + o.occurrenceDayKey))
 for (const d = new Date(from + "T12:00"); d <= new Date(to + "T12:00"); d.setDate(d.getDate() + 1)) {
   const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
   const spent = {}, totals = {}, records = history({ from: key, to: key })
@@ -38,9 +39,10 @@ for (const d = new Date(from + "T12:00"); d <= new Date(to + "T12:00"); d.setDat
   const lines = day(key).map(l => {
     const id = taskOf.get(l.id), t = T.get(repeats.get(id) ?? id)
     if (!t) return { line: l.id.slice(0, 8), [l.kind]: l.text }
-    const total = totals[t.id] ??= { task: t.path, planned: null, actual: Math.round(spent[t.id] ?? 0) } // 有几行也只算一次
+    const skipped = skips.has(t.id + key) || undefined
+    const total = totals[t.id] ??= { task: t.path, planned: null, actual: Math.round(spent[t.id] ?? 0), skipped } // 有几行也只算一次
     if (l.minutes) total.planned += l.minutes
-    return { line: l.id.slice(0, 8), task: t.path, step: l.text, startsAt: l.startsAt, planned: l.minutes, done: l.done }
+    return { line: l.id.slice(0, 8), task: t.path, step: l.text, startsAt: l.startsAt, planned: l.minutes, done: l.done, skipped }
   })
   out.push({ day: key, lines, totals: Object.values(totals), records: records.map(h => ({ id: h.id.slice(0, 8), task: h.path, from: h.startedAt.startsWith(key) ? h.startedAt.slice(11, 16) : h.startedAt.slice(5, 16), minutes: Math.round(h.minutes), note: h.note, unplanned: !up(h.taskID).some(id => totals[id]) })) })
 }
@@ -48,7 +50,7 @@ out
 JS
 ```
 
-打算和实际按任务比，用 `totals`；同一任务一天有几行时，记录分不出是哪一行的。没有记录只说明没有记，不说明没有做。
+打算和实际按任务比，用 `totals`；同一任务一天有几行时，记录分不出是哪一行的。没有记录只说明没有记，不说明没有做。带 `skipped` 的是本人那天主动跳过的，照说「跳过」，不算没做。
 
 ## 早上：写今天
 

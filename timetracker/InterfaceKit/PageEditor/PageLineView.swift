@@ -219,11 +219,6 @@ final class PageLineView: UIView {
     }
 
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
-        // The text of a task is written in place, what stands below it leads to its page.
-        if detailsLabel.superview != nil, detailsLabel.bounds.contains(gesture.location(in: detailsLabel)), let lineID {
-            editor?.performOnLine(lineID) { $0.openTask($1) }
-            return
-        }
         let point = gesture.location(in: textView)
         if textView.isFirstResponder {
             guard !textView.bounds.contains(point) else { return }
@@ -289,7 +284,7 @@ final class PageLineView: UIView {
         nextActionsRow.spacing = 16
         nextActionsContainer.axis = .vertical; nextActionsContainer.alignment = .leading
         nextActionsContainer.isLayoutMarginsRelativeArrangement = true; nextActionsContainer.insetsLayoutMarginsFromSafeArea = false
-        nextActionsContainer.directionalLayoutMargins = .init(top: 8, leading: 0, bottom: 0, trailing: 0)
+        nextActionsContainer.directionalLayoutMargins = .init(top: 16, leading: 0, bottom: 0, trailing: 0)
         nextActionsContainer.addArrangedSubview(nextActionsRow)
 
         trailingStack.spacing = 6; trailingStack.alignment = .center
@@ -423,7 +418,7 @@ extension PageLineView: UIGestureRecognizerDelegate {
         }
         // A tap that just misses a button does not start editing.
         let point = touch.location(in: topContainer)
-        let actions = nextActionsRow.convert(nextActionsRow.bounds, to: topContainer)
+        let actions = nextActionsContainer.convert(nextActionsContainer.bounds, to: topContainer)
         let timer = trailingStack.convert(trailingStack.bounds, to: topContainer)
         if kind == .task, point.x < contentRow.frame.minX
             || (nextActionsContainer.superview != nil && point.y >= actions.minY)

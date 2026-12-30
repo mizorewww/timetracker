@@ -99,7 +99,7 @@ class PageEditorViewController: ListViewController {
 
     private lazy var editingToolbar: UIToolbar = {
         let bar = BottomToolbar()
-        let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.view.endEditing(true) })
+        let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.finishEditing() })
         dismiss.accessibilityLabel = AppStrings.localized("page.toolbar.dismissKeyboard")
         let kind = UIBarButtonItem(customView: kindControl)
         kind.hidesSharedBackground = true
@@ -652,8 +652,13 @@ class PageEditorViewController: ListViewController {
     }
 
     func performOnLine(_ id: UUID, _ action: (PageEditorViewController, PageEditorLine) -> Void) {
-        view.endEditing(true); editingLine = nil; settle()
+        finishEditing()
         if let line = lines.first(where: { $0.id == id }) { action(self, line) }
+    }
+
+    /// A Return still queued moves on to a new line while the caret leaves, so no line is left as the edited one.
+    private func finishEditing() {
+        view.endEditing(true); editingLine = nil; settle()
     }
 
     func swapNext(currentID: UUID, with candidateID: UUID) {
@@ -669,9 +674,7 @@ class PageEditorViewController: ListViewController {
     override func willChangeMultiSelecting(_ isMultiSelecting: Bool) {
         guard isMultiSelecting else { return }
         let hadEditingLine = editingLine != nil
-        view.endEditing(true)
-        editingLine = nil
-        settle()
+        finishEditing()
         if hadEditingLine { reload() }
     }
 

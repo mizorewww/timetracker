@@ -23,6 +23,8 @@ final class DateField: UIStackView {
             }, for: .primaryActionTriggered)
             addArrangedSubview(button)
         }
+        updateAxis()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (field: Self, _) in field.updateAxis() }
     }
 
     @available(*, unavailable)
@@ -40,6 +42,11 @@ final class DateField: UIStackView {
             button.accessibilityLabel = title
             button.accessibilityValue = text
         }
+    }
+
+    private func updateAxis() {
+        let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        (axis, alignment) = stacks ? (.vertical, .leading) : (.horizontal, .fill)
     }
 
     private func open(_ mode: UIDatePicker.Mode, from button: UIButton) {

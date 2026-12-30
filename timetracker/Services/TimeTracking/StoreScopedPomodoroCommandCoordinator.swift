@@ -13,9 +13,8 @@ struct StoreScopedPomodoroCommandCoordinator {
         targetRounds: Int
     ) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
-            guard try ledger.tasks.directWorkTask(id: taskID) != nil else {
-                throw SystemActionCommandError.taskNotFound
-            }
+            guard taskID != TimeSession.unassignedTaskID else { throw TimeTrackingRepositoryError.taskUnavailable(.focusNeedsTask) }
+            _ = try ledger.time.trackableTaskTitle(taskID)
             // Only one Pomodoro runs at a time, even beside parallel timers.
             // Starting over is not giving up, so the time so far stays.
             for run in try ledger.pomodoro.activeRuns() {

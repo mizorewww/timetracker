@@ -108,9 +108,7 @@ struct StoreScopedTimerCommandCoordinator {
             return segmentID
         }
         let taskID = movesToToday ? try ledger.currentTaskID(for: taskID) : taskID
-        guard try ledger.time.isTrackableTask(id: taskID) else {
-            throw SystemActionCommandError.taskNotFound
-        }
+        _ = try ledger.time.trackableTaskTitle(taskID)
         // A focus that ran out while the app was away runs no more.
         for run in try ledger.pomodoro.activeRuns()
             where try run.taskID == taskID && ledger.pomodoro.completeExpiredFocus(run)

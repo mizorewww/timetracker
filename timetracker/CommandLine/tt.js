@@ -146,6 +146,8 @@
     }
     return line
   }
+  // An archived task hides everything below it.
+  const isHidden = lineage => lineage.some(r => r.archivedAt !== null)
   const pathOfRow = (row, taskMap) => lineageRows(row, taskMap).map(r => r.title).reverse().join(" / ")
   function historyPathOf(taskID, sessionID, taskMap, sessionMap, occMap) {
     if (unassigned && taskID === unassigned.id) return unassigned.title
@@ -190,7 +192,7 @@
 
   function makeGoalView(row) {
     const v = {}
-    readOnly(v, "current", () => (db.taskQuantityEntries ?? []).filter(x => x.quantityGoalID === row.id).reduce((s, x) => s + (x.amount ?? 0), 0))
+    readOnly(v, "current", () => (db.taskQuantityEntries ?? []).filter(x => x.taskID === row.taskID).reduce((s, x) => s + (x.amount ?? 0), 0))
     rw(v, "targetAmount", () => row.targetAmount, n => { if (!Number.isInteger(n)) fail("goal.targetAmount: expected a whole number"); row.targetAmount = n })
     rw(v, "unitLabel", () => row.unitLabel, s => { row.unitLabel = text(s, "goal.unitLabel") })
     return sealView(v, "goal")
@@ -244,6 +246,7 @@
       const a = (db.taskCategoryAssignments ?? []).find(x => x.taskID === lineageRows(row).at(-1).id)
       return a ? (byID(db.taskCategories, a.categoryID)?.title ?? null) : null
     })
+    readOnly(v, "hidden", () => isHidden(lineageRows(row)))
     readOnly(v, "isDailyOccurrence", () => (db.taskRecurrenceOccurrences ?? []).some(o => o.generatedTaskID === row.id))
     readOnly(v, "children", () => (db.tasks ?? []).filter(t => t.parentID === row.id).map(makeTaskView), false)
     rw(v, "title", () => row.title, s => { row.title = text(s, "title") })
@@ -327,7 +330,7 @@
     const v = {}
     readOnly(v, "id", () => seg.id)
     readOnly(v, "sessionID", () => seg.sessionID)
-    rw(v, "taskID", () => seg.taskID, val => { seg.taskID = timedTask(val).id })
+    rw(v, "taskID", () => seg.taskID, val => { seg.taskID = task(val).id })
     readOnly(v, "path", () => historyPathOf(seg.taskID, seg.sessionID, taskMap, sessionMap, occMap))
     rw(v, "startedAt", () => seg.startedAt, val => { seg.startedAt = formatDate(val, "startedAt") })
     rw(v, "endedAt", () => seg.endedAt, val => { seg.endedAt = val == null ? null : formatDate(val, "endedAt") })
@@ -382,23 +385,24 @@
       e => e.title.toLowerCase() === wanted, e => wanted.length >= 4 && e.id.toLowerCase().startsWith(wanted),
     ]) {
       let m = all.filter(test)
-      const cur = m.filter(e => !e.archived)
+      const cur = m.filter(e => !e.hidden)
       if (cur.length) m = cur
       if (m.length === 1) return m[0]
       if (m.length) fail(`"${ref}" matches several ${what}: ${listed(m, name)}`)
     }
-    const near = all.filter(e => !e.archived && name(e).toLowerCase().includes(wanted))
+    const near = all.filter(e => !e.hidden && name(e).toLowerCase().includes(wanted))
     return fail(`"${ref}" matches no ${what}` + (near.length ? `. Similar: ${listed(near, name)}` : ""))
   }
 
-  const task = ref => { const map = idMap(db.tasks); return find(ref, (db.tasks ?? []).map(makeTaskView), "tasks", e => pathOfRow(map.get(e.id), map)) }
-  function timedTask(ref) {
-    const raw = ref && typeof ref === "object" ? ref.id : ref
-    const wanted = String(raw ?? "").trim().toLowerCase()
-    if (unassigned && wanted && (wanted === unassigned.id.toLowerCase() || wanted === unassigned.title.toLowerCase())) {
-      return { id: unassigned.id, title: null, path: unassigned.title }
+  function task(ref) {
+    const wanted = String((ref && typeof ref === "object" ? ref.id : ref) ?? "").trim().toLowerCase()
+    if (unassigned && wanted && [unassigned.id, unassigned.title].some(x => x.toLowerCase() === wanted)) {
+      const v = {}
+      for (const [k, value] of [["id", unassigned.id], ["title", unassigned.title], ["path", unassigned.title]]) readOnly(v, k, () => value)
+      return sealView(v, "unassigned time")
     }
-    return task(ref)
+    const map = idMap(db.tasks)
+    return find(ref, (db.tasks ?? []).map(makeTaskView), "tasks", e => pathOfRow(map.get(e.id), map))
   }
   const category = ref => find(ref, (db.taskCategories ?? []).map(makeCategoryView), "categories", e => e.title)
 
@@ -417,15 +421,15 @@
     db.taskCategories.push(row); return makeCategoryView(row)
   }
   function addInboxItem(title) {
-    const row = { id: uuid(), title: text(title, "inbox item"), notes: null, isCompleted: false, sortOrder: nextSortOrder((db.inboxItems ?? []).filter(i => !i.isCompleted)), completedAt: null, trackedTaskID: null }
+    const row = { id: uuid(), title: text(title, "inbox item"), notes: null, isCompleted: false, sortOrder: nextSortOrder((db.inboxItems ?? []).filter(i => !i.isCompleted)), completedAt: null }
     db.inboxItems.push(row); return makeCheckableView(row, "inboxItem")
   }
   function addHistory(values) {
     checkFields(values, ["task", "from", "to", "note"], "addHistory")
     for (const k of ["task", "from", "to"]) if (values[k] == null) fail(`addHistory: ${k} is required`)
-    const t = timedTask(values.task), startedAt = formatDate(values.from, "from"), endedAt = formatDate(values.to, "to")
+    const t = task(values.task), startedAt = formatDate(values.from, "from"), endedAt = formatDate(values.to, "to")
     const sid = uuid(), seg = { id: uuid(), sessionID: sid, taskID: t.id, startedAt, endedAt, source: "manual" }
-    db.sessions.push({ id: sid, taskID: t.id, titleSnapshot: t.title, source: "manual", note: (values.note == null || values.note === "") ? null : text(values.note, "note") })
+    db.sessions.push({ id: sid, taskID: t.id, source: "manual", note: (values.note == null || values.note === "") ? null : text(values.note, "note") })
     db.segments.push(seg)
     return makeHistoryEntry(seg, null, null, templateByGenerated())
   }
@@ -492,8 +496,8 @@
     let hits = all.filter(x => x.row.id.toLowerCase() === wanted)
     if (!hits.length && wanted.length >= 4) hits = all.filter(x => x.row.id.toLowerCase().startsWith(wanted))
     if (hits.length !== 1) fail(hits.length ? `"${ref}" matches several trashed rows: ${hits.slice(0, 8).map(h => `${h.table} ${h.row.id}`).join("; ")}` : `"${ref}" matches nothing in trash`)
-    const { table: rootTable, row: root } = hits[0], rootMs = Date.parse(root.deletedAt)
-    const sameDel = r => r.deletedAt && Number.isFinite(rootMs) && Math.abs(Date.parse(r.deletedAt) - rootMs) <= 100
+    const { table: rootTable, row: root } = hits[0]
+    const sameDel = r => r.deletedAt === root.deletedAt // what is deleted at once has the same time
     const restored = new Map(schemaList.map(s => [s.name, new Set()]))
     const live = new Map(schemaList.map(s => [s.name, new Set((db[s.name] ?? []).map(r => r.id))]))
     const uniq = new Map(schemaList.map(s => [s.name, new Set(s.uniqueFields.length ? (db[s.name] ?? []).map(r => s.uniqueFields.map(f => r[f]).join("|")) : [])]))
@@ -525,17 +529,17 @@
       checkFields(options, ["alongside"], "start")
       if (options.alongside !== undefined) alongside = flag(options.alongside, "alongside")
     }
-    const taskID = timedTask(ref).id
+    const taskID = task(ref).id
     if (!alongside) starts.length = 0
     if (!starts.some(s => s.taskID === taskID)) starts.push({ taskID, alongside })
   }
+  // A repeating task runs as the task of one of its days.
+  function isTimerOf(id) {
+    const ids = new Set([id, ...(db.taskRecurrenceOccurrences ?? []).filter(o => o.templateTaskID === id).map(o => o.generatedTaskID)])
+    return t => ids.has(t.taskID)
+  }
   function stop(ref, note) {
-    const { id, path } = timedTask(ref)
-    let running = currentTimers().filter(t => t.taskID === id)
-    if (!running.length) {
-      const occIDs = new Set((db.taskRecurrenceOccurrences ?? []).filter(o => o.templateTaskID === id).map(o => o.generatedTaskID))
-      if (occIDs.size) running = currentTimers().filter(t => occIDs.has(t.taskID))
-    }
+    const { id, path } = task(ref), running = currentTimers().filter(isTimerOf(id))
     if (!running.length) fail(`No timer is running for "${path}"`)
     const stopNote = note == null ? null : text(note, "note")
     for (const t of running) stops.push({ segmentID: t.id, note: stopNote })
@@ -559,7 +563,7 @@
     if ((readFrom && !(fromMs >= Date.parse(readFrom))) || (readTo && !(toMs !== null && toMs <= Date.parse(readTo)))) {
       fail(`history: only ${readFrom ?? "the beginning"} to ${readTo ?? "now"} was read. Ask for a time in it, or change --from and --to`)
     }
-    const allowed = options.task != null ? deletedTaskIDs(options.task) ?? subtreeTaskIDs(timedTask(options.task).id) : null
+    const allowed = options.task != null ? deletedTaskIDs(options.task) ?? subtreeTaskIDs(task(options.task).id) : null
     const nowMs = Date.now(), matched = []
     for (const s of db.segments ?? []) {
       if (allowed && !allowed.has(s.taskID)) continue
@@ -741,7 +745,7 @@ you better than the commands below.
       for (const i of db.checklistItems ?? []) { const c = counts.get(i.taskID) ?? [0, 0]; if (i.isCompleted) c[0]++; c[1]++; counts.set(i.taskID, c) }
       return (db.tasks ?? []).flatMap(r => {
         const lin = lineageRows(r, taskMap), path = lin.map(x => x.title).reverse().join(" / ")
-        if (lin.some(x => x.archivedAt !== null) !== Boolean(opt.archived)) return []
+        if (isHidden(lin) !== Boolean(opt.archived)) return []
         if ((wanted && (catMap.get(assignByTask.get(lin.at(-1).id))?.title ?? null) !== wanted) || !path.toLowerCase().includes(q)) return []
         return [`${r.id.slice(0, 8)}  ${path}${details(r, counts.get(r.id) ?? null)}`]
       }).join("\n") || "No tasks"
@@ -775,10 +779,9 @@ you better than the commands below.
     archive: [[], words => { const e = task(words.join(" ")); e.archived = true; return `Archived  ${line(e)}` }, ["tasks"]],
     restore: [[], words => { const e = task(words.join(" ")); e.archived = false; return `Restored  ${line(e)}` }, ["tasks"]],
     start: [["alongside"], (words, opt) => {
-      const e = timedTask(words.join(" ")), alongside = Boolean(opt.alongside)
+      const e = task(words.join(" ")), alongside = Boolean(opt.alongside)
       start(e, { alongside })
-      const dailyChildIDs = new Set((db.taskRecurrenceOccurrences ?? []).filter(o => o.templateTaskID === e.id).map(o => o.generatedTaskID))
-      const others = currentTimers().filter(t => t.taskID !== e.id && !dailyChildIDs.has(t.taskID))
+      const own = isTimerOf(e.id), others = currentTimers().filter(t => !own(t))
       if (!others.length) return `Started  ${e.path}`
       return `Started  ${e.path}\n${alongside ? "Still running: " : "Stopped  "}${others.map(t => t.path).join(", ")}`
     }, TIMERS],

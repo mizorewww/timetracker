@@ -27,19 +27,19 @@ history({task:"Unsorted"}).forEach(h=>h.taskID=task("Work / Paper").id)
 const h=history({from:"2026-12-28"})[0],t="2026-12-28T10:00",e=h.endedAt;h.endedAt=t;addHistory({task:"Work / Review",from:t,to:e})
 // Switch timer
 start("Work / Paper")
-// Delete with subtasks (stop timers first); its records stay: history({task:"<its id>"}); restore
+// Delete with subtasks (stop timers first); its records stay: history({task:"<its id>"}); restore last deleted
 const t=task("Old");db.tasks=db.tasks.filter(x=>x.id!==t.id)
 restore(trash.tasks.find(t=>t.title==="Old").id)
 // Inbox -> task
 const i=db.inboxItems.find(x=>x.title.includes("买牛奶"));addTask({title:i.title,notes:i.notes,categoryID:category("Life").id});db.inboxItems=db.inboxItems.filter(x=>x!==i)
 // Quick Start pins
 quickStart=["Work / Paper","Reading"]
-// Day page; move a line to another day (same clock time); skip a repeating task's day
+// Day page; move a line to another day (same clock time); skip a repeating task's latest day
 day("2026-12-30").push({kind:"heading",text:"AM"},{task:"Reading / DDIA",text:"p. 214",minutes:40,reason:"Left off"},"Tidy inbox")
 db.pageLines.find(l=>l.id.startsWith("C3D4")).dayKey="2026-12-31"
 db.taskRecurrenceOccurrences.find(o=>o.templateTaskID===task("Piano").id&&o.occurrenceDayKey==="2026-12-30").skippedAt=new Date()
 // Log quantity
-const g=db.taskQuantityGoals.find(x=>x.taskID===task("Reading").id);db.taskQuantityEntries.push({taskID:g.taskID,quantityGoalID:g.id,amount:25,recordedAt:"2026-12-28T21:00"})
+db.taskQuantityEntries.push({taskID:task("Reading").id,amount:25,recordedAt:"2026-12-28T21:00"})
 ```
 
 ## Rules
@@ -47,21 +47,21 @@ const g=db.taskQuantityGoals.find(x=>x.taskID===task("Reading").id);db.taskQuant
 - **Return**: last expression; after a mutation, `return` it.
 - **Dates**: `Date`, ISO+offset/`Z`, or local (`2026-12-28T09:30`). Only `dueAt` (`23:59`) and `history` (`to` inclusive) take `YYYY-MM-DD` alone.
 - **Timers**: `start` stops others at the same instant; `{alongside:true}` runs in parallel. Unassigned time is the task `"Unsorted"`/`"未归类"` (ID all zeros). `daily=true` creates today's instance.
-- **Repeating tasks**: `start`, `completed`, pins mean the latest day's task; day lines, `addHistory`, `h.taskID` that day's. A day without one is refused. Completed and archived tasks take past time, not timers.
+- **Repeating tasks**: `start`, `completed`, pins mean the latest day's task; day lines, `addHistory`, `h.taskID`, quantities that day's. A day without one refuses time and quantities, not lines. Completed and archived tasks take past time, not timers.
 - **Sessions**: one can hold several records. `h.taskID` moves only that record, to a new session with the same note. The note is the session's: `h.note` and `stop(ref,note)` replace it for all. `start` within 60 s of stopping goes on with the old record.
 - **Parallel time** counts twice in summed `minutes`; merge overlaps for clock time.
-- **Quantities & completion**: `amount` adds to `goal.current`. Its unit cannot change once it has entries; deleting it deletes them. `done` on a line with a step (`text`) keeps the task open. `startsAt` must be on the line's day.
+- **Quantities & completion**: `amount` adds to `goal.current`. Deleting a goal deletes them. `done` on a line with a step (`text`) keeps the task open. `startsAt` must be on the line's day.
 
 ## Views & helpers
 
-- `tasks`, `task(ref)`, `addTask({title,parentID,categoryID,notes,estimatedMinutes,dueAt,remindAt,startDay,goal,daily,checklist,completed,archived})` (`checklist`: an array; `goal`: `targetAmount,unitLabel`, RO `current`; RO: `id,path,category,children,isDailyOccurrence`).
+- `tasks`, `task(ref)`, `addTask({title,parentID,categoryID,notes,estimatedMinutes,dueAt,remindAt,startDay,goal,daily,checklist,completed,archived})` (`checklist`: an array; `goal`: `targetAmount,unitLabel`, RO `current`; RO: `id,path,category,children,isDailyOccurrence`, `hidden`: it or a parent is archived).
 - `history({from,to,task})` (frozen; writable: `startedAt,endedAt,note,taskID`; `minutes` clipped), `addHistory({task,from,to,note})`.
 - `timers`, `start(ref,{alongside}?)`, `stop(ref,note?)`, `stopAll()`, `categories`, `category(ref)`, `addCategory({title})`, `inbox` (`title,done`), `addInboxItem(title)`, `quickStart`, `restore(id)`, `console.log`.
 - `day("2026-12-30")` (default today): an array; items are text or `{kind,text,task,startsAt,minutes,reason,done}` (`kind`: `text|heading|task`).
 
 ## Tables (`db` & `trash`)
 
-RO: `id,createdAt,updatedAt` (+ `deletedAt` in `trash`; `sessions`: `startedAt,endedAt`). `push(row)` sets a missing `row.id`.
+RO: `id,createdAt,updatedAt` (+ `deletedAt` in `trash`, last deleted first; `sessions`: `startedAt,endedAt`). `push(row)` sets a missing `row.id`.
 
 ```
 tasks: title,parentID,sortOrder,colorHex,iconName,estimatedSeconds,startDayKey,dueAt,remindAt,notes,completedAt,archivedAt

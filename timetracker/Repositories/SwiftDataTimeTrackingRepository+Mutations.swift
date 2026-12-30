@@ -64,19 +64,23 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         segment.markMutated(at: now, deviceID: deviceID)
     }
 
-    /// A session starts with the first of its records and ends with the last.
+    /// A session starts with the first of its records and ends with the last,
+    /// and not while one runs. Nil without any.
+    func bounds(of records: [TimeSegment]) -> (startedAt: Date, endedAt: Date?)? {
+        guard let start = records.map(\.startedAt).min() else { return nil }
+        let end = records.compactMap(\.endedAt).max().map { max(start, $0) }
+        return (start, records.contains { $0.endedAt == nil } ? nil : end)
+    }
+
     func updateBounds(of session: TimeSession, from records: [TimeSegment]) {
-        session.startedAt = records.map(\.startedAt).min() ?? session.startedAt
+        session.startedAt = bounds(of: records)?.startedAt ?? session.startedAt
         updateEnd(of: session, from: records)
     }
 
-    /// A session ends with the last of its records, and not while one runs.
-    /// Without any it ends at `fallback`, or now.
+    /// Without any records it ends at `fallback`, or now.
     func updateEnd(of session: TimeSession, from records: [TimeSegment], fallback: Date? = nil) {
         let now = nowProvider()
-        session.endedAt = records.contains { $0.endedAt == nil }
-            ? nil
-            : max(session.startedAt, records.compactMap(\.endedAt).max() ?? fallback ?? now)
+        session.endedAt = if let bounds = bounds(of: records) { bounds.endedAt.map { max(session.startedAt, $0) } } else { max(session.startedAt, fallback ?? now) }
         session.markMutated(at: now, deviceID: deviceID)
     }
 

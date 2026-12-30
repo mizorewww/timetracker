@@ -163,7 +163,7 @@ struct WatchCommandProcessor {
                     taskID: taskID, source: .watch, movesToToday: true,
                     alongside: alongside, segmentID: segmentID
                 )
-            } catch SystemActionCommandError.taskNotFound {}
+            } catch TimeTrackingRepositoryError.taskUnavailable {}
         }
         return try timer.start(
             taskID: TimeSession.unassignedTaskID, source: .watch, movesToToday: false,

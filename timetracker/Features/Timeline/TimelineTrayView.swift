@@ -6,22 +6,21 @@ struct TimelineTrayChip: Equatable {
     let symbolName: String
     let title: String
     let tint: UIColor
+    /// Under the title, when it is due or an event of the day.
+    var detail: String?
+    var isDue = false
+    let accessibilityLabel: String
     var isCompleted = false
     var isStruck = false
-    let payload: TimelineDragPayload
+    /// None for a countdown, which cannot be planned.
+    let payload: TimelineDragPayload?
 }
 
-/// Single-row fixed tray: horizontal `UICollectionView` (due first), trailing
-/// unfinished button, and fixed rightmost Inbox toggle.
+/// Single-row fixed tray: icons with their names below in a horizontal
+/// `UICollectionView` (due first), and past a line the unfinished button and Inbox toggle.
 final class TimelineTrayView: UIView,
     UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDragDelegate, UIDropInteractionDelegate
 {
-    enum StripItem: Equatable {
-        /// Plain text, for a heading and for a countdown, which cannot be planned.
-        case label(String)
-        case chip(TimelineTrayChip)
-    }
-
     var onSelectChip: ((TimelineTrayChip) -> Void)?
     var accessibilityActionsForChip: ((TimelineTrayChip) -> [RowAction])?
     var canReturnToInbox: ((UUID) -> Bool)?
@@ -35,25 +34,26 @@ final class TimelineTrayView: UIView,
     private let emptyLabel = UILabel()
     private let unfinishedButton = UIButton(type: .system)
     private let inboxButton = UIButton(type: .system)
-    private lazy var itemReg = UICollectionView.CellRegistration<TrayItemCell, StripItem> { [weak self] cell, _, item in
-        // The next one still shows beside the longest.
-        cell.maxWidth = floor((self?.collectionView.bounds.width ?? 0) * 0.85)
-        cell.configure(item, actionsProvider: { [weak self] chip in self?.accessibilityActionsForChip?(chip) ?? [] })
+    private lazy var itemReg = UICollectionView.CellRegistration<TrayItemCell, TimelineTrayChip> { [weak self] cell, _, chip in
+        // Two always fit, whatever their names.
+        cell.maxWidth = floor(((self?.collectionView.bounds.width ?? 0) - 12) / 2)
+        cell.configure(chip, actionsProvider: { [weak self] chip in self?.accessibilityActionsForChip?(chip) ?? [] })
     }
 
-    private var mainItems: [StripItem] = []
-    private var inboxItems: [StripItem] = []
+    private var mainItems: [TimelineTrayChip] = []
+    private var inboxItems: [TimelineTrayChip] = []
     private var unfinishedCount = 0
     private var lastTrayWidth: CGFloat = 0
+    private var trayHeight: Constraint?
     private var inboxDropOp: UIDropOperation = .cancel
-    private var activeItems: [StripItem] { inboxButton.isSelected ? inboxItems : mainItems }
+    private var activeItems: [TimelineTrayChip] { inboxButton.isSelected ? inboxItems : mainItems }
 
     override init(frame: CGRect) {
         let flow = UICollectionViewFlowLayout()
         flow.scrollDirection = .horizontal
         flow.estimatedItemSize = UICollectionViewFlowLayout.automaticSize
-        flow.minimumLineSpacing = 6
-        flow.sectionInset = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 4)
+        flow.minimumLineSpacing = 0
+        flow.sectionInset = UIEdgeInsets(top: 0, left: 8, bottom: 0, right: 4)
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: flow)
         super.init(frame: frame)
         backgroundColor = .systemBackground
@@ -88,14 +88,26 @@ final class TimelineTrayView: UIView,
         for b in [unfinishedButton, inboxButton] {
             b.setContentHuggingPriority(.required, for: .horizontal)
             b.setContentCompressionResistancePriority(.required, for: .horizontal)
-            b.snp.makeConstraints { $0.width.greaterThanOrEqualTo(Theme.minimumTarget) }
+            b.snp.makeConstraints {
+                $0.width.greaterThanOrEqualTo(Theme.minimumTarget)
+                $0.height.equalTo(Theme.minimumTarget)
+            }
         }
-        let row = UIStackView(arrangedSubviews: [collectionView, unfinishedButton, inboxButton])
+        let divider = UIView()
+        divider.backgroundColor = .separator
+        let row = UIStackView(arrangedSubviews: [collectionView, divider, unfinishedButton, inboxButton])
+        row.alignment = .center
         row.spacing = 4
+        row.setCustomSpacing(0, after: collectionView)
+        row.setCustomSpacing(8, after: divider)
         addSubview(row)
+        collectionView.snp.makeConstraints { trayHeight = $0.height.equalTo(0).constraint }
+        divider.snp.makeConstraints {
+            $0.width.equalTo(1)
+            $0.height.equalTo(collectionView)
+        }
         row.snp.makeConstraints {
-            $0.height.equalTo(Theme.minimumTarget)
-            $0.top.equalToSuperview().inset(14)
+            $0.top.equalToSuperview().inset(10)
             $0.bottom.equalToSuperview().inset(6)
             $0.leading.equalToSuperview()
             $0.trailing.equalToSuperview().inset(6)
@@ -117,7 +129,7 @@ final class TimelineTrayView: UIView,
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(main: [StripItem], inbox: [StripItem], unfinishedCount: Int) {
+    func configure(main: [TimelineTrayChip], inbox: [TimelineTrayChip], unfinishedCount: Int) {
         guard main != mainItems || inbox != inboxItems || unfinishedCount != self.unfinishedCount else { return }
         (mainItems, inboxItems, self.unfinishedCount) = (main, inbox, unfinishedCount)
         refreshView()
@@ -132,6 +144,7 @@ final class TimelineTrayView: UIView,
     }
 
     private func refreshView() {
+        trayHeight?.update(offset: TrayItemCell.height(compatibleWith: traitCollection))
         unfinishedButton.hide(when: unfinishedCount == 0)
         if unfinishedCount > 0 {
             let title = String(format: AppStrings.localized("timeline.tray.unfinishedFormat"), unfinishedCount)
@@ -187,16 +200,16 @@ final class TimelineTrayView: UIView,
 
     func collectionView(_: UICollectionView, numberOfItemsInSection _: Int) -> Int { activeItems.count }
     func collectionView(_ cv: UICollectionView, cellForItemAt ip: IndexPath) -> UICollectionViewCell { cv.dequeueConfiguredReusableCell(using: itemReg, for: ip, item: activeItems[ip.item]) }
-    func collectionView(_: UICollectionView, shouldHighlightItemAt ip: IndexPath) -> Bool { if case .chip = activeItems[ip.item] { true } else { false } }
+    func collectionView(_: UICollectionView, shouldHighlightItemAt ip: IndexPath) -> Bool { activeItems[ip.item].payload != nil }
 
     func collectionView(_: UICollectionView, shouldSelectItemAt ip: IndexPath) -> Bool {
-        if case let .chip(chip) = activeItems[ip.item] { onSelectChip?(chip) }
+        if activeItems[ip.item].payload != nil { onSelectChip?(activeItems[ip.item]) }
         return false
     }
 
     func collectionView(_: UICollectionView, itemsForBeginning _: any UIDragSession, at ip: IndexPath) -> [UIDragItem] {
-        guard case let .chip(chip) = activeItems[ip.item] else { return [] }
-        var payload = chip.payload
+        let chip = activeItems[ip.item]
+        guard var payload = chip.payload else { return [] }
         if let lineID = payload.draggedLineID { payload.canReturnToInbox = canReturnToInbox?(lineID) ?? false }
         return [payload.makeDragItem(title: chip.title, symbolName: chip.symbolName, tint: chip.tint)]
     }
@@ -237,49 +250,68 @@ final class TimelineTrayView: UIView,
     }
 
     private final class TrayItemCell: UICollectionViewCell {
+        private static let circleSize: CGFloat = 36
+        private static let spacing: CGFloat = 4
+
         var maxWidth: CGFloat = 0
+        private let iconView = UIImageView()
+        private let titleLabel = UILabel()
+        private let detailLabel = UILabel()
+
+        /// An icon and two lines below it.
+        static func height(compatibleWith traits: UITraitCollection) -> CGFloat {
+            circleSize + spacing + 2 * ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight)
+        }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isAccessibilityElement = true
+            iconView.contentMode = .center
+            iconView.backgroundColor = .secondarySystemBackground
+            iconView.layer.cornerRadius = Self.circleSize / 2
+            iconView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 16, weight: .medium)
+            for label in [titleLabel, detailLabel] { label.textAlignment = .center }
+            let stack = UIStackView(arrangedSubviews: [iconView, titleLabel, detailLabel])
+            stack.axis = .vertical
+            stack.alignment = .center
+            stack.setCustomSpacing(Self.spacing, after: iconView)
+            contentView.addSubview(stack)
+            iconView.snp.makeConstraints { $0.size.equalTo(Self.circleSize) }
+            stack.snp.makeConstraints {
+                $0.top.equalToSuperview()
+                $0.horizontalEdges.equalToSuperview().inset(6)
+                $0.bottom.lessThanOrEqualToSuperview()
+            }
+        }
+
+        @available(*, unavailable)
+        required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
         override func preferredLayoutAttributesFitting(_ attrs: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
             let fitted = super.preferredLayoutAttributesFitting(attrs)
-            fitted.size = CGSize(width: min(maxWidth, ceil(fitted.size.width)), height: Theme.minimumTarget)
+            fitted.size = CGSize(width: min(maxWidth, max(60, ceil(fitted.size.width))), height: Self.height(compatibleWith: traitCollection))
             return fitted
         }
 
-        override func prepareForReuse() {
-            super.prepareForReuse()
-            accessibilityCustomActionsBlock = nil
-        }
-
-        func configure(_ item: StripItem, actionsProvider: @escaping (TimelineTrayChip) -> [RowAction]) {
-            isAccessibilityElement = true
-            var content = UIListContentConfiguration.cell()
-            content.axesPreservingSuperviewLayoutMargins = []
-            content.imageToTextPadding = 5
-            content.textProperties.numberOfLines = 1
-            var bg = UIBackgroundConfiguration.clear()
-            accessibilityIdentifier = nil
-            accessibilityCustomActionsBlock = nil
-            switch item {
-            case let .label(text):
-                content.directionalLayoutMargins = .init(top: 0, leading: 2, bottom: 0, trailing: 2)
-                content.attributedText = .strikethrough(text, completed: false, font: Theme.font(.caption1, weight: .semibold, compatibleWith: traitCollection), color: .secondaryLabel)
-                accessibilityLabel = text
-                accessibilityTraits = .staticText
-            case let .chip(chip):
-                content.directionalLayoutMargins = .init(top: 0, leading: 10, bottom: 0, trailing: 10)
-                content.image = UIImage(systemName: chip.symbolName, withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium))
-                content.imageProperties.tintColor = chip.isCompleted ? chip.tint.withAlphaComponent(0.5) : chip.tint
-                content.attributedText = .strikethrough(chip.title, completed: chip.isStruck, font: Theme.font(.subheadline, weight: .medium, compatibleWith: traitCollection), color: chip.isCompleted ? .secondaryLabel : .label)
-                bg.backgroundColor = .secondarySystemBackground
-                bg.cornerRadius = 10
-                bg.backgroundInsets = .init(top: 4, leading: 0, bottom: 4, trailing: 0)
-                accessibilityIdentifier = chip.id
-                accessibilityLabel = chip.title
-                accessibilityTraits = .button
-                accessibilityCustomActionsBlock = { actionsProvider(chip).accessibilityCustomActions }
+        func configure(_ chip: TimelineTrayChip, actionsProvider: @escaping (TimelineTrayChip) -> [RowAction]) {
+            let font = Theme.font(.caption1, weight: .medium, compatibleWith: traitCollection)
+            iconView.image = UIImage(systemName: chip.symbolName)
+            iconView.tintColor = chip.isCompleted ? chip.tint.withAlphaComponent(0.5) : chip.tint
+            titleLabel.numberOfLines = chip.detail == nil ? 2 : 1
+            titleLabel.preferredMaxLayoutWidth = chip.detail == nil ? ceil(font.pointSize * 6.5) : 0
+            titleLabel.attributedText = .strikethrough(chip.title, completed: chip.isStruck, font: font, color: chip.isCompleted ? .secondaryLabel : .label)
+            let detail = NSMutableAttributedString(string: chip.detail ?? "")
+            if chip.isDue, let flag = UIImage(systemName: "flag", withConfiguration: UIImage.SymbolConfiguration(scale: .small)) {
+                detail.insert(NSAttributedString(string: " "), at: 0)
+                detail.insert(NSAttributedString(attachment: NSTextAttachment(image: flag)), at: 0)
             }
-            contentConfiguration = content
-            backgroundConfiguration = bg
+            detail.addAttributes([.font: Theme.font(.caption1, compatibleWith: traitCollection), .foregroundColor: UIColor.secondaryLabel], range: NSRange(location: 0, length: detail.length))
+            detailLabel.attributedText = detail
+            detailLabel.isHidden = chip.detail == nil
+            accessibilityIdentifier = chip.id
+            accessibilityLabel = chip.accessibilityLabel
+            accessibilityTraits = chip.payload == nil ? .staticText : .button
+            accessibilityCustomActionsBlock = chip.payload == nil ? nil : { actionsProvider(chip).accessibilityCustomActions }
         }
     }
 }

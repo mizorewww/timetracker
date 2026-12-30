@@ -382,7 +382,8 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         let categoryID: UUID?
         switch destination {
         case let .root(catID):
-            let categoryByRootID = try effectiveCategoryByRootTaskID(repository: repository)
+            let liveCategoryIDs = try Set(repository.categories().map(\.id))
+            let categoryByRootID = try repository.categoryAssignments().categoryIDByRootTaskID.filter { liveCategoryIDs.contains($0.value) }
             siblings = (TaskTreeService.indexes(tasks: tasks).childrenByParentID[nil] ?? [])
                 .filter { visibleTaskIDs.contains($0.id) && categoryByRootID[$0.id] == catID }
             categoryID = catID
@@ -421,20 +422,6 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             try TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: now)
                 .setOccurrenceSkipped(taskID: taskID, isSkipped: isSkipped)
         }
-    }
-
-    private static func effectiveCategoryByRootTaskID(
-        repository: SwiftDataTaskRepository
-    ) throws -> [UUID: UUID] {
-        let liveCategoryIDs = try Set(repository.categories().map(\.id))
-        return try repository.categoryAssignments()
-            .logicalWinners(by: \.taskID)
-            .compactMapValues { assignment in
-                guard assignment.deletedAt == nil, liveCategoryIDs.contains(assignment.categoryID) else {
-                    return nil
-                }
-                return assignment.categoryID
-            }
     }
 }
 

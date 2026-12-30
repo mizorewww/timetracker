@@ -398,10 +398,13 @@ extension TimeTrackerStore {
     func reveal(_ taskID: UUID, expandedTaskIDs: inout Set<UUID>, collapsedSectionIDs: inout Set<String>) {
         guard let task = task(for: taskID) else { return }
         expandedTaskIDs.formUnion(ancestorTaskIDs(for: taskID))
+        if let section = treeSection(of: task) { collapsedSectionIDs.remove(section.id) }
+    }
+
+    /// The category, or the tasks without one, that shows `task` in the tree.
+    func treeSection(of task: TaskNode) -> TaskTreeSection? {
         let rootID = rootTask(for: task).id
-        if let section = taskTreeReadIndex.sections.first(where: { $0.rootTaskIDs.contains(rootID) }) {
-            collapsedSectionIDs.remove(section.id)
-        }
+        return taskTreeReadIndex.sections.first { $0.rootTaskIDs.contains(rootID) }
     }
 
     func taskSearchResults(matching query: String) -> [TaskNode] {
@@ -477,9 +480,7 @@ extension TimeTrackerStore {
 
     private func rebuildTaskCategoryIndexes() {
         taskCategoryByID = taskCategories.visibleDeduplicatedByID().latestByID()
-        taskCategoryIDByRootTaskID = taskCategoryAssignments
-            .logicalWinners(by: \.taskID)
-            .compactMapValues { $0.deletedAt == nil ? $0.categoryID : nil }
+        taskCategoryIDByRootTaskID = taskCategoryAssignments.categoryIDByRootTaskID
     }
 
     func taskAndDescendantIDs(for taskID: UUID) -> Set<UUID> {

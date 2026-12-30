@@ -700,11 +700,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             dropParentRowID = nil
             return UICollectionViewDropProposal(operation: .cancel)
         }
-        if let id = drag?.rowID, let from = dataSource.indexPath(for: id), let destination, target == source {
-            var rowIDs = dataSource.snapshot().itemIdentifiers(inSection: target)
-            rowIDs.remove(at: from.item)
-            rowIDs.insert(id, at: self.destination(ofRowAt: from, proposed: destination).item)
-            dropParentRowID = dropParent(ofRow: id, in: rowIDs, sideways: sideways(session))
+        dropParentRowID = drag.flatMap { drag in
+            guard target == source else { return nil }
+            // `destination` is the row under the finger. The gap that was made for the dropped one is not told.
+            var rowIDs = dataSource.snapshot().itemIdentifiers(inSection: target).filter { $0 != drag.rowID }
+            let y = session.location(in: collectionView).y
+            let below = collectionView.visibleCells.filter { $0.frame.midY > y }.sorted { $0.frame.minY < $1.frame.minY }
+                .compactMap { ($0 as? RowCell)?.shownRowID }.first(where: rowIDs.contains)
+            rowIDs.insert(drag.rowID, at: below.flatMap(rowIDs.firstIndex) ?? rowIDs.count)
+            return dropParent(ofRow: drag.rowID, in: rowIDs, sideways: sideways(session))
         }
         return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
     }

@@ -41,6 +41,17 @@ extension TimeTrackerStore {
         taskID == TimeSession.unassignedTaskID || recordableTaskIDs.contains(taskID)
     }
 
+    /// The same time on the day a repeating task was for, when that day is over.
+    func recordDate(forTaskID taskID: UUID, at time: Date) -> Date {
+        let timeZone = TimeZone.autoupdatingCurrent
+        guard let dayKey = taskDomainStore.recurrence.occurrence(ofTask: taskID)?.occurrenceDayKey,
+              dayKey < TaskRecurrenceDayKey.value(for: time, timeZone: timeZone),
+              let day = TaskRecurrenceDayKey.date(from: dayKey, timeZone: timeZone)
+        else { return time }
+        let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
+        return Calendar.current.date(bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0, second: 0, of: day) ?? day
+    }
+
     /// Why a record that starts then cannot go to the task, or nil if it can. A
     /// running one needs a task that can be timed.
     func recordProblem(taskID: UUID, startedAt: Date, isRunning: Bool = false) -> String? {

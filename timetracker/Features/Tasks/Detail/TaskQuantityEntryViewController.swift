@@ -21,7 +21,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
         self.entry = entry
         initialDraft = Draft(
             amount: entry?.amount ?? 0,
-            recordedAt: entry?.recordedAt ?? Date()
+            recordedAt: entry?.recordedAt ?? context.store.recordDate(forTaskID: progress.taskID, at: Date())
         )
         draft = initialDraft
         super.init()

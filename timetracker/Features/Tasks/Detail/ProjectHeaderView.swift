@@ -20,6 +20,7 @@ final class ProjectHeaderView: UIView {
         let visual: TaskVisualPresentation
         let attributeValues: TaskAttributeValues
         let attributeContext: TaskAttributeContext
+        let attributesWhenOpened: TaskAttributeValues
         let timerKind: TaskTimerActionKind?
         let runningSince: Date?
         let notes: String
@@ -121,7 +122,9 @@ final class ProjectHeaderView: UIView {
         chipsView.onChange = content.onAttributesChange
         chipsView.onToggleSkip = content.onToggleSkip
         chipsView.addActions = content.addActions
-        chipsView.configure(values: content.attributeValues, context: content.attributeContext)
+        chipsView.configure(
+            values: content.attributeValues, context: content.attributeContext, whenOpened: content.attributesWhenOpened
+        )
 
         if let timerKind = content.timerKind {
             timerButton.configure(kind: timerKind, taskTitle: content.title, style: .prominent)

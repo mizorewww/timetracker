@@ -6,6 +6,7 @@ struct PageLineAttributeChips {
     let taskID: UUID
     let values: TaskAttributeValues
     let context: TaskAttributeContext
+    let valuesWhenOpened: TaskAttributeValues
     weak var presenter: UIViewController?
     let onChange: (TaskAttributeValues) -> Void
     let onToggleSkip: (TaskOccurrenceSkip) -> Void
@@ -199,7 +200,9 @@ final class PageLineView: UIView {
             attributeChipsView.onChange = attributeChips.onChange
             attributeChipsView.onToggleSkip = attributeChips.onToggleSkip
             attributeChipsView.onOpen = attributeChips.onOpen
-            attributeChipsView.configure(values: attributeChips.values, context: attributeChips.context)
+            attributeChipsView.configure(
+                values: attributeChips.values, context: attributeChips.context, whenOpened: attributeChips.valuesWhenOpened
+            )
             outerStack.setArranged([topContainer, attributeChipsView])
         case let .fields(fields):
             fieldChips.stack.setArranged(fields.map { field in

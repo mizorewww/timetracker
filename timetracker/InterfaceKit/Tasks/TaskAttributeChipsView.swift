@@ -41,7 +41,9 @@ final class TaskAttributeChipsView: UIView {
 
     private var values = TaskAttributeValues()
     private var context = TaskAttributeContext()
-    private var hasConfigured = false
+    /// What was set when the page opened, which decides the order until it opens again: a chip
+    /// that moved away while in use would leave another one under the finger.
+    private var valuesWhenOpened: TaskAttributeValues?
     private var areNotificationsDenied = false
 
     var contentInsets: NSDirectionalEdgeInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16) {
@@ -142,9 +144,13 @@ final class TaskAttributeChipsView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(values: TaskAttributeValues, context: TaskAttributeContext = .init()) {
-        guard hasConfigured == false || self.values != values || self.context != context else { return }
-        hasConfigured = true
+    /// A view that stays with one task may leave out `opened` and keeps its first values.
+    func configure(
+        values: TaskAttributeValues, context: TaskAttributeContext = .init(), whenOpened opened: TaskAttributeValues? = nil
+    ) {
+        let opened = opened ?? valuesWhenOpened ?? values
+        guard opened != valuesWhenOpened || self.values != values || self.context != context else { return }
+        valuesWhenOpened = opened
         self.values = values
         self.context = context
         refreshAppearance()
@@ -307,14 +313,17 @@ final class TaskAttributeChipsView: UIView {
             valueText: quantityText,
             isEnabled: context.isQuantityIncomplete == false
         )
-        placeSetChipsFirst([
-            (startButton, startText != nil), (dueButton, dueText != nil), (remindButton, remindText != nil),
-            (repeatButton, repeatText != nil), (estimateButton, estimateText != nil), (quantityButton, quantityText != nil),
-        ])
+        placeSetChipsFirst()
     }
 
     /// What a task has is in view without scrolling.
-    private func placeSetChipsFirst(_ chips: [(button: UIButton, isSet: Bool)]) {
+    private func placeSetChipsFirst() {
+        let opened = valuesWhenOpened ?? values
+        let chips: [(button: UIButton, isSet: Bool)] = [
+            (startButton, opened.startDayKey != nil), (dueButton, opened.dueAt != nil),
+            (remindButton, opened.remindAt != nil), (repeatButton, opened.activeRecurrence != nil),
+            (estimateButton, opened.estimatedMinutes != nil), (quantityButton, opened.quantityGoal != nil),
+        ]
         let order = [openButton, addButton] + chips.filter(\.isSet).map(\.button) + chips.filter { $0.isSet == false }.map(\.button)
         guard stack.arrangedSubviews != order else { return }
         stack.setArranged(order)

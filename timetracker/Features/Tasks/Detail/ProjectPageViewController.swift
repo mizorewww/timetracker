@@ -34,6 +34,8 @@ final class ProjectPageViewController: PageEditorViewController {
     private var draftBeforeNotes: TaskEditorDraft?
     /// Done, with nothing left to do below them.
     private var finishedTasks: [TaskNode] = []
+    /// What each task had when its chips were first shown here.
+    private var attributesWhenOpened: [UUID: TaskAttributeValues] = [:]
     private struct HeaderRowKey: Hashable {
         let taskID: UUID
         let title: String
@@ -296,6 +298,7 @@ final class ProjectPageViewController: PageEditorViewController {
             visual: visual,
             attributeValues: TaskAttributeValues(draft: draft),
             attributeContext: TaskAttributeContext(draft: draft, store: store),
+            attributesWhenOpened: attributesWhenOpened(of: task.id, now: TaskAttributeValues(draft: draft)),
             timerKind: timerState.timerKind,
             runningSince: activeSegment?.startedAt,
             notes: notesText,
@@ -605,6 +608,7 @@ final class ProjectPageViewController: PageEditorViewController {
             taskID: id,
             values: TaskAttributeValues(draft: draft),
             context: TaskAttributeContext(draft: draft, store: store),
+            valuesWhenOpened: attributesWhenOpened(of: id, now: TaskAttributeValues(draft: draft)),
             presenter: self,
             onChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: id)
@@ -886,6 +890,11 @@ final class ProjectPageViewController: PageEditorViewController {
             context.saveTask(updated, from: stored, name: name)
         }
         show(picker, sender: nil)
+    }
+
+    private func attributesWhenOpened(of taskID: UUID, now: TaskAttributeValues) -> TaskAttributeValues {
+        if attributesWhenOpened[taskID] == nil { attributesWhenOpened[taskID] = now }
+        return attributesWhenOpened[taskID] ?? now
     }
 
     private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID targetTaskID: UUID) {

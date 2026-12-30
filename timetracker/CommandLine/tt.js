@@ -722,17 +722,16 @@ you better than the commands below.
   const line = e => `${e.id.slice(0, 8)}  ${e.path}`
   const localDT = iso => localISO(new Date(iso)).slice(0, 16).replace("T", " ")
   const formatDuration = m => { const w = Math.round(m); return w < 60 ? `${w}m` : (w % 60 ? `${Math.floor(w / 60)}h${pad(w % 60)}m` : `${Math.floor(w / 60)}h`) }
-  function details(e, checkCounts) {
+  function details(row, items) {
     const f = []
-    if (e.completed ?? isDone(e)) f.push("completed")
-    if (e.archived ?? e.archivedAt !== null) f.push("archived")
-    if (e.dueAt) f.push(`due ${localDT(e.dueAt)}`)
-    const est = e.estimatedMinutes ?? (e.estimatedSeconds == null ? 0 : Math.round(e.estimatedSeconds / 60))
-    if (est) f.push(`${est}m`)
-    const c = checkCounts === undefined ? (e.checklist.length ? [e.checklist.filter(i => i.done).length, e.checklist.length] : null) : checkCounts
-    if (c) f.push(`${c[0]}/${c[1]}`)
+    if (isDone(row)) f.push("completed")
+    if (row.archivedAt !== null) f.push("archived")
+    if (row.dueAt) f.push(`due ${localDT(row.dueAt)}`)
+    if (row.estimatedSeconds) f.push(`${Math.round(row.estimatedSeconds / 60)}m`)
+    if (items.length) f.push(`${items.filter(i => i.isCompleted).length}/${items.length}`)
     return f.length ? `  (${f.join(", ")})` : ""
   }
+  const summary = e => line(e) + details(byID(db.tasks, e.id), sortedChecklistRows(e.id))
 
   const DETAILS = ["tasks", "checklistItems", "taskCategories", "taskCategoryAssignments"]
   const TIMERS = ["tasks", "sessions", "segments", "taskRecurrenceOccurrences"]
@@ -751,30 +750,29 @@ you better than the commands below.
       const q = words.join(" ").toLowerCase(), wanted = opt.category && category(opt.category).title
       const taskMap = idMap(db.tasks), catMap = idMap(db.taskCategories)
       const assignByTask = new Map(db.taskCategoryAssignments.map(a => [a.taskID, a.categoryID]))
-      const counts = new Map()
-      for (const i of db.checklistItems) { const c = counts.get(i.taskID) ?? [0, 0]; if (i.isCompleted) c[0]++; c[1]++; counts.set(i.taskID, c) }
+      const itemsByTask = Map.groupBy(db.checklistItems, i => i.taskID)
       return db.tasks.flatMap(r => {
         const lin = lineageRows(r, taskMap), path = lin.map(x => x.title).reverse().join(" / ")
         if (isHidden(lin) !== Boolean(opt.archived)) return []
         if ((wanted && (catMap.get(assignByTask.get(lin.at(-1).id))?.title ?? null) !== wanted) || !path.toLowerCase().includes(q)) return []
-        return [`${r.id.slice(0, 8)}  ${path}${details(r, counts.get(r.id) ?? null)}`]
+        return [`${r.id.slice(0, 8)}  ${path}${details(r, itemsByTask.get(r.id) ?? [])}`]
       }).join("\n") || "No tasks"
     }, DETAILS],
     show: [[], words => {
       const e = task(words.join(" "))
       return [
-        line(e) + details(e), e.category && `Category: ${e.category}`, state.schedules[e.id] && `Repeats: ${state.schedules[e.id]}`,
+        summary(e), e.category && `Category: ${e.category}`, state.schedules[e.id] && `Repeats: ${state.schedules[e.id]}`,
         e.goal && `Goal: ${e.goal.current}/${e.goal.targetAmount} ${e.goal.unitLabel}`, e.notes && `\n${e.notes}\n`,
         ...e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`),
       ].filter(Boolean).join("\n")
     }, [...DETAILS, "taskQuantityGoals", "taskQuantityEntries"]],
     add: [Object.keys(editors), (words, opt) => {
-      const e = addTask({ title: words.join(" ") }); for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
+      const e = addTask({ title: words.join(" ") }); for (const k in opt) editors[k](e, opt[k]); return summary(e)
     }, [...DETAILS, "pageLines"]],
     set: [Object.keys(editors), (words, opt) => {
       const e = task(words.join(" "))
       if (!Object.keys(opt).length) fail("Nothing to change. See tt help")
-      for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
+      for (const k in opt) editors[k](e, opt[k]); return summary(e)
     }, [...DETAILS, "pageLines"]],
     check: [["add", "undo"], ([ref, ...words], opt) => {
       const e = task(ref), wanted = words.join(" ")

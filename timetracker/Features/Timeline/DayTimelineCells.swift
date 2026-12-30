@@ -238,14 +238,13 @@ final class TimelineGapCell: UICollectionViewCell {
 
     func configure(gap: DayTimelineGeometry.GapPlacement, isPlanGap: Bool) {
         self.isPlanGap = isPlanGap
-        isUserInteractionEnabled = isPlanGap
-        isAccessibilityElement = isPlanGap && gap.showsLabel
+        isAccessibilityElement = gap.showsLabel
         label.font = Theme.font(isPlanGap ? .caption1 : .caption2, compatibleWith: traitCollection)
         label.numberOfLines = isPlanGap ? 1 : 2
         label.text = gap.showsLabel ? String(format: AppStrings.localized(isPlanGap ? "timeline.gap.freeFormat" : "timeline.actual.untrackedFormat"), DurationFormatter.compact(gap.interval.wholeSeconds)) : nil
         accessibilityLabel = label.text
-        accessibilityTraits = isPlanGap ? .button : .staticText
-        accessibilityHint = isPlanGap ? AppStrings.localized("timeline.gap.accessibilityHint") : nil
+        accessibilityTraits = .button
+        accessibilityHint = AppStrings.localized(isPlanGap ? "timeline.gap.accessibilityHint" : "timeline.actual.untrackedHint")
         setNeedsLayout()
     }
 

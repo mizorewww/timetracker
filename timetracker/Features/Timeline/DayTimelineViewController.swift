@@ -590,7 +590,8 @@ final class DayTimelineViewController: UIViewController,
         switch DayTimelineCollectionViewLayout.Section(rawValue: ip.section)! {
         case .planBlocks: presentBlockEditor(mode: .editLine(lineID: planItems[ip.item].lineID, displayedDay: day))
         case .actualSegments: context.presentationRouter.presentEditSegment(actualItems[ip.item].segmentID, using: store)
-        case .planGaps, .untrackedGaps: break
+        case .untrackedGaps: context.presentationRouter.presentManualTime(interval: geometry!.untrackedGaps[ip.item].interval, using: store)
+        case .planGaps: break
         }
     }
 
@@ -601,7 +602,7 @@ final class DayTimelineViewController: UIViewController,
         guard activeResize == nil, !resizeOverlay.hitsHandle(atSuperviewPoint: point), !(collectionView.hitTest(point, with: nil) is UIControl) else { return false }
         if selectedResizeLineID != nil { return true }
         let sec = collectionView.indexPathForItem(at: point).flatMap { DayTimelineCollectionViewLayout.Section(rawValue: $0.section) }
-        return sec != .planBlocks && sec != .actualSegments
+        return sec == nil || sec == .planGaps
     }
 
     @objc private func handleCanvasTap(_ gesture: UITapGestureRecognizer) {

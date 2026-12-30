@@ -19206,6 +19206,29 @@
         }
       }
     },
+    "timeline.actual.untrackedHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds a time record for this gap"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补录这段时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "補錄這段時間"
+          }
+        }
+      }
+    },
     "timeline.allDay": {
       "extractionState": "manual",
       "localizations": {

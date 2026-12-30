@@ -120,7 +120,7 @@ struct TimelineUndoText {
     var name: String { String(format: AppStrings.localized(nameKey), title) }
 }
 
-typealias TimelineUndoReceipt = (lineID: UUID, text: TimelineUndoText, undoDay: Date?, undo: () -> UndoStepOutcome)
+typealias TimelineUndoReceipt = (lineID: UUID, text: TimelineUndoText, undoDay: Date?, undo: (TimeTrackerStore) throws -> Bool)
 
 /// Timeline command runner using `UndoToast` for undo + Cmd+Z, shared free-slot
 /// lookup, and unified row actions for VoiceOver and the editor sheet.
@@ -133,28 +133,20 @@ final class TimelinePlanActions {
     init(context: SceneContext) { self.context = context }
 
     func showUndo(_ receipt: TimelineUndoReceipt, reveals: Bool = true) {
-        guard let timeline else { return }
-        UndoToast.show(in: timeline, message: receipt.text.banner, actionName: receipt.text.name) { [weak timeline] in
-            let outcome = receipt.undo()
-            if outcome == .undone { timeline?.goTo(receipt.lineID, plannedOn: receipt.undoDay) }
-            return outcome
-        }
-        if reveals { timeline.reveal(receipt.lineID) }
+        context.registerUndo(name: receipt.text.name, toastIn: timeline, message: receipt.text.banner, onUndone: { [weak timeline] in
+            timeline?.goTo(receipt.lineID, plannedOn: receipt.undoDay)
+        }, receipt.undo)
+        if reveals { timeline?.reveal(receipt.lineID) }
     }
 
     @discardableResult
-    func perform(_ command: () throws -> PlanChange?, undo text: TimelineUndoText? = nil) -> PlanChange? {
+    func perform(_ command: () throws -> PlanChange?, undo text: TimelineUndoText? = nil, deliver: ((TimelineUndoReceipt) -> Void)? = nil) -> PlanChange? {
         guard let undo = context.feedbackRouter.perform(command) ?? nil else { return nil }
-        if let text { showUndo(receipt(for: undo, text)) }
+        if let text { (deliver ?? { self.showUndo($0) })(receipt(for: undo, text)) }
         return undo
     }
 
-    func apply(_ change: PlanChange) -> UndoStepOutcome {
-        guard let didUndo = context.feedbackRouter.perform({ try self.store.undoPlanChange(change) }) else { return .failed }
-        return didUndo ? .undone : .refused(AppStrings.localized("undo.refused.itemChanged"))
-    }
-
-    func receipt(for undo: PlanChange, _ text: TimelineUndoText) -> TimelineUndoReceipt { (undo.lineID, text, undoDay(for: undo.before), { [self] in apply(undo) }) }
+    func receipt(for undo: PlanChange, _ text: TimelineUndoText) -> TimelineUndoReceipt { (undo.lineID, text, undoDay(for: undo.before), { try $0.undoPlanChange(undo) }) }
     func undoDay(for line: PlanChange.Line) -> Date? { line.startsAt.map { Calendar.current.startOfDay(for: $0) } ?? TaskRecurrenceDayKey.date(from: line.dayKey, timeZone: Calendar.current.timeZone) }
 
     /// Asked for before the command: a line taken away has no title any more.
@@ -163,26 +155,27 @@ final class TimelinePlanActions {
         return TimelineUndoText(title: title ?? "", message: message, nameKey: nameKey)
     }
 
-    func completionName(_ line: PageLine, isCompleted: Bool) -> String {
+    private func completionName(_ line: PageLine, isCompleted: Bool) -> String {
         let day = TaskRecurrenceDayKey.date(from: line.dayKey, timeZone: Calendar.current.timeZone) ?? Date()
         let key = isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"
         return String(format: AppStrings.localized(key), DayPageViewController.undoDayText(for: day), TimelineLinePresentation(line: line, store: store).title)
     }
 
-    func toggleCompletion(_ lineID: UUID) {
-        guard let line = store.pageLine(id: lineID) else { return }
+    @discardableResult
+    func toggleCompletion(_ lineID: UUID, onUndone: (() -> Void)? = nil) -> Bool {
+        guard let line = store.pageLine(id: lineID) else { return false }
         let isCompleted = !store.isPageLineCompleted(line)
-        context.setCompletionWithUndo(isCompleted: isCompleted, name: completionName(line, isCompleted: isCompleted)) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
+        return context.setCompletionWithUndo(isCompleted: isCompleted, name: completionName(line, isCompleted: isCompleted), onUndone: onUndone) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
     }
 
-    @discardableResult
-    func rename(_ lineID: UUID, from oldTitle: String, to title: String) -> Bool {
+    func rename(_ lineID: UUID, from oldTitle: String, to title: String) throws -> Bool {
         guard let line = store.pageLine(id: lineID) else { return false }
         let old = PageEditorLine(id: line.id, kind: line.kind, text: TimelineLinePresentation(line: line, store: store).editableText, sortOrder: line.sortOrder, taskID: line.taskID, isStep: line.hasCustomStep)
         guard old.text == oldTitle else { return false }
         var new = old
         new.text = title
-        return context.feedbackRouter.perform { try self.store.savePageLines(page: .day(line.dayKey), from: [old], to: [new], editing: nil) } != nil
+        try store.savePageLines(page: .day(line.dayKey), from: [old], to: [new], editing: nil)
+        return true
     }
 
     func unschedule(_ lineID: UUID) {
@@ -235,7 +228,6 @@ final class TimelinePlanActions {
         lineID: UUID, taskID: UUID?, isCompleted: Bool, isScheduled: Bool,
         onEditTime: (() -> Void)? = nil, onRemoved: ((TimelineUndoReceipt) -> Void)? = nil, onOpenTask: ((UUID) -> Void)? = nil
     ) -> [RowAction] {
-        let deliver: (TimelineUndoReceipt) -> Void = { [self] in if let onRemoved { onRemoved($0) } else { showUndo($0) } }
         var list: [RowAction] = []
         func add(_ key: String, _ symbol: String, destructive: Bool = false, _ run: @escaping () -> Void) {
             list.append(RowAction(title: AppStrings.localized(key), symbol: symbol, isDestructive: destructive, handler: run))
@@ -267,13 +259,11 @@ final class TimelinePlanActions {
         if let taskID = store.pageLine(id: lineID).flatMap(store.pageTaskID) ?? taskID { add("page.menu.openTask", "arrow.up.forward.app") { [self] in if let onOpenTask { onOpenTask(taskID) } else { store.openTaskDetail(taskID, in: .today) } } }
         if store.canReturnLineToInbox(lineID: lineID) {
             add("timeline.action.returnToInbox", "tray") { [self] in
-                let text = undoText(lineID, AppStrings.localized("timeline.undo.returnedToInbox"), "undo.timeline.returnedToInboxFormat")
-                if let undo = perform({ try self.store.returnPageLineToInbox(lineID: lineID) }) { deliver(receipt(for: undo, text)) }
+                perform({ try self.store.returnPageLineToInbox(lineID: lineID) }, undo: undoText(lineID, AppStrings.localized("timeline.undo.returnedToInbox"), "undo.timeline.returnedToInboxFormat"), deliver: onRemoved)
             }
         }
         add("page.menu.removeFromToday", "minus.circle", destructive: true) { [self] in
-            let text = undoText(lineID, AppStrings.localized("timeline.undo.removed"), "undo.timeline.removedFormat")
-            if let undo = perform({ try self.store.removePlannedPageLine(lineID: lineID) }) { deliver(receipt(for: undo, text)) }
+            perform({ try self.store.removePlannedPageLine(lineID: lineID) }, undo: undoText(lineID, AppStrings.localized("timeline.undo.removed"), "undo.timeline.removedFormat"), deliver: onRemoved)
         }
         return list
     }

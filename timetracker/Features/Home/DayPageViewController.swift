@@ -303,12 +303,12 @@ final class DayPageViewController: PageEditorViewController {
 
     private func setMinutes(_ minutes: Int?, lineID: UUID) {
         guard let line = store.pageLine(id: lineID) else { return }
-        let name = String(
-            format: AppStrings.localized("undo.page.dayEstimateFormat"),
-            Self.undoDayText(for: selectedDay),
-            line.taskID.flatMap(store.task(for:))?.title ?? ""
-        )
-        plan(name: name) {
+        let title = line.taskID.flatMap(store.task(for:))?.title ?? ""
+        let name = String(format: AppStrings.localized("undo.page.dayEstimateFormat"), Self.undoDayText(for: selectedDay), title)
+        plan(name: name, toast: { change in
+            let message = change.after.minutes.map { String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact($0 * 60)) }
+            return String(format: AppStrings.localized("timeline.undo.titledFormat"), title, message ?? AppStrings.localized("timeline.undo.updated"))
+        }) {
             try $0.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: line.startsAt, minutes: minutes)
         }
     }
@@ -319,13 +319,13 @@ final class DayPageViewController: PageEditorViewController {
         settle()
         let title = line.task?.title ?? line.text
         let text = TimelineUndoText(title: title, message: AppStrings.localized("timeline.undo.removed"), nameKey: "undo.timeline.removedFormat")
-        plan(name: text.name, toast: text.banner) {
+        plan(name: text.name, toast: { _ in text.banner }) {
             try $0.removePlannedPageLine(lineID: line.id)
         }
     }
 
-    private func plan(name: String, toast: String? = nil, _ command: (TimeTrackerStore) throws -> PlanChange?) {
+    private func plan(name: String, toast: (PlanChange) -> String, _ command: (TimeTrackerStore) throws -> PlanChange?) {
         guard let change = context.feedbackRouter.perform({ try command(store) }) ?? nil else { return }
-        context.registerUndo(name: name, toastIn: toast == nil ? nil : self, message: toast) { try $0.undoPlanChange(change) }
+        context.registerUndo(name: name, toastIn: self, message: toast(change)) { try $0.undoPlanChange(change) }
     }
 }

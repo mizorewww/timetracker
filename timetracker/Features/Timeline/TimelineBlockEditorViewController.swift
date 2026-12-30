@@ -286,7 +286,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             guard editedLine != nil else { break }
             let oldTitle = initialDraft.title
             let renamed = trimmed != oldTitle && !trimmed.isEmpty
-            if renamed, !actions.rename(lineID, from: oldTitle, to: trimmed) { return }
+            if renamed, actions.context.feedbackRouter.perform({ try actions.rename(lineID, from: oldTitle, to: trimmed) }) != true { return }
             let planUndo = actions.perform { try self.store.planPageLine(lineID: lineID, dayKey: dayKey, startsAt: start, minutes: minutes) }
             if renamed || planUndo != nil {
                 let moved = planUndo.map { $0.before.dayKey != dayKey || $0.before.startsAt != start } ?? false
@@ -294,9 +294,9 @@ final class TimelineBlockEditorViewController: EditorViewController {
                     : moved ? (actions.targetMessage(key: "timeline.undo.movedFormat", dayKey: dayKey, startsAt: start, from: initialDraft.day), "undo.timeline.movedFormat")
                     : planUndo != nil ? (String(format: AppStrings.localized("timeline.undo.resizedFormat"), DurationFormatter.compact(minutes * 60)), "undo.timeline.resizedFormat")
                     : (AppStrings.localized("timeline.undo.updated"), "undo.checklist.renamedFormat")
-                receipt = (lineID, actions.undoText(lineID, msg, name), planUndo.flatMap { actions.undoDay(for: $0.before) } ?? initialDraft.day, { [actions] in
-                    if renamed, !actions.rename(lineID, from: trimmed, to: oldTitle) { return .refused(AppStrings.localized("undo.refused.itemChanged")) }
-                    return planUndo.map(actions.apply) ?? .undone
+                receipt = (lineID, actions.undoText(lineID, msg, name), planUndo.flatMap { actions.undoDay(for: $0.before) } ?? initialDraft.day, { [actions] store in
+                    if renamed, try !actions.rename(lineID, from: trimmed, to: oldTitle) { return false }
+                    return try planUndo.map(store.undoPlanChange) ?? true
                 })
             }
         }

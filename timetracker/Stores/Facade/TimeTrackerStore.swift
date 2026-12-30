@@ -70,7 +70,8 @@ final class TimeTrackerStore {
     var recentlyStoppedTimer: RecentlyStoppedTimer?
     /// The last stop made here, also while another timer goes on.
     @ObservationIgnored var lastStop: (taskID: UUID, date: Date)?
-    @ObservationIgnored var recentlyStoppedDraftNote = ""
+    /// Nil until a note is typed for it.
+    @ObservationIgnored var recentlyStoppedDraftNote: String?
     var selectedTaskID: UUID?
     /// The task chosen on the Focus page, which the menu command uses too. An
     /// earlier day of a daily task was meant as such; any other day moves on.

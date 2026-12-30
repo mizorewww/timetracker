@@ -11,15 +11,11 @@ struct PreviousTimer: Equatable, Sendable {
     let note: String?
 }
 
-/// In-memory state right after a timer is stopped locally on this device.
+/// The timer stopped last on this device. What it was is read from its record,
+/// which may be changed meanwhile.
 struct RecentlyStoppedTimer: Equatable, Sendable {
     let segmentID: UUID
-    let taskID: UUID
-    let title: String
-    let iconName: String
-    let colorHex: String
     let stoppedAt: Date
-    let initialNote: String
 }
 
 extension TimeTrackerStore {
@@ -58,25 +54,30 @@ extension TimeTrackerStore {
             ) { continue }
             best = snapshot
         }
-        let value = best.map { snapshot in
-            let session = ledgerDomainStore.session(for: snapshot.sessionID)
-            let display = taskDisplay(
-                for: snapshot.taskID,
-                titleSnapshot: session?.titleSnapshot
-            )
-            let visual = display.visual
-            return PreviousTimer(
-                segmentID: snapshot.id,
-                taskID: snapshot.taskID,
-                title: display.title,
-                iconName: visual.symbolName,
-                colorHex: visual.colorHex,
-                endedAt: snapshot.endedAt ?? snapshot.startedAt,
-                note: UserText.note(session?.note)
-            )
-        }
+        let value = best.map(previousTimer)
         previousTimerCache = (taskRevision, ledgerRevision, nextBoundary, value)
         return value
+    }
+
+    /// The record of `recentlyStoppedTimer` as it is now.
+    var stoppedTimerRecord: PreviousTimer? {
+        recentlyStoppedTimer
+            .flatMap { ledgerDomainStore.segment(for: $0.segmentID) }
+            .map { previousTimer(from: LedgerSegmentSnapshot($0)) }
+    }
+
+    private func previousTimer(from segment: LedgerSegmentSnapshot) -> PreviousTimer {
+        let session = ledgerDomainStore.session(for: segment.sessionID)
+        let display = taskDisplay(for: segment.taskID, titleSnapshot: session?.titleSnapshot)
+        return PreviousTimer(
+            segmentID: segment.id,
+            taskID: segment.taskID,
+            title: display.title,
+            iconName: display.visual.symbolName,
+            colorHex: display.visual.colorHex,
+            endedAt: segment.endedAt ?? segment.startedAt,
+            note: UserText.note(session?.note)
+        )
     }
 
     func taskDisplay(for taskID: UUID, titleSnapshot: String? = nil) -> TrackedTaskDisplay {

@@ -531,9 +531,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     // MARK: - Inline Note Editing
 
     private func beginInlineEditing() {
-        guard isEditingNote == false else { return }
+        guard isEditingNote == false, case let .recentlyStopped(stopped) = currentMode else { return }
         isEditingNote = true
-        noteField.text = store.recentlyStoppedDraftNote
+        noteField.text = store.recentlyStoppedDraftNote ?? stopped.note
         onWillBeginInlineEditing?()
         applyCurrentMode()
         noteField.becomeFirstResponder()
@@ -541,7 +541,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
     private func finishInlineEditing(save: Bool) {
         let wasEditing = isEditingNote
-        let stopped = store.recentlyStoppedTimer
+        let stopped = store.stoppedTimerRecord
         isEditingNote = false
         if wasEditing {
             noteField.resignFirstResponder()
@@ -552,7 +552,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         }
         let draft = store.recentlyStoppedDraftNote
         store.finishRecentlyStoppedTimer(saveDraft: false)
-        if save, let stopped, UserText.note(draft) != UserText.note(stopped.initialNote) {
+        if save, let stopped, let draft, UserText.note(draft) != stopped.note {
             let name = String(format: AppStrings.localized("undo.record.noteFormat"), stopped.title)
             context.performRecordChange(name: name) {
                 try $0.setSegmentNote(stopped.segmentID, note: draft)

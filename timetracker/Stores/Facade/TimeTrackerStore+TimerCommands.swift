@@ -79,34 +79,20 @@ extension TimeTrackerStore {
         guard let segment = ledgerDomainStore.segment(for: segmentID) else { return }
         lastStop = (segment.taskID, Date())
         guard activeSegments.isEmpty else { return }
-        let display = display(for: segment)
-        let initialNote = UserText.note(ledgerDomainStore.session(for: segment.sessionID)?.note) ?? ""
-        recentlyStoppedDraftNote = initialNote
-        recentlyStoppedTimer = RecentlyStoppedTimer(
-            segmentID: segment.id,
-            taskID: segment.taskID,
-            title: display.title,
-            iconName: display.visual.symbolName,
-            colorHex: display.visual.colorHex,
-            stoppedAt: segment.endedAt ?? Date(),
-            initialNote: initialNote
-        )
+        recentlyStoppedTimer = RecentlyStoppedTimer(segmentID: segment.id, stoppedAt: segment.endedAt ?? Date())
     }
 
     /// Ends the in-memory post-stop prompt. When `saveDraft` is true, any typed
-    /// text differing from the segment's initial note is written to `session.note`.
+    /// text differing from the note of its record is written to `session.note`.
     func finishRecentlyStoppedTimer(saveDraft: Bool) {
-        guard let stopped = recentlyStoppedTimer else { return }
+        guard recentlyStoppedTimer != nil else { return }
+        let record = stoppedTimerRecord
         let draft = recentlyStoppedDraftNote
         recentlyStoppedTimer = nil
-        recentlyStoppedDraftNote = ""
-        guard saveDraft,
-              UserText.note(draft) != UserText.note(stopped.initialNote)
-        else {
-            return
-        }
+        recentlyStoppedDraftNote = nil
+        guard saveDraft, let draft, let record, UserText.note(draft) != record.note else { return }
         do {
-            try setSegmentNote(stopped.segmentID, note: draft)
+            try setSegmentNote(record.segmentID, note: draft)
         } catch {
             logUnpresentedFailure("Post-stop note save", error)
         }

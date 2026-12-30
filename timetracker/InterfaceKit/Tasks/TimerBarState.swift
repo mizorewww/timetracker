@@ -33,7 +33,7 @@ enum TimerBarMode: Equatable {
 
     case hidden
     case running(Running)
-    case recentlyStopped(RecentlyStoppedTimer)
+    case recentlyStopped(PreviousTimer)
     case idle(PreviousTimer)
 
     var undoAction: UndoAction? {
@@ -74,10 +74,10 @@ enum TimerBarMode: Equatable {
             ))
         }
         if let stopped = recentlyStopped,
-           store.ledgerDomainStore.segment(for: stopped.segmentID) != nil,
+           let record = store.stoppedTimerRecord,
            isEditingNote || now < stopped.stoppedAt.addingTimeInterval(postStopTimeout)
         {
-            return .recentlyStopped(stopped)
+            return .recentlyStopped(record)
         }
         if let previous = previousTimer {
             return .idle(previous)
@@ -112,7 +112,7 @@ enum TimerBarMode: Equatable {
         case let .running(running):
             running.undoAction?.expiresAt
         case let .recentlyStopped(stopped):
-            isEditingNote ? nil : stopped.stoppedAt.addingTimeInterval(Self.postStopTimeout)
+            isEditingNote ? nil : stopped.endedAt.addingTimeInterval(Self.postStopTimeout)
         case let .idle(previous):
             previous.note == nil ? now.addingTimeInterval(60) : nil
         }

@@ -117,8 +117,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             make.top.horizontalEdges.equalToSuperview()
             make.bottom.equalTo(bottomBar?.snp.top ?? view.snp.bottom)
         }
-        // Rows would show between the buttons of the bar.
-        collectionView.bottomEdgeEffect.style = bottomBar == nil ? .automatic : .hard
         guard let bottomBar else { return }
         bottomBar.addInteraction(bottomBarEdge)
         // The undo message pulls towards the bottom and would flatten the bar.
@@ -147,6 +145,8 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         collectionView.dragInteractionEnabled = true
         collectionView.allowsMultipleSelectionDuringEditing = true
         collectionView.keyboardDismissMode = .interactive
+        // Rows would show through the bars at the bottom, and between their buttons.
+        collectionView.bottomEdgeEffect.style = .hard
         // Arrow keys walk through the sidebar's pages; elsewhere a row acts, so
         // it waits for the space bar.
         collectionView.selectionFollowsFocus = listAppearance == .sidebar

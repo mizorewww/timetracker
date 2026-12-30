@@ -128,6 +128,7 @@ final class HomeViewController: UIViewController {
         // Connect only the bottom scroll edge so the tab bar uses the system edge effect
         // while the top stays anchored to the pinned week strip.
         dayPage.collectionView.topEdgeEffect.isHidden = true
+        timeline.collectionView.bottomEdgeEffect.style = .hard
         setContentScrollView(nil, for: .top)
         showMode()
     }

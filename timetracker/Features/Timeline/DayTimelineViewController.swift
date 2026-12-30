@@ -149,6 +149,8 @@ final class DayTimelineViewController: UIViewController,
         emptyPlanHintLabel.numberOfLines = 0
         emptyPlanHintLabel.text = AppStrings.localized("timeline.emptyPlan.hint")
         for overlay in [columnDividerView, emptyPlanHintLabel, resizeOverlay, placeholderView] { collectionView.addSubview(overlay) }
+        // Cells go below other subviews. At the back, the edge effect of the bars covers these as well.
+        for background in [columnDividerView, emptyPlanHintLabel] { background.layer.zPosition = -1 }
 
         let stack = UIStackView(arrangedSubviews: [trayView, columnHeaderView, collectionView])
         stack.axis = .vertical

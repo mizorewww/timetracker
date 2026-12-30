@@ -119,6 +119,10 @@ final class TabShellController: UITabBarController, UITabBarControllerDelegate, 
         let host = UIVisualEffectView(effect: effect)
         host.cornerConfiguration = .capsule()
         timerBar.pin(to: host.contentView)
+        let edge = UIScrollEdgeElementContainerInteraction()
+        edge.scrollView = (selectedViewController as? UINavigationController)?.topViewController?.contentScrollView(for: .bottom)
+        edge.edge = .bottom
+        host.addInteraction(edge)
 
         view.addSubview(host)
         host.snp.makeConstraints { make in

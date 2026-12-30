@@ -15256,19 +15256,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tomorrow 9:00 AM"
+            "value": "Tomorrow Morning"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "明早 9 点"
+            "value": "明天早上"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "明早 9 點"
+            "value": "明天早上"
           }
         }
       }

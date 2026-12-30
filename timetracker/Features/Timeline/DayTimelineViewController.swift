@@ -22,7 +22,6 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    private static let messageHeight: CGFloat = 96
     private var store: TimeTrackerStore { context.store }
     private var currentDayKey: String { TaskRecurrenceDayKey.value(for: day, timeZone: Calendar.current.timeZone) }
 
@@ -75,6 +74,7 @@ final class DayTimelineViewController: UIViewController,
     private var activeResize: (lineID: UUID, dayKey: String, edge: TimelineResizeOverlayView.Edge, initial: DateInterval, current: DateInterval)?
     private var activeDrag: (lineID: UUID, sessionID: ObjectIdentifier, origin: CGPoint, moved: Bool)?
     private var activeDrop: (payload: TimelineDragPayload, viewPoint: CGPoint, lastStart: Date)?
+    private var dragStart: (day: Date, offsetY: CGFloat)?
     private var selectedAXColumn: DayTimelineColumnMode = .planOnly
     private var needsInitialScroll = true
     private var lastBoundsWidth: CGFloat = 0
@@ -95,8 +95,11 @@ final class DayTimelineViewController: UIViewController,
         trayView.canReturnToInbox = { [weak self] in self?.store.canReturnLineToInbox(lineID: $0) ?? false }
         trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) } }
         trayView.onForbiddenInboxDrop = { [weak self] in self?.context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: AppStrings.localized("timeline.inbox.cannotReturn")) }
+        trayView.onDragBegin = { [weak self] in self?.beginDrag() }
+        trayView.onDragEnd = { [weak self] in self?.endDrag() }
         trayView.onDrop = { [weak self] payload, toInbox in
             guard let self else { return }
+            dragStart = nil
             setSelectedLine(nil)
             if toInbox, let id = payload.draggedLineID, payload.canReturnToInbox {
                 planActions.perform { try self.store.returnPageLineToInbox(lineID: id) }
@@ -206,6 +209,12 @@ final class DayTimelineViewController: UIViewController,
         if activeResize == nil { rebuildSnapshot() }
     }
 
+    private func clampedOffsetY(_ y: CGFloat) -> CGFloat {
+        let inset = collectionView.adjustedContentInset
+        let maxY = max(-inset.top, collectionView.contentSize.height + inset.bottom - collectionView.bounds.height)
+        return min(max(-inset.top, y), maxY)
+    }
+
     private func scrollToDefaultPositionIfNeeded() {
         guard needsInitialScroll, let g = geometry, collectionView.bounds.height > 0 else { return }
         needsInitialScroll = false
@@ -214,13 +223,14 @@ final class DayTimelineViewController: UIViewController,
         let targetY: CGFloat = g.nowLineY.map { layout.collectionY(fromAxisY: $0) - viewportH * 0.30 }
             ?? firstOwn.map { layout.collectionY(fromAxisY: $0.lowerBound) - 24 }
             ?? (layout.collectionY(fromAxisY: g.axis.position(of: Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: g.dayInterval.start)!)) - 20)
-        collectionView.setContentOffset(CGPoint(x: 0, y: min(max(0, targetY), max(0, collectionView.contentSize.height - viewportH))), animated: false)
+        collectionView.setContentOffset(CGPoint(x: 0, y: clampedOffsetY(targetY)), animated: false)
     }
 
     func canAcceptDayDrop(_ session: any UIDropSession) -> Bool { TimelineDragPayload.from(session) != nil }
 
     @discardableResult
     func acceptDayDrop(_ session: any UIDropSession, on targetDay: Date) -> Bool {
+        dragStart = nil
         endDropPreview(clearSelection: true)
         guard let payload = TimelineDragPayload.from(session) else { return false }
         let cal = Calendar.current
@@ -403,12 +413,17 @@ final class DayTimelineViewController: UIViewController,
         if let target, !isHere { onSelectDay?(target) }
     }
 
-    /// Brings a block that changed above the message about it.
+    /// Scrolls just enough to show a block that is partly outside the visible viewport.
     func reveal(_ lineID: UUID) {
         updatePropertiesIfNeeded()
-        guard var frame = layout.frameForPlanBlock(lineID: lineID) else { return }
-        frame.size.height += Self.messageHeight
-        collectionView.scrollRectToVisible(frame, animated: true)
+        guard let frame = layout.frameForPlanBlock(lineID: lineID) else { return }
+        let inset = collectionView.adjustedContentInset
+        let visible = collectionView.bounds.inset(by: inset)
+        guard frame.minY < visible.minY || frame.maxY > visible.maxY else { return }
+        let targetY = (frame.minY < visible.minY || frame.height > visible.height)
+            ? frame.minY - inset.top
+            : frame.maxY - (collectionView.bounds.height - inset.bottom)
+        collectionView.setContentOffset(CGPoint(x: 0, y: clampedOffsetY(targetY)), animated: true)
     }
 
     // MARK: - Selection & Resize Overlay
@@ -470,9 +485,7 @@ final class DayTimelineViewController: UIViewController,
             }
             rebuildSnapshot()
             if let fixed, let oldY, let newY = geometry?.axis.position(of: fixed) {
-                let inset = collectionView.adjustedContentInset
-                let maxY = max(-inset.top, collectionView.contentSize.height + inset.bottom - collectionView.bounds.height)
-                collectionView.contentOffset.y = min(max(-inset.top, collectionView.contentOffset.y + newY - oldY), maxY)
+                collectionView.contentOffset.y = clampedOffsetY(collectionView.contentOffset.y + newY - oldY)
             }
         default: break
         }
@@ -561,8 +574,19 @@ final class DayTimelineViewController: UIViewController,
         return [payload.makeDragItem(title: item.presentation.title, symbolName: item.presentation.symbolName, tint: item.presentation.accentColor)]
     }
 
+    private func beginDrag() { dragStart = (day, collectionView.contentOffset.y) }
+
+    /// Not dropped anywhere, it goes back to the day it came from. A drop has cleared `dragStart`.
+    private func endDrag() {
+        if let start = dragStart, start.day != day { onSelectDay?(start.day) }
+        dragStart = nil
+    }
+
     /// The banner would catch what is dropped on it.
-    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) { UndoToast.dismiss(in: view.window) }
+    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
+        UndoToast.dismiss(in: view.window)
+        beginDrag()
+    }
 
     func collectionView(_: UICollectionView, canHandle session: any UIDropSession) -> Bool { activeResize == nil && layout.columnMetrics.plan != nil && TimelineDragPayload.from(session) != nil }
     func collectionView(_: UICollectionView, dropSessionDidEnd _: any UIDropSession) { endDropPreview() }
@@ -572,6 +596,7 @@ final class DayTimelineViewController: UIViewController,
             if activeDrag?.moved == true { setSelectedLine(nil) }
             activeDrag = nil
         }
+        endDrag()
     }
 
     func collectionView(_ cv: UICollectionView, dropSessionDidUpdate session: any UIDropSession, withDestinationIndexPath _: IndexPath?) -> UICollectionViewDropProposal {
@@ -599,13 +624,16 @@ final class DayTimelineViewController: UIViewController,
         return UICollectionViewDropProposal(operation: .move, intent: .unspecified)
     }
 
-    func collectionView(_: UICollectionView, dropSessionDidExit _: any UIDropSession) {
+    func collectionView(_ cv: UICollectionView, dropSessionDidExit _: any UIDropSession) {
         activeDrag?.moved = true
         endDropPreview(clearSelection: true)
+        // It scrolls by itself when the finger leaves over an edge.
+        if let start = dragStart, start.day == day { cv.contentOffset.y = start.offsetY }
     }
 
     func collectionView(_ cv: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
         activeDrag?.moved = true
+        dragStart = nil
         let finalDrop = activeDrop
         endDropPreview(clearSelection: true)
         guard let payload = finalDrop?.payload ?? TimelineDragPayload.from(coordinator.session), let g = geometry else { return }

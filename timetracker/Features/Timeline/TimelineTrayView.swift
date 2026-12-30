@@ -28,6 +28,8 @@ final class TimelineTrayView: UIView,
     var onTapReplan: (() -> Void)?
     var onDrop: ((TimelineDragPayload, _ toInbox: Bool) -> Void)?
     var onForbiddenInboxDrop: (() -> Void)?
+    var onDragBegin: (() -> Void)?
+    var onDragEnd: (() -> Void)?
 
     private let collectionView: UICollectionView
     private let emptyLabel = UILabel()
@@ -197,7 +199,12 @@ final class TimelineTrayView: UIView,
         return [payload.makeDragItem(title: chip.title, symbolName: chip.symbolName, tint: chip.tint)]
     }
 
-    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) { UndoToast.dismiss(in: window) }
+    func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
+        UndoToast.dismiss(in: window)
+        onDragBegin?()
+    }
+
+    func collectionView(_: UICollectionView, dragSessionDidEnd _: any UIDragSession) { onDragEnd?() }
 
     func dropInteraction(_: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { TimelineDragPayload.from(session)?.draggedLineID != nil }
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit _: any UIDropSession) { updateDropVisual(for: interaction, op: .cancel) }

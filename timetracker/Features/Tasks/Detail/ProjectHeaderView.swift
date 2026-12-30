@@ -15,8 +15,8 @@ final class ProjectHeaderView: UIView {
         let taskID: UUID
         let title: String
         let isCompleted: Bool
-        /// Which day of a repeating task this is.
-        let occurrenceText: String?
+        /// Which day of a repeating task this is, and when the task is scheduled.
+        let details: String?
         let visual: TaskVisualPresentation
         let attributeValues: TaskAttributeValues
         let attributeContext: TaskAttributeContext
@@ -51,7 +51,7 @@ final class ProjectHeaderView: UIView {
     private let completionButton = CompletionButton()
     private let titleView = PageTextView(isInteractiveWhenIdle: true)
     private let symbolButton = PressableButton(type: .system)
-    private let occurrenceLabel = UILabel()
+    private let detailsLabel = UILabel()
     private let chipsView = TaskAttributeChipsView()
     private let timerContainer = UIView()
     private let timerRow = UIStackView()
@@ -63,8 +63,8 @@ final class ProjectHeaderView: UIView {
     private let separator = UIView()
 
     private var completionCenterY: Constraint?
-    private var occurrenceTop: Constraint?
-    private var occurrenceBottom: Constraint?
+    private var detailsTop: Constraint?
+    private var detailsBottom: Constraint?
     private var symbolLeading: Constraint?
     private var timerLeading: Constraint?
     private var notesLeading: Constraint?
@@ -152,7 +152,7 @@ final class ProjectHeaderView: UIView {
             struckThrough: false
         )
 
-        occurrenceLabel.text = content.occurrenceText
+        detailsLabel.text = content.details
         var arranged: [UIView] = [symbolContainer, titleContainer, chipsView]
         if content.timerKind != nil { arranged.append(timerContainer) }
         if content.showsNotes { arranged.append(notesContainer) }
@@ -207,15 +207,15 @@ final class ProjectHeaderView: UIView {
             make.trailing.equalTo(titleContainer.layoutMarginsGuide)
         }
 
-        occurrenceLabel.font = .preferredFont(forTextStyle: .subheadline)
-        occurrenceLabel.textColor = .secondaryLabel
-        occurrenceLabel.adjustsFontForContentSizeCategory = true
-        occurrenceLabel.numberOfLines = 0
-        titleContainer.addSubview(occurrenceLabel)
-        occurrenceLabel.snp.makeConstraints { make in
-            occurrenceTop = make.top.equalTo(titleView.snp.bottom).constraint
+        detailsLabel.font = .preferredFont(forTextStyle: .subheadline)
+        detailsLabel.textColor = .secondaryLabel
+        detailsLabel.adjustsFontForContentSizeCategory = true
+        detailsLabel.numberOfLines = 0
+        titleContainer.addSubview(detailsLabel)
+        detailsLabel.snp.makeConstraints { make in
+            detailsTop = make.top.equalTo(titleView.snp.bottom).constraint
             make.horizontalEdges.equalTo(titleView)
-            occurrenceBottom = make.bottom.equalToSuperview().constraint
+            detailsBottom = make.bottom.equalToSuperview().constraint
         }
 
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
@@ -285,8 +285,8 @@ final class ProjectHeaderView: UIView {
         let verticalMargin = max(6, ceil((circleHeight - lineHeight) / 2))
         titleView.textContainerInset = .init(top: verticalMargin, left: 0, bottom: verticalMargin, right: 0)
         completionCenterY?.update(offset: verticalMargin + floor(lineHeight / 2))
-        occurrenceTop?.update(offset: -verticalMargin)
-        occurrenceBottom?.update(inset: verticalMargin)
+        detailsTop?.update(offset: -verticalMargin)
+        detailsBottom?.update(inset: verticalMargin)
 
         let titleLeading = completionButton.intrinsicContentSize.width + Self.titleSpacing
         symbolLeading?.update(offset: titleLeading)

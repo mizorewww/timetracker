@@ -14859,6 +14859,29 @@
         }
       }
     },
+    "task.attr.planned.valueFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduled %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排在%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排在%@"
+          }
+        }
+      }
+    },
     "task.attr.quantity": {
       "extractionState": "manual",
       "localizations": {

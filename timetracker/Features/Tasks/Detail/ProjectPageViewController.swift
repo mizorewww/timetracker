@@ -32,6 +32,7 @@ final class ProjectPageViewController: PageEditorViewController {
     /// The task before the title or the notes were typed in, which is one step once the editing ends.
     private var draftBeforeTitle: TaskEditorDraft?
     private var draftBeforeNotes: TaskEditorDraft?
+    private var plannedStarts: [UUID: [Date]] = [:]
     /// Done, with nothing left to do below them.
     private var finishedTasks: [TaskNode] = []
     /// What each task had when its chips were first shown here.
@@ -45,6 +46,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let runningSince: Date?
         let notes: String
         let showsNotes: Bool
+        let details: String?
         let revision: UInt64
     }
 
@@ -241,6 +243,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func makeSections() -> [ListSection] {
         guard let task = store.task(for: taskID) else { return [] }
+        plannedStarts = store.plannedStarts(from: Calendar.current.startOfDay(for: clock.now))
         let isLive = store.hasActiveTimer(inTaskSubtree: taskID)
         clock.refresh(isLive: isLive, showsSeconds: isLive && store.liveWorkedSeconds(for: taskID, at: clock.now) < 60)
         let workedSeconds = store.liveWorkedSeconds(for: taskID, at: clock.now)
@@ -290,11 +293,13 @@ final class ProjectPageViewController: PageEditorViewController {
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
 
+        let details = [occurrenceText(for: task), plannedText(for: task)].compactMap(\.self).joined(separator: " · ").nilIfEmpty
+
         let content = ProjectHeaderView.Content(
             taskID: task.id,
             title: titleText,
             isCompleted: actionTask.isCompleted,
-            occurrenceText: occurrenceText(for: task),
+            details: details,
             visual: visual,
             attributeValues: TaskAttributeValues(draft: draft),
             attributeContext: TaskAttributeContext(draft: draft, store: store),
@@ -360,6 +365,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 runningSince: activeSegment?.startedAt,
                 notes: notesText,
                 showsNotes: showsNotes,
+                details: details,
                 revision: store.taskReadModelRevision
             ),
             configuration: { _ in
@@ -663,6 +669,10 @@ final class ProjectPageViewController: PageEditorViewController {
         )
     }
 
+    private func plannedText(for task: TaskNode) -> String? {
+        TaskAttributeFormatter.plannedText(starts: plannedStarts[store.repeatingTaskID(for: task.id)] ?? [], now: clock.now)
+    }
+
     private func attributeDetails(for task: TaskNode, actionTask: TaskNode) -> [String] {
         let now = clock.now
         var details: [String] = []
@@ -672,6 +682,7 @@ final class ProjectPageViewController: PageEditorViewController {
         if let dueAt = task.dueAt {
             details.append(TaskAttributeFormatter.dueText(date: dueAt, now: now))
         }
+        if let planned = plannedText(for: task) { details.append(planned) }
         if let remindAt = task.remindAt {
             details.append(TaskAttributeFormatter.remindText(date: remindAt, now: now))
         }

@@ -36,17 +36,6 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
         updateSearchResults(for: search)
     }
 
-    /// Covers the page when nothing can be listed; nil shows the list.
-    func showEmptyState(_ configuration: UIContentUnavailableConfiguration?) {
-        var configuration = configuration
-        configuration?.background.backgroundColor = view.backgroundColor ?? Theme.background
-        if (contentUnavailableConfiguration == nil) == (configuration == nil) {
-            contentUnavailableConfiguration = configuration
-        } else {
-            Motion.crossfade(view) { self.contentUnavailableConfiguration = configuration }
-        }
-    }
-
     func updateSearchResults(for searchController: UISearchController) {
         let text = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard text != query else { return }

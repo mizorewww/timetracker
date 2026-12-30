@@ -16,14 +16,12 @@ final class AnalyticsHeatmapsViewController: ListViewController {
         let store = context.store
         clock.refresh(isLive: store.activeSegments.isEmpty == false)
         let snapshots = heatmaps.snapshots(from: store, now: clock.now)
-        let isEmpty = snapshots.isEmpty
-        contentUnavailableConfiguration = isEmpty ? emptyConfiguration : nil
+        showEmptyState(snapshots.isEmpty ? emptyConfiguration : nil)
         return ListSection.heatmaps(snapshots, presenter: self)
     }
 
     private var emptyConfiguration: UIContentUnavailableConfiguration {
         var configuration = UIContentUnavailableConfiguration.empty()
-        configuration.background.backgroundColor = .systemGroupedBackground
         configuration.image = UIImage(systemName: "square.grid.3x3")
         configuration.text = AppStrings.localized("analytics.heatmaps.empty.title")
         configuration.secondaryText = AppStrings.localized("analytics.heatmaps.empty.description")

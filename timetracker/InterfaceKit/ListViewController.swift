@@ -106,6 +106,21 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         didSet { if bottomMessage !== oldValue { viewIfLoaded?.setNeedsLayout() } }
     }
 
+    /// Fills the page when nothing can be listed; nil shows the list. It is behind the rows,
+    /// because `contentUnavailableConfiguration` hides the undo message from VoiceOver.
+    func showEmptyState(_ configuration: UIContentUnavailableConfiguration?) {
+        var configuration = configuration
+        // A list without sections has no color of its own.
+        configuration?.background.backgroundColor = view.backgroundColor
+        if let configuration, let shown = collectionView.backgroundView as? UIContentUnavailableView {
+            shown.configuration = configuration
+        } else if configuration != nil || collectionView.backgroundView != nil {
+            Motion.crossfade(collectionView) {
+                self.collectionView.backgroundView = configuration.map { UIContentUnavailableView(configuration: $0) }
+            }
+        }
+    }
+
     /// The page without the bar, for what else floats at the bottom.
     let areaAboveBottomBar = UILayoutGuide()
 

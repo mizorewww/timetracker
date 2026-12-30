@@ -19459,6 +19459,29 @@
         }
       }
     },
+    "timeline.actual.untrackedHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds a time record for this gap"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补录这段时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "補錄這段時間"
+          }
+        }
+      }
+    },
     "timeline.allDay": {
       "extractionState": "manual",
       "localizations": {
@@ -19592,6 +19615,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "刪除時間記錄"
+          }
+        }
+      }
+    },
+    "timeline.due.timeFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ due"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 截止"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 截止"
           }
         }
       }
@@ -20419,6 +20465,29 @@
         }
       }
     },
+    "timeline.undo.partDoneFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”: finished the %2$@ part"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”完成了 %2$@ 这一段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」完成了 %2$@ 這一段"
+          }
+        }
+      }
+    },
     "timeline.undo.removed": {
       "localizations": {
         "en": {
@@ -21180,19 +21249,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switched to “%@”"
+            "value": "Switched from “%2$@” to “%1$@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已切换到“%@”"
+            "value": "已从“%2$@”换到“%1$@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已切換到「%@」"
+            "value": "已從「%2$@」換到「%1$@」"
           }
         }
       }

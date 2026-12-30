@@ -3,6 +3,7 @@ import UIKit
 /// What a task's timer button does right now.
 enum TaskTimerActionKind: Hashable {
     case start
+    /// A start that stops the timers that run. The message after it names both.
     case switchTimer
     /// Only says that the timer runs.
     case running
@@ -10,7 +11,6 @@ enum TaskTimerActionKind: Hashable {
 
     var compactSystemImage: String {
         switch self {
-        // A tap starts the task either way. The word "Switch" stands only where there is room.
         case .start, .switchTimer: "play.circle.fill"
         case .running: "timer.circle.fill"
         case .stop: "stop.circle.fill"
@@ -19,8 +19,7 @@ enum TaskTimerActionKind: Hashable {
 
     var labeledSystemImage: String {
         switch self {
-        case .start: "play.fill"
-        case .switchTimer: "arrow.left.arrow.right"
+        case .start, .switchTimer: "play.fill"
         case .running: "timer"
         case .stop: "stop.fill"
         }
@@ -28,8 +27,7 @@ enum TaskTimerActionKind: Hashable {
 
     var title: String {
         switch self {
-        case .start: AppStrings.localized("timer.picker.action.start")
-        case .switchTimer: AppStrings.localized("timer.picker.action.switch")
+        case .start, .switchTimer: AppStrings.localized("timer.picker.action.start")
         case .running: AppStrings.running
         case .stop: AppStrings.localized("timer.action.stop")
         }
@@ -37,8 +35,7 @@ enum TaskTimerActionKind: Hashable {
 
     func accessibilityLabel(for taskTitle: String) -> String {
         let key = switch self {
-        case .start: "timer.picker.startTaskFormat"
-        case .switchTimer: "timer.picker.switchTaskFormat"
+        case .start, .switchTimer: "timer.picker.startTaskFormat"
         case .running: "timer.picker.runningTaskFormat"
         case .stop: "timer.action.stopTaskFormat"
         }
@@ -111,7 +108,7 @@ extension SceneContext {
         onStart: @escaping () -> Void = {}
     ) {
         let start = { [self] in
-            let wasRunning = store.activeSegments.isEmpty == false
+            let stopped = store.activeSegments.map(store.displayTitle).formatted(.list(type: .and).locale(AppStrings.resolvedLocale))
             let didStart = feedbackRouter.perform {
                 if let task = store.task(for: taskID) {
                     try store.startTask(task, movesToToday: movesToToday, alongside: alongside)
@@ -125,8 +122,8 @@ extension SceneContext {
                 onStart()
                 if alongside {
                     recordLatestTimerChange("timer.action.startAlongsideTaskFormat", message: "timer.toast.startedAlongsideFormat", taskTitle)
-                } else if wasRunning {
-                    recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle)
+                } else if stopped.isEmpty == false {
+                    recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle, from: stopped)
                 } else {
                     recordLatestTimerChange("timer.picker.startTaskFormat", message: "timer.toast.startedFormat", taskTitle)
                 }
@@ -135,7 +132,7 @@ extension SceneContext {
         guard alongside == false,
               store.activeSegments.contains(where: { $0.taskID != taskID && store.focusRun(of: $0) != nil })
         else { return start() }
-        confirmFocusEnd(message: nil, actionTitle: TaskTimerActionKind.switchTimer.title, action: start)
+        confirmFocusEnd(message: nil, actionTitle: TaskTimerActionKind.start.accessibilityLabel(for: store.taskDisplay(for: taskID).title), action: start)
     }
 
     /// Stops a timer. A focus session ends with its timer, so that is asked
@@ -184,7 +181,7 @@ extension SceneContext {
         }
     }
 
-    private func recordLatestTimerChange(_ nameKey: String, message messageKey: String, _ taskTitle: String) {
+    private func recordLatestTimerChange(_ nameKey: String, message messageKey: String, _ taskTitle: String, from stopped: String = "") {
         guard let latest = store.latestTimerChange(at: Date()),
               undoManager?.topTimerChange != latest.change
         else { return }
@@ -192,7 +189,7 @@ extension SceneContext {
         let actionName = String(format: AppStrings.localized(nameKey), taskTitle)
         UndoToast.show(
             onScreenOf: undoManager,
-            message: String(format: AppStrings.localized(messageKey), taskTitle),
+            message: String(format: AppStrings.localized(messageKey), taskTitle, stopped),
             actionName: actionName,
             timerChange: change
         ) { [feedbackRouter, store] in
@@ -218,7 +215,7 @@ extension SceneContext {
     }
 }
 
-/// Starts, switches to or stops a task's timer.
+/// Starts or stops a task's timer.
 final class TaskTimerButton: PressableButton {
     enum Style {
         case iconOnly
@@ -277,7 +274,7 @@ final class TaskTimerButton: PressableButton {
         case .quiet:
             configuration = .bare
             configuration.baseForegroundColor = kind == .stop ? .systemRed : .secondaryLabel
-            configuration.image = UIImage(systemName: (kind == .switchTimer ? .start : kind).labeledSystemImage)
+            configuration.image = UIImage(systemName: kind.labeledSystemImage)
             configuration.preferredSymbolConfigurationForImage = .init(textStyle: .body)
         case .prominent:
             configuration = .filled()

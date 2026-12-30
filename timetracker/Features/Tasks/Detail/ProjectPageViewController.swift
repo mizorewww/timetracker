@@ -962,7 +962,7 @@ final class ProjectPageViewController: PageEditorViewController {
     static func completedTimestampText(_ date: Date) -> String {
         let now = Date()
         let dayText = TaskAttributeFormatter.shortDayLabel(for: date, now: now)
-        let timeText = TimeDisplayFormatter.hourMinute(date, locale: AppStrings.resolvedLocale)
+        let timeText = TimeDisplayFormatter.hourMinute(date)
         return String(format: AppStrings.localized("project.completedAtFormat"), dayText, timeText)
     }
 

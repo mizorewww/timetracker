@@ -94,6 +94,35 @@ struct TimelineLinePresentation: Equatable {
     let accentColor: UIColor
     let isCompleted: Bool
     let minutes: Int
+    /// While it is not done.
+    let due: Due?
+
+    struct Due: Equatable {
+        let text: String
+        /// Past, or before the end of the plan.
+        let isLate: Bool
+
+        /// On the day itself the time is enough.
+        init(_ dueAt: Date, on day: Date, plannedEnd: Date?) {
+            text = TaskAttributeFormatter.hasExplicitDueTime(dueAt) && Calendar.current.isDate(dueAt, inSameDayAs: day)
+                ? String(format: AppStrings.localized("timeline.due.timeFormat"), TimeDisplayFormatter.hourMinute(dueAt))
+                : TaskAttributeFormatter.dueText(date: dueAt)
+            // A plan may end just when it is due.
+            isLate = TaskAttributeFormatter.isDueOverdue(dueAt, now: max(Date(), plannedEnd?.addingTimeInterval(-1) ?? day))
+        }
+
+        var color: UIColor { isLate ? .systemRed : .secondaryLabel }
+
+        /// A flag and `text` in one style.
+        static func flagged(_ text: String, font: UIFont, color: UIColor) -> NSAttributedString {
+            let flagged = NSMutableAttributedString(string: " \(text)")
+            if let flag = UIImage(systemName: "flag", withConfiguration: UIImage.SymbolConfiguration(font: font, scale: .small)) {
+                flagged.insert(NSAttributedString(attachment: NSTextAttachment(image: flag)), at: 0)
+            }
+            flagged.addAttributes([.font: font, .foregroundColor: color], range: NSRange(location: 0, length: flagged.length))
+            return flagged
+        }
+    }
 
     @MainActor
     init(line: PageLine, store: TimeTrackerStore) {
@@ -106,6 +135,9 @@ struct TimelineLinePresentation: Equatable {
         accentColor = UIColor.task(hex: visual.colorHex) ?? .systemBlue
         isCompleted = store.isPageLineCompleted(line)
         minutes = store.resolvedPlannedMinutes(for: line)
+        due = isCompleted ? nil : store.workTask(of: line)?.dueAt.map {
+            Due($0, on: TimelinePlanActions.day(startsAt: line.startsAt, dayKey: line.dayKey), plannedEnd: store.plannedInterval(for: line)?.end)
+        }
     }
 }
 
@@ -166,8 +198,13 @@ final class TimelinePlanActions {
         let title = presentation.stepText ?? presentation.title
         let day = Self.day(startsAt: line.startsAt, dayKey: line.dayKey)
         let name = String(format: AppStrings.localized(isCompleted ? "undo.page.dayCompleteFormat" : "undo.page.dayReopenFormat"), DayPageViewController.undoDayText(for: day), title)
-        let toastMessage = String(format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
-        return context.setCompletionWithUndo(name: name, toastIn: showsToast ? toastHost : nil, toastMessage: toastMessage, onUndone: { [onUndoNavigate] in
+        func message() -> String {
+            guard isCompleted, presentation.stepText == nil, let task = store.workTask(of: line), !task.isCompleted, !store.isTaskRecurrenceTemplate(task) else {
+                return String(format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
+            }
+            return String(format: AppStrings.localized("timeline.undo.partDoneFormat"), title, Self.placeText(PlanChange.Line(line, title: title), from: Calendar.current.startOfDay(for: Date())))
+        }
+        return context.setCompletionWithUndo(name: name, toastIn: showsToast ? toastHost : nil, toastMessage: message(), onUndone: { [onUndoNavigate] in
             onUndoNavigate?(lineID, day)
             onUndone?()
         }) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
@@ -234,17 +271,23 @@ final class TimelinePlanActions {
         add("page.menu.removeFromToday", "minus.circle", group: .leaveDay, destructive: true) { [self] in
             perform { try self.store.removePlannedPageLine(lineID: lineID) }
         }
-        if store.canReturnLineToInbox(lineID: lineID) {
-            add("timeline.action.returnToInbox", "tray", group: .leaveDay) { [self] in
-                perform { try self.store.returnPageLineToInbox(lineID: lineID) }
-            }
-        }
+        list.append(returnToInboxAction(lineID: lineID) { [self] in
+            perform { try self.store.returnPageLineToInbox(lineID: lineID) }
+        })
         return list
+    }
+
+    func returnToInboxAction(lineID: UUID, handler: @escaping () -> Void) -> RowAction {
+        RowAction(
+            title: AppStrings.localized("timeline.action.returnToInbox"), symbol: "tray", group: .leaveDay,
+            isEnabled: store.canReturnLineToInbox(lineID: lineID), disabledReason: AppStrings.localized("timeline.inbox.cannotReturn"),
+            handler: handler
+        )
     }
 
     // MARK: - Formatting
 
-    private static func day(startsAt: Date?, dayKey: String) -> Date {
+    static func day(startsAt: Date?, dayKey: String) -> Date {
         let calendar = Calendar.current
         return calendar.startOfDay(for: startsAt ?? TaskRecurrenceDayKey.date(from: dayKey, timeZone: calendar.timeZone) ?? Date())
     }

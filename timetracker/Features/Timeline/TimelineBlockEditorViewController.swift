@@ -151,27 +151,25 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 reload()
             },
             .control(id: "startTime", title: startTitle, make: { () -> UIStackView in
-                let (picker, toggle) = (UIDatePicker(), UISwitch())
-                picker.datePickerMode = .time
-                picker.preferredDatePickerStyle = .compact
-                (picker.accessibilityLabel, toggle.accessibilityLabel) = (startTitle, startTitle)
-                let stack = UIStackView(arrangedSubviews: [picker, toggle])
+                let toggle = UISwitch()
+                toggle.accessibilityLabel = startTitle
+                let stack = UIStackView(arrangedSubviews: [DateField(mode: .time), toggle])
                 stack.alignment = .center
                 stack.spacing = 8
                 return stack
             }, update: { [weak self] stack in
-                guard let self, let picker = stack.arrangedSubviews.first as? UIDatePicker, let toggle = stack.arrangedSubviews.last as? UISwitch else { return }
+                guard let self, let field = stack.arrangedSubviews.first as? DateField, let toggle = stack.arrangedSubviews.last as? UISwitch else { return }
                 if toggle.isOn != draft.hasStartTime { toggle.setOn(draft.hasStartTime, animated: stack.window != nil) }
                 toggle.onlyAction(for: .valueChanged) { [weak self, weak toggle] in
                     if let toggle { self?.draft.hasStartTime = toggle.isOn }
                     self?.reload()
                 }
-                picker.hide(when: !draft.hasStartTime)
-                picker.minimumDate = (isReplanning && cal.isDate(draft.day, inSameDayAs: today)) ? Date() : nil
-                if picker.date != draft.startTime { picker.date = draft.startTime }
-                picker.onlyAction(for: .valueChanged) { [weak self, weak picker] in
-                    if let self, let picker { draft.startTime = TimelineDateMath.movingTimeOfDay(picker.date, toDay: draft.day, calendar: cal) }
-                    self?.reload()
+                field.hide(when: !draft.hasStartTime)
+                let earliest = isReplanning && cal.isDate(draft.day, inSameDayAs: today) ? Date() : nil
+                field.configure(title: startTitle, date: draft.startTime, range: (earliest, nil)) { [weak self] in
+                    guard let self else { return }
+                    draft.startTime = TimelineDateMath.movingTimeOfDay($0, toDay: draft.day, calendar: cal)
+                    reload()
                 }
             }),
             .control(id: "duration", title: durTitle, subtitle: durationCaption, make: { () -> UIStackView in
@@ -218,12 +216,14 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 .filter { $0.id != editedLine?.id }
                 .compactMap { TimelineLinePresentation(line: $0, store: store).title.nilIfEmpty }
             if !conflicts.isEmpty {
-                timeRows.append(.message(id: "conflictWarning", text: String(format: AppStrings.localized("timeline.editor.conflictWarningFormat"), conflicts.joined(separator: "、")), symbol: "exclamationmark.triangle.fill", color: .systemOrange))
+                timeRows.append(.message(id: "conflictWarning", text: String(format: AppStrings.localized("timeline.editor.conflictWarningFormat"), conflicts.joined(separator: "、")), symbol: "exclamationmark.triangle.fill", color: Theme.conflict))
             }
         }
 
-        if let due = draft.selectedTaskID.flatMap(store.task(for:))?.dueAt {
-            timeRows.append(.text(id: "due", title: TaskAttributeFormatter.dueText(date: due)))
+        if let dueAt = (editedLine.flatMap(store.workTask) ?? draft.selectedTaskID.flatMap(store.task(for:)))?.dueAt {
+            let end = resolvedStart?.addingTimeInterval(TimeInterval(draft.durationMinutes * 60))
+            let isLate = TimelineLinePresentation.Due(dueAt, on: draft.day, plannedEnd: end).isLate
+            timeRows.append(.message(id: "due", text: TaskAttributeFormatter.dueText(date: dueAt), symbol: "flag", color: isLate ? .systemRed : .secondaryLabel))
         }
 
         var sections = [
@@ -235,7 +235,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             let indexed = Array(actions.lineActions(lineID: line.id).enumerated())
             func button(_ idx: Int, _ action: RowAction) -> ListRow {
                 let leaves = action.group == .leaveDay
-                return .button(id: "action.\(idx)", title: action.title, symbol: action.symbol, isDestructive: action.isDestructive, isEnabled: leaves || canSave) { [weak self] in
+                return .button(id: "action.\(idx)", title: action.title, symbol: action.symbol, isDestructive: action.isDestructive, isEnabled: action.isEnabled && (leaves || canSave)) { [weak self] in
                     guard let self, !isClosing else { return }
                     if leaves {
                         isClosing = true
@@ -252,7 +252,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             let primary = indexed.filter { $0.element.group != .leaveDay }.map(button)
             if !primary.isEmpty { sections.append(ListSection(id: "actions", rows: primary)) }
             for (idx, action) in indexed where action.group == .leaveDay {
-                sections.append(ListSection(id: "leaving.\(idx)", rows: [button(idx, action)]))
+                sections.append(ListSection(id: "leaving.\(idx)", footer: action.isEnabled ? nil : action.disabledReason, rows: [button(idx, action)]))
             }
         } else if case let .create(_, _, _, taskID?) = mode {
             sections.append(ListSection(id: "actions", rows: [

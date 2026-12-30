@@ -79,12 +79,11 @@ enum TimeDisplayFormatter {
 
     nonisolated static func hourMinute(
         _ date: Date,
-        calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent
     ) -> String {
         date.formatted(
             Date.FormatStyle(
-                locale: locale,
+                locale: .autoupdatingCurrent,
                 calendar: calendar,
                 timeZone: calendar.timeZone
             )
@@ -95,12 +94,11 @@ enum TimeDisplayFormatter {
 
     nonisolated static func monthDayHourMinute(
         _ date: Date,
-        calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent
     ) -> String {
         date.formatted(
             Date.FormatStyle(
-                locale: locale,
+                locale: .autoupdatingCurrent,
                 calendar: calendar,
                 timeZone: calendar.timeZone
             )

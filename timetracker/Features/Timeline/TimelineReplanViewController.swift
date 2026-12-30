@@ -76,10 +76,11 @@ final class TimelineReplanViewController: ListViewController {
         let slot = actions.firstFreeSlot(on: Date(), durationMinutes: item.presentation.minutes, ignoringLineID: item.lineID)
         let moveTitle = String(format: AppStrings.localized(slot.isToday ? "timeline.replan.moveTodayFormat" : "timeline.replan.moveTomorrowFormat"), TimeDisplayFormatter.hourMinute(slot.startsAt))
         let duration = DurationFormatter.compact(item.presentation.minutes * 60)
+        let dayText = TimelinePlanActions.relativeDayPrefix(TimelinePlanActions.day(startsAt: item.originalStartsAt, dayKey: item.originalDayKey), relativeTo: Calendar.current.startOfDay(for: Date()))
         let timeText = if let start = item.originalStartsAt {
-            "\(TimelinePlanActions.relativeDayPrefix(start, relativeTo: Calendar.current.startOfDay(for: Date()))) \(TimeDisplayFormatter.hourMinute(start))–\(TimeDisplayFormatter.hourMinute(start.addingTimeInterval(TimeInterval(item.presentation.minutes * 60)))) · \(duration)"
+            "\(dayText) \(TimeDisplayFormatter.hourMinute(start))–\(TimeDisplayFormatter.hourMinute(start.addingTimeInterval(TimeInterval(item.presentation.minutes * 60)))) · \(duration)"
         } else {
-            "\(AppStrings.localized("timeline.replan.unscheduled")) · \(duration)"
+            "\(dayText) · \(AppStrings.localized("timeline.replan.unscheduled")) · \(duration)"
         }
         let subtitle = [timeText, item.presentation.stepText].compactMap(\.self).joined(separator: " · ")
 
@@ -124,18 +125,18 @@ final class TimelineReplanViewController: ListViewController {
                 self?.resolve { try $0.removePlannedPageLine(lineID: item.lineID) }
             },
         ]
-        // Last and apart, so that its coming and going moves nothing.
-        let inboxRows = store.canReturnLineToInbox(lineID: item.lineID) ? [
-            row("timeline.replan.returnInbox", "timeline.action.returnToInbox", "tray") { [weak self] in
-                self?.resolve { try $0.returnPageLineToInbox(lineID: item.lineID) }
-            },
-        ] : []
+        let inbox = actions.returnToInboxAction(lineID: item.lineID) { [weak self] in
+            self?.resolve { try $0.returnPageLineToInbox(lineID: item.lineID) }
+        }
+        var inboxRow = ListRow.button(id: "timeline.replan.returnInbox.\(currentIndex)", title: inbox.title, symbol: inbox.symbol, isEnabled: inbox.isEnabled, action: inbox.handler)
+        inboxRow.identifier = "timeline.replan.returnInbox"
         return [
             ListSection(id: "summary", rows: [summary]),
             ListSection(id: "primary", rows: [moveRow]),
             ListSection(id: "resolve", rows: resolveRows),
             ListSection(id: "remove", rows: removeRows),
-        ] + (inboxRows.isEmpty ? [] : [ListSection(id: "inbox", rows: inboxRows)])
+            ListSection(id: "inbox", footer: inbox.isEnabled ? nil : inbox.disabledReason, rows: [inboxRow]),
+        ]
     }
 
     private func resolve(_ command: (TimeTrackerStore) throws -> PlanChange?) {

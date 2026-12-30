@@ -27,7 +27,7 @@ final class TaskPickerViewController: SearchableListViewController {
     /// Whether the task that is chosen stops the running ones.
     private lazy var alongsideControl: UISegmentedControl = {
         let control = UISegmentedControl(items: [
-            TaskTimerActionKind.switchTimer.title, AppStrings.localized("timer.action.startAlongside"),
+            AppStrings.localized("timer.picker.action.switch"), AppStrings.localized("timer.action.startAlongside"),
         ])
         control.selectedSegmentIndex = 0
         control.accessibilityIdentifier = "timer.picker.alongside"

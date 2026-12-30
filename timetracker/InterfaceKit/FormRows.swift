@@ -158,19 +158,8 @@ extension ListRow {
         range: (minimum: Date?, maximum: Date?) = (nil, nil),
         onChange: @escaping (Date) -> Void
     ) -> ListRow {
-        control(id: id, title: title, make: {
-            let picker = UIDatePicker()
-            picker.preferredDatePickerStyle = .compact
-            return picker
-        }, update: { (picker: UIDatePicker) in
-            picker.datePickerMode = mode
-            picker.minimumDate = range.minimum
-            picker.maximumDate = range.maximum
-            if picker.date != date { picker.date = date }
-            picker.accessibilityLabel = title
-            picker.onlyAction(for: .valueChanged) { [weak picker] in
-                if let picker { onChange(picker.date.keepingSeconds(of: date)) }
-            }
+        control(id: id, title: title, make: { DateField(mode: mode) }, update: { field in
+            field.configure(title: title, date: date, range: range) { onChange($0.keepingSeconds(of: date)) }
         })
     }
 

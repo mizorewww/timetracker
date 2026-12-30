@@ -74,8 +74,8 @@ nonisolated extension PageLine {
         taskID.map { recurrence.workTaskID(for: $0, on: dayKey) }
     }
 
-    /// Whether ticking marks only this line: it names a step, or a repeating
-    /// task that has no task on this day.
+    /// Whether ticking never completes the task: the line names a step, or a
+    /// repeating task that has no task on this day.
     func keepsOwnCompletion(in recurrence: TaskRecurrenceFacts) -> Bool {
         hasCustomStep || workTaskID(in: recurrence).map(recurrence.isRepeating) ?? true
     }
@@ -89,10 +89,6 @@ nonisolated extension PageLine {
 
     func isCompleted(taskByID: [UUID: TaskNode], recurrence: TaskRecurrenceFacts) -> Bool {
         guard kind == .task else { return false }
-        let taskCompleted = workTaskID(in: recurrence).flatMap { taskByID[$0]?.isCompleted }
-        if keepsOwnCompletion(in: recurrence) {
-            return completedAt != nil || taskCompleted == true
-        }
-        return taskCompleted ?? (completedAt != nil)
+        return completedAt != nil || workTaskID(in: recurrence).flatMap { taskByID[$0]?.isCompleted } == true
     }
 }

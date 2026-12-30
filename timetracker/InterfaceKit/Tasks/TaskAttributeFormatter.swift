@@ -262,11 +262,7 @@ nonisolated enum TaskAttributeFormatter {
     ) -> String {
         let dayText = shortDayLabel(for: date, now: now, calendar: calendar)
         if hasExplicitDueTime(date, calendar: calendar) {
-            let timeText = TimeDisplayFormatter.hourMinute(
-                date,
-                calendar: calendar,
-                locale: AppStrings.resolvedLocale
-            )
+            let timeText = TimeDisplayFormatter.hourMinute(date, calendar: calendar)
             return String(
                 format: AppStrings.localized("task.attr.due.valueWithTimeFormat"),
                 dayText,
@@ -299,7 +295,7 @@ nonisolated enum TaskAttributeFormatter {
         now: Date = Date(),
         calendar: Calendar = .autoupdatingCurrent
     ) -> String {
-        let timeText = TimeDisplayFormatter.hourMinute(date, calendar: calendar, locale: AppStrings.resolvedLocale)
+        let timeText = TimeDisplayFormatter.hourMinute(date, calendar: calendar)
         if calendar.isDate(date, inSameDayAs: now) {
             return String(format: AppStrings.localized("task.attr.remind.timeOnlyFormat"), timeText)
         }

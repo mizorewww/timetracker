@@ -238,19 +238,19 @@ extension SceneContext {
         return true
     }
 
-    /// Checks something off, or on again. Undo writes back the exact prior times
+    /// Checks something off, or on again. The message is made after that. Undo writes back the exact prior times
     /// without registering redo.
     @discardableResult
     func setCompletionWithUndo(
         name: String,
         toastIn host: UIViewController?,
-        toastMessage: String,
+        toastMessage: @autoclosure () -> String,
         onUndone: (() -> Void)? = nil,
         apply: (TimeTrackerStore) throws -> CompletionChange
     ) -> Bool {
         guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
         guard change.lines.isEmpty == false || change.tasks.isEmpty == false else { return true }
-        registerUndo(name: name, toastIn: host, message: toastMessage, onUndone: onUndone) {
+        registerUndo(name: name, toastIn: host, message: toastMessage(), onUndone: onUndone) {
             try $0.restoreCompletion(change)
             return true
         }

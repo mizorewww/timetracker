@@ -125,12 +125,13 @@ struct StoreScopedPageLineCommandCoordinator {
 
     /// Ticks the task of the line, or only the line where it `keepsOwnCompletion`.
     /// Taking that tick off reopens the task too, or the line would stay done.
+    /// Without a `date` it keeps the time from before, or takes `now`.
     static func setCompleted(
-        _ line: PageLine, isCompleted: Bool, recurrence: TaskRecurrenceFacts, now: Date,
+        _ line: PageLine, isCompleted: Bool, at date: Date? = nil, recurrence: TaskRecurrenceFacts, now: Date,
         tasks: SwiftDataTaskRepository, recordingIn change: inout CompletionChange
     ) throws {
         let keepsOwn = line.keepsOwnCompletion(in: recurrence)
-        let next = { (completedAt: Date?) in isCompleted ? completedAt ?? now : nil }
+        let next = { (completedAt: Date?) in isCompleted ? date ?? completedAt ?? now : nil }
         if keepsOwn {
             line.setCompletedAt(next(line.completedAt), now: now, deviceID: tasks.deviceID, recordingIn: &change)
         }

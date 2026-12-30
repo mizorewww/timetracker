@@ -214,7 +214,7 @@ nonisolated struct CommandLineService: Sendable {
         try adjustSessionsAndPomodoro(
             upsertedSessions: upsertedByTable["sessions"] ?? [], upsertedSegments: upsertedByTable["segments"] ?? [],
             upsertedRuns: upsertedByTable["pomodoroRuns"] ?? [], deletedSegSessions: deletedSegSessions,
-            preSegments: preState["segments"] ?? [:], ledger: ledger, now: now, deviceID: deviceID, reader: reader
+            preSegments: preState["segments"] ?? [:], ledger: ledger, reader: reader
         )
 
         let bounded = (upsertsByTable["sessions"] ?? []).filter { $0.after!.keys.contains { isSessionBound($0, of: "sessions") } }
@@ -568,7 +568,7 @@ nonisolated struct CommandLineService: Sendable {
     private func adjustSessionsAndPomodoro(
         upsertedSessions: Set<UUID>, upsertedSegments: Set<UUID>, upsertedRuns: Set<UUID>,
         deletedSegSessions: Set<UUID>, preSegments: [UUID: [String: JSONValue]],
-        ledger: LedgerTransaction, now _: Date, deviceID _: String, reader: DatabaseReader
+        ledger: LedgerTransaction, reader: DatabaseReader
     ) throws {
         guard !upsertedSessions.isEmpty || !upsertedSegments.isEmpty || !deletedSegSessions.isEmpty else { return }
         let liveSegs = try DatabaseSchema.segmentsTable.fetchWinners(reader: reader).filter { $0.deletedAt == nil }

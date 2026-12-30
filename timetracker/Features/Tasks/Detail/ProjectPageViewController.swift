@@ -970,12 +970,9 @@ final class ProjectPageViewController: PageEditorViewController {
         guard let task = store.task(for: targetTaskID) else { return }
         let previous = TaskAttributeValues(draft: store.editorDraft(for: task))
         guard previous != nextValues else { return }
-        let message = String(
-            format: AppStrings.localized("project.undo.taskFormat"),
-            task.title, Self.attributeUndoMessage(from: previous, to: nextValues)
-        )
-        let attributeName = AppStrings.localized(Self.changedAttributeNameKey(from: previous, to: nextValues))
-        let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, attributeName)
+        let change = Self.attributeChange(from: previous, to: nextValues)
+        let message = String(format: AppStrings.localized("project.undo.taskFormat"), task.title, change.message)
+        let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, change.name)
         if TaskAttributeChipsView.save(
             values: nextValues,
             forTaskID: targetTaskID,
@@ -1008,45 +1005,35 @@ final class ProjectPageViewController: PageEditorViewController {
         return String(format: AppStrings.localized("project.completedAtFormat"), dayText, timeText)
     }
 
-    private static func changedAttributeNameKey(
+    /// The name of the changed attribute, and what it says now. A date says by itself
+    /// which one it is; the other values need the name.
+    private static func attributeChange(
         from previous: TaskAttributeValues,
         to next: TaskAttributeValues
-    ) -> String {
-        if previous.startDayKey != next.startDayKey { return "task.attr.start" }
-        if previous.dueAt != next.dueAt { return "task.attr.due" }
-        if previous.remindAt != next.remindAt { return "task.attr.remind" }
-        if previous.recurrence != next.recurrence { return "task.attr.repeat" }
-        if previous.estimatedMinutes != next.estimatedMinutes { return "task.attr.estimate" }
-        return "task.attr.quantity"
-    }
-
-    /// A date says by itself which one it is. The other values need the name of the attribute.
-    private static func attributeUndoMessage(
-        from previous: TaskAttributeValues,
-        to next: TaskAttributeValues
-    ) -> String {
-        func named(_ nameKey: String, _ value: String?) -> String {
-            String(
+    ) -> (name: String, message: String) {
+        func change(_ nameKey: String, _ value: String?, isDate: Bool = false) -> (name: String, message: String) {
+            let name = AppStrings.localized(nameKey)
+            if isDate, let value { return (name, value) }
+            return (name, String(
                 format: AppStrings.localized("project.undo.attributeFormat"),
-                AppStrings.localized(nameKey),
-                value ?? AppStrings.localized("project.undo.clearedAttribute")
-            )
+                name, value ?? AppStrings.localized("project.undo.clearedAttribute")
+            ))
         }
         if previous.startDayKey != next.startDayKey {
-            return TaskAttributeFormatter.startDayText(dayKey: next.startDayKey) ?? named("task.attr.start", nil)
+            return change("task.attr.start", TaskAttributeFormatter.startDayText(dayKey: next.startDayKey), isDate: true)
         }
         if previous.dueAt != next.dueAt {
-            return next.dueAt.map { TaskAttributeFormatter.dueText(date: $0) } ?? named("task.attr.due", nil)
+            return change("task.attr.due", next.dueAt.map { TaskAttributeFormatter.dueText(date: $0) }, isDate: true)
         }
         if previous.remindAt != next.remindAt {
-            return next.remindAt.map { TaskAttributeFormatter.remindText(date: $0) } ?? named("task.attr.remind", nil)
+            return change("task.attr.remind", next.remindAt.map { TaskAttributeFormatter.remindText(date: $0) }, isDate: true)
         }
         if previous.recurrence != next.recurrence {
-            return named("task.attr.repeat", TaskAttributeFormatter.recurrenceText(draft: next.recurrence))
+            return change("task.attr.repeat", TaskAttributeFormatter.recurrenceText(draft: next.recurrence))
         }
         if previous.estimatedMinutes != next.estimatedMinutes {
-            return named("task.attr.estimate", TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes))
+            return change("task.attr.estimate", TaskAttributeFormatter.estimateText(minutes: next.estimatedMinutes))
         }
-        return named("task.attr.quantity", next.quantityGoal.map { TaskAttributeFormatter.quantityText(goal: $0) })
+        return change("task.attr.quantity", next.quantityGoal.map { TaskAttributeFormatter.quantityText(goal: $0) })
     }
 }

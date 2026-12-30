@@ -213,22 +213,14 @@ final class DayPageViewController: PageEditorViewController {
     /// A line with a step of its own has a tick for the step, so the whole task needs another.
     private func wholeTaskAction(for line: PageEditorLine) -> RowAction? {
         guard line.isStep, let task = workTask(of: line), !store.isTaskRecurrenceTemplate(task) else { return nil }
-        let isCompleted = task.isCompleted == false
-        func text(_ completed: String, _ reopened: String) -> String {
-            String(format: AppStrings.localized(isCompleted ? completed : reopened), task.title)
-        }
-        let name = text("undo.task.completeFormat", "undo.task.reopenFormat")
-        let message = text("tasks.undo.completedFormat", "tasks.undo.reopenedFormat")
         return RowAction(
-            title: AppStrings.localized(isCompleted ? "page.menu.completeWholeTask" : "page.menu.reopenWholeTask"),
-            symbol: isCompleted ? "checkmark.circle" : "arrow.uturn.backward.circle",
+            title: AppStrings.localized(task.isCompleted ? "page.menu.reopenWholeTask" : "page.menu.completeWholeTask"),
+            symbol: task.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle",
             tint: .systemGreen
         ) { [weak self] in
             guard let self else { return }
             settle()
-            context.setCompletionWithUndo(name: name, toastIn: self, toastMessage: message) {
-                try $0.setTasksCompleted(taskIDs: [task.id], isCompleted: isCompleted)
-            }
+            TaskActions.toggleCompleted([task], in: context, presenter: self)
         }
     }
 

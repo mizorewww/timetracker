@@ -149,9 +149,11 @@ extension UIViewController {
 extension SceneContext {
     /// Registers one non-redoable undo step (showing an `UndoToast` when `host`
     /// is provided) whose closure returns whether the undo applied or should be
-    /// refused with `refusal`; thrown errors go through `feedbackRouter`.
+    /// refused with `refusal`; thrown errors go through `feedbackRouter`. Both texts name the
+    /// day they are `about`, unless it is today.
     func registerUndo(
         name: String,
+        about day: Date? = nil,
         toastIn host: UIViewController? = nil,
         avoiding usedView: UIView? = nil,
         message: String? = nil,
@@ -160,6 +162,11 @@ extension SceneContext {
         refusal: String = AppStrings.localized("undo.refused.itemChanged"),
         _ undo: @escaping (TimeTrackerStore) throws -> Bool
     ) {
+        func dated(_ text: String) -> String {
+            guard let day, Calendar.current.isDateInToday(day) == false else { return text }
+            return String(format: AppStrings.localized("undo.otherDayFormat"), text, DayPageViewController.undoDayText(for: day))
+        }
+        let name = dated(name), message = message.map(dated)
         let step: () -> UndoStepOutcome = { [feedbackRouter, store] in
             guard let didUndo = feedbackRouter.perform({ try undo(store) }) else {
                 return .failed
@@ -218,6 +225,7 @@ extension SceneContext {
     @discardableResult
     func performRecordChange(
         name: String,
+        about day: Date? = nil,
         toastIn host: UIViewController? = nil,
         toastMessage: String? = nil,
         onError: ((Error) -> Void)? = nil,
@@ -237,6 +245,7 @@ extension SceneContext {
         guard change.isEmpty == false else { return true }
         registerUndo(
             name: name,
+            about: day,
             toastIn: host,
             message: toastMessage,
             refusal: AppStrings.localized("undo.refused.recordChanged")
@@ -249,6 +258,7 @@ extension SceneContext {
     @discardableResult
     func setCompletionWithUndo(
         name: String,
+        about day: Date? = nil,
         toastIn host: UIViewController?,
         toastMessage: @autoclosure () -> String,
         onUndone: (() -> Void)? = nil,
@@ -256,7 +266,7 @@ extension SceneContext {
     ) -> Bool {
         guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
         guard change.lines.isEmpty == false || change.tasks.isEmpty == false else { return true }
-        registerUndo(name: name, toastIn: host, message: toastMessage(), onUndone: onUndone) {
+        registerUndo(name: name, about: day, toastIn: host, message: toastMessage(), onUndone: onUndone) {
             try $0.restoreCompletion(change)
             return true
         }

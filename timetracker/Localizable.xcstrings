@@ -22278,48 +22278,25 @@
         }
       }
     },
-    "undo.page.dayCompleteFormat": {
+    "undo.otherDayFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Complete “%2$@” on %1$@"
+            "value": "%1$@ · %2$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "完成 %1$@ 的“%2$@”"
+            "value": "%1$@ · %2$@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "完成 %1$@ 的「%2$@」"
-          }
-        }
-      }
-    },
-    "undo.page.dayReopenFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reopen “%2$@” on %1$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新打开 %1$@ 的“%2$@”"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新打開 %1$@ 的「%2$@」"
+            "value": "%1$@ · %2$@"
           }
         }
       }

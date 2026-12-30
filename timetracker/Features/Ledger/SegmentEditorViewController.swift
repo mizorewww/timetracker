@@ -135,6 +135,7 @@ final class SegmentEditorViewController: LedgerEditorViewController {
         let host = toastHostBelowSheet
         let deleted = context.performRecordChange(
             name: name,
+            about: initialDraft.startedAt,
             toastIn: host,
             toastMessage: toastMessage,
             onError: { [weak self] in self?.handleFailure($0, titleKey: "segment.delete.error.title") },

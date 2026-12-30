@@ -491,7 +491,8 @@ final class DayTimelineViewController: UIViewController,
             activeResize = (lineID, line.dayKey, edge, interval, interval)
             resizeOverlay.setChromeVisible(false)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            showPlaceholder(for: interval, ignoringLineID: lineID, in: g)
+            // A quick finger may be where it wants to be by now, and not move again.
+            fallthrough
         case .changed:
             guard var r = activeResize else { return }
             let updated = g.resizedInterval(initial: r.initial, movesStart: r.edge == .top, dy: dy)

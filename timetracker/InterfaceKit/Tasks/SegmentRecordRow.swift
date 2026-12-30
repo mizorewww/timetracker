@@ -160,7 +160,7 @@ final class SegmentRecordView: UIStackView {
                 ? AppStrings.localized("common.now")
                 : TimeDisplayFormatter.hourMinute(endedAt ?? startedAt)
             let start = if let startedEarlier {
-                TimelinePlanActions.relativeDayPrefix(startedEarlier, relativeTo: startedAt)
+                TaskAttributeFormatter.shortDayLabel(for: startedEarlier, now: startedAt, namesWeekdays: false)
                     + " " + TimeDisplayFormatter.hourMinute(startedEarlier)
             } else if showsDate {
                 TimeDisplayFormatter.monthDayHourMinute(startedAt)

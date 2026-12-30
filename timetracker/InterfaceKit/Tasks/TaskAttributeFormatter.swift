@@ -209,38 +209,37 @@ nonisolated enum TaskAttributeFormatter {
 
     // MARK: - Formatting
 
+    /// "Today", and so on, as seen from `now`, a weekday within the week if it `namesWeekdays`, or the date.
     static func shortDayLabel(
         for date: Date,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent,
+        namesWeekdays: Bool = true,
+        inSentence: Bool = false
     ) -> String {
-        let resolvedLocale = AppStrings.resolvedLocale
-        let today = calendar.startOfDay(for: now)
-        let day = calendar.startOfDay(for: date)
-        let offset = calendar.dateComponents([.day], from: today, to: day).day
-
-        switch offset {
-        case 0:
-            return AppStrings.localized("task.attr.today")
-        case 1:
-            return AppStrings.localized("task.attr.tomorrow")
-        case -1:
-            return AppStrings.localized("task.attr.yesterday")
-        case let value? where value >= 2 && value <= 6:
+        func named(_ key: String) -> String {
+            let name = AppStrings.localized(key)
+            return inSentence ? name.lowercased(with: AppStrings.resolvedLocale) : name
+        }
+        switch calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day {
+        case 0: return named("task.attr.today")
+        case 1: return named("task.attr.tomorrow")
+        case -1: return named("task.attr.yesterday")
+        case let value? where namesWeekdays && (2 ... 6).contains(value):
             return date.formatted(
-                Date.FormatStyle(locale: resolvedLocale, calendar: calendar, timeZone: calendar.timeZone)
+                Date.FormatStyle(locale: AppStrings.resolvedLocale, calendar: calendar, timeZone: calendar.timeZone)
                     .weekday(.abbreviated)
             )
-        default:
-            let sameYear = calendar.component(.year, from: day) == calendar.component(.year, from: today)
-            var style = Date.FormatStyle(locale: resolvedLocale, calendar: calendar, timeZone: calendar.timeZone)
-                .month(.abbreviated)
-                .day()
-            if sameYear == false {
-                style = style.year()
-            }
-            return date.formatted(style)
+        default: return dateText(for: date, now: now, calendar: calendar)
         }
+    }
+
+    /// The date, with the year when it is not that of `now`.
+    static func dateText(for date: Date, now: Date = Date(), calendar: Calendar = .autoupdatingCurrent) -> String {
+        let style = Date.FormatStyle(locale: AppStrings.resolvedLocale, calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated)
+            .day()
+        return date.formatted(calendar.isDate(date, equalTo: now, toGranularity: .year) ? style : style.year())
     }
 
     static func startDayText(
@@ -264,7 +263,7 @@ nonisolated enum TaskAttributeFormatter {
     ) -> String {
         let isOtherDay = day.map { calendar.isDate($0, inSameDayAs: now) == false } ?? false
         let dayText = isOtherDay
-            ? DayPageViewController.undoDayText(for: date, now: now, calendar: calendar)
+            ? dateText(for: date, now: now, calendar: calendar)
             : shortDayLabel(for: date, now: now, calendar: calendar)
         if hasExplicitDueTime(date, calendar: calendar) {
             let timeText = TimeDisplayFormatter.hourMinute(date, calendar: calendar)

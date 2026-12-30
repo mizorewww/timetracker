@@ -174,7 +174,7 @@ extension SceneContext {
     ) {
         func dated(_ text: String) -> String {
             guard let day, Calendar.current.isDateInToday(day) == false else { return text }
-            return String(format: AppStrings.localized("undo.otherDayFormat"), text, DayPageViewController.undoDayText(for: day))
+            return String(format: AppStrings.localized("undo.otherDayFormat"), text, TaskAttributeFormatter.dateText(for: day))
         }
         let name = dated(name), message = message.map(dated)
         let step: () -> UndoStepOutcome = { [feedbackRouter, store] in

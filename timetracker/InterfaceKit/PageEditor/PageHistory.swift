@@ -117,7 +117,7 @@ final class PageHistory {
         switch page {
         case let .day(key):
             let day = TaskRecurrenceDayKey.date(from: key, timeZone: Calendar.current.timeZone) ?? Date()
-            return String(format: AppStrings.localized("undo.page.diaryFormat"), DayPageViewController.undoDayText(for: day))
+            return String(format: AppStrings.localized("undo.page.diaryFormat"), TaskAttributeFormatter.dateText(for: day))
         case let .project(taskID):
             return store.task(for: taskID)?.title ?? ""
         }

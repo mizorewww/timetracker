@@ -81,7 +81,7 @@ final class TimelineReplanViewController: ListViewController {
         let slot = actions.firstFreeSlot(on: Date(), durationMinutes: item.presentation.minutes, ignoringLineID: item.lineID)
         let moveTitle = String(format: AppStrings.localized(slot.isToday ? "timeline.replan.moveTodayFormat" : "timeline.replan.moveTomorrowFormat"), TimeDisplayFormatter.hourMinute(slot.startsAt))
         let duration = DurationFormatter.compact(item.presentation.minutes * 60)
-        let dayText = TimelinePlanActions.relativeDayPrefix(TimelinePlanActions.day(startsAt: item.originalStartsAt, dayKey: item.originalDayKey), relativeTo: Calendar.current.startOfDay(for: Date()))
+        let dayText = TaskAttributeFormatter.shortDayLabel(for: TimelinePlanActions.day(startsAt: item.originalStartsAt, dayKey: item.originalDayKey), namesWeekdays: false)
         let timeText = if let start = item.originalStartsAt {
             "\(dayText) \(TimeDisplayFormatter.hourMinute(start))–\(TimeDisplayFormatter.hourMinute(start.addingTimeInterval(TimeInterval(item.presentation.minutes * 60)))) · \(duration)"
         } else {

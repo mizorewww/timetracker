@@ -18,14 +18,6 @@ final class DayPageViewController: PageEditorViewController {
 
     override var page: PageTarget { .day(dayKey) }
 
-    nonisolated static func undoDayText(for date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
-        let style = Date.FormatStyle(locale: AppStrings.resolvedLocale, calendar: calendar, timeZone: calendar.timeZone)
-            .month(.abbreviated)
-            .day()
-        let isThisYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
-        return date.formatted(isThisYear ? style : style.year())
-    }
-
     init(context: SceneContext) {
         supplementaryBuilder = HomeSupplementarySectionsBuilder(context: context)
         super.init(context: context, appearance: .insetGrouped)

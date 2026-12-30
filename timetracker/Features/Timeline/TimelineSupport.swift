@@ -338,7 +338,7 @@ final class TimelinePlanActions {
         let (today, day) = (Calendar.current.startOfDay(for: Date()), day(for: line))
         let time = line.startsAt.map { TimeDisplayFormatter.hourMinute($0) }
         if let time, day == today, oldDay == today { return time }
-        return [relativeDayPrefix(day, relativeTo: today, inSentence: true), time].compactMap(\.self).joined(separator: " ")
+        return [TaskAttributeFormatter.shortDayLabel(for: day, namesWeekdays: false, inSentence: true), time].compactMap(\.self).joined(separator: " ")
     }
 
     private static func copy(for change: PlanChange) -> (banner: String, actionName: String) {
@@ -399,17 +399,8 @@ final class TimelinePlanActions {
         return "\(fmt(fullInterval.start, outside: fullInterval.start < dayInterval.start))–\(fmt(fullInterval.end, outside: fullInterval.end > dayInterval.end))"
     }
 
-    static func relativeDayPrefix(_ date: Date, relativeTo dayStart: Date, calendar: Calendar = .current, inSentence: Bool = false) -> String {
-        for (offset, label) in [(0, AppStrings.today), (-1, AppStrings.localized("today.date.yesterday")), (1, AppStrings.localized("today.date.tomorrow"))] {
-            if let d = calendar.date(byAdding: .day, value: offset, to: dayStart), calendar.isDate(date, inSameDayAs: d) {
-                return inSentence ? label.lowercased(with: AppStrings.resolvedLocale) : label
-            }
-        }
-        return date.formatted(Date.FormatStyle(locale: AppStrings.resolvedLocale, calendar: calendar).month(.abbreviated).day())
-    }
-
     static func relativeDayTime(_ date: Date, relativeTo dayStart: Date, calendar: Calendar = .current) -> String {
-        "\(relativeDayPrefix(date, relativeTo: dayStart, calendar: calendar)) \(TimeDisplayFormatter.hourMinute(date, calendar: calendar))"
+        "\(TaskAttributeFormatter.shortDayLabel(for: date, now: dayStart, calendar: calendar, namesWeekdays: false)) \(TimeDisplayFormatter.hourMinute(date, calendar: calendar))"
     }
 }
 

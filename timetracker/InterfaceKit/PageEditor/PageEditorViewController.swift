@@ -120,7 +120,7 @@ class PageEditorViewController: ListViewController {
         editingLine.flatMap(textView(for:))?.becomeFirstResponder() ?? super.becomeFirstResponder()
     }
 
-    private var isBlankPlaceholder: Bool { saved.allSatisfy(\.isHidden) && lines.count == 1 && lines[0].isEmptyDraft }
+    private var isBlankPlaceholder: Bool { lines.count == 1 && lines[0].isEmptyDraft }
 
     init(context: SceneContext, appearance: UICollectionLayoutListConfiguration.Appearance = .insetGrouped) {
         self.context = context

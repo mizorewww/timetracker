@@ -364,14 +364,13 @@ extension ProjectPageViewController {
                 }
             }))
         }
-        add(
-            "summary.direct", AppStrings.localized("task.detail.direct"), direct,
-            symbol: "smallcircle.filled.circle", tint: Theme.directTime
-        )
-        add(
-            "summary.children", AppStrings.localized("task.detail.children"), children,
-            symbol: "point.3.connected.trianglepath.dotted", tint: Theme.subtaskTime
-        )
+        // The rows by task further down hold the direct time, and that of a single subtask.
+        if snapshot.childBreakdown.count > 2 {
+            add(
+                "summary.children", AppStrings.localized("task.detail.children"), children,
+                symbol: "point.3.connected.trianglepath.dotted", tint: Theme.subtaskTime
+            )
+        }
         add(
             "analysis.longest", AppStrings.localized("analytics.rhythm.longest"), snapshot.rhythm.longestContinuousSeconds,
             symbol: "arrow.left.and.right", tint: .systemIndigo

@@ -529,6 +529,9 @@
     if (rootTable === "segments" && !live.get("sessions").has(root.sessionID)) {
       const s = trash.sessions.find(x => x.id === root.sessionID && sameDel(x)); if (s) bring("sessions", s)
     }
+    if (rootTable === "taskQuantityGoals") { // that of the latest day went with it
+      const g = trash.taskQuantityGoals.find(x => x.taskID === workID(root.taskID) && sameDel(x)); if (g) bring("taskQuantityGoals", g)
+    }
     for (let grew = true; grew;) {
       grew = false
       for (const s of schemaList) {

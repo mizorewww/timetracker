@@ -92,6 +92,7 @@ final class CommandLineTransaction {
 
         try events.formUnion(saveRules())
         if changesDays { try events.formUnion(recurrence.generateToday(after: days)) }
+        let named = deleted
         try changeGoals()
 
         // A day that was skipped cannot be done, nor the other way around.
@@ -105,7 +106,7 @@ final class CommandLineTransaction {
         try archive()
         let present = try commit.known == nil ? [:] : rows.tables.reduce(into: [:]) { $0[$1.name] = try $1.liveIDs(reader: reader) }
         try delete()
-        if let known = commit.known { try rows.checkCascade(deleted, present: present, known: known, versions: versions) }
+        if let known = commit.known { try rows.checkCascade(named, present: present, known: known, versions: versions) }
 
         try CommandLineValidation.validate(
             fields: edits.mapValues { Dictionary(uniqueKeysWithValues: $0.map { ($0.id, Set($0.fields.keys)) }) }, before: rows.before, reader: reader
@@ -436,10 +437,15 @@ final class CommandLineTransaction {
     /// The goal of a repeating task is that of its latest day too, whose amounts
     /// it is shown with, unless the script gives that day one of its own.
     private func changeGoals() throws {
-        let edited = edits["taskQuantityGoals"] ?? []
-        guard !edited.isEmpty else { return }
+        let edited = edits["taskQuantityGoals"] ?? [], removed = deleted["taskQuantityGoals"] ?? []
+        guard !(edited.isEmpty && removed.isEmpty) else { return }
         try put("taskQuantityGoals", only: Set(edited.filter { $0.before != nil }.map(\.id)))
         let facts = try ledger.tasks.recurrenceFacts(), goals = try ledger.tasks.taskQuantityGoals().latestByID()
+        for id in removed {
+            guard let taskID = goals[id]?.taskID, facts.isRepeating(taskID), let day = facts.latestOccurrence(of: taskID) else { continue }
+            let id = TaskProgressIdentity.quantityGoalID(taskID: day.generatedTaskID)
+            if !edited.contains(where: { $0.id == id }) { deleted["taskQuantityGoals"]?.insert(id) }
+        }
         for edit in edited {
             // One from the trash with the values it had there only comes back.
             if let old = rows.trashed["taskQuantityGoals"]?[edit.id], old["targetAmount"] == edit.fields["targetAmount"], old["unitLabel"] == edit.fields["unitLabel"] { continue }

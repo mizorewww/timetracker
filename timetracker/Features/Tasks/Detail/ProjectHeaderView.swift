@@ -26,7 +26,6 @@ final class ProjectHeaderView: UIView {
         let showsNotes: Bool
         weak var presenter: UIViewController?
         let onToggleCompletion: () -> Void
-        let onTitleBegin: () -> Void
         let onTitleChange: (String) -> Void
         let onTitleReturn: () -> Void
         let onTitleEnd: () -> Void
@@ -36,7 +35,6 @@ final class ProjectHeaderView: UIView {
         let addActions: [RowAction]
         let onTimerTap: () -> Void
         let onStartAlongside: () -> Void
-        let onNotesBegin: () -> Void
         let onNotesChange: (String) -> Void
         let onNotesEnd: () -> Void
     }
@@ -106,7 +104,6 @@ final class ProjectHeaderView: UIView {
             content.onToggleCompletion()
         }
 
-        titleView.onBeginEditing = content.onTitleBegin
         titleView.onChange = content.onTitleChange
         titleView.onReturn = { _ in content.onTitleReturn() }
         titleView.onEndEditing = content.onTitleEnd
@@ -143,7 +140,6 @@ final class ProjectHeaderView: UIView {
             timerRow.setArranged([])
         }
 
-        notesView.onBeginEditing = content.onNotesBegin
         notesView.onChange = content.onNotesChange
         notesView.onEndEditing = content.onNotesEnd
         notesView.apply(
@@ -176,12 +172,14 @@ final class ProjectHeaderView: UIView {
         return nearest ?? hit
     }
 
-    func focusNotes() {
-        notesView.becomeFirstResponder()
+    /// What changed elsewhere since the caret came, outside a refresh of the list.
+    func writePending() {
+        titleView.writePending()
+        notesView.writePending()
     }
 
-    func focusTitle() {
-        titleView.becomeFirstResponder()
+    func focusNotes() {
+        notesView.becomeFirstResponder()
     }
 
     private func setUp() {

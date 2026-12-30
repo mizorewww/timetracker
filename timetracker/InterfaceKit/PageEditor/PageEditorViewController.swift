@@ -43,13 +43,10 @@ class PageEditorViewController: ListViewController {
     private var lastViewportMetrics: ViewportMetrics?
     private var needsRevealEditingLine = false
     private var contentSizeObservation: NSKeyValueObservation?
-    private lazy var pageUndoTarget = PageUndoTarget(undoManager: context.undoManager)
 
     private var pendingSave: Task<Void, Never>?
-    private var typingLine: UUID?
+    private var typing: (lineID: UUID, step: PageHistory.Step)?
     private var draggingLineID: UUID?
-    /// The task each line was turned into here. Taking that back takes the task away too.
-    private var createdTasks: [UUID: UUID] = [:]
     /// What lines turned into text were, so that turning one back does not create a second task.
     private var formerTasks: [UUID: PageEditorLine] = [:]
 
@@ -128,6 +125,7 @@ class PageEditorViewController: ListViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        context.pageHistory.add(self)
         collectionView.selfSizingInvalidation = .enabledIncludingConstraints
         let blankView = UIView()
         blankView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapOnBlank(_:))))
@@ -180,14 +178,12 @@ class PageEditorViewController: ListViewController {
 
     // MARK: - Subclass Hooks
 
+    var page: PageTarget { fatalError("A page says what it shows") }
     var supportsIndentation: Bool { false }
     var showsChipsForEditingTask: Bool { false }
     var documentVerticalInsets: (top: CGFloat?, bottom: CGFloat?)? { nil }
-    /// Shown in an "Undid / Redid" notice only when a body edit is undone while this page is off screen.
-    var pageUndoNoticeName: String? { nil }
 
     func storedLines() -> [PageEditorLine] { [] }
-    @discardableResult func save(from _: [PageEditorLine], to _: [PageEditorLine], editing _: UUID?, discarding _: Set<UUID>) -> Set<UUID>? { [] }
     func actions(for _: PageEditorLine) -> [RowAction] { [] }
     func leadingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
     func trailingSwipeActions(for _: PageEditorLine) -> [RowAction] { [] }
@@ -348,16 +344,18 @@ class PageEditorViewController: ListViewController {
         }
         guard isDirty || hasGarbage || hasPendingTask else { return true }
         if !isDirty, saved.isEmpty, cleaned.isEmpty { adopt(); reload(); return true }
-        guard let created = save(from: saved, to: cleaned, editing: editingLine, discarding: []) else { return false }
+        guard let created = save(cleaned) else { return false }
         isDirty = false
         adopt()
-        remember(created)
+        context.pageHistory.remember(created, for: lines, in: store)
         reload()
         return true
     }
 
-    private func remember(_ created: Set<UUID>) {
-        for line in lines { if let taskID = line.taskID, created.contains(taskID) { createdTasks[line.id] = taskID } }
+    private func save(_ next: [PageEditorLine], discarding: Set<UUID> = []) -> Set<UUID>? {
+        context.feedbackRouter.perform {
+            try store.savePageLines(page: page, from: saved, to: next, editing: editingLine, discarding: discarding)
+        }
     }
 
     func adopt() {
@@ -396,16 +394,16 @@ class PageEditorViewController: ListViewController {
         let before = lines
         // Skip registering steps that only add/drop empty drafts or leave persisted lines identical.
         if before.hasSamePersistedContent(as: new) == false {
-            recordUndo(name: name) { $0.restore(before, from: new, name: name) }
+            context.pageHistory.record(.init(name: name, page: page, before: before, after: new), in: context)
         }
         for line in before where line.taskID != nil { formerTasks[line.id] = line }
 
-        lines = new; editingLine = focus?.id; typingLine = nil; isDirty = true
+        lines = new; editingLine = focus?.id; typing = nil; isDirty = true
         let cleaned = lines.cleaningEmptyDrafts(keeping: editingLine)
-        if let created = save(from: saved, to: cleaned, editing: editingLine, discarding: discarding) {
+        if let created = save(cleaned, discarding: discarding) {
             isDirty = false
             adopt()
-            remember(created)
+            context.pageHistory.remember(created, for: lines, in: store)
         }
 
         if let focus, let existing = textView(for: focus.id), !existing.isFirstResponder { existing.becomeFirstResponder() }
@@ -439,34 +437,13 @@ class PageEditorViewController: ListViewController {
         return (id, (line.text as NSString).length)
     }
 
-    func recordUndo(name: String, _ action: @escaping (PageEditorViewController) -> Void) {
-        context.undoManager?.record(
-            name: name,
-            owner: pageUndoTarget,
-            allowsRedo: true,
-            notifies: false
-        ) { [weak self] in
-            guard let self else { return .failed }
-            let wasVisible = isVisibleOnScreen
-            let wasRedo = context.undoManager?.isRedoing == true
-            let offScreenName = wasVisible ? nil : pageUndoNoticeName
-            action(self)
-            if let offScreenName {
-                context.undoManager?.postNotice(actionName: offScreenName, isRedo: wasRedo)
-            }
-            return .undone
-        }
-    }
-
     func prepareForPageSwitch() {
-        view.endEditing(true); editingLine = nil; typingLine = nil
+        view.endEditing(true); editingLine = nil; typing = nil
         needsRevealEditingLine = false
         lastViewportMetrics = nil
         settle()
         pendingSave?.cancel(); pendingSave = nil
-        lines = []; saved = []; isDirty = false; createdTasks = [:]; formerTasks = [:]
-        // Clear only this page's body edits; other actions remain in window history.
-        context.undoManager?.removeAllActions(withTarget: pageUndoTarget)
+        lines = []; saved = []; isDirty = false; formerTasks = [:]
     }
 
     var isVisibleOnScreen: Bool {
@@ -497,24 +474,18 @@ class PageEditorViewController: ListViewController {
         updateToolbarKind()
     }
 
-    private func restore(_ before: [PageEditorLine], from after: [PageEditorLine], name: String) {
+    func restore(_ step: PageHistory.Step) {
         pendingSave?.cancel(); pendingSave = nil
         if !isDirty { adopt() }
         if let line = lines.first(where: { $0.id == editingLine }) {
             textView(for: line.id)?.discardComposition(keeping: line.text)
         }
-        let currentByID = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
-        let target = lines.takingBack(from: after, to: before).map { line -> PageEditorLine in
-            guard line.kind == .task, line.taskID == nil, !line.isBlank,
-                  let taskID = currentByID[line.id]?.taskID, createdTasks[line.id] == taskID
-            else { return line }
-            var reused = line; reused.taskID = taskID; return reused
-        }
-        let kept = Set(target.compactMap(\.taskID))
-        // Only undo takes back making the task; redo may just take its line off the page again.
-        let discarding = context.undoManager?.isUndoing == true
-            ? Set(lines.compactMap { line in line.taskID.flatMap { createdTasks[line.id] == $0 ? $0 : nil } }).subtracting(kept) : []
-        edit(target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding, name: name)
+        let (target, discarding) = context.pageHistory.resolve(
+            lines.takingBack(from: step.after, to: step.before),
+            from: lines,
+            isUndo: context.undoManager?.isUndoing == true
+        )
+        edit(target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding, name: step.name)
     }
 
     // MARK: - Text, Toolbar & Drag Callbacks
@@ -522,7 +493,7 @@ class PageEditorViewController: ListViewController {
     func didBeginEditing(_ id: UUID) {
         let changed = editingLine != id
         editingLine = id
-        typingLine = nil
+        typing = nil
         needsRevealEditingLine = true
         updateToolbarKind()
         if showsChipsForEditingTask, changed { reload() }
@@ -532,19 +503,20 @@ class PageEditorViewController: ListViewController {
     /// Everything typed into a line in one go is one step. It begins with the first
     /// character composed, so undoing half-way drops those and not the step before.
     func beginTypingStep(_ text: String, for id: UUID) {
-        guard typingLine != id, let idx = lines.firstIndex(where: { $0.id == id }) else { return }
+        guard typing?.lineID != id, let idx = lines.firstIndex(where: { $0.id == id }) else { return }
         let before = lines
         var after = lines
         after[idx].text = text
         guard before.hasSamePersistedContent(as: after) == false else { return }
-        let name = AppStrings.localized("undo.editor.type")
-        recordUndo(name: name) { $0.restore(before, from: after, name: name) }
-        typingLine = id
+        let step = PageHistory.Step(name: AppStrings.localized("undo.editor.type"), page: page, before: before, after: after)
+        context.pageHistory.record(step, in: context)
+        typing = (id, step)
     }
 
     func didChangeText(_ text: String, for id: UUID) {
         guard let idx = lines.firstIndex(where: { $0.id == id }) else { return }
         beginTypingStep(text, for: id)
+        typing?.step.type(text, in: id)
         lines[idx].text = text
         isDirty = true
         settleSoon()
@@ -562,7 +534,7 @@ class PageEditorViewController: ListViewController {
     func didEndEditing(_ id: UUID) {
         let wasEditing = editingLine == id
         if wasEditing { editingLine = nil }
-        typingLine = nil
+        typing = nil
         if showsChipsForEditingTask, wasEditing { reload() }
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in self?.settle() }
@@ -818,20 +790,5 @@ class PageEditorViewController: ListViewController {
         case .heading, .text: .init(top: 0, leading: 16, bottom: 0, trailing: 16)
         case .task: line.task?.isNext == true ? .init(top: 18, leading: 28, bottom: 18, trailing: 28) : .init(top: 0, leading: 12, bottom: 0, trailing: 12)
         }
-    }
-}
-
-/// Owns the target identity for one page's body-edit undo steps so deallocating
-/// the page drops only its own steps without retaining the view controller.
-@MainActor
-private final class PageUndoTarget {
-    weak var undoManager: UndoManager?
-
-    init(undoManager: UndoManager?) {
-        self.undoManager = undoManager
-    }
-
-    isolated deinit {
-        undoManager?.removeAllActions(withTarget: self)
     }
 }

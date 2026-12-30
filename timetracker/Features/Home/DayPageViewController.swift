@@ -12,9 +12,7 @@ final class DayPageViewController: PageEditorViewController {
 
     private var dayKey: String { TaskRecurrenceDayKey.value(for: selectedDay, timeZone: Calendar.current.timeZone) }
 
-    override var pageUndoNoticeName: String? {
-        String(format: AppStrings.localized("undo.page.diaryFormat"), Self.undoDayText(for: selectedDay))
-    }
+    override var page: PageTarget { .day(dayKey) }
 
     static func undoDayText(for date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         let style = Date.FormatStyle(locale: AppStrings.resolvedLocale, calendar: calendar, timeZone: calendar.timeZone)
@@ -151,13 +149,6 @@ final class DayPageViewController: PageEditorViewController {
 
     override func workTask(of line: PageEditorLine) -> TaskNode? {
         store.pageLine(id: line.id).flatMap(store.workTask)
-    }
-
-    override func save(from old: [PageEditorLine], to new: [PageEditorLine], editing: UUID?, discarding: Set<UUID>) -> Set<UUID>? {
-        let key = dayKey
-        return context.feedbackRouter.perform {
-            try store.savePageLines(page: .day(key), from: old, to: new, editing: editing, discarding: discarding)
-        }
     }
 
     override func actions(for line: PageEditorLine) -> [RowAction] {

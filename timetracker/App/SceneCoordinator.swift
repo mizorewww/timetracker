@@ -7,6 +7,7 @@ struct SceneContext {
     let presentationRouter: AppPresentationRouter
     let feedbackRouter: AppSceneFeedbackRouter
     weak var undoManager: UndoManager?
+    let pageHistory = PageHistory()
 }
 
 /// Owns one scene: its store, its root controller and everything that runs

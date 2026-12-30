@@ -14,8 +14,11 @@ final class ProjectHeaderView: UIView {
         let taskID: UUID
         let title: String
         let isCompleted: Bool
-        /// Which day of a repeating task this is, and when the task is scheduled.
+        /// Which day of a repeating task this is.
         let details: String?
+        /// When the task is scheduled, and what changes each of these times.
+        let plan: String?
+        let planActions: [RowAction]
         let visual: TaskVisualPresentation
         let attributeValues: TaskAttributeValues
         let attributeContext: TaskAttributeContext
@@ -50,6 +53,8 @@ final class ProjectHeaderView: UIView {
     private let titleView = PageTextView(isInteractiveWhenIdle: true)
     private let symbolButton = PressableButton(type: .system)
     private let detailsLabel = UILabel()
+    private let planButton = UIButton(configuration: .plain())
+    private let detailsStack = UIStackView()
     private let chipsView = TaskAttributeChipsView()
     private let timerContainer = UIView()
     private let timerRow = UIStackView()
@@ -151,6 +156,8 @@ final class ProjectHeaderView: UIView {
         )
 
         detailsLabel.text = content.details
+        detailsLabel.hide(when: content.details == nil)
+        configurePlan(content.plan, actions: content.planActions)
         var arranged: [UIView] = [symbolContainer, titleContainer, chipsView]
         if content.timerKind != nil { arranged.append(timerContainer) }
         if content.showsNotes { arranged.append(notesContainer) }
@@ -209,8 +216,15 @@ final class ProjectHeaderView: UIView {
         detailsLabel.textColor = .secondaryLabel
         detailsLabel.adjustsFontForContentSizeCategory = true
         detailsLabel.numberOfLines = 0
-        titleContainer.addSubview(detailsLabel)
-        detailsLabel.snp.makeConstraints { make in
+        planButton.contentHorizontalAlignment = .leading
+        planButton.contentVerticalAlignment = .top
+        planButton.accessibilityIdentifier = "project.header.plan"
+        planButton.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
+        detailsStack.axis = .vertical
+        detailsStack.alignment = .leading
+        for view in [detailsLabel, planButton] { detailsStack.addArrangedSubview(view) }
+        titleContainer.addSubview(detailsStack)
+        detailsStack.snp.makeConstraints { make in
             detailsTop = make.top.equalTo(titleView.snp.bottom).constraint
             make.horizontalEdges.equalTo(titleView)
             detailsBottom = make.bottom.equalToSuperview().constraint
@@ -267,6 +281,23 @@ final class ProjectHeaderView: UIView {
         stack.axis = .vertical
         stack.spacing = 2
         stack.pin(to: self)
+    }
+
+    /// One time opens at once, of several one is chosen first.
+    private func configurePlan(_ plan: String?, actions: [RowAction]) {
+        planButton.hide(when: plan == nil)
+        planButton.configuration?.contentInsets = .init(top: 4, leading: 0, bottom: 4, trailing: 0)
+        planButton.configuration?.title = plan
+        planButton.configuration?.titleTextAttributesTransformer = .init { incoming in
+            var attributes = incoming
+            attributes.font = .preferredFont(forTextStyle: .subheadline)
+            return attributes
+        }
+        planButton.menu = actions.count > 1 ? RowAction.menu(actions) : nil
+        planButton.showsMenuAsPrimaryAction = actions.count > 1
+        planButton.onlyAction(for: .primaryActionTriggered) { if actions.count == 1 { actions[0].handler() } }
+        // The rest of the button already keeps the chips apart from its text.
+        chipsView.contentInsets.top = plan == nil ? Self.layerSpacing : 0
     }
 
     private func styleSymbolButton(visual: TaskVisualPresentation) {

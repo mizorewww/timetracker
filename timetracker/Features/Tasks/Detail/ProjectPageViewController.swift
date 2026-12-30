@@ -34,7 +34,8 @@ final class ProjectPageViewController: PageEditorViewController {
     /// The task before the title or the notes were typed in, which is one step once the editing ends.
     private var draftBeforeTitle: TaskEditorDraft?
     private var draftBeforeNotes: TaskEditorDraft?
-    private var plannedStarts: [UUID: [Date]] = [:]
+    private var plannedLines: [UUID: [PageLine]] = [:]
+    private lazy var planActions = TimelinePlanActions(context: context, toastHost: self, offersOpenTask: false)
     /// Done, with nothing left to do below them.
     private var finishedTasks: [TaskNode] = []
     private var finishedPlaces = FinishedPlaces()
@@ -50,6 +51,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let notes: String
         let showsNotes: Bool
         let details: String?
+        let plan: String?
         let revision: UInt64
     }
 
@@ -253,7 +255,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func makeSections() -> [ListSection] {
         guard let task = store.task(for: taskID) else { return [] }
-        plannedStarts = store.plannedStarts(from: Calendar.current.startOfDay(for: clock.now))
+        plannedLines = store.plannedLines(from: Calendar.current.startOfDay(for: clock.now))
         let isLive = store.hasActiveTimer(inTaskSubtree: taskID)
         clock.refresh(isLive: isLive, showsSeconds: isLive && store.liveWorkedSeconds(for: taskID, at: clock.now) < 60)
         let workedSeconds = store.liveWorkedSeconds(for: taskID, at: clock.now)
@@ -307,13 +309,16 @@ final class ProjectPageViewController: PageEditorViewController {
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
 
-        let details = [occurrenceText(for: task), plannedText(for: task)].compactMap(\.self).joined(separator: " · ").nilIfEmpty
+        let details = occurrenceText(for: task)
+        let plan = plannedText(for: task)
 
         let content = ProjectHeaderView.Content(
             taskID: task.id,
             title: titleText,
             isCompleted: actionTask.isCompleted,
             details: details,
+            plan: plan,
+            planActions: planEditActions(for: task),
             visual: visual,
             attributeValues: TaskAttributeValues(draft: draft),
             attributeContext: TaskAttributeContext(draft: draft, store: store),
@@ -348,7 +353,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 self?.applyAttributes(nextValues, toTaskID: task.id)
             },
             onToggleSkip: { [weak self] in self?.toggleSkip($0) },
-            addActions: addActions(showsNotes: showsNotes),
+            addActions: addActions(to: task, showsNotes: showsNotes),
             onTimerTap: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
                 context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask.id)
@@ -376,6 +381,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 notes: notesText,
                 showsNotes: showsNotes,
                 details: details,
+                plan: plan,
                 revision: store.taskReadModelRevision
             ),
             configuration: { state in
@@ -685,7 +691,24 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func plannedText(for task: TaskNode) -> String? {
-        TaskAttributeFormatter.plannedText(starts: plannedStarts[store.repeatingTaskID(for: task.id)] ?? [], now: clock.now)
+        TaskAttributeFormatter.plannedText(starts: plans(of: task).compactMap(\.startsAt), now: clock.now)
+    }
+
+    private func plans(of task: TaskNode) -> [PageLine] {
+        plannedLines[store.repeatingTaskID(for: task.id)] ?? []
+    }
+
+    private func planEditActions(for task: TaskNode) -> [RowAction] {
+        plans(of: task).compactMap { line in
+            guard let startsAt = line.startsAt,
+                  let text = TaskAttributeFormatter.plannedText(starts: [startsAt], now: clock.now)
+            else { return nil }
+            return RowAction(title: text, symbol: "calendar") { [weak self] in
+                self?.performAfterSettling(on: task.id) { page, _ in
+                    page.planActions.editPlan(lineID: line.id, displayedDay: startsAt)
+                }
+            }
+        }
     }
 
     private func attributeDetails(for task: TaskNode, actionTask: TaskNode) -> [String] {
@@ -803,7 +826,7 @@ final class ProjectPageViewController: PageEditorViewController {
         guard let task = store.task(for: taskID) else { return [] }
         let hasNotes = isAddingNotes || UserText.note(editingNotesText ?? task.notes) != nil
 
-        var items = addActions(showsNotes: hasNotes)
+        var items = addActions(to: task, showsNotes: hasNotes)
 
         if finishedTasks.isEmpty == false {
             let hiding = isHidingCompleted
@@ -823,7 +846,7 @@ final class ProjectPageViewController: PageEditorViewController {
         return RowAction.menu(items)?.children ?? []
     }
 
-    private func addActions(showsNotes: Bool) -> [RowAction] {
+    private func addActions(to task: TaskNode, showsNotes: Bool) -> [RowAction] {
         let notes = RowAction(
             title: AppStrings.localized("project.menu.addNotes"),
             symbol: "note.text.badge.plus"
@@ -836,7 +859,16 @@ final class ProjectPageViewController: PageEditorViewController {
         ) { [weak self] in
             self?.beginAddingChecklist()
         }
-        return showsNotes ? [checklist] : [notes, checklist]
+        var actions = showsNotes ? [checklist] : [notes, checklist]
+        let target = store.rowActionTarget(for: task).actionTask
+        if target.isCompleted == false {
+            actions.append(RowAction(
+                title: AppStrings.localized("timeline.editor.scheduleInboxTitle"), symbol: "calendar.badge.clock"
+            ) { [weak self] in
+                self?.performAfterSettling(on: target.id) { $0.planActions.planTask($1.id) }
+            })
+        }
+        return actions
     }
 
     private func beginAddingNotes() {

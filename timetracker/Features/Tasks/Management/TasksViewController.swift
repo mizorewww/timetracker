@@ -28,7 +28,7 @@ final class TasksViewController: SearchableListViewController {
     /// on their way would lose them.
     private var inlineAddCount = 0
     private var revealedTaskID: UUID?
-    private var plannedStarts: [UUID: [Date]] = [:]
+    private var plannedLines: [UUID: [PageLine]] = [:]
     /// While a category is being added, so that the new one can be scrolled to.
     private var categoryIDsBeforeAdding: Set<UUID>?
 
@@ -147,7 +147,7 @@ final class TasksViewController: SearchableListViewController {
     override func makeSections() -> [ListSection] {
         // Running timers tick in the list; keep the clock live only when needed.
         clock.refresh(isLive: store.activeSegments.isEmpty == false)
-        plannedStarts = store.plannedStarts(from: Calendar.current.startOfDay(for: Date()))
+        plannedLines = store.plannedLines(from: Calendar.current.startOfDay(for: Date()))
 
         if query.isEmpty == false {
             return makeSearchSections()
@@ -424,7 +424,7 @@ final class TasksViewController: SearchableListViewController {
         let dates = actionTask.isCompleted ? [] : [
             TaskAttributeFormatter.startDayText(dayKey: startDayKey, now: now),
             displayTask.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
-            TaskAttributeFormatter.plannedText(starts: plannedStarts[displayTask.id] ?? [], now: now),
+            TaskAttributeFormatter.plannedText(starts: plannedLines[displayTask.id]?.compactMap(\.startsAt) ?? [], now: now),
         ].compactMap(\.self)
 
         let parentPath = showsParentPath ? identity.parentPath : nil

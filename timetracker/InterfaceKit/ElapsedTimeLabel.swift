@@ -62,8 +62,10 @@ final class ElapsedTimeLabel: UILabel {
                 startedAt: startedAt, endedAt: endedAt, now: now
             ))
         }
-        // Counts from the start itself, as the Live Activity does.
-        return DurationFormatter.clock(max(0, Int(now.timeIntervalSince(startedAt))))
+        // Counts from the start itself, as the Live Activity does. With hours, or 18:25 would
+        // read as a time of day beside those of the plan.
+        let seconds = max(0, Int(now.timeIntervalSince(startedAt)))
+        return String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
     }
 
     private func refresh() {

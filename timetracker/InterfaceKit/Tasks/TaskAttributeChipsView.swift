@@ -191,6 +191,7 @@ final class TaskAttributeChipsView: UIView {
         in sceneContext: SceneContext,
         name: String,
         toastIn host: UIViewController? = nil,
+        avoiding usedView: UIView? = nil,
         toastMessage: String? = nil
     ) -> Bool {
         guard let task = sceneContext.store.task(for: taskID) else { return false }
@@ -202,6 +203,7 @@ final class TaskAttributeChipsView: UIView {
             from: stored,
             name: name,
             toastIn: host,
+            avoiding: usedView,
             toastMessage: toastMessage
         )
     }

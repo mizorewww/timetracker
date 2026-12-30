@@ -928,6 +928,9 @@ final class ProjectPageViewController: PageEditorViewController {
             in: context,
             name: actionName,
             toastIn: self,
+            // The chips, which the picker was opened from.
+            avoiding: cell(forRow: targetTaskID == taskID ? Self.headerRowID : Self.rowID(for: targetTaskID))?
+                .firstDescendant(TaskAttributeChipsView.self),
             toastMessage: message
         ) == false {
             reload()

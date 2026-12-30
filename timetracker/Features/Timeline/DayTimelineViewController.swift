@@ -690,6 +690,7 @@ final class DayTimelineViewController: UIViewController,
     }
 
     func collectionView(_ cv: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
+        LastTouch.remember(coordinator.session.location(in: view), in: view)
         activeDrag?.moved = true
         dragStart = nil
         let finalDrop = activeDrop

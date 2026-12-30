@@ -153,6 +153,7 @@ extension SceneContext {
     func registerUndo(
         name: String,
         toastIn host: UIViewController? = nil,
+        avoiding usedView: UIView? = nil,
         message: String? = nil,
         onOpen: (() -> Void)? = nil,
         onUndone: (() -> Void)? = nil,
@@ -172,6 +173,7 @@ extension SceneContext {
                 in: host,
                 message: message ?? name,
                 actionName: name,
+                avoiding: usedView,
                 onOpen: onOpen,
                 undo: step
             )
@@ -269,6 +271,7 @@ extension SceneContext {
         from stored: TaskEditorDraft,
         name: String,
         toastIn host: UIViewController? = nil,
+        avoiding usedView: UIView? = nil,
         toastMessage: String? = nil
     ) -> Bool {
         let savedDraft = draft.normalized(over: stored)
@@ -281,7 +284,7 @@ extension SceneContext {
         }) else { return false }
         recordTaskSaveUndo(
             from: stored, to: savedDraft, name: name, clearedEntryIDs: clearedEntryIDs, endedDay: saved.endedDay,
-            toastIn: host, toastMessage: toastMessage
+            toastIn: host, avoiding: usedView, toastMessage: toastMessage
         )
         return true
     }
@@ -295,10 +298,11 @@ extension SceneContext {
         clearedEntryIDs: Set<UUID> = [],
         endedDay: EndedRecurrenceDay? = nil,
         toastIn host: UIViewController? = nil,
+        avoiding usedView: UIView? = nil,
         toastMessage: String? = nil
     ) {
         guard savedDraft.hasChanges(from: stored) else { return }
-        registerUndo(name: name, toastIn: host, message: toastMessage) {
+        registerUndo(name: name, toastIn: host, avoiding: usedView, message: toastMessage) {
             try $0.saveTaskDraft(
                 stored, from: savedDraft, selectsSavedTask: false, restoringEntryIDs: clearedEntryIDs, restoringDay: endedDay
             )

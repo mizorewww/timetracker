@@ -24,7 +24,7 @@ nonisolated struct CommandLineService: Sendable {
             } else if let commit = request.commit {
                 reply = try await CommandLineReply(changes: save(commit))
             } else {
-                reply = try CommandLineReply(state: state())
+                reply = try CommandLineReply(state: state(request.read))
             }
         } catch {
             reply = CommandLineReply(error: CommandLineError(refusal: error))
@@ -32,21 +32,41 @@ nonisolated struct CommandLineService: Sendable {
         return (try? CommandLineCoding.encode(reply)) ?? Data()
     }
 
-    func state() throws -> CommandLineState {
+    func state(_ read: CommandLineRead? = nil) throws -> CommandLineState {
         try session.withLockedFreshContext { context in
-            let tables = DatabaseSchema.tables
-            var db: [String: [[String: JSONValue]]] = [:], trash: [String: [[String: JSONValue]]] = [:]
-            for table in tables {
+            let all = DatabaseSchema.tables, readsTrash = read?.trash ?? true
+            if let unknown = read?.tables?.first(where: { name in !all.contains { $0.name == name } }) {
+                throw CommandLineError(code: .usage, message: "Unknown table \"\(unknown)\". Tables: \(all.map(\.name).joined(separator: ", ")), trash")
+            }
+            var db = try records(read, in: context), trash: [String: [[String: JSONValue]]] = [:]
+            for table in all where read?.tables?.contains(table.name) ?? true {
+                guard readsTrash || db[table.name] == nil else { continue }
                 let p = try table.project(context: context)
-                db[table.name] = p.active
-                trash[table.name] = p.trashed
+                db[table.name] = db[table.name] ?? p.active
+                if readsTrash { trash[table.name] = p.trashed }
             }
             return CommandLineState(
-                schema: tables.map(\.schemaDescriptor), db: db, trash: trash,
+                schema: all.map(\.schemaDescriptor), db: db.filter { read?.tables?.contains($0.key) ?? true }, trash: readsTrash ? trash : nil, read: read,
                 timeZoneIdentifier: TimeZone.autoupdatingCurrent.identifier,
                 unassignedTask: .init(id: TimeSession.unassignedTaskID, title: AppStrings.localized("task.unassigned"))
             )
         }
+    }
+
+    /// The time records of the days asked for and the running ones, with their
+    /// sessions and Pomodoro runs; nothing when all are wanted.
+    private func records(_ read: CommandLineRead?, in context: ModelContext) throws -> [String: [[String: JSONValue]]] {
+        guard let read, read.from != nil || read.to != nil else { return [:] }
+        let time = SwiftDataTimeTrackingRepository(context: context)
+        let segments = try (time.segments(
+            from: read.from.flatMap(CommandLineDate.parse) ?? .distantPast, to: read.to.flatMap(CommandLineDate.parse) ?? .distantFuture
+        ) + time.activeSegments()).deduplicatedByID()
+        let sessionIDs = Set(segments.map(\.sessionID)), runs = DatabaseSchema.pomodoroRunsTable
+        return try [
+            "segments": DatabaseSchema.segmentsTable.project(segments),
+            "sessions": DatabaseSchema.sessionsTable.project(time.sessions(ids: sessionIDs)),
+            "pomodoroRuns": runs.project(runs.fetchWinners(context: context).filter { $0.deletedAt == nil && $0.sessionID.map(sessionIDs.contains) == true }),
+        ]
     }
 
     @MainActor

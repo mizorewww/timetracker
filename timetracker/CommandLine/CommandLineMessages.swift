@@ -9,10 +9,25 @@ nonisolated struct CommandLineState: Codable, Sendable {
     }
 
     let schema: [CommandLineTableSchema]
+    /// The tables that were read. One that is missing here was not.
     let db: [String: [[String: JSONValue]]]
-    let trash: [String: [[String: JSONValue]]]
+    /// `nil` when it was not read.
+    let trash: [String: [[String: JSONValue]]]?
+    /// The time the records are from, or `nil` when all were read.
+    let read: CommandLineRead?
     let timeZoneIdentifier: String
     let unassignedTask: UnassignedTask
+}
+
+/// The part of the database that a script or command needs.
+nonisolated struct CommandLineRead: Codable, Sendable {
+    /// `nil` for all.
+    var tables: [String]?
+    var trash = true
+    /// Only the sessions, segments and Pomodoro runs that overlap this time,
+    /// and the running ones.
+    var from: String?
+    var to: String?
 }
 
 /// Everything one script changed, committed in a single store transaction.
@@ -67,8 +82,9 @@ nonisolated struct CommandLineError: Error, Codable, Equatable, Sendable {
     var line: Int?
 }
 
-/// Asks for the state, commits changes, or undoes the last commit.
+/// Asks for the state or a part of it, commits changes, or undoes the last commit.
 nonisolated struct CommandLineRequest: Codable, Sendable {
+    var read: CommandLineRead?
     var commit: CommandLineCommit?
     var undo: Bool?
     var isDryRun: Bool?

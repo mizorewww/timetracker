@@ -355,15 +355,15 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
 
     func project(context: ModelContext) throws -> (active: [[String: JSONValue]], trashed: [[String: JSONValue]]) {
         let winners = try fetchWinners(context: context)
-        let read: (Model) -> [String: JSONValue] = { row in fields.reduce(into: [:]) { $0[$1.name] = $1.read(row) } }
-        return (
-            winners.filter { $0.deletedAt == nil }.sorted(by: sortRows).map(read),
-            winners.filter { $0.deletedAt != nil }.sorted(by: sortRows).map { row in
-                var obj = read(row)
-                if let deletedAt = row.deletedAt { obj["deletedAt"] = deletedAt.toJSON }
-                return obj
-            }
-        )
+        return (project(winners.filter { $0.deletedAt == nil }), project(winners.filter { $0.deletedAt != nil }))
+    }
+
+    func project(_ rows: [Model]) -> [[String: JSONValue]] {
+        rows.sorted(by: sortRows).map { row in
+            var obj = fields.reduce(into: [:]) { $0[$1.name] = $1.read(row) }
+            if let deletedAt = row.deletedAt { obj["deletedAt"] = deletedAt.toJSON }
+            return obj
+        }
     }
 
     func activeWritableRows(context: ModelContext) throws -> [UUID: [String: JSONValue]] {

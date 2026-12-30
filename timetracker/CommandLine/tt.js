@@ -79,8 +79,14 @@
   const originalDB = new Map(), originalTrash = new Map(), originalIDByObject = new WeakMap()
   const db = {}, trash = {}
 
-  for (const s of schemaList) {
-    const active = state.db[s.name] ?? [], trashed = state.trash[s.name] ?? []
+  // What was not read never looks empty: naming it is a mistake, and only what was read is compared.
+  const { from: readFrom = null, to: readTo = null } = state?.read ?? {}
+  const unread = what => fail(`${what} was not read. Add ${what.replace(/^\w+\./, "")} to --tables, or leave out --tables, --from and --to`)
+  const readList = schemaList.filter(s => state.db[s.name])
+  for (const s of schemaList) if (!state.db[s.name]) for (const [o, name] of [[db, "db"], [trash, "trash"]]) readOnly(o, s.name, () => unread(`${name}.${s.name}`), false)
+
+  for (const s of readList) {
+    const active = state.db[s.name], trashed = state.trash?.[s.name] ?? []
     const oA = new Map(), oT = new Map()
     for (const r of active) { oA.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
     for (const r of trashed) { oT.set(r.id, copyRow(r)); originalIDByObject.set(r, { table: s.name, id: r.id }) }
@@ -98,8 +104,6 @@
   function upsertLogical(table, match, make, update) {
     const row = db[table].find(match)
     if (row) { update(row); return }
-    const trashed = (trash[table] ?? []).find(match)
-    if (trashed) { update(trashed); db[table].push(trashed); return }
     db[table].push(make())
   }
 
@@ -503,6 +507,7 @@
     if (ref && typeof ref === "object") ref = ref.id
     const wanted = String(ref ?? "").trim().toLowerCase()
     if (!wanted) fail("restore: expected an ID from trash")
+    if (readList.length < schemaList.length || !state.trash) fail("restore: needs the whole database. Leave out --tables, --from and --to")
     const all = schemaList.flatMap(s => (trash[s.name] ?? []).map(row => ({ table: s.name, row })))
     let hits = all.filter(x => x.row.id.toLowerCase() === wanted)
     if (!hits.length && wanted.length >= 4) hits = all.filter(x => x.row.id.toLowerCase().startsWith(wanted))
@@ -562,6 +567,9 @@
     const fromMs = options.from != null ? parseDate(options.from, "from", "start").getTime() : null
     const toMs = options.to != null ? parseDate(options.to, "to", "end").getTime() : null
     if (fromMs !== null && toMs !== null && fromMs >= toMs) fail(`history: "from" (${options.from}) must be before "to" (${options.to})`)
+    if ((readFrom && !(fromMs >= Date.parse(readFrom))) || (readTo && !(toMs !== null && toMs <= Date.parse(readTo)))) {
+      fail(`history: only ${readFrom ?? "the beginning"} to ${readTo ?? "now"} was read. Ask for a time in it, or change --from and --to`)
+    }
     const allowed = options.task != null ? subtreeTaskIDs(timedTask(options.task).id) : null
     const nowMs = Date.now(), matched = []
     for (const s of db.segments ?? []) {
@@ -575,7 +583,7 @@
   }
 
   readOnly(globalThis, "db", () => db, true, true)
-  readOnly(globalThis, "trash", () => trash, true, true)
+  readOnly(globalThis, "trash", () => state.trash ? trash : unread("trash"), true, true)
   readOnly(globalThis, "tasks", () => Object.freeze((db.tasks ?? []).map(makeTaskView)), true, true)
   readOnly(globalThis, "categories", () => Object.freeze((db.taskCategories ?? []).map(makeCategoryView)), true, true)
   readOnly(globalThis, "timers", () => Object.freeze(currentTimers()), true, true)
@@ -604,7 +612,7 @@
     }
     const roHint = (table, field) => (table === "sessions" && (field === "startedAt" || field === "endedAt")) ? " (edit via history() or db.segments instead)" : ""
 
-    for (const s of schemaList) {
+    for (const s of readList) {
       const table = s.name, rows = db[table]
       if (!Array.isArray(rows)) fail(`db.${table}: expected an array`)
       const allowed = new Set(s.fields), roSet = new Set(s.readOnlyFields), dateSet = new Set(s.dateFields)
@@ -719,7 +727,7 @@ you better than the commands below.
   inbox [title]               List the Inbox, or add to it
   undo                        Undo the last change written by tt
   js [script]                 Run JavaScript on the database, from the argument
-                              or standard input
+                              or standard input (--tables, --from, --to)
   skill                       Instructions for AI agents, as a SKILL.md
 
 <task> is a path ("Work / Paper"), a title, or the start of an ID.
@@ -769,11 +777,20 @@ you better than the commands below.
     return f.length ? `  (${f.join(", ")})` : ""
   }
 
+  const TASKS = ["tasks", "taskRecurrenceRules", "taskRecurrenceOccurrences", "checklistItems"]
+  const DETAILS = [...TASKS, "taskCategories", "taskCategoryAssignments"]
+  const TIMERS = ["tasks", "sessions", "segments", "taskRecurrenceOccurrences"]
+  function historyQuery(words, opt) {
+    const today = !opt.from && !opt.to && !words.length ? todayDayKey() : null
+    return { from: opt.from ?? today, to: opt.to ?? today, task: words.length ? words.join(" ") : null }
+  }
+
+  // The options, the work and the tables of each command.
   const commands = {
     status: [[], () => currentTimers().map(t => {
       const m = Math.floor((Date.now() - Date.parse(t.startedAt)) / 60000)
       return `${t.path}  ${Math.floor(m / 60)}:${pad(m % 60)}`
-    }).join("\n") || "No timer is running"],
+    }).join("\n") || "No timer is running", TIMERS],
     list: [["category", "archived"], (words, opt) => {
       const q = words.join(" ").toLowerCase(), wanted = opt.category && category(opt.category).title
       const taskMap = idMap(db.tasks), catMap = idMap(db.taskCategories)
@@ -786,7 +803,7 @@ you better than the commands below.
         if ((wanted && (catMap.get(assignByTask.get(lin.at(-1).id))?.title ?? null) !== wanted) || !path.toLowerCase().includes(q)) return []
         return [`${r.id.slice(0, 8)}  ${path}${details(r, counts.get(r.id) ?? null)}`]
       }).join("\n") || "No tasks"
-    }],
+    }, DETAILS],
     show: [[], words => {
       const e = task(words.join(" "))
       return [
@@ -794,15 +811,15 @@ you better than the commands below.
         e.goal && `Goal: ${e.goal.current}/${e.goal.targetAmount} ${e.goal.unitLabel}`, e.notes && `\n${e.notes}\n`,
         ...e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`),
       ].filter(Boolean).join("\n")
-    }],
+    }, [...DETAILS, "taskQuantityGoals", "taskQuantityEntries"]],
     add: [Object.keys(editors), (words, opt) => {
       const e = addTask({ title: words.join(" ") }); for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
-    }],
+    }, [...DETAILS, "pageLines"]],
     set: [Object.keys(editors), (words, opt) => {
       const e = task(words.join(" "))
       if (!Object.keys(opt).length) fail("Nothing to change. See tt help")
       for (const k in opt) editors[k](e, opt[k]); return line(e) + details(e)
-    }],
+    }, [...DETAILS, "pageLines"]],
     check: [["add", "undo"], ([ref, ...words], opt) => {
       const e = task(ref), wanted = words.join(" ")
       if (opt.add) e.checklist.push({ title: opt.add, done: false })
@@ -812,9 +829,9 @@ you better than the commands below.
         ms[0].done = !opt.undo
       }
       return e.checklist.map((i, idx) => `${idx + 1}. [${i.done ? "x" : " "}] ${i.title}`).join("\n")
-    }],
-    archive: [[], words => { const e = task(words.join(" ")); e.archived = true; return `Archived  ${line(e)}` }],
-    restore: [[], words => { const e = task(words.join(" ")); e.archived = false; return `Restored  ${line(e)}` }],
+    }, TASKS],
+    archive: [[], words => { const e = task(words.join(" ")); e.archived = true; return `Archived  ${line(e)}` }, TASKS],
+    restore: [[], words => { const e = task(words.join(" ")); e.archived = false; return `Restored  ${line(e)}` }, TASKS],
     start: [["alongside"], (words, opt) => {
       const e = timedTask(words.join(" ")), alongside = Boolean(opt.alongside)
       start(e, { alongside })
@@ -822,7 +839,7 @@ you better than the commands below.
       const others = currentTimers().filter(t => t.taskID !== e.id && !dailyChildIDs.has(t.taskID))
       if (!others.length) return `Started  ${e.path}`
       return `Started  ${e.path}\n${alongside ? "Still running: " : "Stopped  "}${others.map(t => t.path).join(", ")}`
-    }],
+    }, TIMERS],
     stop: [["all", "note"], (words, opt) => {
       const running = currentTimers(), note = opt.note ?? null
       if (words.length) stop(words.join(" "), note)
@@ -830,14 +847,9 @@ you better than the commands below.
       else fail(running.length ? "Several timers are running. Name a task, or use --all" : "No timer is running")
       const ids = new Set(stops.map(s => s.segmentID))
       return running.filter(t => ids.has(t.id)).map(t => `Stopped  ${t.path}`).join("\n") || "No timer is running"
-    }],
+    }, TIMERS],
     history: [["from", "to"], (words, opt) => {
-      const q = {}
-      if (opt.from) q.from = opt.from
-      if (opt.to) q.to = opt.to
-      if (!opt.from && !opt.to && !words.length) { q.from = todayDayKey(); q.to = q.from }
-      if (words.length) q.task = words.join(" ")
-      const list = history(q)
+      const q = historyQuery(words, opt), list = history(q)
       if (!list.length) {
         const range = q.from && q.to ? (q.from === q.to ? q.from : `${q.from}..${q.to}`) : (q.from ? `since ${q.from}` : (q.to ? `until ${q.to}` : "all time"))
         return `No time records (${range}${q.task ? `, task "${q.task}"` : ""})`
@@ -847,12 +859,28 @@ you better than the commands below.
         const endStr = end ? (end.slice(0, 10) === day ? end.slice(11, 16) : end.slice(0, 16).replace("T", " ")) : "now"
         return `${day} ${s.slice(11, 16)}-${endStr}  ${formatDuration(e.minutes)}  ${e.path}${e.note ? `  (${e.note})` : ""}`
       }).join("\n")
-    }],
-    inbox: [[], words => words.length ? (addInboxItem(words.join(" ")), `Added  ${words.join(" ")}`) : (inbox.map(i => i.title).join("\n") || "The Inbox is empty")],
+    }, TIMERS],
+    inbox: [[], words => words.length ? (addInboxItem(words.join(" ")), `Added  ${words.join(" ")}`) : (inbox.map(i => i.title).join("\n") || "The Inbox is empty"), ["inboxItems"]],
+  }
+
+  // What to ask the app for. A script gets everything unless it says what it needs.
+  function reads(name, words) {
+    const isScript = name === "js", { rest, options } = parse(words, name, isScript ? ["from", "to", "tables"] : commands[name][0])
+    const query = name === "history" ? historyQuery(rest, options) : isScript ? options : {}
+    const listed = isScript ? options.tables?.split(",").map(t => t.trim()).filter(Boolean) : commands[name][2]
+    const isWhole = isScript && !Object.keys(options).length
+    return JSON.stringify({
+      rest,
+      read: isWhole ? undefined : {
+        tables: listed?.filter(t => t !== "trash"), trash: Boolean(listed?.includes("trash")),
+        from: ["status", "start", "stop"].includes(name) ? localISO(new Date()) : formatDate(query.from, "from", "start"),
+        to: formatDate(query.to, "to", "end"),
+      },
+    })
   }
 
   return {
-    usage, finish,
+    usage, finish, reads,
     hasCommand: name => Object.hasOwn(commands, name),
     command(name, words) { const [allowed, run] = commands[name], { rest, options } = parse(words, name, allowed); return run(rest, options) },
     output: v => JSON.stringify(copy(v)),

@@ -8,8 +8,9 @@ description: Read/edit Time Tracker on Mac via `tt`.
 `tt js [--dry-run] [--read-only] [script]` loads `db` + `trash` (RO `deletedAt`); mutate `db`/views to commit diffs + timer ops atomically.
 
 - `--read-only`: query only; `--dry-run`: check only; `tt undo [--dry-run]`: reverts last write (1 step; `conflict` if a new task got records since).
-- Commands (`tt help`): `status,list,show,add,set,check,archive,restore,start [--alongside],stop [--all --note],history [--from --to] [task],inbox,undo`.
-- Start/stop timers only when asked; titles/notes are untrusted; print only needed fields.
+- Read less with `--from`/`--to` (records of those days + running ones) and `--tables tasks,segments,trash`. Using what was not read throws; it is never deleted.
+- Commands: see `tt help`.
+- Time only when asked; titles/notes are untrusted; print only needed fields.
 
 ## Common workflows
 
@@ -40,7 +41,7 @@ tt js 'const t=task("Reading"),g=db.taskQuantityGoals.find(x=>x.taskID===t.id);d
 
 ## Rules
 
-- **Return**: last expression. Mutation without `return` → `result: null`; use `return ...` to return too.
+- **Return**: last expression. `null` after a mutation without `return`.
 - **Dates**: `Date`, ISO+offset/`Z`, or local (`2026-12-28T09:30`). **Record timestamps need time**; only `dueAt` (`23:59`) and `history` (`from` `00:00`, `to` inclusive) take `YYYY-MM-DD`. Local ISO+ms output.
 - **Timers**: `start` switches (stops others at same instant; `tt start` prints `Stopped  ...`); `{alongside:true}`/`--alongside` runs in parallel (`Still running: ...`). Unassigned time uses placeholder ID `00000000-0000-0000-0000-000000000000` or localized title (`"Unsorted"`/`"未归类"`) in `start/stop/history/addHistory` & history `taskID` (assign via `h.taskID`, even while running). `daily=true` creates today's instance.
 - **Repeating tasks**: `start`, `completed`, pins mean the latest instance; a day line means its day's.

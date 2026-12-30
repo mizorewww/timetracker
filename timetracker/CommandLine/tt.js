@@ -566,97 +566,46 @@
 
   // MARK: Diffing `finish()`
 
+  // Sends every value that is not as it was; the app says which columns there are and may be written.
   function finish() {
     const changes = [], nowISO = localISO(new Date())
-    let segsBySession = null
-    const sessionSegs = id => {
-      if (!segsBySession) {
-        segsBySession = new Map()
-        for (const seg of db.segments ?? []) if (seg && typeof seg.sessionID === "string") {
-          const list = segsBySession.get(seg.sessionID); if (list) list.push(seg); else segsBySession.set(seg.sessionID, [seg])
-        }
-      }
-      return segsBySession.get(id) ?? []
-    }
-    const roHint = (table, field) => (table === "sessions" && (field === "startedAt" || field === "endedAt")) ? " (edit via history() or db.segments instead)" : ""
-
     for (const s of readList) {
       const table = s.name, rows = db[table]
       if (!Array.isArray(rows)) fail(`db.${table}: expected an array`)
-      const allowed = new Set(s.fields), roSet = new Set(s.readOnlyFields), dateSet = new Set(s.dateFields)
-      const writable = s.fields.filter(f => !roSet.has(f)), writableList = writable.join(", ")
+      const known = new Set(s.fields), roSet = new Set([...s.readOnlyFields, "deletedAt"]), dateSet = new Set([...s.dateFields, "deletedAt"])
+      const writable = s.fields.filter(f => !roSet.has(f))
       const origMap = originalDB.get(table), trashMap = originalTrash.get(table), seen = new Set()
       const hasCompletion = table === "inboxItems" || table === "checklistItems"
-      const norm = (id, f, raw) => dateSet.has(f) ? (raw == null ? null : formatDate(raw, `${table} (${id}).${f}`, f === "dueAt" ? "due" : null)) : copy(raw)
+      const norm = (id, f, raw) => dateSet.has(f) ? formatDate(raw, `${table} (${id}).${f}`, f === "dueAt" ? "due" : null) : copy(raw)
       const sameField = (f, a, b) => dateSet.has(f) ? sameDate(a, b) : same(a, b)
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i]
         if (!row || typeof row !== "object" || Array.isArray(row)) fail(`${table}[${i}]: expected an object`)
         const tracked = originalIDByObject.get(row)
-        if (tracked) {
-          if (tracked.table !== table) fail(`${table} (${tracked.id}): row belongs to table "${tracked.table}"`)
-          if (row.id !== tracked.id) fail(`${table} (${tracked.id}).id: read-only field cannot be changed. Writable fields: ${writableList}`)
-        }
+        if (tracked && (tracked.table !== table || row.id !== tracked.id)) fail(`${tracked.table} (${tracked.id}): a row keeps its table and its id`)
         if (row.id == null) row.id = assignID(table, row)
         else if (typeof row.id !== "string" || !row.id.trim()) fail(`${table}[${i}].id: expected a non-empty string`)
         const id = row.id
         if (seen.has(id)) fail(`${table} (${id}): duplicate id`)
         seen.add(id)
-        const orig = origMap.get(id), trashed = orig ? null : trashMap.get(id)
-        for (const k in row) {
-          if (k === "deletedAt" && trashed) continue
-          if (!allowed.has(k)) fail(`${table} (${id}).${k}: unknown field. Writable fields: ${writableList}`)
+        const orig = origMap.get(id), trashed = orig ? null : trashMap.get(id), before = {}, after = {}
+        const compare = f => {
+          const raw = row[f]
+          if (f === "id" || (orig ? raw === orig[f] && (raw === null || typeof raw !== "object") : raw === undefined)) return
+          const value = norm(id, f, raw ?? null), was = orig ? orig[f] ?? null : trashed && roSet.has(f) ? trashed[f] : undefined
+          if (was !== undefined && sameField(f, was, value)) return
+          if (orig) before[f] = was
+          after[f] = value
         }
-
-        if (orig) {
-          for (const ro of s.readOnlyFields) {
-            if (row[ro] === orig[ro]) continue
-            const val = dateSet.has(ro) && row[ro] != null ? formatDate(row[ro], `${table} (${id}).${ro}`) : row[ro]
-            if (!sameField(ro, val, orig[ro])) fail(`${table} (${id}).${ro}: read-only field cannot be changed${roHint(table, ro)}. Writable fields: ${writableList}`)
-          }
-          const before = {}, after = {}
-          let changed = false
-          for (const f of writable) {
-            const raw = row[f] === undefined ? null : row[f]
-            if (raw === orig[f] && (raw === null || typeof raw !== "object")) continue
-            const curr = norm(id, f, raw)
-            if (!sameField(f, orig[f], curr)) { before[f] = orig[f]; after[f] = curr; changed = true }
-          }
-          if (hasCompletion && Object.hasOwn(after, "isCompleted") && !Object.hasOwn(after, "completedAt")) {
-            const autoAt = after.isCompleted ? nowISO : null
-            if (!sameDate(orig.completedAt, autoAt)) { before.completedAt = orig.completedAt; after.completedAt = autoAt }
-          }
-          if (changed) changes.push({ table, id, before, after })
-        } else {
-          for (const ro of trashed ? [...s.readOnlyFields, "deletedAt"] : s.readOnlyFields) {
-            if (ro === "id" || row[ro] === undefined) continue
-            if (!trashed && table === "sessions" && (ro === "startedAt" || ro === "endedAt")) {
-              const segs = sessionSegs(id)
-              if (segs.length) {
-                const rawVal = row[ro] == null ? null : formatDate(row[ro], `${table} (${id}).${ro}`)
-                const bound = ro === "startedAt"
-                  ? segs.reduce((m, g) => Math.min(m, parseDate(g.startedAt, "startedAt").getTime()), Infinity)
-                  : (segs.some(g => g.endedAt == null) ? null : segs.reduce((m, g) => Math.max(m, parseDate(g.endedAt, "endedAt").getTime()), -Infinity))
-                if ((bound === null && rawVal === null) || (bound !== null && rawVal !== null && Date.parse(rawVal) === bound)) continue
-              }
-            }
-            if (trashed) {
-              const isD = dateSet.has(ro) || ro === "deletedAt"
-              const val = isD && row[ro] != null ? formatDate(row[ro], `${table} (${id}).${ro}`) : row[ro]
-              if (isD ? sameDate(val, trashed[ro]) : same(val, trashed[ro])) continue
-            }
-            fail(`${table} (${id}).${ro}: read-only field cannot be changed${roHint(table, ro)}. Writable fields: ${writableList}`)
-          }
-          const after = {}
-          for (const f of writable) {
-            if (row[f] !== undefined) after[f] = norm(id, f, row[f])
-            else if (Object.hasOwn(s.defaults, f)) after[f] = copy(s.defaults[f])
-            else fail(`${table} (${id}).${f}: required field is missing`)
-          }
-          if (hasCompletion && after.isCompleted === true && row.completedAt === undefined) after.completedAt = nowISO
-          changes.push({ table, id, before: null, after })
+        for (const f of s.fields) compare(f)
+        for (const f in row) if (!known.has(f)) compare(f)
+        if (hasCompletion && Object.hasOwn(after, "isCompleted") && !Object.hasOwn(after, "completedAt")) {
+          const autoAt = after.isCompleted ? nowISO : null
+          if (orig) { if (!sameDate(orig.completedAt, autoAt)) { before.completedAt = orig.completedAt; after.completedAt = autoAt } }
+          else if (autoAt) after.completedAt = autoAt
         }
+        if (!orig || Object.keys(after).length) changes.push({ table, id, before: orig ? before : null, after })
       }
       for (const [id, orig] of origMap.entries()) {
         if (seen.has(id)) continue

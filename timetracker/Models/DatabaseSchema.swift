@@ -428,11 +428,6 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         var byKey = logicalKey.map { Dictionary(grouping: allRows, by: $0) } ?? [:]
 
         for (id, after, isCreateOrRestore) in rows {
-            for fieldName in after.keys.sorted() {
-                guard let field = byName[fieldName], !field.isReadOnly else {
-                    throw CommandLineError(code: .refused, message: "\(name) (\(id.uuidString)).\(fieldName): unknown or read-only field. Writable fields: \(writable.map(\.name).joined(separator: ", "))")
-                }
-            }
             let existingByID = byID[id], prevKey = existingByID.flatMap { logicalKey?($0) }
             let target: Model
 

@@ -126,7 +126,8 @@ nonisolated struct CommandLineService: Sendable {
 
         var seenKeys: Set<String> = []
         for ch in commit.changes {
-            guard tableByName[ch.table] != nil else { throw CommandLineError(code: .refused, message: "Unknown table \"\(ch.table)\".") }
+            guard let table = tableByName[ch.table] else { throw CommandLineError(code: .refused, message: "Unknown table \"\(ch.table)\".") }
+            try checkColumns(ch, of: table)
             guard seenKeys.insert("\(ch.table)|\(ch.id.uuidString)").inserted else {
                 throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)): duplicate row change.")
             }
@@ -151,7 +152,7 @@ nonisolated struct CommandLineService: Sendable {
         }
         for ch in commit.changes {
             let table = tableByName[ch.table]!
-            try checkConflict(ch, writableFields: table.writableFieldNames, dateFields: table.dateFieldNames, in: preState[ch.table] ?? [:])
+            try checkConflict(ch, dateFields: table.dateFieldNames, in: preState[ch.table] ?? [:])
         }
 
         // 2. Stop timers first.
@@ -174,6 +175,7 @@ nonisolated struct CommandLineService: Sendable {
             let batch = try upsertsByTable[name]!.map { ch -> (UUID, [String: JSONValue], Bool) in
                 var after = try normalizedText(in: ch.after!, table: table, id: ch.id)
                 if !isUndo, isReassignment(ch) { after["taskID"] = nil }
+                after = after.filter { !isSessionBound($0.key, of: name) }
                 upsertedFields[name, default: [:]][ch.id] = Set(after.keys)
                 return (ch.id, after, ch.before == nil)
             }
@@ -200,6 +202,16 @@ nonisolated struct CommandLineService: Sendable {
             upsertedRuns: upsertedByTable["pomodoroRuns"] ?? [], deletedSegSessions: deletedSegSessions,
             preSegments: preState["segments"] ?? [:], ledger: ledger, now: now, deviceID: deviceID, reader: reader
         )
+
+        let bounded = (upsertsByTable["sessions"] ?? []).filter { $0.after!.keys.contains { isSessionBound($0, of: "sessions") } }
+        let sessionByID = try bounded.isEmpty ? [:] : DatabaseSchema.sessionsTable.fetchWinners(reader: reader).latestByID()
+        for ch in bounded {
+            let session = sessionByID[ch.id]
+            for (field, date) in [("startedAt", session?.startedAt.toJSON), ("endedAt", session?.endedAt.toJSON)] {
+                guard let given = ch.after?[field], !equalFieldValue(given, date, isDate: true) else { continue }
+                throw CommandLineError(code: .refused, message: "sessions (\(ch.id.uuidString)).\(field): does not match its records. Leave it out, or edit db.segments.")
+            }
+        }
 
         // 5. Generate today's daily instances when rules changed or tasks came back.
         let preArchivedTasks = Set((preState["tasks"] ?? [:]).compactMap { $0.value["archivedAt"] != .null ? $0.key : nil })
@@ -291,8 +303,25 @@ nonisolated struct CommandLineService: Sendable {
         return tables.filter { names.contains($0.name) }
     }
 
+    private func checkColumns(_ ch: CommandLineCommit.RowChange, of table: any AnyDatabaseTable) throws {
+        let writable = table.writableFieldNames
+        for field in Set((ch.before ?? [:]).keys).union((ch.after ?? [:]).keys).sorted() where !writable.contains(field) {
+            let isBound = isSessionBound(field, of: ch.table)
+            if isBound, ch.before == nil { continue }
+            let problem = table.schemaDescriptor.fields.contains(field) || field == "deletedAt" ? "read-only field" : "unknown field"
+            let hint = isBound ? " (edit via history() or db.segments instead)" : ""
+            throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)).\(field): \(problem)\(hint). Writable fields: \(writable.sorted().joined(separator: ", "))")
+        }
+    }
+
+    /// The start and end of a session follow from its records. A new one may
+    /// name them, as long as they are right.
+    private func isSessionBound(_ field: String, of table: String) -> Bool {
+        table == "sessions" && ["startedAt", "endedAt"].contains(field)
+    }
+
     private func checkConflict(
-        _ ch: CommandLineCommit.RowChange, writableFields: Set<String>, dateFields: Set<String>,
+        _ ch: CommandLineCommit.RowChange, dateFields: Set<String>,
         in activeRows: [UUID: [String: JSONValue]]
     ) throws {
         switch (ch.before, ch.after) {
@@ -303,9 +332,6 @@ nonisolated struct CommandLineService: Sendable {
                 throw CommandLineError(code: .conflict, message: "\(ch.table) (\(ch.id.uuidString)): row was deleted or does not exist.")
             }
             for (field, expected) in before.sorted(by: { $0.key < $1.key }) {
-                guard writableFields.contains(field) else {
-                    throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)).\(field): unknown or read-only field. Writable fields: \(writableFields.sorted().joined(separator: ", "))")
-                }
                 if !equalFieldValue(current[field], expected, isDate: dateFields.contains(field)) {
                     throw CommandLineError(code: .conflict, message: "\(ch.table) (\(ch.id.uuidString)).\(field): changed since read.")
                 }

@@ -20461,29 +20461,6 @@
         }
       }
     },
-    "timer.picker.action.switch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切換"
-          }
-        }
-      }
-    },
     "timer.picker.classifyUnassigned": {
       "extractionState": "manual",
       "localizations": {
@@ -20927,19 +20904,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switched to “%@”"
+            "value": "Switched from “%2$@” to “%1$@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已切换到“%@”"
+            "value": "已从“%2$@”换到“%1$@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已切換到「%@」"
+            "value": "已從「%2$@」換到「%1$@」"
           }
         }
       }

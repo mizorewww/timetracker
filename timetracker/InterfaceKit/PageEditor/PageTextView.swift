@@ -86,13 +86,6 @@ final class PageTextView: GrowingTextView {
         return became
     }
 
-    @discardableResult
-    override func resignFirstResponder() -> Bool {
-        let resigned = super.resignFirstResponder()
-        if resigned { updateIdleInteraction() }
-        return resigned
-    }
-
     /// An idle line leaves everything to its row, except for its links, which are the text
     /// view's own. Those only work in a text that cannot be edited.
     private func updateIdleInteraction() {

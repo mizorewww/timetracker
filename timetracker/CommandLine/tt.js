@@ -153,9 +153,9 @@
     return t ? pathOfRow(t, taskMap) : (byID(db.sessions, sessionID, sessionMap)?.titleSnapshot ?? "")
   }
 
-  function subtreeTaskIDs(rootID) {
+  function subtreeTaskIDs(rootID, rows = db.tasks ?? []) {
     const children = new Map()
-    for (const r of db.tasks ?? []) if (r.parentID) {
+    for (const r of rows) if (r.parentID) {
       const list = children.get(r.parentID); if (list) list.push(r.id); else children.set(r.parentID, [r.id])
     }
     const ids = new Set([rootID]), stack = [rootID]
@@ -542,6 +542,15 @@
   }
   const stopAll = () => { for (const t of currentTimers()) stops.push({ segmentID: t.id, note: null }) }
 
+  // Records keep the id of a deleted task, so it still finds them.
+  function deletedTaskIDs(ref) {
+    const wanted = String((ref && typeof ref === "object" ? ref.id : ref) ?? "").trim().toLowerCase()
+    if (!/^[0-9a-f]{8}[0-9a-f-]*$/.test(wanted)) return null
+    const gone = state.trash?.tasks ? trash.tasks : [], live = new Set([unassigned?.id, ...db.tasks.map(r => r.id)])
+    const ids = [...new Set([...gone.map(r => r.id), ...db.segments.map(s => s.taskID)])].filter(id => id.toLowerCase().startsWith(wanted))
+    return ids.length === 1 && !live.has(ids[0]) ? subtreeTaskIDs(ids[0], [...db.tasks, ...gone]) : null
+  }
+
   function history(options = {}) {
     checkFields(options, ["from", "to", "task"], "history")
     const fromMs = options.from != null ? parseDate(options.from, "from", "start").getTime() : null
@@ -550,7 +559,7 @@
     if ((readFrom && !(fromMs >= Date.parse(readFrom))) || (readTo && !(toMs !== null && toMs <= Date.parse(readTo)))) {
       fail(`history: only ${readFrom ?? "the beginning"} to ${readTo ?? "now"} was read. Ask for a time in it, or change --from and --to`)
     }
-    const allowed = options.task != null ? subtreeTaskIDs(timedTask(options.task).id) : null
+    const allowed = options.task != null ? deletedTaskIDs(options.task) ?? subtreeTaskIDs(timedTask(options.task).id) : null
     const nowMs = Date.now(), matched = []
     for (const s of db.segments ?? []) {
       if (allowed && !allowed.has(s.taskID)) continue

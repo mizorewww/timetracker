@@ -66,6 +66,13 @@ enum CommandLineValidation {
     /// Text as the app's fields store it.
     static func normalized(_ fields: [String: JSONValue], in table: any AnyDatabaseTable, id: UUID) throws -> [String: JSONValue] {
         var result = fields
+        if table.name == "pageLines" {
+            try require(result["dayKey"] != .null, table.name, id, "dayKey is a day (YYYY-MM-DD). A line goes to a project with projectID alone, so leave it out")
+        }
+        // Each task is pinned once.
+        if table.name == "syncedPreferences", let items = result["value"]?.arrayValue, items.allSatisfy({ $0.uuid != nil }) {
+            result["value"] = .array(items.enumerated().filter { items.firstIndex(of: $0.element) == $0.offset }.map(\.element))
+        }
         if table.name == "pageLines", let raw = result["text"]?.stringValue { result["text"] = .string(UserText.singleLine(raw)) }
         if let field = table.name == "taskQuantityGoals" ? "unitLabel" : table.titleField, let raw = result[field]?.stringValue {
             let clean = UserText.singleLine(raw)

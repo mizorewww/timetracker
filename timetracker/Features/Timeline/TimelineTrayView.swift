@@ -36,14 +36,15 @@ final class TimelineTrayView: UIView,
     private let unfinishedButton = UIButton(type: .system)
     private let inboxButton = UIButton(type: .system)
     private lazy var itemReg = UICollectionView.CellRegistration<TrayItemCell, StripItem> { [weak self] cell, _, item in
+        // The next one still shows beside the longest.
+        cell.maxWidth = floor((self?.collectionView.bounds.width ?? 0) * 0.85)
         cell.configure(item, actionsProvider: { [weak self] chip in self?.accessibilityActionsForChip?(chip) ?? [] })
     }
 
     private var mainItems: [StripItem] = []
     private var inboxItems: [StripItem] = []
     private var unfinishedCount = 0
-    /// A small window has no room for words beside the strip.
-    private var isNarrow = false
+    private var lastTrayWidth: CGFloat = 0
     private var inboxDropOp: UIDropOperation = .cancel
     private var activeItems: [StripItem] { inboxButton.isSelected ? inboxItems : mainItems }
 
@@ -52,7 +53,7 @@ final class TimelineTrayView: UIView,
         flow.scrollDirection = .horizontal
         flow.estimatedItemSize = UICollectionViewFlowLayout.automaticSize
         flow.minimumLineSpacing = 6
-        flow.sectionInset = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 8)
+        flow.sectionInset = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 4)
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: flow)
         super.init(frame: frame)
         backgroundColor = .systemBackground
@@ -90,14 +91,14 @@ final class TimelineTrayView: UIView,
             b.snp.makeConstraints { $0.width.greaterThanOrEqualTo(Theme.minimumTarget) }
         }
         let row = UIStackView(arrangedSubviews: [collectionView, unfinishedButton, inboxButton])
-        row.spacing = 8
+        row.spacing = 4
         addSubview(row)
         row.snp.makeConstraints {
             $0.height.equalTo(Theme.minimumTarget)
-            $0.top.equalToSuperview().inset(8)
+            $0.top.equalToSuperview().inset(14)
             $0.bottom.equalToSuperview().inset(6)
             $0.leading.equalToSuperview()
-            $0.trailing.equalToSuperview().inset(8)
+            $0.trailing.equalToSuperview().inset(6)
         }
         let hairline = UIView()
         hairline.backgroundColor = .separator
@@ -124,8 +125,9 @@ final class TimelineTrayView: UIView,
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.width > 0, isNarrow != (bounds.width < 340) else { return }
-        isNarrow.toggle()
+        let w = collectionView.bounds.width
+        guard w > 0, abs(w - lastTrayWidth) > 0.5 else { return }
+        lastTrayWidth = w
         refreshView()
     }
 
@@ -133,7 +135,7 @@ final class TimelineTrayView: UIView,
         unfinishedButton.hide(when: unfinishedCount == 0)
         if unfinishedCount > 0 {
             let title = String(format: AppStrings.localized("timeline.tray.unfinishedFormat"), unfinishedCount)
-            applyButton(unfinishedButton, symbol: isNarrow ? "calendar.badge.clock" : nil, title: isNarrow ? "\(unfinishedCount)" : title, tint: .systemOrange, tinted: true, bordered: false)
+            applyButton(unfinishedButton, symbol: nil, title: title, tint: .systemOrange, foreground: .label, tinted: true, bordered: false)
             unfinishedButton.accessibilityLabel = title
         }
         updateInboxButton()
@@ -154,14 +156,14 @@ final class TimelineTrayView: UIView,
         inboxButton.accessibilityLabel = "\(AppStrings.inbox), \(inboxItems.count)"
     }
 
-    private func applyButton(_ button: UIButton, symbol: String?, title: String, tint: UIColor?, tinted: Bool, bordered: Bool) {
+    private func applyButton(_ button: UIButton, symbol: String?, title: String, tint: UIColor?, foreground: UIColor? = nil, tinted: Bool, bordered: Bool) {
         var config: UIButton.Configuration = tinted ? .tinted() : .plain()
         config.cornerStyle = .capsule
         config.baseBackgroundColor = tint
-        config.baseForegroundColor = tint
+        config.baseForegroundColor = foreground ?? tint
         config.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)) }
-        config.imagePadding = 4
-        config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
+        config.imagePadding = 3
+        config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6)
         config.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)]))
         config.background.strokeColor = bordered ? .tintColor : nil
         config.background.strokeWidth = bordered ? 1.5 : 0
@@ -235,9 +237,11 @@ final class TimelineTrayView: UIView,
     }
 
     private final class TrayItemCell: UICollectionViewCell {
+        var maxWidth: CGFloat = 0
+
         override func preferredLayoutAttributesFitting(_ attrs: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
             let fitted = super.preferredLayoutAttributesFitting(attrs)
-            fitted.size = CGSize(width: min(200, ceil(fitted.size.width)), height: Theme.minimumTarget)
+            fitted.size = CGSize(width: min(maxWidth, ceil(fitted.size.width)), height: Theme.minimumTarget)
             return fitted
         }
 

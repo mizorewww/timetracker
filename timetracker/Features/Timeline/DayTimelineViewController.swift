@@ -370,20 +370,22 @@ final class DayTimelineViewController: UIViewController,
 
     /// `due` has only what is not in the day yet, or it could be put there twice.
     private func configureTray(due: [TaskNode], unscheduled: [PageLine], calendar: Calendar) {
+        let dueItems: [(timed: Bool, item: TimelineTrayView.StripItem)] = due.map { task in
+            let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
+            let est = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task.estimatedSeconds)
+            let time = task.dueAt.flatMap { TaskAttributeFormatter.hasExplicitDueTime($0) ? TimeDisplayFormatter.hourMinute($0, calendar: calendar) : nil }
+            return (time != nil, .chip(.init(id: "timeline.allDay.due.\(task.id.uuidString)", symbolName: v.symbolName, title: time.map { "\(task.title) \($0)" } ?? task.title, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, payload: TimelineDragPayload(source: .dueTask(taskID: task.id, durationMinutes: est)))))
+        }
+        let allDay = dueItems.filter { !$0.timed }.map(\.item) + store.countdownEvents(on: day, calendar: calendar).map { .label($0.title) }
         let unscheduledChips: [TimelineTrayView.StripItem] = unscheduled.map { line in
             let p = TimelineLinePresentation(line: line, store: store)
             return .chip(.init(id: "timeline.tray.unscheduled.\(line.id.uuidString)", symbolName: p.symbolName, title: p.title, tint: p.accentColor, isCompleted: p.isCompleted, isStruck: p.isCompleted && p.stepText == nil, payload: TimelineDragPayload(source: .pageLine(lineID: line.id, durationMinutes: p.minutes, grabOffsetY: nil))))
         }
-        let allDayChips: [TimelineTrayView.StripItem] = due.map { task in
-            let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
-            let est = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task.estimatedSeconds)
-            let time = task.dueAt.flatMap { TaskAttributeFormatter.hasExplicitDueTime($0) ? " · \(TimeDisplayFormatter.hourMinute($0, calendar: calendar))" : nil } ?? ""
-            return .chip(.init(id: "timeline.allDay.due.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title + time, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, payload: TimelineDragPayload(source: .dueTask(taskID: task.id, durationMinutes: est))))
-        } + store.countdownEvents(on: day, calendar: calendar).map { .label($0.title) }
         let inboxChips: [TimelineTrayView.StripItem] = store.openInboxItems.map {
             .chip(.init(id: "timeline.tray.inbox.\($0.id.uuidString)", symbolName: "tray", title: $0.title, tint: .tintColor, payload: TimelineDragPayload(source: .inboxItem(itemID: $0.id))))
         }
-        trayView.configure(main: unscheduledChips + (allDayChips.isEmpty ? [] : [.label(AppStrings.localized("timeline.allDay"))] + allDayChips), inbox: inboxChips, unfinishedCount: unfinishedLines.count)
+        let groups: [(String, [TimelineTrayView.StripItem])] = [("task.attr.due", dueItems.filter(\.timed).map(\.item)), ("timeline.allDay", allDay), ("timeline.replan.unscheduled", unscheduledChips)]
+        trayView.configure(main: groups.flatMap { $1.isEmpty ? [] : [.label(AppStrings.localized($0))] + $1 }, inbox: inboxChips, unfinishedCount: unfinishedLines.count)
     }
 
     private func handleTrayTap(_ chip: TimelineTrayChip) {

@@ -44,6 +44,10 @@ enum CommandLineValidation {
         }
         let ruleByID = try fields["taskRecurrenceOccurrences"] == nil ? [:] : DatabaseSchema.taskRecurrenceRulesTable.fetchWinners(reader: reader).latestByID()
         try each(DatabaseSchema.taskRecurrenceOccurrencesTable) { day, _, require in
+            try require(
+                day.generatedTaskID == TaskProgressIdentity.generatedTaskID(ruleID: day.ruleID, dayKey: day.occurrenceDayKey),
+                "generatedTaskID is not the task of this day. The app makes the days: edit the rule, or addHistory() on the day"
+            )
             try require(ruleByID[day.ruleID].map { $0.templateTaskID == day.templateTaskID } ?? true, "templateTaskID does not match rule")
             try require(TaskRecurrenceDayKey.isCanonical(day.occurrenceDayKey), "occurrenceDayKey must be YYYY-MM-DD")
             try require(TimeZone(identifier: day.timeZoneIdentifier) != nil, "unknown timeZoneIdentifier \"\(day.timeZoneIdentifier)\"")

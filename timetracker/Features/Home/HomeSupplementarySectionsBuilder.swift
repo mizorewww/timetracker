@@ -175,7 +175,9 @@ final class HomeSupplementarySectionsBuilder {
         let pinnedIDs = store.quickStartTaskIDs
         if let quickStartCache, quickStartCache.pinnedIDs == pinnedIDs {
             // Keep surviving tasks in their existing slots; only vacated slots take replacements.
-            let previousIDs = quickStartCache.taskIDs.map(store.latestTaskID(for:))
+            // Two days of one task are its latest day now.
+            var seen = Set<UUID>()
+            let previousIDs = quickStartCache.taskIDs.map(store.latestTaskID(for:)).filter { seen.insert($0).inserted }
             let stillAvailable = previousIDs.filter { id in
                 store.task(for: id).map(store.isTaskAvailableForTracking) == true
             }

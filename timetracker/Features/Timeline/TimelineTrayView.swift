@@ -33,8 +33,8 @@ final class TimelineTrayView: UIView,
 
     private let collectionView: UICollectionView
     private let emptyLabel = UILabel()
-    private let unfinishedButton = UIButton(type: .system)
-    private let inboxButton = UIButton(type: .system)
+    private let unfinishedButton = StripButton(type: .system)
+    private let inboxButton = StripButton(type: .system)
     private lazy var itemReg = UICollectionView.CellRegistration<TrayItemCell, TimelineTrayChip> { [weak self] cell, _, chip in
         // Two always fit, whatever their names.
         cell.maxWidth = floor(((self?.collectionView.bounds.width ?? 0) - 12) / 2)
@@ -108,8 +108,8 @@ final class TimelineTrayView: UIView,
             $0.height.equalTo(collectionView)
         }
         row.snp.makeConstraints {
-            $0.top.equalToSuperview().inset(10)
-            $0.bottom.equalToSuperview().inset(6)
+            $0.verticalEdges.equalToSuperview()
+            $0.height.equalTo(collectionView).offset(16)
             $0.leading.equalToSuperview()
             $0.trailing.equalToSuperview().inset(6)
         }
@@ -248,6 +248,13 @@ final class TimelineTrayView: UIView,
         guard let payload = TimelineDragPayload.from(session) else { return }
         let toInbox = interaction.view === inboxButton || inboxButton.isSelected
         if toInbox ? payload.canReturnToInbox : (payload.draggedLineID != nil) { onDrop?(payload, toInbox) }
+    }
+
+    /// Takes touches from the top to the bottom of the strip that it is in.
+    private final class StripButton: UIButton {
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            super.point(inside: CGPoint(x: point.x, y: bounds.midY), with: event)
+        }
     }
 
     private final class TrayItemCell: UICollectionViewCell {

@@ -62,12 +62,17 @@ struct StoreScopedPageLineCommandCoordinator {
                 { continue }
 
                 let row = existing ?? insertLine(line, page: page, deviceID: deviceID, in: context)
+                // Only what was edited here is written, unless the line is new or back.
+                let base = row.deletedAt == nil ? oldByID[line.id] : nil
+                let isRewritten = base?.kind != line.kind || base?.text != line.text || base?.isStep != line.isStep || base?.taskID != line.taskID
                 var changed = existing == nil
                 if row.deletedAt != nil { row.deletedAt = nil; changed = true }
-                if row.kind != line.kind { row.kind = line.kind; changed = true }
-                if row.sortOrder != line.sortOrder { row.sortOrder = line.sortOrder; changed = true }
+                if base?.kind != line.kind, row.kind != line.kind { row.kind = line.kind; changed = true }
+                if base?.sortOrder != line.sortOrder, row.sortOrder != line.sortOrder { row.sortOrder = line.sortOrder; changed = true }
 
-                if line.kind != .task {
+                if !isRewritten, !needsTask, !needsStepClear {
+                    // Only moved.
+                } else if line.kind != .task {
                     // Keep minutes / reason / completedAt so undo restores them.
                     if row.taskID != nil || row.text != line.text { row.text = line.text; row.dropWhatNoLongerApplies(); changed = true }
                 } else if let liveTask = try line.taskID.flatMap({ try taskRepo.task(id: $0) }) {

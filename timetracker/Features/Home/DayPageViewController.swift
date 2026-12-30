@@ -12,6 +12,10 @@ final class DayPageViewController: PageEditorViewController {
 
     private var dayKey: String { TaskRecurrenceDayKey.value(for: selectedDay, timeZone: Calendar.current.timeZone) }
 
+    private var stepTitle: String {
+        AppStrings.localized(Calendar.current.isDateInToday(selectedDay) ? "page.menu.editStep" : "page.stepEditor.title")
+    }
+
     override var page: PageTarget { .day(dayKey) }
 
     static func undoDayText(for date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
@@ -166,7 +170,7 @@ final class DayPageViewController: PageEditorViewController {
             })
         }
         items += [
-            RowAction(title: AppStrings.localized("page.menu.editStep"), symbol: "pencil.line") { [weak self] in
+            RowAction(title: stepTitle, symbol: "pencil.line") { [weak self] in
                 self?.presentStepAlert(for: line.id)
             },
             RowAction(title: AppStrings.localized("task.attr.estimate"), symbol: "clock") { [weak self] in
@@ -196,7 +200,7 @@ final class DayPageViewController: PageEditorViewController {
 
     override func chips(for line: PageEditorLine) -> PageLineChips? {
         guard line.kind == .task, line.taskID != nil else { return nil }
-        let step = AppStrings.localized("page.menu.editStep")
+        let step = stepTitle
         var fields = [
             PageLineField(
                 name: AppStrings.localized("page.chip.open"), symbol: "arrow.up.forward.square", value: nil, isAction: true
@@ -250,7 +254,7 @@ final class DayPageViewController: PageEditorViewController {
         return [
             remove,
             RowAction(
-                title: AppStrings.localized("page.menu.editStep"),
+                title: stepTitle,
                 symbol: "pencil.line", allowsFullSwipe: false, tint: UIColor(resource: .accent)
             ) { [weak self] in self?.presentStepAlert(for: line.id) },
         ]
@@ -276,7 +280,7 @@ final class DayPageViewController: PageEditorViewController {
         let current = row?.text ?? ""
         let fallback = row?.taskID.flatMap(store.task(for:))?.title ?? ""
         presentFieldAlert(
-            title: AppStrings.localized("page.stepEditor.title"),
+            title: stepTitle,
             message: fallback.nilIfEmpty,
             text: current,
             placeholder: AppStrings.localized("page.stepEditor.placeholder"),

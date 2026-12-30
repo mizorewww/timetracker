@@ -9299,19 +9299,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave empty to clear today’s step"
+            "value": "Leave empty to clear this step"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "留空就清掉今天这一步"
+            "value": "留空就清掉这一步"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "留空就清掉今天這一步"
+            "value": "留空就清掉這一步"
           }
         }
       }
@@ -9391,19 +9391,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today’s Step"
+            "value": "This Step"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天这一步"
+            "value": "这一步"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天這一步"
+            "value": "這一步"
           }
         }
       }
@@ -12910,19 +12910,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timing behavior and countdown events"
+            "value": "Live Activities, heatmap, and countdowns"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "计时行为与倒计时事件"
+            "value": "实时活动、热力图与倒计时"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "計時行為與倒數事件"
+            "value": "即時動態、熱力圖與倒數"
           }
         }
       }

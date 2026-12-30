@@ -9414,19 +9414,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Keyboard"
+            "value": "Done Editing"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收起键盘"
+            "value": "结束编辑"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "收起鍵盤"
+            "value": "結束編輯"
           }
         }
       }
@@ -15256,19 +15256,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tomorrow 9:00 AM"
+            "value": "Tomorrow Morning"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "明早 9 点"
+            "value": "明天早上"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "明早 9 點"
+            "value": "明天早上"
           }
         }
       }
@@ -20038,19 +20038,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No plans for this day. Tap any time slot or drag an item here."
+            "value": "No plans for this day. Choose a time or drag an item here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这天还没有安排，点任意时段或把任务拖进来。"
+            "value": "这天还没有安排，选个时段或把任务拖进来。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這天還沒有安排，點任意時段或把任務拖進來。"
+            "value": "這天還沒有安排，選個時段或把任務拖進來。"
           }
         }
       }

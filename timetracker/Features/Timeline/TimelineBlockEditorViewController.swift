@@ -154,7 +154,6 @@ final class TimelineBlockEditorViewController: EditorViewController {
         let today = cal.startOfDay(for: Date())
         let startTitle = AppStrings.localized("timeline.editor.hasStartTime")
         let durTitle = AppStrings.localized("timeline.editor.duration")
-        let cap = TaskEstimatePolicy.minuteRange.upperBound
         // Beside the field, where the edge of the sheet or the keyboard does not cover it.
         let durationCaption: String? = draft.durationMinutes < 1 ? AppStrings.localized("timeline.editor.invalidDuration") : resolvedStart.map { start in
             let end = start.addingTimeInterval(TimeInterval(draft.durationMinutes * 60))
@@ -184,39 +183,12 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 reload()
             },
             startTimeRow,
-            .control(id: "duration", title: durTitle, subtitle: durationCaption, make: { () -> UIStackView in
-                let (field, unit, stepper) = (FormTextField(), UILabel(), UIStepper())
-                field.keyboardType = .numberPad
-                field.maximumDigits = 4
-                field.textAlignment = .center
-                field.borderStyle = .roundedRect
-                field.backgroundColor = .tertiarySystemFill
-                field.inputAccessoryView = ListRow.doneBar(for: field)
-                field.snp.makeConstraints { $0.width.greaterThanOrEqualTo(56) }
-                unit.font = .preferredFont(forTextStyle: .subheadline)
-                unit.textColor = .secondaryLabel
-                unit.text = AppStrings.localized("timeline.editor.minutesUnit")
-                unit.adjustsFontForContentSizeCategory = true
-                (stepper.minimumValue, stepper.maximumValue, stepper.stepValue) = (5, Double(cap), 5)
-                (field.accessibilityLabel, stepper.accessibilityLabel) = (durTitle, durTitle)
-                let stack = UIStackView(arrangedSubviews: [field, unit, stepper])
-                stack.alignment = .center
-                stack.spacing = 6
-                return stack
-            }, update: { [weak self] stack in
-                guard let self, let field = stack.arrangedSubviews.first as? FormTextField, let stepper = stack.arrangedSubviews.last as? UIStepper else { return }
-                field.setTextIfNeeded(draft.durationMinutes == 0 ? "" : "\(draft.durationMinutes)")
-                field.onChange = { [weak self] text in
+            .control(id: "duration", title: durTitle, subtitle: durationCaption, make: { DurationField(title: durTitle) }, update: { [weak self] field in
+                guard let self else { return }
+                field.show(minutes: draft.durationMinutes)
+                field.onChange = { [weak self] minutes in
                     self?.userEditedDuration = true
-                    self?.draft.durationMinutes = min(text.compactMap(\.wholeNumberValue).reduce(0) { $0 * 10 + $1 }, cap)
-                    self?.reload()
-                }
-                stepper.value = Double(max(5, draft.durationMinutes))
-                stepper.onlyAction(for: .valueChanged) { [weak self, weak stepper, weak field] in
-                    // Read first: closing the keyboard updates the row, which sets the stepper back.
-                    if let stepper { self?.draft.durationMinutes = Int(stepper.value) }
-                    self?.userEditedDuration = true
-                    field?.resignFirstResponder()
+                    self?.draft.durationMinutes = minutes
                     self?.reload()
                 }
             }),

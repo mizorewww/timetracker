@@ -140,7 +140,7 @@ final class LastTouch: UIGestureRecognizer {
     override func touchesCancelled(_ touches: Set<UITouch>, with _: UIEvent) { end(touches) }
 
     private func end(_ touches: Set<UITouch>) {
-        if let view, let touch = touches.first { Self.remember(touch.location(in: view), in: view) }
+        Self.last = touches.first.flatMap { touch in touch.window.map { ($0, touch.location(in: $0), Date()) } }
         state = .failed
     }
 }

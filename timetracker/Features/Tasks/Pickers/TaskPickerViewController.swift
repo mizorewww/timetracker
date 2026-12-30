@@ -22,8 +22,8 @@ final class TaskPickerViewController: SearchableListViewController {
     /// Keeps the suggestion order fixed for the lifetime of this picker sheet.
     private var frozenSuggestedTaskIDs: [UUID]?
     /// What ran and what had run before when the picker opened. A row may be tapped a second
-    /// time, so a timer that is stopped here keeps its row, and nothing takes its place.
-    private let openedWith: (timers: [(segmentID: UUID, taskID: UUID)], previous: PreviousTimer?)
+    /// time, so a timer that is stopped here keeps its row, where it can go on beside the others.
+    private var openedWith: (timers: [(segmentID: UUID, taskID: UUID)], previous: PreviousTimer?)
     /// Whether the task that is chosen stops the running ones.
     private lazy var alongsideControl: UISegmentedControl = {
         let control = UISegmentedControl(items: [
@@ -95,6 +95,11 @@ final class TaskPickerViewController: SearchableListViewController {
 
     override func makeSections() -> [ListSection] {
         let mode = mode()
+        // A timer that goes on gets a new record.
+        for index in openedWith.timers.indices {
+            guard let segment = store.activeSegment(for: openedWith.timers[index].taskID) else { continue }
+            openedWith.timers[index].segmentID = segment.id
+        }
         title = customTitle ?? mode.selectionContext?.navigationTitle ?? store.timerPickerMode.title
         navigationItem.titleView = mode == .timer && store.timerPickerMode == .switchTimer ? alongsideControl : nil
         let selected = mode.selectedTaskIDs
@@ -147,7 +152,7 @@ final class TaskPickerViewController: SearchableListViewController {
         func runningSection(matches: [UUID]?) -> ListSection? {
             guard mode == .timer else { return nil }
             let timers = openedWith.timers
-                .compactMap { store.activeSegment(for: $0.taskID) ?? store.ledgerDomainStore.segment(for: $0.segmentID) }
+                .compactMap { store.ledgerDomainStore.segment(for: $0.segmentID) }
                 .filter { segment in
                     guard let matches else { return true }
                     return matches.contains(segment.taskID)
@@ -308,9 +313,7 @@ final class TaskPickerViewController: SearchableListViewController {
                 showsDisclosure: true,
                 minimumHeight: Theme.timerCardHeight
             ) { [weak self] in
-                guard let self else { return }
-                // It has another record once it was stopped and continued.
-                presentClassifyPicker(for: store.activeSegment(for: unassigned.taskID)?.id ?? unassigned.segmentID)
+                self?.presentClassifyPicker(for: unassigned.segmentID)
             })
         }
 
@@ -485,8 +488,7 @@ final class TaskPickerViewController: SearchableListViewController {
                 : store.timerPickerMode == .switchTimer && startsAlongside == false && timer == nil ? .switchTimer : .start
             timerButton = .init(kind: kind, isEnabled: isEnabled)
             accessibilityHint = isRunning ? nil : (isEnabled ? kind.accessibilityHint : unavailableReason)
-            // One that was stopped here goes on beside the others, as before.
-            onTimer = { [weak self] in self?.runTimerAction(chosenID, alongside: timer == nil ? nil : true) }
+            onTimer = { [weak self] in timer == nil ? self?.runTimerAction(chosenID) : self?.context.toggleTimer(for: chosenID, alongside: true) }
             if let segment {
                 // Only the button stops a timer; a tap on the row corrects it.
                 onRowSelect = onEditRunningSegment.map { edit in
@@ -579,9 +581,9 @@ final class TaskPickerViewController: SearchableListViewController {
         content.timer = .init(kind: segment.endedAt == nil ? .stop : .start)
         return .task(
             content,
-            id: "running.\(segment.id)",
+            id: "running.\(segment.taskID)",
             minimumHeight: Theme.timerCardHeight,
-            onTimer: { [weak self] in self?.runTimerAction(segment.taskID, alongside: true) },
+            onTimer: { [context] in context.toggleTimer(for: segment.taskID, alongside: true) },
             onSelect: onEditRunningSegment.map { edit in
                 { edit(segment.id) }
             }

@@ -329,7 +329,10 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             titleLabel.text = stopped.title
             elapsedLabel.hide(when: true)
             detailLabel.text = AppStrings.localized(singleLine ? "timerBar.stoppedShort" : "timerBar.stoppedNotePlaceholder")
-            if otherRunningCount > 0 { detailLabel.text? += " · +\(otherRunningCount)" }
+            if otherRunningCount > 0 {
+                let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
+                detailLabel.text? += singleLine ? " +\(otherRunningCount)" : " · \(more)"
+            }
             detailLabel.hide(when: false)
             detailRow.hide(when: false)
 

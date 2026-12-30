@@ -103,7 +103,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
 
         var latestStart: (segment: TimeSegment, date: Date)?
         for segment in running {
-            let startDate = try effectiveStartDate(of: segment, now: now)
+            let startDate = try effectiveStartDate(of: segment, now: now, within: window)
             if let current = latestStart {
                 if DatedIdentityOrder.newestFirst((startDate, segment.id), (current.date, current.segment.id)) {
                     latestStart = (segment, startDate)
@@ -174,8 +174,8 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         return try pomodoro.openRuns(sessionID: segment.sessionID).isEmpty == false
     }
 
-    private func effectiveStartDate(of segment: TimeSegment, now: Date) throws -> Date {
-        if TimerGoBackPolicy.canUndo(startedAt: segment.createdAt, now: now),
+    private func effectiveStartDate(of segment: TimeSegment, now: Date, within window: TimeInterval) throws -> Date {
+        if TimerGoBackPolicy.canUndo(startedAt: segment.createdAt, now: now, within: window),
            try stoppedTimer(continuedBy: segment) != nil
         {
             return segment.createdAt

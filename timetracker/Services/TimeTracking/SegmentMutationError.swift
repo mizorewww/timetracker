@@ -6,6 +6,8 @@ enum SegmentMutationError: LocalizedError, Equatable {
     case activeTimerStartInFuture
     case boundaryOutOfRange
     case cannotUndoFocus
+    /// Undoing the start would delete this much recorded time.
+    case startKeepsTime(seconds: Int)
 
     var errorDescription: String? {
         switch self {
@@ -19,6 +21,8 @@ enum SegmentMutationError: LocalizedError, Equatable {
             AppStrings.localized("segment.error.boundaryOutOfRange")
         case .cannotUndoFocus:
             AppStrings.localized("segment.error.cannotUndoFocus")
+        case let .startKeepsTime(seconds):
+            String(format: AppStrings.localized("undo.refused.timerRecordedFormat"), DurationFormatter.compact(seconds))
         }
     }
 }

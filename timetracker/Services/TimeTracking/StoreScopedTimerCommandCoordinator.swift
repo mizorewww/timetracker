@@ -233,6 +233,7 @@ struct StoreScopedTimerCommandCoordinator {
         switch change {
         case .start:
             if let stopped = try ledger.time.stoppedTimer(continuedBy: target) {
+                try requireShort(since: target.createdAt, in: ledger)
                 // It ran before: only what came after the stop is taken back.
                 ledger.note(target)
                 target.endedAt = stopped.endedAt
@@ -248,30 +249,29 @@ struct StoreScopedTimerCommandCoordinator {
 
             let switchTime = target.startedAt
             let inheritedEnd = target.endedAt
-            let endedAtSwitch = try ledger.time.readableSegments(ledger.time.segmentsEnded(at: switchTime))
-                .filter { $0.id != target.id }
+            let runningAtT = try ledger.time.readableSegments(ledger.time.segmentsRunning(at: ledger.now))
+            var runningTaskIDs = Set(runningAtT.filter { $0.id != target.id }.map(\.taskID))
+            // What the switch ended goes on, and takes the time back.
+            let endedAtSwitch = try ledger.time.readableSegments(ledger.time.segmentsEnded(at: switchTime)).filter {
+                try $0.id != target.id && $0.source != .manual && !runningTaskIDs.contains($0.taskID)
+                    && ledger.time.isTrackableTask(id: $0.taskID)
+            }
+            if endedAtSwitch.isEmpty { try requireShort(since: switchTime, in: ledger) }
 
             for sibling in try ledger.time.segments(sessionIDs: [target.sessionID]) {
                 ledger.note(sibling)
             }
             try ledger.time.softDeleteSegment(segmentID: target.id)
 
-            let runningAtT = try ledger.time.readableSegments(ledger.time.segmentsRunning(at: ledger.now))
-            var runningTaskIDs = Set(runningAtT.filter { $0.id != target.id }.map(\.taskID))
             var pendingSegmentID = replacementID
             var resumedID: UUID?
-            for previous in endedAtSwitch {
-                guard previous.source != .manual,
-                      runningTaskIDs.contains(previous.taskID) == false,
-                      try ledger.time.isTrackableTask(id: previous.taskID)
-                else {
-                    continue
-                }
+            for previous in endedAtSwitch where runningTaskIDs.contains(previous.taskID) == false {
                 let id = try resumeSegment(
                     previous,
                     source: source,
                     replacementID: pendingSegmentID,
                     endedAt: inheritedEnd,
+                    takingBackFrom: switchTime,
                     in: ledger
                 )
                 runningTaskIDs.insert(previous.taskID)
@@ -291,12 +291,21 @@ struct StoreScopedTimerCommandCoordinator {
         }
     }
 
+    /// Time that no other record would keep is deleted only while it is short.
+    private static func requireShort(since start: Date, in ledger: LedgerTransaction) throws {
+        let elapsed = ledger.now.timeIntervalSince(start)
+        guard elapsed < TimerGoBackPolicy.lateUndoWindow else {
+            throw SegmentMutationError.startKeepsTime(seconds: Int(elapsed))
+        }
+    }
+
     @discardableResult
     private static func resumeSegment(
         _ previous: TimeSegment,
         source: TimeSessionSource,
         replacementID: UUID?,
         endedAt: Date?,
+        takingBackFrom switchTime: Date? = nil,
         in ledger: LedgerTransaction
     ) throws -> UUID {
         if let continued = try ledger.time.continueSegment(
@@ -309,6 +318,7 @@ struct StoreScopedTimerCommandCoordinator {
             return continued.segment.id
         }
         // Segments that cannot be stitched back resume as a fresh ordinary timer.
+        if let switchTime { try requireShort(since: switchTime, in: ledger) }
         let restarted = try ledger.time.startTask(
             taskID: previous.taskID,
             source: source,

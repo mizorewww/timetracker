@@ -17,14 +17,12 @@ nonisolated enum DayTimelineColumnMode: Equatable, Sendable { case both, planOnl
 nonisolated struct DayTimelineGeometry: Equatable, Sendable {
     static let pointsPerHour: CGFloat = 88
     static let pointsPerSecond: CGFloat = pointsPerHour / 3600
-    static let narrowLaneWidthThreshold: CGFloat = 200
 
     struct PlanPlacement: Equatable, Sendable {
         let id: UUID
         let fullInterval: DateInterval
         let span: ClosedRange<CGFloat>
         let lane, laneCount: Int
-        let isNarrowConflict: Bool
         var isConflicting: Bool { laneCount > 1 }
     }
 
@@ -61,7 +59,7 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
     init(
         dayInterval: DateInterval, now: Date, dayRelation: TimelineDayRelation,
         planItems: [(id: UUID, interval: DateInterval, noteCount: Int)], actualItems: [(id: UUID, interval: DateInterval, minimumHeight: CGFloat)],
-        planColumnWidth: CGFloat, minimumRowHeight: CGFloat, noteExtraHeight: CGFloat,
+        minimumRowHeight: CGFloat, noteExtraHeight: CGFloat,
         conflictMinimumRowHeight: (Int) -> CGFloat, nowTickAvoidance: CGFloat
     ) {
         self.dayInterval = dayInterval
@@ -74,21 +72,21 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
 
         let (planLanes, planClusterGaps) = TimelineLaneAssigner.assign(plans.map(\.clipped))
         let (actualLanes, _) = TimelineLaneAssigner.assign(actuals.map(\.interval))
-        let narrow = planLanes.map { $0.laneCount > 1 && (planColumnWidth / CGFloat($0.laneCount)) < Self.narrowLaneWidthThreshold }
 
         let axis = TimelineElasticAxis(
             anchorDates: [dayInterval.start, dayInterval.end] + plans.flatMap { [$0.clipped.start, $0.clipped.end] } + actuals.flatMap { [$0.interval.start, $0.interval.end] },
             pointsPerSecond: Self.pointsPerSecond,
             minimumSpans: plans.indices.map { i in
-                let base = narrow[i] ? conflictMinimumRowHeight(planLanes[i].laneCount) : minimumRowHeight
-                return (plans[i].clipped, base + CGFloat(narrow[i] ? plans[i].noteCount : min(1, plans[i].noteCount)) * noteExtraHeight)
+                let conflicts = planLanes[i].laneCount > 1
+                let base = conflicts ? conflictMinimumRowHeight(planLanes[i].laneCount) : minimumRowHeight
+                return (plans[i].clipped, base + CGFloat(conflicts ? plans[i].noteCount : min(1, plans[i].noteCount)) * noteExtraHeight)
             } + actuals.map { ($0.interval, $0.minimumHeight) }
         )
         self.axis = axis
 
         planPlacements = plans.indices.map { i in
             let (item, place) = (plans[i], planLanes[i])
-            return PlanPlacement(id: item.id, fullInterval: item.full, span: axis.span(of: item.clipped), lane: place.lane, laneCount: place.laneCount, isNarrowConflict: narrow[i])
+            return PlanPlacement(id: item.id, fullInterval: item.full, span: axis.span(of: item.clipped), lane: place.lane, laneCount: place.laneCount)
         }
         actualPlacements = zip(actuals, actualLanes).map { ActualPlacement(id: $0.id, interval: $0.interval, span: axis.span(of: $0.interval), lane: $1.lane, laneCount: $1.laneCount) }
 

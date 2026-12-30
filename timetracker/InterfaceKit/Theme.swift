@@ -25,6 +25,8 @@ enum Theme {
     static let runningTime = UIColor.systemRed
 
     nonisolated static let minimumTarget: CGFloat = 44
+    /// A card that starts a timer with one tap.
+    nonisolated static let timerCardHeight: CGFloat = 76
 
     /// A text style at a given weight that still follows Dynamic Type.
     static func font(

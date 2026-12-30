@@ -35,6 +35,11 @@ struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
     }
 }
 
+/// Content whose buttons stand at the trailing edge of its row.
+protocol TrailingButtons: UIView {
+    var trailingButtons: [UIControl] { get }
+}
+
 private final class ViewConfigurationContentView<Content: UIView>: UIView, UIContentView {
     private let content: Content
     private var applied: ViewConfiguration<Content>
@@ -76,6 +81,20 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
             guard let next = newValue as? ViewConfiguration<Content> else { return }
             apply(next)
         }
+    }
+
+    /// The end of a row belongs to its buttons: a tap beside them goes to the nearest one
+    /// and does not open the row.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        guard hit != nil, hit is UIControl == false, let row = content as? TrailingButtons else { return hit }
+        let places = row.trailingButtons.filter { $0.window != nil && $0.isHidden == false }
+            .map { (button: $0, frame: convert($0.bounds, from: $0)) }
+        guard let start = places.map(\.frame.minX).min(), point.x >= start - Theme.minimumTarget / 2,
+              let nearest = places.min(by: { abs($0.frame.midX - point.x) < abs($1.frame.midX - point.x) }),
+              (nearest.frame.minY - 12 ... nearest.frame.maxY + 12).contains(point.y)
+        else { return hit }
+        return nearest.button
     }
 
     func supports(_ configuration: any UIContentConfiguration) -> Bool {

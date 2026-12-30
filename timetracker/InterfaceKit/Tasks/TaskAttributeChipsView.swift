@@ -18,9 +18,8 @@ final class TaskAttributeChipsView: UIView {
         }
     }
 
-    private let scrollView = UIScrollView()
-    private let stack = UIStackView()
-    private var stackEdges: Constraint?
+    private let scrollView = ChipRowView()
+    private var stack: UIStackView { scrollView.stack }
 
     private let addButton = UIButton(configuration: .tinted())
     private let startButton = UIButton(configuration: .tinted())
@@ -40,7 +39,7 @@ final class TaskAttributeChipsView: UIView {
     private var areNotificationsDenied = false
 
     var contentInsets: NSDirectionalEdgeInsets = .init(top: 0, leading: 16, bottom: 0, trailing: 16) {
-        didSet { if contentInsets != oldValue { updateInsets() } }
+        didSet { updateInsets() }
     }
 
     /// On a page without cards the row scrolls through the page's margins.
@@ -54,35 +53,20 @@ final class TaskAttributeChipsView: UIView {
     }
 
     private func updateInsets() {
-        var insets = contentInsets
-        if preservesSuperviewLayoutMargins {
-            insets.leading += directionalLayoutMargins.leading
-            insets.trailing += directionalLayoutMargins.trailing
-        }
-        stackEdges?.update(inset: insets)
-        silencedLeading?.update(offset: insets.leading)
+        scrollView.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
+        scrollView.chipInsets = contentInsets
+        silencedLeading?.update(offset: scrollView.resolvedInsets.leading)
     }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        scrollView.showsHorizontalScrollIndicator = false
-        scrollView.showsVerticalScrollIndicator = false
         scrollView.alwaysBounceHorizontal = true
-        scrollView.delaysContentTouches = false
+        scrollView.chipInsets = contentInsets
         let rows = UIStackView(arrangedSubviews: [scrollView, silencedRow])
         rows.axis = .vertical
         rows.pin(to: self)
 
-        stack.axis = .horizontal
-        stack.spacing = 8
         stack.alignment = .center
-        scrollView.addSubview(stack)
-        scrollView.contentLayoutGuide.snp.makeConstraints { make in
-            make.height.equalTo(scrollView.frameLayoutGuide)
-        }
-        stack.snp.makeConstraints { make in
-            stackEdges = make.directionalEdges.equalTo(scrollView.contentLayoutGuide).inset(contentInsets).constraint
-        }
 
         let menuButtons = [addButton, startButton, dueButton, remindButton, repeatButton, estimateButton]
         for button in menuButtons {
@@ -224,7 +208,7 @@ final class TaskAttributeChipsView: UIView {
             config.baseBackgroundColor = UIColor(resource: .accent)
         } else {
             config.baseForegroundColor = .secondaryLabel
-            config.baseBackgroundColor = .secondarySystemFill
+            config.baseBackgroundColor = .systemGray
         }
         button.configuration = config
         button.isEnabled = isEnabled

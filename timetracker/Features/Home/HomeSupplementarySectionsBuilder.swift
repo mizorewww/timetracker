@@ -66,6 +66,7 @@ final class HomeSupplementarySectionsBuilder {
                     accessibilityHint: timerKind.accessibilityHint
                 ),
                 id: "quickStart.\(task.id)",
+                minimumHeight: Theme.timerCardHeight,
                 actions: TaskActions(task: task, context: context, presenter: presenter),
                 onTimer: { [context] in context.toggleTimer(for: task.id) },
                 onStartAlongside: { [context] in context.start(task, alongside: true) },

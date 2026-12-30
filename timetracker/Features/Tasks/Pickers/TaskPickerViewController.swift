@@ -280,7 +280,8 @@ final class TaskPickerViewController: SearchableListViewController {
                     icon: .init(symbol: "tag", tint: .tintColor),
                     title: AppStrings.localized("timer.picker.classifyUnassigned")
                 ),
-                showsDisclosure: true
+                showsDisclosure: true,
+                minimumHeight: Theme.timerCardHeight
             ) { [weak self] in
                 self?.presentClassifyPicker(for: segmentID)
             })
@@ -295,7 +296,8 @@ final class TaskPickerViewController: SearchableListViewController {
                 DetailRow(
                     icon: .init(symbol: "arrow.uturn.backward.circle.fill", tint: .tintColor),
                     title: title
-                )
+                ),
+                minimumHeight: Theme.timerCardHeight
             ) { [weak self] in
                 self?.runGoBack(to: previous)
             })
@@ -307,7 +309,8 @@ final class TaskPickerViewController: SearchableListViewController {
                 DetailRow(
                     icon: .init(symbol: "questionmark.circle", tint: .secondaryLabel),
                     title: AppStrings.localized("timer.picker.startUnassigned")
-                )
+                ),
+                minimumHeight: Theme.timerCardHeight
             ) { [weak self] in
                 TaskTimerButton.playFeedback()
                 self?.startUnassigned(alongside: false)
@@ -519,6 +522,8 @@ final class TaskPickerViewController: SearchableListViewController {
 
         var row = ListRow.task(
             content,
+            // Those in the tree below stay as close together as in any other list.
+            minimumHeight: mode == .timer && tree == nil ? Theme.timerCardHeight : Theme.minimumTarget,
             onToggleExpansion: { [weak self] in
                 self?.expandedTaskIDs.toggle(taskID)
                 self?.reload()
@@ -547,6 +552,7 @@ final class TaskPickerViewController: SearchableListViewController {
         return .task(
             content,
             id: "running.\(segment.id)",
+            minimumHeight: Theme.timerCardHeight,
             onTimer: { [context] in context.toggleTimer(for: segment.taskID) },
             onSelect: onEditRunningSegment.map { edit in
                 { edit(segment.id) }

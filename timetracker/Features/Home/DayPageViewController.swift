@@ -209,7 +209,7 @@ final class DayPageViewController: PageEditorViewController {
             ) { [weak self] in self?.presentEstimateAlert(for: line.id) },
         ]
         if let whole = wholeTaskAction(for: line), let symbol = whole.symbol {
-            fields.append(PageLineField(name: whole.title, symbol: symbol, value: nil, edit: whole.handler))
+            fields.append(PageLineField(name: whole.title, symbol: symbol, value: nil, isAction: true, edit: whole.handler))
         }
         return .fields(fields)
     }

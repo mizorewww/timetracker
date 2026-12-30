@@ -249,7 +249,7 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func pickExistingTask(then: @escaping (UUID, String) -> Void) {
-        context.presentationRouter.presentSingleTaskPicker(selectedTaskID: nil, context: .pageLineTask) { [weak self] id in
+        context.presentationRouter.presentSingleTaskPicker(selectedTaskID: nil, context: .pageLineTask(besidesDay: dayKey)) { [weak self] id in
             guard let title = self?.store.task(for: id)?.title else { return false }
             then(id, title)
             return true

@@ -7,7 +7,9 @@ enum TaskHierarchyPickerSelectionContext: Equatable {
     case timeRecord(isRunning: Bool)
     case classify(isRunning: Bool)
     case todayHeatmap
-    case pageLineTask
+    /// What is on the page of that day already is only found by searching. The
+    /// timeline has none to leave out: it gives a time to those too.
+    case pageLineTask(besidesDay: String? = nil)
 }
 
 enum TaskHierarchyPickerMode: Equatable {
@@ -43,6 +45,11 @@ extension TaskHierarchyPickerMode {
 }
 
 extension TaskHierarchyPickerMode {
+    func taskIDsOnPage(in store: TimeTrackerStore) -> Set<UUID> {
+        guard case let .singleSelection(_, .pageLineTask(day?)) = self else { return [] }
+        return Set(store.visiblePageLines(forDayKey: day).compactMap(\.taskID))
+    }
+
     /// Tasks the tree leaves out, which can still take time that has passed.
     func archivedTaskIDs(matching query: String, in store: TimeTrackerStore) -> [UUID] {
         guard case let .singleSelection(_, context) = self,

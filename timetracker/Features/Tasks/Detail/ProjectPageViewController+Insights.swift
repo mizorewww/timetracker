@@ -290,7 +290,9 @@ extension ProjectPageViewController {
 
 extension ProjectPageViewController {
     var forecastSection: ListSection? {
-        guard let item = store.forecastDisplayItem(for: taskID) else { return nil }
+        guard let item = store.forecastDisplayItem(for: taskID),
+              let remaining = item.rollup.remainingSeconds, remaining > 0
+        else { return nil }
         let rollup = item.rollup
         func value(_ name: String, _ value: String) -> ListRow {
             .text(id: "forecast.\(name)", title: AppStrings.localized("forecast.\(name)"), value: value)
@@ -304,11 +306,8 @@ extension ProjectPageViewController {
             ))
         }
         // The time worked stands in the row that opened these.
-        if let remaining = rollup.remainingSeconds, remaining > 0 {
-            rows.append(value("remaining", DurationFormatter.compact(remaining)))
-        }
+        rows.append(value("remaining", DurationFormatter.compact(remaining)))
         if rollup.projectedDays != nil { rows.append(value("projectedDays", rollup.projectedDaysDisplayText)) }
-        guard rows.contains(where: { $0.id != "forecast.child" }) else { return nil }
         rows.append(value("confidence", rollup.confidence.displayName))
         return ListSection(
             id: "forecast",

@@ -6,15 +6,23 @@ import UIKit
 final class PageHistory {
     final class Step {
         let page: PageTarget
-        let name: String
+        var name: String
         let before: [PageEditorLine]
         private(set) var after: [PageEditorLine]
+        /// Where it left the caret.
+        private(set) var lineID: UUID?
 
-        init(name: String, page: PageTarget, before: [PageEditorLine], after: [PageEditorLine]) {
+        init(name: String, page: PageTarget, before: [PageEditorLine], after: [PageEditorLine], lineID: UUID? = nil) {
+            self.lineID = lineID
             self.page = page
             self.name = name
             self.before = before
             self.after = after
+        }
+
+        func goOn(to after: [PageEditorLine], lineID: UUID?) {
+            self.after = after
+            self.lineID = lineID
         }
 
         /// What is typed in one go stays one step.
@@ -45,8 +53,18 @@ final class PageHistory {
         if let host, let message {
             UndoToast.show(in: host, message: message, actionName: step.name, allowsRedo: true, undo: undo)
         } else {
-            context.undoManager?.record(name: step.name, owner: self, allowsRedo: true, handler: undo)
+            context.undoManager?.record(name: step.name, owner: step, allowsRedo: true, retainOwner: true, handler: undo)
         }
+    }
+
+    /// The step that a change of a line without text belongs to: the one that put the caret
+    /// there. A step of its own would take back nothing that can be seen.
+    func step(ofBlankLine id: UUID?, on page: PageTarget, showing lines: [PageEditorLine], in context: SceneContext) -> Step? {
+        guard let id, let undoManager = context.undoManager, !undoManager.isUndoing, !undoManager.isRedoing,
+              let step = undoManager.topRetainedOwner as? Step, step.page == page, step.lineID == id,
+              lines.first(where: { $0.id == id })?.isBlank == true, step.after.hasSamePersistedContent(as: lines)
+        else { return nil }
+        return step
     }
 
     /// `target` with the tasks that its lines have become since, and the tasks that undo takes

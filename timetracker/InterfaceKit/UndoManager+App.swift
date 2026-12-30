@@ -69,12 +69,17 @@ extension UndoManager {
         return value as AnyObject
     }
 
+    /// What is typed goes on after its step was named.
+    var undoTitle: String {
+        (topRetainedOwner as? PageHistory.Step).map { undoMenuTitle(forUndoActionName: $0.name) } ?? undoMenuItemTitle
+    }
+
     /// Single registration entry point for the window's undo history.
     /// Registration stays disabled outside this call so system typing/paste never leak in.
     /// What is being typed becomes a step before this one, unless this one is typing too (`allowsRedo`).
     @discardableResult
     func record(
-        name: String? = nil,
+        name: @autoclosure @escaping () -> String? = nil,
         owner: AnyObject,
         allowsRedo: Bool = false,
         timerChange: TimerChange? = nil,
@@ -98,9 +103,9 @@ extension UndoManager {
                     self?.clearRedoStack()
                 }
             }
-            postNotice(of: outcome, name: name, isRedo: wasRedo)
+            postNotice(of: outcome, name: name(), isRedo: wasRedo)
         }
-        if let name { setActionName(name) }
+        if let name = name() { setActionName(name) }
         setActionUserInfoValue(Date(), forKey: .recordedAt)
         if let timerChange {
             setActionUserInfoValue(timerChange, forKey: .timerChange)

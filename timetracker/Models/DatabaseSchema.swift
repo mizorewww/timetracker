@@ -628,7 +628,10 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
                 guard let targetID = field.readUUID?(row), let ref = field.reference else { continue }
                 if targetID == ref.placeholder { continue }
                 guard try liveIDsFor(ref.table).contains(targetID) else {
-                    throw CommandLineError(code: .refused, message: "\(name) (\(row.id.uuidString)): \(field.name) \(targetID.uuidString) does not exist or is deleted.")
+                    let isDeleted = try DatabaseSchema.tables.first { $0.name == ref.table }?.storedIDs(reader: reader).contains(targetID) == true
+                    let title = try RowNames(reader).row(targetID, in: ref.table).map { "\"\($0)\" " } ?? ""
+                    let reason = isDeleted ? "is deleted. First restore(\"\(targetID.uuidString)\")." : "does not exist."
+                    throw CommandLineError(code: .refused, message: "\(name) (\(row.id.uuidString)): \(field.name) \(title)(\(targetID.uuidString)) \(reason)")
                 }
             }
         }

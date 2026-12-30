@@ -248,7 +248,7 @@ final class TaskPickerViewController: SearchableListViewController {
             ]))
         }
         showEmptyState(sections.isEmpty ? emptyState(mode: mode) : nil)
-        if let footer = footer(mode), sections.isEmpty == false { sections[sections.count - 1].footer = footer }
+        if let footer = footer(mode, showsStop: sections.contains { $0.id == "running" }), sections.isEmpty == false { sections[sections.count - 1].footer = footer }
         if mode == .timer {
             for index in sections.indices where ["running", "quick", "suggestions", "search"].contains(sections[index].id) {
                 sections[index].separatesRows = true
@@ -395,10 +395,10 @@ final class TaskPickerViewController: SearchableListViewController {
         onSelect(taskID)
     }
 
-    private func footer(_ mode: TaskHierarchyPickerMode) -> String? {
+    private func footer(_ mode: TaskHierarchyPickerMode, showsStop: Bool) -> String? {
         switch mode {
         case .timer:
-            store.timerPickerMode.footer
+            store.timerPickerMode.footer(showsStop: showsStop)
         case let .multipleSelection(selected, _, maximum?):
             String(format: AppStrings.localized("taskPicker.selection.countFormat"), selected.count, maximum)
         case .singleSelection, .multipleSelection, .location:

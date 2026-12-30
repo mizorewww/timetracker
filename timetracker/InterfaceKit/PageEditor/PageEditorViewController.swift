@@ -722,6 +722,7 @@ class PageEditorViewController: ListViewController {
             guard let self else { return }
             if let existing = lines.first(where: { $0.taskID == taskID }) {
                 scrollToRow(Self.rowPrefix + existing.id.uuidString, at: .centeredVertically, animated: true)
+                UndoToast.showNotice(in: self, message: String(format: AppStrings.localized("page.notice.alreadyOnDayFormat"), title))
                 return
             }
             let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)

@@ -9086,6 +9086,29 @@
         }
       }
     },
+    "page.notice.alreadyOnDayFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is already on this day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”已经在这一天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」已經在這一天"
+          }
+        }
+      }
+    },
     "page.picker.addTask.hint": {
       "extractionState": "manual",
       "localizations": {

@@ -104,6 +104,11 @@ extension CommandLineService {
         for ch in changes {
             guard let line = lines[ch.id], line.deletedAt == nil else { continue }
             let asked = Set((ch.after ?? [:]).keys)
+            // Only a task line has a task, and only a step has a tick of its own.
+            if line.kind != .task, line.taskID != nil {
+                if asked.contains("kind") { line.taskID = nil } else { line.kind = .task }
+            }
+            if line.kind == .task, asked.contains("text"), !line.hasCustomStep { line.completedAt = nil }
             if line.projectID == nil, line.kind == .task, line.taskID == nil, !asked.isDisjoint(with: ["kind", "taskID"]) {
                 throw refusal("pageLines", ch.id, "a task line needs a task.", reader: written.reader)
             }

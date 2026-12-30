@@ -22278,6 +22278,29 @@
         }
       }
     },
+    "undo.editor.stepClearedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleared the step of “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已清除“%@”的这一步"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已清除「%@」的這一步"
+          }
+        }
+      }
+    },
     "undo.editor.typeFormat": {
       "extractionState": "manual",
       "localizations": {

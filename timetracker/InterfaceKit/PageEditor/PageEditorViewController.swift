@@ -470,9 +470,9 @@ class PageEditorViewController: ListViewController {
     }
 
     /// Another line than the one with the caret may change, so the caret stays.
-    func commit(name: String, _ transform: ([PageEditorLine]) -> [PageEditorLine]) {
+    func commit(name: String, message: String? = nil, _ transform: ([PageEditorLine]) -> [PageEditorLine]) {
         let next = transform(lines)
-        if next != lines { edit(next, focus: caret(in: next), name: name) }
+        if next != lines { edit(next, focus: caret(in: next), name: name, message: message) }
     }
 
     private func caret(in target: [PageEditorLine]) -> (id: UUID, offset: Int)? {

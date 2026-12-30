@@ -299,7 +299,7 @@ final class TaskReminderPickerViewController: TaskAttributeSheetViewController {
 final class TaskDurationPickerViewController: TaskAttributeSheetViewController {
     private var minutes: Int
     private let onSelect: (Int) -> Void
-    private let row = TitledControlView(control: DurationField(title: AppStrings.localized("task.attr.estimate.pickTitle")))
+    private let row = TitledControlView(control: NumberStepperField.minutes(title: AppStrings.localized("task.attr.estimate.pickTitle")))
 
     init(initialMinutes: Int?, onSelect: @escaping (Int) -> Void) {
         minutes = initialMinutes ?? 30
@@ -316,11 +316,11 @@ final class TaskDurationPickerViewController: TaskAttributeSheetViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         row.titleLabel.text = AppStrings.localized("timeline.editor.duration")
-        row.control.show(minutes: minutes)
+        row.control.show(minutes)
         row.control.onChange = { [weak self] in
             guard let self else { return }
             minutes = $0
-            row.control.show(minutes: $0)
+            row.control.show($0)
             isChanged = $0 > 0
             navigationItem.rightBarButtonItem?.isEnabled = $0 > 0
         }
@@ -337,10 +337,9 @@ final class TaskDurationPickerViewController: TaskAttributeSheetViewController {
     }
 }
 
-// MARK: - Custom Recurrence Picker (UIPickerView + weekday checkboxes + next date)
+// MARK: - Custom Recurrence Picker (interval + unit + next date + weekday checkboxes)
 
-final class CustomRecurrenceViewController: TaskAttributeSheetViewController, UIPickerViewDataSource, UIPickerViewDelegate {
-    private static let intervalValues = Array(1 ... 99)
+final class CustomRecurrenceViewController: TaskAttributeSheetViewController {
     private static let cadences: [TaskRecurrenceCadence] = [.daily, .weekly, .monthly]
     /// Display Monday through Sunday; bit index 0 is Sunday.
     private static let displayWeekdayBits = [1, 2, 3, 4, 5, 6, 0]
@@ -351,7 +350,10 @@ final class CustomRecurrenceViewController: TaskAttributeSheetViewController, UI
     private let onSelect: (TaskRecurrenceDraft) -> Void
 
     private let stack = UIStackView()
-    private let picker = UIPickerView()
+    private let intervalRow = TitledControlView(
+        control: NumberStepperField(title: AppStrings.localized("task.attr.repeat.every"), range: 1 ... 99)
+    )
+    private let cadenceControl = SegmentedControl(items: cadences.map { _ in "" })
     private let weekdaysContainer = UIStackView()
     private let weekdayScroll = UIScrollView()
     private let weekdayStack = UIStackView()
@@ -384,11 +386,19 @@ final class CustomRecurrenceViewController: TaskAttributeSheetViewController, UI
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        picker.dataSource = self
-        picker.delegate = self
-        picker.selectRow(max(0, min(draft.interval - 1, Self.intervalValues.count - 1)), inComponent: 0, animated: false)
-        if let cadenceIndex = Self.cadences.firstIndex(of: draft.cadence) {
-            picker.selectRow(cadenceIndex, inComponent: 1, animated: false)
+        intervalRow.titleLabel.text = AppStrings.localized("task.attr.repeat.every")
+        intervalRow.control.onChange = { [weak self] in
+            self?.draft.interval = $0
+            self?.didChange()
+        }
+        cadenceControl.accessibilityLabel = AppStrings.localized("task.attr.repeat")
+        cadenceControl.selectedSegmentIndex = Self.cadences.firstIndex(of: draft.cadence) ?? 0
+        cadenceControl.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
+        cadenceControl.onlyAction(for: .valueChanged) { [weak self] in
+            guard let self else { return }
+            draft.cadence = Self.cadences[cadenceControl.selectedSegmentIndex]
+            draft.weekdayMask = draft.cadence == .weekly ? defaultWeekdayBit() : 0
+            didChange()
         }
 
         buildWeekdaySelector()
@@ -401,7 +411,8 @@ final class CustomRecurrenceViewController: TaskAttributeSheetViewController, UI
 
         stack.axis = .vertical
         stack.spacing = 16
-        stack.addArrangedSubview(picker)
+        stack.addArrangedSubview(intervalRow)
+        stack.addArrangedSubview(cadenceControl)
         stack.addArrangedSubview(nextDateLabel)
         stack.addArrangedSubview(weekdaysContainer)
 
@@ -488,12 +499,32 @@ final class CustomRecurrenceViewController: TaskAttributeSheetViewController, UI
         // Keep at least one weekday checked.
         guard next != 0 else { return }
         draft.weekdayMask = next
-        isChanged = true
         UISelectionFeedbackGenerator().selectionChanged()
+        didChange()
+    }
+
+    private func didChange() {
+        // Without a number there is nothing to save.
+        isChanged = draft.interval > 0
+        navigationItem.rightBarButtonItem?.isEnabled = isChanged
         refreshUI()
     }
 
+    private func unitTitle(of cadence: TaskRecurrenceCadence) -> String {
+        let key: String = switch cadence {
+        case .daily: draft.interval == 1 ? "task.attr.repeat.unit.day" : "task.attr.repeat.unit.days"
+        case .weekly: draft.interval == 1 ? "task.attr.repeat.unit.week" : "task.attr.repeat.unit.weeks"
+        case .monthly: draft.interval == 1 ? "task.attr.repeat.unit.month" : "task.attr.repeat.unit.months"
+        }
+        return AppStrings.localized(key)
+    }
+
     private func refreshUI() {
+        intervalRow.control.show(draft.interval)
+        for (index, cadence) in Self.cadences.enumerated() {
+            cadenceControl.setTitle(unitTitle(of: cadence), forSegmentAt: index)
+        }
+
         let isWeekly = draft.cadence == .weekly
         // It keeps its place: a sheet that shrinks moves its buttons away from the finger.
         weekdaysContainer.alpha = isWeekly ? 1 : 0
@@ -527,46 +558,5 @@ final class CustomRecurrenceViewController: TaskAttributeSheetViewController, UI
         var result = draft.normalized()
         result.isEnabled = true
         onSelect(result)
-    }
-
-    // MARK: - UIPickerViewDataSource / UIPickerViewDelegate
-
-    func numberOfComponents(in _: UIPickerView) -> Int {
-        2
-    }
-
-    func pickerView(_: UIPickerView, numberOfRowsInComponent component: Int) -> Int {
-        component == 0 ? Self.intervalValues.count : Self.cadences.count
-    }
-
-    func pickerView(_: UIPickerView, titleForRow row: Int, forComponent component: Int) -> String? {
-        if component == 0 {
-            let value = Self.intervalValues[row]
-            return String(format: AppStrings.localized("task.attr.repeat.everyNFormat"), value)
-        }
-        let cadence = Self.cadences[row]
-        let key: String = switch cadence {
-        case .daily: draft.interval == 1 ? "task.attr.repeat.unit.day" : "task.attr.repeat.unit.days"
-        case .weekly: draft.interval == 1 ? "task.attr.repeat.unit.week" : "task.attr.repeat.unit.weeks"
-        case .monthly: draft.interval == 1 ? "task.attr.repeat.unit.month" : "task.attr.repeat.unit.months"
-        }
-        return AppStrings.localized(key)
-    }
-
-    func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
-        if component == 0 {
-            draft.interval = Self.intervalValues[row]
-            pickerView.reloadComponent(1)
-        } else {
-            let nextCadence = Self.cadences[row]
-            draft.cadence = nextCadence
-            if nextCadence == .weekly, draft.weekdayMask == 0 {
-                draft.weekdayMask = defaultWeekdayBit()
-            } else if nextCadence != .weekly {
-                draft.weekdayMask = 0
-            }
-        }
-        isChanged = true
-        refreshUI()
     }
 }

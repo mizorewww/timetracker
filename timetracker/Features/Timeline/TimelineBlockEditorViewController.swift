@@ -183,9 +183,9 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 reload()
             },
             startTimeRow,
-            .control(id: "duration", title: durTitle, subtitle: durationCaption, make: { DurationField(title: durTitle) }, update: { [weak self] field in
+            .control(id: "duration", title: durTitle, subtitle: durationCaption, make: { NumberStepperField.minutes(title: durTitle) }, update: { [weak self] field in
                 guard let self else { return }
-                field.show(minutes: draft.durationMinutes)
+                field.show(draft.durationMinutes)
                 field.onChange = { [weak self] minutes in
                     self?.userEditedDuration = true
                     self?.draft.durationMinutes = minutes

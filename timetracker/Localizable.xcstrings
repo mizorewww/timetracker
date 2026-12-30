@@ -15319,25 +15319,25 @@
         }
       }
     },
-    "task.attr.repeat.everyNFormat": {
+    "task.attr.repeat.every": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every %d"
+            "value": "Every"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每 %d"
+            "value": "每"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每 %d"
+            "value": "每"
           }
         }
       }

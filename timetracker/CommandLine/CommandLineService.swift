@@ -153,6 +153,8 @@ nonisolated struct CommandLineService: Sendable {
             try checkConflict(ch, dateFields: table.dateFieldNames, in: preState[ch.table] ?? [:])
         }
 
+        try checkConflicts(commit.completions, created: upsertedByTable, in: preState, context: context)
+
         // 2. Stop timers first.
         let ledger = LedgerTransaction(context: context, now: now)
         for stop in commit.stops {
@@ -399,6 +401,28 @@ nonisolated struct CommandLineService: Sendable {
             try StoreScopedPageLineCommandCoordinator.plan(
                 line, dayKey: line.dayKey, startsAt: TimelineDateMath.movingTimeOfDay(startsAt, toDay: day), minutes: line.minutes, in: context
             )
+        }
+    }
+
+    /// A script only sends ticks that change something, so one that is already
+    /// there was made since it read.
+    @MainActor
+    private func checkConflicts(
+        _ completions: [CommandLineCommit.Completion], created: [String: Set<UUID>], in preState: WritableState, context: ModelContext
+    ) throws {
+        guard !completions.isEmpty else { return }
+        let tasks = SwiftDataTaskRepository(context: context), nodes = try tasks.allNodes()
+        let facts = try tasks.recurrenceFacts(tasks: nodes), taskByID = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) })
+        for item in completions {
+            guard preState[item.table]?[item.id] != nil else {
+                if created[item.table]?.contains(item.id) == true { continue }
+                throw CommandLineError(code: .conflict, message: "\(item.table) (\(item.id.uuidString)): row was deleted or does not exist.")
+            }
+            let isCompleted = try item.table == "tasks" ? taskByID[facts.actionTaskID(for: item.id)]?.isCompleted
+                : StoreScopedPageLineCommandCoordinator.visibleLine(id: item.id, context: context)?.isCompleted(taskByID: taskByID, recurrence: facts)
+            guard isCompleted != item.isCompleted else {
+                throw CommandLineError(code: .conflict, message: "\(item.table) (\(item.id.uuidString)).completedAt: changed since read.")
+            }
         }
     }
 

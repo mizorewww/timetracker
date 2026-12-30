@@ -45,6 +45,11 @@ final class ChipRowView: UIScrollView {
         updateInsets()
     }
 
+    /// A slow drag that starts on a chip scrolls the row.
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        view is UIButton || super.touchesShouldCancel(in: view)
+    }
+
     private func updateInsets() {
         stackEdges?.update(inset: resolvedInsets)
     }

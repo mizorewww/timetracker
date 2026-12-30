@@ -934,4 +934,10 @@ final class ListCollectionView: UICollectionView {
         else { return true }
         return tabs.tabBar.isHidden || tabs.tabBar.frame.midY < tabs.view.bounds.midY
     }
+
+    /// A slow scroll that starts on a button scrolls. The system would keep the touch on the
+    /// button, which then completes the task or starts its timer.
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        view is UIButton || super.touchesShouldCancel(in: view)
+    }
 }

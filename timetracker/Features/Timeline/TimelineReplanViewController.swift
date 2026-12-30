@@ -117,7 +117,7 @@ final class TimelineReplanViewController: ListViewController {
             row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
                 guard let self else { return }
                 guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return skip() }
-                if actions.toggleCompletion(item.lineID, showsToast: false, onUndone: backToCurrentItem()) { advance() }
+                if actions.toggleCompletion(item.lineID, reveals: false, showsToast: false, onUndone: backToCurrentItem()) { advance() }
             },
         ]
         let removeRows = [

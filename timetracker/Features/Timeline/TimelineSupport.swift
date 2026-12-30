@@ -196,7 +196,8 @@ final class TimelinePlanActions {
             let copy = Self.copy(for: change)
             let undoDay = Self.day(for: change.before)
             context.registerUndo(name: copy.actionName, toastIn: showsToast ? toastHost : nil, message: copy.banner, onUndone: { [onUndoNavigate] in
-                onUndoNavigate?(change.lineID, undoDay)
+                // A plan that was new is on no day now.
+                if reveals, !change.before.isDeleted { onUndoNavigate?(change.lineID, undoDay) }
                 onUndone?()
             }) { try $0.undoPlanChange(change) }
             if reveals { onReveal?(change.lineID) }
@@ -213,7 +214,7 @@ final class TimelinePlanActions {
     }
 
     @discardableResult
-    func toggleCompletion(_ lineID: UUID, showsToast: Bool = true, onUndone: (() -> Void)? = nil) -> Bool {
+    func toggleCompletion(_ lineID: UUID, reveals: Bool = true, showsToast: Bool = true, onUndone: (() -> Void)? = nil) -> Bool {
         guard let line = store.pageLine(id: lineID) else { return false }
         let presentation = TimelineLinePresentation(line: line, store: store)
         let isCompleted = !presentation.isCompleted
@@ -228,7 +229,7 @@ final class TimelinePlanActions {
             return String(format: AppStrings.localized("timeline.undo.partDoneFormat"), title, Self.placeText(PlanChange.Line(line, title: title), from: Calendar.current.startOfDay(for: Date())))
         }
         return context.setCompletionWithUndo(name: name, toastIn: showsToast ? toastHost : nil, toastMessage: message(), onUndone: { [onUndoNavigate] in
-            onUndoNavigate?(lineID, day)
+            if reveals { onUndoNavigate?(lineID, day) }
             onUndone?()
         }) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
     }

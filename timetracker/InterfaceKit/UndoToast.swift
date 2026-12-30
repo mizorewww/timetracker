@@ -183,7 +183,8 @@ private final class UndoToastView: UIControl {
         messageLabel.font = .preferredFont(forTextStyle: .subheadline)
         messageLabel.textColor = .label
         messageLabel.numberOfLines = 2
-        messageLabel.lineBreakMode = .byTruncatingTail
+        // A long name gives way to what happened to it, which is at the end.
+        messageLabel.lineBreakMode = .byTruncatingMiddle
         messageLabel.adjustsFontForContentSizeCategory = true
         messageLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 

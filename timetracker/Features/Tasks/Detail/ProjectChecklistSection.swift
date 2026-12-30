@@ -74,11 +74,13 @@ final class ProjectChecklistSection {
                 let updated = session.draft.checklistItems.first { $0.id == id }
                 let title = updated?.title ?? item.title
                 let isCompleted = updated?.isCompleted ?? !item.isCompleted
-                let name = String(
-                    format: AppStrings.localized(isCompleted ? "undo.task.completeFormat" : "undo.task.reopenFormat"),
-                    title
+                func text(_ completed: String, _ reopened: String) -> String {
+                    String(format: AppStrings.localized(isCompleted ? completed : reopened), title)
+                }
+                save(
+                    from: before, name: text("undo.task.completeFormat", "undo.task.reopenFormat"),
+                    toastIn: page, toastMessage: text("tasks.undo.completedFormat", "tasks.undo.reopenedFormat")
                 )
-                save(from: before, name: name)
             },
             onType: { [self] text in
                 rememberTitle(of: id)

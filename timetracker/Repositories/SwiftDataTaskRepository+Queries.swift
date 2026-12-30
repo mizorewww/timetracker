@@ -33,7 +33,7 @@ nonisolated extension SwiftDataTaskRepository {
     func recordTaskRule() throws -> RecordTaskRule {
         let tasks = try allNodes(), recurrence = TaskRecurrenceService(context: context, deviceID: deviceID, now: Date())
         return try RecordTaskRule(
-            taskByID: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }), recurrence: recurrenceFacts(tasks: tasks), generate: recurrence.generateDay
+            taskByID: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }), recurrence: recurrenceFacts(tasks: tasks), generate: { try recurrence.generateDay($0, on: $1).task }
         )
     }
 

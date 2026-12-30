@@ -49,10 +49,20 @@ nonisolated struct TaskRecurrenceFacts {
             }
         }
         ruleByTemplateID = self.rules.filter(\.isEnabled).reduce(into: [:]) { $0[$1.templateTaskID] = $1 }
-        for occurrence in self.occurrences {
-            occurrenceByTaskID[occurrence.generatedTaskID] = occurrence
-            occurrencesByTemplateID[occurrence.templateTaskID, default: [:]][occurrence.occurrenceDayKey] = occurrence
-        }
+        self.occurrences.forEach { index($0) }
+    }
+
+    private mutating func index(_ occurrence: TaskRecurrenceOccurrence) {
+        occurrenceByTaskID[occurrence.generatedTaskID] = occurrence
+        occurrencesByTemplateID[occurrence.templateTaskID, default: [:]][occurrence.occurrenceDayKey] = occurrence
+    }
+
+    /// With a day that was just generated.
+    func adding(_ occurrence: TaskRecurrenceOccurrence) -> TaskRecurrenceFacts {
+        var facts = self
+        facts.occurrences.append(occurrence)
+        facts.index(occurrence)
+        return facts
     }
 
     /// The one rule for which task is meant where a repeating task, or the task
@@ -110,6 +120,13 @@ nonisolated struct TaskRecurrenceFacts {
     /// The task that a row of `taskID` acts on: a repeating one on its latest day.
     func actionTaskID(for taskID: UUID) -> UUID {
         isRepeating(taskID) ? workTaskID(for: taskID) : taskID
+    }
+
+    /// Why the task cannot be ticked: it repeats and has no day yet, or is a
+    /// day that was skipped.
+    func completionObstacle(of taskID: UUID) -> TaskTrackingObstacle? {
+        if isRepeating(taskID) { return .noTaskOnDay }
+        return occurrenceByTaskID[taskID]?.skippedAt == nil ? nil : .skippedDay
     }
 
     /// While a task repeats, only the tasks of its days can be timed and completed.

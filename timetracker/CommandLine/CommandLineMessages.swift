@@ -18,6 +18,9 @@ nonisolated struct CommandLineState: Codable, Sendable {
     /// The task that each repeating one is completed as, and the lines that are
     /// done: rules of the app, so a script does not have to know them.
     let workTaskIDs: [String: UUID]
+    /// The tasks that can be worked on now: not one that is done, hidden or
+    /// skipped, and of a repeating one only the latest day.
+    let openTaskIDs: [UUID]
     let doneLineIDs: [UUID]
     let timeZoneIdentifier: String
     let unassignedTask: UnassignedTask
@@ -53,11 +56,12 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
         let versions: [String: [String: String]]
     }
 
-    /// A tick on a task or a page line; the app decides what it completes.
+    /// A tick on a task or a page line, or one taken off; the app decides what
+    /// it completes.
     struct Completion: Codable, Equatable, Sendable {
         let table: String
         let id: UUID
-        let isCompleted: Bool
+        let completedAt: JSONValue?
     }
 
     struct TimerStop: Codable, Equatable, Sendable {
@@ -73,11 +77,8 @@ nonisolated struct CommandLineCommit: Codable, Sendable {
     let changes: [RowChange]
     /// Only when rows are deleted.
     var known: Known?
-    /// Applied after row changes.
     var completions: [Completion] = []
-    /// The timers to stop, before row changes are applied.
     let stops: [TimerStop]
-    /// The tasks to start, after row changes are applied.
     let starts: [TimerStart]
     var isDryRun: Bool?
 

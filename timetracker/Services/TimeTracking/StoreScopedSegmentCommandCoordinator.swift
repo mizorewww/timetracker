@@ -71,7 +71,7 @@ struct StoreScopedSegmentCommandCoordinator {
             let keptTaskID = byTask[session.taskID] == nil ? records.first.map { taskIDs[$0.id] ?? $0.taskID } : session.taskID
             for (taskID, group) in byTask where group.contains(where: { $0.taskID != taskID }) {
                 if taskID == TimeSession.unassignedTaskID, runs.isEmpty == false || group.contains(where: { $0.source == .pomodoro }) {
-                    throw TimeTrackingRepositoryError.taskUnavailable(.focusNeedsTask)
+                    throw RecordTaskError(segmentID: group[0].id, taskID: taskID, reason: .taskUnavailable(.focusNeedsTask))
                 }
                 group.forEach(ledger.note)
                 let running = group.first { $0.endedAt == nil }
@@ -243,21 +243,23 @@ struct StoreScopedSegmentCommandCoordinator {
     /// to, so it is deleted with its whole session.
     func delete(segmentID: UUID, expectedBaseline: SegmentEditorDraftBaseline?) throws -> LedgerCommandResult {
         try withRecordChange(targetSegmentID: segmentID) { ledger in
-            let (segment, run) = try target(segmentID, expecting: expectedBaseline, in: ledger)
-            try Self.noteSession(of: segment, in: ledger)
-            if let run {
-                ledger.note(run)
-                try ledger.pomodoro.discard(run)
-            }
-            try ledger.time.softDeleteSegment(segmentID: segmentID)
-            try Self.deleteRuns(of: [segment], in: ledger)
+            try Self.delete([target(segmentID, expecting: expectedBaseline, in: ledger).segment], in: ledger)
             return segmentID
         }
     }
 
-    /// Deletes the finished runs that lost their last record with these.
-    static func deleteRuns(of deleted: [TimeSegment], in ledger: LedgerTransaction) throws {
-        for (run, _) in try ledger.pomodoro.finishedRuns(of: deleted) where try ledger.pomodoro.hasNoRecords(run) {
+    static func delete(_ records: [TimeSegment], in ledger: LedgerTransaction) throws {
+        let finishedRuns = try ledger.pomodoro.finishedRuns(of: records)
+        for record in records.latestByID().values {
+            try noteSession(of: record, in: ledger)
+            for run in try ledger.pomodoro.openRuns(sessionID: record.sessionID) {
+                ledger.note(run)
+                try ledger.pomodoro.discard(run)
+            }
+            try ledger.time.softDeleteSegment(segmentID: record.id)
+        }
+        // A finished run goes with the last of its records.
+        for (run, _) in finishedRuns where try ledger.pomodoro.hasNoRecords(run) {
             ledger.note(run)
             run.markDeleted(at: ledger.now, deviceID: ledger.time.deviceID)
         }

@@ -27,16 +27,15 @@ nonisolated struct TaskRecurrenceService {
     let now: Date
 
     /// Generates the most recent scheduled task on or before today for every
-    /// active rule, provided it is not earlier than `startDayKey`. The tasks of
-    /// `startedRuleIDs` just began to repeat.
-    func generateToday(startedRuleIDs: Set<UUID> = []) throws -> Set<StoreDomainEvent> {
+    /// active rule, provided it is not earlier than `startDayKey`.
+    func generateToday() throws -> Set<StoreDomainEvent> {
         let rules = try context.fetch(FetchDescriptor<TaskRecurrenceRule>())
             .visibleDeduplicatedByID()
             .filter(\.isEnabled)
         guard rules.isEmpty == false else { return [] }
         let templates = try Templates(context: context)
         return try rules.reduce(into: []) { events, rule in
-            try events.formUnion(generateToday(rule, templates: templates, isStart: startedRuleIDs.contains(rule.id)))
+            try events.formUnion(generateToday(rule, templates: templates, isStart: false))
         }
     }
 
@@ -255,7 +254,7 @@ nonisolated struct TaskRecurrenceService {
 
     /// Marks or unmarks the latest occurrence of a rule as skipped without
     /// touching `completedAt`.
-    func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool) throws -> Bool {
+    func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool, at date: Date? = nil) throws -> Bool {
         let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
         let liveTaskIDs = try Set(taskRepository.allNodes().map(\.id))
         guard liveTaskIDs.contains(taskID) else {
@@ -273,10 +272,11 @@ nonisolated struct TaskRecurrenceService {
         guard latest?.id == target.id else {
             throw TaskRecurrenceMutationError.occurrenceCannotSkip
         }
-        guard (target.skippedAt != nil) != isSkipped else {
+        let skippedAt = isSkipped ? date ?? target.skippedAt ?? now : nil
+        guard target.skippedAt != skippedAt else {
             return false
         }
-        target.skippedAt = isSkipped ? now : nil
+        target.skippedAt = skippedAt
         target.markMutated(at: now, deviceID: deviceID)
         return true
     }

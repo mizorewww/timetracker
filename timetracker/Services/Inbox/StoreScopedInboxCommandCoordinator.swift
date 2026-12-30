@@ -46,7 +46,7 @@ struct StoreScopedInboxCommandCoordinator {
             )
             if let id { item.id = id }
             item.createdAt = capturedAt
-            item.trackedTaskID = try trackedTaskID(at: capturedAt, context: context)
+            item.trackedTaskID = try Self.trackedTaskID(at: capturedAt, context: context)
             context.insert(item)
             return true
         }
@@ -129,7 +129,7 @@ struct StoreScopedInboxCommandCoordinator {
     }
 
     /// The task that was running then, which an item remembers.
-    func trackedTaskID(at date: Date, context: ModelContext) throws -> UUID? {
+    static func trackedTaskID(at date: Date, context: ModelContext) throws -> UUID? {
         let time = SwiftDataTimeTrackingRepository(context: context, nowProvider: { date })
         // A record written ahead ends in the future; nobody was doing that yet.
         let running = try time.readableSegments(time.segmentsRunning(at: date))

@@ -211,6 +211,30 @@ nonisolated extension Optional: DatabaseColumnValue where Wrapped: DatabaseColum
     }
 }
 
+/// The weekdays of a weekly rule: names for a script, bits from Sunday in the store.
+nonisolated struct RecurrenceWeekdays: DatabaseColumnValue {
+    private static let names = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    var mask: Int
+
+    var toJSON: JSONValue { .array(Self.names.enumerated().filter { mask & Self.bit($0.offset) != 0 }.map { .string($0.element) }) }
+    var toExport: ExportValue? { .int(mask) }
+
+    static func fromJSON(_ v: JSONValue, field: String) throws -> Self {
+        let days = v.arrayValue?.map { $0.stringValue.flatMap(names.firstIndex) }
+        guard let days, !days.contains(nil) else { throw DatabaseFieldError(field: field, reason: "expected an array of \(names.joined(separator: ", "))") }
+        return Self(mask: days.reduce(0) { $0 | bit($1 ?? 0) })
+    }
+
+    private static func bit(_ index: Int) -> Int { 1 << ((index + 1) % names.count) }
+}
+
+private nonisolated extension TaskRecurrenceRule {
+    var weekdays: RecurrenceWeekdays {
+        get { RecurrenceWeekdays(mask: weekdayMask) }
+        set { weekdayMask = newValue.mask }
+    }
+}
+
 /// Describes one column on a SwiftData model for `tt` read/write, validation, cascades, and `UserDataExport`.
 nonisolated struct DatabaseField<Model> {
     let name: String
@@ -375,6 +399,8 @@ nonisolated protocol AnyDatabaseTable: Sendable {
     func activeWritableRows(ids: Set<UUID>?, reader: DatabaseReader) throws -> [UUID: [String: JSONValue]]
     func exportRows(reader: DatabaseReader) throws -> [[String: ExportValue]]
     func liveIDs(reader: DatabaseReader) throws -> Set<UUID>
+    /// Every row there is, deleted ones too.
+    func storedIDs(reader: DatabaseReader) throws -> Set<UUID>
     func versions(reader: DatabaseReader) throws -> [UUID: Date]
     /// What each of these rows is, deleted ones too.
     func descriptions(of ids: Set<UUID>, names: RowNames, reader: DatabaseReader) throws -> [UUID: String]
@@ -385,12 +411,7 @@ nonisolated protocol AnyDatabaseTable: Sendable {
         _ rows: [(id: UUID, after: [String: JSONValue], isCreateOrRestore: Bool)],
         protectedIDs: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader
     ) throws
-    func cascadeDelete(
-        parentDeletes: [String: Set<UUID>], skipIDs: Set<UUID>,
-        isUndo: Bool, plannedDeletes: Set<UUID>, allowUndoCascade: Bool,
-        at now: Date, deviceID: String, reader: DatabaseReader,
-        onDelete: ((any PersistentModel) throws -> Void)?
-    ) throws -> (deleted: Set<UUID>, unexpected: [String])
+    func deleteRows(of parents: [String: Set<UUID>], except kept: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader) throws
     func checkReferences(
         upsertedIDs: Set<UUID>, upsertedFields: [UUID: Set<String>],
         liveIDsFor: (String) throws -> Set<UUID>, reader: DatabaseReader
@@ -440,6 +461,10 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
 
     func liveIDs(reader: DatabaseReader) throws -> Set<UUID> {
         try Set(fetchWinners(reader: reader).compactMap { $0.deletedAt == nil ? $0.id : nil })
+    }
+
+    func storedIDs(reader: DatabaseReader) throws -> Set<UUID> {
+        try Set(reader.rows(Model.self).map(\.id))
     }
 
     /// When each live row last changed.
@@ -555,29 +580,13 @@ nonisolated struct DatabaseTable<Model: PersistentModel & SoftDeletablePersisten
         }
     }
 
-    func cascadeDelete(
-        parentDeletes: [String: Set<UUID>], skipIDs: Set<UUID>,
-        isUndo: Bool, plannedDeletes: Set<UUID>, allowUndoCascade: Bool,
-        at now: Date, deviceID: String, reader: DatabaseReader,
-        onDelete: ((any PersistentModel) throws -> Void)?
-    ) throws -> (deleted: Set<UUID>, unexpected: [String]) {
-        let activeRefs = fields.compactMap { field -> (DatabaseField<Model>, Set<UUID>)? in
-            guard let ref = field.reference, ref.cascades, let ids = parentDeletes[ref.table], !ids.isEmpty else { return nil }
-            return (field, ids)
+    /// Deletes what goes with rows of other tables.
+    func deleteRows(of parents: [String: Set<UUID>], except kept: Set<UUID>, at now: Date, deviceID: String, reader: DatabaseReader) throws {
+        let owners = fields.compactMap { field in field.reference.flatMap { $0.cascades ? parents[$0.table] : nil }.map { (field, $0) } }
+        guard owners.isEmpty == false else { return }
+        for row in try fetchWinners(reader: reader) where row.deletedAt == nil && !kept.contains(row.id) {
+            if owners.contains(where: { field, ids in field.readUUID?(row).map(ids.contains) == true }) { row.markDeleted(at: now, deviceID: deviceID) }
         }
-        guard !activeRefs.isEmpty else { return ([], []) }
-        let titleReader = titleField.flatMap { name in fields.first { $0.name == name }?.read }
-        var deleted: Set<UUID> = [], unexpected: [String] = []
-        for row in try fetchWinners(reader: reader) where row.deletedAt == nil && !skipIDs.contains(row.id) {
-            guard activeRefs.contains(where: { field, ids in field.readUUID?(row).map(ids.contains) == true }) else { continue }
-            if isUndo, !allowUndoCascade, !plannedDeletes.contains(row.id) {
-                unexpected.append("\(name) \(String(row.id.uuidString.prefix(8)))\(titleReader?(row).stringValue.map { " \($0)" } ?? "")")
-                continue
-            }
-            deleted.insert(row.id)
-            if let onDelete { try onDelete(row) } else { row.markDeleted(at: now, deviceID: deviceID) }
-        }
-        return (deleted, unexpected)
     }
 
     func checkReferences(
@@ -826,7 +835,7 @@ nonisolated enum DatabaseSchema {
             fields: meta() + [
                 .col("templateTaskID", references: "tasks", \.templateTaskID),
                 .col("cadence", exportName: "cadenceRaw", default: TaskRecurrenceCadence.daily.rawValue, \.cadenceRaw),
-                .col("interval", default: 1, \.interval), .col("weekdayMask", default: 0, \.weekdayMask),
+                .col("interval", default: 1, \.interval), .col("weekdayMask", default: RecurrenceWeekdays(mask: 0), \.weekdays),
                 .col("startDayKey", \.startDayKey), .col("timeZoneIdentifier", \.timeZoneIdentifier),
                 .col("isEnabled", default: true, \.isEnabled),
             ],

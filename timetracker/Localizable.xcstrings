@@ -16791,6 +16791,29 @@
         }
       }
     },
+    "task.quantity.entry.error.futureTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An amount cannot be in the future."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数量不能记到未来。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "數量不能記到未來。"
+          }
+        }
+      }
+    },
     "task.quantity.entry.error.goalChanged": {
       "extractionState": "manual",
       "localizations": {

@@ -100,7 +100,9 @@
   const hasKey = (table, row) => schemaByName.get(table).uniqueFields.every(f => typeof row[f] === "string" && row[f])
   function assignID(table, row) {
     const uf = schemaByName.get(table).uniqueFields
-    return uf.length && hasKey(table, row) ? deterministicID(table, uf.map(f => row[f])) : uuid()
+    if (!uf.length || !hasKey(table, row)) return uuid()
+    // One that was deleted comes back, or it would hide behind the new one.
+    return state.trash?.[table]?.find(r => uf.every(f => r[f] === row[f]))?.id ?? deterministicID(table, uf.map(f => row[f]))
   }
   // A pushed row has its id at once, so that the next one can name it.
   function withIDs(table, rows) {
@@ -131,13 +133,14 @@
 
   // Rules stay in the app: it says which task a repeating one stands for and which lines are done, and
   // a tick is sent to it like `start` and `stop`. A script reads back what it ticked.
-  const completions = new Map(), doneLines = new Set(state?.doneLineIDs)
+  const completions = new Map(), doneLines = new Set(state?.doneLineIDs), openTasks = new Set(state?.openTaskIDs)
   const workRow = row => byID(db.tasks, state.workTaskIDs[row.id]) ?? row
   function complete(table, id, isCompleted, stored, key = id) {
     completions.delete(key)
-    if (isCompleted !== stored) completions.set(key, { table, id, isCompleted })
+    if (isCompleted !== stored) completions.set(key, { table, id, completedAt: isCompleted ? localISO(new Date()) : null })
   }
-  const isDone = row => { const work = workRow(row); return completions.get(work.id)?.isCompleted ?? work.completedAt !== null }
+  const ticked = (key, stored) => completions.has(key) ? completions.get(key).completedAt !== null : stored
+  const isDone = row => { const work = workRow(row); return ticked(work.id, work.completedAt !== null) }
 
   function lineageRows(row, taskMap) {
     const line = [], seen = new Set()
@@ -247,6 +250,7 @@
       return a ? (byID(db.taskCategories, a.categoryID)?.title ?? null) : null
     })
     readOnly(v, "hidden", () => isHidden(lineageRows(row)))
+    readOnly(v, "open", () => openTasks.has(row.id))
     readOnly(v, "isDailyOccurrence", () => (db.taskRecurrenceOccurrences ?? []).some(o => o.generatedTaskID === row.id))
     readOnly(v, "children", () => (db.tasks ?? []).filter(t => t.parentID === row.id).map(makeTaskView), false)
     rw(v, "title", () => row.title, s => { row.title = text(s, "title") })
@@ -254,7 +258,6 @@
     rw(v, "parentID", () => row.parentID, val => {
       const next = val ?? null
       if (next !== null && typeof next !== "string") fail("parentID: expected an ID or null")
-      if (row.parentID === null && next !== null) db.taskCategoryAssignments = db.taskCategoryAssignments.filter(a => a.taskID !== row.id)
       if (row.parentID !== next) row.sortOrder = endOf(next)
       row.parentID = next
     })
@@ -266,7 +269,7 @@
         const existing = db.taskCategoryAssignments.find(a => a.taskID === row.id)
         if (next === null) { if (existing) db.taskCategoryAssignments = db.taskCategoryAssignments.filter(a => a.taskID !== row.id) }
         else if (existing) existing.categoryID = next
-        else db.taskCategoryAssignments.push({ id: uuid(), taskID: row.id, categoryID: next })
+        else db.taskCategoryAssignments.push({ taskID: row.id, categoryID: next })
       }
     )
     rw(v, "estimatedMinutes",
@@ -304,7 +307,8 @@
       () => (db.taskRecurrenceRules ?? []).find(r => r.templateTaskID === row.id)?.isEnabled === true,
       val => {
         const next = flag(val, "daily")
-        if (!next && !db.taskRecurrenceRules.some(r => r.templateTaskID === row.id)) return
+        const rule = db.taskRecurrenceRules.find(r => r.templateTaskID === row.id)
+        if (!next && !originalIDByObject.has(rule)) { db.taskRecurrenceRules = db.taskRecurrenceRules.filter(r => r !== rule); return }
         const base = { templateTaskID: row.id, cadence: "daily", startDayKey: todayDayKey(), timeZoneIdentifier: state?.timeZoneIdentifier ?? "UTC", isEnabled: true }
         upsertLogical("taskRecurrenceRules", r => r.templateTaskID === row.id,
           () => ({ id: assignID("taskRecurrenceRules", base), ...base }),
@@ -359,7 +363,7 @@
     const existing = new Set([...readQuickStart(), ...(Array.isArray(origPref?.value) ? origPref.value : [])])
     const cleaned = refs.map(ref => (typeof ref === "string" && existing.has(ref)) ? ref : task(ref).id)
     upsertLogical("syncedPreferences", x => x.key === "QuickStartTaskIDs",
-      () => ({ id: uuid(), key: "QuickStartTaskIDs", value: cleaned }),
+      () => ({ key: "QuickStartTaskIDs", value: cleaned }),
       x => { x.value = cleaned }
     )
   }
@@ -455,7 +459,7 @@
     rw(v, "startsAt", () => row.startsAt, val => { row.startsAt = formatDate(val, "startsAt") })
     rw(v, "minutes", () => row.minutes, val => { row.minutes = val ?? null })
     rw(v, "reason", () => row.reason, val => { row.reason = (val == null || val === "") ? null : text(val, "reason") })
-    rw(v, "done", () => completions.get(row.id)?.isCompleted ?? doneLines.has(row.id),
+    rw(v, "done", () => ticked(row.id, doneLines.has(row.id)),
       val => complete("pageLines", row.id, flag(val, "done"), doneLines.has(row.id)))
     const proxy = sealView(v, "day line")
     lineRowByView.set(proxy, row)
@@ -612,11 +616,12 @@
         if (row.id == null) row.id = assignID(table, row)
         else if (typeof row.id !== "string" || !row.id.trim()) fail(`${table}[${i}].id: expected a non-empty string`)
         const id = row.id
-        if (seen.has(id)) fail(`${table} (${id}): duplicate id`)
+        if (seen.has(id)) fail(`${table} (${id}): there already is a row with ${s.uniqueFields.length ? `this ${s.uniqueFields.join(" and ")}` : "this id"}. Edit that one, or take it out first`)
         seen.add(id)
         const orig = origMap.get(id), trashed = orig ? null : trashMap.get(id), before = {}, after = {}
         const compare = f => {
-          const raw = row[f]
+          // A new row in the place of one with the same key starts from the defaults.
+          const raw = row[f] === undefined && orig && !tracked ? (roSet.has(f) ? orig[f] : s.defaults[f]) : row[f]
           if (f === "id" || (orig ? raw === orig[f] && (raw === null || typeof raw !== "object") : raw === undefined)) return
           const value = norm(id, f, raw ?? null), was = orig ? orig[f] ?? null : trashed && roSet.has(f) ? trashed[f] : undefined
           if (was !== undefined && sameField(f, was, value)) return
@@ -625,10 +630,11 @@
         }
         for (const f of s.fields) compare(f)
         for (const f in row) if (!known.has(f)) compare(f)
-        if (hasCompletion && Object.hasOwn(after, "isCompleted") && !Object.hasOwn(after, "completedAt")) {
-          const autoAt = after.isCompleted ? nowISO : null
-          if (orig) { if (!sameDate(orig.completedAt, autoAt)) { before.completedAt = orig.completedAt; after.completedAt = autoAt } }
-          else if (autoAt) after.completedAt = autoAt
+        if (hasCompletion && Object.hasOwn(after, "isCompleted") !== Object.hasOwn(after, "completedAt")) { // one follows from the other
+          const f = Object.hasOwn(after, "isCompleted") ? "completedAt" : "isCompleted"
+          const value = f === "isCompleted" ? after.completedAt !== null : after.isCompleted ? nowISO : null
+          if (orig && !sameField(f, orig[f], value)) before[f] = orig[f]
+          if (!orig || f in before) after[f] = value
         }
         if (!orig || Object.keys(after).length) changes.push({ table, id, before: orig ? before : null, after })
       }

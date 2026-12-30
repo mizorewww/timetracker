@@ -57,11 +57,10 @@ JS
    ```sh
    tt js --read-only <<'JS'
    const today = "2026-12-30", weekAgo = "2026-12-23", last = {}, spent = {}
-   const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o]))
-   const root = id => repeats.get(id)?.templateTaskID ?? id // 重复任务每天各有一个 id，历史合在一起看
+   const repeats = new Map(db.taskRecurrenceOccurrences.map(o => [o.generatedTaskID, o.templateTaskID]))
+   const root = id => repeats.get(id) ?? id // 重复任务每天各有一个 id，历史合在一起看
    const all = tasks, T = new Map(all.map(t => [t.id, t]))
    const up = t => { const line = []; for (; t; t = T.get(t.parentID)) line.push(t); return line } // 它和它的上级
-   const isDue = t => { const o = repeats.get(t.id); return !o || (o.occurrenceDayKey === today && !o.skippedAt) }
    for (const h of history()) { // 暂停过的几段是同一次
      const k = root(h.taskID), once = (spent[k] ??= {})[h.sessionID] ??= [h.startedAt.slice(5, 10), 0]
      once[1] += h.minutes; if (h.note) last[k] = h.note
@@ -73,7 +72,7 @@ JS
      if (added > 0) { d.minutes += added / 60000; d.end = end; d.to = h.endedAt?.startsWith(k) ? h.endedAt.slice(11, 16) : "24:00" }
    }
    delete recent[today]
-   const open = all.filter(t => !t.completed && !t.hidden && !t.daily && (!t.startDay || t.startDay <= today) && isDue(t))
+   const open = all.filter(t => t.open && (!t.startDay || t.startDay <= today)) // 没做完的每周、每月那一次也在里面
    const above = new Set(open.flatMap(t => up(t).slice(1).map(p => p.id))) // 做下面的就行；下面今天没有能做的，到期了仍要列出
    const due = t => up(t).filter(p => p.dueAt && !p.completed).map(p => [p.dueAt, p.path]).sort((a, b) => a[0] < b[0] ? -1 : 1)[0]
    const median = k => Object.values(recent).map(d => d[k]).sort((a, b) => a < b ? -1 : 1)[(Object.keys(recent).length - 1) >> 1]

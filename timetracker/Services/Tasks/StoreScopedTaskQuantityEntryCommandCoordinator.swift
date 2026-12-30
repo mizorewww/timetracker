@@ -38,7 +38,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
     @discardableResult
     func record(_ shown: TaskQuantityProgressSnapshot, amount: Int, recordedAt: Date) throws -> TaskQuantityEntryChange {
         try session.withFreshMutationContext { context in
-            try Self.check(amount)
+            try Self.check(amount, recordedAt: recordedAt)
             guard try Self.goal(taskID: shown.taskID, in: context).clientMutationID == shown.goalMutationID else {
                 throw TaskQuantityEntryMutationError.quantityGoalChanged
             }
@@ -61,7 +61,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
     func update(_ shown: TaskQuantityEntrySnapshot, amount: Int, recordedAt: Date) throws -> TaskQuantityEntryChange {
         try session.withFreshMutationContext { context in
             let entry = try currentEntry(shown, in: context)
-            try Self.check(amount)
+            try Self.check(amount, recordedAt: recordedAt == entry.recordedAt ? nil : recordedAt)
             let before = TaskQuantityEntryChange.Snapshot(entry), rule = try SwiftDataTaskRepository(context: context).recordTaskRule()
             entry.amount = amount
             entry.recordedAt = recordedAt
@@ -129,8 +129,10 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
         return entry
     }
 
-    private static func check(_ amount: Int) throws {
+    /// `recordedAt` when it is new.
+    static func check(_ amount: Int, recordedAt: Date?) throws {
         guard TaskQuantityPolicy.valueRange.contains(amount) else { throw TaskQuantityEntryMutationError.invalidAmount }
+        if let recordedAt, recordedAt > Date() { throw TaskQuantityEntryMutationError.futureTime }
     }
 
     /// Gives an amount to the goal of its task, by the same rule as past time.

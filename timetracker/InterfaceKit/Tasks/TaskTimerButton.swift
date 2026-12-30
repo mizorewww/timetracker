@@ -161,7 +161,7 @@ extension SceneContext {
     /// Classifies an unassigned running segment to `taskID` and records it as a
     /// standard time-record undo step with an Undo toast.
     @discardableResult
-    func classifyRunningSegment(_ segmentID: UUID, to taskID: UUID, toastIn host: UIViewController) -> Bool {
+    func classifyRecord(_ segmentID: UUID, to taskID: UUID, toastIn host: UIViewController) -> Bool {
         guard var draft = store.segmentEditorDraft(for: segmentID) else {
             feedbackRouter.present(SegmentMutationError.staleDraft)
             return false

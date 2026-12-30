@@ -17,7 +17,11 @@ final class ManualTimeViewController: LedgerEditorViewController {
     }
 
     override var canSave: Bool {
-        isValid(taskID: draft.taskID, start: draft.startedAt, end: draft.endedAt)
+        isValid(taskID: draft.taskID, start: draft.startedAt, end: draft.endedAt) && taskProblem == nil
+    }
+
+    private var taskProblem: String? {
+        taskProblem(taskID: draft.taskID, startedAt: draft.startedAt)
     }
 
     override func save() {
@@ -35,7 +39,7 @@ final class ManualTimeViewController: LedgerEditorViewController {
         [
             ListSection(id: "assignment", header: AppStrings.localized("segment.assignment"), rows: [
                 taskRow(selectedTaskID: draft.taskID) { [weak self] in self?.draft.taskID = $0 },
-            ]),
+            ] + (taskProblem.map { [.message(id: "taskProblem", text: $0)] } ?? [])),
             ListSection(id: "time", header: AppStrings.localized("segment.time"), rows: [
                 dateRow("segment.start", draft.startedAt) { [weak self] in self?.draft.startedAt = $0 },
                 dateRow("segment.end", draft.endedAt) { [weak self] in self?.draft.endedAt = $0 },

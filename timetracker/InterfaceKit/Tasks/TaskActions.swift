@@ -104,7 +104,7 @@ struct TaskActions {
             context.presentationRouter.presentNewTask(using: store, parentID: taskID)
         }
 
-        addTime = store.isTaskAvailableForTracking(actionTask) ? RowAction(
+        addTime = store.canRecordTime(forTaskID: actionTask.id) ? RowAction(
             title: AppStrings.addTime,
             symbol: "calendar.badge.plus",
             tint: .systemBlue

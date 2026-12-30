@@ -149,7 +149,8 @@ struct WidgetStopTimerIntent: AppIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).stop(segmentID: uuid)
-        SystemActionEffects.apply(events: outcome.events)
+        // A tap on one that already stopped does nothing, but its surface is due for a new picture.
+        SystemActionEffects.apply(events: outcome.events, forcedSinks: [.widget, .liveActivity])
         return .result()
     }
 }

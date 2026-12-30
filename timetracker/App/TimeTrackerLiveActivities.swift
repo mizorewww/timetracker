@@ -102,7 +102,7 @@ final class LiveActivityCoordinator {
         let ignoresRemoval = ignoresRemoval
         self.ignoresRemoval = false
         let activities = Activity<TimeTrackingActivityAttributes>.activities
-        guard case let .active(timer) = projection else {
+        guard case var .active(timer) = projection else {
             for activity in activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
@@ -111,8 +111,7 @@ final class LiveActivityCoordinator {
             return
         }
 
-        let staleDate = timer.undo.flatMap { $0.until > Date() ? $0.until : nil }
-        let content = ActivityContent(state: timer, staleDate: staleDate)
+        let staleDate = timer.settlesAt.flatMap { $0 > Date() ? $0 : nil }
         let running = activities.filter { [.pending, .active, .stale].contains($0.activityState) }
         // One that the system ended stays on the Lock Screen for hours.
         for activity in activities
@@ -123,6 +122,11 @@ final class LiveActivityCoordinator {
         // One that is young enough goes on with the next timer: a new one takes seconds to appear.
         var current = running.first { $0.content.state.segmentID == timer.segmentID }
             ?? running.first { $0.attributes.requestedAt.addingTimeInterval(Self.maximumActivityDuration / 2) > Date() }
+        // Once the shown change is undone, the one before it must not be offered in its place.
+        if let undo = timer.undo, let shown = current?.content.state.undo, undo.until < shown.until {
+            timer.undo = nil
+        }
+        let content = ActivityContent(state: timer, staleDate: staleDate)
         if current == nil {
             // Before asking who removed it: turning the feature off removes it
             // too, and that is still so when it is back on.

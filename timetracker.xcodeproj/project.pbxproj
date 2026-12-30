@@ -25,6 +25,7 @@
 		E90000000000000000000002 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90000000000000000000001 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift */; };
 		E90000000000000000000003 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90000000000000000000001 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift */; };
 		E90000000000000000000004 /* timetracker/Shared/PresentationSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70300000000000000000003 /* timetracker/Shared/PresentationSupport.swift */; };
+		E90000000000000000000005 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90000000000000000000001 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift */; };
 		E90100000000000000000002 /* timetracker/Shared/TimerGoBackPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90100000000000000000001 /* timetracker/Shared/TimerGoBackPolicy.swift */; };
 		E90100000000000000000003 /* timetracker/Shared/TimerGoBackPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90100000000000000000001 /* timetracker/Shared/TimerGoBackPolicy.swift */; };
 		E90100000000000000000004 /* timetracker/Shared/TimerGoBackPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90100000000000000000001 /* timetracker/Shared/TimerGoBackPolicy.swift */; };
@@ -572,6 +573,7 @@
 			files = (
 				E40100000000000000000002 /* SharedLiveActivity/TimeTrackingActivityAttributes.swift in Sources */,
 				E90000000000000000000004 /* timetracker/Shared/PresentationSupport.swift in Sources */,
+				E90000000000000000000005 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift in Sources */,
 				E70400000000000000000004 /* timetracker/Shared/HexColor.swift in Sources */,
 				E90100000000000000000004 /* timetracker/Shared/TimerGoBackPolicy.swift in Sources */,
 			);

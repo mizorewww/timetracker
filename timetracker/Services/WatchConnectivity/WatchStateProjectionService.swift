@@ -15,7 +15,7 @@ nonisolated struct WatchStateProjectionService {
         trackableTaskIDs: Set<UUID>,
         processedCommandIDs: [UUID]
     ) -> WatchStateSnapshot {
-        let activeTimers = widgetSnapshot.activeTimers
+        let activeTimers = widgetSnapshot.activeTimers.running
 
         // Running tasks fit even when there are too many.
         let activeTaskIDs = Set(activeTimers.map(\.taskID))

@@ -18,13 +18,31 @@ struct TimeTrackerLiveActivityWidget: Widget {
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(SystemSurfaceDeepLinks.today)
         } dynamicIsland: { context in
-            DynamicIsland {
+            let first = context.state.shownRows(isStale: context.isStale).first ?? nil
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    // The first row is beside the camera: below it is only room for two more.
+                    if let first {
+                        TimerRowTitle(row: first, caption: nil, isNarrow: true)
+                            .frame(height: TimerRowStop.height)
+                    } else {
+                        PreviousTimerButton(state: context.state, isStale: context.isStale)
+                    }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if let first {
+                        TimerRowStop(row: first)
+                            .frame(height: TimerRowStop.height)
+                    }
+                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    ExpandedActivityDetails(context: context)
+                    VStack(spacing: 0) {
+                        TimerRows(state: context.state, isStale: context.isStale, first: 1)
+                    }
                 }
             } compactLeading: {
                 Link(destination: SystemSurfaceDeepLinks.today) {
-                    ActivityIconView(state: context.state, size: 22)
+                    ActivityIconView(iconName: context.state.iconName, colorHex: context.state.colorHex, size: 22)
                 }
                 .accessibilityLabel(context.state.taskTitle)
             } compactTrailing: {

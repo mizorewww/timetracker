@@ -14,15 +14,6 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
         var until: Date
     }
 
-    struct Other: Codable, Hashable, Sendable, Identifiable {
-        var id: UUID
-        var taskTitle: String
-        var iconName: String
-        var colorHex: String
-        var startedAt: Date
-        var endsAt: Date?
-    }
-
     var segmentID: UUID
     var taskTitle: String
     /// The tasks above it; empty for a root task.
@@ -35,9 +26,11 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     /// Previous eligible task for the Previous button (nil if none).
     var previousTaskID: UUID? = nil
     var previousTaskTitle: String? = nil
-    /// The others that run at the same time, latest first. The Lock Screen has room for no more.
-    var others: [Other]? = nil
-    static let maximumOthers = 2
+    /// All that run at the same time and those just stopped, in their rows. Nil for one alone in the first.
+    var rows: [SystemSurfaceTimerSnapshot]? = nil
+    var runningCount: Int? = nil
+    /// Until then stopped timers keep their row, see `TimerPlaces`.
+    var settlesAt: Date? = nil
     /// Latest undoable timer change (start of this segment, or a concurrent stop).
     var undo: Undo? = nil
 }

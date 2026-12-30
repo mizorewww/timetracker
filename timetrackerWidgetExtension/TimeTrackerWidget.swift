@@ -19,7 +19,7 @@ struct ActiveTimerProvider: TimelineProvider {
         completion(context.isPreview ? placeholder(in: context) : ActiveTimerEntry(date: now, snapshot: SharedWidgetSnapshotStore().load()))
     }
 
-    /// Generates entries across the precomputed 24h suggestion schedule; the
+    /// Generates entries for when the rows close up and for the 24h suggestion schedule; the
     /// app reloads timelines whenever a store mutation commits.
     func getTimeline(in _: Context, completion: @escaping (Timeline<ActiveTimerEntry>) -> Void) {
         let now = Date()
@@ -28,9 +28,7 @@ struct ActiveTimerProvider: TimelineProvider {
             return
         }
         var dates = [now]
-        for slot in snapshot.suggestions where slot.from > now {
-            dates.append(slot.from)
-        }
+        dates += Set(snapshot.suggestions.map(\.from) + [snapshot.settlesAt].compactMap(\.self)).filter { $0 > now }.sorted()
         let entries = dates.map { ActiveTimerEntry(date: $0, snapshot: snapshot) }
         completion(Timeline(entries: entries, policy: .never))
     }

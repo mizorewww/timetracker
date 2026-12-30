@@ -47,29 +47,6 @@
         }
       }
     },
-    "widget.action.continue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "继续"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "繼續"
-          }
-        }
-      }
-    },
     "widget.action.continueFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -243,13 +220,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还有 %d 个"
+            "value": "还有 %d 件"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "還有 %d 個"
+            "value": "還有 %d 件"
           }
         }
       }
@@ -296,52 +273,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "快速記錄一句話到時間追蹤收件匣。"
-          }
-        }
-      }
-    },
-    "widget.elapsed.label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elapsed time"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已用时间"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已用時間"
-          }
-        }
-      }
-    },
-    "widget.empty.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start tracking from Time Tracker."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在时间追踪中开始记录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在時間追蹤中開始記錄。"
           }
         }
       }
@@ -411,6 +342,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "製作週報"
+          }
+        }
+      }
+    },
+    "widget.timer.stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止"
           }
         }
       }

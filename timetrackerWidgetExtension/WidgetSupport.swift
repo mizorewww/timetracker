@@ -128,14 +128,3 @@ struct WidgetStartButton<Label: View>: View {
         Button(intent: WidgetTimerIntents.start(taskID: taskID), label: label)
     }
 }
-
-struct WidgetStopCircleButton: View {
-    let segmentID: UUID
-
-    var body: some View {
-        CircularStopButton(
-            intent: WidgetTimerIntents.stop(segmentID: segmentID),
-            accessibilityLabel: localized("widget.action.stop")
-        )
-    }
-}

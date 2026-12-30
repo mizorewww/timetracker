@@ -3,46 +3,28 @@ import WidgetKit
 
 nonisolated enum WidgetSnapshotProjection {
     nonisolated static func snapshot(
-        activeSegments: [TimeSegment],
-        focusEndBySessionID: [UUID: Date],
-        taskByID: [UUID: TaskNode],
+        timers: [WidgetTimerSnapshot],
         taskParentPathByID: [UUID: String],
-        titleSnapshotBySessionID: [UUID: String] = [:],
         recentTasks: [TaskNode] = [],
         suggestions: [SystemSurfaceSuggestionSlot] = [],
         previousTimer: WidgetRecentTaskSnapshot? = nil,
+        settlesAt: Date?,
         generatedAt: Date
     ) -> WidgetSnapshot {
         WidgetSnapshot(
             generatedAt: generatedAt,
-            activeTimers: activeSegments.currentFirst().prefix(SystemSurfaceLimits.maximumActiveTimers).map { segment in
-                let display = TrackedTaskDisplay.resolve(
-                    taskID: segment.taskID,
-                    task: taskByID[segment.taskID],
-                    parentPath: taskParentPathByID[segment.taskID],
-                    titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
-                )
-                return WidgetTimerSnapshot(
-                    id: segment.id,
-                    taskID: segment.taskID,
-                    title: SystemSurfaceLimits.title(display.title),
-                    path: SystemSurfaceLimits.path(display.path),
-                    startedAt: min(segment.startedAt, generatedAt),
-                    endsAt: focusEndBySessionID[segment.sessionID],
-                    colorHex: display.colorHex,
-                    iconName: display.iconName
-                )
-            },
+            activeTimers: timers,
             recentTasks: recentTasks.prefix(SystemSurfaceLimits.maximumWidgetSuggestionTasks).map {
                 WidgetRecentTaskSnapshot(task: $0, parentPath: taskParentPathByID[$0.id])
             },
-            // Without a timer the previous task has a row of its own.
+            // The previous task has a row of its own.
             suggestions: suggestions.map { slot in
                 var slot = slot
-                if activeSegments.isEmpty { slot.taskIDs.removeAll { $0 == previousTimer?.taskID } }
+                slot.taskIDs.removeAll { $0 == previousTimer?.taskID }
                 return slot
             },
-            previousTimer: previousTimer
+            previousTimer: previousTimer,
+            settlesAt: settlesAt
         )
     }
 }

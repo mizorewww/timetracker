@@ -46,7 +46,9 @@ final class DataSettingsViewController: SettingsPageViewController, UIDocumentPi
             isChecking: isCheckingSync,
             activity: store.lastSyncActivity
         )
-        let storage = if preferences.cloudSyncEnabled {
+        let storage = if preferences.cloudSyncEnabled, case .unavailable = status.accountCheck {
+            AppStrings.localized("settings.localUntilSignedIn")
+        } else if preferences.cloudSyncEnabled {
             status.isCloudBacked ? "iCloud" : AppStrings.localized("settings.localWillRetryCloud")
         } else {
             AppStrings.localized("settings.local")

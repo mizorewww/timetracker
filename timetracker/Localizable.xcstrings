@@ -4331,7 +4331,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This removes the current local SwiftData tasks and time records, then writes a multi-day demo dataset."
+            "value": "This removes the current local tasks and time records, then writes a multi-day demo dataset."
           }
         },
         "zh-Hans": {
@@ -4400,19 +4400,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This permanently deletes tasks, time records, focus sessions, countdowns, inbox items, categories, and synced preferences. If iCloud sync is enabled, the deletion may sync to iCloud. This cannot be undone."
+            "value": "This permanently deletes everything in the app: tasks and projects, what you wrote in the diary, plans, time records, focus sessions, countdowns, inbox items, categories, and synced settings. If iCloud sync is on, it may also be deleted from iCloud and your other devices. This cannot be undone."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这会永久删除任务、时间记录、专注记录、倒计时、收件箱内容、分类和已同步设置。如果已开启 iCloud 同步，删除可能会同步到 iCloud。此操作不可撤销。"
+            "value": "这会永久删除 App 里的所有内容：任务和项目、日记里写的内容、时间安排、时间记录、专注记录、倒计时、收件箱、分类和已同步的设置。如果开着 iCloud 同步，iCloud 和其他设备上的也可能一起删除。此操作不可撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這會永久刪除任務、時間記錄、專注記錄、倒數日、收件匣內容、分類和已同步設定。如果已開啟 iCloud 同步，刪除可能會同步到 iCloud。此操作無法復原。"
+            "value": "這會永久刪除 App 裡的所有內容：任務和專案、日記裡寫的內容、時間安排、時間記錄、專注記錄、倒數日、收件匣、分類和已同步的設定。如果開著 iCloud 同步，iCloud 和其他裝置上的也可能一起刪除。此操作無法復原。"
           }
         }
       }
@@ -8057,19 +8057,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ActivityKit accepted the timer. iOS controls whether it appears on the Lock Screen or Dynamic Island."
+            "value": "iOS decides whether it appears on the Lock Screen or in the Dynamic Island."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "ActivityKit 已接受当前计时器；是否显示在锁定屏幕或灵动岛由 iOS 决定。"
+            "value": "显示在锁定屏幕还是灵动岛，由 iOS 决定。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ActivityKit 已接受目前的計時器；是否顯示在鎖定畫面或動態島由 iOS 決定。"
+            "value": "顯示在鎖定畫面還是動態島，由 iOS 決定。"
           }
         }
       }
@@ -8080,19 +8080,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current timer registered"
+            "value": "Current timer is on"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前计时器已向系统注册"
+            "value": "当前计时已显示"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "目前的計時器已向系統註冊"
+            "value": "目前的計時已顯示"
           }
         }
       }
@@ -8149,19 +8149,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live Activities are allowed. Start a timer to register it with iOS."
+            "value": "It appears once you start a timer."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "系统允许实时活动。开始计时后，应用会向 iOS 注册当前计时器。"
+            "value": "开始计时后会自动出现。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "系統允許即時動態。開始計時後，App 會向 iOS 註冊目前的計時器。"
+            "value": "開始計時後會自動出現。"
           }
         }
       }
@@ -8195,19 +8195,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The timer is still running. Retry if you want to register its Live Activity again."
+            "value": "The timer is still running. Retry to show it again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "计时器仍在运行。如需再次注册实时活动，请点按重试。"
+            "value": "计时还在继续。想再显示，请点按重试。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "計時器仍在執行。如需再次註冊即時動態，請點按重試。"
+            "value": "計時還在繼續。想再顯示，請點按重試。"
           }
         }
       }
@@ -8241,19 +8241,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ActivityKit returned a temporary system error. Keep Time Tracker open, then retry."
+            "value": "iOS could not show it right now. Keep Time Tracker open, then retry."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "ActivityKit 返回了临时系统错误。保持时间追踪打开后重试。"
+            "value": "系统暂时无法显示。保持时间追踪打开，再点按重试。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ActivityKit 傳回暫時性系統錯誤。保持時間追蹤開啟後重試。"
+            "value": "系統暫時無法顯示。保持時間追蹤開啟，再點按重試。"
           }
         }
       }
@@ -13209,19 +13209,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "JSON exports your source records and synced preferences. The file may contain sensitive data; store it securely. Rebuildable analytics caches and sync checkpoints are not included."
+            "value": "The JSON file contains all your records and synced settings. It may include private information, so keep it safe."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "JSON 会导出用户原始记录和同步偏好。文件可能包含敏感数据，请妥善保存。可重建的分析缓存和同步检查点不包含在内。"
+            "value": "JSON 文件里是你的全部记录和同步的设置，可能有私密内容，请妥善保存。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "JSON 會匯出使用者原始記錄和同步偏好。檔案可能包含敏感資料，請妥善保存。可重建的分析快取和同步檢查點不包含在內。"
+            "value": "JSON 檔案裡是你的全部記錄和同步的設定，可能有私密內容，請妥善保存。"
           }
         }
       }
@@ -13301,19 +13301,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud Container"
+            "value": "iCloud ID"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud 容器"
+            "value": "iCloud 标识"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud 容器"
+            "value": "iCloud 識別碼"
           }
         }
       }
@@ -13337,6 +13337,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "本機"
+          }
+        }
+      }
+    },
+    "settings.localUntilSignedIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device only, not signed in to iCloud"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只在本机，未登录 iCloud"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只在本機，未登入 iCloud"
           }
         }
       }
@@ -13485,19 +13508,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CloudKit imports and exports run automatically. The account check only verifies whether this device can access iCloud. This switch takes effect after restart."
+            "value": "Changes sync by themselves. The check only tells whether this device can use iCloud. The switch takes effect the next time the app opens."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "CloudKit 会自动导入和导出。账户检查只会确认本设备能否访问 iCloud。这个开关会在下次启动时生效。"
+            "value": "打开后会自动同步。“检查 iCloud 账户”只看这台设备能不能用 iCloud。开关在下次打开 App 时生效。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "CloudKit 會自動匯入和匯出。帳號檢查只會確認本裝置能否存取 iCloud。這個開關會在下次啟動時生效。"
+            "value": "打開後會自動同步。「檢查 iCloud 帳號」只看這台裝置能不能用 iCloud。開關在下次打開 App 時生效。"
           }
         }
       }

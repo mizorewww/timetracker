@@ -46,7 +46,6 @@ class PageEditorViewController: ListViewController {
 
     private var pendingSave: Task<Void, Never>?
     private var typing: (lineID: UUID, step: PageHistory.Step)?
-    private var draggingLineID: UUID?
     /// What lines turned into text were, so that turning one back does not create a second task.
     private var formerTasks: [UUID: PageEditorLine] = [:]
 
@@ -338,19 +337,29 @@ class PageEditorViewController: ListViewController {
             return row
         }
         var section = ListSection(id: Self.documentSectionID, rows: rows, appearance: .plain, onReorder: isBlank ? nil : { [weak self] rowIDs in
-            guard let self else { return }
-            let moved = draggingLineID
-            draggingLineID = nil
-            commit(name: undoName("undo.task.moveFormat", line: moved)) {
-                $0.reordered(rowIDs.compactMap(Self.lineID(from:)), movedID: moved)
-            }
+            guard let self, let moved = movedRowID.flatMap(Self.lineID(from:)) else { return }
+            let levels = supportsIndentation ? Int(movedSideways / PageLineView.indentStep) : 0
+            let next = lines.reordered(rowIDs.compactMap(Self.lineID(from:)), movedID: moved, levels: levels)
+            guard next != lines else { return }
+            edit(
+                next, focus: caret(in: next), name: undoName("undo.task.moveFormat", line: moved),
+                message: moveMessage(for: moved, in: next)
+            )
         })
         section.verticalInsets = documentVerticalInsets
         return section
     }
 
-    override func willDragRow(_ rowID: String) {
-        draggingLineID = Self.lineID(from: rowID)
+    private func moveMessage(for id: UUID, in next: [PageEditorLine]) -> String? {
+        guard let index = next.firstIndex(where: { $0.id == id }) else { return nil }
+        let line = next[index]
+        if line.parentID != lines.first(where: { $0.id == id })?.parentID,
+           let parent = next.first(where: { $0.id == line.parentID })
+        {
+            return String(format: AppStrings.localized("list.moved.intoFormat"), shortName(of: line), shortName(of: parent))
+        }
+        let above = next[..<index].last { $0.parentID == line.parentID && !$0.isBlank }
+        return Self.movedMessage(shortName(of: line), below: above.map(shortName))
     }
 
     // MARK: - Three Core Functions & Undo
@@ -406,7 +415,7 @@ class PageEditorViewController: ListViewController {
         lines = next
     }
 
-    func edit(_ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = [], name: String) {
+    func edit(_ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = [], name: String, message: String? = nil) {
         let visible = isVisibleOnScreen
         let focus = visible ? focus : nil
         // The list may not drop the row that has the keyboard: it would show other rows twice.
@@ -415,7 +424,8 @@ class PageEditorViewController: ListViewController {
         let before = lines
         // Skip registering steps that only add/drop empty drafts or leave persisted lines identical.
         if before.hasSamePersistedContent(as: new) == false {
-            context.pageHistory.record(.init(name: name, page: page, before: before, after: new), in: context)
+            let step = PageHistory.Step(name: name, page: page, before: before, after: new)
+            context.pageHistory.record(step, in: context, toastIn: self, message: message)
         }
         for line in before where line.taskID != nil { formerTasks[line.id] = line }
 
@@ -460,9 +470,13 @@ class PageEditorViewController: ListViewController {
 
     /// Says which line it is about, or on which page where the line has no text or the change is in the text itself.
     private func undoName(_ key: String, line id: UUID? = nil) -> String {
-        let line = lines.first { $0.id == id }.flatMap { UserText.singleLine($0.text).nilIfEmpty }
-        let name = line.map { $0.count > 20 ? $0.prefix(20) + "…" : $0 } ?? PageHistory.name(of: page, in: store)
+        let name = lines.first { $0.id == id && !$0.isBlank }.map(shortName) ?? PageHistory.name(of: page, in: store)
         return String(format: AppStrings.localized(key), name)
+    }
+
+    private func shortName(of line: PageEditorLine) -> String {
+        let text = UserText.singleLine(line.text)
+        return text.count > 20 ? text.prefix(20) + "…" : text
     }
 
     func prepareForPageSwitch() {

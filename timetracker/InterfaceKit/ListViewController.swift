@@ -29,8 +29,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// row cannot move away.
     private var isHoldingUpdates = false
     private(set) var isMultiSelecting = false
-    /// The row the latest `onReorder` is about.
+    /// The row the latest `onReorder` is about, and how far sideways the finger went with it.
     private(set) var movedRowID: String?
+    private(set) var movedSideways: CGFloat = 0
+    private var dragStart = CGPoint.zero
     private(set) var selectedEditingRowIDs: Set<String> = []
 
     /// Subclasses that allow multi-select return true and mark selectable rows
@@ -637,9 +639,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             && isEditingCell(at: indexPath) == false
     }
 
-    /// Called when a finger lifts a row.
-    func willDragRow(_: String) {}
-
     /// Rows stay in their section, or in one of the same group.
     private func canMoveRows(from source: String, to destination: String) -> Bool {
         source == destination
@@ -647,10 +646,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }
 
     func collectionView(
-        _: UICollectionView, itemsForBeginning _: any UIDragSession, at indexPath: IndexPath
+        _: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath
     ) -> [UIDragItem] {
-        guard canDrag(at: indexPath), let id = dataSource.itemIdentifier(for: indexPath) else { return [] }
-        willDragRow(id)
+        guard canDrag(at: indexPath) else { return [] }
+        dragStart = session.location(in: collectionView)
         let item = UIDragItem(itemProvider: NSItemProvider())
         item.localObject = dataSource.sectionIdentifier(for: indexPath.section)
         return [item]
@@ -693,18 +692,21 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
               let id = dataSource.itemIdentifier(for: source)
         else { return }
         let target = destination(ofRowAt: source, proposed: proposed)
-        guard target != source, let sectionID = dataSource.sectionIdentifier(for: target.section) else { return }
+        guard let sectionID = dataSource.sectionIdentifier(for: target.section) else { return }
         var snapshot = dataSource.snapshot()
-        let others = snapshot.itemIdentifiers(inSection: sectionID).filter { $0 != id }
-        if others.indices.contains(target.item) {
-            snapshot.moveItem(id, beforeItem: others[target.item])
-        } else if let last = others.last {
-            snapshot.moveItem(id, afterItem: last)
-        } else { return }
-        dataSource.apply(snapshot, animatingDifferences: UIAccessibility.isReduceMotionEnabled == false)
-        coordinator.drop(item.dragItem, toItemAt: target)
-        UISelectionFeedbackGenerator().selectionChanged()
+        if target != source {
+            let others = snapshot.itemIdentifiers(inSection: sectionID).filter { $0 != id }
+            if others.indices.contains(target.item) {
+                snapshot.moveItem(id, beforeItem: others[target.item])
+            } else if let last = others.last {
+                snapshot.moveItem(id, afterItem: last)
+            } else { return }
+            dataSource.apply(snapshot, animatingDifferences: UIAccessibility.isReduceMotionEnabled == false)
+            coordinator.drop(item.dragItem, toItemAt: target)
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
         movedRowID = id
+        movedSideways = coordinator.session.location(in: collectionView).x - dragStart.x
         sections[sectionID]?.onReorder?(snapshot.itemIdentifiers(inSection: sectionID))
     }
 
@@ -718,12 +720,24 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
     }
 
+    /// Where the latest row went. A finger that is slow to scroll may move one too, so every list says it.
+    func movedMessage(in rowIDs: [String], title: (String) -> String?) -> String {
+        guard let index = movedRowID.flatMap(rowIDs.firstIndex) else { return "" }
+        return Self.movedMessage(title(rowIDs[index]) ?? "", below: index > 0 ? title(rowIDs[index - 1]) : nil)
+    }
+
+    static func movedMessage(_ title: String, below above: String?) -> String {
+        above.map { String(format: AppStrings.localized("list.moved.belowFormat"), title, $0) }
+            ?? String(format: AppStrings.localized("list.moved.toTopFormat"), title)
+    }
+
     private func move(_ id: String, by offset: Int) -> Bool {
         guard let section = section(ofRow: id), let onReorder = section.onReorder else { return false }
         var ids = section.rows.map(\.id).filter(canReorder)
         guard let index = ids.firstIndex(of: id), ids.indices.contains(index + offset) else { return false }
         ids.swapAt(index, index + offset)
         movedRowID = id
+        movedSideways = 0
         onReorder(ids)
         return true
     }

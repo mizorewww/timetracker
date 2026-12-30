@@ -39,7 +39,9 @@ final class ProjectChecklistSection {
                 let before = session.stored
                 session.reorderChecklistItems(rowIDs.compactMap(UUID.init(uuidString:)))
                 let name = String(format: AppStrings.localized("undo.checklist.reorderedFormat"), before.title)
-                save(from: before, name: name)
+                save(from: before, name: name, toastIn: page, toastMessage: page.movedMessage(in: rowIDs) { rowID in
+                    session.draft.checklistItems.first { $0.id.uuidString == rowID }?.title
+                })
             }
         )
     }

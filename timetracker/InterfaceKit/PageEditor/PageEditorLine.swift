@@ -254,62 +254,35 @@ extension [PageEditorLine] {
         return next
     }
 
-    /// A line dragged to another place: its descendants follow it, and the lines
-    /// above and below the drop point decide its new `parentID`.
-    func reordered(_ ids: [UUID], movedID: UUID? = nil) -> [PageEditorLine] {
-        guard ids.count == count else { return self }
-        let targetID: UUID
-        if let movedID, contains(where: { $0.id == movedID }) {
-            targetID = movedID
-        } else if case let .insert(_, id, _)? = ids.difference(from: map(\.id)).insertions.first {
-            targetID = id
-        } else {
-            return self
-        }
-
-        guard let source = firstIndex(where: { $0.id == targetID }),
-              let destInIDs = ids.firstIndex(of: targetID)
+    /// A line dragged to another place: its descendants follow it. It stays as deep as it was, but for
+    /// the `levels` that the finger went sideways, as far as the lines around it allow.
+    func reordered(_ ids: [UUID], movedID: UUID, levels: Int = 0) -> [PageEditorLine] {
+        guard ids.count == count,
+              let source = firstIndex(where: { $0.id == movedID }),
+              let destination = ids.firstIndex(of: movedID)
         else { return self }
 
-        let subtree = subtreeRange(at: source)
-        let subtreeIDs = Set(self[subtree].map(\.id))
-
-        // Reject dropping a parent inside its own subtree.
-        let rawAbove = destInIDs > 0 ? ids[destInIDs - 1] : nil
-        let rawBelow = destInIDs + 1 < ids.count ? ids[destInIDs + 1] : nil
-        if let rawAbove, let rawBelow, subtreeIDs.contains(rawAbove), subtreeIDs.contains(rawBelow) {
-            return self
-        }
-
         var remaining = self
+        let subtree = subtreeRange(at: source)
         var moved = Array(remaining[subtree])
         remaining.removeSubrange(subtree)
+        let movedIDs = Set(moved.map(\.id))
+        var insertAt = ids[..<destination].count { !movedIDs.contains($0) }
 
-        var insertAt = ids[0 ..< destInIDs].count(where: { !subtreeIDs.contains($0) })
-
-        let newParentID: UUID?
-        if moved[0].kind != .task {
-            // Text and headings only live at the top level and never split a task subtree.
-            while insertAt < remaining.count, remaining[insertAt].parentID != nil {
-                insertAt += 1
-            }
-            newParentID = nil
-        } else {
-            let above = insertAt > 0 ? remaining[insertAt - 1] : nil
-            let below = insertAt < remaining.count ? remaining[insertAt] : nil
-            newParentID = Self.dropParentID(
-                for: moved[0],
-                above: above,
-                below: below,
-                in: remaining
-            )
+        // Text and headings only live at the top level.
+        let depth = moved[0].kind == .task ? Swift.max(0, self.depth(of: movedID) + levels) : 0
+        let depths = remaining.depths()
+        // A line does not come between a task and those below it that are deeper than the line: it passes them.
+        let step = insertAt < source ? -1 : 1
+        while insertAt < remaining.count, depths[remaining[insertAt].id] ?? 0 > depth { insertAt += step }
+        var parent = insertAt > 0 ? remaining[insertAt - 1] : nil
+        while let above = parent, depths[above.id] ?? 0 >= depth {
+            parent = remaining.first { $0.id == above.parentID }
         }
+        if parent?.kind != .task || parent?.isEmptyDraft == true { parent = nil }
 
-        if insertAt == source, moved[0].parentID == newParentID {
-            return self
-        }
-
-        moved[0].parentID = newParentID
+        guard insertAt != source || moved[0].parentID != parent?.id else { return self }
+        moved[0].parentID = parent?.id
         remaining.insert(contentsOf: moved, at: insertAt)
         remaining.assignSortOrder(at: insertAt)
         return remaining
@@ -436,47 +409,6 @@ extension [PageEditorLine] {
             result += filter { !visited.contains($0.id) }.sorted { $0.sortOrder < $1.sortOrder }
         }
         return result
-    }
-
-    private static func dropParentID(
-        for moved: PageEditorLine,
-        above: PageEditorLine?,
-        below: PageEditorLine?,
-        in remaining: [PageEditorLine]
-    ) -> UUID? {
-        guard let above else { return nil }
-        if let below, let belowParent = below.parentID {
-            if belowParent == above.id || above.parentID == belowParent {
-                return belowParent
-            }
-            let parentByID = Dictionary(uniqueKeysWithValues: remaining.map { ($0.id, $0.parentID) })
-            let chain = validParentChain(from: above.parentID, upTo: belowParent, parentByID: parentByID)
-            return chain.contains(moved.parentID) ? moved.parentID : belowParent
-        }
-        guard above.kind == .task, let aboveParent = above.parentID else { return nil }
-        let parentByID = Dictionary(uniqueKeysWithValues: remaining.map { ($0.id, $0.parentID) })
-        let chain = validParentChain(from: aboveParent, upTo: nil, parentByID: parentByID)
-        return chain.contains(moved.parentID) ? moved.parentID : aboveParent
-    }
-
-    private static func validParentChain(
-        from start: UUID?,
-        upTo stop: UUID?,
-        parentByID: [UUID: UUID?]
-    ) -> [UUID?] {
-        var chain: [UUID?] = []
-        var current = start
-        var visited: Set<UUID> = []
-        while true {
-            chain.append(current)
-            if current == stop { break }
-            guard let id = current, visited.insert(id).inserted, let entry = parentByID[id] else {
-                if stop == nil { chain.append(nil) }
-                break
-            }
-            current = entry
-        }
-        return chain
     }
 
     private static func slice(_ text: String, removing range: NSRange) -> (String, String, Int, Int) {

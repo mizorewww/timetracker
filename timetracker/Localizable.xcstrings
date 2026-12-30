@@ -7936,6 +7936,75 @@
         }
       }
     },
+    "list.moved.belowFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved “%1$@” below “%2$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”移到“%2$@”下面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」移到「%2$@」下面"
+          }
+        }
+      }
+    },
+    "list.moved.intoFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” is now a subtask of “%2$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”变成“%2$@”的子任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」變成「%2$@」的子任務"
+          }
+        }
+      }
+    },
+    "list.moved.toTopFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved “%@” to the top"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”移到最前面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」移到最前面"
+          }
+        }
+      }
+    },
     "liveActivity.settings.footer": {
       "extractionState": "manual",
       "localizations": {
@@ -19022,29 +19091,6 @@
         }
       }
     },
-    "tasks.undo.reordered": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order updated"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已调整顺序"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已調整順序"
-          }
-        }
-      }
-    },
     "tasks.undo.unfavoritedFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -21906,29 +21952,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@的日記"
-          }
-        }
-      }
-    },
-    "undo.page.textFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "text in “%@”"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%@”里的文字"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」裡的文字"
           }
         }
       }

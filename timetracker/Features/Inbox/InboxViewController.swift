@@ -222,8 +222,11 @@ final class InboxViewController: ListViewController {
         let previousIDs = store.openInboxItems.map(\.id)
         let itemIDs = rowIDs.compactMap { UUID(uuidString: String($0.dropFirst("item.".count))) }
         guard context.feedbackRouter.perform({ try store.reorderInboxItems(itemIDs) }) == true else { return }
-        let title = store.openInboxItems.first { movedRowID == "item.\($0.id.uuidString)" }?.title ?? ""
-        context.registerUndo(name: String(format: AppStrings.localized("undo.task.moveFormat"), title)) { store in
+        func title(_ rowID: String) -> String? {
+            store.openInboxItems.first { rowID == "item.\($0.id.uuidString)" }?.title
+        }
+        let name = String(format: AppStrings.localized("undo.task.moveFormat"), movedRowID.flatMap(title) ?? "")
+        context.registerUndo(name: name, toastIn: self, message: movedMessage(in: rowIDs, title: title)) { store in
             guard Set(store.openInboxItems.map(\.id)) == Set(previousIDs) else { return false }
             return try store.reorderInboxItems(previousIDs)
         }

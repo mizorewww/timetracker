@@ -32,7 +32,7 @@ struct PageLineField {
 /// Arranged subviews are added/removed rather than toggled with `isHidden` so
 /// `UIStackView` never retains stale zero-width constraints across animations.
 final class PageLineView: UIView {
-    private static let indentStep: CGFloat = 24
+    static let indentStep: CGFloat = 24
     private static let maximumIndentDepth = 5
 
     let textView = PageTextView()

@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// What was written on the pages of a scene, as steps of its window. A step knows its page
 /// by what that shows and not by its view controller, so it outlives the page.
@@ -39,9 +39,13 @@ final class PageHistory {
         }
     }
 
-    func record(_ step: Step, in context: SceneContext) {
-        context.undoManager?.record(name: step.name, owner: self, allowsRedo: true, notifies: false) {
-            self.takeBack(step, in: context)
+    /// With a `message`, `host` shows a toast that offers to take the step back.
+    func record(_ step: Step, in context: SceneContext, toastIn host: UIViewController? = nil, message: String? = nil) {
+        let undo = { self.takeBack(step, in: context) }
+        if let host, let message {
+            UndoToast.show(in: host, message: message, actionName: step.name, allowsRedo: true, notifies: false, undo: undo)
+        } else {
+            context.undoManager?.record(name: step.name, owner: self, allowsRedo: true, notifies: false, handler: undo)
         }
     }
 

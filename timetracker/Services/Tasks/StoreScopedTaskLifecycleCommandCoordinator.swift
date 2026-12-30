@@ -6,9 +6,11 @@ import SwiftData
 nonisolated struct CompletionChange: Equatable, Sendable {
     var lines: [UUID: Date?] = [:]
     var tasks: [UUID: Date?] = [:]
+    /// The days of repeating tasks that had to be generated for it.
+    var generatedDays: Set<UUID> = []
 
     var events: Set<StoreDomainEvent> {
-        Set([lines.isEmpty ? nil : .pageLinesChanged, tasks.isEmpty ? nil : .tasksChanged].compactMap(\.self))
+        Set([lines.isEmpty ? nil : .pageLinesChanged, tasks.isEmpty && generatedDays.isEmpty ? nil : .tasksChanged].compactMap(\.self))
     }
 }
 
@@ -134,6 +136,8 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             for (id, completedAt) in change.tasks {
                 try taskRepository.setCompletedAt(taskID: id, now: now, recordingIn: &replaced) { _ in completedAt }
             }
+            try TaskRecurrenceService(context: context, deviceID: deviceID, now: now).removeDays(change.generatedDays)
+            replaced.generatedDays = change.generatedDays
             return replaced
         }
     }

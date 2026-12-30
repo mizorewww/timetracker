@@ -25,6 +25,8 @@ nonisolated struct TaskQuantityEntryChange: Equatable, Sendable {
     /// Nil when the entry was newly recorded.
     let before: Snapshot?
     let after: Snapshot
+    /// The day of a repeating task that had to be generated for it.
+    var generatedDays: Set<UUID> = []
 }
 
 /// Records, changes, deletes and restores the amounts logged against a task's
@@ -53,7 +55,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
             context.insert(entry)
             let goal = try Self.assign(entry, rule: SwiftDataTaskRepository(context: context).recordTaskRule(), in: context)
             guard goal.unitLabel == shown.unitLabel else { throw TaskQuantityEntryMutationError.quantityGoalChanged }
-            return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: nil, after: .init(entry))
+            return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: nil, after: .init(entry), generatedDays: Self.recurrence(context).generatedDays)
         }
     }
 
@@ -69,7 +71,7 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
                 try Self.assign(entry, rule: rule, in: context)
             }
             entry.markMutated(at: Date(), deviceID: DeviceIdentity.current)
-            return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: before, after: .init(entry))
+            return TaskQuantityEntryChange(entryID: entry.id, taskID: entry.taskID, before: before, after: .init(entry), generatedDays: Self.recurrence(context).generatedDays)
         }
     }
 
@@ -107,8 +109,13 @@ struct StoreScopedTaskQuantityEntryCommandCoordinator {
             } else {
                 entry.markDeleted(at: now, deviceID: DeviceIdentity.current)
             }
+            try Self.recurrence(context).removeDays(change.generatedDays)
             return true
         }
+    }
+
+    private static func recurrence(_ context: ModelContext) -> TaskRecurrenceService {
+        TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: Date())
     }
 
     /// The stored entry, provided it is still what the editor was opened with.

@@ -312,6 +312,8 @@ struct StoreScopedSegmentCommandCoordinator {
                 item.apply(to: row, now: now, deviceID: deviceID)
                 ledger.note(row)
             }
+            try TaskRecurrenceService(context: ledger.context, deviceID: deviceID, now: now).removeDays(change.generatedDays)
+            ledger.note(generatedDays: change.generatedDays)
             return primarySegmentID
         }
     }
@@ -330,6 +332,7 @@ struct StoreScopedSegmentCommandCoordinator {
             )
             let segmentID = try operation(ledger)
             let change = before.diff(in: context)
+            ledger.note(generatedDays: change.generatedDays)
             return LedgerCommandResult(segmentID: segmentID, events: ledger.events, recordChange: change)
         }
     }

@@ -33,20 +33,21 @@ nonisolated enum TaskTrackingAvailabilityService {
 nonisolated struct RecordTaskRule {
     let taskByID: [UUID: TaskNode]
     let recurrence: TaskRecurrenceFacts
+    /// Nil where nothing is written, only asked.
+    var generate: ((TaskRecurrenceRule, _ dayKey: String) throws -> TaskNode)?
 
     /// A repeating task has one for each day; the record goes to that of the day
     /// it starts on. Nil for unassigned time.
     func task(for taskID: UUID, startingAt date: Date) throws -> TaskNode? {
         guard taskID != TimeSession.unassignedTaskID else { return nil }
-        let dayKey = Self.dayKey(date), id = recurrence.workTaskID(for: taskID, on: dayKey), day = recurrence.occurrence(ofTask: id)
-        guard let task = taskByID[id] else { throw TimeTrackingRepositoryError.taskUnavailable(.deleted) }
-        if recurrence.incompleteTemplateTaskIDs.contains(id)
-            || (recurrence.isRepeating(day?.templateTaskID ?? id) && day?.occurrenceDayKey != dayKey)
-        {
-            throw TimeTrackingRepositoryError.taskUnavailable(.noTaskOnDay)
+        let dayKey = Self.dayKey(date)
+        switch recurrence.day(of: taskID, on: dayKey) {
+        case let .task(id):
+            guard let task = taskByID[id] else { throw TimeTrackingRepositoryError.taskUnavailable(.deleted) }
+            return task
+        case let .missing(rule): return try generate?(rule, dayKey) ?? taskByID[rule.templateTaskID]
+        case let .refused(_, obstacle): throw TimeTrackingRepositoryError.taskUnavailable(obstacle)
         }
-        if day?.skippedAt != nil { throw TimeTrackingRepositoryError.taskUnavailable(.skippedDay) }
-        return task
     }
 
     /// Whether an edit asks for the task anew: it names another one, or takes

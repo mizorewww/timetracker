@@ -20,10 +20,10 @@ Scripts for `tt js '…'`:
 history({from:"2026-12-28",to:"2026-12-28"}).map(h=>[h.id.slice(0,8),h.path,h.minutes,h.note])
 // Add past time
 addHistory({task:"Work / Paper",from:"2026-12-28T09:00",to:"2026-12-28T10:30",note:"Intro"})
-// Edit; assign unassigned time
+// Edit; assign Unsorted time
 const h=history({from:"2026-12-28",task:"Work / Paper"})[0];h.endedAt="2026-12-28T10:45";h.note="Done"
 history({task:"Unsorted"}).forEach(h=>h.taskID=task("Work / Paper").id)
-// Split a record
+// Split
 const h=history({from:"2026-12-28"})[0],t="2026-12-28T10:00",e=h.endedAt;h.endedAt=t;addHistory({task:"Work / Review",from:t,to:e})
 // Delete with subtasks (stop timers first); records stay: history({task:"<id>"}); restore
 const t=task("Old");db.tasks=db.tasks.filter(x=>x.id!==t.id)
@@ -46,7 +46,7 @@ db.taskQuantityEntries.push({taskID:task("Reading").id,amount:25,recordedAt:"202
 - **Order** in a script is free: repeating first, then ticks, skips, time, quantities, deletes.
 - **Dates**: `Date`, ISO+offset/`Z`, or local (`2026-12-28T09:30`). Only `dueAt` (`23:59`) and `history` (`to` inclusive) take `YYYY-MM-DD` alone.
 - **Timers**: `start` stops others at the same instant; `{alongside:true}` runs in parallel. Unassigned time is the task `"Unsorted"`/`"未归类"`. `daily=true` creates today's task.
-- **Repeating tasks**: `start`, `completed`, pins mean the latest day's task; day lines, `addHistory`, `h.taskID`, quantities that day's. A day without one refuses time and quantities, not lines. `weekdayMask` (`weekly` only) is like `["mon","wed"]`; `[]`: the weekday of `startDayKey`. Completed and archived tasks take past time, not timers.
+- **Repeating tasks**: `start`, `completed`, pins mean the latest day's task; day lines, `addHistory`, `h.taskID`, quantities that day's. A past day in the rule gets its task when needed; other days refuse. `weekdayMask` (`weekly` only) is like `["mon","wed"]`; `[]`: the weekday of `startDayKey`. Completed and archived tasks take past time, not timers.
 - **Sessions**: one can hold several records. `h.taskID` moves only that record, to a new session with the same note. The note is the session's: `h.note` and `stop(ref,note)` replace it for all. `start` within 60 s of a stop goes on with that record.
 - **Parallel time** counts twice in summed `minutes`; merge overlaps for clock time.
 - **Quantities & completion**: `amount` adds to `goal.current`. Deleting a goal deletes them. `done` on a line with a step (`text`) keeps the task open. `startsAt` must be on the line's day.

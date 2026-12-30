@@ -312,17 +312,8 @@ nonisolated struct TaskRecurrenceService {
         else {
             return []
         }
-        let new = TaskRecurrenceOccurrence(
-            ruleID: rule.id,
-            templateTaskID: template.id,
-            occurrenceDayKey: dayKey,
-            timeZoneIdentifier: rule.timeZoneIdentifier,
-            deviceID: deviceID
-        )
-        let taskID = new.generatedTaskID, occurrenceID = new.id
-        let stored = try context.fetch(
-            FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.id == occurrenceID })
-        ).deduplicatedByID().first
+        let taskID = TaskProgressIdentity.generatedTaskID(ruleID: rule.id, dayKey: dayKey)
+        let stored = try storedOccurrence(rule, on: dayKey)
         // A deleted task of that day leaves its tombstone, so it stays deleted.
         // Only a day that ended with the repeating comes back with it.
         let comesBack = isStart && stored?.deletedAt != nil
@@ -333,29 +324,91 @@ nonisolated struct TaskRecurrenceService {
         else {
             return []
         }
+        let task = try insertDay(dayKey, of: rule, template: template, startOfDay: startOfDay)
+        if isStart, let completedAt = template.completedAt {
+            task.completedAt = completedAt
+            task.markMutated(at: now, deviceID: deviceID)
+        }
+        return [.tasksChanged]
+    }
 
-        if comesBack, let stored {
-            stored.deletedAt = nil
-            stored.skippedAt = nil
-            stored.markMutated(at: now, deviceID: deviceID)
+    /// The task of a day that `TaskRecurrenceFacts.day` calls missing. Asked for,
+    /// one that was deleted or undone comes back.
+    @discardableResult
+    func generateDay(_ rule: TaskRecurrenceRule, on dayKey: String) throws -> TaskNode {
+        let tasks = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+        guard let template = try tasks.task(id: rule.templateTaskID),
+              let timeZone = TimeZone(identifier: rule.timeZoneIdentifier),
+              let startOfDay = TaskRecurrenceDayKey.date(from: dayKey, timeZone: timeZone)
+        else { throw TimeTrackingRepositoryError.taskUnavailable(.noTaskOnDay) }
+        return try insertDay(dayKey, of: rule, template: template, startOfDay: startOfDay)
+    }
+
+    /// `recurrence` with the day that a line of `taskID` is on.
+    func generatingDay(of taskID: UUID, on dayKey: String, in recurrence: TaskRecurrenceFacts) throws -> TaskRecurrenceFacts {
+        switch recurrence.day(of: taskID, on: dayKey) {
+        case .task: return recurrence
+        case let .missing(rule):
+            try generateDay(rule, on: dayKey)
+            return try SwiftDataTaskRepository(context: context, deviceID: deviceID).recurrenceFacts()
+        case let .refused(_, obstacle): throw TimeTrackingRepositoryError.taskUnavailable(obstacle)
+        }
+    }
+
+    /// The days that this transaction generated, for its undo.
+    var generatedDays: Set<UUID> {
+        Set((context.insertedModelsArray + context.changedModelsArray).compactMap { $0 as? TaskRecurrenceOccurrence }.filter { $0.deletedAt == nil && $0.skippedAt == nil }.map(\.id))
+    }
+
+    /// Takes back days that a command generated, unless they are used by now.
+    func removeDays(_ ids: Set<UUID>) throws {
+        guard ids.isEmpty == false else { return }
+        for day in try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>()).visibleDeduplicatedByID() where ids.contains(day.id) && day.skippedAt == nil {
+            let tasks = SwiftDataTaskRepository(context: context, deviceID: deviceID), taskID = day.generatedTaskID
+            guard let task = try tasks.task(id: taskID), task.isCompleted == false, try isUsed(taskID) == false else { continue }
+            for goal in try tasks.taskQuantityGoals(taskID: taskID) { goal.markDeleted(at: now, deviceID: deviceID) }
+            task.markDeleted(at: now, deviceID: deviceID)
+            day.markDeleted(at: now, deviceID: deviceID)
+        }
+    }
+
+    private func isUsed(_ taskID: UUID) throws -> Bool {
+        try context.fetch(FetchDescriptor<TimeSegment>(predicate: #Predicate { $0.taskID == taskID })).visibleDeduplicatedByID().isEmpty == false
+            || context.fetch(FetchDescriptor<TaskQuantityEntry>(predicate: #Predicate { $0.taskID == taskID })).visibleDeduplicatedByID().isEmpty == false
+            || context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID })).visibleDeduplicatedByID().isEmpty == false
+            || context.fetch(FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.taskID == taskID })).visibleDeduplicatedByID().isEmpty == false
+            || context.fetch(FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID })).visibleDeduplicatedByID().isEmpty == false
+    }
+
+    private func storedOccurrence(_ rule: TaskRecurrenceRule, on dayKey: String) throws -> TaskRecurrenceOccurrence? {
+        let id = TaskProgressIdentity.recurrenceOccurrenceID(ruleID: rule.id, dayKey: dayKey)
+        return try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.id == id })).deduplicatedByID().first
+    }
+
+    /// Rows that every device writes the same: identities and dates come from
+    /// the rule and the day. What is there already is used.
+    private func insertDay(_ dayKey: String, of rule: TaskRecurrenceRule, template: TaskNode, startOfDay: Date) throws -> TaskNode {
+        let tasks = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+        let taskID = TaskProgressIdentity.generatedTaskID(ruleID: rule.id, dayKey: dayKey), live = try tasks.task(id: taskID)
+        if let stored = try storedOccurrence(rule, on: dayKey) {
+            if stored.deletedAt != nil || live == nil {
+                stored.deletedAt = nil
+                stored.skippedAt = nil
+                stored.markMutated(at: now, deviceID: deviceID)
+            }
         } else {
+            let new = TaskRecurrenceOccurrence(
+                ruleID: rule.id, templateTaskID: template.id, occurrenceDayKey: dayKey, timeZoneIdentifier: rule.timeZoneIdentifier, deviceID: deviceID
+            )
             new.createdAt = startOfDay
             new.updatedAt = startOfDay
             new.clientMutationID = new.id
             context.insert(new)
         }
-        let task = try SwiftDataTaskRepository(context: context, deviceID: deviceID).createGeneratedRecurrenceTask(
-            id: taskID,
-            template: template,
-            occurrenceDayKey: dayKey,
-            createdAt: startOfDay
-        )
-        if isStart, let completedAt = template.completedAt {
-            task.completedAt = completedAt
-            task.markMutated(at: now, deviceID: deviceID)
-        }
+        if let live { return live }
+        let task = try tasks.createGeneratedRecurrenceTask(id: taskID, template: template, occurrenceDayKey: dayKey, createdAt: startOfDay)
         try copyQuantityGoal(from: template.id, to: taskID, createdAt: startOfDay)
-        return [.tasksChanged]
+        return task
     }
 
     private func copyQuantityGoal(from templateTaskID: UUID, to taskID: UUID, createdAt: Date) throws {

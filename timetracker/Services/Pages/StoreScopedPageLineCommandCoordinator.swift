@@ -119,6 +119,7 @@ struct StoreScopedPageLineCommandCoordinator {
             guard let line = try Self.visibleLine(id: lineID, context: context), line.kind == .task else { return change }
             let tasks = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
             try Self.setCompleted(line, isCompleted: isCompleted, recurrence: tasks.recurrenceFacts(), now: Date(), tasks: tasks, recordingIn: &change)
+            change.generatedDays = TaskRecurrenceService(context: context, deviceID: tasks.deviceID, now: Date()).generatedDays
             return change
         }
     }
@@ -130,6 +131,11 @@ struct StoreScopedPageLineCommandCoordinator {
         _ line: PageLine, isCompleted: Bool, at date: Date? = nil, recurrence: TaskRecurrenceFacts, now: Date,
         tasks: SwiftDataTaskRepository, recordingIn change: inout CompletionChange
     ) throws {
+        var recurrence = recurrence
+        if isCompleted, !line.hasCustomStep, let taskID = line.taskID {
+            recurrence = try TaskRecurrenceService(context: tasks.context, deviceID: tasks.deviceID, now: now)
+                .generatingDay(of: taskID, on: line.dayKey, in: recurrence)
+        }
         let keepsOwn = line.keepsOwnCompletion(in: recurrence)
         let next = { (completedAt: Date?) in isCompleted ? date ?? completedAt ?? now : nil }
         if keepsOwn {

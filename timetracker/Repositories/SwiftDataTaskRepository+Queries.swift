@@ -29,9 +29,12 @@ nonisolated extension SwiftDataTaskRepository {
         ).contains(id) ? task : nil
     }
 
+    /// For commands: a day that is missing is generated when it is asked for.
     func recordTaskRule() throws -> RecordTaskRule {
-        let tasks = try allNodes()
-        return try RecordTaskRule(taskByID: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }), recurrence: recurrenceFacts(tasks: tasks))
+        let tasks = try allNodes(), recurrence = TaskRecurrenceService(context: context, deviceID: deviceID, now: Date())
+        return try RecordTaskRule(
+            taskByID: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }), recurrence: recurrenceFacts(tasks: tasks), generate: recurrence.generateDay
+        )
     }
 
     /// Why `directWorkTask` has none.
@@ -79,7 +82,7 @@ nonisolated extension SwiftDataTaskRepository {
     /// the days that began after it.
     func recurrenceFacts(tasks: [TaskNode]? = nil, at now: Date? = nil) throws -> TaskRecurrenceFacts {
         try TaskRecurrenceFacts(
-            taskIDs: Set((tasks ?? allNodes()).map(\.id)),
+            tasks: tasks ?? allNodes(),
             deletedTaskIDs: deletedTaskIDs(),
             rules: taskRecurrenceRules(),
             occurrences: taskRecurrenceOccurrences().filter { occurrence in

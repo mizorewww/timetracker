@@ -772,10 +772,14 @@ class PageEditorViewController: ListViewController {
         guard !collectionView.isDragging, !collectionView.isDecelerating, needsRevealEditingLine || changed, let view = textView(for: id), view.isFirstResponder else { return }
 
         needsRevealEditingLine = false
-        if showsChipsForEditingTask, let cell = cell(forRow: Self.rowPrefix + id.uuidString) {
-            collectionView.scrollRectToVisible(cell.frame.insetBy(dx: 0, dy: -8), animated: false)
-        }
         view.revealCaret()
+        guard showsChipsForEditingTask, let cell = cell(forRow: Self.rowPrefix + id.uuidString), let caret = view.selectedTextRange?.end else { return }
+        // After the caret, whose margin would push the chips back under the toolbar on a low screen.
+        var rect = cell.frame
+        rect.origin.y = view.convert(view.caretRect(for: caret), to: collectionView).minY
+        rect.size.height = cell.frame.maxY + 8 - rect.minY
+        guard rect.height <= collectionView.bounds.inset(by: collectionView.adjustedContentInset).height else { return }
+        collectionView.scrollRectToVisible(rect, animated: false)
     }
 
     private func textView(for id: UUID) -> PageTextView? {

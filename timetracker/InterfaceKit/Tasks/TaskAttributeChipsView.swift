@@ -97,8 +97,7 @@ final class TaskAttributeChipsView: UIView {
         }, for: .primaryActionTriggered)
         silencedRow.addSubview(silencedButton)
         silencedButton.snp.makeConstraints { make in
-            make.top.equalToSuperview()
-            make.bottom.equalToSuperview().inset(6)
+            make.directionalVerticalEdges.equalToSuperview().inset(6)
             silencedLeading = make.leading.equalToSuperview().offset(contentInsets.leading).constraint
             make.trailing.lessThanOrEqualToSuperview().inset(16)
         }

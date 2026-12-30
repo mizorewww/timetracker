@@ -19,7 +19,6 @@ extension TimeTrackerStore {
         alongside: Bool = false
     ) throws -> Bool {
         finishRecentlyStoppedTimer(saveDraft: true)
-        lastStop = nil
         return try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0)
                 .start(taskID: taskID, source: source, movesToToday: movesToToday, alongside: alongside)
@@ -33,6 +32,16 @@ extension TimeTrackerStore {
     /// The latest undoable timer start or stop as of `now`, and when it occurred.
     func latestTimerChange(at now: Date) -> (change: TimerChange, date: Date)? {
         try? timeRepository?.latestTimerChange(at: now)
+    }
+
+    /// When `taskID` was stopped, if that was moments ago and is still the latest
+    /// thing that happened: not undone, and nothing else started or stopped since.
+    func lastStop(of taskID: UUID) -> Date? {
+        guard let latest = try? timeRepository?.latestTimerChange(at: Date(), within: TimerPlaces.hold),
+              case let .stop(segmentID) = latest.change,
+              ledgerDomainStore.segment(for: segmentID)?.taskID == taskID
+        else { return nil }
+        return latest.date
     }
 
     /// Whether `recorded` resolves to the same change as `target` after any coalesced restart.
@@ -73,7 +82,6 @@ extension TimeTrackerStore {
     func recordRecentlyStopped(segmentID: UUID) {
         finishRecentlyStoppedTimer(saveDraft: true)
         guard let segment = ledgerDomainStore.segment(for: segmentID) else { return }
-        lastStop = (segment.taskID, Date())
         recentlyStoppedTimer = RecentlyStoppedTimer(segmentID: segment.id, stoppedAt: segment.endedAt ?? Date())
     }
 

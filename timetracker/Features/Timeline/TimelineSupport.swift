@@ -116,7 +116,7 @@ struct TimelineLinePresentation: Equatable {
         /// A flag and `text` in one style.
         static func flagged(_ text: String, font: UIFont, color: UIColor) -> NSAttributedString {
             let flagged = NSMutableAttributedString(string: " \(text)")
-            if let flag = UIImage(systemName: "flag", withConfiguration: UIImage.SymbolConfiguration(scale: .small)) {
+            if let flag = UIImage(systemName: "flag", withConfiguration: UIImage.SymbolConfiguration(font: font, scale: .small)) {
                 flagged.insert(NSAttributedString(attachment: NSTextAttachment(image: flag)), at: 0)
             }
             flagged.addAttributes([.font: font, .foregroundColor: color], range: NSRange(location: 0, length: flagged.length))

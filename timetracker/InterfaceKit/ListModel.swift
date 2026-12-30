@@ -108,7 +108,7 @@ struct ListRow {
     }
 
     func icon(_ visual: TaskVisualPresentation) -> ListRow {
-        icon(visual.symbolName, UIColor.task(hex: visual.colorHex) ?? .systemBlue)
+        icon(visual.symbolName, UIColor.taskOrBlue(hex: visual.colorHex))
     }
 }
 

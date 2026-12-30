@@ -168,7 +168,7 @@ extension InformationPage {
                 }
                 return Item(
                     symbol: snapshot.iconName,
-                    tint: UIColor.task(hex: snapshot.colorHex) ?? .systemBlue,
+                    tint: UIColor.taskOrBlue(hex: snapshot.colorHex),
                     title: snapshot.title,
                     body: String.localizedStringWithFormat(
                         AppStrings.localized(key),

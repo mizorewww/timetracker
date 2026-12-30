@@ -48,7 +48,7 @@ nonisolated struct TaskEditorDraft: Equatable, Sendable {
         title = task.title
         parentID = task.parentID
         self.categoryID = task.parentID == nil ? categoryID : nil
-        colorHex = task.colorHex ?? "1677FF"
+        colorHex = task.colorHex ?? ChecklistVisualSanitizer.defaultColor
         iconName = task.iconName ?? TaskVisualPresentation.newTaskSymbolName
         notes = task.notes ?? ""
         estimatedMinutes = TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map { $0 / 60 }

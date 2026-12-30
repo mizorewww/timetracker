@@ -504,7 +504,7 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
         isChosen: Bool,
         isHighlighted: Bool
     ) {
-        let color = UIColor.task(hex: hex) ?? .systemBlue
+        let color = UIColor.taskOrBlue(hex: hex)
         cell.accessibilityTraits = isChosen ? [.button, .selected] : .button
         cell.contentConfiguration = ViewConfiguration<UIImageView>(insets: .zero) { view in
             view.contentMode = .center

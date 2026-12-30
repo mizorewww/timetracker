@@ -387,7 +387,7 @@ extension ProjectPageViewController {
         }
         rows += (snapshot.childBreakdown.count > 1 ? snapshot.childBreakdown : []).map { item in
             .detail(id: "analysis.child.\(item.id)", DetailRow(
-                icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue),
+                icon: .init(symbol: item.iconName, tint: UIColor.taskOrBlue(hex: item.colorHex)),
                 title: item.title,
                 lines: [.caption(item.subtitle)],
                 value: DurationFormatter.compact(item.grossSeconds),

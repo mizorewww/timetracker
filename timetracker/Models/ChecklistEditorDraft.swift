@@ -12,7 +12,7 @@ nonisolated struct ChecklistEditorDraft: Identifiable, Equatable, Sendable {
         title: String = "",
         isCompleted: Bool = false,
         iconName: String = "checkmark.circle",
-        colorHex: String = "1677FF"
+        colorHex: String = ChecklistVisualSanitizer.defaultColor
     ) {
         id = UUID()
         self.title = title
@@ -29,6 +29,6 @@ nonisolated struct ChecklistEditorDraft: Identifiable, Equatable, Sendable {
         title = item.title
         isCompleted = item.isCompleted
         iconName = visual?.iconName ?? "checkmark.circle"
-        colorHex = visual?.colorHex ?? "1677FF"
+        colorHex = visual?.colorHex ?? ChecklistVisualSanitizer.defaultColor
     }
 }

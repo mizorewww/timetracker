@@ -21,7 +21,7 @@ struct TaskCategoryEditorDraft: Identifiable, Equatable {
     init() {
         baseline = nil
         title = ""
-        colorHex = "1677FF"
+        colorHex = ChecklistVisualSanitizer.defaultColor
         iconName = "square.grid.2x2"
         includesInForecast = true
     }
@@ -29,7 +29,7 @@ struct TaskCategoryEditorDraft: Identifiable, Equatable {
     init(category: TaskCategory) {
         baseline = TaskCategoryMutationBaseline(category: category)
         title = category.title
-        colorHex = category.colorHex ?? "1677FF"
+        colorHex = category.colorHex ?? ChecklistVisualSanitizer.defaultColor
         iconName = category.iconName ?? "square.grid.2x2"
         includesInForecast = category.includesInForecast
     }

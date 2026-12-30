@@ -81,7 +81,7 @@ extension ListRow {
         onSelect: @escaping () -> Void
     ) -> ListRow {
         let visual = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
-        let tint = UIColor.task(hex: visual.colorHex) ?? .systemBlue
+        let tint = UIColor.taskOrBlue(hex: visual.colorHex)
         let days = rollup.projectedDays == nil ? nil : rollup.projectedDaysDisplayText
         return .detail(
             id: "forecast.\(task.id)",

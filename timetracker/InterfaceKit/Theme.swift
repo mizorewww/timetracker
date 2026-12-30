@@ -67,6 +67,8 @@ extension UIColor {
         return color
     }
 
+    static func taskOrBlue(hex: String?) -> UIColor { task(hex: hex) ?? .systemBlue }
+
     /// A palette color exactly as stored, for swatches.
     convenience init(swatchHex hex: String) {
         let rgb = TaskColorPalette.sRGBComponents(for: hex)

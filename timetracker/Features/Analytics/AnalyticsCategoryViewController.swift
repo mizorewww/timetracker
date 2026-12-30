@@ -282,7 +282,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         let bar = ListRow(id: "\(name).bar", content: request, configuration: { _ in
             ViewConfiguration<StackedBarView>(make: { StackedBarView() }) { bar in
                 bar.configure(distribution.items.map { item in
-                    .init(id: item.id, color: UIColor.task(hex: item.colorHex) ?? .systemBlue, value: item.grossSeconds)
+                    .init(id: item.id, color: UIColor.taskOrBlue(hex: item.colorHex), value: item.grossSeconds)
                 })
             }
         })
@@ -314,7 +314,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
                         .init(
                             id: item.id,
                             title: item.title,
-                            color: UIColor.task(hex: item.colorHex) ?? .systemBlue,
+                            color: UIColor.taskOrBlue(hex: item.colorHex),
                             value: item.grossSeconds,
                             valueText: DurationFormatter.compact(item.grossSeconds)
                         )
@@ -338,7 +338,7 @@ final class AnalyticsCategoryViewController: AnalyticsPageController {
         return distribution.items.map { item in
             let isUnassigned = hasUnassigned && item.id.hasSuffix(TimeSession.unassignedTaskID.uuidString)
             return .detail(id: "\(prefix).\(item.id)", DetailRow(
-                icon: .init(symbol: item.iconName, tint: UIColor.task(hex: item.colorHex) ?? .systemBlue),
+                icon: .init(symbol: item.iconName, tint: UIColor.taskOrBlue(hex: item.colorHex)),
                 title: item.title,
                 lines: item.subtitle.isEmpty ? [] : [.caption(item.subtitle)],
                 value: DurationFormatter.compact(item.grossSeconds),

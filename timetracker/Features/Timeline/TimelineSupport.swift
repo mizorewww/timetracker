@@ -133,7 +133,7 @@ struct TimelineLinePresentation: Equatable {
         stepText = line.hasCustomStep ? UserText.singleLine(line.text).nilIfEmpty : nil
         editableText = line.hasCustomStep ? line.text : title
         symbolName = visual.symbolName
-        accentColor = UIColor.task(hex: visual.colorHex) ?? .systemBlue
+        accentColor = UIColor.taskOrBlue(hex: visual.colorHex)
         isCompleted = store.isPageLineCompleted(line)
         canComplete = store.completionObstacle(of: line) == nil
         minutes = store.resolvedPlannedMinutes(for: line)

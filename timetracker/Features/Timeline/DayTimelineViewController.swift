@@ -380,7 +380,7 @@ final class DayTimelineViewController: UIViewController,
             guard let entry = snap.timeline.entries.first(where: { $0.id == p.id }) else { return nil }
             // Each day has its own part of what goes past midnight.
             let running = snap.segmentByID[entry.id]?.isActive == true && relation == .today
-            return TimelineActualSegmentItem(title: entry.title, startedAt: entry.startedAt, endedAt: running ? nil : entry.endedAt, accentColor: UIColor.task(hex: entry.visual.colorHex) ?? .systemBlue, placement: p)
+            return TimelineActualSegmentItem(title: entry.title, startedAt: entry.startedAt, endedAt: running ? nil : entry.endedAt, accentColor: UIColor.taskOrBlue(hex: entry.visual.colorHex), placement: p)
         }
 
         let over = (relation == .today ? store.linesLeftBehind(before: currentDayKey) : []) + (hasActual ? scheduled : []) + (relation == .past ? unscheduled : [])
@@ -438,7 +438,7 @@ final class DayTimelineViewController: UIViewController,
             let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
             let est = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task.estimatedSeconds)
             let due = task.dueAt.map { TimelineLinePresentation.Due($0, on: day, plannedEnd: nil) }
-            return TimelineTrayChip(id: "timeline.tray.task.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title, tint: UIColor.task(hex: v.colorHex) ?? .systemBlue, detail: due?.text, isDue: due != nil, isLate: due?.isLate == true, accessibilityLabel: "\(task.title), \(due?.text ?? toPlan)", payload: TimelineDragPayload(source: .task(taskID: task.id, durationMinutes: est)))
+            return TimelineTrayChip(id: "timeline.tray.task.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title, tint: UIColor.taskOrBlue(hex: v.colorHex), detail: due?.text, isDue: due != nil, isLate: due?.isLate == true, accessibilityLabel: "\(task.title), \(due?.text ?? toPlan)", payload: TimelineDragPayload(source: .task(taskID: task.id, durationMinutes: est)))
         }
         let events = store.countdownEvents(on: day, calendar: calendar).map {
             TimelineTrayChip(id: "timeline.allDay.event.\($0.id.uuidString)", symbolName: "calendar", title: $0.title, tint: .secondaryLabel, detail: allDay, accessibilityLabel: "\($0.title), \(allDay)", payload: nil)

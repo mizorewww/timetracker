@@ -55,7 +55,7 @@ final class IconView: UIImageView {
     }
 
     func configure(_ visual: TaskVisualPresentation) {
-        configure(symbol: visual.symbolName, tint: UIColor.task(hex: visual.colorHex) ?? .systemBlue)
+        configure(symbol: visual.symbolName, tint: UIColor.taskOrBlue(hex: visual.colorHex))
     }
 
     func bounce() {

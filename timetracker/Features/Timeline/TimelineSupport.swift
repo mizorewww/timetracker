@@ -7,7 +7,7 @@ struct TimelineDragPayload: Equatable {
         /// `grabOffsetY == nil` means an unscheduled line from the tray.
         case pageLine(lineID: UUID, durationMinutes: Int, grabOffsetY: CGFloat?)
         case inboxItem(itemID: UUID)
-        case dueTask(taskID: UUID, durationMinutes: Int)
+        case task(taskID: UUID, durationMinutes: Int)
     }
 
     /// What the finger carries.
@@ -29,7 +29,7 @@ struct TimelineDragPayload: Equatable {
 
     var durationMinutes: Int {
         switch source {
-        case let .pageLine(_, m, _), let .dueTask(_, m): max(TimelineDateMath.minimumBlockMinutes, m)
+        case let .pageLine(_, m, _), let .task(_, m): max(TimelineDateMath.minimumBlockMinutes, m)
         case .inboxItem: TimelineDateMath.defaultBlockMinutes
         }
     }

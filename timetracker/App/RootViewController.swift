@@ -19,7 +19,7 @@ final class RootViewController: UIViewController {
         self.context = context
         super.init(nibName: nil, bundle: nil)
         NotificationCenter.default.addObserver(
-            self, selector: #selector(presentUndoNotice), name: .undoManagerDidApplyNamedStep, object: context.undoManager
+            self, selector: #selector(presentUndoNotice), name: .undoManagerDidRunStep, object: context.undoManager
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(presentLatestUndoStep), name: .undoManagerDidRecordVisibleStep, object: context.undoManager
@@ -119,7 +119,9 @@ final class RootViewController: UIViewController {
     }
 
     @objc private func presentUndoNotice(_ notification: Notification) {
-        guard let message = notification.userInfo?["message"] as? String else { return }
+        guard let message = notification.userInfo?["message"] as? String else {
+            return UndoToast.dismiss(in: viewIfLoaded?.window)
+        }
         UndoToast.showNotice(in: toastHost, message: message)
     }
 

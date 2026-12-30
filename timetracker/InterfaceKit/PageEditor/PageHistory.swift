@@ -40,7 +40,7 @@ final class PageHistory {
     }
 
     func record(_ step: Step, in context: SceneContext) {
-        context.undoManager?.record(name: step.name, owner: self, allowsRedo: true, notifies: false) {
+        context.undoManager?.record(name: step.name, owner: self, allowsRedo: true) {
             self.takeBack(step, in: context)
         }
     }
@@ -63,20 +63,11 @@ final class PageHistory {
     }
 
     private func takeBack(_ step: Step, in context: SceneContext) -> UndoStepOutcome {
-        let isRedo = context.undoManager?.isRedoing == true
         let open = editors.allObjects.filter { $0.page == step.page }
-        let editor = open.first(where: \.isVisibleOnScreen) ?? open.first
-        let isVisible = editor?.isVisibleOnScreen == true
-        if let editor {
+        if let editor = open.first(where: \.isVisibleOnScreen) ?? open.first {
             editor.restore(step)
         } else if save(step, in: context) == false {
             return .failed
-        }
-        if isVisible == false {
-            let page = Self.name(of: step.page, in: context.store)
-            context.undoManager?.postNotice(
-                actionName: String(format: AppStrings.localized("undo.page.textFormat"), page), isRedo: isRedo
-            )
         }
         return .undone
     }

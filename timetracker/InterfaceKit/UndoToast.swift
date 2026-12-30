@@ -30,19 +30,18 @@ enum UndoToast {
     /// Registers `undo` on the window's `UndoManager` and shows a bottom
     /// dismissible toast with an Undo button. When `onOpen` is provided,
     /// tapping the message area runs it and dismisses the toast.
-    /// `allowsRedo` and `notifies` are those of `UndoManager.record`.
+    /// `allowsRedo` is that of `UndoManager.record`.
     static func show(
         in viewController: UIViewController,
         message: String,
         actionName: String? = nil,
         allowsRedo: Bool = false,
-        notifies: Bool = true,
         onOpen: (() -> Void)? = nil,
         undo: @escaping () -> UndoStepOutcome
     ) {
         let undoManager = viewController.viewIfLoaded?.window?.undoManager ?? viewController.undoManager
         let entry = registerEntry(
-            in: undoManager, message: message, actionName: actionName, allowsRedo: allowsRedo, notifies: notifies, undo: undo
+            in: undoManager, message: message, actionName: actionName, allowsRedo: allowsRedo, undo: undo
         )
         present(entry, in: viewController, onOpen: onOpen)
     }
@@ -55,21 +54,20 @@ enum UndoToast {
 
     private static func registerEntry(
         in undoManager: UndoManager?, message: String, actionName: String?, allowsRedo: Bool = false,
-        notifies: Bool = true, timerChange: TimerChange? = nil, undo: @escaping () -> UndoStepOutcome
+        timerChange: TimerChange? = nil, undo: @escaping () -> UndoStepOutcome
     ) -> UndoToastEntry {
         let entry = UndoToastEntry(message: message, undoManager: undoManager, undo: undo)
         undoManager?.record(
-            name: actionName ?? message, owner: entry, allowsRedo: allowsRedo, notifies: notifies,
+            name: actionName ?? message, owner: entry, allowsRedo: allowsRedo,
             timerChange: timerChange, retainOwner: true
         ) {
-            entry.performFromUndoManager()
+            entry.runOnce()
         }
         return entry
     }
 
     private static func present(_ entry: UndoToastEntry, in viewController: UIViewController, onOpen: (() -> Void)?) {
         let toast = UndoToastView(message: entry.message, onOpen: onOpen) { entry.performFromButton() }
-        entry.toast = toast
         present(toast, in: viewController, announcement: entry.message)
     }
 
@@ -115,7 +113,6 @@ enum UndoToast {
 private final class UndoToastEntry {
     let message: String
     private weak var undoManager: UndoManager?
-    weak var toast: UndoToastView?
     private var handler: (() -> UndoStepOutcome)?
 
     init(message: String, undoManager: UndoManager?, undo: @escaping () -> UndoStepOutcome) {
@@ -125,43 +122,30 @@ private final class UndoToastEntry {
     }
 
     func performFromButton() {
-        guard let undoManager else {
-            _ = runOnce()
-            return
-        }
-        // Go through UndoManager when this entry sits on top so notifications
-        // and redo-stack clearing match Cmd+Z without a redundant "Undid" notice.
-        if undoManager.canUndo, undoManager.topRetainedOwner === self {
-            undoManager.performWithoutFeedback {
+        guard let undoManager else { return _ = runOnce() }
+        undoManager.performWithoutFeedback {
+            if undoManager.canUndo, undoManager.topRetainedOwner === self {
                 undoManager.undo()
-            }
-        } else {
-            undoManager.removeAllActions(withTarget: self)
-            if case let .refused(reason) = runOnce() {
-                undoManager.postNotice(reason)
+            } else {
+                undoManager.removeAllActions(withTarget: self)
+                undoManager.postNotice(of: runOnce(), name: nil)
             }
         }
     }
 
-    func performFromUndoManager() -> UndoStepOutcome {
-        runOnce()
-    }
-
-    private func runOnce() -> UndoStepOutcome {
-        guard let handler else { return .failed }
-        self.handler = nil
-        toast?.dismiss(animated: true)
-        return handler()
+    func runOnce() -> UndoStepOutcome {
+        defer { handler = nil }
+        return handler?() ?? .failed
     }
 }
 
-/// One control: a tap anywhere on it undoes, except on the part that opens something.
+/// One control: its trailing part undoes, over the whole height. A tap on the rest opens
+/// what it is about or takes the banner away, and never lands on what is below.
 private final class UndoToastView: UIControl {
     private let surface = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
     private let stack = UIStackView()
     private let messageLabel = UILabel()
     private let undoButton = UIButton(configuration: .tinted())
-    private var openArea: UIView?
     private let onOpen: (() -> Void)?
     private let onUndo: (() -> Void)?
     private var dismissTask: Task<Void, Never>?
@@ -218,7 +202,6 @@ private final class UndoToastView: UIControl {
                 make.height.greaterThanOrEqualTo(Theme.minimumTarget)
             }
             stack.addArrangedSubview(area)
-            openArea = area
         } else {
             // Wrap the label so multi-line text yields width to the trailing Undo button.
             let area = UIView()
@@ -245,7 +228,7 @@ private final class UndoToastView: UIControl {
             undoButton.setContentCompressionResistancePriority(.required, for: .horizontal)
             undoButton.snp.makeConstraints { make in
                 make.height.greaterThanOrEqualTo(Theme.minimumTarget)
-                make.width.greaterThanOrEqualTo(Theme.minimumTarget)
+                make.width.greaterThanOrEqualTo(88)
             }
             stack.addArrangedSubview(undoButton)
         }
@@ -285,18 +268,33 @@ private final class UndoToastView: UIControl {
         bounds.insetBy(dx: -8, dy: -8).contains(point)
     }
 
-    override var isHighlighted: Bool {
-        didSet { undoButton.isHighlighted = isHighlighted }
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        undoButton.isHighlighted = isOnUndo(touch)
+        return super.beginTracking(touch, with: event)
+    }
+
+    override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+        undoButton.isHighlighted = false
+        super.endTracking(touch, with: event)
+    }
+
+    override func cancelTracking(with event: UIEvent?) {
+        undoButton.isHighlighted = false
+        super.cancelTracking(with: event)
+    }
+
+    private func isOnUndo(_ touch: UITouch) -> Bool {
+        onUndo != nil && touch.location(in: undoButton).x >= -stack.spacing / 2
     }
 
     @objc private func handleTap(_: UIControl, event: UIEvent) {
-        guard isDismissing == false else { return }
-        if let openArea, let onOpen, let touch = event.allTouches?.first, openArea.bounds.contains(touch.location(in: openArea)) {
-            dismiss(animated: true)
-            onOpen()
-        } else if let onUndo {
+        guard isDismissing == false, let touch = event.allTouches?.first else { return }
+        if let onUndo, isOnUndo(touch) {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             onUndo()
+        } else {
+            dismiss(animated: true)
+            onOpen?()
         }
     }
 

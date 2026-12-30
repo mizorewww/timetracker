@@ -16,8 +16,9 @@ extension UndoManager.UserInfoKey {
 }
 
 extension Notification.Name {
-    /// Carries `"message"` to show in a buttonless `UndoToast` after a step runs.
-    static let undoManagerDidApplyNamedStep = Self("timetracker.undo.didApplyNamedStep")
+    /// Every step posts it after it ran, with the `"message"` to show in place of the last
+    /// `UndoToast`. Without one that is only taken away.
+    static let undoManagerDidRunStep = Self("timetracker.undo.didRunStep")
     /// The latest step waits to be shown in an `UndoToast` on whatever page is on screen.
     static let undoManagerDidRecordVisibleStep = Self("timetracker.undo.didRecordVisibleStep")
 }
@@ -29,8 +30,7 @@ private final class RedoClearToken {}
 extension UndoManager {
     private static var isSilenced = false
 
-    /// Runs `body` without presenting an "Undid / Redid" notice banner.
-    /// Refusal reasons still show.
+    /// Runs `body` without saying what was undone, as its button did. Refusal reasons still show.
     func performWithoutFeedback(_ body: () -> Void) {
         let previous = Self.isSilenced
         Self.isSilenced = true
@@ -38,17 +38,20 @@ extension UndoManager {
         body()
     }
 
-    func postNotice(_ message: String) {
+    func postNotice(_ message: String?) {
         NotificationCenter.default.post(
-            name: .undoManagerDidApplyNamedStep,
-            object: self,
-            userInfo: ["message": message]
+            name: .undoManagerDidRunStep, object: self, userInfo: message.map { ["message": $0] }
         )
     }
 
-    func postNotice(actionName: String, isRedo: Bool) {
-        let key = isRedo ? "undo.notice.redoneFormat" : "undo.notice.undoneFormat"
-        postNotice(String(format: AppStrings.localized(key), actionName))
+    func postNotice(of outcome: UndoStepOutcome, name: String?, isRedo: Bool = false) {
+        let notice: String? = switch outcome {
+        case .undone where Self.isSilenced == false:
+            name.map { String(format: AppStrings.localized(isRedo ? "undo.notice.redoneFormat" : "undo.notice.undoneFormat"), $0) }
+        case .undone, .failed: nil
+        case let .refused(reason): reason
+        }
+        postNotice(notice)
     }
 
     var topRecordedAt: Date? {
@@ -71,7 +74,6 @@ extension UndoManager {
         name: String? = nil,
         owner: AnyObject,
         allowsRedo: Bool = false,
-        notifies: Bool = true,
         timerChange: TimerChange? = nil,
         retainOwner: Bool = false,
         handler: @escaping () -> UndoStepOutcome
@@ -92,16 +94,7 @@ extension UndoManager {
                     self?.clearRedoStack()
                 }
             }
-            switch outcome {
-            case .undone:
-                if Self.isSilenced == false, notifies, let name {
-                    postNotice(actionName: name, isRedo: wasRedo)
-                }
-            case let .refused(reason):
-                postNotice(reason)
-            case .failed:
-                break
-            }
+            postNotice(of: outcome, name: name, isRedo: wasRedo)
         }
         if let name { setActionName(name) }
         setActionUserInfoValue(Date(), forKey: .recordedAt)
@@ -196,20 +189,16 @@ extension SceneContext {
             undoManager.undo()
             return
         }
-        let fallbackName = fallbackTimerActionName(for: change)
+        let name = timerActionName(for: change)
         guard let result = feedbackRouter.perform({ try store.undoTimerChange(change) }) else {
             return
         }
-        if result.events.isEmpty {
-            undoManager?.postNotice(AppStrings.localized("undo.refused.timerChanged"))
-            return
-        }
-        if let fallbackName {
-            undoManager?.postNotice(actionName: fallbackName, isRedo: false)
-        }
+        undoManager?.postNotice(
+            of: result.events.isEmpty ? .refused(AppStrings.localized("undo.refused.timerChanged")) : .undone, name: name
+        )
     }
 
-    private func fallbackTimerActionName(for change: TimerChange) -> String? {
+    private func timerActionName(for change: TimerChange) -> String? {
         guard let segment = store.ledgerDomainStore.segment(for: change.segmentID) else { return nil }
         let title = store.displayTitle(for: segment)
         return switch change {

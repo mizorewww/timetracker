@@ -21841,29 +21841,6 @@
         }
       }
     },
-    "undo.page.textFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "text in “%@”"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%@”里的文字"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」裡的文字"
-          }
-        }
-      }
-    },
     "undo.quantity.deletedFormat": {
       "extractionState": "manual",
       "localizations": {

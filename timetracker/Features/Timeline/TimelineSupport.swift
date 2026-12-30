@@ -20,6 +20,7 @@ struct TimelineDragPayload: Equatable {
     let source: Source
     var canReturnToInbox = false
     private var card: Card?
+    private var day: String?
 
     init(source: Source, canReturnToInbox: Bool = false) {
         self.source = source
@@ -52,9 +53,14 @@ struct TimelineDragPayload: Equatable {
     }
 
     /// The card lies over the days, so there it names the one that the finger is on.
-    static func showOnCard(_ day: String?, in session: any UIDropSession) {
-        guard let card = from(session)?.card else { return }
-        session.items.first?.previewProvider = { preview(of: card, text: day ?? card.title) }
+    /// The next day is entered before the last one is left.
+    static func hover(over day: String, isInside: Bool, in session: any UIDropSession) {
+        guard let item = session.items.first, var payload = from(session), let card = payload.card,
+              isInside || payload.day == day
+        else { return }
+        payload.day = isInside ? day : nil
+        item.localObject = payload
+        item.previewProvider = { preview(of: card, text: isInside ? day : card.title) }
     }
 
     /// The system puts it over the finger. Only one as low as this ends there,

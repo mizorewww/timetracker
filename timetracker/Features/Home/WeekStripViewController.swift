@@ -221,13 +221,15 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
     func dropInteraction(_: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { canDrop?(session) ?? false }
     func dropInteraction(_: UIDropInteraction, sessionDidEnter session: any UIDropSession) {
         backgroundColor = UIColor.tintColor.withAlphaComponent(0.18)
-        TimelineDragPayload.showOnCard([weekdayLabel.text, numberLabel.text].compactMap(\.self).joined(separator: " "), in: session)
+        TimelineDragPayload.hover(over: dayText, isInside: true, in: session)
     }
 
     func dropInteraction(_: UIDropInteraction, sessionDidExit session: any UIDropSession) {
         backgroundColor = nil
-        TimelineDragPayload.showOnCard(nil, in: session)
+        TimelineDragPayload.hover(over: dayText, isInside: false, in: session)
     }
+
+    private var dayText: String { [weekdayLabel.text, numberLabel.text].compactMap(\.self).joined(separator: " ") }
 
     func dropInteraction(_: UIDropInteraction, sessionDidEnd _: any UIDropSession) { backgroundColor = nil }
     func dropInteraction(_: UIDropInteraction, sessionDidUpdate _: any UIDropSession) -> UIDropProposal { .init(operation: .move) }

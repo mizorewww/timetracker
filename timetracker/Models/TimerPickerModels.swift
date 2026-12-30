@@ -24,12 +24,12 @@ extension TimerPickerMode {
         }
     }
 
-    func footer(showsStop: Bool) -> String {
+    var footer: String {
         switch self {
         case .start:
             AppStrings.localized("timer.picker.startFooter")
         case .switchTimer:
-            AppStrings.localized(showsStop ? "timer.picker.switchOrStopFooter" : "timer.picker.switchFooter")
+            AppStrings.localized("timer.picker.switchFooter")
         }
     }
 }

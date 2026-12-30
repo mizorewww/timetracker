@@ -20484,6 +20484,29 @@
         }
       }
     },
+    "timer.picker.alongsideFooter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other timers keep running."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他计时会继续。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他計時會繼續。"
+          }
+        }
+      }
+    },
     "timer.picker.classifyUnassigned": {
       "extractionState": "manual",
       "localizations": {
@@ -20720,42 +20743,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switching stops other timers first. Touch and hold a task to run timers alongside."
+            "value": "Switching stops other timers first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "切换会先停止其他计时。按住任务可以同时计时。"
+            "value": "切换会先停止其他计时。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "切換會先停止其他計時。按住任務可以同時計時。"
-          }
-        }
-      }
-    },
-    "timer.picker.switchOrStopFooter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switching stops other timers first. Touch and hold a task to run timers alongside. To end a timer without switching, choose Stop above."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换会先停止其他计时。按住任务可以同时计时。若只想结束计时，请点按上方的“停止”。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切換會先停止其他計時。按住任務可以同時計時。若只想結束計時，請點按上方的「停止」。"
+            "value": "切換會先停止其他計時。"
           }
         }
       }

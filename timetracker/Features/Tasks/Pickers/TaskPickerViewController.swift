@@ -24,6 +24,20 @@ final class TaskPickerViewController: SearchableListViewController {
     /// Fixed at open time: only place "Running Timers" first when two or more
     /// timers were already running on arrival.
     private let showsRunningFirst: Bool
+    /// Whether the task that is chosen stops the running ones.
+    private lazy var alongsideControl: UISegmentedControl = {
+        let control = UISegmentedControl(items: [
+            TaskTimerActionKind.switchTimer.title, AppStrings.localized("timer.action.startAlongside"),
+        ])
+        control.selectedSegmentIndex = 0
+        control.accessibilityIdentifier = "timer.picker.alongside"
+        control.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
+        return control
+    }()
+
+    private var startsAlongside: Bool {
+        store.timerPickerMode == .switchTimer && alongsideControl.selectedSegmentIndex == 1
+    }
 
     /// - Parameters:
     ///   - onSelect: receives the tapped task; not called in timer mode, which
@@ -78,6 +92,7 @@ final class TaskPickerViewController: SearchableListViewController {
     override func makeSections() -> [ListSection] {
         let mode = mode()
         title = customTitle ?? mode.selectionContext?.navigationTitle ?? store.timerPickerMode.title
+        navigationItem.titleView = mode == .timer && store.timerPickerMode == .switchTimer ? alongsideControl : nil
         let selected = mode.selectedTaskIDs
         for taskID in selected.subtracting(revealedTaskIDs) {
             expandedTaskIDs.formUnion(store.ancestorTaskIDs(for: taskID))
@@ -248,7 +263,7 @@ final class TaskPickerViewController: SearchableListViewController {
             ]))
         }
         showEmptyState(sections.isEmpty ? emptyState(mode: mode) : nil)
-        if let footer = footer(mode, showsStop: sections.contains { $0.id == "running" }), sections.isEmpty == false { sections[sections.count - 1].footer = footer }
+        if let footer = footer(mode), sections.isEmpty == false { sections[sections.count - 1].footer = footer }
         if mode == .timer {
             for index in sections.indices where ["running", "quick", "suggestions", "search"].contains(sections[index].id) {
                 sections[index].separatesRows = true
@@ -318,7 +333,7 @@ final class TaskPickerViewController: SearchableListViewController {
                 minimumHeight: Theme.timerCardHeight
             ) { [weak self] in
                 TaskTimerButton.playFeedback()
-                self?.startUnassigned(alongside: false)
+                self?.startUnassigned()
             }
             if store.timerPickerMode == .switchTimer {
                 unassignedRow.menu = TaskTimerButton.switchOrAlongsideActions(
@@ -333,7 +348,7 @@ final class TaskPickerViewController: SearchableListViewController {
 
     private func runGoBack(to previous: PreviousTimer) {
         guard navigationController?.isBeingDismissed != true else { return }
-        if let current = store.activeSegments.current,
+        if startsAlongside == false, let current = store.activeSegments.current,
            previous.endedAt == current.startedAt,
            store.latestTimerChange(at: Date())?.change == .start(segmentID: current.id)
         {
@@ -343,12 +358,12 @@ final class TaskPickerViewController: SearchableListViewController {
             return
         }
         TaskTimerButton.playFeedback()
-        context.start(taskID: previous.taskID, movesToToday: true, alongside: false, onStart: onDismiss)
+        context.start(taskID: previous.taskID, movesToToday: true, alongside: startsAlongside, onStart: onDismiss)
     }
 
-    private func startUnassigned(alongside: Bool) {
+    private func startUnassigned(alongside: Bool? = nil) {
         guard navigationController?.isBeingDismissed != true else { return }
-        context.start(taskID: TimeSession.unassignedTaskID, alongside: alongside, onStart: onDismiss)
+        context.start(taskID: TimeSession.unassignedTaskID, alongside: alongside ?? startsAlongside, onStart: onDismiss)
     }
 
     private func presentClassifyPicker(for segmentID: UUID) {
@@ -386,7 +401,7 @@ final class TaskPickerViewController: SearchableListViewController {
     private func createAndStart(title: String) {
         guard navigationController?.isBeingDismissed != true, let taskID = createTopLevelTask(named: title) else { return }
         TaskTimerButton.playFeedback()
-        context.start(taskID: taskID, alongside: false, onStart: onDismiss)
+        context.start(taskID: taskID, alongside: startsAlongside, onStart: onDismiss)
     }
 
     private func createAndSelect(title: String) {
@@ -395,10 +410,11 @@ final class TaskPickerViewController: SearchableListViewController {
         onSelect(taskID)
     }
 
-    private func footer(_ mode: TaskHierarchyPickerMode, showsStop: Bool) -> String? {
+    private func footer(_ mode: TaskHierarchyPickerMode) -> String? {
         switch mode {
         case .timer:
-            store.timerPickerMode.footer(showsStop: showsStop)
+            startsAlongside
+                ? AppStrings.localized("timer.picker.alongsideFooter") : store.timerPickerMode.footer
         case let .multipleSelection(selected, _, maximum?):
             String(format: AppStrings.localized("taskPicker.selection.countFormat"), selected.count, maximum)
         case .singleSelection, .multipleSelection, .location:
@@ -460,7 +476,7 @@ final class TaskPickerViewController: SearchableListViewController {
         } else {
             let kind: TaskTimerActionKind = isRunning
                 ? .stop
-                : store.timerPickerMode == .switchTimer ? .switchTimer : .start
+                : store.timerPickerMode == .switchTimer && startsAlongside == false ? .switchTimer : .start
             timer = .init(kind: kind, isEnabled: isEnabled)
             accessibilityHint = isRunning ? nil : (isEnabled ? kind.accessibilityHint : unavailableReason)
             onTimer = { [weak self] in self?.runTimerAction(chosenID) }
@@ -478,7 +494,7 @@ final class TaskPickerViewController: SearchableListViewController {
                     onStartAlongside = { [weak self] in self?.runTimerAction(chosenID, alongside: true) }
                     if store.timerPickerMode == .switchTimer {
                         menu = TaskTimerButton.switchOrAlongsideActions(
-                            onSwitch: { [weak self] in self?.runTimerAction(chosenID) },
+                            onSwitch: { [weak self] in self?.runTimerAction(chosenID, alongside: false) },
                             onAlongside: { [weak self] in self?.runTimerAction(chosenID, alongside: true) }
                         )
                     }
@@ -569,10 +585,10 @@ final class TaskPickerViewController: SearchableListViewController {
         )
     }
 
-    private func runTimerAction(_ taskID: UUID, alongside: Bool = false) {
+    private func runTimerAction(_ taskID: UUID, alongside: Bool? = nil) {
         // A second tap while the sheet leaves would hit the row that moved there.
         guard navigationController?.isBeingDismissed != true else { return }
-        context.toggleTimer(for: taskID, alongside: alongside, onStart: onDismiss)
+        context.toggleTimer(for: taskID, alongside: alongside ?? startsAlongside, onStart: onDismiss)
     }
 
     // MARK: - Empty state

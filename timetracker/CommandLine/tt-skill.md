@@ -80,4 +80,4 @@ source: manual|timer|pomodoro|shortcut|watch|widget|liveActivity
 
 ## Output & exits
 
-Stdout: `{"result":...,"changes":["+ tasks ..."],"logs":[...]}`. Stderr: `{"error":{"code","message","line"?}}`. Exits: `1` script/refused, `2` usage, `3` unavailable, `4` conflict (3× retry).
+Stdout: `{"result":...,"changes":["+ tasks ..."],"logs":[...]}`. Stderr: `{"error":{"code","message","line"?}}`. Exits: `1` script/refused, `2` usage, `3` unavailable, `4` conflict (nothing saved; run again).

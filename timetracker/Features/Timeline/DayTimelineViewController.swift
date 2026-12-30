@@ -90,6 +90,8 @@ final class DayTimelineViewController: UIViewController,
     private var dragStart: (day: Date, offsetY: CGFloat)?
     private var selectedAXColumn: DayTimelineColumnMode = .planOnly
     private var needsInitialScroll = true
+    /// Where it scrolled to by itself. A drag, which hides the button, ends that.
+    private var defaultOffsetY: CGFloat?
     private var lastBoundsWidth: CGFloat = 0
 
     init(context: SceneContext) {
@@ -263,12 +265,20 @@ final class DayTimelineViewController: UIViewController,
     private func scrollToDefaultPositionIfNeeded() {
         guard needsInitialScroll, let g = geometry, collectionView.bounds.height > 0 else { return }
         needsInitialScroll = false
-        let viewportH = collectionView.bounds.height - collectionView.adjustedContentInset.bottom
+        let shown = collectionView.bounds.inset(by: collectionView.adjustedContentInset).height
         let firstOwn = g.planPlacements.first { $0.fullInterval.start >= g.dayInterval.start }?.span ?? actualItems.first { $0.startedAt >= g.dayInterval.start }?.placement.span
-        let targetY: CGFloat = g.nowLineY.map { layout.collectionY(fromAxisY: $0) - viewportH * 0.30 }
+        let targetY: CGFloat = g.nowLineY.map { layout.collectionY(fromAxisY: $0) - shown / 2 }
             ?? firstOwn.map { layout.collectionY(fromAxisY: $0.lowerBound) - 24 }
             ?? (layout.collectionY(fromAxisY: g.axis.position(of: Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: g.dayInterval.start)!)) - 20)
         collectionView.setContentOffset(CGPoint(x: 0, y: clampedOffsetY(targetY)), animated: false)
+        defaultOffsetY = collectionView.contentOffset.y
+    }
+
+    /// The bars at the bottom may come after the first layout. Until someone scrolls, the place is found again.
+    func scrollViewDidChangeAdjustedContentInset(_: UIScrollView) {
+        guard let defaultOffsetY, abs(collectionView.contentOffset.y - defaultOffsetY) < 1 else { return }
+        needsInitialScroll = true
+        scrollToDefaultPositionIfNeeded()
     }
 
     func canAcceptDayDrop(_ session: any UIDropSession) -> Bool { TimelineDragPayload.from(session) != nil }
@@ -683,7 +693,10 @@ final class DayTimelineViewController: UIViewController,
         return [payload.makeDragItem(title: item.presentation.title, symbolName: item.presentation.symbolName, tint: item.presentation.accentColor)]
     }
 
-    private func beginDrag() { dragStart = (day, collectionView.contentOffset.y) }
+    private func beginDrag() {
+        dragStart = (day, collectionView.contentOffset.y)
+        defaultOffsetY = nil
+    }
 
     /// Not dropped anywhere, it goes back to the day it came from. A drop has cleared `dragStart`.
     private func endDrag() {

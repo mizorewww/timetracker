@@ -353,6 +353,7 @@ final class DayTimelineViewController: UIViewController,
                 let width = ((metrics.actual?.width ?? width) - CGFloat(place.laneCount - 1) * 3) / CGFloat(place.laneCount)
                 return (entry.id, entry.interval, TimelineActualSegmentCell.minimumHeight(title: entry.title, width: width, laneCount: place.laneCount, traits: traits))
             } : [],
+            planColumnWidth: metrics.plan?.width ?? width,
             minimumRowHeight: max(Theme.minimumTarget, tickH + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
             noteExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
             // As many lines of time and name as such a block shows, and the checkbox.

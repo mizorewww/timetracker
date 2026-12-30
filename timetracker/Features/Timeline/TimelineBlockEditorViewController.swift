@@ -180,6 +180,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
                 field.maximumDigits = 4
                 field.textAlignment = .center
                 field.borderStyle = .roundedRect
+                field.backgroundColor = .tertiarySystemFill
                 field.inputAccessoryView = ListRow.doneBar(for: field)
                 field.snp.makeConstraints { $0.width.greaterThanOrEqualTo(56) }
                 unit.font = .preferredFont(forTextStyle: .subheadline)

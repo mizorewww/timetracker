@@ -21128,6 +21128,29 @@
         }
       }
     },
+    "timer.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止"
+          }
+        }
+      }
+    },
     "timer.task.startHint": {
       "extractionState": "manual",
       "localizations": {
@@ -21193,6 +21216,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "先停止其他正在執行的計時，再為此任務開始計時。"
+          }
+        }
+      }
+    },
+    "timer.toast.continuedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Went on with the last record of “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接着上一段计时：“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接著上一段計時：「%@」"
           }
         }
       }
@@ -21423,6 +21469,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "已停止 · 寫一句下次從哪繼續"
+          }
+        }
+      }
+    },
+    "timerBar.stoppedShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped · Add a note"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止 · 写一句"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止 · 寫一句"
           }
         }
       }

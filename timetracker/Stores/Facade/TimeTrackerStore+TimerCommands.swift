@@ -19,6 +19,7 @@ extension TimeTrackerStore {
         alongside: Bool = false
     ) throws -> Bool {
         finishRecentlyStoppedTimer(saveDraft: true)
+        lastStop = nil
         return try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0)
                 .start(taskID: taskID, source: source, movesToToday: movesToToday, alongside: alongside)
@@ -73,7 +74,6 @@ extension TimeTrackerStore {
         finishRecentlyStoppedTimer(saveDraft: true)
         guard let segment = ledgerDomainStore.segment(for: segmentID) else { return }
         lastStop = (segment.taskID, Date())
-        guard activeSegments.isEmpty else { return }
         recentlyStoppedTimer = RecentlyStoppedTimer(segmentID: segment.id, stoppedAt: segment.endedAt ?? Date())
     }
 

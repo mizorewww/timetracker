@@ -18,8 +18,8 @@ nonisolated extension SwiftDataTimeTrackingRepository {
             .max(by: { ($0.endedAt ?? .distantFuture) < ($1.endedAt ?? .distantFuture) }),
             let previousEnd = previous.endedAt,
             previousEnd <= now,
-            // Nothing else was tracked in between.
-            recent.allSatisfy({ ($0.endedAt ?? .distantFuture) <= previousEnd }),
+            // Nothing else was started in between.
+            recent.allSatisfy({ ($0.endedAt ?? .distantFuture) <= previousEnd || $0.startedAt < previousEnd }),
             now.timeIntervalSince(previousEnd) < TimerRapidRestartPolicy.maximumGap,
             TimerRapidRestartPolicy.supportsCoalescing(source),
             let restart = try continueSegment(previous, replacementID: segmentID, endedAt: endedAt) else { return nil }

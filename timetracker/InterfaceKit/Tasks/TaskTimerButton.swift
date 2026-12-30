@@ -73,8 +73,8 @@ extension SceneContext {
     /// For every button that starts or stops: stops the task's running timer, or
     /// starts (or switches to) the task.
     ///
-    /// The second half of a double tap would take back the first, or stop the
-    /// next timer that took its place, so it is ignored. A command never is.
+    /// The second half of a double tap would take back the first, so it is ignored.
+    /// A command never is.
     func toggleTimer(
         for taskID: UUID,
         movesToToday: Bool = false,
@@ -86,11 +86,16 @@ extension SceneContext {
         }
         let lastStop = store.lastStop
         if let segment = store.activeSegment(for: taskID) {
-            guard !isJustNow(segment.createdAt), !isJustNow(lastStop?.date) else { return }
+            guard !isJustNow(segment.createdAt) else { return }
             stop(segment)
         } else {
             guard lastStop?.taskID != taskID || !isJustNow(lastStop?.date) else { return }
-            start(taskID: taskID, movesToToday: movesToToday, alongside: alongside, onStart: onStart)
+            // One that was stopped beside others goes on beside them: it may only be a tap too many.
+            let isBack = lastStop.map { $0.taskID == taskID && $0.date.timeIntervalSinceNow > -TimerPlaces.hold } ?? false
+            start(
+                taskID: taskID, movesToToday: movesToToday,
+                alongside: alongside || isBack && store.activeSegments.isEmpty == false, onStart: onStart
+            )
         }
     }
 
@@ -118,9 +123,13 @@ extension SceneContext {
             }
             if didStart == true {
                 let taskTitle = store.taskDisplay(for: taskID).title
+                // Continues the record of a stop moments ago.
+                let goesOn = store.activeSegment(for: taskID).map { $0.createdAt.timeIntervalSince($0.startedAt) > 1 } ?? false
                 // A sheet it closes would take the message with it.
                 onStart()
-                if alongside {
+                if goesOn, alongside || stopped.isEmpty {
+                    recordLatestTimerChange("timerBar.resumeTitleFormat", message: "timer.toast.continuedFormat", taskTitle)
+                } else if alongside {
                     recordLatestTimerChange("timer.action.startAlongsideTaskFormat", message: "timer.toast.startedAlongsideFormat", taskTitle)
                 } else if stopped.isEmpty == false {
                     recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle, from: stopped)

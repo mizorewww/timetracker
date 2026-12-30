@@ -4,7 +4,10 @@ import Foundation
 /// `TimeTrackerStore` plus whether the inline post-stop note field is active.
 @MainActor
 enum TimerBarMode: Equatable {
-    static let postStopTimeout: TimeInterval = 5 * 60
+    /// Shorter while another timer waits to be shown.
+    static func postStopTimeout(in store: TimeTrackerStore) -> TimeInterval {
+        store.activeSegments.isEmpty ? 5 * 60 : TimerPlaces.hold
+    }
 
     struct Running: Equatable {
         let segmentID: UUID
@@ -18,7 +21,7 @@ enum TimerBarMode: Equatable {
 
     case hidden
     case running(Running)
-    case recentlyStopped(PreviousTimer)
+    case recentlyStopped(PreviousTimer, otherRunningCount: Int)
     case idle(PreviousTimer)
 
     static func resolve(
@@ -30,9 +33,14 @@ enum TimerBarMode: Equatable {
         _ = store.analyticsRevision
         _ = store.taskReadModelRevision
         let activeSegments = store.activeSegments
-        let recentlyStopped = store.recentlyStoppedTimer
-        let previousTimer = store.previousTimer
-
+        // The next timer does not take its place at once, or a second tap would stop that one too.
+        if let stopped = store.recentlyStoppedTimer,
+           let record = store.stoppedTimerRecord,
+           activeSegments.allSatisfy({ $0.createdAt <= stopped.stoppedAt }),
+           isEditingNote || now < stopped.stoppedAt.addingTimeInterval(postStopTimeout(in: store))
+        {
+            return .recentlyStopped(record, otherRunningCount: activeSegments.count)
+        }
         if let latest = activeSegments.current {
             let display = store.display(for: latest)
             let focusRun = store.focusRun(of: latest)
@@ -47,24 +55,18 @@ enum TimerBarMode: Equatable {
                 otherRunningCount: max(0, activeSegments.count - 1)
             ))
         }
-        if let stopped = recentlyStopped,
-           let record = store.stoppedTimerRecord,
-           isEditingNote || now < stopped.stoppedAt.addingTimeInterval(postStopTimeout)
-        {
-            return .recentlyStopped(record)
-        }
-        if let previous = previousTimer {
+        if let previous = store.previousTimer {
             return .idle(previous)
         }
         return .hidden
     }
 
-    func nextRefreshDate(isEditingNote: Bool, now: Date) -> Date? {
+    func nextRefreshDate(in store: TimeTrackerStore, isEditingNote: Bool, now: Date) -> Date? {
         switch self {
         case .hidden, .running:
             nil
-        case let .recentlyStopped(stopped):
-            isEditingNote ? nil : stopped.endedAt.addingTimeInterval(Self.postStopTimeout)
+        case let .recentlyStopped(stopped, _):
+            isEditingNote ? nil : stopped.endedAt.addingTimeInterval(Self.postStopTimeout(in: store))
         case let .idle(previous):
             previous.note == nil ? now.addingTimeInterval(60) : nil
         }
@@ -78,7 +80,7 @@ enum TimerBarMode: Equatable {
         guard let stopped = store.recentlyStoppedTimer else { return }
         if store.ledgerDomainStore.segment(for: stopped.segmentID) == nil {
             store.finishRecentlyStoppedTimer(saveDraft: false)
-        } else if isEditingNote == false, now >= stopped.stoppedAt.addingTimeInterval(postStopTimeout) {
+        } else if isEditingNote == false, now >= stopped.stoppedAt.addingTimeInterval(postStopTimeout(in: store)) {
             store.finishRecentlyStoppedTimer(saveDraft: true)
         }
     }

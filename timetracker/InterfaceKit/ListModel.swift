@@ -37,15 +37,14 @@ struct RowAction {
 
     /// Timer actions get their own leading inline section so mis-taps never hit
     /// completion or management actions; destructive actions go in their own final section.
-    /// `title` names what the actions are for where the row it came from may not be the one meant.
-    static func menu(_ actions: [RowAction], title: String = "") -> UIMenu? {
+    static func menu(_ actions: [RowAction]) -> UIMenu? {
         guard actions.isEmpty == false else { return nil }
         let groups = [
             actions.filter { !$0.isDestructive && $0.group == .timer },
             actions.filter { !$0.isDestructive && $0.group != .timer },
             actions.filter(\.isDestructive),
         ]
-        return UIMenu(title: title, children: groups.filter { !$0.isEmpty }.map { group in
+        return UIMenu(children: groups.filter { !$0.isEmpty }.map { group in
             UIMenu(options: .displayInline, children: group.map(\.menuElement))
         })
     }

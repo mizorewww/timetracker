@@ -501,7 +501,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             accessories.append(.customView(configuration: .init(customView: cell.chevron, placement: .trailing())))
         }
         if let title = row.menuButtonTitle {
-            cell.menuButton.menu = RowAction.menu(row.menu, title: title)
+            cell.menuButton.menu = RowAction.menu(row.menu)
             cell.menuButton.accessibilityLabel = "\(AppStrings.localized("common.more")), \(title)"
             accessories.append(.customView(configuration: .init(
                 customView: cell.menuButton, placement: .trailing(), reservedLayoutWidth: .custom(28)

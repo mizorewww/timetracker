@@ -64,7 +64,7 @@ final class DayTimelineViewController: UIViewController,
         cell.onToggleComplete = { [weak self] in self?.planActions.toggleCompletion(item.lineID) }
         cell.contentView.accessibilityCustomActionsBlock = { [weak self] in
             self?.planActions.lineActions(lineID: item.lineID) { [weak self] in
-                if let self { presentBlockEditor(mode: .editLine(lineID: item.lineID, displayedDay: day)) }
+                self?.editPlan(item.lineID)
             }.accessibilityCustomActions
         }
     }
@@ -441,10 +441,10 @@ final class DayTimelineViewController: UIViewController,
 
     private func handleTrayTap(_ chip: TimelineTrayChip) {
         switch chip.payload?.source {
-        case let .pageLine(id, _, _): presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day))
-        case let .dueTask(id, mins):
-            let slot = planActions.firstFreeSlot(on: day, durationMinutes: mins)
-            presentBlockEditor(mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: mins, preselectedTaskID: id))
+        case let .pageLine(id, _, _): editPlan(id)
+        case let .dueTask(id, _):
+            setSelectedLine(nil)
+            planActions.planTask(id, on: day)
         case let .inboxItem(id):
             let slot = planActions.firstFreeSlot(on: day, durationMinutes: TimelineDateMath.defaultBlockMinutes)
             presentBlockEditor(mode: .scheduleInbox(itemID: id, day: slot.day, startsAt: slot.startsAt))
@@ -457,7 +457,7 @@ final class DayTimelineViewController: UIViewController,
         switch chip.payload?.source {
         case let .pageLine(id, _, _):
             return planActions.lineActions(lineID: id) { [weak self] in
-                if let self { presentBlockEditor(mode: .editLine(lineID: id, displayedDay: day)) }
+                self?.editPlan(id)
             }
         case let .dueTask(id, _):
             return [schedule, RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self] in self?.store.openTaskDetail(id, in: .today) }]
@@ -588,7 +588,7 @@ final class DayTimelineViewController: UIViewController,
 
     func collectionView(_: UICollectionView, didSelectItemAt ip: IndexPath) {
         switch DayTimelineCollectionViewLayout.Section(rawValue: ip.section)! {
-        case .planBlocks: presentBlockEditor(mode: .editLine(lineID: planItems[ip.item].lineID, displayedDay: day))
+        case .planBlocks: editPlan(planItems[ip.item].lineID)
         case .actualSegments: context.presentationRouter.presentEditSegment(actualItems[ip.item].segmentID, using: store)
         case .untrackedGaps: context.presentationRouter.presentManualTime(interval: geometry!.untrackedGaps[ip.item].interval, using: store)
         case .planGaps: break
@@ -717,11 +717,12 @@ final class DayTimelineViewController: UIViewController,
 
     private func presentSheet(_ controller: UIViewController) {
         setSelectedLine(nil)
-        let nav = SheetNavigationController(rootViewController: controller)
-        nav.modalPresentationStyle = .formSheet
-        nav.sheetPresentationController?.detents = [.large()]
-        nav.sheetPresentationController?.showsGrabberForTouch()
-        present(nav, animated: true)
+        planActions.presentSheet(controller)
+    }
+
+    private func editPlan(_ lineID: UUID) {
+        setSelectedLine(nil)
+        planActions.editPlan(lineID: lineID, displayedDay: day)
     }
 
     private func presentBlockEditor(mode: TimelineBlockEditorViewController.Mode) {

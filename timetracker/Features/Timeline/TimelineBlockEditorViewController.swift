@@ -254,7 +254,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             for (idx, action) in indexed where action.group == .leaveDay {
                 sections.append(ListSection(id: "leaving.\(idx)", footer: action.isEnabled ? nil : action.disabledReason, rows: [button(idx, action)]))
             }
-        } else if case let .create(_, _, _, taskID?) = mode {
+        } else if actions.offersOpenTask, case let .create(_, _, _, taskID?) = mode {
             sections.append(ListSection(id: "actions", rows: [
                 .button(id: "openTask", title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self, store] in
                     guard let self, !isClosing else { return }

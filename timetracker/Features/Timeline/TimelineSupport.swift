@@ -151,13 +151,36 @@ final class TimelinePlanActions {
     weak var toastHost: UIViewController?
     private let onReveal: ((UUID) -> Void)?
     private let onUndoNavigate: ((UUID, Date) -> Void)?
+    /// Not on the page of a task, which is open already.
+    let offersOpenTask: Bool
     var store: TimeTrackerStore { context.store }
 
-    init(context: SceneContext, toastHost: UIViewController, onReveal: ((UUID) -> Void)? = nil, onUndoNavigate: ((UUID, Date) -> Void)? = nil) {
+    init(context: SceneContext, toastHost: UIViewController, onReveal: ((UUID) -> Void)? = nil, onUndoNavigate: ((UUID, Date) -> Void)? = nil, offersOpenTask: Bool = true) {
         self.context = context
+        self.offersOpenTask = offersOpenTask
         self.toastHost = toastHost
         self.onReveal = onReveal
         self.onUndoNavigate = onUndoNavigate
+    }
+
+    /// The sheet that changes a planned line.
+    func editPlan(lineID: UUID, displayedDay: Date = Date()) {
+        presentSheet(TimelineBlockEditorViewController(actions: self, mode: .editLine(lineID: lineID, displayedDay: displayedDay)))
+    }
+
+    /// The sheet that plans a task, with the first free time of the day filled in.
+    func planTask(_ taskID: UUID, on day: Date = Date()) {
+        let minutes = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: store.task(for: taskID)?.estimatedSeconds)
+        let slot = firstFreeSlot(on: day, durationMinutes: minutes)
+        presentSheet(TimelineBlockEditorViewController(actions: self, mode: .create(day: slot.day, startsAt: slot.startsAt, defaultMinutes: minutes, preselectedTaskID: taskID)))
+    }
+
+    func presentSheet(_ controller: UIViewController) {
+        let nav = SheetNavigationController(rootViewController: controller)
+        nav.modalPresentationStyle = .formSheet
+        nav.sheetPresentationController?.detents = [.large()]
+        nav.sheetPresentationController?.showsGrabberForTouch()
+        toastHost?.present(nav, animated: true)
     }
 
     @discardableResult
@@ -265,7 +288,7 @@ final class TimelinePlanActions {
         add(isCompleted ? "task.action.reopen" : "timeline.action.markComplete", isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle") { [self] in
             toggleCompletion(lineID)
         }
-        if let taskID = store.pageTaskID(of: line) ?? line.taskID {
+        if offersOpenTask, let taskID = store.pageTaskID(of: line) ?? line.taskID {
             add("page.menu.openTask", "arrow.up.forward.app") { [self] in store.openTaskDetail(taskID, in: .today) }
         }
         add("page.menu.removeFromToday", "minus.circle", group: .leaveDay, destructive: true) { [self] in

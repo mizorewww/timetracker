@@ -563,7 +563,7 @@ final class TaskPickerViewController: SearchableListViewController {
             onSelect: onRowSelect
         )
         row.menu = menu
-        if menu.isEmpty == false { row.menuButtonTitle = task.title }
+        if onChecklist != nil { row.menuButtonTitle = task.title }
         return row
     }
 

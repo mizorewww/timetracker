@@ -301,7 +301,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             elapsedLabel.hide(when: false)
             if showsMore {
                 let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), running.otherRunningCount)
-                detailLabel.text = singleLine ? " +\(running.otherRunningCount)" : " · \(more)"
+                detailLabel.text = " · \(more)"
                 detailLabel.hide(when: false)
             } else {
                 detailLabel.text = nil
@@ -336,10 +336,13 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             // The name has the line to itself.
             titleLabel.text = stopped.title
             elapsedLabel.hide(when: true)
-            detailLabel.text = AppStrings.localized(singleLine ? "timerBar.stoppedShort" : "timerBar.stoppedNotePlaceholder")
+            // One line has no room for the name, the note and how many more run.
+            detailLabel.text = AppStrings.localized(
+                !singleLine ? "timerBar.stoppedNotePlaceholder" : otherRunningCount > 0 ? "timer.stopped" : "timerBar.stoppedShort"
+            )
             if otherRunningCount > 0 {
                 let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
-                detailLabel.text? += singleLine ? " +\(otherRunningCount)" : " · \(more)"
+                detailLabel.text? += " · \(more)"
             }
             detailLabel.hide(when: false)
             detailRow.hide(when: false)

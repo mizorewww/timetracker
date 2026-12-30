@@ -113,10 +113,7 @@ extension StoreScopedPageLineCommandCoordinator {
                         }
 
                         if base == nil || base?.parentID != line.parentID, task.parentID != targetParentID {
-                            let currentNodes = Array(liveTasksByID.values)
-                            guard taskRepo.canMove(nodeID: task.id, to: targetParentID, nodes: currentNodes) else {
-                                throw TaskRepositoryError.invalidMove
-                            }
+                            try SwiftDataTaskRepository.validateMove(task, to: targetParentID, in: Array(liveTasksByID.values))
                             task.parentID = targetParentID
                             changed = true
                         }

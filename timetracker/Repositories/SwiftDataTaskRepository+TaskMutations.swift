@@ -30,7 +30,7 @@ nonisolated extension SwiftDataTaskRepository {
         let title = try UserText.name(title, of: .task)
         let nodes = try existingNodes ?? allNodes()
         guard parentID.map({ canReceiveSubtasks($0, in: nodes) }) ?? true else {
-            throw TaskRepositoryError.invalidMove
+            throw TaskLifecycleMutationError.parentUnavailable
         }
         let resolvedSortOrder = try sortOrder ?? SortOrderPolicy.after(lastSortOrder(inProject: parentID, nodes: nodes))
         let node = TaskNode(
@@ -73,9 +73,7 @@ nonisolated extension SwiftDataTaskRepository {
         let title = try UserText.name(title, of: .task)
         let nodes = try existingNodes ?? allNodes()
         guard let node = nodes.first(where: { $0.id == taskID }) else { return }
-        guard canMove(nodeID: taskID, to: parentID, nodes: nodes) else {
-            throw TaskRepositoryError.invalidMove
-        }
+        try Self.validateMove(node, to: parentID, in: nodes)
 
         let estimatedSeconds = TaskEstimatePolicy.normalized(seconds: estimatedSeconds)
         // An unchanged task is left alone, so it keeps losing to newer edits

@@ -463,7 +463,6 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 draft = try draft.rebased(
                     from: stored, onto: Self.currentDraft(of: task, taskRepository: taskRepository, context: context)
                 )
-                try Self.validateParent(draft.parentID, of: task, tasks: tasks)
                 savedTaskID = taskID
                 try taskRepository.updateTask(
                     taskID: taskID,
@@ -481,7 +480,6 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                     now: now
                 )
             } else {
-                try Self.validateParent(draft.parentID, of: nil, tasks: tasks)
                 savedTaskID = try taskRepository.createTask(
                     title: draft.title,
                     parentID: draft.parentID,
@@ -513,14 +511,6 @@ extension StoreScopedTaskLifecycleCommandCoordinator {
                 now: now
             )
             return SavedTask(taskID: savedTaskID, endedDay: endedDay)
-        }
-    }
-
-    private static func validateParent(_ parentID: UUID?, of task: TaskNode?, tasks: [TaskNode]) throws {
-        guard parentID != task?.parentID else { return }
-        if task?.isArchivedForLifecycle == true { throw TaskLifecycleMutationError.archivedCannotMove }
-        if let parentID, TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks).contains(parentID) == false {
-            throw TaskLifecycleMutationError.parentUnavailable
         }
     }
 

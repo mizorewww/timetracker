@@ -17,11 +17,12 @@ final class UnassignedRecordsViewController: ListViewController {
         let segments = context.store.visibleSegments(
             overlapping: interval, taskIDs: [TimeSession.unassignedTaskID], now: Date()
         ).sorted { $0.startedAt > $1.startedAt }
-        var empty = UIContentUnavailableConfiguration.empty()
-        empty.image = UIImage(systemName: "checkmark.circle")
-        empty.text = AppStrings.localized("analytics.unassigned.empty")
-        contentUnavailableConfiguration = segments.isEmpty ? empty : nil
-        guard segments.isEmpty == false else { return [] }
+        guard segments.isEmpty == false else {
+            // A row, because the system's empty page hides the banner from VoiceOver.
+            return [ListSection(id: "records", rows: [
+                .text(id: "empty", title: AppStrings.localized("analytics.unassigned.empty")).icon("checkmark.circle", .systemGreen),
+            ])]
+        }
         return [ListSection(
             id: "records",
             footer: AppStrings.localized("analytics.unassigned.footer"),

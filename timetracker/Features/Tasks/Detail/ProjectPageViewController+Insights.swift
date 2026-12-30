@@ -58,7 +58,8 @@ extension ProjectPageViewController {
     /// Collapsed-by-default "Time & Records" toggle row showing live cumulative duration.
     func timeAndRecordsToggleSection(workedSeconds: Int, isLive: Bool) -> ListSection {
         let title = AppStrings.localized("project.timeAndRecords.title")
-        let durationText = workedSeconds > 0 ? DurationFormatter.compact(workedSeconds) : ""
+        // The page is updated once a minute, so the seconds of a running timer would stand still.
+        let durationText = workedSeconds >= (isLive ? 60 : 1) ? DurationFormatter.compact(workedSeconds) : ""
         var row = ListRow(
             id: "project.timeAndRecords.toggle",
             content: [title, durationText, isTimeAndRecordsExpanded.description, isLive.description],

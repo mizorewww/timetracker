@@ -10,8 +10,21 @@ struct TimelineDragPayload: Equatable {
         case dueTask(taskID: UUID, durationMinutes: Int)
     }
 
+    /// What the finger carries.
+    struct Card: Equatable {
+        let title: String
+        let symbolName: String
+        let tint: UIColor
+    }
+
     let source: Source
     var canReturnToInbox = false
+    private var card: Card?
+
+    init(source: Source, canReturnToInbox: Bool = false) {
+        self.source = source
+        self.canReturnToInbox = canReturnToInbox
+    }
 
     var durationMinutes: Int {
         switch source {
@@ -30,18 +43,27 @@ struct TimelineDragPayload: Equatable {
 
     func makeDragItem(title: String, symbolName: String, tint: UIColor) -> UIDragItem {
         let item = UIDragItem(itemProvider: NSItemProvider(object: title as NSString))
-        item.localObject = self
-        item.previewProvider = { Self.card(title: title, symbolName: symbolName, tint: tint) }
+        let card = Card(title: title, symbolName: symbolName, tint: tint)
+        var payload = self
+        payload.card = card
+        item.localObject = payload
+        item.previewProvider = { Self.preview(of: card, text: title) }
         return item
+    }
+
+    /// The card lies over the days, so there it names the one that the finger is on.
+    static func showOnCard(_ day: String?, in session: any UIDropSession) {
+        guard let card = from(session)?.card else { return }
+        session.items.first?.previewProvider = { preview(of: card, text: day ?? card.title) }
     }
 
     /// The system puts it over the finger. Only one as low as this ends there,
     /// so that the day or the time that the finger points at can be seen.
-    private static func card(title: String, symbolName: String, tint: UIColor) -> UIDragPreview {
+    private static func preview(of card: Card, text title: String) -> UIDragPreview {
         let font = Theme.font(.subheadline, weight: .medium, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
         let text = NSMutableAttributedString()
-        if let icon = UIImage(systemName: symbolName, withConfiguration: UIImage.SymbolConfiguration(font: font)) {
-            text.append(NSAttributedString(attachment: NSTextAttachment(image: icon.withTintColor(tint))))
+        if let icon = UIImage(systemName: card.symbolName, withConfiguration: UIImage.SymbolConfiguration(font: font)) {
+            text.append(NSAttributedString(attachment: NSTextAttachment(image: icon.withTintColor(card.tint))))
         }
         text.append(NSAttributedString(string: " \(title)", attributes: [.font: font, .foregroundColor: UIColor.label]))
         let label = UILabel()

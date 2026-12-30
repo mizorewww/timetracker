@@ -128,7 +128,8 @@ struct StoreScopedInboxCommandCoordinator {
             .first
     }
 
-    private func trackedTaskID(at date: Date, context: ModelContext) throws -> UUID? {
+    /// The task that was running then, which an item remembers.
+    func trackedTaskID(at date: Date, context: ModelContext) throws -> UUID? {
         let time = SwiftDataTimeTrackingRepository(context: context, nowProvider: { date })
         // A record written ahead ends in the future; nobody was doing that yet.
         let running = try time.readableSegments(time.segmentsRunning(at: date))

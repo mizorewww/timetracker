@@ -91,7 +91,7 @@ enum CommandLineValidation {
             let sessions = try (!touchedSessions.isEmpty || !touchedRuns.isEmpty || segsNeedSession) ? live(DatabaseSchema.sessionsTable) : []
             let sessionByID = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
             for s in sessions where touchedSessions.contains(s.id) && fields("sessions", s.id).contains("source") {
-                try require(TimeSessionSource(rawValue: s.sourceRaw) != nil, "sessions", s.id, "unknown source \"\(s.sourceRaw)\"")
+                try require(TimeSessionSource(rawValue: s.sourceRaw) != nil, "sessions", s.id, unknown("source", s.sourceRaw, TimeSessionSource.self))
             }
             let sessionsWithTaskEdit = touchedSessions.filter { fields("sessions", $0).contains("taskID") }
             if !touchedSegments.isEmpty || !sessionsWithTaskEdit.isEmpty {
@@ -103,7 +103,7 @@ enum CommandLineValidation {
                         if f.contains("taskID") || f.contains("sessionID"), let s = sessionByID[seg.sessionID] {
                             try require(seg.taskID == s.taskID, "segments", seg.id, "taskID does not match session \(s.id.uuidString)")
                         }
-                        if f.contains("source") { try require(TimeSessionSource(rawValue: seg.sourceRaw) != nil, "segments", seg.id, "unknown source \"\(seg.sourceRaw)\"") }
+                        if f.contains("source") { try require(TimeSessionSource(rawValue: seg.sourceRaw) != nil, "segments", seg.id, unknown("source", seg.sourceRaw, TimeSessionSource.self)) }
                         if f.contains("startedAt") || f.contains("endedAt") {
                             try checkTrackedTime("segments", seg.id, taskName: taskByID[seg.taskID]?.title, startedAt: seg.startedAt, endedAt: seg.endedAt, now: v.now)
                         }
@@ -123,7 +123,7 @@ enum CommandLineValidation {
                 if f.contains("sessionID") || f.contains("taskID"), let sid = run.sessionID, let s = sessionByID[sid] {
                     try require(s.taskID == run.taskID, "pomodoroRuns", run.id, "taskID does not match session \(sid.uuidString)")
                 }
-                try require(PomodoroState(rawValue: run.stateRaw) != nil, "pomodoroRuns", run.id, "unknown state \"\(run.stateRaw)\"")
+                try require(PomodoroState(rawValue: run.stateRaw) != nil, "pomodoroRuns", run.id, unknown("state", run.stateRaw, PomodoroState.self))
                 try require(run.focusSecondsPlanned >= 1 && run.breakSecondsPlanned >= 1, "pomodoroRuns", run.id, "planned durations must be >= 1")
                 if let lb = run.longBreakSecondsPlanned { try require(lb >= 1, "pomodoroRuns", run.id, "longBreakSecondsPlanned must be >= 1") }
                 try require(PomodoroPlan.roundRange.contains(run.targetRounds), "pomodoroRuns", run.id, "targetRounds must be in \(PomodoroPlan.roundRange)")
@@ -150,7 +150,7 @@ enum CommandLineValidation {
             let occs = try live(DatabaseSchema.taskRecurrenceOccurrencesTable), generatedIDs = Set(occs.map(\.generatedTaskID))
             let activeWork = try touchedRules.isEmpty ? [] : context.taskIDsWithActiveWork()
             for rule in rules where touchedRules.contains(rule.id) {
-                try require(TaskRecurrenceCadence(rawValue: rule.cadenceRaw) != nil, "taskRecurrenceRules", rule.id, "unknown cadence \"\(rule.cadenceRaw)\"")
+                try require(TaskRecurrenceCadence(rawValue: rule.cadenceRaw) != nil, "taskRecurrenceRules", rule.id, unknown("cadence", rule.cadenceRaw, TaskRecurrenceCadence.self))
                 try require(TaskRecurrenceDayKey.isCanonical(rule.startDayKey), "taskRecurrenceRules", rule.id, "startDayKey must be YYYY-MM-DD")
                 try require(rule.interval >= 1, "taskRecurrenceRules", rule.id, "interval must be >= 1")
                 try require((0 ... 127).contains(rule.weekdayMask), "taskRecurrenceRules", rule.id, "weekdayMask must be in 0...127")
@@ -195,7 +195,7 @@ enum CommandLineValidation {
                 let day = TaskRecurrenceDayKey.value(for: startsAt, timeZone: .autoupdatingCurrent)
                 try require(day == line.dayKey, "pageLines", line.id, "startsAt is on \(day), not on dayKey \(line.dayKey)")
             }
-            try require(PageLineKind(rawValue: line.kindRaw) != nil, "pageLines", line.id, "unknown kind \"\(line.kindRaw)\"")
+            try require(PageLineKind(rawValue: line.kindRaw) != nil, "pageLines", line.id, unknown("kind", line.kindRaw, PageLineKind.self))
             if let minutes = line.minutes { try require((1 ... TaskEstimatePolicy.minuteRange.upperBound).contains(minutes), "pageLines", line.id, "minutes must be in 1...\(TaskEstimatePolicy.minuteRange.upperBound)") }
         }
     }
@@ -244,6 +244,10 @@ enum CommandLineValidation {
                 if let raw = obj["rounds"] { try require(raw.intValue.map(PomodoroPlan.roundRange.contains) == true, "syncedPreferences", pref.id, "PomodoroPlan.rounds must be in \(PomodoroPlan.roundRange)") }
             }
         }
+    }
+
+    private static func unknown<Value: CaseIterable & RawRepresentable<String>>(_ field: String, _ raw: String, _: Value.Type) -> String {
+        "unknown \(field) \"\(raw)\"; use \(Value.allCases.map(\.rawValue).joined(separator: ", "))"
     }
 
     private static func wrapRefusal(_ table: String, _ id: UUID, _ body: () throws -> Void) throws {

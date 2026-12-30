@@ -55,7 +55,7 @@ struct StoreScopedSegmentCommandCoordinator {
                 if record.endedAt == nil { _ = try ledger.time.trackableTaskTitle(taskID) }
                 taskIDs[record.id] = taskID
             } catch let error as TimeTrackingRepositoryError {
-                throw RecordTaskError(segmentID: record.id, startedAt: record.startedAt, title: rule.taskByID[name]?.title, reason: error)
+                throw RecordTaskError(segmentID: record.id, taskID: name, reason: error)
             }
         }
         let moved = named.filter { $0.taskID != taskIDs[$0.id] }

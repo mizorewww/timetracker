@@ -17,8 +17,8 @@ enum TaskRepositoryError: LocalizedError, Equatable {
 /// The record that its task cannot take.
 struct RecordTaskError: LocalizedError {
     let segmentID: UUID
-    let startedAt: Date
-    let title: String?
+    /// The task that was named for it.
+    let taskID: UUID
     let reason: TimeTrackingRepositoryError
 
     var errorDescription: String? {

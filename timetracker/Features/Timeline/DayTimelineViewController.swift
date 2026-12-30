@@ -102,9 +102,12 @@ final class DayTimelineViewController: UIViewController,
         view.backgroundColor = .systemBackground
         trayView.onSelectChip = { [weak self] in self?.handleTrayTap($0) }
         trayView.accessibilityActionsForChip = { [weak self] in self?.trayAccessibilityActions(for: $0) ?? [] }
-        trayView.canReturnToInbox = { [weak self] in self?.store.canReturnLineToInbox(lineID: $0) ?? false }
+        trayView.canReturnToInbox = { [weak self] in self?.store.inboxReturnObstacle(lineID: $0) == nil }
         trayView.onTapReplan = { [weak self] in if let self, !unfinishedLines.isEmpty { presentSheet(TimelineReplanViewController(actions: planActions, lines: unfinishedLines, displayedDay: day)) } }
-        trayView.onForbiddenInboxDrop = { [weak self] in self?.context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: AppStrings.localized("timeline.inbox.cannotReturn")) }
+        trayView.onForbiddenInboxDrop = { [weak self] lineID in
+            guard let self, let obstacle = store.inboxReturnObstacle(lineID: lineID) else { return }
+            context.feedbackRouter.present(title: AppStrings.localized("timeline.action.returnToInbox"), message: obstacle)
+        }
         trayView.onDragBegin = { [weak self] in self?.beginDrag() }
         trayView.onDragEnd = { [weak self] in self?.endDrag() }
         trayView.onDrop = { [weak self] payload, toInbox in
@@ -621,7 +624,7 @@ final class DayTimelineViewController: UIViewController,
         activeDrag = (item.lineID, ObjectIdentifier(session as AnyObject), touch, false)
         let f = layout.layoutAttributesForItem(at: ip)?.frame ?? .zero
         let mins = max(TimelineDateMath.minimumBlockMinutes, Int((item.placement.fullInterval.duration / 60).rounded()))
-        let payload = TimelineDragPayload(source: .pageLine(lineID: item.lineID, durationMinutes: mins, grabOffsetY: min(max(0, touch.y - f.minY), max(0, f.height))), canReturnToInbox: store.canReturnLineToInbox(lineID: item.lineID))
+        let payload = TimelineDragPayload(source: .pageLine(lineID: item.lineID, durationMinutes: mins, grabOffsetY: min(max(0, touch.y - f.minY), max(0, f.height))), canReturnToInbox: store.inboxReturnObstacle(lineID: item.lineID) == nil)
         return [payload.makeDragItem(title: item.presentation.title, symbolName: item.presentation.symbolName, tint: item.presentation.accentColor)]
     }
 

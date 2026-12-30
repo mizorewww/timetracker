@@ -221,6 +221,15 @@ extension StoreScopedPageLineCommandCoordinator {
         created: TaskEditorDraft = TaskEditorDraft(parentID: nil),
         context: ModelContext
     ) throws -> Bool {
+        try protectedContent(task, besides: lineID, created: created, context: context).isEmpty == false
+    }
+
+    static func protectedContent(
+        _ task: TaskNode,
+        besides lineID: UUID?,
+        created: TaskEditorDraft,
+        context: ModelContext
+    ) throws -> [TaskContent] {
         let taskID = task.id
         func hasAny<Model: PersistentModel & PersistentUUIDModel>(
             _: Model.Type,
@@ -230,34 +239,38 @@ extension StoreScopedPageLineCommandCoordinator {
                 .visibleDeduplicatedByID()
                 .isEmpty == false
         }
-        func hasRecords(_ taskID: UUID) throws -> Bool {
-            try hasAny(TimeSegment.self, where: #Predicate { $0.taskID == taskID })
+        func records(_ taskID: UUID) throws -> [TaskContent] {
+            var content: [TaskContent] = []
+            if try hasAny(TimeSegment.self, where: #Predicate { $0.taskID == taskID })
                 || hasAny(TimeSession.self, where: #Predicate { $0.taskID == taskID })
                 || hasAny(PomodoroRun.self, where: #Predicate { $0.taskID == taskID })
-                || hasAny(TaskQuantityEntry.self, where: #Predicate { $0.taskID == taskID })
-                || hasAny(PageLine.self, where: #Predicate { $0.projectID == taskID })
-                || context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID }))
-                .visibleDeduplicatedByID().contains { $0.id != lineID }
+            { content.append(.records) }
+            if try hasAny(TaskQuantityEntry.self, where: #Predicate { $0.taskID == taskID }) { content.append(.quantity) }
+            if try hasAny(PageLine.self, where: #Predicate { $0.projectID == taskID }) { content.append(.page) }
+            if try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate { $0.taskID == taskID }))
+                .visibleDeduplicatedByID().contains(where: { $0.id != lineID })
+            { content.append(.plans) }
+            return content
         }
         let current = try StoreScopedTaskLifecycleCommandCoordinator.currentDraft(
             of: task, taskRepository: SwiftDataTaskRepository(context: context), context: context
         )
-        if try current.hasContent(beyond: created) || hasRecords(taskID)
-            || hasAny(TaskRecurrenceOccurrence.self, where: #Predicate { $0.generatedTaskID == taskID })
-        { return true }
+        var content = try records(taskID) + current.content(beyond: created)
+        if try hasAny(TaskRecurrenceOccurrence.self, where: #Predicate { $0.generatedTaskID == taskID }) { content.append(.recurrence) }
 
         // A task that was created repeating has its first day already.
         let days = try created.recurrence == nil ? [] : Set(context.fetch(
             FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate { $0.templateTaskID == taskID })
         ).visibleDeduplicatedByID().map(\.generatedTaskID))
-        return try context.fetch(FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID }))
+        let hasSubtasks = try context.fetch(FetchDescriptor<TaskNode>(predicate: #Predicate { $0.parentID == taskID }))
             .visibleDeduplicatedByID()
             .contains { child in
                 let childID = child.id
                 let isUntouchedDay = days.contains(childID) && child.clientMutationID == childID
-                return try !isUntouchedDay || hasRecords(childID)
+                return try !isUntouchedDay || !records(childID).isEmpty
                     || hasAny(ChecklistItem.self, where: #Predicate { $0.taskID == childID })
                     || hasAny(TaskNode.self, where: #Predicate { $0.parentID == childID })
             }
+        return hasSubtasks ? content + [.subtasks] : content
     }
 }

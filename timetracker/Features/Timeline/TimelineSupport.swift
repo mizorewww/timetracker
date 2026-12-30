@@ -301,9 +301,10 @@ final class TimelinePlanActions {
     }
 
     func returnToInboxAction(lineID: UUID, handler: @escaping () -> Void) -> RowAction {
-        RowAction(
+        let obstacle = store.inboxReturnObstacle(lineID: lineID)
+        return RowAction(
             title: AppStrings.localized("timeline.action.returnToInbox"), symbol: "tray", group: .leaveDay,
-            isEnabled: store.canReturnLineToInbox(lineID: lineID), disabledReason: AppStrings.localized("timeline.inbox.cannotReturn"),
+            isEnabled: obstacle == nil, disabledReason: obstacle,
             handler: handler
         )
     }

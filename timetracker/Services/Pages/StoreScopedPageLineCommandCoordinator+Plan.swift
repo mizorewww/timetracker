@@ -105,24 +105,18 @@ nonisolated enum CreatePlanOutcome: Equatable, Sendable {
 }
 
 extension StoreScopedPageLineCommandCoordinator {
-    /// Whether the line's task can go back to the inbox. The command and the UI ask this same question.
-    static func canReturnLineToInbox(lineID: UUID, in context: ModelContext) throws -> Bool {
+    /// The line's task, and what keeps it from going back to the inbox. The command and the UI ask this same question.
+    static func inboxReturn(
+        ofLine id: UUID,
+        in context: ModelContext
+    ) throws -> (line: PageLine, task: TaskNode, obstacles: [TaskContent])? {
+        guard let line = try visibleLine(id: id, context: context), line.kind == .task else { return nil }
         let taskRepo = SwiftDataTaskRepository(context: context, deviceID: DeviceIdentity.current)
-        return try returnableLine(id: lineID, taskRepo: taskRepo, context: context) != nil
-    }
-
-    private static func returnableLine(
-        id: UUID,
-        taskRepo: SwiftDataTaskRepository,
-        context: ModelContext
-    ) throws -> (line: PageLine, task: TaskNode)? {
-        guard let line = try visibleLine(id: id, context: context),
-              line.kind == .task,
-              line.hasCustomStep == false || line.completedAt == nil,
-              let task = try line.taskID.flatMap({ try taskRepo.task(id: $0) }),
-              try isLonelyTask(task, excludingLineID: line.id, notes: task.notes, taskRepo: taskRepo, context: context)
-        else { return nil }
-        return (line, task)
+        guard let task = try line.taskID.flatMap({ try taskRepo.task(id: $0) }) else { return nil }
+        let isStepDone = line.hasCustomStep && line.completedAt != nil
+        return try (line, task, (isStepDone ? [.completion] : []) + content(
+            of: task, excludingLineID: line.id, notes: task.notes, taskRepo: taskRepo, context: context
+        ))
     }
 
     /// Schedules, moves, resizes, moves across days, unschedules, or renames a task line in one transaction.
@@ -327,8 +321,7 @@ extension StoreScopedPageLineCommandCoordinator {
         try session.withFreshMutationContext { context in
             let now = Date()
             let deviceID = DeviceIdentity.current
-            let taskRepo = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            guard let (line, task) = try Self.returnableLine(id: lineID, taskRepo: taskRepo, context: context) else { return nil }
+            guard let (line, task, obstacles) = try Self.inboxReturn(ofLine: lineID, in: context), obstacles.isEmpty else { return nil }
 
             let before = PlanChange.Line(line, title: task.title)
             line.markDeleted(at: now, deviceID: deviceID)
@@ -395,9 +388,9 @@ extension StoreScopedPageLineCommandCoordinator {
             case let .created(taskID, title, itemID):
                 let item = try itemID.flatMap { try Self.inboxItem(id: $0, context: context) }
                 guard let task = try taskRepo.task(id: taskID), task.title == title, (itemID == nil) == (item?.deletedAt == nil),
-                      try Self.isLonelyTask(
-                          task, excludingLineID: lineID, notes: item?.notes, taskRepo: taskRepo, context: context
-                      )
+                      try Self.content(
+                          of: task, excludingLineID: lineID, notes: item?.notes, taskRepo: taskRepo, context: context
+                      ).isEmpty
                 else { return [] }
                 if let item {
                     restore(item, now: now, deviceID: deviceID)
@@ -510,19 +503,20 @@ extension StoreScopedPageLineCommandCoordinator {
         return TimelineDateMath.resolvedMinutes(existing: requested, taskEstimatedSeconds: estimate)
     }
 
-    /// Open, and nothing would be lost with it but this line and `notes`.
-    private static func isLonelyTask(
-        _ task: TaskNode,
+    /// What would be lost with the task besides this line and `notes`.
+    private static func content(
+        of task: TaskNode,
         excludingLineID: UUID,
         notes: String?,
         taskRepo: SwiftDataTaskRepository,
         context: ModelContext
-    ) throws -> Bool {
-        guard task.isCompleted == false, task.parentID == nil,
-              try taskRepo.categoryID(forRootTaskID: task.id) == nil
-        else { return false }
+    ) throws -> [TaskContent] {
+        var content: [TaskContent] = []
+        if task.isCompleted { content.append(.completion) }
+        if task.parentID != nil { content.append(.parent) }
+        if try taskRepo.categoryID(forRootTaskID: task.id) != nil { content.append(.category) }
         var created = TaskEditorDraft(parentID: nil)
         created.notes = notes ?? ""
-        return try !hasProtectedContent(task, besides: excludingLineID, created: created, context: context)
+        return try content + protectedContent(task, besides: excludingLineID, created: created, context: context)
     }
 }

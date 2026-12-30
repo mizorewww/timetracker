@@ -95,8 +95,6 @@ nonisolated enum CommandLineSocket {
             throw Failure(call: "connect")
         }
         try write(request + [endOfRequest], to: descriptor)
-        // An app from before the line break, still open after an update, waits for this.
-        shutdown(descriptor, SHUT_WR)
         return try readData(from: descriptor)
     }
 }

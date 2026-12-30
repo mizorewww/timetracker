@@ -122,13 +122,9 @@ nonisolated struct CommandLineService: Sendable {
         let now = Date(), deviceID = DeviceIdentity.current, isUndo = writtenAt != nil, reader = DatabaseReader(context)
         var extraEvents: Set<StoreDomainEvent> = []
 
-        var seenKeys: Set<String> = []
         for ch in commit.changes {
             guard let table = tableByName[ch.table] else { throw CommandLineError(code: .refused, message: "Unknown table \"\(ch.table)\".") }
             try checkColumns(ch, of: table)
-            guard seenKeys.insert("\(ch.table)|\(ch.id.uuidString)").inserted else {
-                throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)): duplicate row change.")
-            }
         }
 
         // Generate today's daily instances before `preState` when starting timers,
@@ -336,8 +332,7 @@ nonisolated struct CommandLineService: Sendable {
                     throw CommandLineError(code: .conflict, message: "\(ch.table) (\(ch.id.uuidString)).\(field): changed since read.")
                 }
             }
-        case (nil, nil):
-            throw CommandLineError(code: .refused, message: "\(ch.table) (\(ch.id.uuidString)): empty change.")
+        case (nil, nil): break
         }
     }
 

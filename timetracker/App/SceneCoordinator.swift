@@ -8,6 +8,7 @@ struct SceneContext {
     let feedbackRouter: AppSceneFeedbackRouter
     weak var undoManager: UndoManager?
     let pageHistory = PageHistory()
+    let timerHistory = TimerHistory()
 }
 
 /// Owns one scene: its store, its root controller and everything that runs
@@ -55,6 +56,9 @@ final class SceneCoordinator {
         context.feedbackRouter.perform {
             try context.store.configureIfNeeded(context: AppModelContainerFactory.shared.mainContext)
         }
+        context.store.onOutsideTimerChange = { [weak self] in self?.context.recordOutsideTimerChange() }
+        // The widget may have started the app without a window.
+        context.recordOutsideTimerChange()
         rootViewController.showContent()
         guard AppCloudSync.allowsUserWrites else { return }
         let router = context.presentationRouter

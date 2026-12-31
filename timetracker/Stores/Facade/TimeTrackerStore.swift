@@ -139,5 +139,7 @@ final class TimeTrackerStore {
     @ObservationIgnored var trackableTasksCache: (revision: UInt64, tasks: [TaskNode])?
     @ObservationIgnored var scheduledSyncRefreshTask: Task<Void, Never>?
     @ObservationIgnored var pendingSyncActivity: SyncActivityOutcome?
+    /// A widget, the Watch, a Shortcut or `tt` started or stopped a timer.
+    @ObservationIgnored var onOutsideTimerChange: (() -> Void)?
     @ObservationIgnored let remoteChangeHistory = RemoteChangeHistoryCursor()
 }

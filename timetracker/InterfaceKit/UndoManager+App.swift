@@ -83,19 +83,21 @@ extension UndoManager {
     /// Single registration entry point for the window's undo history.
     /// Registration stays disabled outside this call so system typing/paste never leak in.
     /// What is being typed becomes a step before this one, unless this one is typing too (`allowsRedo`).
+    /// `endsTyping` is false for what nobody did in the window.
     /// `message` says what was done, at once unless the page does so itself.
     @discardableResult
     func record(
         name: @autoclosure @escaping () -> String? = nil,
         owner: AnyObject,
         allowsRedo: Bool = false,
+        endsTyping: Bool = true,
         timerChange: TimerChange? = nil,
         retainOwner: Bool = false,
         message: String? = nil,
         showsToast: Bool = true,
         handler: @escaping () -> UndoStepOutcome
     ) -> AnyObject {
-        if allowsRedo == false { NotificationCenter.default.post(name: .undoManagerWillRecordStep, object: self) }
+        if allowsRedo == false, endsTyping { NotificationCenter.default.post(name: .undoManagerWillRecordStep, object: self) }
         let wasDisabled = isUndoRegistrationEnabled == false
         let manualGroup = groupsByEvent == false
         if wasDisabled { enableUndoRegistration() }
@@ -222,7 +224,7 @@ extension SceneContext {
         )
     }
 
-    private func timerActionName(for change: TimerChange) -> String? {
+    func timerActionName(for change: TimerChange) -> String? {
         guard let segment = store.ledgerDomainStore.segment(for: change.segmentID) else { return nil }
         let title = store.displayTitle(for: segment)
         return switch change {

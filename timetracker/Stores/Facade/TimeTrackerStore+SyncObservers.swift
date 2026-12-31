@@ -36,7 +36,9 @@ extension TimeTrackerStore {
         guard events.isEmpty == false else { return }
 
         do {
+            let running = Set(activeSegments.map(\.id))
             try StoreRefreshCoordinator.refreshReadModels(self, plan: StoreRefreshPlanner.plan(after: events))
+            if Set(activeSegments.map(\.id)) != running { onOutsideTimerChange?() }
         } catch {
             logReadModelRefreshFailure(error)
         }

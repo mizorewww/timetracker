@@ -185,15 +185,38 @@ extension SceneContext {
         }
     }
 
+    /// What a widget, the Lock Screen, the Watch, a Shortcut or `tt` did to the timers is undone
+    /// here like a tap in the app, for as long as it is there.
+    func recordOutsideTimerChange() {
+        undoManager?.forgetSteps(of: timerHistory)
+        guard let latest = store.latestTimerChange(at: Date(), within: TimerSlot.hold),
+              // One before the change that was undone there is not offered.
+              latest.date > timerHistory.changedAt, let name = timerActionName(for: latest.change)
+        else { return }
+        recordTimerChange(latest, name: name, owner: timerHistory)
+        Task { [undoManager, timerHistory] in
+            try? await Task.sleep(for: .seconds(latest.date.addingTimeInterval(TimerSlot.hold).timeIntervalSinceNow))
+            if timerHistory.changedAt == latest.date { undoManager?.forgetSteps(of: timerHistory) }
+        }
+    }
+
     private func recordLatestTimerChange(_ nameKey: String, message messageKey: String, _ taskTitle: String, from stopped: String = "") {
         guard let latest = store.latestTimerChange(at: Date()),
               undoManager?.topTimerChange != latest.change
         else { return }
-        let change = latest.change
-        let actionName = String(format: AppStrings.localized(nameKey), taskTitle)
-        undoManager?.record(
-            name: actionName, owner: store, timerChange: change,
+        recordTimerChange(
+            latest, name: String(format: AppStrings.localized(nameKey), taskTitle), owner: store,
             message: String(format: AppStrings.localized(messageKey), taskTitle, stopped)
+        )
+    }
+
+    private func recordTimerChange(
+        _ latest: (change: TimerChange, date: Date), name: String, owner: AnyObject, message: String? = nil
+    ) {
+        let change = latest.change
+        timerHistory.changedAt = latest.date
+        undoManager?.record(
+            name: name, owner: owner, endsTyping: owner === store, timerChange: change, message: message
         ) { [feedbackRouter, store] in
             do {
                 guard try store.undoTimerChange(change).events.isEmpty == false else {
@@ -209,6 +232,12 @@ extension SceneContext {
             }
         }
     }
+}
+
+/// The owner of the undo step for what was done to the timers outside the window.
+final class TimerHistory {
+    /// When the latest change that got a step was made.
+    var changedAt = Date.distantPast
 }
 
 /// Starts or stops a task's timer. It has no menu: a finger that is slow to scroll would open it

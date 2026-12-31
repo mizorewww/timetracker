@@ -30,14 +30,16 @@ extension TimeTrackerStore {
     }
 
     /// The latest undoable timer start or stop as of `now`, and when it occurred.
-    func latestTimerChange(at now: Date) -> (change: TimerChange, date: Date)? {
-        try? timeRepository?.latestTimerChange(at: now)
+    func latestTimerChange(
+        at now: Date, within window: TimeInterval = TimerGoBackPolicy.undoWindow
+    ) -> (change: TimerChange, date: Date)? {
+        try? timeRepository?.latestTimerChange(at: now, within: window)
     }
 
     /// When `taskID` was stopped, if that was moments ago and is still the latest
     /// thing that happened: not undone, and nothing else started or stopped since.
     func lastStop(of taskID: UUID) -> Date? {
-        guard let latest = try? timeRepository?.latestTimerChange(at: Date(), within: TimerSlot.hold),
+        guard let latest = latestTimerChange(at: Date(), within: TimerSlot.hold),
               case let .stop(segmentID) = latest.change,
               ledgerDomainStore.segment(for: segmentID)?.taskID == taskID
         else { return nil }

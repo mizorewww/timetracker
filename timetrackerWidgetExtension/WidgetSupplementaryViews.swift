@@ -140,8 +140,10 @@ private struct WidgetTimers: View {
             // Each has half the height, so that a finger that misses one does not stop the other.
             ForEach(rows.indices, id: \.self) { index in
                 Group {
-                    if let slot = rows[index] {
+                    if let slot = rows[index], slot.stoppedAt == nil {
                         row(slot, canStop: snapshot.isSettled(at: date) { $0.stops(index) })
+                    } else if let slot = rows[index] {
+                        InertButton { row(slot, canStop: false).contentShape(Rectangle()) }
                     } else if index == 0, rows.allSatisfy({ $0 == nil }) {
                         Label(localized("widget.empty.title"), systemImage: "timer")
                             .font(.caption.weight(.medium))
@@ -187,7 +189,7 @@ private struct WidgetTimers: View {
     @ViewBuilder
     private func stop(_ slot: TimerSlot, canStop: Bool) -> some View {
         if slot.stoppedAt != nil {
-            InertButton { stoppedLabel }
+            stoppedLabel
         } else if slot.timer.isFinished(at: date) {
             InertButton {
                 column(Image(systemName: "checkmark.circle.fill")

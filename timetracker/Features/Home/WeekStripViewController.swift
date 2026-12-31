@@ -235,7 +235,9 @@ private final class WeekDayView: UIControl, UIDropInteractionDelegate {
         numberLabel.text = "\(calendar.component(.day, from: day))"
 
         if isSelected, isToday {
-            weekdayLabel.textColor = .tintColor; circleView.backgroundColor = .tintColor; numberLabel.textColor = .white
+            weekdayLabel.textColor = .tintColor; circleView.backgroundColor = .tintColor
+            // With more contrast the tint is lighter in the dark, and white would have less.
+            numberLabel.textColor = UIColor { $0.accessibilityContrast == .high ? .systemBackground : .white }
         } else if isSelected {
             weekdayLabel.textColor = .label; circleView.backgroundColor = .label; numberLabel.textColor = .systemBackground
         } else if isToday {

@@ -122,8 +122,9 @@ final class TimelineTrayView: UIView,
         }
         refreshView()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (v: Self, _) in
-            v.collectionView.collectionViewLayout.invalidateLayout()
-            v.refreshView()
+            // The cells have the new size only once the change went down to them, before the layout.
+            v.lastTrayWidth = 0
+            v.setNeedsLayout()
         }
     }
 

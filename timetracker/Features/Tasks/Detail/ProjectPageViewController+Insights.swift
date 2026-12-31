@@ -132,7 +132,7 @@ extension ProjectPageViewController {
             || store.task(for: occurrence.generatedTaskID)?.isCompleted == true
     }
 
-    /// The day of a repeating task, for the page of that day.
+    /// The day that the page of a repeating task acts on.
     func occurrenceText(for task: TaskNode) -> String? {
         guard let occurrence = store.taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == task.id })
         else { return nil }

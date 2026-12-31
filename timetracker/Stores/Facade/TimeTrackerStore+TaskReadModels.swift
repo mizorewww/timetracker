@@ -122,10 +122,11 @@ extension TimeTrackerStore {
     }
 
     /// The page a line opens: the one of the task it names, unless that acts on
-    /// another day than the line does.
+    /// another day than the line does. Nil where the task has nothing on the day of the line.
     func pageTaskID(of line: PageLine) -> UUID? {
         guard let taskID = line.taskID, let workTask = workTask(of: line) else { return line.taskID }
-        return latestTaskID(for: taskID) == workTask.id ? taskID : workTask.id
+        if latestTaskID(for: taskID) == workTask.id { return taskID }
+        return taskDomainStore.recurrence.isRepeating(workTask.id) ? nil : workTask.id
     }
 
     /// Read-only recurrence summary of a template task for pages: localized
@@ -145,6 +146,11 @@ extension TimeTrackerStore {
             latestOccurrenceDayKey: latest?.occurrenceDayKey,
             isLatestOccurrenceSkipped: latest?.skippedAt != nil
         )
+    }
+
+    /// The day that the page of a repeating task acts on.
+    func occurrenceDay(shownFor taskID: UUID) -> String? {
+        taskDomainStore.recurrence.occurrence(ofTask: latestTaskID(for: taskID))?.occurrenceDayKey
     }
 
     /// Whether the task is a skipped day of a repeating one.

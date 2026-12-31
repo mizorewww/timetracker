@@ -249,6 +249,22 @@ final class TimelinePlanActions {
         }) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }
     }
 
+    /// Opens the task on the day of the line. Where it has nothing on that day, it says which day opens.
+    func openTask(of lineID: UUID) {
+        guard let line = store.pageLine(id: lineID), let taskID = line.taskID else { return }
+        if store.pageTaskID(of: line) == nil, store.obstacle(of: line) == nil {
+            guard context.feedbackRouter.perform({ try store.generateDay(ofPageLine: lineID) }) != nil else { return }
+        }
+        let opened = store.pageTaskID(of: line)
+        store.openTaskDetail(opened ?? taskID, in: .today)
+        guard opened == nil, let shown = store.occurrenceDay(shownFor: taskID) else { return }
+        let days = [shown, line.dayKey].map {
+            TaskAttributeFormatter.shortDayLabel(for: Self.day(startsAt: nil, dayKey: $0), namesWeekdays: false, inSentence: true)
+        }
+        let title = TimelineLinePresentation(line: line, store: store).title
+        context.undoManager?.showToast(String(format: AppStrings.localized("page.notice.otherDayFormat"), title, days[0], days[1]))
+    }
+
     func unschedule(_ lineID: UUID) {
         guard let line = store.pageLine(id: lineID) else { return }
         perform { try self.store.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: nil, minutes: line.minutes) }
@@ -304,8 +320,8 @@ final class TimelinePlanActions {
         add(isCompleted ? "task.action.reopen" : "timeline.action.markComplete", isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle") { [self] in
             toggleCompletion(lineID)
         }
-        if offersOpenTask, let taskID = store.pageTaskID(of: line) ?? line.taskID {
-            add("page.menu.openTask", "arrow.up.forward.app") { [self] in store.openTaskDetail(taskID, in: .today) }
+        if offersOpenTask, line.taskID != nil {
+            add("page.menu.openTask", "arrow.up.forward.app") { [self] in openTask(of: lineID) }
         }
         add("page.menu.removeFromToday", "minus.circle", group: .leaveDay, destructive: true) { [self] in
             perform { try self.store.removePlannedPageLine(lineID: lineID) }

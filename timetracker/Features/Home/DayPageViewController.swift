@@ -184,8 +184,7 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     override func openTask(_ line: PageEditorLine) {
-        guard let taskID = store.pageLine(id: line.id).flatMap(store.pageTaskID) ?? line.taskID else { return }
-        store.openTaskDetail(taskID, in: .today)
+        planActions.openTask(of: line.id)
     }
 
     override var showsChipsForEditingTask: Bool { true }

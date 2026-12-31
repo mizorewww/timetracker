@@ -9201,6 +9201,29 @@
         }
       }
     },
+    "page.notice.otherDayFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” opened for %2$@, not %3$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”打开的是%2$@那次，不是%3$@的"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」打開的是%2$@那次，不是%3$@的"
+          }
+        }
+      }
+    },
     "page.picker.addTask.hint": {
       "extractionState": "manual",
       "localizations": {

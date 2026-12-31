@@ -309,7 +309,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
 
-        let details = occurrenceText(for: task)
+        let details = occurrenceText(for: actionTask)
         let plan = plannedText(for: task)
 
         let content = ProjectHeaderView.Content(

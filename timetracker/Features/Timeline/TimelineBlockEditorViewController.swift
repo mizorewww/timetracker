@@ -237,13 +237,13 @@ final class TimelineBlockEditorViewController: EditorViewController {
     /// What changes the task at once is at the bottom, away from the blocks: a
     /// second tap on a block, once the sheet is there, reaches none of it.
     private func updateToolbar() {
-        var direct: [RowAction] = [], leaving: [RowAction] = []
+        var all: [RowAction] = []
         if case let .create(_, _, _, taskID?) = mode {
-            direct = actions.repeatingDayActions(taskID: taskID)
+            all = actions.dayActions(taskID: taskID)
         } else if let line = editedLine, !isReplanning {
-            let all = actions.lineActions(lineID: line.id, offersOpenTask: false)
-            (direct, leaving) = (all.filter { $0.group != .leaveDay }, all.filter { $0.group == .leaveDay })
+            all = actions.lineActions(lineID: line.id, offersOpenTask: false)
         }
+        let direct = all.filter { $0.group != .leaveDay }, leaving = all.filter { $0.group == .leaveDay }
         let buttons = direct.map { action in
             let item = UIBarButtonItem(primaryAction: UIAction(title: action.title) { [weak self] _ in
                 self?.close(savingPlan: action.group != .leaveDay, action.handler)
@@ -264,12 +264,21 @@ final class TimelineBlockEditorViewController: EditorViewController {
 
     private func close(savingPlan: Bool, _ action: @escaping () -> Void) {
         guard !isClosing else { return }
+        var saved: String?
         if savingPlan {
             view.endEditing(true)
-            if let line = editedLine, hasUnsavedChanges, actions.perform(reveals: false, showsToast: false, { try self.planEditedLine(lineID: line.id) }) == .failed { return }
+            if let line = editedLine, hasUnsavedChanges {
+                let outcome = actions.perform(reveals: false, showsToast: false) { try self.planEditedLine(lineID: line.id) }
+                if outcome == .failed { return }
+                if outcome == .changed { saved = actions.context.undoManager?.topMessage }
+            }
         }
         isClosing = true
-        dismiss(animated: true) { action() }
+        dismiss(animated: true) { [context = actions.context] in
+            // What the action says of itself takes the place of it.
+            if let saved { context.undoManager?.showToast(saved) }
+            action()
+        }
     }
 
     private func planEditedLine(lineID: UUID) throws -> PlanChange? {

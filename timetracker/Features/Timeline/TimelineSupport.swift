@@ -298,15 +298,24 @@ final class TimelinePlanActions {
         return store.occurrenceSkip(for: task).flatMap { $0.isSkipped ? nil : context.skipAction($0) }
     }
 
-    /// Completes or skips the day of a repeating task that is not planned yet.
-    func repeatingDayActions(taskID: UUID) -> [RowAction] {
-        guard let skip = skipDayAction(taskID: taskID), let task = store.task(for: taskID) else { return [] }
-        return [
-            RowAction(title: AppStrings.localized("timeline.action.markComplete"), symbol: "checkmark.circle") { [context] in
-                TaskActions.toggleCompleted([task], in: context)
-            },
-            skip,
-        ]
+    /// What a line of the task would offer, for one that is in none yet.
+    func dayActions(taskID: UUID) -> [RowAction] {
+        guard let task = store.task(for: taskID), store.isTaskRecurrenceTemplate(task) == false else { return [] }
+        let complete = RowAction(title: AppStrings.localized("timeline.action.markComplete"), symbol: "checkmark.circle") { [context] in
+            TaskActions.toggleCompleted([task], in: context)
+        }
+        return [timerAction(for: task), complete, skipDayAction(taskID: taskID)].compactMap(\.self)
+    }
+
+    /// The same choice as in the diary.
+    private func timerAction(for task: TaskNode, isCompleted: Bool = false) -> RowAction? {
+        let isRunning = store.activeSegment(for: task.id) != nil
+        guard isRunning || (!isCompleted && store.isTaskAvailableForTracking(task)) else { return nil }
+        let kind = store.timerActionKind(for: task)
+        return RowAction(title: kind.title, symbol: kind.labeledSystemImage, group: .timer, isDestructive: kind == .stop) { [context] in
+            TaskTimerButton.playFeedback()
+            context.toggleTimer(for: task.id)
+        }
     }
 
     func lineActions(lineID: UUID, offersOpenTask: Bool = true, onEditTime: (() -> Void)? = nil) -> [RowAction] {
@@ -316,16 +325,7 @@ final class TimelinePlanActions {
         func add(_ key: String, _ symbol: String, group: RowAction.Group = .standard, destructive: Bool = false, _ run: @escaping () -> Void) {
             list.append(RowAction(title: AppStrings.localized(key), symbol: symbol, group: group, isDestructive: destructive, handler: run))
         }
-        // The same choice as in the diary.
-        if let task = store.workTask(of: line),
-           case let running = store.activeSegment(for: task.id) != nil, running || (!isCompleted && store.isTaskAvailableForTracking(task))
-        {
-            let kind = store.timerActionKind(for: task)
-            list.append(RowAction(title: kind.title, symbol: kind.labeledSystemImage, group: .timer, isDestructive: kind == .stop) { [self] in
-                TaskTimerButton.playFeedback()
-                context.toggleTimer(for: task.id)
-            })
-        }
+        if let timer = store.workTask(of: line).flatMap({ timerAction(for: $0, isCompleted: isCompleted) }) { list.append(timer) }
         if let onEditTime {
             add("timeline.action.editTime", "clock", onEditTime)
             add("timeline.action.moveTomorrow", "arrow.right.to.line") { [self] in

@@ -103,7 +103,7 @@ final class LiveActivityCoordinator {
         let ignoresRemoval = ignoresRemoval
         self.ignoresRemoval = false
         let activities = Activity<TimeTrackingActivityAttributes>.activities
-        guard case var .active(timer) = projection else {
+        guard case let .active(timer) = projection else {
             var stopped: LiveActivityTimer?
             if case let .stopped(timer) = projection { stopped = timer }
             // One that already shows it goes when it was told to.
@@ -131,9 +131,6 @@ final class LiveActivityCoordinator {
         var current = running.first { $0.content.state.segmentID == timer.segmentID }
             ?? running.first { $0.attributes.requestedAt.addingTimeInterval(Self.maximumActivityDuration / 2) > Date() }
         let now = Date()
-        if let state = current?.content.state, state.previousTaskID != timer.previousTaskID, timer.settlesAt == nil {
-            timer.settlesAt = now.addingTimeInterval(TimerPlaces.hold)
-        }
         // The system takes this for two minutes from now if it is sooner.
         let staleDate = timer.settlesAt.flatMap { $0 > now ? $0 : nil }
         let content = ActivityContent(state: timer, staleDate: staleDate)

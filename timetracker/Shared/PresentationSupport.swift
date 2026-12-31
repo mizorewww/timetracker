@@ -46,10 +46,6 @@ nonisolated enum TimersText {
         format(undo.kind == .start ? "timers.undoStart" : "timers.undoStop", undo.taskTitle)
     }
 
-    static var resume: String {
-        String(localized: "timers.continue", table: "Timers")
-    }
-
     static func resume(_ title: String) -> String {
         format("timers.continueFormat", title)
     }

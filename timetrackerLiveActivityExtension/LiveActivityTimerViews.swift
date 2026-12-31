@@ -12,16 +12,18 @@ struct LockScreenTimerView: View {
         if activityFamily == .small {
             WatchSmartStackTimerView(state: context.state, isStale: context.isStale)
         } else {
-            VStack(spacing: 0) {
-                // The card grows upwards, so from the bottom a row hardly moves when another one comes or goes.
-                ForEach(context.state.shownRows(isStale: context.isStale).reversed()) { row in
-                    HStack(spacing: 10) {
-                        TimerRowTitle(row: row)
-                        TimerRowStop(row: row)
+            // Always as high: while the system changes the height, everything moves and can be tapped.
+            VStack(spacing: 8) {
+                ForEach(0 ..< TimerSlot.count, id: \.self) { index in
+                    ZStack {
+                        if let slots = context.state.slots, slots.indices.contains(index) {
+                            TimerSlotView(slot: slots[index], isSettled: context.state.isSettled(isStale: context.isStale))
+                        }
                     }
-                    .frame(height: TimerRowStop.size)
+                    .frame(height: TimerSlotStop.size)
                 }
-                LiveActivityFooter(state: context.state, isStale: context.isStale)
+                ZStack { LiveActivityFooter(state: context.state, isStale: context.isStale) }
+                    .frame(height: LiveActivityFooter.height)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
@@ -59,12 +61,12 @@ struct WatchSmartStackTimerView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // One row for all: while another was just stopped, its Stop was here.
+            // One place for all, so the Stop of another may have been here.
             if state.stoppedAt != nil {
                 Text(TimersText.stopped)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-            } else if state.isSettled(isStale: isStale) || (state.rows ?? []).allSatisfy({ $0.stoppedAt == nil }) {
+            } else if state.wasIdle == true || state.isSettled(isStale: isStale) {
                 CircularStopButton(
                     intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString),
                     accessibilityLabel: String(localized: "live.action.stop")
@@ -76,23 +78,53 @@ struct WatchSmartStackTimerView: View {
     }
 }
 
-struct TimerRowTitle: View {
-    let row: SystemSurfaceTimerSnapshot
+struct TimerSlotView: View {
+    let slot: TimerSlot
+    let isSettled: Bool
+    var isNarrow = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            TimerSlotTitle(slot: slot, isSettled: isSettled, isNarrow: isNarrow)
+            TimerSlotStop(slot: slot, isSettled: isSettled)
+        }
+    }
+}
+
+/// Says which timer it is, or once that is stopped for a while starts it again.
+struct TimerSlotTitle: View {
+    let slot: TimerSlot
+    let isSettled: Bool
     /// On the island, where the first row has half the width beside the camera.
     var isNarrow = false
 
     var body: some View {
+        if slot.canResume, slot.stoppedAt != nil, isSettled {
+            LiveActivityActionButton(
+                // Half the width has room for the name alone.
+                title: isNarrow ? slot.timer.title : TimersText.resume(slot.timer.title),
+                systemImage: "play.fill",
+                intent: WidgetStartTimerIntent(taskID: slot.timer.taskID.uuidString)
+            )
+            .accessibilityLabel(TimersText.resume(slot.timer.title))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            title
+        }
+    }
+
+    private var title: some View {
         HStack(spacing: isNarrow ? 4 : 10) {
-            ActivityIconView(iconName: row.iconName, colorHex: row.colorHex, size: isNarrow ? 18 : 28)
+            ActivityIconView(iconName: slot.timer.iconName, colorHex: slot.timer.colorHex, size: isNarrow ? 18 : 28)
             VStack(alignment: .leading, spacing: 1) {
-                Text(row.title)
+                Text(slot.timer.title)
                     .font((isNarrow ? Font.caption : .subheadline).weight(.semibold))
-                    .foregroundStyle(.white.opacity(row.stoppedAt == nil ? 1 : 0.66))
-                    .lineLimit(row.path.isEmpty ? 2 : 1)
+                    .foregroundStyle(.white.opacity(slot.stoppedAt == nil ? 1 : 0.66))
+                    .lineLimit(slot.timer.path.isEmpty ? 2 : 1)
                     .minimumScaleFactor(0.8)
                     .accessibilityIdentifier("liveActivity.lockScreen.title")
-                if row.path.isEmpty == false {
-                    Text(row.path)
+                if slot.timer.path.isEmpty == false {
+                    Text(slot.timer.path)
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.66))
                         .lineLimit(1)
@@ -106,21 +138,22 @@ struct TimerRowTitle: View {
 }
 
 /// The time and the Stop of one timer. Nothing else at the trailing edge ever does anything.
-struct TimerRowStop: View {
+struct TimerSlotStop: View {
     static let size: CGFloat = 44
-    let row: SystemSurfaceTimerSnapshot
+    let slot: TimerSlot
+    let isSettled: Bool
 
     var body: some View {
         HStack(spacing: 10) {
-            liveActivityStopwatchText(startedAt: row.startedAt, endsAt: row.endsAt, stoppedAt: row.stoppedAt)
+            liveActivityStopwatchText(startedAt: slot.timer.startedAt, endsAt: slot.timer.endsAt, stoppedAt: slot.stoppedAt)
                 .font(.subheadline.monospacedDigit().weight(.semibold))
-                .foregroundStyle(.white.opacity(row.stoppedAt == nil ? 1 : 0.66))
+                .foregroundStyle(.white.opacity(slot.stoppedAt == nil ? 1 : 0.66))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: 76, alignment: .trailing)
                 .accessibilityIdentifier("liveActivity.lockScreen.timer")
-            if row.stoppedAt != nil {
+            if slot.stoppedAt != nil {
                 InertButton {
                     Text(TimersText.stopped)
                         .font(.caption2)
@@ -129,12 +162,12 @@ struct TimerRowStop: View {
                         .frame(width: Self.size, height: Self.size)
                         .contentShape(Rectangle())
                 }
-            } else if row.stopHeldUntil != nil {
+            } else if slot.isHeld, isSettled == false {
                 InertButton { stopIcon.opacity(0.5) }
             } else {
-                Button(intent: WidgetStopTimerIntent(segmentID: row.id.uuidString)) { stopIcon }
+                Button(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { stopIcon }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(String(localized: "live.action.stop")), \(row.title)")
+                    .accessibilityLabel("\(String(localized: "live.action.stop")), \(slot.timer.title)")
             }
         }
     }
@@ -149,39 +182,36 @@ struct TimerRowStop: View {
     }
 }
 
-/// Always at the bottom: on one side how many more run than there are rows, or else the task
-/// to go back to, and on the other Undo. Neither is ever where the other was.
+/// Below the slots, so that the island can close up without moving one: how many more run, and Undo.
 struct LiveActivityFooter: View {
+    static let height: CGFloat = 36
     let state: TimeTrackingActivityAttributes.ContentState
     let isStale: Bool
 
     var body: some View {
-        let hidden = (state.runningCount ?? 0) - state.shownRows(isStale: isStale).running.count
-        HStack(spacing: 8) {
-            if hidden > 0 {
-                Text(TimersText.more(hidden))
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.66))
-                    .fixedSize()
-            } else if state.stoppedAt != nil || state.isSettled(isStale: isStale), let taskID = state.previousTaskID {
-                LiveActivityActionButton(
-                    // The last one stopped is named beside it.
-                    title: state.stoppedAt == nil ? TimersText.resume(state.previousTaskTitle ?? "") : TimersText.resume,
-                    systemImage: "play.fill",
-                    intent: WidgetStartTimerIntent(taskID: taskID.uuidString)
-                )
+        let hidden = state.hiddenCount ?? 0
+        let undo = state.isSettled(isStale: isStale) ? nil : state.undo
+        if hidden > 0 || undo != nil {
+            HStack(spacing: 8) {
+                if hidden > 0 {
+                    Text(TimersText.more(hidden))
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.66))
+                        .fixedSize()
+                }
+                Spacer(minLength: 0)
+                if let undo {
+                    LiveActivityActionButton(
+                        title: TimersText.undo(undo),
+                        systemImage: "arrow.uturn.backward",
+                        intent: LiveActivityUndoTimerIntent(undo: undo)
+                    )
+                }
             }
-            Spacer(minLength: 0)
-            if isStale == false, let undo = state.undo {
-                LiveActivityActionButton(
-                    title: TimersText.undo(undo),
-                    systemImage: "arrow.uturn.backward",
-                    intent: LiveActivityUndoTimerIntent(undo: undo)
-                )
-            }
+            .frame(height: Self.height)
+            // The Stop of a second slot can come here.
+            .padding(.trailing, TimerSlotStop.size)
         }
-        .frame(height: TimerRowStop.size)
-        .padding(.trailing, TimerRowStop.size)
     }
 }
 
@@ -203,7 +233,6 @@ struct LiveActivityActionButton<Intent: AppIntent>: View {
         .tint(.white)
         .buttonBorderShape(.capsule)
         .privacySensitive()
-        .frame(minHeight: TimerRowStop.size)
         .contentShape(Rectangle())
     }
 }

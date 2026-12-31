@@ -37,7 +37,7 @@ extension TimeTrackerStore {
     /// When `taskID` was stopped, if that was moments ago and is still the latest
     /// thing that happened: not undone, and nothing else started or stopped since.
     func lastStop(of taskID: UUID) -> Date? {
-        guard let latest = try? timeRepository?.latestTimerChange(at: Date(), within: TimerPlaces.hold),
+        guard let latest = try? timeRepository?.latestTimerChange(at: Date(), within: TimerSlot.hold),
               case let .stop(segmentID) = latest.change,
               ledgerDomainStore.segment(for: segmentID)?.taskID == taskID
         else { return nil }

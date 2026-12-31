@@ -41,22 +41,21 @@ struct ActiveTimerProvider: TimelineProvider {
             colorHex: "34C759",
             iconName: "book.fill"
         )
+        let timer = WidgetTimerSnapshot(
+            id: UUID(uuidString: "E13DC2F2-4F2B-46A0-8FF0-7BA77252B86B")!,
+            taskID: UUID(uuidString: "2C1C1D55-0B1B-4D43-9A63-5B4B3F1E8A10")!,
+            title: localized("widget.preview.task"),
+            path: localized("widget.preview.path"),
+            startedAt: now.addingTimeInterval(-15 * 60),
+            colorHex: "3478F6",
+            iconName: "hammer.fill"
+        )
         return WidgetSnapshot(
             generatedAt: now,
-            activeTimers: [
-                WidgetTimerSnapshot(
-                    id: UUID(uuidString: "E13DC2F2-4F2B-46A0-8FF0-7BA77252B86B")!,
-                    taskID: UUID(uuidString: "2C1C1D55-0B1B-4D43-9A63-5B4B3F1E8A10")!,
-                    title: localized("widget.preview.task"),
-                    path: localized("widget.preview.path"),
-                    startedAt: now.addingTimeInterval(-15 * 60),
-                    colorHex: "3478F6",
-                    iconName: "hammer.fill"
-                ),
-            ],
+            activeTimers: [timer],
+            slots: [TimerSlot(timer: timer)],
             recentTasks: [next],
-            suggestions: [SystemSurfaceSuggestionSlot(from: now, taskIDs: [next.taskID])],
-            previousTimer: next
+            suggestions: [SystemSurfaceSuggestionSlot(from: now, taskIDs: [next.taskID])]
         )
     }
 }

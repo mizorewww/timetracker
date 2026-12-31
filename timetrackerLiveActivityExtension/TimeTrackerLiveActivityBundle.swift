@@ -18,30 +18,28 @@ struct TimeTrackerLiveActivityWidget: Widget {
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(SystemSurfaceDeepLinks.today)
         } dynamicIsland: { context in
-            let rows = context.state.shownRows(isStale: context.isStale)
+            let slots = context.state.slots ?? []
+            let isSettled = context.state.isSettled(isStale: context.isStale)
             return DynamicIsland {
-                // The first row is beside the camera: below it is only room for one more and the footer.
+                // The first slot is beside the camera: below it is only room for one more and the footer.
                 DynamicIslandExpandedRegion(.leading) {
-                    if let first = rows.first {
-                        TimerRowTitle(row: first, isNarrow: true)
-                            .frame(height: TimerRowStop.size)
+                    if let first = slots.first {
+                        TimerSlotTitle(slot: first, isSettled: isSettled, isNarrow: true)
+                            .frame(height: TimerSlotStop.size)
                             .liveActivityTextSize()
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if let first = rows.first {
-                        TimerRowStop(row: first)
+                    if let first = slots.first {
+                        TimerSlotStop(slot: first, isSettled: isSettled)
                             .liveActivityTextSize()
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 0) {
-                        ForEach(rows.dropFirst()) { row in
-                            HStack(spacing: 10) {
-                                TimerRowTitle(row: row, isNarrow: true)
-                                TimerRowStop(row: row)
-                            }
-                            .frame(height: TimerRowStop.size)
+                        ForEach(slots.dropFirst()) { slot in
+                            TimerSlotView(slot: slot, isSettled: isSettled, isNarrow: true)
+                                .frame(height: TimerSlotStop.size)
                         }
                         LiveActivityFooter(state: context.state, isStale: context.isStale)
                     }

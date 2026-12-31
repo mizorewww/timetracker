@@ -65,10 +65,6 @@ nonisolated struct SystemSurfaceTimerSnapshot: Codable, Hashable, Identifiable, 
     var endsAt: Date?
     var colorHex: String?
     var iconName: String?
-    /// Set once it was stopped: it keeps its row for a while, see `TimerPlaces`.
-    var stoppedAt: Date?
-    /// Its Stop does nothing until then: the Stop of another was in its row just before.
-    var stopHeldUntil: Date?
 }
 
 /// The latest start or stop, as long as the widget and the Live Activity offer to undo it.
@@ -81,95 +77,71 @@ nonisolated struct TimerUndo: Codable, Hashable, Sendable {
     var kind: Kind
     var segmentID: UUID
     var taskTitle: String
-    var until: Date
 }
 
-/// The rows of the timers on the widget, the Lock Screen and the Dynamic Island.
+/// One of the two places for a timer on the widget, the Lock Screen and the Dynamic Island.
 ///
 /// The system may draw a surface long after it changed, and until then a tap lands on what
-/// the new one has in that place. So whatever is in a place acts on what was drawn there, or
-/// does nothing for `hold`.
-nonisolated enum TimerPlaces {
+/// the new one has in that place. So a slot changes its timer only when a timer starts or
+/// stops, never because time passes.
+nonisolated struct TimerSlot: Codable, Hashable, Identifiable, Sendable {
+    /// For how long after a change what can be tapped now stays off where something else was.
     static let hold: TimeInterval = 90
-    /// How many rows the surfaces have. Below them is a place for Undo and how many more run.
     static let count = 2
+
+    var timer: SystemSurfaceTimerSnapshot
+    /// Once stopped it stays until another timer needs the slot.
+    var stoppedAt: Date?
+    /// Whether its task can be started again.
+    var canResume = false
+    /// The Stop of another timer was here just before.
+    var isHeld = false
+
+    var id: UUID {
+        timer.id
+    }
 }
 
-nonisolated extension SystemSurfaceTimerSnapshot {
-    func isRunning(at date: Date) -> Bool {
-        stoppedAt.map { $0 > date } ?? true
-    }
-
-    /// Its row can be taken by another.
-    func isGone(at date: Date) -> Bool {
-        stoppedAt.map { $0.addingTimeInterval(TimerPlaces.hold) <= date } ?? false
-    }
-}
-
-nonisolated extension [SystemSurfaceTimerSnapshot] {
-    var running: [Element] {
-        filter { $0.stoppedAt == nil }
-    }
-
-    /// Those running and those just stopped in the rows they got one after another, then the
-    /// ones there is no room for. The one started last always has a row. In a `packed` list no
-    /// row stays free above another.
-    func inRows(packed: Bool) -> [Element] {
-        var rows: [Element] = []
-        for date in Set(map(\.startedAt) + compactMap(\.stoppedAt)).sorted() {
-            rows = rows.prefix(TimerPlaces.count) + rows.dropFirst(TimerPlaces.count).filter { $0.isRunning(at: date) }
-            rows.closeUp(packed: packed, at: date)
-            if rows.allSatisfy({ $0.isGone(at: date) }) { rows = [] }
-            for timer in self where timer.startedAt == date {
-                if let free = rows.prefix(TimerPlaces.count).firstIndex(where: { $0.isGone(at: date) }) {
-                    rows[free] = timer
-                } else {
-                    rows.append(timer)
-                }
+nonisolated extension [TimerSlot] {
+    /// The slots once other timers run than those in `old`. `running` begins with the oldest;
+    /// `endedAt` has no date for one that was undone.
+    func next(
+        after old: Set<UUID>, isSettled: Bool, running: [SystemSurfaceTimerSnapshot], endedAt: [UUID: Date], now: Date
+    ) -> [TimerSlot] {
+        var slots = self
+        for index in slots.indices {
+            if let timer = running.first(where: { $0.id == slots[index].id }) {
+                slots[index].timer = timer
+                slots[index].stoppedAt = nil
+            } else if slots[index].stoppedAt == nil {
+                slots[index].stoppedAt = endedAt[slots[index].id] ?? now
+            if isSettled { slots[index].isHeld = false }
             }
-            guard let current = rows.filter({ $0.isRunning(at: date) }).current,
-                  let index = rows.firstIndex(where: { $0.id == current.id }), index >= TimerPlaces.count
-            else { continue }
-            rows.remove(at: index)
-            // It takes the row of the one stopped first, or else of the one that runs longest.
-            let taken = rows.indices.prefix(TimerPlaces.count).min {
-                let (lhs, rhs) = (rows[$0], rows[$1])
-                return lhs.isRunning(at: date) == rhs.isRunning(at: date)
-                    ? (lhs.stoppedAt ?? lhs.startedAt) < (rhs.stoppedAt ?? rhs.startedAt)
-                    : rhs.isRunning(at: date)
-            }!
-            if rows[taken].isRunning(at: date) { rows.append(rows[taken]) }
-            rows[taken] = current
-            rows[taken].stopHeldUntil = date.addingTimeInterval(TimerPlaces.hold)
         }
-        return rows
-    }
+        guard Set(running.map(\.id)) != old else { return slots }
 
-    /// Those there was no room for take the rows that got free.
-    private mutating func closeUp(packed: Bool, at date: Date) {
-        while let free = prefix(TimerPlaces.count).firstIndex(where: { $0.isGone(at: date) }),
-              let next = indices.dropFirst(TimerPlaces.count).first(where: { self[$0].isRunning(at: date) })
-              ?? (packed ? indices.dropFirst(free + 1).first { self[$0].isRunning(at: date) } : nil)
-        {
-            let heldUntil = self[free].stoppedAt?.addingTimeInterval(2 * TimerPlaces.hold)
-            self[free] = remove(at: next)
-            self[free].stopHeldUntil = heldUntil
+        let hidden = running.filter { timer in slots.contains { $0.id == timer.id } == false }
+        let started = hidden.filter { old.contains($0.id) == false }.suffix(Self.Element.count)
+        for timer in started + hidden.filter({ started.contains($0) == false }) {
+            let isNew = started.contains(timer)
+            if let own = slots.firstIndex(where: { $0.stoppedAt != nil && $0.timer.taskID == timer.taskID }) {
+                slots[own] = TimerSlot(timer: timer, isHeld: slots[own].isHeld)
+            } else if slots.count < Self.Element.count {
+                slots.append(TimerSlot(timer: timer))
+            } else if let taken = slots.indices
+                // One that was just stopped still says so, unless a new one needs the slot.
+                    .filter({ slots[$0].stoppedAt != nil && (isNew || old.contains(slots[$0].id) == false || endedAt[slots[$0].id] == nil) })
+                    .min(by: { slots[$0].stoppedAt! < slots[$1].stoppedAt! })
+                    ?? slots.indices.filter({ isNew && old.contains(slots[$0].id) })
+                    .min(by: { slots[$0].timer.startedAt < slots[$1].timer.startedAt })
+            {
+                let stoppedAt = slots[taken].stoppedAt ?? now
+                slots[taken] = TimerSlot(
+                    timer: timer, isHeld: slots[taken].isHeld || stoppedAt.addingTimeInterval(TimerSlot.hold) > now
+                )
+            }
         }
-    }
-
-    /// What the rows show at `date`; nil for a free one with another below it.
-    func shown(packed: Bool, settlesAt: Date?, at date: Date) -> [Element?] {
-        // One that was free before the last change stays free.
-        let lastChange = settlesAt.map { $0 > date ? $0.addingTimeInterval(-TimerPlaces.hold) : date } ?? date
-        var rows = self
-        rows.closeUp(packed: packed, at: lastChange)
-        let shown = rows.prefix(TimerPlaces.count).map { row -> Element? in
-            guard row.isGone(at: lastChange) == false else { return nil }
-            var row = row
-            row.stopHeldUntil = row.stopHeldUntil.flatMap { $0 > date ? $0 : nil }
-            return row
-        }
-        return [Element?](shown.prefix((shown.lastIndex { $0 != nil } ?? -1) + 1))
+        return slots
     }
 }
 

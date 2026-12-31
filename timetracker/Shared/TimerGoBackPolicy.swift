@@ -17,7 +17,7 @@ nonisolated enum TimerChange: Hashable, Sendable {
 /// Decides whether a timer change can still be undone. Shared by the app,
 /// Watch, and Live Activity.
 nonisolated enum TimerGoBackPolicy {
-    /// How long the Watch offers it. The widget and the Live Activity do for `TimerPlaces.hold`,
+    /// How long the Watch offers it. The widget and the Live Activity do for `TimerSlot.hold`,
     /// and the app has no limit.
     static let undoWindow: TimeInterval = 60
     /// For a button that outlives the window, and for a start whose time no other

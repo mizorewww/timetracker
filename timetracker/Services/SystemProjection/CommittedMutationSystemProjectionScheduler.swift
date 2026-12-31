@@ -54,8 +54,6 @@ final class CommittedMutationSystemProjectionScheduler {
 
     private var dirtySinks: Set<CommittedMutationSystemProjectionSink> = []
     private var drainTask: Task<Void, Never>?
-    /// Until when the newest change was offered to undo.
-    private var latestUndo = Date.distantPast
 
     func enqueue(
         events: Set<StoreDomainEvent>,
@@ -88,8 +86,7 @@ final class CommittedMutationSystemProjectionScheduler {
     ) async {
         let materialization: CommittedMutationSystemProjectionMaterialization
         do {
-            materialization = try await Self.materializeCommittedFacts(AppModelContainerFactory.shared, latestUndo: latestUndo)
-            latestUndo = max(latestUndo, materialization.widgetSnapshot.undo?.until ?? .distantPast)
+            materialization = try await Self.materializeCommittedFacts(AppModelContainerFactory.shared)
         } catch {
             Self.logger.error(
                 "System projection read failed: \(error.localizedDescription, privacy: .public)"
@@ -113,13 +110,16 @@ final class CommittedMutationSystemProjectionScheduler {
     /// the materializer is created off it.
     @concurrent
     private nonisolated static func materializeCommittedFacts(
-        _ container: ModelContainer,
-        latestUndo: Date
+        _ container: ModelContainer
     ) async throws -> CommittedMutationSystemProjectionMaterialization {
         try await CommittedMutationSystemSurfaceMaterializer(
             modelContainer: container
         )
-        .materialize(now: Date(), latestUndo: latestUndo)
+        .materialize(
+            now: Date(),
+            // The installed app and its widget share the App Group with a test.
+            previous: AppRuntimeEnvironment.isTestHost ? nil : SharedWidgetSnapshotStore().load()
+        )
     }
 
     private static func publish(

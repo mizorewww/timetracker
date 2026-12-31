@@ -12,7 +12,7 @@ struct MediumWidgetContent: View {
         } else {
             // The timers and the suggestions each have a side, so neither moves the other.
             HStack(spacing: 10) {
-                WidgetTimerRows(snapshot: snapshot, date: date)
+                WidgetTimerSlots(snapshot: snapshot, date: date)
                 suggestions
             }
             .padding(10)
@@ -97,108 +97,95 @@ struct MediumWidgetContent: View {
     }
 }
 
-/// The running timers in their rows, see `TimerPlaces`, and in the free ones what can be
-/// started. Nothing but the Stop of its own row is ever at the trailing edge of a row. Below
-/// them, as on the Lock Screen, is Undo and how many more run.
-struct WidgetTimerRows: View {
+/// The slots of the timers and below them Undo and how many more run. Nothing but the Stop of
+/// its own timer is ever at the trailing edge of a slot.
+struct WidgetTimerSlots: View {
     private static let stopWidth: CGFloat = 44
     let snapshot: WidgetSnapshot
     let date: Date
-    /// Offered when nothing runs.
+    /// Offered in the places that are free when nothing runs.
     var suggestions: [WidgetSnapshot.Tile] = []
 
-    private enum Place {
-        case timer(WidgetTimerSnapshot)
-        case previous(WidgetRecentTaskSnapshot)
-        case suggestion(WidgetSnapshot.Tile)
-        case nothingRuns
-        case free
-    }
-
     var body: some View {
-        let places = places
         VStack(spacing: 6) {
-            ForEach(places.indices, id: \.self) { index in
+            ForEach(0 ..< TimerSlot.count, id: \.self) { index in
                 Group {
-                    if index == TimerPlaces.count, hidden > 0 || undo != nil {
-                        footer
+                    if let slot = slot(index) {
+                        view(for: slot)
                     } else {
-                        view(for: places[index], settledBy: index < TimerPlaces.count ? date : date.addingTimeInterval(-TimerPlaces.hold))
+                        suggestion(freeSlots.firstIndex(of: index)!, isReady: isSettled)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
+            Group {
+                if snapshot.hiddenCount > 0 || undo != nil {
+                    footer
+                } else {
+                    // Undo was here until the slots were settled.
+                    suggestion(freeSlots.count, isReady: snapshot.isSettled(at: date.addingTimeInterval(-TimerSlot.hold)))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
 
-    private var isIdle: Bool {
-        snapshot.activeTimers.running.isEmpty
+    private var isSettled: Bool {
+        snapshot.isSettled(at: date)
     }
 
     private var undo: TimerUndo? {
-        snapshot.undo(at: date)
+        // A suggestion may still be drawn there: a second tap on it must not undo the start.
+        let wasSuggestion = snapshot.wasIdle && suggestions.isEmpty == false
+        return isSettled || wasSuggestion ? nil : snapshot.undo
     }
 
-    private var hidden: Int {
-        snapshot.activeTimers.running.count - snapshot.timerRows(at: date).compactMap(\.self).running.count
+    /// Nil for one with a timer that is over for good.
+    private func slot(_ index: Int) -> TimerSlot? {
+        guard snapshot.slots.indices.contains(index) else { return nil }
+        let slot = snapshot.slots[index]
+        return slot.stoppedAt == nil || slot.canResume || isSettled == false ? slot : nil
     }
 
-    /// The rows and, last, the place below them.
-    private var places: [Place] {
-        let rows = snapshot.timerRows(at: date)
-        var places = (0 ... TimerPlaces.count).map { index in
-            (rows.indices.contains(index) ? rows[index] : nil).map(Place.timer) ?? .free
-        }
-        func freeRows() -> [Int] {
-            places.indices.filter { if case .free = places[$0] { true } else { false } }
-        }
-        if let previous = snapshot.previousTimer(at: date) {
-            // Best in the row that it had.
-            let free = freeRows().dropLast()
-            let own = free.first { snapshot.activeTimers.indices.contains($0) && snapshot.activeTimers[$0].taskID == previous.taskID }
-            if let place = own ?? free.first { places[place] = .previous(previous) }
-        }
-        if isIdle {
-            for (place, tile) in zip(freeRows(), suggestions) { places[place] = .suggestion(tile) }
-            if freeRows().count == places.count { places[0] = .nothingRuns }
-        }
-        return places
+    private var freeSlots: [Int] {
+        (0 ..< TimerSlot.count).filter { slot($0) == nil }
     }
 
     @ViewBuilder
-    private func view(for place: Place, settledBy date: Date) -> some View {
-        switch place {
-        case let .timer(timer):
-            if isIdle, let last = snapshot.previousTimer, last.taskID == timer.taskID {
-                HStack(spacing: 0) {
-                    startButton(last, title: TimersText.resume(last.title))
-                    stopColumn(timer)
+    private func view(for slot: TimerSlot) -> some View {
+        if slot.stoppedAt != nil, isSettled {
+            HStack(spacing: 0) {
+                WidgetStartButton(taskID: slot.timer.taskID) {
+                    startLabel(TimersText.resume(slot.timer.title), colorHex: slot.timer.colorHex)
                 }
-            } else {
-                row(timer)
+                .buttonStyle(.plain)
+                InertButton { Color.clear.frame(width: Self.stopWidth).contentShape(Rectangle()) }
             }
-        case let .previous(task):
-            startRow(task, title: TimersText.resume(task.title))
-        case let .suggestion(tile):
-            // Not before the rows are settled: until then another, or Undo, may be drawn there.
-            if tile.isReady, snapshot.isSettled(at: date) {
-                startRow(tile.task, title: tile.task.title)
-            } else {
-                InertButton { startLabel(tile.task, title: tile.task.title).opacity(0.5) }
-            }
-        case .nothingRuns:
-            Label(localized("widget.empty.title"), systemImage: "timer")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-        case .free:
-            InertButton { Color.clear.contentShape(Rectangle()) }
+        } else {
+            row(slot)
         }
     }
 
-    private func startRow(_ task: WidgetRecentTaskSnapshot, title: String) -> some View {
-        HStack(spacing: 0) {
-            startButton(task, title: title)
-            InertButton { Color.clear.frame(width: Self.stopWidth).contentShape(Rectangle()) }
+    @ViewBuilder
+    private func suggestion(_ index: Int, isReady: Bool) -> some View {
+        if snapshot.activeTimers.isEmpty, suggestions.indices.contains(index) {
+            let tile = suggestions[index]
+            let label = startLabel(tile.task.title, colorHex: tile.task.colorHex)
+            if tile.isReady, isReady {
+                HStack(spacing: 0) {
+                    WidgetStartButton(taskID: tile.task.taskID) { label }
+                        .buttonStyle(.plain)
+                    InertButton { Color.clear.frame(width: Self.stopWidth).contentShape(Rectangle()) }
+                }
+            } else {
+                InertButton { label.opacity(0.5) }
+            }
+        } else if snapshot.activeTimers.isEmpty, index == 0, freeSlots.count == TimerSlot.count {
+            Label(localized("widget.empty.title"), systemImage: "timer")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+        } else {
+            InertButton { Color.clear.contentShape(Rectangle()) }
         }
     }
 
@@ -221,8 +208,8 @@ struct WidgetTimerRows: View {
                 }
                 .buttonStyle(.plain)
             }
-            if hidden > 0 {
-                Text(TimersText.more(hidden))
+            if snapshot.hiddenCount > 0 {
+                Text(TimersText.more(snapshot.hiddenCount))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .minimumScaleFactor(0.8)
@@ -230,33 +217,33 @@ struct WidgetTimerRows: View {
             }
         }
         // Larger text has no room for both.
-        .dynamicTypeSize(...(undo != nil && hidden > 0 ? DynamicTypeSize.large : .accessibility5))
+        .dynamicTypeSize(...(undo != nil && snapshot.hiddenCount > 0 ? DynamicTypeSize.large : .accessibility5))
     }
 
-    private func row(_ timer: WidgetTimerSnapshot) -> some View {
+    private func row(_ slot: TimerSlot) -> some View {
         HStack(spacing: 6) {
-            WidgetTaskBar(colorHex: timer.colorHex)
+            WidgetTaskBar(colorHex: slot.timer.colorHex)
             VStack(alignment: .leading, spacing: 1) {
-                Text(timer.title)
+                Text(slot.timer.title)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(timer.stoppedAt == nil ? .primary : .secondary)
+                    .foregroundStyle(slot.stoppedAt == nil ? .primary : .secondary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                     .privacySensitive()
-                elapsed(timer)
+                elapsed(slot)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            stopColumn(timer)
+            stopColumn(slot)
         }
     }
 
     @ViewBuilder
-    private func stopColumn(_ timer: WidgetTimerSnapshot) -> some View {
-        if timer.stoppedAt != nil {
+    private func stopColumn(_ slot: TimerSlot) -> some View {
+        if slot.stoppedAt != nil {
             InertButton {
                 Text(TimersText.stopped)
                     .font(.caption2)
@@ -265,10 +252,10 @@ struct WidgetTimerRows: View {
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
-        } else if timer.stopHeldUntil != nil {
+        } else if slot.isHeld, isSettled == false {
             InertButton { stopIcon.opacity(0.35) }
         } else {
-            Button(intent: WidgetStopTimerIntent(segmentID: timer.id.uuidString)) { stopIcon }
+            Button(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { stopIcon }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(localized("widget.action.stop")))
         }
@@ -285,23 +272,18 @@ struct WidgetTimerRows: View {
             .contentShape(Rectangle())
     }
 
-    private func elapsed(_ timer: WidgetTimerSnapshot) -> Text {
-        if let stoppedAt = timer.stoppedAt {
-            Text(ElapsedClockFormatter.padded(Int(stoppedAt.timeIntervalSince(timer.startedAt))))
+    private func elapsed(_ slot: TimerSlot) -> Text {
+        if let stoppedAt = slot.stoppedAt {
+            Text(ElapsedClockFormatter.padded(Int(stoppedAt.timeIntervalSince(slot.timer.startedAt))))
         } else {
-            Text(elapsedSince: timer.startedAt, until: timer.endsAt)
+            Text(elapsedSince: slot.timer.startedAt, until: slot.timer.endsAt)
         }
     }
 
-    private func startButton(_ task: WidgetRecentTaskSnapshot, title: String) -> some View {
-        WidgetStartButton(taskID: task.taskID) { startLabel(task, title: title) }
-            .buttonStyle(.plain)
-    }
-
-    private func startLabel(_ task: WidgetRecentTaskSnapshot, title: String) -> some View {
+    private func startLabel(_ title: String, colorHex: String?) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "play.fill")
-                .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
+                .foregroundStyle(Color(hex: colorHex) ?? .accentColor)
             Text(title)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)

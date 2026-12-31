@@ -36,7 +36,7 @@ struct SmallWidgetContent: View {
     let date: Date
 
     var body: some View {
-        WidgetTimerRows(snapshot: snapshot, date: date, suggestions: (0 ..< WidgetSnapshot.tileCount).compactMap { snapshot.tile($0, at: date) })
+        WidgetTimerSlots(snapshot: snapshot, date: date, suggestions: (0 ..< WidgetSnapshot.tileCount).compactMap { snapshot.tile($0, at: date) })
             .padding(contentMargins)
     }
 }

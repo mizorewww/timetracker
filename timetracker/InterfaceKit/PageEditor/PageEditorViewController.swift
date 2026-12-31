@@ -731,18 +731,14 @@ class PageEditorViewController: ListViewController {
         guard isMultiSelecting == false else { return }
         let point = gesture.location(in: collectionView)
         guard let docSection = index(ofSection: Self.documentSectionID) else { return }
-        if docSection > 0, let first = lines.first,
+        if let first = lines.first,
            let firstFrame = cell(forRow: Self.rowPrefix + first.id.uuidString)?.frame,
            point.y < firstFrame.minY
         {
-            // Ignore blank taps inside an earlier section (such as the project header).
-            return
-        }
-        if docSection == 0, let first = lines.first,
-           let firstFrame = cell(forRow: Self.rowPrefix + first.id.uuidString)?.frame,
-           point.y < firstFrame.minY
-        {
-            focusLine(first.id, offset: 0)
+            // Not between the sections before it.
+            let before = docSection > 0 ? collectionView.numberOfItems(inSection: docSection - 1) - 1 : -1
+            let start = before < 0 ? 0 : collectionView.layoutAttributesForItem(at: [docSection - 1, before])?.frame.maxY ?? 0
+            if point.y >= start { focusLine(first.id, offset: 0) }
             return
         }
         if isInLaterSection(point, after: docSection) { return }

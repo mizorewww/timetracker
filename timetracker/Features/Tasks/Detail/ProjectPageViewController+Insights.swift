@@ -134,21 +134,15 @@ extension ProjectPageViewController {
 
     /// The day that the page of a repeating task acts on.
     func occurrenceText(for task: TaskNode) -> String? {
-        guard let occurrence = store.taskRecurrenceOccurrences.first(where: { $0.generatedTaskID == task.id })
-        else { return nil }
-        let date = Self.dateText(occurrence)
-        guard occurrence.skippedAt != nil else { return date }
-        return [date, AppStrings.localized("project.occurrences.status.skipped")].joined(separator: " · ")
-    }
-
-    private static func dateText(_ occurrence: TaskRecurrenceOccurrence) -> String {
-        TaskRecurrenceOccurrenceSnapshot(occurrence: occurrence).formattedDateText(locale: AppStrings.resolvedLocale)
+        guard let occurrence = store.taskRecurrenceOccurrence(ofGeneratedTask: task.id) else { return nil }
+        guard occurrence.skippedAt != nil else { return occurrence.dateText }
+        return [occurrence.dateText, AppStrings.localized("project.occurrences.status.skipped")].joined(separator: " · ")
     }
 
     private func pastOccurrenceRow(_ occurrence: TaskRecurrenceOccurrence) -> ListRow {
         let generated = store.task(for: occurrence.generatedTaskID)
         let isOpenable = store.isTaskDetailRouteValid(occurrence.generatedTaskID)
-        let dateText = Self.dateText(occurrence)
+        let dateText = occurrence.dateText
 
         let statusText: String
         let symbol: String

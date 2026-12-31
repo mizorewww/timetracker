@@ -42,37 +42,17 @@ nonisolated struct TaskQuantityEntrySnapshot: Identifiable, Hashable, Sendable {
     }
 }
 
-nonisolated struct TaskRecurrenceOccurrenceSnapshot: Equatable, Sendable {
-    let dayKey: String
-    let timeZoneIdentifier: String
-    let isSkipped: Bool
-
-    @MainActor
-    init(occurrence: TaskRecurrenceOccurrence) {
-        dayKey = occurrence.occurrenceDayKey
-        timeZoneIdentifier = occurrence.timeZoneIdentifier
-        isSkipped = occurrence.skippedAt != nil
-    }
-
-    func formattedDateText(locale: Locale = .autoupdatingCurrent) -> String {
-        guard let timeZone = TimeZone(identifier: timeZoneIdentifier),
-              let date = TaskRecurrenceDayKey.date(from: dayKey, timeZone: timeZone)
-        else {
-            return dayKey
-        }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        return date.formatted(
-            Date.FormatStyle(locale: locale, calendar: calendar, timeZone: timeZone)
-                .year().month(.abbreviated).day()
-        )
+nonisolated extension TaskRecurrenceOccurrence {
+    var dateText: String {
+        TaskRecurrenceDayKey.date(from: occurrenceDayKey, timeZone: .autoupdatingCurrent).map { TaskAttributeFormatter.dateText(for: $0) }
+            ?? occurrenceDayKey
     }
 }
 
 nonisolated enum TaskQuantityRecurrenceRole: Equatable, Sendable {
     case ordinary
     case template
-    case generated(TaskRecurrenceOccurrenceSnapshot)
+    case generated
 }
 
 nonisolated struct TaskQuantityDetailSnapshot: Equatable, Sendable {

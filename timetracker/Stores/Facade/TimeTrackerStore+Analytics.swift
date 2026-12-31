@@ -45,7 +45,7 @@ extension TimeTrackerStore {
             interval: interval,
             now: now,
             calendar: calendar,
-            dayText: { taskRecurrenceOccurrence(ofGeneratedTask: $0)?.formattedDateText() }
+            dayText: { taskRecurrenceOccurrence(ofGeneratedTask: $0)?.dateText }
         )
         analyticsDomainStore.cache(snapshot, for: request)
         return snapshot

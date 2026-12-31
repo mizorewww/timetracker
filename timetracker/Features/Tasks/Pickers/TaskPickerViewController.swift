@@ -51,6 +51,11 @@ final class TaskPickerViewController: SearchableListViewController {
 
     private var addsToChecklist: Bool { onChecklist != nil && checklistControl.selectedSegmentIndex == 1 }
 
+    /// A category has no checklist.
+    private var offersCategories: Bool { if case .location = mode() { addsToChecklist == false } else { false } }
+
+    private var searchPrompt: String { AppStrings.localized(offersCategories ? "taskLocation.searchPrompt" : "tasks.searchPrompt") }
+
     /// What a tap on a task does, in the place of the title.
     private func choiceControl(_ titleKeys: [String], identifier: String) -> UISegmentedControl {
         let control = UISegmentedControl(items: titleKeys.map(AppStrings.localized))
@@ -110,14 +115,10 @@ final class TaskPickerViewController: SearchableListViewController {
                 primaryAction: UIAction { _ in onDismiss() }
             )
         }
-        let searchesCategories = if case .location = mode() { true } else { false }
         // The bar of the timer opens this list, and a second tap there must not start another one: the field
         // and what a tap on a task does take its place.
         let isAboveTimerBar = mode() == .timer && traitCollection.userInterfaceIdiom == .phone
-        installSearch(
-            prompt: AppStrings.localized(searchesCategories ? "taskLocation.searchPrompt" : "tasks.searchPrompt"),
-            isAtBottom: isAboveTimerBar
-        )
+        installSearch(prompt: searchPrompt, isAtBottom: isAboveTimerBar)
         if isAboveTimerBar { bottomBar = footerLabel }
     }
 
@@ -213,8 +214,8 @@ final class TaskPickerViewController: SearchableListViewController {
 
         let matches = query.isEmpty ? nil : store.taskSearchResults(matching: query).map(\.id)
         var sections: [ListSection] = []
-        // A category has no checklist.
-        if case let .location(current, _) = mode, addsToChecklist == false {
+        navigationItem.searchController?.searchBar.placeholder = searchPrompt
+        if case let .location(current, _) = mode, offersCategories {
             sections.append(categorySection(current: current, hasMatchingTasks: matches?.contains {
                 isShown($0, isInTree: false)
             } ?? true))

@@ -379,7 +379,10 @@ final class TimelineAllDayView: UIView {
             var configuration = UIButton.Configuration.gray()
             configuration.title = title
             configuration.baseForegroundColor = .label
-            configuration.titleTextAttributesTransformer = .init { $0.merging(.init([.font: UIFont.preferredFont(forTextStyle: .footnote)])) }
+            // Not larger than the hours below.
+            configuration.titleTextAttributesTransformer = .init { [weak self] in
+                $0.merging(.init([.font: Theme.font(.footnote, compatibleWith: self?.traitCollection)]))
+            }
             configuration.titleLineBreakMode = .byTruncatingTail
             configuration.background.cornerRadius = 6
             // The bar is lower than its button.

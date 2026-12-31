@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// Opened from the end of the task list.
@@ -40,7 +41,11 @@ final class ArchivedTasksViewController: ListViewController {
             id: taskID.uuidString,
             title: identity.title,
             subtitle: subtitle.isEmpty ? nil : subtitle.joined(separator: "\n"),
-            make: { UIButton(configuration: .bordered()) },
+            make: { () -> UIButton in
+                let button = UIButton(configuration: .bordered())
+                button.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
+                return button
+            },
             update: { [weak self] button in
                 button.configuration?.title = AppStrings.localized("task.action.unarchive")
                 button.isEnabled = canUnarchive
@@ -49,8 +54,16 @@ final class ArchivedTasksViewController: ListViewController {
                     : parentFirst
                 button.onlyAction(for: .primaryActionTriggered) {
                     guard let self else { return }
-                    self.context.feedbackRouter.perform(title: AppStrings.localized("task.action.unarchive")) {
+                    let archivedAt = task.archivedAt
+                    guard self.context.feedbackRouter.perform(title: AppStrings.localized("task.action.unarchive"), {
                         try self.store.unarchiveTasks(taskIDs: [taskID])
+                    }) != nil else { return }
+                    self.context.registerUndo(
+                        name: String(format: AppStrings.localized("undo.task.unarchiveFormat"), identity.title),
+                        message: String(format: AppStrings.localized("tasks.undo.unarchivedFormat"), identity.title)
+                    ) {
+                        try $0.archiveTasks(taskIDs: [taskID], archivedAt: archivedAt)
+                        return true
                     }
                 }
             }

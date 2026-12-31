@@ -30,7 +30,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
 
     /// Archives one or more tasks in a single transaction. Returns whether at
     /// least one task was not already archived.
-    func archive(taskIDs: [UUID], now: Date = Date()) throws -> Bool {
+    func archive(taskIDs: [UUID], archivedAt: Date? = nil, now: Date = Date()) throws -> Bool {
         let uniqueIDs = Set(taskIDs)
         guard uniqueIDs.isEmpty == false else { return false }
         return try session.withFreshMutationContext { context in
@@ -49,7 +49,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             try Self.validateArchive(taskIDs: Set(unarchived.map(\.id)), tasks: tasks, in: context)
 
             for task in unarchived {
-                task.archivedAt = now
+                task.archivedAt = archivedAt ?? now
                 task.markMutated(at: now, deviceID: DeviceIdentity.current)
             }
             return true

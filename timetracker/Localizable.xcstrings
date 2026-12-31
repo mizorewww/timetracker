@@ -19321,6 +19321,29 @@
         }
       }
     },
+    "tasks.undo.unarchivedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unarchived “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消归档“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消封存「%@」"
+          }
+        }
+      }
+    },
     "tasks.undo.unfavoritedFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -23378,6 +23401,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "修改「%@」的圖示"
+          }
+        }
+      }
+    },
+    "undo.task.unarchiveFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unarchive “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消归档“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消封存「%@」"
           }
         }
       }

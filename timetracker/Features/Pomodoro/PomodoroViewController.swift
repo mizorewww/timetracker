@@ -71,6 +71,14 @@ final class PomodoroViewController: ListViewController {
                 lines: [.body(store.pomodoroRounds(of: run))]
             )),
             dialRow(dial),
+            // Where it was while focusing, so that a tap at the turn still stops.
+            .prominentButton(
+                id: "stop",
+                title: AppStrings.localized("pomodoro.stop"),
+                symbol: "stop.fill",
+                style: .tinted(),
+                tint: .systemRed
+            ) { [context] in context.stopFocus(run) },
         ]
         if isBreak {
             let canResume = task.map(store.isTaskAvailableForTracking) == true
@@ -91,13 +99,6 @@ final class PomodoroViewController: ListViewController {
                 context.feedbackRouter.perform { try store.resumeActivePomodoroAfterBreak(phase: phase) }
             })
         }
-        rows.append(.prominentButton(
-            id: "stop",
-            title: AppStrings.localized("pomodoro.stop"),
-            symbol: "stop.fill",
-            style: .tinted(),
-            tint: .systemRed
-        ) { [context] in context.stopFocus(run) })
         return ListSection(id: "active", rows: rows)
     }
 

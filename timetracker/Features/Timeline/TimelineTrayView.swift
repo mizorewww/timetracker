@@ -161,6 +161,11 @@ final class TimelineTrayView: UIView,
         collectionView.contentOffset.x = min(collectionView.contentOffset.x, max(0, collectionView.contentSize.width - collectionView.bounds.width))
     }
 
+    func revealLine(_ lineID: UUID) {
+        guard let index = activeItems.firstIndex(where: { $0.payload.draggedLineID == lineID }) else { return }
+        collectionView.scrollToItem(at: IndexPath(item: index, section: 0), at: .centeredHorizontally, animated: true)
+    }
+
     func scrollToStart() { collectionView.setContentOffset(.zero, animated: false) }
 
     private func updateInboxButton() {

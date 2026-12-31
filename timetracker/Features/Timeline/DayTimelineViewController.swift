@@ -488,7 +488,11 @@ final class DayTimelineViewController: UIViewController,
 
     private func reveal(_ lineID: UUID) {
         updatePropertiesIfNeeded()
-        if let frame = layout.frameForPlanBlock(lineID: lineID) { collectionView.scrollRectToVisible(frame, animated: true) }
+        if let frame = layout.frameForPlanBlock(lineID: lineID) {
+            collectionView.scrollRectToVisible(frame, animated: true)
+        } else {
+            trayView.revealLine(lineID)
+        }
     }
 
     // MARK: - Selection & Resize Overlay

@@ -3,6 +3,8 @@ import UIKit
 /// Result returned by every registered undo/redo step.
 enum UndoStepOutcome: Equatable {
     case undone
+    /// Undone, but what it brought back is not all as it was: this says how.
+    case undoneBut(String)
     /// The step could not be undone; show this sentence and consume the step.
     case refused(String)
     /// The command failed and `feedbackRouter` already presented an alert.
@@ -35,10 +37,13 @@ extension UndoManager {
     }
 
     func showToast(of outcome: UndoStepOutcome, name: String?, isRedo: Bool = false) {
-        switch outcome {
-        case .undone:
+        func done(_ remark: String = "") {
             guard let name else { return }
-            showToast(String(format: AppStrings.localized(isRedo ? "undo.notice.redoneFormat" : "undo.notice.undoneFormat"), name))
+            showToast(String(format: AppStrings.localized(isRedo ? "undo.notice.redoneFormat" : "undo.notice.undoneFormat"), name) + remark)
+        }
+        switch outcome {
+        case .undone: done()
+        case let .undoneBut(remark): done("\n" + remark)
         case let .refused(reason): showToast(reason)
         case .failed: break
         }

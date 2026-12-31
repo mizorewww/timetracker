@@ -22508,6 +22508,29 @@
         }
       }
     },
+    "undo.notice.focusEnded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The focus has come to its end. Nothing is being timed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专注已到点结束，现在没在计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專注已到點結束，現在沒在計時"
+          }
+        }
+      }
+    },
     "undo.notice.redoneFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -22997,19 +23020,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Already recorded %@. You can delete it in the records."
+            "value": "Not undone: “%1$@” already has %2$@ recorded. Delete it in the records."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已记了 %@，可在记录里删除"
+            "value": "没有撤销：“%1$@”已记了 %2$@，可在记录里删除"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已記了 %@，可在記錄中刪除"
+            "value": "沒有撤銷：「%1$@」已記了 %2$@，可在記錄裡刪除"
           }
         }
       }

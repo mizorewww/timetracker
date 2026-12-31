@@ -242,7 +242,7 @@ struct StoreScopedTimerCommandCoordinator {
                 $0.id != target.id && $0.source != .manual && !runningTaskIDs.contains($0.taskID)
             }
             for previous in endedAtSwitch { try requireTask(of: previous, in: ledger) }
-            if endedAtSwitch.isEmpty { try requireShort(since: switchTime, in: ledger) }
+            if endedAtSwitch.isEmpty { try requireShort(switchTime, of: target, since: switchTime, in: ledger) }
 
             if let continued {
                 // It ran before: only what came after the stop is taken back.
@@ -273,7 +273,7 @@ struct StoreScopedTimerCommandCoordinator {
                 )
                 // A focus ends at its deadline, and what came after it would be lost.
                 for run in try ledger.pomodoro.openRuns(sessionID: previous.sessionID) {
-                    if let deadline = run.phaseDeadline { try requireShort(since: deadline, in: ledger) }
+                    if let deadline = run.phaseDeadline { try requireShort(deadline, of: target, since: switchTime, in: ledger) }
                 }
                 runningTaskIDs.insert(previous.taskID)
                 pendingSegmentID = nil
@@ -291,12 +291,14 @@ struct StoreScopedTimerCommandCoordinator {
         }
     }
 
-    /// Time that no other record would keep is deleted only while it is short.
-    private static func requireShort(since start: Date, in ledger: LedgerTransaction) throws {
-        let elapsed = ledger.now.timeIntervalSince(start)
-        guard elapsed < TimerGoBackPolicy.lateUndoWindow else {
-            throw SegmentMutationError.startKeepsTime(seconds: Int(elapsed))
-        }
+    /// The time of `segment` that no other record would keep, from `lost` on, is deleted only while it is short.
+    private static func requireShort(
+        _ lost: Date, of segment: TimeSegment, since start: Date, in ledger: LedgerTransaction
+    ) throws {
+        guard ledger.now.timeIntervalSince(lost) >= TimerGoBackPolicy.lateUndoWindow else { return }
+        throw try SegmentMutationError.startKeepsTime(
+            title: ledger.time.session(id: segment.sessionID)?.titleSnapshot, seconds: Int(ledger.now.timeIntervalSince(start))
+        )
     }
 
     private static func requireTask(of segment: TimeSegment, in ledger: LedgerTransaction) throws {

@@ -15,20 +15,6 @@ nonisolated struct ChecklistProgress: Hashable, Sendable {
     }
 }
 
-enum ForecastConfidence {
-    case high
-    case medium
-    case none
-
-    var displayName: String {
-        switch self {
-        case .high: AppStrings.localized("forecast.confidence.high")
-        case .medium: AppStrings.localized("forecast.confidence.medium")
-        case .none: AppStrings.localized("forecast.confidence.none")
-        }
-    }
-}
-
 enum ForecastState {
     case ready
     case needsChecklist
@@ -47,7 +33,6 @@ struct TaskRollup: Equatable {
     let historicalDailyAverageSeconds: Int?
     let historicalActiveDayCount: Int
     let checklistProgress: ChecklistProgress
-    let confidence: ForecastConfidence
     let reason: String
     let forecastState: ForecastState
     /// How many tasks the forecast adds up.
@@ -91,10 +76,10 @@ struct TaskRollup: Equatable {
         return String(format: AppStrings.localized("forecast.remainingFormat"), DurationFormatter.compact(remainingSeconds))
     }
 
-    var projectedDaysDisplayText: String {
-        guard let projectedDays else {
-            return AppStrings.localized("forecast.noEstimate")
+    var projectedDaysDisplayText: String? {
+        projectedDays.map { days in
+            days <= 1 ? AppStrings.localized("forecast.withinADay")
+                : String(format: AppStrings.localized("forecast.daysFormat"), Int(days.rounded(.up)))
         }
-        return String(format: AppStrings.localized("forecast.daysFormat"), projectedDays)
     }
 }

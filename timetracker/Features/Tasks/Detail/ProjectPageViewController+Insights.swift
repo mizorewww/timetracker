@@ -298,8 +298,7 @@ extension ProjectPageViewController {
         }
         // The time worked stands in the row that opened these.
         rows.append(value("remaining", DurationFormatter.compact(remaining)))
-        if rollup.projectedDays != nil { rows.append(value("projectedDays", rollup.projectedDaysDisplayText)) }
-        rows.append(value("confidence", rollup.confidence.displayName))
+        if let days = rollup.projectedDaysDisplayText { rows.append(value("projectedDays", days)) }
         return ListSection(
             id: "forecast",
             headerConfiguration: SectionHeaderView.configuration(

@@ -82,13 +82,12 @@ extension ListRow {
     ) -> ListRow {
         let visual = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
         let tint = UIColor.taskOrBlue(hex: visual.colorHex)
-        let days = rollup.projectedDays == nil ? nil : rollup.projectedDaysDisplayText
         return .detail(
             id: "forecast.\(task.id)",
             DetailRow(
                 icon: .init(symbol: visual.symbolName, tint: tint),
                 title: task.title,
-                lines: [.caption([rollup.remainingDisplayText, days].compactMap(\.self).joined(separator: " · "))],
+                lines: [.caption([rollup.remainingDisplayText, rollup.projectedDaysDisplayText].compactMap(\.self).joined(separator: " · "))],
                 progress: .init(fraction: rollup.completionFraction, tint: tint)
             ),
             showsDisclosure: showsDisclosure,

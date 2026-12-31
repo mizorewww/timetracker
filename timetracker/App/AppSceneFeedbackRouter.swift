@@ -44,8 +44,7 @@ final class AppSceneFeedbackRouter {
 
     /// Presents a failed command's error, under the generic title unless it has one.
     func present(_ error: Error, title: String = AppStrings.localized("error.title")) {
-        let dayTitle = if case let .taskUnavailable(obstacle)? = error as? TimeTrackingRepositoryError { obstacle.dayTitle } else { String?.none }
-        present(title: dayTitle ?? title, message: error.localizedDescription)
+        present(title: (error as? LocalizedError)?.failureReason ?? title, message: error.localizedDescription)
     }
 
     /// Runs a user-initiated command and presents its failure, returning nil

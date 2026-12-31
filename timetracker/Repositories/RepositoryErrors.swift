@@ -64,4 +64,9 @@ enum TimeTrackingRepositoryError: LocalizedError, Equatable {
             AppStrings.localized("segment.error.cannotReopen")
         }
     }
+
+    /// The title of the message where it is no failure.
+    var failureReason: String? {
+        if case let .taskUnavailable(obstacle) = self { obstacle.dayTitle } else { nil }
+    }
 }

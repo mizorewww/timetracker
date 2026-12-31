@@ -184,7 +184,9 @@ nonisolated struct TaskRecurrenceService {
         let goesOn = (day.occurrenceDayKey >= today || activeTaskIDs.contains(dayTaskID)) && Self.isUnedited(task, from: template)
             && (hasEntries == false || (goal?.targetAmount == templateGoal?.targetAmount && goal?.unitLabel == templateGoal?.unitLabel))
         // What runs must be the task that every page then shows.
-        guard activeTaskIDs.isSubset(of: goesOn ? [dayTaskID] : []) else { throw TaskRecurrenceMutationError.templateHasActiveWork }
+        if let running = days.first(where: { activeTaskIDs.contains($0.generatedTaskID) && (goesOn && $0.generatedTaskID == dayTaskID) == false }) {
+            throw TaskRecurrenceMutationError.dayHasActiveWork(dayKey: running.occurrenceDayKey)
+        }
 
         // Done before this one day, and not taken up on it, it is still done.
         let doneDay = template.completedAt.map { TaskRecurrenceDayKey.value(for: $0, timeZone: timeZone) } ?? today

@@ -59,7 +59,7 @@ struct StoreScopedTimerCommandCoordinator {
     }
 
     /// Undoes `change` only if it is still the latest undoable timer change at
-    /// command time. The start of a focus is rejected.
+    /// command time.
     func undo(
         _ change: TimerChange,
         replacementID: UUID? = nil,
@@ -218,12 +218,7 @@ struct StoreScopedTimerCommandCoordinator {
         guard let target = try ledger.time.readableSegments(ledger.time.segments(ids: [change.segmentID])).first else {
             return nil
         }
-        switch change {
-        case .start:
-            if try ledger.time.isFocusSegment(target) { throw SegmentMutationError.cannotUndoFocusStart }
-        case .stop:
-            try requireTask(of: target, in: ledger)
-        }
+        if case .stop = change { try requireTask(of: target, in: ledger) }
         // Only undo when this exact change is still the latest; stale commands must be no-ops.
         guard try ledger.time.latestTimerChange(at: ledger.now, within: window)?.change == change else {
             return nil
@@ -256,10 +251,7 @@ struct StoreScopedTimerCommandCoordinator {
                     try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
                 }
             } else {
-                for sibling in try ledger.time.segments(sessionIDs: [target.sessionID]) {
-                    ledger.note(sibling)
-                }
-                try ledger.time.softDeleteSegment(segmentID: target.id)
+                try StoreScopedSegmentCommandCoordinator.delete([target], in: ledger)
             }
 
             var pendingSegmentID = replacementID

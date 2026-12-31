@@ -148,7 +148,7 @@ extension AppCommand {
             context.stop(segment)
         case .startPomodoro:
             guard let task = focusTask(in: store) else { return }
-            context.feedbackRouter.perform { try store.startPomodoro(taskID: task.id) }
+            context.startFocus(task)
         case .addSubtask:
             guard let task = store.openTask else { return }
             router.presentNewTask(

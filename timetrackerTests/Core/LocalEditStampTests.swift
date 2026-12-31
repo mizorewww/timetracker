@@ -102,7 +102,7 @@ struct LocalEditStampTests {
         case .stop:
             try repository.stopSession(sessionID: session.id)
         case .delete:
-            try repository.softDeleteSegment(segmentID: segment.id)
+            try repository.softDelete([segment])
         }
         let late = insertRecord()
         late.session.id = session.id

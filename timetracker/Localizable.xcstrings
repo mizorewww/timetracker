@@ -12191,29 +12191,6 @@
         }
       }
     },
-    "segment.error.cannotUndoFocusStart": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The start of a focus can’t be undone. Stop it instead."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开始专注不能撤销，可以直接停止。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開始專注無法復原，可以直接停止。"
-          }
-        }
-      }
-    },
     "segment.error.endAfterStart": {
       "extractionState": "manual",
       "localizations": {

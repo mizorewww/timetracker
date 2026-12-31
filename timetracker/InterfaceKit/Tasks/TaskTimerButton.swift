@@ -101,7 +101,7 @@ extension SceneContext {
         alongside: Bool = false,
         onStart: @escaping () -> Void = {}
     ) {
-        let stopped = store.activeSegments.map(store.displayTitle).formatted(.list(type: .and).locale(AppStrings.resolvedLocale))
+        let stopped = runningTitles(besides: taskID)
         let didStart = feedbackRouter.perform {
             if let task = store.task(for: taskID) {
                 try store.startTask(task, movesToToday: movesToToday, alongside: alongside)
@@ -119,11 +119,28 @@ extension SceneContext {
                 recordLatestTimerChange("timerBar.resumeTitleFormat", message: "timer.toast.continuedFormat", taskTitle)
             } else if alongside {
                 recordLatestTimerChange("timer.action.startAlongsideTaskFormat", message: "timer.toast.startedAlongsideFormat", taskTitle)
-            } else if stopped.isEmpty == false {
-                recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle, from: stopped)
             } else {
-                recordLatestTimerChange("timer.picker.startTaskFormat", message: "timer.toast.startedFormat", taskTitle)
+                recordStart(of: taskTitle, insteadOf: stopped)
             }
+        }
+    }
+
+    /// Starts a focus with the plan chosen on the Focus page.
+    func startFocus(_ task: TaskNode) {
+        let stopped = runningTitles(besides: task.id), title = task.title
+        guard feedbackRouter.perform({ try store.startPomodoro(taskID: task.id) }) != nil else { return }
+        recordStart(of: title, insteadOf: stopped)
+    }
+
+    private func runningTitles(besides taskID: UUID) -> String {
+        store.activeSegments.filter { $0.taskID != taskID }.map(store.displayTitle).formatted(.list(type: .and).locale(AppStrings.resolvedLocale))
+    }
+
+    private func recordStart(of taskTitle: String, insteadOf stopped: String) {
+        if stopped.isEmpty {
+            recordLatestTimerChange("timer.picker.startTaskFormat", message: "timer.toast.startedFormat", taskTitle)
+        } else {
+            recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle, from: stopped)
         }
     }
 

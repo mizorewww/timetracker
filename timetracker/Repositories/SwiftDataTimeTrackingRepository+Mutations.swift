@@ -23,10 +23,6 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         try updateBounds(of: session, from: segments(sessionIDs: [session.id]))
     }
 
-    func softDeleteSegment(segmentID: UUID) throws {
-        if let segment = try segment(id: segmentID) { try softDelete([segment]) }
-    }
-
     /// A session goes with its last record.
     func softDelete(_ deleted: [TimeSegment]) throws {
         let ids = Set(deleted.map(\.id)), sessionIDs = Set(deleted.map(\.sessionID))

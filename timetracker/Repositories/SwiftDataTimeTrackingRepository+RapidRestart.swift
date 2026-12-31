@@ -140,7 +140,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
 
         guard let start = latestStart,
               TimerGoBackPolicy.canUndo(startedAt: start.date, now: now, within: window),
-              try isFocusSegment(start.segment) == false
+              try canUndoStart(of: start.segment, at: now)
         else {
             return nil
         }
@@ -166,6 +166,13 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         case .start: .start(segmentID: id)
         case .stop: .stop(segmentID: id)
         }
+    }
+
+    /// The start of a focus takes its run along, but not of a later round: the break before it is not kept.
+    private func canUndoStart(of segment: TimeSegment, at now: Date) throws -> Bool {
+        guard try isFocusSegment(segment) else { return true }
+        guard let run = try pomodoro.openRuns(sessionID: segment.sessionID).first, let deadline = run.phaseDeadline else { return false }
+        return run.completedFocusRounds == 0 && deadline > now
     }
 
     func isFocusSegment(_ segment: TimeSegment) throws -> Bool {

@@ -27,7 +27,7 @@ final class PomodoroViewController: ListViewController {
     override func makeSections() -> [ListSection] {
         let run = store.activePomodoroRun
         noticeCompletedRound(in: run)
-        return [run.map(active) ?? setup(), recent()]
+        return (run.map { [active($0)] } ?? setup()) + [recent()]
     }
 
     private func noticeCompletedRound(in run: PomodoroRun?) {
@@ -104,8 +104,8 @@ final class PomodoroViewController: ListViewController {
 
     // MARK: - Setup
 
-    private func setup() -> ListSection {
-        guard let task = store.focusTask else { return withoutTasks() }
+    private func setup() -> [ListSection] {
+        guard let task = store.focusTask else { return [withoutTasks()] }
         let store = store
         let plan = store.focusPlan
         let tint = UIColor.task(hex: task.colorHex) ?? .tintColor
@@ -118,7 +118,7 @@ final class PomodoroViewController: ListViewController {
             // An empty ring: nothing is counting down yet.
             remaining: { _ in (plan.focusSeconds, 0) }
         )
-        return ListSection(id: "setup", footer: summary(of: plan), rows: [
+        let choices = ListSection(id: "setup", footer: summary(of: plan), rows: [
             dialRow(dial),
             .picker(
                 id: "plan",
@@ -132,14 +132,15 @@ final class PomodoroViewController: ListViewController {
                 value: task.title,
                 showsDisclosure: true
             ) { [weak self] in self?.chooseTask(current: task.id) },
+        ])
+        // Apart from the choices, so that a tap for one of them does not start.
+        return [choices, ListSection(id: "start", rows: [
             .prominentButton(
                 id: "start",
                 title: AppStrings.localized("pomodoro.startFocus"),
                 symbol: "play.fill"
-            ) { [context] in
-                context.feedbackRouter.perform { try store.startPomodoro(taskID: task.id) }
-            },
-        ])
+            ) { [context] in context.startFocus(task) },
+        ])]
     }
 
     private func withoutTasks() -> ListSection {

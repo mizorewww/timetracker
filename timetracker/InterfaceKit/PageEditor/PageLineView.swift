@@ -427,6 +427,8 @@ extension PageLineView: UIGestureRecognizerDelegate {
         {
             return false
         }
+        // What is said below the title of the card is no part of it.
+        if isNext, detailsLabel.superview != nil, touch.location(in: detailsLabel).y >= 0, textView.isFirstResponder == false { return false }
         // A tap that just misses a button does not start editing.
         let point = touch.location(in: topContainer)
         let actions = nextActionsContainer.convert(nextActionsContainer.bounds, to: topContainer)

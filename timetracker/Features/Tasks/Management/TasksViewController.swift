@@ -683,11 +683,14 @@ final class TasksViewController: SearchableListViewController {
                 in: context,
                 presenter: self
             )
-        } else if next.count == previous.count {
-            reorder(
-                from: previous, to: next, message: movedMessage(in: rowIDs, title: taskTitle), actionName: movedTaskActionName
-            ) {
-                try $0.reorderRootTasks(categoryID: section.categoryID, orderedIDs: $1)
+        } else if next != previous, let movedID = movedRowID.flatMap(UUID.init), next.contains(movedID),
+                  let snapshot = context.feedbackRouter.perform({
+                      try store.moveTasks(taskIDs: [movedID], to: .root(categoryID: section.categoryID), orderedDestinationIDs: next)
+                  })
+        {
+            context.registerUndo(name: movedTaskActionName, toastIn: self, message: movedMessage(in: rowIDs, title: taskTitle)) {
+                try $0.restoreTaskMove(snapshot)
+                return true
             }
         }
     }

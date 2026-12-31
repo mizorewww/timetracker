@@ -142,17 +142,6 @@ extension TimeTrackerStore {
         )
     }
 
-    func reorderRootTasks(categoryID: UUID?, orderedIDs: [UUID]) throws {
-        try performStoreCommand(
-            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
-            onError: handleStoreScopedTaskLifecycleError,
-            command: {
-                try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
-                    .reorderRootTasks(categoryID: categoryID, orderedIDs: orderedIDs)
-            }
-        )
-    }
-
     private func handleStoreScopedTaskLifecycleError(_ error: Error) {
         if error is TaskLifecycleMutationError || error is TaskRepositoryError {
             refreshStoreScopedTaskLifecycleReadModels()

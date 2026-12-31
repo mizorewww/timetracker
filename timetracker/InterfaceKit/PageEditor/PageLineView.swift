@@ -10,7 +10,7 @@ struct PageLineAttributeChips {
     let context: TaskAttributeContext
     let valuesWhenOpened: TaskAttributeValues
     weak var presenter: UIViewController?
-    let onChange: (TaskAttributeValues) -> Void
+    let onChange: (TaskAttributeValues) -> Bool
     let onToggleSkip: (TaskOccurrenceSkip) -> Void
     let onOpen: () -> Void
 }

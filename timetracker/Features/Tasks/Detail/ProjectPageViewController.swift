@@ -360,7 +360,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 self?.openHeaderSymbolPicker()
             },
             onAttributesChange: { [weak self] nextValues in
-                self?.applyAttributes(nextValues, toTaskID: task.id)
+                self?.applyAttributes(nextValues, toTaskID: task.id) ?? false
             },
             onToggleSkip: { [context] in context.setSkipped($0) },
             addActions: addActions(to: task, showsNotes: showsNotes),
@@ -663,7 +663,7 @@ final class ProjectPageViewController: PageEditorViewController {
             valuesWhenOpened: task == nil ? values : attributesWhenOpened(of: id, now: values),
             presenter: self,
             onChange: { [weak self] nextValues in
-                self?.applyAttributes(nextValues, toTaskID: id)
+                self?.applyAttributes(nextValues, toTaskID: id) ?? false
             },
             onToggleSkip: { [context] in context.setSkipped($0) },
             onOpen: { [weak self] in self?.openSubtask(id) }
@@ -996,30 +996,30 @@ final class ProjectPageViewController: PageEditorViewController {
         return [reason, next].compactMap(\.self).joined(separator: "\n")
     }
 
-    private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID) {
-        guard var task = store.task(for: shownTaskID) else { return }
+    private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID) -> Bool {
+        guard var task = store.task(for: shownTaskID) else { return false }
         let changedRule = nextValues.recurrence
         let changesRule = attributeValues(of: task).recurrence != changedRule
         if changesRule, let repeatingTask = store.task(for: store.repeatingTaskID(for: shownTaskID)) { task = repeatingTask }
         let previous = TaskAttributeValues(draft: store.editorDraft(for: task))
         var nextValues = changesRule ? previous : nextValues
         nextValues.recurrence = changesRule ? changedRule : previous.recurrence
-        guard previous != nextValues else { return }
+        guard previous != nextValues else { return true }
         let change = Self.attributeChange(from: previous, to: nextValues)
         let message = String(format: AppStrings.localized("project.undo.taskFormat"), task.title, change.message)
         let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, change.name)
-        if TaskAttributeChipsView.save(
+        guard TaskAttributeChipsView.save(
             values: nextValues,
             forTaskID: task.id,
             in: context,
             name: actionName,
             toastMessage: message
-        ) == false {
-            reload()
-        } else if store.isTaskDetailRouteValid(shownTaskID) == false {
+        ) else { return false }
+        if store.isTaskDetailRouteValid(shownTaskID) == false {
             // Without a rule the day goes on as the task itself.
             store.openTaskDetail(task.id, in: returnDestination, fromTask: store.openTaskPaths[returnDestination]?.last)
         }
+        return true
     }
 
     func skipAction(for task: TaskNode) -> RowAction? {

@@ -200,9 +200,10 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         // Far enough from Done below that a low tap on a chip does not create the task.
         chipsView.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 16, bottom: 24, trailing: 16)
         chipsView.onChange = { [weak self] values in
-            guard let self else { return }
+            guard let self else { return false }
             values.applying(to: &draft)
             updateDoneButton()
+            return true
         }
 
         divider.backgroundColor = .separator

@@ -8,7 +8,8 @@ final class TaskAttributeChipsView: UIView {
     private static let estimatePresetMinutes = [15, 30, 45, 60, 120]
 
     weak var presenter: UIViewController?
-    var onChange: ((TaskAttributeValues) -> Void)?
+    /// False when it was refused, so that the chips show what they did before.
+    var onChange: ((TaskAttributeValues) -> Bool)?
     var onToggleSkip: ((TaskOccurrenceSkip) -> Void)?
     /// What else a page can hold, offered by a chip of its own before the others.
     var addActions: [RowAction] = [] {
@@ -385,6 +386,7 @@ final class TaskAttributeChipsView: UIView {
         guard next != values else { return }
         let chips = [startButton, dueButton, remindButton, repeatButton, estimateButton, quantityButton]
         let shown = chips.map(\.accessibilityValue)
+        let previous = values
         values = next
         refreshAppearance()
         if let changed = zip(chips, shown).first(where: { $0.accessibilityValue != $1 })?.0 {
@@ -394,7 +396,10 @@ final class TaskAttributeChipsView: UIView {
             )
         }
         checkNotifications()
-        onChange?(next)
+        if onChange?(next) == false {
+            values = previous
+            refreshAppearance()
+        }
     }
 
     // MARK: - Start Day Menu

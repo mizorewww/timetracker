@@ -37,7 +37,7 @@ final class ProjectHeaderView: UIView {
         let onTitleEnd: () -> Void
         let onOpenParent: () -> Void
         let onSymbolTap: () -> Void
-        let onAttributesChange: (TaskAttributeValues) -> Void
+        let onAttributesChange: (TaskAttributeValues) -> Bool
         let onToggleSkip: (TaskOccurrenceSkip) -> Void
         let addActions: [RowAction]
         let onTimerTap: () -> Void

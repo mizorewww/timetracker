@@ -472,11 +472,11 @@ final class ProjectPageViewController: PageEditorViewController {
         var row = ListRow(
             id: rowID,
             content: [AnyHashable(content), menu.map(\.title)],
-            configuration: { [weak self] _ in
+            configuration: { [weak self] state in
                 ViewConfiguration<TaskLineRowView>(
                     insets: .init(top: 0, leading: 16, bottom: 0, trailing: 12), leadingOutset: CompletionButton.leadingInset
                 ) { view in
-                    view.configure(content)
+                    view.configure(content, isSelecting: state.isEditing)
                     view.onToggle = {
                         guard let self, let latest = self.store.task(for: task.id) else { return }
                         TaskActions.toggleCompleted([latest], in: self.context)

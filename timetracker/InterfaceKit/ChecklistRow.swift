@@ -69,8 +69,10 @@ final class CompletionButton: PressableButton {
 
     /// `animated` is for the user's own change; a reused row just shows its state.
     /// The items of a checklist are square, so that they are no tasks at a glance.
-    /// One that cannot be ticked is dashed. It still answers why.
-    func configure(isCompleted: Bool, isAvailable: Bool = true, colorHex: String, isSquare: Bool = false, animated: Bool) {
+    /// A task has its color before it is done as well. One that cannot be ticked is dashed. It still answers why.
+    func configure(
+        isCompleted: Bool, isAvailable: Bool = true, colorHex: String, isSquare: Bool = false, isTask: Bool = true, animated: Bool
+    ) {
         let state = isCompleted ? "completed" : "incomplete"
         accessibilityValue = AppStrings.localized("editor.checklist.state.\(state)")
         accessibilityHint = isAvailable == false ? nil : AppStrings.localized(
@@ -81,7 +83,7 @@ final class CompletionButton: PressableButton {
             withConfiguration: UIImage.SymbolConfiguration(textStyle: .title3)
         )
         configuration?.symbolContentTransition = animated ? Motion.symbolReplacement : nil
-        configuration?.baseForegroundColor = isCompleted
+        configuration?.baseForegroundColor = isCompleted || isTask && isAvailable
             ? UIColor.task(hex: ChecklistVisualSanitizer.sanitizedColor(colorHex)) ?? .tintColor
             : .secondaryLabel
     }
@@ -192,7 +194,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         self.content = content
         updateTrailing(isEditing: titleView.isFirstResponder)
         completionButton.configure(
-            isCompleted: content.isCompleted, colorHex: content.colorHex, isSquare: content.isSquare,
+            isCompleted: content.isCompleted, colorHex: content.colorHex, isSquare: content.isSquare, isTask: false,
             animated: isSameItem && window != nil
         )
         completionButton.accessibilityIdentifier = content.identifierPrefix.map { "\($0).completion.\(content.id)" }

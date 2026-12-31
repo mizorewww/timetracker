@@ -24,6 +24,8 @@ final class TasksViewController: SearchableListViewController {
 
     private var expandedCompletedSectionIDs: Set<String> = []
     private var finishedPlaces = FinishedPlaces()
+    /// A task that is done keeps its second line in that place, so that the rows below stay where they were.
+    private var openDetails: [String: String] = [:]
     private var inlineAddSectionID: String?
     /// Every new project is typed in a row of its own. Clearing one while keys are still
     /// on their way would lose them.
@@ -70,6 +72,7 @@ final class TasksViewController: SearchableListViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         finishedPlaces.settle()
+        openDetails = [:]
         reload()
     }
 
@@ -405,87 +408,49 @@ final class TasksViewController: SearchableListViewController {
         let displayTask = target.displayTask
         let actionTask = target.actionTask
         let identity = store.taskIdentityPresentation(for: displayTask)
-        let subtaskProgress = store.subtaskProgress(for: displayTask.id)
-        let activeSegment = store.activeSegment(for: actionTask.id)
-        let hasRunningDescendant = activeSegment == nil && store.hasActiveTimer(inTaskSubtree: displayTask.id)
-
-        let trailing: ProjectListRowContent.Trailing
-        let trailingSpoken: String?
-        if let activeSegment {
-            trailing = .running(startedAt: activeSegment.startedAt)
-            trailingSpoken = AppStrings.running
-        } else if let completedAt = actionTask.completedAt {
-            let dateText = TaskAttributeFormatter.completedDateText(completedAt)
-            trailing = .completedDate(dateText)
-            trailingSpoken = String(format: AppStrings.localized("tasks.completedOnFormat"), dateText)
-        } else if let subtaskProgress {
-            trailing = .subtasks(label: subtaskProgress.label, hasRunningDescendant: hasRunningDescendant)
-            trailingSpoken = ListFormatter.localizedString(byJoining: [
-                subtaskProgress.spokenLabel,
-                hasRunningDescendant ? AppStrings.running : nil,
-            ].compactMap(\.self))
-        } else if store.isTaskAvailableForTracking(actionTask) {
-            trailing = .timer(store.timerActionKind(for: actionTask))
-            trailingSpoken = nil
-        } else {
-            trailing = .none
-            trailingSpoken = nil
-        }
+        let subtasks = actionTask.isCompleted ? nil : store.subtaskProgress(for: displayTask.id)
+        let segment = store.activeSegment(for: actionTask.id)
+        let completedText = actionTask.completedAt.map { TaskAttributeFormatter.completedDateText($0) }
 
         let now = Date()
         // Only a start day still ahead matters here.
         let startDayKey = displayTask.startDayKey.flatMap { $0 > TaskAttributeFormatter.todayDayKey(now: now) ? $0 : nil }
-        let dates = actionTask.isCompleted ? [] : [
+        let detail = actionTask.isCompleted ? openDetails[rowID] ?? "" : [
+            showsParentPath ? identity.parentPath : nil,
             TaskAttributeFormatter.startDayText(dayKey: startDayKey, now: now),
             displayTask.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
             TaskAttributeFormatter.plannedText(starts: plannedLines[displayTask.id]?.compactMap(\.startsAt) ?? [], now: now),
-        ].compactMap(\.self)
-
-        let parentPath = showsParentPath ? identity.parentPath : nil
-        let spokenValue = ListFormatter.localizedString(byJoining: ([
-            parentPath,
-            target.isRepeating ? AppStrings.localized("task.recurrence.row.generated") : nil,
-            trailingSpoken,
-        ] + dates).compactMap(\.self))
-
-        let content = ProjectListRowContent(
+        ].compactMap(\.self).joined(separator: " · ")
+        openDetails[rowID] = detail
+        let content = TaskLineRowView.Content(
             taskID: displayTask.id,
-            actionTaskID: actionTask.id,
             title: identity.title,
-            visual: identity.visual,
-            parentPath: parentPath,
-            dates: dates.isEmpty ? nil : dates.joined(separator: " · "),
-            isOverdue: displayTask.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } ?? false,
             isRepeating: target.isRepeating,
             isCompleted: actionTask.isCompleted,
-            trailing: trailing,
-            accessibilityValue: spokenValue.isEmpty ? nil : spokenValue,
-            accessibilityHint: AppStrings.localized("tasks.openDetail")
+            colorHex: identity.visual.colorHex,
+            detail: detail,
+            isLate: actionTask.isCompleted == false && displayTask.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true,
+            note: segment == nil ? completedText ?? subtasks?.label : nil,
+            spokenNote: completedText.map { String(format: AppStrings.localized("tasks.completedOnFormat"), $0) } ?? subtasks?.spokenLabel,
+            hasRunningSubtask: segment == nil && store.hasActiveTimer(inTaskSubtree: displayTask.id),
+            runningSince: segment?.startedAt,
+            timerKind: segment != nil ? .stop
+                : actionTask.isCompleted == false && store.isTaskAvailableForTracking(actionTask) ? store.timerActionKind(for: actionTask) : nil
         )
 
         let actions = rowActions(for: displayTask, rowID: rowID)
         var row = ListRow(
             id: rowID,
-            content: [AnyHashable(content), actions.leading.map(\.title), actions.trailing.map(\.title)],
-            configuration: { [weak self] state in
-                let hasTimerButton = switch content.trailing {
-                case .timer, .running: true
-                default: false
-                }
-                return ViewConfiguration<ProjectListRowView>(
-                    insets: NSDirectionalEdgeInsets(
-                        top: 8,
-                        leading: 16,
-                        bottom: 8,
-                        trailing: hasTimerButton ? 8 : 16
-                    ),
-                    // As with a timer button, which goes when the task is done.
-                    minimumHeight: Theme.minimumTarget + 16
+            // The task that is timed changes at midnight.
+            content: [AnyHashable(content), actionTask.id, actions.leading.map(\.title), actions.trailing.map(\.title)],
+            configuration: { [context] state in
+                ViewConfiguration<TaskLineRowView>(
+                    insets: .init(top: 0, leading: 16, bottom: 0, trailing: content.timerKind == nil ? 16 : 8),
+                    leadingOutset: CompletionButton.leadingInset
                 ) { view in
                     view.configure(content, isSelecting: state.isEditing)
-                    view.onTimer = {
-                        self?.context.toggleTimer(for: actionTask.id)
-                    }
+                    view.onToggle = actions.leading.first?.handler
+                    view.onTimer = { context.toggleTimer(for: actionTask.id) }
                 }
             },
             identifier: "tasks.row.\(displayTask.id.uuidString)",

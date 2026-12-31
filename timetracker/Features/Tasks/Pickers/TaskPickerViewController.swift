@@ -144,8 +144,9 @@ final class TaskPickerViewController: SearchableListViewController {
             // Shown in the running section.
             if mode == .timer, openedWith.timers.contains(where: { store.repeatingTaskID(for: $0.taskID) == taskID }) { return false }
             return availableTaskIDs.contains(chosenID) || selected.contains(taskID)
-                || (mode == .timer && isInTree == false && query.isEmpty == false && isWaitingForFirstDay(taskID))
+                || (isInTree == false && query.isEmpty == false && mode.refusal(of: chosenID, in: store) != nil)
         }
+        var hasChoice = false
         func row(
             for taskID: UUID,
             choosing chosenID: UUID,
@@ -153,7 +154,8 @@ final class TaskPickerViewController: SearchableListViewController {
             timedBy segment: TimeSegment? = nil,
             isCompactSuggestion: Bool = false
         ) -> ListRow? {
-            store.task(for: taskID).map { task in
+            hasChoice = hasChoice || segment != nil || availableTaskIDs.contains(chosenID)
+            return store.task(for: taskID).map { task in
                 self.row(
                     for: task,
                     choosing: chosenID,
@@ -266,7 +268,8 @@ final class TaskPickerViewController: SearchableListViewController {
         ))
         sections.removeAll { $0.rows.isEmpty && $0.id != Self.checklistChoiceID }
         if sections.last?.id == Self.checklistChoiceID { sections.removeLast() }
-        if query.isEmpty == false, sections.isEmpty {
+        // What is found but cannot be chosen says why.
+        if query.isEmpty == false, hasChoice == false, sections.contains(where: { $0.id == "running" || $0.id == "categories" }) == false {
             let searchQuery = query
             if mode == .timer {
                 let title = String(format: AppStrings.localized("timer.picker.createAndStartFormat"), searchQuery)
@@ -302,11 +305,6 @@ final class TaskPickerViewController: SearchableListViewController {
             }
         }
         return sections
-    }
-
-    /// It is found by searching, and says why it cannot be timed: a second one would be made otherwise.
-    private func isWaitingForFirstDay(_ taskID: UUID) -> Bool {
-        store.visibleTaskIDs.contains(taskID) && store.taskDomainStore.recurrence.completionObstacle(of: taskID) == .futureDay
     }
 
     private static let checklistChoiceID = "checklistChoice"
@@ -493,10 +491,9 @@ final class TaskPickerViewController: SearchableListViewController {
         let selectionStatus = mode.allowsMultipleSelection
             ? AppStrings.localized(isSelected ? "taskPicker.selection.selected" : "taskPicker.selection.notSelected")
             : nil
-        let unavailableReason = AppStrings.localized(
-            store.isTaskRecurrenceTemplate(task)
-                ? TaskTrackingObstacle.futureDay.rawValue
-                : "task.parentUnavailable"
+        let refusal = isAvailable || isRunning || tree != nil ? nil : mode.refusal(of: chosenID, in: store)
+        let unavailableReason = refusal ?? AppStrings.localized(
+            store.visibleTaskIDs.contains(taskID) ? "task.parentUnavailable" : TaskTrackingObstacle.archived.rawValue
         )
 
         let timerButton: TaskRowContent.Timer?
@@ -558,13 +555,13 @@ final class TaskPickerViewController: SearchableListViewController {
         // The same count as in the project list, which leaves out checklists.
         let subtaskProgress = isCompactSuggestion ? nil : store.subtaskProgress(for: taskID)
         if isCompactSuggestion == false {
-            content.trailingCaption = subtaskProgress?.label
+            content.trailingCaption = refusal ?? subtaskProgress?.label
             content.checklist = store.checklistProgress(for: task)
-            if mode.isSkipped(chosenID, in: store) {
+            if refusal == nil, mode.isSkipped(chosenID, in: store) {
                 content.note = .init(symbol: "forward.end", text: AppStrings.localized("project.occurrences.status.skipped"))
             } else if store.isTaskRecurrenceTemplate(task) || store.isGeneratedRecurrenceTask(taskID: taskID) {
                 content.note = .init(symbol: "repeat", text: AppStrings.localized("task.recurrence.row.generated"))
-            } else if task.isCompleted {
+            } else if refusal == nil, task.isCompleted {
                 content.note = .init(
                     symbol: "checkmark.circle", text: AppStrings.localized("editor.checklist.state.completed")
                 )
@@ -581,7 +578,6 @@ final class TaskPickerViewController: SearchableListViewController {
         } else if isCompactSuggestion == false, let seconds = store.rollup(for: taskID)?.workedSeconds, seconds > 0 {
             content.workedSeconds = seconds
         }
-        if mode == .timer, isWaitingForFirstDay(taskID) { content.trailingCaption = AppStrings.localized("page.meta.notTimedYet") }
         // A timer is chosen outside the running section.
         if mode != .timer { content.isRunning = tree.map(store.showsRunningMark) ?? isRunning }
         content.isChosen = isSelected

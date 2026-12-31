@@ -9224,6 +9224,29 @@
         }
       }
     },
+    "page.picker.notOnDay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not on that day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "那天没有这个任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "那天沒有這個任務"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "page.placeholder.emptyStep": {
       "extractionState": "manual",
       "localizations": {

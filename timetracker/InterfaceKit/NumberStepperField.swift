@@ -18,6 +18,8 @@ final class NumberStepperField: UIStackView {
     init(title: String, range: ClosedRange<Int>, step: Int = 1, unit: String? = nil) {
         super.init(frame: .zero)
         field.keyboardType = .numberPad
+        // It is chosen whole, and there a tap on the number would meet the button.
+        field.clearButtonMode = .never
         field.maximumDigits = String(range.upperBound).count
         field.textAlignment = .center
         field.borderStyle = .roundedRect
@@ -37,9 +39,9 @@ final class NumberStepperField: UIStackView {
         stepper.stepValue = Double(step)
         stepper.onlyAction(for: .valueChanged) { [weak self] in
             guard let self else { return }
-            // Read first: closing the keyboard may show the old value again.
             let value = Int(stepper.value)
-            field.resignFirstResponder()
+            field.text = "\(value)"
+            if field.isEditing { field.selectAll(nil) }
             onChange?(value)
         }
         (field.accessibilityLabel, stepper.accessibilityLabel) = (title, title)
@@ -53,6 +55,13 @@ final class NumberStepperField: UIStackView {
 
     @available(*, unavailable)
     required init(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Opens the keyboard with a sheet that is no higher than this field needs, and keeps it open. The sheet
+    /// stands on the keyboard, so that the field would move away from the finger if it opened or closed later.
+    func beginEditing() {
+        field.inputAccessoryView = nil
+        field.becomeFirstResponder()
+    }
 
     func show(_ value: Int) {
         field.setTextIfNeeded(value == 0 ? "" : "\(value)")

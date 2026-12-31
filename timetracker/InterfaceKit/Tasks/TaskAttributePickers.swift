@@ -16,9 +16,8 @@ enum TaskAttributeSheetPresenter {
                 let desired = (contentHeight > 0 ? contentHeight : 420) + barHeight
                 return min(desired, context.maximumDetentValue)
             }
-            sheet.detents = [fit, .large()]
+            sheet.detents = [fit]
             sheet.prefersGrabberVisible = true
-            sheet.prefersScrollingExpandsWhenScrolledToEdge = true
         }
         presenter.present(navigation, animated: true)
     }
@@ -272,6 +271,11 @@ final class TaskDurationPickerViewController: TaskAttributeSheetViewController {
         scrollAttributeContent(stack)
     }
 
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        row.control.beginEditing()
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: stack, minimumHeight: 100)
@@ -367,6 +371,11 @@ final class CustomRecurrenceViewController: TaskAttributeSheetViewController {
             draft.weekdayMask = defaultWeekdayBit()
         }
         refreshUI()
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        intervalRow.control.beginEditing()
     }
 
     override func viewDidLayoutSubviews() {

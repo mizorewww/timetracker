@@ -5,13 +5,17 @@ import UIKit
 /// a finger reaches what is below it.
 final class ToastView: UIVisualEffectView {
     private static let duration: Duration = .seconds(3)
+    private weak var page: UIViewController?
 
     /// `bottomBar` is one of the page itself, above the bars around it.
     static func show(_ message: String, on page: UIViewController, above bottomBar: UIView?) {
         guard let window = page.viewIfLoaded?.window else { return }
         dismiss(in: window)
         let toast = ToastView(message: message)
+        toast.page = page
         window.addSubview(toast)
+        let area = page.view.convert(page.view.safeAreaLayoutGuide.layoutFrame, to: window)
+        let bottom = bottomBar.map { $0.convert($0.bounds, to: window).minY } ?? area.maxY
         toast.snp.makeConstraints { make in
             make.centerX.equalTo(page.view.safeAreaLayoutGuide)
             make.width.lessThanOrEqualTo(page.view.safeAreaLayoutGuide).offset(-32)
@@ -19,6 +23,10 @@ final class ToastView: UIVisualEffectView {
             make.bottom.lessThanOrEqualTo(window.keyboardLayoutGuide.snp.top).offset(-12)
             // Weak, so that it does not pull the bar down.
             make.bottom.equalTo(bottomBar?.snp.top ?? page.view.safeAreaLayoutGuide.snp.bottom).offset(-12).priority(.low)
+            // Where it was, once another page took the place of this one.
+            make.centerX.equalTo(window.snp.leading).offset(area.midX).priority(1)
+            make.width.lessThanOrEqualTo(area.width - 32)
+            make.bottom.equalTo(window.snp.top).offset(bottom - 12).priority(1)
         }
         toast.alpha = 0
         UIView.animate(withDuration: 0.2) { toast.alpha = 1 }
@@ -29,8 +37,11 @@ final class ToastView: UIVisualEffectView {
         }
     }
 
-    static func dismiss(in window: UIWindow?) {
-        for case let toast as ToastView in window?.subviews ?? [] { toast.removeFromSuperview() }
+    /// Only what is said on the pages of `sheet`, if that is given.
+    static func dismiss(in window: UIWindow?, on sheet: UINavigationController? = nil) {
+        for case let toast as ToastView in window?.subviews ?? [] where sheet == nil || toast.page?.navigationController === sheet {
+            toast.removeFromSuperview()
+        }
     }
 
     private init(message: String) {

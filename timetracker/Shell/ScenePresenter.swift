@@ -12,6 +12,11 @@ final class SheetNavigationController: UINavigationController, RoutedSheet {
     /// Presents the sheets this one opens on top of itself.
     var nestedPresenter: ScenePresenter?
 
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isBeingDismissed { ToastView.dismiss(in: view.window, on: self) }
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         if isBeingDismissed { onDismissed?() }

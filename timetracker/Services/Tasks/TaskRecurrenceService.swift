@@ -325,8 +325,7 @@ nonisolated struct TaskRecurrenceService {
     }
 
     /// `isNew` when the rule was not on this day until now, and `isStart` when
-    /// the task just began to repeat: one that was done before has also done the
-    /// day it starts on.
+    /// the task just began to repeat: one that was done on that day has done it.
     private func generateToday(
         _ rule: TaskRecurrenceRule, templates: Templates, isNew: Bool, isStart: Bool = false
     ) throws -> Set<StoreDomainEvent> {
@@ -344,7 +343,9 @@ nonisolated struct TaskRecurrenceService {
             return []
         }
         let task = try insertDay(dayKey, of: rule, template: template).task
-        if isStart, let completedAt = template.completedAt {
+        if isStart, let completedAt = template.completedAt,
+           TaskRecurrenceDayKey.value(for: completedAt, timeZone: TimeZone(identifier: rule.timeZoneIdentifier) ?? .current) == dayKey
+        {
             task.completedAt = completedAt
             task.markMutated(at: now, deviceID: deviceID)
         }

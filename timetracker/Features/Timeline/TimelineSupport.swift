@@ -242,7 +242,7 @@ final class TimelinePlanActions {
             }
             return String(format: AppStrings.localized(isCompleted ? "timeline.undo.partDoneFormat" : "timeline.undo.partReopenedFormat"), title, Self.placeText(PlanChange.Line(line, title: title), from: Calendar.current.startOfDay(for: Date())))
         }
-        return context.setCompletionWithUndo(name: name, about: day, toastIn: showsToast ? toastHost : nil, toastMessage: message(), onUndone: { [onUndoNavigate] in
+        return context.setCompletionWithUndo(name: name, about: day, toastIn: showsToast ? toastHost : nil, toastMessage: isCompleted ? store.completedMessage(message(), taskID: store.workTask(of: line)?.id) : message(), onUndone: { [onUndoNavigate] in
             if reveals { onUndoNavigate?(lineID, day) }
             onUndone?()
         }) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }

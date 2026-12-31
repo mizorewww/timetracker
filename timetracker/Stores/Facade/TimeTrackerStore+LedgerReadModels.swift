@@ -23,6 +23,12 @@ extension TimeTrackerStore {
         activeSegments.first { $0.taskID == taskID }
     }
 
+    /// `message` that a task was completed. That does not stop its timer, so it says when one still runs.
+    func completedMessage(_ message: String, taskID: UUID?) -> String {
+        guard let taskID, activeSegment(for: taskID) != nil else { return message }
+        return String(format: AppStrings.localized("tasks.undo.stillTimedFormat"), message)
+    }
+
     /// The timer that ended last and `canResume`.
     var previousTimer: PreviousTimer? {
         let now = Date()

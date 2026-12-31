@@ -167,7 +167,7 @@ struct TaskActions {
             try context.store.setTasksCompleted(taskIDs: ids, isCompleted: completes)
         }) else { return }
         onPerformed?()
-        let message = ids.count == 1
+        var message = ids.count == 1
             ? String(format: AppStrings.localized(completes ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
             : String.localizedStringWithFormat(AppStrings.localized("tasks.undo.completedCountFormat"), ids.count)
         let actionName = ids.count == 1
@@ -176,6 +176,7 @@ struct TaskActions {
                 AppStrings.localized(completes ? "undo.task.completeCountFormat" : "undo.task.reopenCountFormat"),
                 ids.count
             )
+        if completes, ids.count == 1 { message = context.store.completedMessage(message, taskID: first.id) }
         context.registerUndo(name: actionName, toastIn: presenter, message: message) {
             try $0.restoreCompletion(change)
             return true

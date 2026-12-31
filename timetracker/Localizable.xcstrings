@@ -19298,6 +19298,29 @@
         }
       }
     },
+    "tasks.undo.stillTimedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, still being timed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，仍在计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，仍在計時"
+          }
+        }
+      }
+    },
     "tasks.undo.unfavoritedFormat": {
       "extractionState": "manual",
       "localizations": {

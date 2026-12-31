@@ -9040,6 +9040,29 @@
         }
       }
     },
+    "page.meta.notTimedYet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can be timed from its first day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到首日才能计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到首日才能計時"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "page.meta.wholeTaskDone": {
       "extractionState": "manual",
       "localizations": {

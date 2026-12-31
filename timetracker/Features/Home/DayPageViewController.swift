@@ -219,6 +219,9 @@ final class DayPageViewController: PageEditorViewController {
             case .futureDay: details.append(AppStrings.localized("page.meta.futureDay"))
             default: break
             }
+            if Calendar.current.isDateInToday(selectedDay), isCompleted == false, obstacle == nil, workTask.map(store.isTaskRecurrenceTemplate) == true {
+                details.append(AppStrings.localized("page.meta.notTimedYet"))
+            }
             if isStep, workTask?.isCompleted == true { details.append(AppStrings.localized("page.meta.wholeTaskDone")) }
             if let plan = store.plannedInterval(for: line) {
                 details.append(TimelinePlanActions.timeRangeText(

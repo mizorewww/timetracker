@@ -39,11 +39,6 @@ struct ViewConfiguration<Content: UIView>: UIContentConfiguration {
     }
 }
 
-/// Content whose buttons stand at the trailing edge of its row.
-protocol TrailingButtons: UIView {
-    var trailingButtons: [UIControl] { get }
-}
-
 private final class ViewConfigurationContentView<Content: UIView>: UIView, UIContentView {
     private let content: Content
     private var applied: ViewConfiguration<Content>
@@ -87,24 +82,6 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
             guard let next = newValue as? ViewConfiguration<Content> else { return }
             apply(next)
         }
-    }
-
-    /// All of a row that has one field belongs to the field, and the end of a row to its buttons: a tap beside them goes to the nearest one
-    /// and does not open the row.
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let hit = super.hitTest(point, with: event)
-        guard hit != nil, hit is UIControl == false else { return hit }
-        if let field = content as? FormTextField ?? (content as? TitledControlView<FormTextField>)?.control { return field }
-        if let text = content as? FormTextView, text.isEditable { return text }
-        guard let row = content as? TrailingButtons else { return hit }
-        let places = row.trailingButtons.filter { $0.window != nil && $0.isHidden == false }
-            .map { (button: $0, frame: convert($0.bounds, from: $0)) }
-        guard let start = places.map(\.frame.minX).min(), point.x >= start - Theme.minimumTarget / 2,
-              let nearest = places.min(by: { abs($0.frame.midX - point.x) < abs($1.frame.midX - point.x) }),
-              (nearest.frame.minY - 12 ... nearest.frame.maxY + 12).contains(point.y)
-              || (nearest.button as? PressableButton)?.fillsRowHeight == true
-        else { return hit }
-        return nearest.button
     }
 
     func supports(_ configuration: any UIContentConfiguration) -> Bool {

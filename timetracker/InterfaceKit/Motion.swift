@@ -133,13 +133,6 @@ final class RollingLabel: UIView {
 
 /// A button that gives way under the finger and springs back.
 class PressableButton: UIButton {
-    /// Takes touches from the top to the bottom of the row that it is in, as high as its text makes it.
-    var fillsRowHeight = false
-
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        super.point(inside: fillsRowHeight ? CGPoint(x: point.x, y: bounds.midY) : point, with: event)
-    }
-
     override var isHighlighted: Bool {
         didSet {
             guard oldValue != isHighlighted, UIAccessibility.isReduceMotionEnabled == false else { return }

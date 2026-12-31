@@ -89,7 +89,6 @@ final class TaskLineRowView: UIView {
             view.setContentHuggingPriority(.required, for: .horizontal)
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
-        for button in [completionButton, insertButton, timerButton] { button.fillsRowHeight = true }
         for view in [textStack, noteStack, insertButton, timerButton] { row.addArrangedSubview(view) }
         row.alignment = .top
         addSubview(completionButton)
@@ -191,8 +190,4 @@ final class TaskLineRowView: UIView {
         let margin = max(4, floor((circle.height - lineH) / 2))
         textStack.directionalLayoutMargins = .init(top: margin, leading: 0, bottom: margin, trailing: 4)
     }
-}
-
-extension TaskLineRowView: TrailingButtons {
-    var trailingButtons: [UIControl] { isSelecting ? [] : [insertButton, timerButton] }
 }

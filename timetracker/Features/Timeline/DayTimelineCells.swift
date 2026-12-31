@@ -64,7 +64,6 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
     private let noteLabel = UILabel()
     private lazy var textStack = UIStackView(arrangedSubviews: [metaLabel, titleLabel, noteLabel])
     private let checkboxButton = PressableButton()
-    private static let checkboxReach: CGFloat = 8
     private var isNarrow = false
     private var timeText = ""
     private var metaText = NSAttributedString()
@@ -203,9 +202,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
             $0.width.equalTo(narrow ? (lanes > 2 ? 6 : 8) : Self.standardCapsuleWidth)
         }
         checkboxButton.snp.remakeConstraints {
-            $0.height.equalTo(Theme.minimumTarget)
-            // Reaches over the end of the text, where a thumb that comes from the left lands.
-            $0.width.equalTo(Theme.minimumTarget + (narrow ? 0 : Self.checkboxReach))
+            $0.size.equalTo(Theme.minimumTarget)
             if narrow {
                 // Its circle stands clear of the bar.
                 $0.leading.equalToSuperview().offset(4)
@@ -223,14 +220,12 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
                 $0.bottom.lessThanOrEqualToSuperview().inset(Theme.minimumTarget)
             } else {
                 $0.leading.equalToSuperview().offset(Self.standardTextLeading)
-                // The circle is smaller than its button, which leaves it some room.
-                $0.trailing.equalTo(checkboxButton.snp.leading).offset(Self.checkboxReach)
+                $0.trailing.equalTo(checkboxButton.snp.leading)
                 $0.bottom.lessThanOrEqualToSuperview().inset(2)
             }
         }
 
         var check = UIButton.Configuration.bare
-        check.contentInsets.leading = narrow ? 0 : Self.checkboxReach
         check.image = UIImage(systemName: p.isCompleted ? "checkmark.circle.fill" : p.canComplete ? "circle" : "circle.dashed", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22))
         check.baseForegroundColor = p.isCompleted ? p.accentColor.withAlphaComponent(0.75) : p.accentColor
         checkboxButton.configuration = check

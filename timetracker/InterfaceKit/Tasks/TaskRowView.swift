@@ -470,10 +470,6 @@ final class TaskRowView: UIView {
     }
 }
 
-extension TaskRowView: TrailingButtons {
-    var trailingButtons: [UIControl] { [timerButton] }
-}
-
 private extension NSMutableAttributedString {
     func append(symbol: String, tint: UIColor) {
         let image = UIImage(

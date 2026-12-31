@@ -405,40 +405,12 @@ final class PageLineView: UIView {
     }
 }
 
-extension PageLineView: TrailingButtons {
-    var trailingButtons: [UIControl] {
-        contentRow.axis == .vertical || isSelecting ? [] : trailingStack.arrangedSubviews.compactMap { $0 as? UIControl }
-    }
-}
-
 extension PageLineView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        // The text itself takes a touch only while it is edited, or on a link.
-        if touch.view?.isDescendant(of: textView) == true { return false }
-        var view = touch.view
-        while let current = view, current !== self {
-            if current is UIControl { return false }
-            if current === attributeChipsView || current === fieldChips { return false }
-            view = current.superview
-        }
-        if attributeChipsView.superview != nil,
-           attributeChipsView.bounds.contains(touch.location(in: attributeChipsView))
-        {
-            return false
-        }
+        // The text itself takes a touch only while it is edited, or on a link, and the buttons take theirs.
+        guard let hit = touch.view, hit is UIControl == false,
+              [textView, attributeChipsView, fieldChips].allSatisfy({ hit.isDescendant(of: $0) == false }) else { return false }
         // What is said below the title of the card is no part of it.
-        if isNext, detailsLabel.superview != nil, touch.location(in: detailsLabel).y >= 0, textView.isFirstResponder == false { return false }
-        // A tap that just misses a button does not start editing.
-        let point = touch.location(in: topContainer)
-        let actions = nextActionsContainer.convert(nextActionsContainer.bounds, to: topContainer)
-        let timer = trailingStack.convert(trailingStack.bounds, to: topContainer)
-        if kind == .task, point.x < contentRow.frame.minX
-            || (nextActionsContainer.superview != nil && point.y >= actions.minY)
-            || (trailingStack.superview != nil
-                && (contentRow.axis == .vertical ? point.y >= timer.minY : point.x >= timer.minX))
-        {
-            return false
-        }
-        return textView.isFirstResponder == false || textView.bounds.contains(touch.location(in: textView)) == false
+        return isNext == false || touch.location(in: textView).y < textView.bounds.maxY
     }
 }

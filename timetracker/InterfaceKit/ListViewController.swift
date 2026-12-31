@@ -973,21 +973,11 @@ final class BottomToolbar: UIToolbar {
     }
 }
 
-/// Takes touches up to the edges of its row, where a thumb lands.
-private final class AccessoryMenuButton: RowMenuButton {
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        guard let superview else { return super.point(inside: point, with: event) }
-        let place = convert(point, to: superview)
-        let isBeyondStart = effectiveUserInterfaceLayoutDirection == .rightToLeft ? place.x <= frame.maxX : place.x >= frame.minX
-        return superview.bounds.contains(place) && isBeyondStart
-    }
-}
-
 private final class RowCell: UICollectionViewListCell {
     let icon = IconView()
 
     private(set) lazy var menuButton: UIButton = {
-        let button = AccessoryMenuButton(configuration: .plain())
+        let button = RowMenuButton(configuration: .plain())
         button.configuration?.image = UIImage(systemName: "ellipsis")
         // Without a text style of its own the symbol keeps the largest size it had.
         button.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .body)
@@ -1006,6 +996,10 @@ private final class RowCell: UICollectionViewListCell {
 
     var shownRowID: String?
     private var separatorLeading: NSLayoutConstraint?
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        rowTarget(at: point, hit: super.hitTest(point, with: event), parts: [contentView] + subviews.filter { $0 is UIControl })
+    }
 
     /// A ring that keeps clear of the round corners of a card.
     override func layoutSubviews() {

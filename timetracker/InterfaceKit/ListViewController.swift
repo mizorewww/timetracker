@@ -305,6 +305,21 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         dataSource.indexPath(for: id).flatMap(collectionView.cellForItem)
     }
 
+    /// Which row a cell shows now, or which section a header or a footer belongs to.
+    func contentID(of view: UICollectionReusableView) -> String? {
+        if let cell = view as? UICollectionViewCell, let path = collectionView.indexPath(for: cell) {
+            return dataSource.itemIdentifier(for: path)
+        }
+        let kinds = [UICollectionView.elementKindSectionHeader, UICollectionView.elementKindSectionFooter]
+        for kind in kinds {
+            let path = collectionView.indexPathsForVisibleSupplementaryElements(ofKind: kind).first {
+                collectionView.supplementaryView(forElementKind: kind, at: $0) === view
+            }
+            if let id = path.flatMap({ dataSource.sectionIdentifier(for: $0.section) }) { return kind + id }
+        }
+        return nil
+    }
+
     func index(ofSection id: String) -> Int? {
         dataSource.snapshot().indexOfSection(id)
     }

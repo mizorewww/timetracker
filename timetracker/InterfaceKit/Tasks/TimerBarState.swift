@@ -16,7 +16,7 @@ enum TimerBarMode: Equatable {
 
     case hidden
     case running(Running)
-    case recentlyStopped(PreviousTimer, otherRunningCount: Int)
+    case recentlyStopped(PreviousTimer)
     case idle(PreviousTimer)
 
     static func resolve(store: TimeTrackerStore) -> Self {
@@ -24,13 +24,7 @@ enum TimerBarMode: Equatable {
         _ = store.analyticsRevision
         _ = store.taskReadModelRevision
         let activeSegments = store.activeSegments
-        // The next timer does not take its place by itself, or a second tap would stop that one too.
-        if let stopped = store.recentlyStoppedTimer,
-           let record = store.stoppedTimerRecord,
-           activeSegments.allSatisfy({ $0.createdAt <= stopped.stoppedAt })
-        {
-            return .recentlyStopped(record, otherRunningCount: activeSegments.count)
-        }
+        if activeSegments.isEmpty, let record = store.stoppedTimerRecord { return .recentlyStopped(record) }
         if let latest = activeSegments.current {
             let display = store.display(for: latest)
             let focusRun = store.focusRun(of: latest)

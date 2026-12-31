@@ -72,28 +72,19 @@ extension TimeTrackerStore {
 extension SceneContext {
     /// For every button that starts or stops: stops the task's running timer, or
     /// starts (or switches to) the task.
-    ///
-    /// The second half of a double tap would take back the first, so it is ignored.
-    /// A command never is.
     func toggleTimer(
         for taskID: UUID,
         movesToToday: Bool = false,
         alongside: Bool = false,
         onStart: @escaping () -> Void = {}
     ) {
-        func isJustNow(_ date: Date?) -> Bool {
-            date.map { (0 ..< 1).contains(Date().timeIntervalSince($0)) } ?? false
-        }
         if let segment = store.activeSegment(for: taskID) {
-            guard !isJustNow(segment.createdAt) else { return }
             stop(segment)
         } else {
-            let stoppedAt = store.lastStop(of: taskID)
-            guard !isJustNow(stoppedAt) else { return }
             start(
                 taskID: taskID, movesToToday: movesToToday,
                 // One that was stopped beside others goes on beside them: it may only be a tap too many.
-                alongside: alongside || stoppedAt != nil && store.activeSegments.isEmpty == false, onStart: onStart
+                alongside: alongside || store.lastStop(of: taskID) != nil && store.activeSegments.isEmpty == false, onStart: onStart
             )
         }
     }

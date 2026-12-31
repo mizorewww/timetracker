@@ -83,7 +83,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             name: UIApplication.didBecomeActiveNotification,
             object: nil
         )
-        NotificationCenter.default.addObserver(self, selector: #selector(leaveStoppedTimer), name: .windowTouchDidEnd, object: nil)
     }
 
     @available(*, unavailable)
@@ -107,18 +106,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     }
 
     @objc private func handleDidBecomeActive() {
-        leaveStoppedTimer()
-        refresh()
-    }
-
-    /// What the bar shows after a stop does not change by itself, only once the finger has moved on
-    /// to something else. While no other timer waits to be shown, there is time to write the note.
-    @objc private func leaveStoppedTimer() {
-        guard isEditingNote == false, let stopped = store.recentlyStoppedTimer,
-              LastTouch.area(in: self)?.intersects(bounds) != true,
-              store.activeSegments.isEmpty == false || stopped.stoppedAt.timeIntervalSinceNow < -5 * 60
-        else { return }
-        store.finishRecentlyStoppedTimer(saveDraft: true)
+        if isEditingNote == false, let stopped = store.recentlyStoppedTimer, stopped.stoppedAt.timeIntervalSinceNow < -5 * 60 {
+            store.finishRecentlyStoppedTimer(saveDraft: true)
+        }
         refresh()
     }
 
@@ -301,7 +291,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             bodyControl.accessibilityValue = nil
 
         case let .running(running):
-            let showsMore = running.otherRunningCount > 0
+            let details = [
+                running.otherRunningCount > 0 ? TimersText.more(running.otherRunningCount) : nil,
+            ].compactMap(\.self)
 
             bodyControl.hide(when: false)
             noteStack.hide(when: true)
@@ -311,34 +303,27 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             elapsedLabel.configure(startedAt: running.startedAt, endedAt: running.endsAt)
             // Which timer Stop ends comes first where there is no room for more.
             elapsedLabel.hide(when: isInline && isAccessibilitySize)
-            if showsMore {
-                showDetail(singleLine
+            showDetail(
+                singleLine && running.otherRunningCount > 0
                     ? [" · \(TimersText.moreShort(running.otherRunningCount))", ""]
-                    : [" · \(TimersText.more(running.otherRunningCount))"])
-            } else {
-                showDetail([""])
-            }
+                    : [details.map { " · \($0)" }.joined()]
+            )
             detailRow.hide(when: false)
 
             configurePrimaryButton(
                 symbol: "stop.fill",
                 tint: .systemRed,
-                label: AppStrings.localized("timer.action.stop")
+                label: String(format: AppStrings.localized("timer.action.stopTaskFormat"), running.title)
             )
             bodyControl.accessibilityLabel = running.title
             bodyControl.accessibilityValue = nil
             bodyControl.accessibilityValueBlock = {
-                let elapsed = ElapsedTimeLabel.formattedText(startedAt: running.startedAt, endedAt: running.endsAt)
-                if running.otherRunningCount > 0 {
-                    let more = TimersText.more(running.otherRunningCount)
-                    return "\(elapsed), \(more)"
-                }
-                return elapsed
+                ([ElapsedTimeLabel.formattedText(startedAt: running.startedAt, endedAt: running.endsAt)] + details).joined(separator: ", ")
             }
             bodyControl.largeContentTitle = running.title
             bodyControl.largeContentImage = UIImage(systemName: running.visual.symbolName)
 
-        case let .recentlyStopped(stopped, otherRunningCount):
+        case let .recentlyStopped(stopped):
             elapsedLabel.stop()
             iconView.configure(TaskVisualPresentation(iconName: stopped.iconName, colorHex: stopped.colorHex))
             iconView.hide(when: singleLine)
@@ -347,17 +332,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             // The name has the line to itself.
             titleLabel.text = stopped.title
             elapsedLabel.hide(when: true)
-            // One line has no room for the name, the note and how many more run.
-            let detail = AppStrings.localized(
-                !singleLine ? "timerBar.stoppedNotePlaceholder" : otherRunningCount > 0 ? "timer.stopped" : "timerBar.stoppedShort"
-            )
-            if otherRunningCount > 0 {
-                showDetail(singleLine
-                    ? ["\(detail) · \(TimersText.moreShort(otherRunningCount))", detail]
-                    : ["\(detail) · \(TimersText.more(otherRunningCount))"])
-            } else {
-                showDetail([detail])
-            }
+            showDetail([AppStrings.localized(singleLine ? "timerBar.stoppedShort" : "timerBar.stoppedNotePlaceholder")])
             detailRow.hide(when: false)
 
             bodyControl.hide(when: isEditingNote)
@@ -459,11 +434,11 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case let .running(running):
             guard let segment = store.activeSegments.first(where: { $0.id == running.segmentID }) else { return }
             context.toggleTimer(for: segment.taskID)
-        case let .recentlyStopped(stopped, otherRunningCount):
+        case let .recentlyStopped(stopped):
             if isEditingNote {
                 finishInlineEditing(save: true)
             } else {
-                context.toggleTimer(for: stopped.taskID, movesToToday: true, alongside: otherRunningCount > 0)
+                context.toggleTimer(for: stopped.taskID, movesToToday: true)
             }
         case let .idle(previous):
             context.toggleTimer(for: previous.taskID, movesToToday: true)
@@ -473,7 +448,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     // MARK: - Inline Note Editing
 
     private func beginInlineEditing() {
-        guard isEditingNote == false, case let .recentlyStopped(stopped, _) = currentMode else { return }
+        guard isEditingNote == false, case let .recentlyStopped(stopped) = currentMode else { return }
         isEditingNote = true
         noteField.text = store.recentlyStoppedDraftNote ?? stopped.note
         onWillBeginInlineEditing?()

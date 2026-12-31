@@ -678,7 +678,13 @@ class PageEditorViewController: ListViewController {
     }
 
     func swapNext(currentID: UUID, with candidateID: UUID) {
-        commit(name: undoName("undo.task.moveFormat", line: candidateID)) { $0.moving(lineID: candidateID, before: currentID) }
+        // The first open line is the next one, so it has to move.
+        let names = [candidateID, currentID].compactMap { id in lines.first { $0.id == id }.map(shortName) }
+        guard names.count == 2 else { return }
+        commit(
+            name: undoName("undo.task.moveFormat", line: candidateID),
+            message: String(format: AppStrings.localized("page.notice.nextMovedFormat"), names[0], names[1])
+        ) { $0.moving(lineID: candidateID, before: currentID) }
         scrollToRow(Self.rowPrefix + candidateID.uuidString, at: .centeredVertically, animated: true)
     }
 

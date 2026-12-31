@@ -9201,6 +9201,29 @@
         }
       }
     },
+    "page.notice.nextMovedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” is next now: it moved above “%2$@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步改为“%1$@”，已移到“%2$@”前面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步改為「%1$@」，已移到「%2$@」前面"
+          }
+        }
+      }
+    },
     "page.notice.otherDayFormat": {
       "extractionState": "manual",
       "localizations": {

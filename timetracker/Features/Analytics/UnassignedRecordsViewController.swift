@@ -31,7 +31,7 @@ final class UnassignedRecordsViewController: ListViewController {
                     openTask: { _ in }
                 )
                 row.onSelect = { [weak self] in
-                    if let self { context.presentClassification(of: segment, toastIn: self) }
+                    if let self { context.presentClassification(of: segment) }
                 }
                 return row
             }

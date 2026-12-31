@@ -387,8 +387,7 @@ final class TaskPickerViewController: SearchableListViewController {
             onDismiss: onDismiss,
             onSelect: { [weak self, context, onDismiss] chosenTaskID in
                 guard let self, didClassify == false else { return }
-                let host = toastHostBelowSheet
-                if context.classifyRecord(segmentID, to: chosenTaskID, toastIn: host) {
+                if context.classifyRecord(segmentID, to: chosenTaskID) {
                     didClassify = true
                     onDismiss()
                 }

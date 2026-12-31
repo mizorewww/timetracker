@@ -197,7 +197,7 @@ final class InboxViewController: ListViewController {
         let actionKey = nextCompleted ? "undo.task.completeFormat" : "undo.task.reopenFormat"
         let message = String(format: AppStrings.localized(messageKey), itemTitle)
         let actionName = String(format: AppStrings.localized(actionKey), itemTitle)
-        context.registerUndo(name: actionName, toastIn: self, message: message) {
+        context.registerUndo(name: actionName, message: message) {
             try $0.setInboxItemCompleted(
                 itemID: itemID,
                 isCompleted: nextCompleted == false,
@@ -215,7 +215,7 @@ final class InboxViewController: ListViewController {
         }
         let message = String(format: AppStrings.localized("tasks.undo.deletedFormat"), itemTitle)
         let actionName = String(format: AppStrings.localized("undo.task.deleteFormat"), itemTitle)
-        context.registerUndo(name: actionName, toastIn: self, message: message) {
+        context.registerUndo(name: actionName, message: message) {
             try $0.restoreDeletedInboxItem(itemID: itemID)
         }
     }
@@ -231,7 +231,7 @@ final class InboxViewController: ListViewController {
             store.openInboxItems.first { rowID == "item.\($0.id.uuidString)" }?.title
         }
         let name = String(format: AppStrings.localized("undo.task.moveFormat"), movedRowID.flatMap(title) ?? "")
-        context.registerUndo(name: name, toastIn: self, message: movedMessage(in: rowIDs, title: title)) { store in
+        context.registerUndo(name: name, message: movedMessage(in: rowIDs, title: title)) { store in
             guard Set(store.openInboxItems.map(\.id)) == Set(previousIDs) else { return false }
             return try store.reorderInboxItems(previousIDs)
         }
@@ -282,9 +282,7 @@ final class InboxViewController: ListViewController {
         let messageKey = outcome.isNewTask ? "inbox.filed.format" : "inbox.filed.checklistFormat"
         context.registerUndo(
             name: String(format: AppStrings.localized("undo.inbox.filedFormat"), itemTitle),
-            toastIn: self,
-            message: String(format: AppStrings.localized(messageKey), destinationName),
-            onOpen: { [store] in store.openTaskDetail(outcome.taskID, in: .inbox) }
+            message: String(format: AppStrings.localized(messageKey), destinationName)
         ) {
             try $0.undoRouteInboxItem(itemID: baseline.itemID, outcome: outcome)
             return true

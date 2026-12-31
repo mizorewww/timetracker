@@ -160,18 +160,18 @@ extension SceneContext {
     }
 
     /// Asks for the task that a record without one was for.
-    func presentClassification(of segment: TimeSegment, toastIn host: UIViewController) {
+    func presentClassification(of segment: TimeSegment) {
         presentationRouter.presentSingleTaskPicker(
             selectedTaskID: nil, context: .classify(isRunning: segment.endedAt == nil)
-        ) { [segmentID = segment.id, weak host] taskID in
-            host.map { classifyRecord(segmentID, to: taskID, toastIn: $0) } ?? false
+        ) { [segmentID = segment.id] taskID in
+            classifyRecord(segmentID, to: taskID)
         }
     }
 
     /// Classifies an unassigned running segment to `taskID` and records it as a
-    /// standard time-record undo step with an Undo toast.
+    /// standard time-record undo step.
     @discardableResult
-    func classifyRecord(_ segmentID: UUID, to taskID: UUID, toastIn host: UIViewController) -> Bool {
+    func classifyRecord(_ segmentID: UUID, to taskID: UUID) -> Bool {
         guard var draft = store.segmentEditorDraft(for: segmentID) else {
             feedbackRouter.present(SegmentMutationError.staleDraft)
             return false
@@ -180,7 +180,7 @@ extension SceneContext {
         let taskTitle = store.taskDisplay(for: taskID).title
         let name = String(format: AppStrings.localized("undo.record.classifiedFormat"), taskTitle)
         let toastMessage = String(format: AppStrings.localized("undo.record.classifiedToastFormat"), taskTitle)
-        return performRecordChange(name: name, toastIn: host, toastMessage: toastMessage) {
+        return performRecordChange(name: name, toastMessage: toastMessage) {
             try $0.commitSegmentDraft(draft)
         }
     }
@@ -191,11 +191,9 @@ extension SceneContext {
         else { return }
         let change = latest.change
         let actionName = String(format: AppStrings.localized(nameKey), taskTitle)
-        UndoToast.show(
-            onScreenOf: undoManager,
-            message: String(format: AppStrings.localized(messageKey), taskTitle, stopped),
-            actionName: actionName,
-            timerChange: change
+        undoManager?.record(
+            name: actionName, owner: store, timerChange: change,
+            message: String(format: AppStrings.localized(messageKey), taskTitle, stopped)
         ) { [feedbackRouter, store] in
             do {
                 return try store.undoTimerChange(change).events.isEmpty

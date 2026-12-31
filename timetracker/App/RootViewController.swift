@@ -6,16 +6,21 @@ final class RootViewController: UIViewController {
     private let context: SceneContext
     private var showsShell = false
 
-    /// The history the next undo or redo comes from: what was typed in the field with
-    /// the caret, which the field keeps itself, and then the steps of the window. Not those
-    /// while an alert is open: what changes behind it cannot be seen.
-    private func history(_ can: (UndoManager) -> Bool) -> UndoManager? {
-        guard showsShell else { return nil }
-        let window = viewIfLoaded?.window, steps = context.undoManager ?? window?.undoManager
-        let typed = window?.firstResponder?.undoManager
-        guard topmostPresented is UIAlertController == false else { return typed.flatMap { $0 !== steps && can($0) ? $0 : nil } }
-        return [typed, steps].compactMap(\.self).first(where: can)
+    /// Where an undo or redo comes from: what was typed in the field with the caret,
+    /// which the field keeps itself, and then the steps of the window.
+    private var histories: [UndoManager] {
+        guard showsShell else { return [] }
+        return [viewIfLoaded?.window?.firstResponder?.undoManager, context.undoManager].compactMap(\.self)
     }
+
+    /// Not the steps of the window while an alert is open: what changes behind it cannot be seen.
+    private func history(_ can: (UndoManager) -> Bool) -> UndoManager? {
+        let isAlertOpen = topmostPresented is UIAlertController
+        return histories.first { can($0) && (isAlertOpen == false || $0 !== context.undoManager) }
+    }
+
+    /// What the next undo takes back.
+    var undoTitle: String? { histories.first(where: \.canUndo)?.undoTitle }
 
     /// What a field still keeps itself would be undone before the step that comes after it.
     @objc private func endTyping() {
@@ -29,10 +34,7 @@ final class RootViewController: UIViewController {
         self.context = context
         super.init(nibName: nil, bundle: nil)
         NotificationCenter.default.addObserver(
-            self, selector: #selector(presentUndoNotice), name: .undoManagerDidRunStep, object: context.undoManager
-        )
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(presentLatestUndoStep), name: .undoManagerDidRecordVisibleStep, object: context.undoManager
+            self, selector: #selector(showToast), name: .undoManagerHasMessage, object: context.undoManager
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(endTyping), name: .undoManagerWillRecordStep, object: context.undoManager
@@ -129,29 +131,20 @@ final class RootViewController: UIViewController {
         command.perform(in: context)
     }
 
-    @objc private func presentUndoNotice(_ notification: Notification) {
-        guard let message = notification.userInfo?["message"] as? String else {
-            return UndoToast.dismiss(in: viewIfLoaded?.window)
+    @objc private func showToast(_ notification: Notification) {
+        guard let message = notification.userInfo?["message"] as? String else { return }
+        // A sheet that did it may be about to close.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            // One the router has let go of is still there for a moment.
+            let isLeaving = context.presentationRouter.sheet == nil && presentedViewController is RoutedSheet
+            var host = isLeaving ? self : topmostPresented
+            while host is UIAlertController || host.isBeingDismissed, let presenting = host.presentingViewController {
+                host = presenting
+            }
+            let container = host === self ? currentPage ?? self : host
+            let page = (container as? UINavigationController)?.topViewController ?? container
+            ToastView.show(message, on: page, above: (page as? ListViewController)?.bottomBar ?? (page as? HomeViewController)?.bottomBar)
         }
-        UndoToast.showNotice(in: toastHost, message: message)
-    }
-
-    @objc private func presentLatestUndoStep() {
-        UndoToast.showLatest(in: toastHost)
-    }
-
-    /// The page or the sheet on screen, also while what is above it leaves.
-    private var toastHost: UIViewController {
-        // A sheet the router has let go of is still there for a moment.
-        guard context.presentationRouter.sheet != nil || presentedViewController is RoutedSheet == false else {
-            return visibleToastHost
-        }
-        var host = topmostPresented
-        while host is UIAlertController || host.isBeingDismissed,
-              let presenting = host.presentingViewController
-        {
-            host = presenting
-        }
-        return host.visibleToastHost
     }
 }

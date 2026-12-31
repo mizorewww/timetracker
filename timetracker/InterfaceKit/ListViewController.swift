@@ -111,8 +111,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
     }
 
-    /// Fills the page when nothing can be listed; nil shows the list. It is behind the rows,
-    /// because `contentUnavailableConfiguration` hides the undo message from VoiceOver.
+    /// Fills the page when nothing can be listed; nil shows the list.
     func showEmptyState(_ configuration: UIContentUnavailableConfiguration?) {
         var configuration = configuration
         // A list without sections has no color of its own.
@@ -126,9 +125,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
     }
 
-    /// The page without the bar, for what else floats at the bottom.
-    let areaAboveBottomBar = UILayoutGuide()
-
     /// Keeps the bar readable above the rows, the way the system's own bars are.
     private lazy var bottomBarEdge: UIScrollEdgeElementContainerInteraction = {
         let interaction = UIScrollEdgeElementContainerInteraction()
@@ -138,15 +134,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }()
 
     private func showBottomBar() {
-        if let bottomBar { view.addSubview(bottomBar) }
-        areaAboveBottomBar.snp.remakeConstraints { make in
-            make.top.horizontalEdges.equalToSuperview()
-            make.bottom.equalTo(bottomBar?.snp.top ?? view.snp.bottom)
-        }
         guard let bottomBar else { return }
+        view.addSubview(bottomBar)
         bottomBar.addInteraction(bottomBarEdge)
-        // The undo message pulls towards the bottom and would flatten the bar.
-        bottomBar.setContentCompressionResistancePriority(.required, for: .vertical)
         bottomBar.snp.makeConstraints { make in
             make.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
             make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).offset(-Self.bottomBarSpacing)
@@ -157,11 +147,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        var height = bottomBar.map { $0.bounds.height + Self.bottomBarSpacing } ?? 0
-        // Room below the last row for an `UndoToast`, also without one: rows that move when it
-        // comes or goes would come under a finger that meant another one.
-        let isAboveKeyboard = view.keyboardLayoutGuide.layoutFrame.minY < view.safeAreaLayoutGuide.layoutFrame.maxY
-        if listAppearance != .sidebar, isAboveKeyboard == false { height += Theme.minimumTarget + 24 }
+        let height = bottomBar.map { $0.bounds.height + Self.bottomBarSpacing } ?? 0
         guard collectionView.contentInset.bottom != height else { return }
         collectionView.contentInset.bottom = height
         collectionView.verticalScrollIndicatorInsets.bottom = height
@@ -190,7 +176,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             make.bottom.equalTo(view.keyboardLayoutGuide.snp.top)
         }
         setContentScrollView(collectionView)
-        view.addLayoutGuide(areaAboveBottomBar)
         showBottomBar()
     }
 
@@ -662,7 +647,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }
 
     func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
-        UndoToast.dismiss(in: view.window)
         isHoldingUpdates = true
     }
 
@@ -716,7 +700,6 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     /// Left to the data source, a row dropped on the edge of a section landed
     /// above the section's title row, wherever the gap was shown.
     func collectionView(_: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
-        LastTouch.remember(coordinator.session.location(in: view), in: view)
         guard let item = coordinator.items.first, let source = item.sourceIndexPath,
               let proposed = coordinator.destinationIndexPath,
               let id = dataSource.itemIdentifier(for: source),

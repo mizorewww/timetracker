@@ -27,7 +27,7 @@ final class DayTimelineViewController: UIViewController,
 
     private lazy var planActions = TimelinePlanActions(
         context: context,
-        toastHost: self,
+        page: self,
         onReveal: { [weak self] in self?.reveal($0) },
         onUndoNavigate: { [weak self] in self?.goTo($0, plannedOn: $1) }
     )
@@ -555,7 +555,6 @@ final class DayTimelineViewController: UIViewController,
         switch state {
         case .began:
             guard let line = store.pageLine(id: lineID), let interval = store.plannedInterval(for: line) else { return }
-            UndoToast.dismiss(in: view.window)
             activeResize = (lineID, line.dayKey, edge, interval, interval)
             resizeOverlay.setChromeVisible(false)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -697,9 +696,7 @@ final class DayTimelineViewController: UIViewController,
         dragStart = nil
     }
 
-    /// The banner would catch what is dropped on it.
     func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
-        UndoToast.dismiss(in: view.window)
         beginDrag()
     }
 
@@ -752,7 +749,6 @@ final class DayTimelineViewController: UIViewController,
     }
 
     func collectionView(_ cv: UICollectionView, performDropWith coordinator: any UICollectionViewDropCoordinator) {
-        LastTouch.remember(coordinator.session.location(in: view), in: view)
         activeDrag?.moved = true
         dragStart = nil
         let finalDrop = activeDrop

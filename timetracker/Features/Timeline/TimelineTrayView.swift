@@ -216,7 +216,6 @@ final class TimelineTrayView: UIView,
     }
 
     func collectionView(_: UICollectionView, dragSessionWillBegin _: any UIDragSession) {
-        UndoToast.dismiss(in: window)
         onDragBegin?()
     }
 

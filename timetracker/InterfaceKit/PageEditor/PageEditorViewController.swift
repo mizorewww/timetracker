@@ -447,10 +447,10 @@ class PageEditorViewController: ListViewController {
         if before.hasSamePersistedContent(as: new) == false {
             if message == nil, let step = context.pageHistory.step(ofBlankLine: editingLine, on: page, showing: before, in: context) {
                 step.goOn(to: new, lineID: focus?.id)
-                if step.before.hasSamePersistedContent(as: new) { context.undoManager?.removeAllActions(withTarget: step) }
+                if step.before.hasSamePersistedContent(as: new) { context.undoManager?.forgetSteps(of: step) }
             } else {
                 let step = PageHistory.Step(name: name, page: page, before: before, after: new, lineID: focus?.id)
-                context.pageHistory.record(step, in: context, toastIn: self, message: message)
+                context.pageHistory.record(step, in: context, message: message)
             }
         }
         for line in before where line.taskID != nil { formerTasks[line.id] = line }
@@ -772,7 +772,7 @@ class PageEditorViewController: ListViewController {
             guard let self else { return }
             if let existing = lines.first(where: { $0.taskID == taskID }) {
                 scrollToRow(Self.rowPrefix + existing.id.uuidString, at: .centeredVertically, animated: true)
-                UndoToast.showNotice(in: self, message: String(format: AppStrings.localized("page.notice.alreadyOnDayFormat"), title))
+                context.undoManager?.showToast(String(format: AppStrings.localized("page.notice.alreadyOnDayFormat"), title))
                 return
             }
             let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)

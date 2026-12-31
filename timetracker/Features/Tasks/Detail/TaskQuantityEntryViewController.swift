@@ -117,7 +117,6 @@ final class TaskQuantityEntryViewController: EditorViewController {
             context.registerUndo(
                 name: String(format: AppStrings.localized("undo.quantity.recordedFormat"), taskTitle),
                 about: draft.recordedAt,
-                toastIn: toastHostBelowSheet,
                 message: String(format: AppStrings.localized("undo.quantity.recordedToastFormat"), taskTitle),
                 refusal: AppStrings.localized("undo.refused.recordChanged")
             ) { try $0.restoreTaskQuantityEntry(change) }
@@ -140,7 +139,6 @@ final class TaskQuantityEntryViewController: EditorViewController {
             context.registerUndo(
                 name: name,
                 about: entry.recordedAt,
-                toastIn: toastHostBelowSheet,
                 message: toastMessage,
                 refusal: AppStrings.localized("undo.refused.recordChanged")
             ) { try $0.restoreTaskQuantityEntry(change) }

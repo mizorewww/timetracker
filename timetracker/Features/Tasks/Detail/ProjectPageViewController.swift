@@ -35,7 +35,7 @@ final class ProjectPageViewController: PageEditorViewController {
     private var draftBeforeTitle: TaskEditorDraft?
     private var draftBeforeNotes: TaskEditorDraft?
     private var plannedLines: [UUID: [PageLine]] = [:]
-    private lazy var planActions = TimelinePlanActions(context: context, toastHost: self, offersOpenTask: false)
+    private lazy var planActions = TimelinePlanActions(context: context, page: self, offersOpenTask: false)
     /// Done, with nothing left to do below them.
     private var finishedTasks: [TaskNode] = []
     private var finishedPlaces = FinishedPlaces()
@@ -330,7 +330,7 @@ final class ProjectPageViewController: PageEditorViewController {
             presenter: self,
             onToggleCompletion: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
-                TaskActions.toggleCompleted([latest], in: context, presenter: self)
+                TaskActions.toggleCompleted([latest], in: context)
             },
             onTitleChange: { [weak self] text in
                 guard let self else { return }
@@ -465,7 +465,7 @@ final class ProjectPageViewController: PageEditorViewController {
                     view.configure(content)
                     view.onToggle = {
                         guard let self, let latest = self.store.task(for: task.id) else { return }
-                        TaskActions.toggleCompleted([latest], in: self.context, presenter: self)
+                        TaskActions.toggleCompleted([latest], in: self.context)
                     }
                 }
             },
@@ -625,7 +625,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     override func toggleCompletion(_ line: PageEditorLine) {
         guard let id = line.taskID, let task = store.task(for: id) else { return }
-        TaskActions.toggleCompleted([task], in: context, presenter: self)
+        TaskActions.toggleCompleted([task], in: context)
     }
 
     override func openTask(_ line: PageEditorLine) {
@@ -773,8 +773,8 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     /// Every command saves what is being typed first.
-    private func taskActions(for task: TaskNode, toastHost: UIViewController? = nil) -> TaskActions {
-        TaskActions(task: task, context: context, presenter: self, toastHost: toastHost) { [weak self] in
+    private func taskActions(for task: TaskNode) -> TaskActions {
+        TaskActions(task: task, context: context, presenter: self) { [weak self] in
             self?.view.endEditing(true)
             self?.settle()
         }
@@ -828,7 +828,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private func toggleFavorite() {
         guard let task = store.task(for: taskID) else { return }
-        TaskActions.toggleFavorite(store.rowActionTarget(for: task), in: context, presenter: self)
+        TaskActions.toggleFavorite(store.rowActionTarget(for: task), in: context)
     }
 
     private var headerMenuElements: [UIMenuElement] {
@@ -849,7 +849,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
         if let skip = skipAction(for: task) { items.append(skip) }
 
-        let actions = taskActions(for: task, toastHost: navigationController)
+        let actions = taskActions(for: task)
         items += [actions.addTime, actions.move, actions.archive, actions.delete].compactMap(\.self)
 
         return RowAction.menu(items)?.children ?? []
@@ -978,10 +978,6 @@ final class ProjectPageViewController: PageEditorViewController {
             forTaskID: targetTaskID,
             in: context,
             name: actionName,
-            toastIn: self,
-            // The chips, which the picker was opened from.
-            avoiding: cell(forRow: targetTaskID == taskID ? Self.headerRowID : Self.rowID(for: targetTaskID))?
-                .firstDescendant(TaskAttributeChipsView.self),
             toastMessage: message
         ) == false {
             reload()
@@ -995,7 +991,7 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func toggleSkip(_ skip: TaskOccurrenceSkip) {
-        context.setSkipped(skip, toastIn: self)
+        context.setSkipped(skip)
     }
 
     static func completedTimestampText(_ date: Date) -> String {

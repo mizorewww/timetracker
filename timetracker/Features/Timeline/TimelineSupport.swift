@@ -144,23 +144,24 @@ struct TimelineLinePresentation: Equatable {
 }
 
 /// Single execution path for plan commands across the timeline, diary, and
-/// replan sheet: executes, registers undo, and presents the banner on `toastHost`.
+/// replan sheet: executes, registers undo, and says what was done.
 @MainActor
 final class TimelinePlanActions {
     enum Outcome { case changed, unchanged, alreadyPlanned, failed }
 
     let context: SceneContext
-    weak var toastHost: UIViewController?
+    /// Presents the sheets.
+    private weak var page: UIViewController?
     private let onReveal: ((UUID) -> Void)?
     private let onUndoNavigate: ((UUID, Date) -> Void)?
     /// Not on the page of a task, which is open already.
     let offersOpenTask: Bool
     var store: TimeTrackerStore { context.store }
 
-    init(context: SceneContext, toastHost: UIViewController, onReveal: ((UUID) -> Void)? = nil, onUndoNavigate: ((UUID, Date) -> Void)? = nil, offersOpenTask: Bool = true) {
+    init(context: SceneContext, page: UIViewController, onReveal: ((UUID) -> Void)? = nil, onUndoNavigate: ((UUID, Date) -> Void)? = nil, offersOpenTask: Bool = true) {
         self.context = context
         self.offersOpenTask = offersOpenTask
-        self.toastHost = toastHost
+        self.page = page
         self.onReveal = onReveal
         self.onUndoNavigate = onUndoNavigate
     }
@@ -181,7 +182,7 @@ final class TimelinePlanActions {
         nav.modalPresentationStyle = .formSheet
         nav.sheetPresentationController?.detents = [.large()]
         nav.sheetPresentationController?.showsGrabberForTouch()
-        (presenter ?? toastHost)?.present(nav, animated: true)
+        (presenter ?? page)?.present(nav, animated: true)
     }
 
     @discardableResult
@@ -196,7 +197,7 @@ final class TimelinePlanActions {
         case let .created(change)?:
             let copy = Self.copy(for: change)
             let undoDay = Self.day(for: change.before)
-            context.registerUndo(name: copy.actionName, toastIn: showsToast ? toastHost : nil, message: copy.banner, onUndone: { [onUndoNavigate] in
+            context.registerUndo(name: copy.actionName, message: copy.banner, showsToast: showsToast, onUndone: { [onUndoNavigate] in
                 // A plan that was new is on no day now.
                 if reveals, !change.before.isDeleted { onUndoNavigate?(change.lineID, undoDay) }
                 onUndone?()
@@ -204,9 +205,9 @@ final class TimelinePlanActions {
             if reveals { onReveal?(change.lineID) }
             return .changed
         case let .alreadyPlanned(existing)?:
-            if showsToast, let toastHost {
+            if showsToast {
                 let notice = String(format: AppStrings.localized("timeline.notice.alreadyPlannedFormat"), Self.placeText(existing))
-                UndoToast.showNotice(in: toastHost, message: String(format: AppStrings.localized("timeline.undo.titledFormat"), existing.title, notice))
+                context.undoManager?.showToast(String(format: AppStrings.localized("timeline.undo.titledFormat"), existing.title, notice))
             }
             return .alreadyPlanned
         case nil:
@@ -223,8 +224,8 @@ final class TimelinePlanActions {
             let skip = store.workTask(of: line).flatMap(store.occurrenceSkip).flatMap { $0.isSkipped ? $0 : nil }
             context.feedbackRouter.present(AppSceneFeedback(
                 title: title, message: AppStrings.localized(obstacle.rawValue),
-                confirmation: skip.map { [context, weak toastHost] skip in
-                    (skip.actionTitle, { context.setSkipped(skip, toastIn: toastHost) })
+                confirmation: skip.map { [context] skip in
+                    (skip.actionTitle, { context.setSkipped(skip) })
                 },
                 isDestructive: false
             ))
@@ -242,7 +243,7 @@ final class TimelinePlanActions {
             }
             return String(format: AppStrings.localized(isCompleted ? "timeline.undo.partDoneFormat" : "timeline.undo.partReopenedFormat"), title, Self.placeText(PlanChange.Line(line, title: title), from: Calendar.current.startOfDay(for: Date())))
         }
-        return context.setCompletionWithUndo(name: name, about: day, toastIn: showsToast ? toastHost : nil, toastMessage: message(), onUndone: { [onUndoNavigate] in
+        return context.setCompletionWithUndo(name: name, about: day, showsToast: showsToast, toastMessage: message(), onUndone: { [onUndoNavigate] in
             if reveals { onUndoNavigate?(lineID, day) }
             onUndone?()
         }) { try $0.setPageLineCompleted(lineID: lineID, isCompleted: isCompleted) }

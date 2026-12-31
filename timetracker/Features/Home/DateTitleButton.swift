@@ -8,7 +8,10 @@ final class DateTitleButton: PressableButton {
         accessibilityIdentifier = "home.dateTitle"
         accessibilityTraits = [.button, .header]
         accessibilityHint = AppStrings.localized("today.calendar.openHint")
-        maximumContentSizeCategory = .accessibilityMedium
+        // The system's own titles in this place keep their size.
+        maximumContentSizeCategory = .large
+        showsLargeContentViewer = true
+        addInteraction(UILargeContentViewerInteraction())
         snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Theme.minimumTarget)
         }
@@ -23,6 +26,8 @@ final class DateTitleButton: PressableButton {
         let monthDayWeekday = day.formatted(
             Date.FormatStyle(calendar: calendar).month(.abbreviated).day().weekday(.abbreviated)
         )
+        let monthDay = day.formatted(Date.FormatStyle(calendar: calendar).month(.abbreviated).day())
+        // Short enough for a narrow phone, which shows the way back to today beside it.
         let primary: String
         let subtitle: String
         if calendar.isDate(day, inSameDayAs: today) {
@@ -31,18 +36,18 @@ final class DateTitleButton: PressableButton {
         } else if let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
                   calendar.isDate(day, inSameDayAs: yesterday)
         {
-            primary = AppStrings.localized("today.date.yesterday")
-            subtitle = monthDayWeekday
+            primary = monthDay
+            subtitle = AppStrings.localized("today.date.yesterday")
         } else if let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
                   calendar.isDate(day, inSameDayAs: tomorrow)
         {
-            primary = AppStrings.localized("today.date.tomorrow")
-            subtitle = monthDayWeekday
+            primary = monthDay
+            subtitle = AppStrings.localized("today.date.tomorrow")
         } else if calendar.component(.year, from: day) == calendar.component(.year, from: today) {
-            primary = day.formatted(Date.FormatStyle(calendar: calendar).month(.abbreviated).day())
+            primary = monthDay
             subtitle = day.formatted(Date.FormatStyle(calendar: calendar).weekday(.wide))
         } else {
-            primary = day.formatted(Date.FormatStyle(calendar: calendar).month(.abbreviated).day())
+            primary = monthDay
             let year = day.formatted(Date.FormatStyle(calendar: calendar).year())
             let weekday = day.formatted(Date.FormatStyle(calendar: calendar).weekday(.abbreviated))
             subtitle = "\(year) \(weekday)"
@@ -54,8 +59,8 @@ final class DateTitleButton: PressableButton {
         config.subtitleLineBreakMode = .byTruncatingTail
         config.titlePadding = 1
         config.imagePlacement = .trailing
-        config.imagePadding = 4
-        config.contentInsets = .init(top: 2, leading: 8, bottom: 2, trailing: 8)
+        config.imagePadding = 3
+        config.contentInsets = .init(top: 2, leading: 0, bottom: 2, trailing: 0)
         config.image = UIImage(
             systemName: "chevron.down",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)

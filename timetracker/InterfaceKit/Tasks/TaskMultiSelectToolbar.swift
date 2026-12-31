@@ -97,7 +97,7 @@ final class TaskMultiSelectToolbar {
     private func completeSelected() {
         let tasks = selectedTasks()
         guard tasks.isEmpty == false else { return }
-        TaskActions.toggleCompleted(tasks, in: context, presenter: presenter) { [weak self] in
+        TaskActions.toggleCompleted(tasks, in: context) { [weak self] in
             self?.onExit()
         }
     }
@@ -113,7 +113,7 @@ final class TaskMultiSelectToolbar {
     private func archiveSelected() {
         let tasks = selectedTasks()
         guard tasks.isEmpty == false else { return }
-        TaskActions.archive(tasks, in: context, presenter: presenter) { [weak self] in
+        TaskActions.archive(tasks, in: context) { [weak self] in
             self?.onExit()
         }
     }

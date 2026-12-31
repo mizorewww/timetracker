@@ -90,7 +90,7 @@ extension ListRow {
         var actions: [RowAction] = []
         if taskID == TimeSession.unassignedTaskID {
             actions.append(RowAction(title: AppStrings.localized("segment.classify.title"), symbol: "tag") { [weak presenter] in
-                if let presenter { context.presentClassification(of: segment, toastIn: presenter) }
+                if let presenter { context.presentClassification(of: segment) }
             })
         }
         actions.append(
@@ -128,7 +128,7 @@ extension ListRow {
                 ) { [weak presenter] in
                     let name = String(format: AppStrings.localized("undo.record.deletedFormat"), taskTitle)
                     let toastMessage = String(format: AppStrings.localized("undo.record.deletedToastFormat"), taskTitle)
-                    context.performRecordChange(name: name, about: day, toastIn: presenter, toastMessage: toastMessage) {
+                    context.performRecordChange(name: name, about: day, toastMessage: toastMessage) {
                         try $0.deleteSegment(segmentID, expectedBaseline: baseline)
                     }
                 }

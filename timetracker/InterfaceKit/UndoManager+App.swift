@@ -10,21 +10,18 @@ enum UndoStepOutcome: Equatable {
 }
 
 extension UndoManager.UserInfoKey {
-    static let recordedAt = Self(rawValue: "timetracker.undo.recordedAt")
     static let timerChange = Self(rawValue: "timetracker.undo.timerChange")
     static let retainedOwner = Self(rawValue: "timetracker.undo.retainedOwner")
+    static let message = Self(rawValue: "timetracker.undo.message")
 }
 
 extension Notification.Name {
-    /// `LastTouch` has a new place, in this window.
-    static let windowTouchDidEnd = Self("timetracker.window.touchDidEnd")
-    /// Every step posts it after it ran, with the `"message"` to show in place of the last
-    /// `UndoToast`. Without one that is only taken away.
-    static let undoManagerDidRunStep = Self("timetracker.undo.didRunStep")
+    /// The scene of this undo manager has a `"message"` to show in a `ToastView`.
+    static let undoManagerHasMessage = Self("timetracker.undo.hasMessage")
     /// A step that is no typing is about to be recorded.
     static let undoManagerWillRecordStep = Self("timetracker.undo.willRecordStep")
-    /// The latest step waits to be shown in an `UndoToast` on whatever page is on screen.
-    static let undoManagerDidRecordVisibleStep = Self("timetracker.undo.didRecordVisibleStep")
+    /// A step went without having been undone.
+    static let undoManagerDidForgetStep = Self("timetracker.undo.didForgetStep")
 }
 
 /// Throwaway target used solely to clear the redo stack without touching undo items.
@@ -32,34 +29,29 @@ private final class RedoClearToken {}
 
 @MainActor
 extension UndoManager {
-    private static var isSilenced = false
-
-    /// Runs `body` without saying what was undone, as its button did. Refusal reasons still show.
-    func performWithoutFeedback(_ body: () -> Void) {
-        let previous = Self.isSilenced
-        Self.isSilenced = true
-        defer { Self.isSilenced = previous }
-        body()
+    /// Shows a message on whatever page or sheet of the scene is on screen.
+    func showToast(_ message: String) {
+        NotificationCenter.default.post(name: .undoManagerHasMessage, object: self, userInfo: ["message": message])
     }
 
-    func postNotice(_ message: String?) {
-        NotificationCenter.default.post(
-            name: .undoManagerDidRunStep, object: self, userInfo: message.map { ["message": $0] }
-        )
-    }
-
-    func postNotice(of outcome: UndoStepOutcome, name: String?, isRedo: Bool = false) {
-        let notice: String? = switch outcome {
-        case .undone where Self.isSilenced == false:
-            name.map { String(format: AppStrings.localized(isRedo ? "undo.notice.redoneFormat" : "undo.notice.undoneFormat"), $0) }
-        case .undone, .failed: nil
-        case let .refused(reason): reason
+    func showToast(of outcome: UndoStepOutcome, name: String?, isRedo: Bool = false) {
+        switch outcome {
+        case .undone:
+            guard let name else { return }
+            showToast(String(format: AppStrings.localized(isRedo ? "undo.notice.redoneFormat" : "undo.notice.undoneFormat"), name))
+        case let .refused(reason): showToast(reason)
+        case .failed: break
         }
-        postNotice(notice)
     }
 
-    var topRecordedAt: Date? {
-        canUndo ? undoActionUserInfoValue(forKey: .recordedAt) as? Date : nil
+    func forgetSteps(of owner: AnyObject) {
+        removeAllActions(withTarget: owner)
+        NotificationCenter.default.post(name: .undoManagerDidForgetStep, object: self)
+    }
+
+    /// What the latest step says it did.
+    var topMessage: String? {
+        canUndo ? undoActionUserInfoValue(forKey: .message) as? String : nil
     }
 
     var topTimerChange: TimerChange? {
@@ -79,6 +71,7 @@ extension UndoManager {
     /// Single registration entry point for the window's undo history.
     /// Registration stays disabled outside this call so system typing/paste never leak in.
     /// What is being typed becomes a step before this one, unless this one is typing too (`allowsRedo`).
+    /// `message` says what was done, at once unless the page does so itself.
     @discardableResult
     func record(
         name: @autoclosure @escaping () -> String? = nil,
@@ -86,6 +79,8 @@ extension UndoManager {
         allowsRedo: Bool = false,
         timerChange: TimerChange? = nil,
         retainOwner: Bool = false,
+        message: String? = nil,
+        showsToast: Bool = true,
         handler: @escaping () -> UndoStepOutcome
     ) -> AnyObject {
         if allowsRedo == false { NotificationCenter.default.post(name: .undoManagerWillRecordStep, object: self) }
@@ -105,10 +100,9 @@ extension UndoManager {
                     self?.clearRedoStack()
                 }
             }
-            postNotice(of: outcome, name: name().map(Self.shortened), isRedo: wasRedo)
+            showToast(of: outcome, name: name().map(Self.shortened), isRedo: wasRedo)
         }
         if let name = name() { setActionName(Self.shortened(name)) }
-        setActionUserInfoValue(Date(), forKey: .recordedAt)
         if let timerChange {
             setActionUserInfoValue(timerChange, forKey: .timerChange)
         }
@@ -118,8 +112,11 @@ extension UndoManager {
             setActionUserInfoValue(owner, forKey: .retainedOwner)
         }
 
+        if let message { setActionUserInfoValue(message, forKey: .message) }
+
         if manualGroup { endUndoGrouping() }
         if wasDisabled { disableUndoRegistration() }
+        if let message, showsToast { showToast(message) }
         return owner
     }
 
@@ -143,33 +140,16 @@ extension UndoManager {
     }
 }
 
-extension UIViewController {
-    /// Where a sheet that is about to close shows what it did.
-    var toastHostBelowSheet: UIViewController {
-        (navigationController?.presentingViewController ?? presentingViewController)?.visibleToastHost ?? self
-    }
-
-    /// The page on screen in this container, whose safe area and bottom bar a banner respects.
-    var visibleToastHost: UIViewController {
-        let container = (self as? RootViewController)?.currentPage ?? self
-        let page = (container as? UINavigationController)?.topViewController ?? container
-        return (page as? HomeViewController)?.activeToastHost ?? page
-    }
-}
-
 @MainActor
 extension SceneContext {
-    /// Registers one non-redoable undo step (showing an `UndoToast` when `host`
-    /// is provided) whose closure returns whether the undo applied or should be
-    /// refused with `refusal`; thrown errors go through `feedbackRouter`. Both texts name the
-    /// day they are `about`, unless it is today.
+    /// Registers one non-redoable undo step whose closure returns whether the undo applied or
+    /// should be refused with `refusal`; thrown errors go through `feedbackRouter`. The name and the
+    /// message, which says what was done, name the day they are `about`, unless it is today.
     func registerUndo(
         name: String,
         about day: Date? = nil,
-        toastIn host: UIViewController? = nil,
-        avoiding usedView: UIView? = nil,
         message: String? = nil,
-        onOpen: (() -> Void)? = nil,
+        showsToast: Bool = true,
         onUndone: (() -> Void)? = nil,
         refusal: String = AppStrings.localized("undo.refused.itemChanged"),
         _ undo: @escaping (TimeTrackerStore) throws -> Bool
@@ -178,28 +158,15 @@ extension SceneContext {
             guard let day, Calendar.current.isDateInToday(day) == false else { return text }
             return String(format: AppStrings.localized("undo.otherDayFormat"), text, TaskAttributeFormatter.dateText(for: day))
         }
-        let name = dated(name), message = message.map(dated)
-        let step: () -> UndoStepOutcome = { [feedbackRouter, store] in
+        undoManager?.record(
+            name: dated(name), owner: store, message: message.map(dated), showsToast: showsToast
+        ) { [feedbackRouter, store] in
             guard let didUndo = feedbackRouter.perform({ try undo(store) }) else {
                 return .failed
             }
             guard didUndo else { return .refused(refusal) }
             onUndone?()
             return .undone
-        }
-        if let host {
-            UndoToast.show(
-                in: host,
-                message: message ?? name,
-                actionName: name,
-                avoiding: usedView,
-                onOpen: onOpen,
-                undo: step
-            )
-        } else if let message {
-            UndoToast.record(in: undoManager, message: message, actionName: name, undo: step)
-        } else {
-            undoManager?.record(name: name, owner: store, handler: step)
         }
     }
 
@@ -218,7 +185,7 @@ extension SceneContext {
         guard let result = feedbackRouter.perform({ try store.undoTimerChange(change) }) else {
             return
         }
-        undoManager?.postNotice(
+        undoManager?.showToast(
             of: result.events.isEmpty ? .refused(AppStrings.localized("undo.refused.timerChanged")) : .undone, name: name
         )
     }
@@ -233,12 +200,11 @@ extension SceneContext {
     }
 
     /// Runs a time-record command, captures its `RecordChange`, and registers
-    /// undo (optionally showing an `UndoToast` in `host`).
+    /// undo.
     @discardableResult
     func performRecordChange(
         name: String,
         about day: Date? = nil,
-        toastIn host: UIViewController? = nil,
         toastMessage: String? = nil,
         onError: ((Error) -> Void)? = nil,
         operation: (TimeTrackerStore) throws -> RecordChange
@@ -258,7 +224,6 @@ extension SceneContext {
         registerUndo(
             name: name,
             about: day,
-            toastIn: host,
             message: toastMessage,
             refusal: AppStrings.localized("undo.refused.recordChanged")
         ) { try $0.restoreRecordChange(change) }
@@ -271,14 +236,14 @@ extension SceneContext {
     func setCompletionWithUndo(
         name: String,
         about day: Date? = nil,
-        toastIn host: UIViewController?,
+        showsToast: Bool = true,
         toastMessage: @autoclosure () -> String,
         onUndone: (() -> Void)? = nil,
         apply: (TimeTrackerStore) throws -> CompletionChange
     ) -> Bool {
         guard let change = feedbackRouter.perform({ try apply(store) }) else { return false }
         guard change.lines.isEmpty == false || change.tasks.isEmpty == false else { return true }
-        registerUndo(name: name, about: day, toastIn: host, message: toastMessage(), onUndone: onUndone) {
+        registerUndo(name: name, about: day, message: toastMessage(), showsToast: showsToast, onUndone: onUndone) {
             try $0.restoreCompletion(change)
             return true
         }
@@ -286,14 +251,13 @@ extension SceneContext {
     }
 
     /// Skips a day of a repeating task, or takes that back.
-    func setSkipped(_ skip: TaskOccurrenceSkip, toastIn host: UIViewController?) {
+    func setSkipped(_ skip: TaskOccurrenceSkip) {
         guard feedbackRouter.perform({
             try store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped == false)
         }) != nil else { return }
         let title = store.task(for: skip.taskID)?.title ?? ""
         registerUndo(
             name: String(format: AppStrings.localized(skip.isSkipped ? "undo.task.unskippedFormat" : "undo.task.skippedFormat"), title),
-            toastIn: host,
             message: String(
                 format: AppStrings.localized("project.undo.taskFormat"),
                 title, AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
@@ -311,8 +275,6 @@ extension SceneContext {
         _ draft: TaskEditorDraft,
         from stored: TaskEditorDraft,
         name: String,
-        toastIn host: UIViewController? = nil,
-        avoiding usedView: UIView? = nil,
         toastMessage: String? = nil
     ) -> Bool {
         let savedDraft = draft.normalized(over: stored)
@@ -325,7 +287,7 @@ extension SceneContext {
         }) else { return false }
         recordTaskSaveUndo(
             from: stored, to: savedDraft, name: name, clearedEntryIDs: clearedEntryIDs, endedDay: saved.endedDay,
-            toastIn: host, avoiding: usedView, toastMessage: toastMessage
+            toastMessage: toastMessage
         )
         return true
     }
@@ -338,12 +300,10 @@ extension SceneContext {
         name: String,
         clearedEntryIDs: Set<UUID> = [],
         endedDay: EndedRecurrenceDay? = nil,
-        toastIn host: UIViewController? = nil,
-        avoiding usedView: UIView? = nil,
         toastMessage: String? = nil
     ) {
         guard savedDraft.hasChanges(from: stored) else { return }
-        registerUndo(name: name, toastIn: host, avoiding: usedView, message: toastMessage) {
+        registerUndo(name: name, message: toastMessage) {
             try $0.saveTaskDraft(
                 stored, from: savedDraft, selectsSavedTask: false, restoringEntryIDs: clearedEntryIDs, restoringDay: endedDay
             )
@@ -352,13 +312,13 @@ extension SceneContext {
     }
 
     /// Registers undo for a newly created task. It refuses once the task is no longer as it is now.
-    func recordTaskCreation(taskID: UUID, toastIn host: UIViewController? = nil) {
+    func recordTaskCreation(taskID: UUID, showsToast: Bool = false) {
         guard let task = store.task(for: taskID) else { return }
         let created = store.editorDraft(for: task)
         registerUndo(
             name: String(format: AppStrings.localized("undo.task.createdFormat"), task.title),
-            toastIn: host,
-            message: host.map { _ in String(format: AppStrings.localized("tasks.undo.createdFormat"), task.title) }
+            message: String(format: AppStrings.localized("tasks.undo.createdFormat"), task.title),
+            showsToast: showsToast
         ) { try $0.undoTaskCreation(created) }
     }
 

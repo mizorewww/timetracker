@@ -4,7 +4,7 @@ import UIKit
 /// of the day and the countdowns below it.
 final class DayPageViewController: PageEditorViewController {
     private let supplementaryBuilder: HomeSupplementarySectionsBuilder
-    private lazy var planActions = TimelinePlanActions(context: context, toastHost: self)
+    private lazy var planActions = TimelinePlanActions(context: context, page: self)
 
     private(set) var selectedDay = Calendar.current.startOfDay(for: Date())
     var isRecordsExpanded = false { didSet { if isRecordsExpanded != oldValue { reload() } } }
@@ -220,7 +220,7 @@ final class DayPageViewController: PageEditorViewController {
         ) { [weak self] in
             guard let self else { return }
             settle()
-            TaskActions.toggleCompleted([task], in: context, presenter: self)
+            TaskActions.toggleCompleted([task], in: context)
         }
     }
 
@@ -316,10 +316,7 @@ final class DayPageViewController: PageEditorViewController {
                 format: AppStrings.localized("timeline.notice.stillDurationFormat"),
                 DurationFormatter.compact(mins * 60, locale: AppStrings.resolvedLocale)
             )
-            UndoToast.showNotice(
-                in: self,
-                message: String(format: AppStrings.localized("timeline.undo.titledFormat"), title, detail)
-            )
+            context.undoManager?.showToast(String(format: AppStrings.localized("timeline.undo.titledFormat"), title, detail))
         }
     }
 

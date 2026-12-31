@@ -35,13 +35,8 @@ final class HomeViewController: UIViewController {
     /// Turns the page at midnight.
     private lazy var clock = PageClock { [weak self] in self?.setNeedsUpdateProperties() }
 
-    /// The visible child page that should host bottom undo notices, or nil when
-    /// wide layout centers notices on `HomeViewController` itself.
-    var activeToastHost: UIViewController? {
-        if dayPage.bottomBar != nil { return dayPage }
-        guard !isWide else { return nil }
-        return modeControl.selectedSegmentIndex == 1 ? timeline : dayPage
-    }
+    /// The formats while writing, which `ToastView` stays above.
+    var bottomBar: UIView? { dayPage.bottomBar }
 
     init(context: SceneContext) {
         self.context = context
@@ -270,9 +265,9 @@ final class HomeViewController: UIViewController {
 
     private func updateNavigationItems() {
         let isToday = Calendar.current.isDateInToday(selectedDay)
-        let isPhone = splitViewController == nil
-        navigationItem.leftBarButtonItem = isPhone && !isToday ? todayItem : nil
-        let trailing = isPhone ? settingsItem : (isToday ? nil : todayItem)
+        // Beside a sidebar the settings are there. Else the way back to today takes their
+        // place on other days: a narrow phone has no room for both and the whole date.
+        let trailing = isToday ? (splitViewController == nil ? settingsItem : nil) : todayItem
         let mode = isWide ? nil : modeItem
         navigationItem.rightBarButtonItems = [trailing, trailing != nil && mode != nil ? .fixedSpace(0) : nil, mode].compactMap(\.self)
     }

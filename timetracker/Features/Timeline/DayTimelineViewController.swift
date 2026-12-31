@@ -368,12 +368,15 @@ final class DayTimelineViewController: UIViewController,
             let tracked = snap.timeline.entries.filter { $0.taskID == taskID }.reduce(0) { $0 + max(0, $1.interval.end.timeIntervalSince(max(from, $1.interval.start))) }
             return min(1, tracked / plan.duration)
         }
+        let open = g.planPlacements.filter { presentations[$0.id]?.isCompleted == false }
         planItems = g.planPlacements.compactMap { p in
             guard let line = scheduled.first(where: { $0.id == p.id }), let presentation = presentations[p.id] else { return nil }
             return TimelinePlanBlockItem(
                 taskID: line.taskID, presentation: presentation,
                 timeRangeText: TimelinePlanActions.timeRangeText(fullInterval: p.fullInterval, dayInterval: dayInterval, calendar: cal),
-                progress: runningLineIDs.contains(line.id) ? progress(line, p.fullInterval) : nil, placement: p
+                progress: runningLineIDs.contains(line.id) ? progress(line, p.fullInterval) : nil,
+                isConflicting: !presentation.isCompleted && open.contains { $0.id != p.id && $0.fullInterval.start < p.fullInterval.end && p.fullInterval.start < $0.fullInterval.end },
+                placement: p
             )
         }
         actualItems = g.actualPlacements.compactMap { p in

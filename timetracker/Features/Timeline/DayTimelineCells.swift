@@ -7,6 +7,8 @@ struct TimelinePlanBlockItem: Equatable {
     let timeRangeText: String
     /// How much of the plan is recorded, while its timer runs.
     let progress: CGFloat?
+    /// Runs into another one, while both are still to be done.
+    let isConflicting: Bool
     let placement: DayTimelineGeometry.PlanPlacement
     var isRunning: Bool { progress != nil }
     var lineID: UUID { placement.id }
@@ -189,7 +191,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
         accessibilityIdentifier = "timeline.plan.block.\(item.lineID.uuidString)"
         contentView.accessibilityLabel = [
             p.title, "\(item.timeRangeText) · \(item.durationText)", p.due?.text, p.stepText,
-            item.placement.isConflicting ? AppStrings.localized("timeline.conflict") : nil,
+            item.isConflicting ? AppStrings.localized("timeline.conflict") : nil,
             item.isRunning ? AppStrings.running : nil,
             p.isCompleted ? AppStrings.localized("editor.checklist.state.completed") : nil,
         ].compactMap(\.self).joined(separator: ", ")
@@ -199,7 +201,7 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
     /// place of the duration.
     private func meta(_ item: TimelinePlanBlockItem, style: UIFont.TextStyle) -> NSAttributedString {
         let place = item.placement
-        let conflict = place.isConflicting
+        let conflict = item.isConflicting
         let oneDay = Calendar.current.isDate(place.fullInterval.start, inSameDayAs: place.fullInterval.end)
         let more = conflict ? AppStrings.localized("timeline.conflict") : oneDay ? item.durationText : nil
         return NSAttributedString(string: [item.timeRangeText, more].compactMap(\.self).joined(separator: place.isNarrowConflict ? "\n" : " · "), attributes: [

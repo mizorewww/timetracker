@@ -105,7 +105,7 @@ final class DayCalendarPickerViewController: UIViewController, UICalendarViewDel
         view.backgroundColor = .systemBackground
 
         if Calendar.current.isDateInToday(initialDay) == false {
-            navigationItem.leftBarButtonItem = UIBarButtonItem(
+            navigationItem.rightBarButtonItem = UIBarButtonItem(
                 title: AppStrings.today,
                 primaryAction: UIAction { [weak self] _ in
                     self?.onSelectDay(Calendar.current.startOfDay(for: Date()))
@@ -113,7 +113,7 @@ final class DayCalendarPickerViewController: UIViewController, UICalendarViewDel
                 }
             )
         }
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
             systemItem: .close,
             primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
         )

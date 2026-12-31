@@ -170,8 +170,8 @@ final class TimelinePlanBlockCell: UICollectionViewCell {
                 $0.bottom.lessThanOrEqualToSuperview().inset(Theme.minimumTarget)
             } else {
                 $0.leading.equalToSuperview().offset(Self.standardTextLeading)
-                // The circle is smaller than its button.
-                $0.trailing.equalTo(checkboxButton.snp.leading).offset(8)
+                // The circle is smaller than its button, which leaves it some room.
+                $0.trailing.equalTo(checkboxButton.snp.leading)
                 $0.bottom.lessThanOrEqualToSuperview().inset(2)
             }
         }

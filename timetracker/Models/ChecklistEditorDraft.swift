@@ -5,6 +5,7 @@ nonisolated struct ChecklistEditorDraft: Identifiable, Codable, Equatable, Senda
     let id: UUID
     var title: String
     var isCompleted: Bool
+    var completedAt: Date?
     var iconName: String
     var colorHex: String
 
@@ -28,6 +29,7 @@ nonisolated struct ChecklistEditorDraft: Identifiable, Codable, Equatable, Senda
         id = item.id
         title = item.title
         isCompleted = item.isCompleted
+        completedAt = item.completedAt
         iconName = visual?.iconName ?? "checkmark.circle"
         colorHex = visual?.colorHex ?? ChecklistVisualSanitizer.defaultColor
     }

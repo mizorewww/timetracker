@@ -6,6 +6,8 @@ nonisolated struct ChecklistItemWriter {
     struct Values {
         var title: String
         var isCompleted = false
+        /// Now, where it is not known.
+        var completedAt: Date?
         var iconName = ChecklistVisualSanitizer.defaultIcon
         var colorHex = ChecklistVisualSanitizer.defaultColor
         var sortOrder: Double
@@ -27,7 +29,7 @@ nonisolated struct ChecklistItemWriter {
         item.id = id
         item.createdAt = now
         item.updatedAt = now
-        item.completedAt = values.isCompleted ? now : nil
+        item.completedAt = values.isCompleted ? values.completedAt ?? now : nil
         context.insert(item)
         insertVisual(values, itemID: id)
         return item
@@ -41,7 +43,7 @@ nonisolated struct ChecklistItemWriter {
             || item.deletedAt != nil
         {
             if changesCompletion {
-                item.completedAt = values.isCompleted ? now : nil
+                item.completedAt = values.isCompleted ? values.completedAt ?? now : nil
             }
             item.title = values.title
             item.isCompleted = values.isCompleted

@@ -109,6 +109,7 @@ private nonisolated extension [ChecklistEditorDraft] {
             let title = UserText.singleLine(item.title)
             new.title = merged(item.title, title.isEmpty ? old.title : title, old.title, new.title)
             new.isCompleted = merged(item.isCompleted, item.isCompleted, old.isCompleted, new.isCompleted)
+            new.completedAt = merged(item.completedAt, item.completedAt, old.completedAt, new.completedAt)
             new.iconName = merged(item.iconName, item.iconName, old.iconName, new.iconName)
             new.colorHex = merged(item.colorHex, item.colorHex, old.colorHex, new.colorHex)
             itemByID[item.id] = new

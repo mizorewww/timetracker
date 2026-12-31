@@ -50,17 +50,24 @@ final class SegmentEditorViewController: LedgerEditorViewController {
             ] + (taskProblem.map { [.message(id: "taskProblem", text: $0)] } ?? [])),
             ListSection(id: "time", header: AppStrings.localized("segment.time"), rows: timeRows),
             noteSection(draft.note) { [weak self] in self?.draft.note = $0 },
-            ListSection(id: "delete", rows: [
-                .button(
-                    id: "delete",
-                    title: AppStrings.localized("timeline.deleteSegment"),
-                    symbol: "trash",
-                    isDestructive: true
-                ) { [weak self] in
-                    self?.confirmDeletion()
-                },
-            ]),
         ]
+    }
+
+    /// At the bottom, away from the blocks of the timeline that open this: a second tap on one reaches it not.
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let delete = UIBarButtonItem(
+            title: AppStrings.localized("timeline.deleteSegment"),
+            primaryAction: UIAction { [weak self] _ in self?.confirmDeletion() }
+        )
+        delete.tintColor = .systemRed
+        delete.accessibilityIdentifier = "segment.delete"
+        toolbarItems = [.flexibleSpace(), delete, .flexibleSpace()]
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.isToolbarHidden = false
     }
 
     private var timeRows: [ListRow] {

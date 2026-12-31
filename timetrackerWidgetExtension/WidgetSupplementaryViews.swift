@@ -99,6 +99,7 @@ struct MediumWidgetContent: View {
 /// Nothing but the Stop of its own timer is ever at the trailing edge of a slot.
 struct WidgetPlaces: View {
     private static let stopWidth: CGFloat = 44
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let places: [SurfacePlace]
     let date: Date
 
@@ -199,7 +200,7 @@ struct WidgetPlaces: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(slot.stoppedAt == nil ? .primary : .secondary)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 0.6 : 0.8)
                     .privacySensitive()
                 if slot.isUndone == false {
                     elapsed(slot)

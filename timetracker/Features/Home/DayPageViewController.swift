@@ -105,7 +105,7 @@ final class DayPageViewController: PageEditorViewController {
                 var content = UIListContentConfiguration.cell()
                 content.attributedText = text
                 content.textProperties.font = .preferredFont(forTextStyle: .subheadline)
-                content.textProperties.numberOfLines = state.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 2 : 1
+                content.textProperties.numberOfLines = state.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 4 : 1
                 return content.updated(for: state)
             },
             identifier: "alsoToday.summary",

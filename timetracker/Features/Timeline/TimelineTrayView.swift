@@ -36,8 +36,9 @@ final class TimelineTrayView: UIView,
     private let unfinishedButton = StripButton(type: .system)
     private let inboxButton = StripButton(type: .system)
     private lazy var itemReg = UICollectionView.CellRegistration<TrayItemCell, TimelineTrayChip> { [weak self] cell, _, chip in
-        // Two always fit, whatever their names.
-        cell.maxWidth = floor(((self?.collectionView.bounds.width ?? 0) - 12) / 2)
+        // Two always fit, whatever their names, unless larger text would leave nothing of these.
+        let width = (self?.collectionView.bounds.width ?? 0) - 12
+        cell.maxWidth = floor(cell.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? width : width / 2)
         cell.configure(chip, actionsProvider: { [weak self] chip in self?.accessibilityActionsForChip?(chip) ?? [] })
     }
 
@@ -317,7 +318,9 @@ final class TimelineTrayView: UIView,
 
         override func preferredLayoutAttributesFitting(_ attrs: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
             let fitted = super.preferredLayoutAttributesFitting(attrs)
-            fitted.size = CGSize(width: min(maxWidth, max(60, ceil(fitted.size.width))), height: Self.height(compatibleWith: traitCollection))
+            // When it is due is never cut.
+            let detailWidth = detailLabel.isHidden ? 0 : ceil(detailLabel.intrinsicContentSize.width) + 12
+            fitted.size = CGSize(width: min(max(maxWidth, detailWidth), max(60, ceil(fitted.size.width))), height: Self.height(compatibleWith: traitCollection))
             return fitted
         }
 

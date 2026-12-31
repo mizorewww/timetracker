@@ -143,7 +143,7 @@ struct WidgetPlaces: View {
                 }
             }
         case let .ended(slot):
-            row(slot) { InertButton { endedLabel(TimersText.stopped) } }
+            row(slot) { InertButton { endedLabel(TimersText.ended(slot)) } }
         case let .resume(slot):
             start(slot.timer.taskID, TimersText.resume(slot.timer.title), colorHex: slot.timer.colorHex)
         case let .suggestion(task, canStart: true):
@@ -201,10 +201,12 @@ struct WidgetPlaces: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                     .privacySensitive()
-                elapsed(slot)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(slot.timer.isFinished(at: date) ? 2 : 1)
+                if slot.isUndone == false {
+                    elapsed(slot)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(slot.timer.isFinished(at: date) ? 2 : 1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 

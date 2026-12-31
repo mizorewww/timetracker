@@ -92,6 +92,8 @@ nonisolated struct TimerSlot: Codable, Hashable, Identifiable, Sendable {
 
     var timer: SystemSurfaceTimerSnapshot
     var stoppedAt: Date?
+    /// It never ran: its start was undone.
+    var isUndone = false
     /// Whether its task can be started again.
     var canResume = false
     /// The Stop of another timer was here just before.
@@ -175,13 +177,15 @@ nonisolated struct TimerBoard: Codable, Hashable, Sendable {
             if let timer = running.first(where: { $0.id == slots[index].id }) {
                 next.slots[index].timer = timer
                 next.slots[index].stoppedAt = nil
+                next.slots[index].isUndone = false
             } else if slots[index].stoppedAt == nil {
                 next.slots[index].stoppedAt = endedAt[slots[index].id] ?? now
+                next.slots[index].isUndone = endedAt[slots[index].id] == nil
             }
         }
         if isChanged { next.assign(running, after: old, endedAt: endedAt, now: now) }
         for index in next.slots.indices {
-            next.slots[index].canResume = canResume(next.slots[index].timer.taskID)
+            next.slots[index].canResume = next.slots[index].isUndone == false && canResume(next.slots[index].timer.taskID)
         }
         next.hiddenCount = running.count - next.slots.count { $0.stoppedAt == nil }
         // One before the change that was undone is not offered: a second tap must not undo it as well.

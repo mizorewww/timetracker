@@ -47,6 +47,11 @@ nonisolated enum TimersText {
         String(localized: "timers.stopped", table: "Timers")
     }
 
+    /// Why the timer of a slot does not run.
+    static func ended(_ slot: TimerSlot) -> String {
+        slot.isUndone ? String(localized: "timers.undone", table: "Timers") : stopped
+    }
+
     static var focus: String {
         String(localized: "timers.focus", table: "Timers")
     }

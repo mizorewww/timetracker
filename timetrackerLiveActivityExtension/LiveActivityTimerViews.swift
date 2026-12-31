@@ -148,14 +148,16 @@ struct TimerSlotStop: View {
     var body: some View {
         if let slot = place.slot {
             HStack(spacing: 10) {
-                liveActivityStopwatchText(startedAt: slot.timer.startedAt, endsAt: slot.timer.endsAt, stoppedAt: slot.stoppedAt)
-                    .font(.subheadline.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(.white.opacity(slot.stoppedAt == nil ? 1 : 0.66))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 76, alignment: .trailing)
-                    .accessibilityIdentifier("liveActivity.lockScreen.timer")
+                if slot.isUndone == false {
+                    liveActivityStopwatchText(startedAt: slot.timer.startedAt, endsAt: slot.timer.endsAt, stoppedAt: slot.stoppedAt)
+                        .font(.subheadline.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.white.opacity(slot.stoppedAt == nil ? 1 : 0.66))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 76, alignment: .trailing)
+                        .accessibilityIdentifier("liveActivity.lockScreen.timer")
+                }
                 if case .running(_, canStop: true) = place {
                     Button(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { stopIcon }
                         .buttonStyle(.plain)
@@ -170,7 +172,7 @@ struct TimerSlotStop: View {
     @ViewBuilder
     private func inertLabel(_ slot: TimerSlot) -> some View {
         if slot.stoppedAt != nil {
-            Text(TimersText.stopped)
+            Text(TimersText.ended(slot))
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.66))
                 .fixedSize()

@@ -44,7 +44,8 @@ final class ToastView: UIVisualEffectView {
         }
     }
 
-    private init(message: String) {
+    /// Also for what a page says as long as it is so.
+    init(message: String) {
         let glass = UIGlassEffect(style: .regular)
         // The rows behind it are text as well.
         glass.tintColor = .systemBackground.withAlphaComponent(0.8)

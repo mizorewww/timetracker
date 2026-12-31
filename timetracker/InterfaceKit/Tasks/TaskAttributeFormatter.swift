@@ -365,7 +365,11 @@ nonisolated enum TaskAttributeFormatter {
     /// The day of a repeating task that the record is of, unless that is today.
     @MainActor
     static func dayText(of segment: TimeSegment, in store: TimeTrackerStore) -> String? {
-        guard let dayKey = store.taskRecurrenceOccurrence(ofGeneratedTask: segment.taskID)?.occurrenceDayKey, dayKey != todayDayKey() else { return nil }
+        store.taskRecurrenceOccurrence(ofGeneratedTask: segment.taskID).flatMap { otherDayText(dayKey: $0.occurrenceDayKey) }
+    }
+
+    private static func otherDayText(dayKey: String) -> String? {
+        guard dayKey != todayDayKey() else { return nil }
         return TaskRecurrenceDayKey.date(from: dayKey, timeZone: .autoupdatingCurrent).map { shortDayLabel(for: $0, namesWeekdays: false) }
     }
 
@@ -383,9 +387,8 @@ nonisolated enum TaskAttributeFormatter {
 
     /// Today is not named.
     private static func skippedText(dayKey: String) -> String {
-        guard dayKey != todayDayKey(), let day = TaskRecurrenceDayKey.date(from: dayKey, timeZone: .autoupdatingCurrent)
-        else { return AppStrings.localized("project.occurrences.status.skipped") }
-        return String(format: AppStrings.localized("task.recurrence.skipped.dayFormat"), shortDayLabel(for: day, namesWeekdays: false))
+        otherDayText(dayKey: dayKey).map { String(format: AppStrings.localized("task.recurrence.skipped.dayFormat"), $0) }
+            ?? AppStrings.localized("project.occurrences.status.skipped")
     }
 
     static func completedDateText(

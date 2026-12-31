@@ -163,12 +163,12 @@ extension TimeTrackerStore {
         workTask(of: line).map(isSkipped) == true && isPageLineCompleted(line) == false
     }
 
-    /// For a day of a repeating task, or its latest one. A day that is done is not skipped.
+    /// For a day of a task that repeats, or its latest one. A day that is done is not skipped.
     func occurrenceSkip(for task: TaskNode) -> TaskOccurrenceSkip? {
         let recurrence = taskDomainStore.recurrence
         guard let occurrence = recurrence.occurrence(ofTask: task.id) ?? recurrence.latestOccurrence(of: task.id),
-              let day = self.task(for: occurrence.generatedTaskID),
-              occurrence.skippedAt != nil || day.isCompleted == false && recurrence.isRepeating(occurrence.templateTaskID)
+              let day = self.task(for: occurrence.generatedTaskID), recurrence.isRepeating(occurrence.templateTaskID),
+              occurrence.skippedAt != nil || day.isCompleted == false
         else { return nil }
         return TaskOccurrenceSkip(taskID: day.id, dayKey: occurrence.occurrenceDayKey, isSkipped: occurrence.skippedAt != nil)
     }

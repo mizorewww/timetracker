@@ -69,11 +69,11 @@ struct TaskActions {
             ) {
                 settle()
                 TaskTimerButton.playFeedback()
-                context.start(actionTask)
+                context.start(actionTask, onItsDay: true)
             }
             alongside = kind == .switchTimer ? TaskTimerButton.startAlongsideAction {
                 settle()
-                context.start(actionTask, alongside: true)
+                context.start(actionTask, onItsDay: true, alongside: true)
             } : nil
         } else {
             timer = nil

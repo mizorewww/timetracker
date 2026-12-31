@@ -122,7 +122,7 @@ final class CommandLineTransaction {
         for start in commit.starts {
             try refusing(name: "start \"\(RowNames(reader).task(start.taskID) ?? start.taskID.uuidString)\"") {
                 _ = try StoreScopedTimerCommandCoordinator.start(
-                    taskID: current(start.taskID), source: .shortcut, movesToToday: true, alongside: start.alongside, in: ledger
+                    taskID: current(start.taskID), source: .shortcut, alongside: start.alongside, in: ledger
                 )
             }
         }

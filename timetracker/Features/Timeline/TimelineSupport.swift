@@ -313,7 +313,7 @@ final class TimelinePlanActions {
         guard let kind = store.timerButtonKind(for: task, isDone: isCompleted) else { return nil }
         return RowAction(title: kind.title, symbol: kind.labeledSystemImage, group: .timer, isDestructive: kind == .stop) { [context] in
             TaskTimerButton.playFeedback()
-            context.toggleTimer(for: task.id)
+            context.toggleTimer(for: task.id, onItsDay: true)
         }
     }
 

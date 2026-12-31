@@ -408,7 +408,7 @@ final class TaskPickerViewController: SearchableListViewController {
             return
         }
         TaskTimerButton.playFeedback()
-        context.start(taskID: previous.taskID, movesToToday: true, alongside: startsAlongside, onStart: onDismiss)
+        context.start(taskID: previous.taskID, alongside: startsAlongside, onStart: onDismiss)
     }
 
     private func startUnassigned(alongside: Bool? = nil) {
@@ -518,10 +518,13 @@ final class TaskPickerViewController: SearchableListViewController {
         } else {
             let kind: TaskTimerActionKind = isRunning
                 ? .stop
-                : store.timerPickerMode == .switchTimer && startsAlongside == false && timer == nil ? .switchTimer : .start
+                : store.timerPickerMode == .switchTimer && startsAlongside == false ? .switchTimer : .start
             timerButton = .init(kind: kind, isEnabled: isEnabled)
             accessibilityHint = isRunning ? nil : (isEnabled ? kind.accessibilityHint : unavailableReason)
-            onTimer = { [weak self] in timer == nil ? self?.runTimerAction(chosenID) : self?.context.toggleTimer(for: chosenID, alongside: true) }
+            onTimer = { [weak self] in
+                // The running ones are often stopped one after another.
+                self?.runTimerAction(chosenID, closes: timer == nil)
+            }
             if let segment {
                 // Only the button stops a timer; a tap on the row corrects it.
                 onRowSelect = onEditRunningSegment.map { edit in
@@ -615,20 +618,20 @@ final class TaskPickerViewController: SearchableListViewController {
             )
         )
         content.setTimer(segment)
-        content.timer = .init(kind: segment.endedAt == nil ? .stop : .start)
+        content.timer = .init(kind: segment.endedAt == nil ? .stop : startsAlongside ? .start : store.timerPickerMode == .switchTimer ? .switchTimer : .start)
         return .task(
             content,
             id: "running.\(segment.taskID)",
             minimumHeight: Theme.timerCardHeight,
-            onTimer: { [context] in context.toggleTimer(for: segment.taskID, alongside: true) },
+            onTimer: { [weak self] in self?.runTimerAction(segment.taskID, closes: false) },
             onSelect: onEditRunningSegment.map { edit in
                 { edit(segment.id) }
             }
         )
     }
 
-    private func runTimerAction(_ taskID: UUID, alongside: Bool? = nil) {
-        context.toggleTimer(for: taskID, alongside: alongside ?? startsAlongside, onStart: onDismiss)
+    private func runTimerAction(_ taskID: UUID, alongside: Bool? = nil, closes: Bool = true) {
+        context.toggleTimer(for: taskID, alongside: alongside ?? startsAlongside, onStart: closes ? onDismiss : {})
     }
 
     // MARK: - Empty state

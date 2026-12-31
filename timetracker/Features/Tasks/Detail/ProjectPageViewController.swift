@@ -362,7 +362,7 @@ final class ProjectPageViewController: PageEditorViewController {
             addActions: addActions(to: task, showsNotes: showsNotes),
             onTimerTap: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
-                context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask.id)
+                context.toggleTimer(for: store.rowActionTarget(for: latest).actionTask.id, onItsDay: true)
             },
             onNotesChange: { [weak self] text in
                 guard let self else { return }

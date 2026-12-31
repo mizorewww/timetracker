@@ -227,7 +227,7 @@ class PageEditorViewController: ListViewController {
 
     func toggleTimer(_ line: PageEditorLine) {
         guard let task = workTask(of: line) else { return }
-        context.toggleTimer(for: task.id)
+        context.toggleTimer(for: task.id, onItsDay: true)
     }
 
     // MARK: - Shared Helpers

@@ -63,10 +63,8 @@ final class LedgerTransaction {
         events.insert(.pomodoroChanged(taskID: run.taskID))
     }
 
-    /// Today's task for a daily template or one of its earlier generated days,
-    /// creating today's occurrence if needed; any other task as it is. While
-    /// an earlier day is still timed, past midnight, it is that one.
-    func currentTaskID(for taskID: UUID) throws -> UUID {
+    /// `TaskRecurrenceFacts.timerTarget`, once today has its task.
+    func timerTarget(for taskID: UUID, onItsDay: Bool) throws -> (taskID: UUID, days: Set<UUID>) {
         let hasOccurrence = try context.fetchCount(
             FetchDescriptor<TaskRecurrenceOccurrence>(predicate: #Predicate {
                 $0.generatedTaskID == taskID || $0.templateTaskID == taskID
@@ -75,14 +73,11 @@ final class LedgerTransaction {
         let hasRule = try context.fetchCount(
             FetchDescriptor<TaskRecurrenceRule>(predicate: #Predicate { $0.templateTaskID == taskID })
         ) > 0
-        guard hasOccurrence || hasRule else { return taskID }
+        guard hasOccurrence || hasRule else { return (taskID, [taskID]) }
         let recurrence = TaskRecurrenceService(context: context, deviceID: time.deviceID, now: now)
         try events.formUnion(recurrence.generateToday())
-        let facts = try tasks.recurrenceFacts(at: now)
-        let repeating = facts.repeatingTaskID(for: taskID)
-        let running = try time.activeSegments().map(\.taskID).filter { facts.repeatingTaskID(for: $0) == repeating }
-        let today = facts.workTaskID(for: taskID)
-        return running.contains(today) ? today : running.first ?? today
+        return try tasks.recurrenceFacts(at: now)
+            .timerTarget(for: taskID, onItsDay: onItsDay, running: time.activeSegments().map(\.taskID))
     }
 
     /// Stops a running segment together with the Pomodoro run that owns it. A

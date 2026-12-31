@@ -21,10 +21,10 @@ struct RecentlyStoppedTimer: Equatable, Sendable {
 }
 
 extension TimeTrackerStore {
-    /// Also that of another day of a repeating task, which may run past midnight: it is one task, with one timer.
+    /// Also that of another day of a repeating task.
     func activeSegment(for taskID: UUID) -> TimeSegment? {
-        activeSegments.first { $0.taskID == taskID }
-            ?? activeSegments.first { repeatingTaskID(for: $0.taskID) == repeatingTaskID(for: taskID) }
+        let runningID = taskDomainStore.recurrence.runningTaskID(for: taskID, among: activeSegments.map(\.taskID))
+        return runningID.flatMap { id in activeSegments.first { $0.taskID == id } }
     }
 
     /// `message` that a task was completed. That does not stop its timer, so it says when one still runs.

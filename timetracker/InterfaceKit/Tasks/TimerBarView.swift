@@ -440,10 +440,10 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             if isEditingNote {
                 finishInlineEditing(save: true)
             } else {
-                context.toggleTimer(for: stopped.taskID, movesToToday: true)
+                context.toggleTimer(for: stopped.taskID)
             }
         case let .idle(previous, _):
-            context.toggleTimer(for: previous.taskID, movesToToday: true)
+            context.toggleTimer(for: previous.taskID)
         }
     }
 

@@ -40,7 +40,6 @@ struct StartTimerIntent: AppIntent {
         ).start(
             taskID: taskID,
             source: .shortcut,
-            movesToToday: task != nil,
             alongside: alongside
         )
         SystemActionEffects.apply(events: outcome.events)
@@ -126,7 +125,7 @@ struct WidgetStartTimerIntent: LiveActivityIntent {
         }
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
-        ).start(taskID: uuid, source: .widget, movesToToday: true)
+        ).start(taskID: uuid, source: .widget)
         SystemActionEffects.apply(events: outcome.events)
         return .result()
     }

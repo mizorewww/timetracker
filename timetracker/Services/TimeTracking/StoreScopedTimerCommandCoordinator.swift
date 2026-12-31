@@ -9,13 +9,12 @@ struct StoreScopedTimerCommandCoordinator {
     let session: StoreMutationSession
     var nowProvider: () -> Date = Date.init
 
-    /// Starts a timer, or keeps the one already running for the task. The
-    /// widget, the Watch, links and shortcuts may name the task a daily task
-    /// had on an earlier day; with `movesToToday` they get the one of today.
+    /// Starts a timer, or keeps the one already running for the task. Which day
+    /// of a repeating task that is, `TaskRecurrenceFacts.timerTarget` says.
     func start(
         taskID: UUID,
         source: TimeSessionSource = .timer,
-        movesToToday: Bool = false,
+        onItsDay: Bool = false,
         alongside: Bool = false,
         segmentID: UUID? = nil
     ) throws -> LedgerCommandResult {
@@ -23,7 +22,7 @@ struct StoreScopedTimerCommandCoordinator {
             try Self.start(
                 taskID: taskID,
                 source: source,
-                movesToToday: movesToToday,
+                onItsDay: onItsDay,
                 alongside: alongside,
                 segmentID: segmentID,
                 in: ledger
@@ -86,7 +85,7 @@ struct StoreScopedTimerCommandCoordinator {
             ) else {
                 return nil
             }
-            return try Self.start(taskID: candidate.taskID, source: source, movesToToday: true, in: ledger)
+            return try Self.start(taskID: candidate.taskID, source: source, in: ledger)
         }
     }
 
@@ -96,7 +95,7 @@ struct StoreScopedTimerCommandCoordinator {
     static func start(
         taskID: UUID,
         source: TimeSessionSource = .timer,
-        movesToToday: Bool = false,
+        onItsDay: Bool = false,
         alongside: Bool = false,
         segmentID: UUID? = nil,
         in ledger: LedgerTransaction
@@ -105,7 +104,7 @@ struct StoreScopedTimerCommandCoordinator {
         if let segmentID, try ledger.time.hasAnySegment(id: segmentID) {
             return segmentID
         }
-        let taskID = movesToToday ? try ledger.currentTaskID(for: taskID) : taskID
+        let (taskID, days) = try ledger.timerTarget(for: taskID, onItsDay: onItsDay)
         _ = try ledger.time.trackableTaskTitle(taskID)
         // A focus that ran out while the app was away runs no more.
         for run in try ledger.pomodoro.activeRuns()
@@ -128,7 +127,7 @@ struct StoreScopedTimerCommandCoordinator {
             matching: { $0.source != .manual }
         )?.startedAt
         if let restart = try ledger.time.restartRecentTimer(
-            taskID: taskID,
+            of: days,
             source: source,
             alongside: alongside,
             segmentID: segmentID,

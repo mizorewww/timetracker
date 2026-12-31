@@ -154,15 +154,9 @@ struct WatchCommandProcessor {
     ) throws -> LedgerCommandResult {
         if let taskID {
             do {
-                return try timer.start(
-                    taskID: taskID, source: .watch, movesToToday: true,
-                    alongside: alongside, segmentID: segmentID
-                )
+                return try timer.start(taskID: taskID, source: .watch, alongside: alongside, segmentID: segmentID)
             } catch TimeTrackingRepositoryError.taskUnavailable {}
         }
-        return try timer.start(
-            taskID: TimeSession.unassignedTaskID, source: .watch, movesToToday: false,
-            alongside: alongside, segmentID: segmentID
-        )
+        return try timer.start(taskID: TimeSession.unassignedTaskID, source: .watch, alongside: alongside, segmentID: segmentID)
     }
 }

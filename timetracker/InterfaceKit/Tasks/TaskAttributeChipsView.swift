@@ -735,92 +735,18 @@ final class TaskAttributeChipsView: UIView {
         TaskAttributeSheetPresenter.present(picker, from: presenter)
     }
 
-    // MARK: - Quantity Goal Alert
+    // MARK: - Quantity Goal
 
     private func presentQuantityEditor() {
         guard let presenter, context.isQuantityIncomplete == false else { return }
-        let existing = values.quantityGoal
-        let hasProgress = context.hasQuantityProgress
-
-        let explanation = AppStrings.localized(
-            hasProgress ? "task.quantity.editor.unitLockedFooter" : "task.quantity.editor.footer"
-        )
-        let alert = UIAlertController(
-            title: AppStrings.localized("task.quantity.editor.section"), message: explanation, preferredStyle: .alert
-        )
-
-        var targetFieldRef: UITextField?
-        var unitFieldRef: UITextField?
-
-        let saveAction = UIAlertAction(title: AppStrings.save, style: .default) { [weak self] _ in
-            guard let self else { return }
-            let rawTarget = targetFieldRef?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let targetAmount = Int(rawTarget) ?? 0
-            let unit = hasProgress
-                ? (existing?.unitLabel ?? "")
-                : UserText.singleLine(unitFieldRef?.text ?? "")
-            let candidate = TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unit)
-            guard TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate) == nil else { return }
-            updateValues { $0.quantityGoal = candidate }
-        }
-
-        let validate: () -> Void = { [weak alert] in
-            let rawTarget = targetFieldRef?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let targetAmount = Int(rawTarget) ?? 0
-            let unit = hasProgress
-                ? (existing?.unitLabel ?? "")
-                : UserText.singleLine(unitFieldRef?.text ?? "")
-            let candidate = TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unit)
-            let error = TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate)
-            saveAction.isEnabled = error == nil
-            alert?.message = rawTarget.isEmpty && unit.isEmpty ? explanation : error?.localizedDescription ?? explanation
-        }
-
-        alert.addTextField { field in
-            targetFieldRef = field
-            field.keyboardType = .numberPad
-            field.placeholder = AppStrings.localized("task.quantity.editor.target")
-            field.text = existing.map { "\($0.targetAmount)" } ?? ""
-            field.clearButtonMode = .whileEditing
-            field.addAction(UIAction { _ in validate() }, for: .editingChanged)
-        }
-        alert.addTextField { field in
-            unitFieldRef = field
-            field.placeholder = AppStrings.localized("task.quantity.editor.unit")
-            field.text = existing?.unitLabel ?? ""
-            field.isEnabled = hasProgress == false
-            if hasProgress {
-                field.textColor = .secondaryLabel
-            } else {
-                field.clearButtonMode = .whileEditing
-                field.addAction(UIAction { _ in validate() }, for: .editingChanged)
-            }
-        }
-
-        validate()
-        alert.addAction(saveAction)
-
-        if existing != nil {
-            alert.addAction(UIAlertAction(
-                title: AppStrings.localized("task.attr.clear"),
-                style: .destructive
-            ) { [weak self, weak presenter] _ in
-                guard let self else { return }
-                if hasProgress == false {
-                    updateValues { $0.quantityGoal = nil }
-                } else {
-                    presenter?.confirm(
-                        title: AppStrings.localized("task.quantity.editor.remove.title"),
-                        message: AppStrings.localized("task.quantity.editor.remove.message"),
-                        actionTitle: AppStrings.localized("task.quantity.editor.remove.confirm")
-                    ) { [weak self] in
-                        self?.updateValues { $0.quantityGoal = nil }
-                    }
-                }
-            })
-        }
-
-        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
-        presenter.topmostPresented.present(alert, animated: true)
+        let sheet = SheetNavigationController(rootViewController: TaskQuantityGoalViewController(
+            initial: values.quantityGoal, hasProgress: context.hasQuantityProgress
+        ) { [weak self] goal in
+            self?.updateValues { $0.quantityGoal = goal }
+        })
+        sheet.modalPresentationStyle = .formSheet
+        sheet.sheetPresentationController?.detents = [.medium(), .large()]
+        sheet.sheetPresentationController?.showsGrabberForTouch()
+        presenter.topmostPresented.present(sheet, animated: true)
     }
 }

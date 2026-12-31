@@ -71,56 +71,57 @@ extension TimeTrackerStore {
 
 extension SceneContext {
     /// For every button that starts or stops: stops the task's running timer, or
-    /// starts (or switches to) the task.
+    /// starts (or switches to) the task. One that was stopped beside others goes on beside them,
+    /// unless `alongside` says otherwise: it may only be a tap too many.
     func toggleTimer(
         for taskID: UUID,
-        movesToToday: Bool = false,
-        alongside: Bool = false,
+        onItsDay: Bool = false,
+        alongside: Bool? = nil,
         onStart: @escaping () -> Void = {}
     ) {
         if let segment = store.activeSegment(for: taskID) {
             stop(segment)
         } else {
             start(
-                taskID: taskID, movesToToday: movesToToday,
-                // One that was stopped beside others goes on beside them: it may only be a tap too many.
-                alongside: alongside || store.lastStop(of: taskID) != nil && store.activeSegments.isEmpty == false, onStart: onStart
+                taskID: taskID, onItsDay: onItsDay,
+                alongside: alongside ?? (store.lastStop(of: taskID) != nil && store.activeSegments.isEmpty == false), onStart: onStart
             )
         }
     }
 
     /// Starts a task's timer.
-    func start(_ task: TaskNode, alongside: Bool = false, onStart: @escaping () -> Void = {}) {
-        start(taskID: task.id, alongside: alongside, onStart: onStart)
+    func start(_ task: TaskNode, onItsDay: Bool = false, alongside: Bool = false, onStart: @escaping () -> Void = {}) {
+        start(taskID: task.id, onItsDay: onItsDay, alongside: alongside, onStart: onStart)
     }
 
     /// Starts any recordable task (including `TimeSession.unassignedTaskID`).
     func start(
         taskID: UUID,
-        movesToToday: Bool = false,
+        onItsDay: Bool = false,
         alongside: Bool = false,
         onStart: @escaping () -> Void = {}
     ) {
         let stopped = runningTitles(besides: taskID)
         let didStart = feedbackRouter.perform {
             if let task = store.task(for: taskID) {
-                try store.startTask(task, movesToToday: movesToToday, alongside: alongside)
+                try store.startTask(task, onItsDay: onItsDay, alongside: alongside)
             } else {
-                try store.startTask(taskID: taskID, movesToToday: movesToToday, alongside: alongside)
+                try store.startTask(taskID: taskID, onItsDay: onItsDay, alongside: alongside)
             }
         }
         if didStart == true {
-            let taskTitle = store.taskDisplay(for: taskID).title
+            let taskTitle = store.taskDisplay(for: taskID).title, segment = store.activeSegment(for: taskID)
+            let day = segment.flatMap { TaskAttributeFormatter.dayText(of: $0, in: store) }
             // Continues the record of a stop moments ago.
-            let goesOn = store.activeSegment(for: taskID).map { $0.createdAt.timeIntervalSince($0.startedAt) > 1 } ?? false
+            let goesOn = segment.map { $0.createdAt.timeIntervalSince($0.startedAt) > 1 } ?? false
             // A sheet it closes would take the message with it.
             onStart()
             if goesOn, alongside || stopped.isEmpty {
-                recordLatestTimerChange("timerBar.resumeTitleFormat", message: "timer.toast.continuedFormat", taskTitle)
+                recordLatestTimerChange("timerBar.resumeTitleFormat", message: "timer.toast.continuedFormat", taskTitle, of: day)
             } else if alongside {
-                recordLatestTimerChange("timer.action.startAlongsideTaskFormat", message: "timer.toast.startedAlongsideFormat", taskTitle)
+                recordLatestTimerChange("timer.action.startAlongsideTaskFormat", message: "timer.toast.startedAlongsideFormat", taskTitle, of: day)
             } else {
-                recordStart(of: taskTitle, insteadOf: stopped)
+                recordStart(of: taskTitle, on: day, insteadOf: stopped)
             }
         }
     }
@@ -147,11 +148,11 @@ extension SceneContext {
         store.activeSegments.filter { $0.taskID != taskID }.map(store.displayTitle).formatted(.list(type: .and).locale(AppStrings.resolvedLocale))
     }
 
-    private func recordStart(of taskTitle: String, insteadOf stopped: String) {
+    private func recordStart(of taskTitle: String, on day: String? = nil, insteadOf stopped: String) {
         if stopped.isEmpty {
-            recordLatestTimerChange("timer.picker.startTaskFormat", message: "timer.toast.startedFormat", taskTitle)
+            recordLatestTimerChange("timer.picker.startTaskFormat", message: "timer.toast.startedFormat", taskTitle, of: day)
         } else {
-            recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle, from: stopped)
+            recordLatestTimerChange("timer.picker.switchTaskFormat", message: "timer.toast.switchedFormat", taskTitle, of: day, from: stopped)
         }
     }
 

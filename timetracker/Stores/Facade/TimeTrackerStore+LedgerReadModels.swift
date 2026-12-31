@@ -21,10 +21,10 @@ struct RecentlyStoppedTimer: Equatable, Sendable {
 }
 
 extension TimeTrackerStore {
-    /// Also that of another day of a repeating task, which may run past midnight: it is one task, with one timer.
+    /// Also that of another day of a repeating task.
     func activeSegment(for taskID: UUID) -> TimeSegment? {
-        activeSegments.first { $0.taskID == taskID }
-            ?? activeSegments.first { repeatingTaskID(for: $0.taskID) == repeatingTaskID(for: taskID) }
+        let runningID = taskDomainStore.recurrence.runningTaskID(for: taskID, among: activeSegments.map(\.taskID))
+        return runningID.flatMap { id in activeSegments.first { $0.taskID == id } }
     }
 
     /// `message` that a task was completed. That does not stop its timer, so it says when one still runs.
@@ -45,18 +45,12 @@ extension TimeTrackerStore {
         {
             return cached.value
         }
-        let activeTaskIDs = Set(activeSegments.map(\.taskID))
         var best: LedgerSegmentSnapshot?
         var nextBoundary: Date?
         for snapshot in ledgerDomainStore.segmentSnapshotByID.values {
             guard let endedAt = snapshot.endedAt,
                   ledgerDomainStore.isReadable(snapshot),
-                  SwiftDataTimeTrackingRepository.canResume(
-                      snapshot.taskID,
-                      running: activeTaskIDs,
-                      trackable: trackableTaskIDs,
-                      recurrence: taskDomainStore.recurrence
-                  )
+                  canResume(snapshot.taskID)
             else {
                 continue
             }
@@ -84,10 +78,17 @@ extension TimeTrackerStore {
         return DateInterval(start: start, end: end)
     }
 
-    /// The record of `recentlyStoppedTimer` as it is now.
+    private func canResume(_ taskID: UUID) -> Bool {
+        SwiftDataTimeTrackingRepository.canResume(
+            taskID, running: Set(activeSegments.map(\.taskID)), trackable: trackableTaskIDs, recurrence: taskDomainStore.recurrence
+        )
+    }
+
+    /// The record of `recentlyStoppedTimer` as it is now, while it `canResume`.
     var stoppedTimerRecord: PreviousTimer? {
         recentlyStoppedTimer
             .flatMap { ledgerDomainStore.segment(for: $0.segmentID) }
+            .flatMap { canResume($0.taskID) ? $0 : nil }
             .map { previousTimer(from: LedgerSegmentSnapshot($0)) }
     }
 

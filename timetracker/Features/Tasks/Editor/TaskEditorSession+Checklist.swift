@@ -39,7 +39,10 @@ extension TaskEditorSession {
 
     /// The item keeps its place, so only the item itself is written.
     func toggleChecklistItem(id: UUID) {
-        updateChecklistItem(id: id) { $0.isCompleted.toggle() }
+        updateChecklistItem(id: id) {
+            $0.isCompleted.toggle()
+            $0.completedAt = $0.isCompleted ? Date() : nil
+        }
     }
 
     /// Takes over a dragged order. Completed items stay below the open ones

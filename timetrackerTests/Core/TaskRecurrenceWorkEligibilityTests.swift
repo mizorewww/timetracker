@@ -127,18 +127,16 @@ struct TaskRecurrenceWorkEligibilityTests {
     }
 
     @Test
-    func timerAndPomodoroRejectTheTemplateAndPastTimeGoesToItsDay() throws {
+    func theTimerTakesTodayForTheTemplateAndPastTimeGoesToItsDay() throws {
         let fixture = try makeFixture()
         let timer = StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: fixture.container),
             nowProvider: { fixture.now }
         )
 
-        #expect(throws: TimeTrackingRepositoryError.taskUnavailable(.noTaskOnDay)) {
-            _ = try timer.start(taskID: fixture.templateTaskID)
-        }
-        let timerOutcome = try timer.start(taskID: fixture.generatedTaskID)
-        #expect(timerOutcome.segmentID != nil)
+        let timerOutcome = try timer.start(taskID: fixture.templateTaskID)
+        let timed = try SwiftDataTimeTrackingRepository(context: ModelContext(fixture.container), deviceID: "seed").activeSegments()
+        #expect(timed.map(\.taskID) == [fixture.generatedTaskID])
         _ = try timer.stop(segmentID: timerOutcome.segmentID)
 
         let pomodoro = StoreScopedPomodoroCommandCoordinator(

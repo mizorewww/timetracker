@@ -123,6 +123,22 @@ nonisolated struct TaskRecurrenceFacts {
         isRepeating(taskID) ? workTaskID(for: taskID) : taskID
     }
 
+    /// Whose timer that of `taskID` is: its own, or that of another day of the same repeating task, which
+    /// may run past midnight. It is one task, with one timer.
+    func runningTaskID(for taskID: UUID, among running: [UUID]) -> UUID? {
+        running.contains(taskID) ? taskID : running.first { repeatingTaskID(for: $0) == repeatingTaskID(for: taskID) }
+    }
+
+    /// The one rule for which task a start of `taskID` times: of a repeating one that of today, unless another
+    /// day still runs. `days` are those whose timer goes on when it was stopped moments ago.
+    /// `onItsDay` is for a page of an earlier day, which means that day alone.
+    func timerTarget(for taskID: UUID, onItsDay: Bool, running: [UUID]) -> (taskID: UUID, days: Set<UUID>) {
+        let latest = workTaskID(for: taskID), repeating = repeatingTaskID(for: taskID)
+        if onItsDay, taskID != latest, taskID != repeating { return (taskID, [taskID]) }
+        let days = occurrencesByTemplateID[repeating].map { $0.values.map(\.generatedTaskID) } ?? []
+        return (runningTaskID(for: latest, among: running) ?? latest, Set(days + [latest]))
+    }
+
     /// Why the task cannot be ticked or timed: it repeats and its first day has
     /// not come, or it is a day that was skipped.
     func completionObstacle(of taskID: UUID) -> TaskTrackingObstacle? {

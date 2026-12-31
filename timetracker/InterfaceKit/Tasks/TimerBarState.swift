@@ -30,6 +30,9 @@ enum TimerBarMode: Equatable {
         let endsAt: Date?
         let phase: Phase?
         let otherRunningCount: Int
+        /// The day of a repeating task, unless that is today.
+        let day: String?
+        let dayDetail: String?
     }
 
     case hidden
@@ -56,7 +59,9 @@ enum TimerBarMode: Equatable {
                 startedAt: latest.startedAt,
                 endsAt: endsAt,
                 phase: focusRun.map { Phase(of: $0, in: store) },
-                otherRunningCount: max(0, activeSegments.count - 1)
+                otherRunningCount: max(0, activeSegments.count - 1),
+                day: TaskAttributeFormatter.dayText(of: latest, in: store),
+                dayDetail: TaskAttributeFormatter.runningDayText(of: latest, in: store)
             ))
         }
         if let previous = store.previousTimer {

@@ -9,7 +9,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     /// dismissed Live Activity of the old ones from affecting them, and so does
     /// a change of the old record on another device.
     func restartRecentTimer(
-        taskID: UUID,
+        of taskIDs: Set<UUID>,
         source: TimeSessionSource,
         alongside: Bool,
         segmentID: UUID? = nil,
@@ -17,7 +17,7 @@ nonisolated extension SwiftDataTimeTrackingRepository {
     ) throws -> (segment: TimeSegment, replaced: TimeSegment)? {
         let now = nowProvider()
         let recent = try segments(from: now.addingTimeInterval(-TimerRapidRestartPolicy.maximumGap), to: now)
-        guard let previous = recent.filter({ $0.taskID == taskID })
+        guard let previous = recent.filter({ taskIDs.contains($0.taskID) })
             .max(by: { ($0.endedAt ?? .distantFuture) < ($1.endedAt ?? .distantFuture) }),
             let previousEnd = previous.endedAt,
             previousEnd <= now,

@@ -30,6 +30,7 @@ nonisolated struct ChecklistDraftService {
             let values = try ChecklistItemWriter.Values(
                 title: UserText.name(draft.title, of: .checklistItem),
                 isCompleted: draft.isCompleted,
+                completedAt: draft.completedAt,
                 iconName: ChecklistVisualSanitizer.sanitizedIcon(draft.iconName),
                 colorHex: ChecklistVisualSanitizer.sanitizedColor(draft.colorHex),
                 sortOrder: sortOrder

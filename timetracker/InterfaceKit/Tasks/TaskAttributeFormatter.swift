@@ -362,7 +362,13 @@ nonisolated enum TaskAttributeFormatter {
     @MainActor
     static func otherDayRunningText(of actionTask: TaskNode?, in store: TimeTrackerStore) -> String? {
         guard let actionTask, let segment = store.activeSegment(for: actionTask.id), segment.taskID != actionTask.id else { return nil }
-        return dayText(of: segment, in: store).map { String(format: AppStrings.localized("timer.otherDayFormat"), $0) }
+        return runningDayText(of: segment, in: store)
+    }
+
+    /// Unless it is that of today.
+    @MainActor
+    static func runningDayText(of segment: TimeSegment, in store: TimeTrackerStore) -> String? {
+        dayText(of: segment, in: store).map { String(format: AppStrings.localized("timer.otherDayFormat"), $0) }
     }
 
     /// The day of a repeating task that the record is of, unless that is today.

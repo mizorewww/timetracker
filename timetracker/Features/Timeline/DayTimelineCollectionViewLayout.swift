@@ -86,3 +86,10 @@ final class DayTimelineCollectionViewLayout: UICollectionViewLayout {
         }
     }
 }
+
+final class DayTimelineCollectionView: ListCollectionView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let metrics = (collectionViewLayout as? DayTimelineCollectionViewLayout)?.columnMetrics
+        return super.hitTest(CGPoint(x: metrics?.nearestX(to: point.x) ?? point.x, y: point.y), with: event)
+    }
+}

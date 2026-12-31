@@ -142,7 +142,7 @@ extension AppCommand {
             router.present(.startTaskPicker)
         case .startSelectedTask:
             guard let task = store.openWorkTask else { return }
-            context.start(task)
+            context.start(task, onItsDay: true)
         case .stopSelectedTask:
             guard let segment = store.openWorkTask.flatMap({ store.activeSegment(for: $0.id) }) else { return }
             context.stop(segment)

@@ -162,6 +162,10 @@ extension TimeTrackerStore {
 
     // MARK: - Reversible Plan Commands
 
+    private func requireDay(_ dayKey: String, of taskID: UUID?) throws {
+        if let skip = taskID.flatMap({ skip(of: $0, on: dayKey) }) { throw SkippedDayError(skip: skip) }
+    }
+
     @discardableResult
     func planPageLine(
         lineID: UUID,
@@ -170,7 +174,10 @@ extension TimeTrackerStore {
         minutes: Int?,
         title: String? = nil
     ) throws -> PlanChange? {
-        try performStoreCommand(eventsForOutcome: { $0?.events ?? [] }) { session in
+        if let line = pageLine(id: lineID), startsAt != nil && startsAt != line.startsAt || dayKey != line.dayKey {
+            try requireDay(dayKey, of: line.taskID)
+        }
+        return try performStoreCommand(eventsForOutcome: { $0?.events ?? [] }) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).planLine(
                 lineID: lineID, dayKey: dayKey, startsAt: startsAt, minutes: minutes, title: title
             )
@@ -186,7 +193,8 @@ extension TimeTrackerStore {
         startsAt: Date?,
         minutes: Int?
     ) throws -> CreatePlanOutcome {
-        try performStoreCommand(eventsForOutcome: \.events) { session in
+        try requireDay(dayKey, of: taskID)
+        return try performStoreCommand(eventsForOutcome: \.events) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).createPlannedLine(
                 dayKey: dayKey, title: title, taskID: taskID, stepText: stepText, startsAt: startsAt, minutes: minutes
             )
@@ -228,6 +236,11 @@ extension TimeTrackerStore {
             try StoreScopedPageLineCommandCoordinator(session: session).undoPlanChange(change)
         }.isEmpty
     }
+}
+
+/// Nothing can be planned on a skipped day before that is taken back.
+struct SkippedDayError: Error {
+    let skip: TaskOccurrenceSkip
 }
 
 private extension TaskContent {

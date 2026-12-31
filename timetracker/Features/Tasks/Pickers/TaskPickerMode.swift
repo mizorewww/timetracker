@@ -52,19 +52,47 @@ extension TaskHierarchyPickerMode {
         return Set(store.visiblePageLines(forDayKey: day).compactMap(\.taskID))
     }
 
-    /// On the day that is planned, or else its latest one.
-    func isSkipped(_ taskID: UUID, in store: TimeTrackerStore) -> Bool {
-        guard case let .singleSelection(_, .pageLineTask(day, _)) = self else { return store.task(for: taskID).map(store.isSkipped) == true }
-        return store.obstacle(of: taskID, on: day) == .skippedDay
+    /// The day that is planned, if it was skipped.
+    func plannedSkip(of taskID: UUID, in store: TimeTrackerStore) -> TaskOccurrenceSkip? {
+        guard case let .singleSelection(_, .pageLineTask(day, _)) = self else { return nil }
+        return store.skip(of: taskID, on: day)
     }
 
-    /// Tasks the tree leaves out, which can still take time that has passed.
+    /// On the day that is planned, or else its latest one.
+    func isSkipped(_ taskID: UUID, in store: TimeTrackerStore) -> Bool {
+        guard case .singleSelection(_, .pageLineTask) = self else { return store.task(for: taskID).map(store.isSkipped) == true }
+        return plannedSkip(of: taskID, in: store) != nil
+    }
+
+    /// Why a task that is found cannot be chosen, in a few words: a second one would be made otherwise.
+    func refusal(of taskID: UUID, in store: TimeTrackerStore) -> String? {
+        let recurrence = store.taskDomainStore.recurrence
+        var workID = taskID, other: String?
+        switch self {
+        case .location, .multipleSelection: return nil
+        case let .singleSelection(_, .pageLineTask(day, _)):
+            other = "page.picker.notOnDay"
+            if case let .task(id) = recurrence.day(of: taskID, on: day) { workID = id }
+        case .timer, .singleSelection:
+            other = recurrence.completionObstacle(of: taskID) == .futureDay ? "page.meta.notTimedYet" : nil
+        }
+        guard store.visibleTaskIDs.contains(taskID) else { return nil }
+        let key = store.task(for: workID)?.isCompleted == true
+            ? "editor.checklist.state.completed" : isSkipped(taskID, in: store) ? "project.occurrences.status.skipped" : other
+        return key.map { AppStrings.localized($0) }
+    }
+
+    /// Tasks the tree leaves out. They can still take time that has passed, and are otherwise only found by searching.
     func archivedTaskIDs(matching query: String, in store: TimeTrackerStore) -> [UUID] {
-        guard case let .singleSelection(_, context) = self,
-              context == .timeRecord(isRunning: false) || context == .classify(isRunning: false)
-        else { return [] }
+        let takesTime: Bool
+        switch self {
+        case .location, .multipleSelection: return []
+        case .timer: takesTime = false
+        case let .singleSelection(_, context): takesTime = context == .timeRecord(isRunning: false) || context == .classify(isRunning: false)
+        }
+        guard takesTime || query.isEmpty == false else { return [] }
         return store.tasks.filter {
-            store.recordableTaskIDs.contains($0.id) && !store.visibleTaskIDs.contains($0.id)
+            $0.deletedAt == nil && (takesTime == false || store.recordableTaskIDs.contains($0.id)) && !store.visibleTaskIDs.contains($0.id)
                 && !store.isGeneratedRecurrenceTask(taskID: $0.id)
                 && (query.isEmpty || store.path(for: $0).localizedStandardContains(query))
         }.map(\.id)

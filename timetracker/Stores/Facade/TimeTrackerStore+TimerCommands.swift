@@ -3,8 +3,8 @@ import SwiftData
 
 extension TimeTrackerStore {
     @discardableResult
-    func startTask(_ task: TaskNode, movesToToday: Bool = false, alongside: Bool = false) throws -> Bool {
-        let didStart = try startTask(taskID: task.id, movesToToday: movesToToday, alongside: alongside)
+    func startTask(_ task: TaskNode, onItsDay: Bool = false, alongside: Bool = false) throws -> Bool {
+        let didStart = try startTask(taskID: task.id, onItsDay: onItsDay, alongside: alongside)
         if didStart {
             selectTask(task.id, revealInToday: false)
         }
@@ -15,13 +15,13 @@ extension TimeTrackerStore {
     func startTask(
         taskID: UUID,
         source: TimeSessionSource = .timer,
-        movesToToday: Bool = false,
+        onItsDay: Bool = false,
         alongside: Bool = false
     ) throws -> Bool {
         finishRecentlyStoppedTimer(saveDraft: true)
         return try performLedgerCommand {
             try StoreScopedTimerCommandCoordinator(session: $0)
-                .start(taskID: taskID, source: source, movesToToday: movesToToday, alongside: alongside)
+                .start(taskID: taskID, source: source, onItsDay: onItsDay, alongside: alongside)
         }.segmentID != nil
     }
 
@@ -41,7 +41,7 @@ extension TimeTrackerStore {
     func lastStop(of taskID: UUID) -> Date? {
         guard let latest = latestTimerChange(at: Date(), within: TimerSlot.hold),
               case let .stop(segmentID) = latest.change,
-              ledgerDomainStore.segment(for: segmentID)?.taskID == taskID
+              ledgerDomainStore.segment(for: segmentID).map({ repeatingTaskID(for: $0.taskID) }) == repeatingTaskID(for: taskID)
         else { return nil }
         return latest.date
     }
@@ -90,14 +90,15 @@ extension TimeTrackerStore {
     /// Ends the in-memory post-stop prompt. When `saveDraft` is true, any typed
     /// text differing from the note of its record is written to `session.note`.
     func finishRecentlyStoppedTimer(saveDraft: Bool) {
-        guard recentlyStoppedTimer != nil else { return }
-        let record = stoppedTimerRecord
+        // The task may be done or gone by now. The note is kept all the same.
+        guard let stopped = recentlyStoppedTimer else { return }
+        let record = ledgerDomainStore.segment(for: stopped.segmentID)
         let draft = recentlyStoppedDraftNote
         recentlyStoppedTimer = nil
         recentlyStoppedDraftNote = nil
-        guard saveDraft, let draft, let record, UserText.note(draft) != record.note else { return }
+        guard saveDraft, let draft, let record, UserText.note(draft) != UserText.note(ledgerDomainStore.session(for: record.sessionID)?.note) else { return }
         do {
-            try setSegmentNote(record.segmentID, note: draft)
+            try setSegmentNote(record.id, note: draft)
         } catch {
             logUnpresentedFailure("Post-stop note save", error)
         }

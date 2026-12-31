@@ -289,7 +289,7 @@ final class DayPageViewController: PageEditorViewController {
         var items: [RowAction] = []
         if line.task?.timerKind == .switchTimer, let task = workTask(of: line) {
             items.append(TaskTimerButton.startAlongsideAction { [context] in
-                context.start(task, alongside: true)
+                context.start(task, onItsDay: true, alongside: true)
             })
         }
         items += [

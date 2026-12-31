@@ -292,8 +292,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
         case let .running(running):
             let others = running.otherRunningCount
-            let details = [running.phase?.nameAndRound, others > 0 ? TimersText.more(others) : nil].compactMap(\.self)
-            let shortDetails = [running.phase?.name, others > 0 ? TimersText.moreShort(others) : nil].compactMap(\.self)
+            let details = [running.dayDetail, running.phase?.nameAndRound, others > 0 ? TimersText.more(others) : nil].compactMap(\.self)
+            let shortDetails = [running.day, running.phase?.name, others > 0 ? TimersText.moreShort(others) : nil].compactMap(\.self)
 
             bodyControl.hide(when: false)
             noteStack.hide(when: true)
@@ -440,10 +440,10 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             if isEditingNote {
                 finishInlineEditing(save: true)
             } else {
-                context.toggleTimer(for: stopped.taskID, movesToToday: true)
+                context.toggleTimer(for: stopped.taskID)
             }
         case let .idle(previous, _):
-            context.toggleTimer(for: previous.taskID, movesToToday: true)
+            context.toggleTimer(for: previous.taskID)
         }
     }
 

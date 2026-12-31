@@ -149,8 +149,8 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
     }
 
     /// Soft-deletes one or more tasks and their entire subtrees with a single
-    /// shared `deletedAt` timestamp without touching time records, checklists,
-    /// or quantities. Rejects when any task in the subtrees has active work.
+    /// shared `deletedAt` timestamp, with the rules by which they repeat, without
+    /// touching time records, checklists, or quantities. Rejects when any task in the subtrees has active work.
     /// Returns the shared `deletedAt` timestamp for `restoreDeleted`, or `nil`
     /// when `taskIDs` is empty.
     func delete(taskIDs: [UUID], now: Date = Date()) throws -> Date? {
@@ -186,41 +186,37 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             throw TaskLifecycleMutationError.activeWorkMustStop
         }
 
-        let targets = branch.compactMap { indexes.taskByID[$0] }
-        let deletionTimestamp = PersistentLWWMutationDate.strictlyDominating(
-            preferred: now,
-            observed: targets.map(\.updatedAt)
-        )
-        let deviceID = DeviceIdentity.current
-        for task in targets {
-            task.updatedAt = deletionTimestamp
-            task.deletedAt = deletionTimestamp
-            task.deviceID = deviceID
-            task.clientMutationID = UUID()
-        }
+        // A repeating task takes its rule and its days along. Undo brings back what has the same date.
+        let tasks: [any SoftDeletablePersistentUUIDModel] = branch.compactMap { indexes.taskByID[$0] }
+        let targets = try tasks
+            + context.fetch(FetchDescriptor<TaskRecurrenceRule>()).visibleDeduplicatedByID().filter { branch.contains($0.templateTaskID) }
+            + context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>()).visibleDeduplicatedByID().filter { branch.contains($0.templateTaskID) }
+        let deletionTimestamp = PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: targets.map(\.updatedAt))
+        for row in targets { row.markDeleted(at: deletionTimestamp, deviceID: DeviceIdentity.current) }
         return deletionTimestamp
     }
 
-    /// Restores every task whose LWW winner was soft-deleted at `deletedAt`.
+    /// Restores every task, rule and day whose LWW winner was soft-deleted at `deletedAt`.
     func restoreDeleted(deletedAt: Date, now: Date = Date()) throws -> Bool {
         try session.withFreshMutationContext { context in
-            let allRows = try context.fetch(FetchDescriptor<TaskNode>())
-            let rowsByID = Dictionary(grouping: allRows, by: \.id)
-            let winners = allRows.deduplicatedByID()
-            let targets = winners.filter { $0.deletedAt == deletedAt }
+            var targets: [any SoftDeletablePersistentUUIDModel] = []
+            var observed: [Date] = []
+            func collect<Row: PersistentModel & SoftDeletablePersistentUUIDModel>(_: Row.Type) throws {
+                let rows = try context.fetch(FetchDescriptor<Row>())
+                let deleted = rows.deduplicatedByID().filter { $0.deletedAt == deletedAt }
+                let ids = Set(deleted.map(\.id))
+                targets += deleted
+                observed += rows.filter { ids.contains($0.id) }.map(\.updatedAt)
+            }
+            try collect(TaskNode.self)
             guard targets.isEmpty == false else { return false }
+            try collect(TaskRecurrenceRule.self)
+            try collect(TaskRecurrenceOccurrence.self)
 
-            let observedDates = targets.flatMap { rowsByID[$0.id]?.map(\.updatedAt) ?? [$0.updatedAt] }
-            let restoreDate = PersistentLWWMutationDate.strictlyDominating(
-                preferred: now,
-                observed: observedDates
-            )
-            let deviceID = DeviceIdentity.current
-            for task in targets {
-                task.deletedAt = nil
-                task.updatedAt = restoreDate
-                task.deviceID = deviceID
-                task.clientMutationID = UUID()
+            let restoreDate = PersistentLWWMutationDate.strictlyDominating(preferred: now, observed: observed)
+            for row in targets {
+                row.deletedAt = nil
+                row.markMutated(at: restoreDate, deviceID: DeviceIdentity.current)
             }
             return true
         }

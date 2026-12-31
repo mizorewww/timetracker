@@ -38,7 +38,7 @@ final class DayTimelineViewController: UIViewController,
     private let columnSegment = UISegmentedControl(items: [AppStrings.localized("timeline.column.plan"), AppStrings.localized("timeline.column.actual")])
     private var columnHeaderHeight: Constraint?
     private let layout = DayTimelineCollectionViewLayout()
-    private(set) lazy var collectionView: UICollectionView = ListCollectionView(
+    private(set) lazy var collectionView: UICollectionView = DayTimelineCollectionView(
         frame: .zero,
         collectionViewLayout: layout
     )
@@ -692,8 +692,13 @@ final class DayTimelineViewController: UIViewController,
 
     @objc private func handleCanvasTap(_ gesture: UITapGestureRecognizer) {
         if selectedResizeLineID != nil {
-            setSelectedLine(nil)
-        } else if let g = geometry, let plan = layout.columnMetrics.plan, case let pt = gesture.location(in: collectionView), pt.x <= plan.x + plan.width {
+            return setSelectedLine(nil)
+        }
+        var pt = gesture.location(in: collectionView)
+        pt.x = layout.columnMetrics.nearestX(to: pt.x)
+        if let ip = collectionView.indexPathForItem(at: pt), ip.section != DayTimelineCollectionViewLayout.Section.planGaps.rawValue {
+            collectionView(collectionView, didSelectItemAt: ip)
+        } else if let g = geometry, let plan = layout.columnMetrics.plan, pt.x <= plan.x + plan.width {
             let slot = g.suggestedTapSlot(at: g.axis.date(at: layout.axisY(fromCollectionY: pt.y)))
             presentBlockEditor(mode: .create(day: day, startsAt: slot.startsAt, defaultMinutes: slot.defaultMinutes))
         }

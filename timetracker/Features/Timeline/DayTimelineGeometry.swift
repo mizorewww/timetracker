@@ -204,4 +204,10 @@ nonisolated struct DayTimelineColumnMetrics: Equatable, Sendable {
         actual = contentW > 0 && mode != .planOnly ? Span(x: mode == .both ? (gutterWidth + planW + 8) : gutterWidth, width: mode == .both ? (usable - planW) : contentW) : nil
         dividerX = contentW > 0 && mode == .both ? (gutterWidth + planW + 4) : nil
     }
+
+    /// The space between the columns belongs to the nearest one.
+    func nearestX(to x: CGFloat) -> CGFloat {
+        guard let plan, let actual, let dividerX, plan.x + plan.width ..< actual.x ~= x else { return x }
+        return x < dividerX ? plan.x + plan.width - 1 : actual.x + 1
+    }
 }

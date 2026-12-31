@@ -271,10 +271,10 @@ final class TimelineTrayView: UIView,
         if toInbox ? payload.canReturnToInbox : (payload.draggedLineID != nil) { onDrop?(payload, toInbox) }
     }
 
-    /// Takes touches from the top to the bottom of the strip that it is in.
+    /// Takes touches from the top to the bottom of the strip that it is in, and half of the way to the next one.
     private final class StripButton: UIButton {
         override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-            super.point(inside: CGPoint(x: point.x, y: bounds.midY), with: event)
+            super.point(inside: CGPoint(x: min(max(point.x, 0), bounds.width - 1), y: bounds.midY), with: event) && (-8 ..< bounds.width + 8).contains(point.x)
         }
     }
 

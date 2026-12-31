@@ -21,6 +21,11 @@ final class InboxViewController: ListViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        collectionView.keyboardDismissMode = .onDrag
+        let blankView = UIView()
+        blankView.backgroundColor = Theme.background
+        blankView.addGestureRecognizer(UITapGestureRecognizer(target: view, action: #selector(UIView.endEditing)))
+        collectionView.backgroundView = blankView
         NotificationCenter.default.addObserver(
             self, selector: #selector(saveTypedTitle), name: UIApplication.willResignActiveNotification, object: nil
         )

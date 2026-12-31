@@ -11277,19 +11277,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skipped this occurrence"
+            "value": "Skipped this day"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已跳过这次"
+            "value": "已跳过这天"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已跳過這次"
+            "value": "已跳過這天"
           }
         }
       }
@@ -11323,7 +11323,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restored skipped occurrence"
+            "value": "No longer skipped"
           }
         },
         "zh-Hans": {
@@ -15417,19 +15417,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip This Occurrence"
+            "value": "Skip This Day"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过这次"
+            "value": "跳过这天"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "略過這次"
+            "value": "跳過這天"
           }
         }
       }
@@ -17073,19 +17073,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the latest occurrence of a repeating task can be skipped."
+            "value": "This is not a day of a repeating task, so it can’t be skipped."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只能跳过重复任务最近一次的任务。"
+            "value": "这不是重复任务的某一天，不能跳过。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "只能略過重複任務最近一次的任務。"
+            "value": "這不是重複任務的某一天，不能跳過。"
           }
         }
       }

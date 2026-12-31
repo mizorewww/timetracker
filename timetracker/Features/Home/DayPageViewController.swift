@@ -173,13 +173,7 @@ final class DayPageViewController: PageEditorViewController {
             },
         ]
         items += leadingSwipeActions(for: line)
-        items.append(RowAction(
-            title: AppStrings.localized("page.menu.removeFromToday"),
-            symbol: "minus.circle",
-            isDestructive: true
-        ) { [weak self] in
-            self?.removeFromDay(line)
-        })
+        items.append(planActions.leaveDayAction(lineID: line.id) { [weak self] in self?.removeFromDay(line) })
         return items
     }
 
@@ -230,13 +224,8 @@ final class DayPageViewController: PageEditorViewController {
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, line.taskID != nil else { return [] }
-        let remove = RowAction(
-            title: AppStrings.localized("page.menu.removeFromToday"),
-            swipeTitle: AppStrings.localized("page.swipe.remove"),
-            symbol: "minus.circle", isDestructive: true
-        ) { [weak self] in self?.removeFromDay(line) }
         return [
-            remove,
+            planActions.leaveDayAction(lineID: line.id) { [weak self] in self?.removeFromDay(line) },
             RowAction(
                 title: stepTitle,
                 symbol: "pencil.line", allowsFullSwipe: false, tint: UIColor(resource: .accent)
@@ -327,8 +316,6 @@ final class DayPageViewController: PageEditorViewController {
         // The list may not drop the row that has the keyboard.
         if editingLine == line.id { view.endEditing(true) }
         settle()
-        planActions.perform {
-            try self.store.removePlannedPageLine(lineID: line.id)
-        }
+        planActions.leaveDay(line.id)
     }
 }

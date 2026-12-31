@@ -306,13 +306,33 @@ final class TimelinePlanActions {
         if offersOpenTask, let taskID = store.pageTaskID(of: line) ?? line.taskID {
             add("page.menu.openTask", "arrow.up.forward.app") { [self] in store.openTaskDetail(taskID, in: .today) }
         }
-        add("page.menu.removeFromToday", "minus.circle", group: .leaveDay, destructive: true) { [self] in
-            perform { try self.store.removePlannedPageLine(lineID: lineID) }
-        }
+        list.append(leaveDayAction(lineID: lineID) { [self] in leaveDay(lineID) })
         list.append(returnToInboxAction(lineID: lineID) { [self] in
             perform { try self.store.returnPageLineToInbox(lineID: lineID) }
         })
         return list
+    }
+
+    /// Takes the line from its day, by skipping the day of a repeating task.
+    @discardableResult
+    func leaveDay(_ lineID: UUID, reveals: Bool = true, showsToast: Bool = true, onUndone: (() -> Void)? = nil) -> Bool {
+        guard let line = store.pageLine(id: lineID), let skip = store.occurrenceSkip(of: line) else {
+            return perform(reveals: reveals, showsToast: showsToast, onUndone: onUndone) { try self.store.removePlannedPageLine(lineID: lineID) } == .changed
+        }
+        return context.setSkipped(skip, toastIn: showsToast ? toastHost : nil) { [onUndoNavigate] in
+            if reveals { onUndoNavigate?(lineID, Self.day(startsAt: line.startsAt, dayKey: line.dayKey)) }
+            onUndone?()
+        }
+    }
+
+    func leaveDayAction(lineID: UUID, handler: @escaping () -> Void) -> RowAction {
+        if let skip = store.pageLine(id: lineID).flatMap(store.occurrenceSkip(of:)) {
+            return RowAction(title: skip.actionTitle, symbol: skip.actionSymbol, group: .leaveDay, allowsFullSwipe: false, tint: .systemGray, handler: handler)
+        }
+        return RowAction(
+            title: AppStrings.localized("page.menu.removeFromToday"), swipeTitle: AppStrings.localized("page.swipe.remove"),
+            symbol: "minus.circle", group: .leaveDay, isDestructive: true, handler: handler
+        )
     }
 
     func returnToInboxAction(lineID: UUID, handler: @escaping () -> Void) -> RowAction {

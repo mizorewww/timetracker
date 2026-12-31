@@ -46,7 +46,7 @@ extension TimeTrackerStore {
         _ = taskReadModelRevision
         return pageLineDomainStore.lines.filter { line in
             guard line.kind == .task,
-                  isShown(line),
+                  isShown(line), isSkipped(line) == false,
                   let interval = plannedInterval(for: line)
             else { return false }
             return min(interval.end, dayInterval.end) > max(interval.start, dayInterval.start)
@@ -70,7 +70,7 @@ extension TimeTrackerStore {
 
     func unscheduledTaskLines(forDayKey dayKey: String) -> [PageLine] {
         visiblePageLines(forDayKey: dayKey).filter {
-            $0.kind == .task && $0.startsAt == nil && ($0.taskID != nil || $0.hasCustomStep)
+            $0.kind == .task && $0.startsAt == nil && ($0.taskID != nil || $0.hasCustomStep) && isSkipped($0) == false
         }
     }
 

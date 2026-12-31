@@ -10,6 +10,7 @@ final class TimelineReplanViewController: ListViewController {
     private var currentIndex = 0
     /// What was done with the current item. It stays, so that another tap at the same place does not reach the next one.
     private var outcome: String?
+    private var leaveAction: RowAction?
     private var isLast: Bool { currentIndex == items.count - 1 }
     private var store: TimeTrackerStore { actions.store }
 
@@ -62,7 +63,7 @@ final class TimelineReplanViewController: ListViewController {
         guard items.indices.contains(currentIndex) else {
             navigationItem.title = nil
             let remaining = items.count { item in
-                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return false }
+                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line), !store.isSkipped(line) else { return false }
                 return line.dayKey == item.originalDayKey && line.startsAt == item.originalStartsAt
             }
             var empty = UIContentUnavailableConfiguration.empty()
@@ -122,11 +123,16 @@ final class TimelineReplanViewController: ListViewController {
                 if actions.toggleCompletion(item.lineID, reveals: false, showsToast: false, onUndone: backToCurrentItem()) { showOutcome() }
             },
         ]
-        let removeRows = [
-            row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
-                self?.resolve { try $0.removePlannedPageLine(lineID: item.lineID) }
-            },
-        ]
+        // It keeps its name once the item left the day.
+        if isOpen || leaveAction == nil {
+            leaveAction = actions.leaveDayAction(lineID: item.lineID) { [weak self] in
+                guard let self else { return }
+                if actions.leaveDay(item.lineID, reveals: false, showsToast: false, onUndone: backToCurrentItem()) { showOutcome() }
+            }
+        }
+        let leave = leaveAction!
+        var leaveRow = ListRow.button(id: "timeline.replan.remove.\(currentIndex)", title: leave.title, symbol: leave.symbol, isDestructive: leave.isDestructive, isEnabled: isOpen, action: leave.handler)
+        leaveRow.identifier = "timeline.replan.remove"
         let inbox = actions.returnToInboxAction(lineID: item.lineID) { [weak self] in
             self?.resolve { try $0.returnPageLineToInbox(lineID: item.lineID) }
         }
@@ -136,7 +142,7 @@ final class TimelineReplanViewController: ListViewController {
             ListSection(id: "summary", rows: [summary]),
             ListSection(id: "primary", rows: [moveRow]),
             ListSection(id: "resolve", rows: resolveRows),
-            ListSection(id: "remove", rows: removeRows),
+            ListSection(id: "remove", rows: [leaveRow]),
             ListSection(id: "inbox", footer: isOpen ? inbox.disabledReason : nil, rows: [inboxRow]),
         ]
     }

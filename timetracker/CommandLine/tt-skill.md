@@ -30,7 +30,7 @@ restore(trash.tasks.find(t=>t.title==="Old"&&!t.parentID).id)
 const i=db.inboxItems.find(x=>x.title.includes("买牛奶"));addTask({title:i.title,notes:i.notes,categoryID:category("Life").id});db.inboxItems=db.inboxItems.filter(x=>x!==i)
 // Pins
 quickStart=["Work / Paper","Reading"]
-// Day page; move a line (keeps its time); skip a repeating task's latest day
+// Day page; move a line (keeps its time); skip a day of a repeating task
 day("2026-12-30").push({kind:"heading",text:"AM"},{task:"Reading / DDIA",text:"p. 214",minutes:40,reason:"Left off"},"Tidy")
 db.pageLines.find(l=>l.id.startsWith("C3D4")).dayKey="2026-12-31"
 db.taskRecurrenceOccurrences.find(o=>o.templateTaskID===task("Piano").id&&o.occurrenceDayKey==="2026-12-30").skippedAt=new Date()

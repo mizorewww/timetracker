@@ -267,24 +267,15 @@ nonisolated struct TaskRecurrenceService {
         return moved
     }
 
-    /// Marks or unmarks the latest occurrence of a rule as skipped without
-    /// touching `completedAt`.
+    /// Marks or unmarks a day of a rule as skipped without touching `completedAt`.
     func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool, at date: Date? = nil) throws -> Bool {
         let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
         let liveTaskIDs = try Set(taskRepository.allNodes().map(\.id))
-        guard liveTaskIDs.contains(taskID) else {
-            throw TaskRecurrenceMutationError.occurrenceCannotSkip
-        }
-        let occurrences = try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
-            .visibleDeduplicatedByID()
-            .filter { liveTaskIDs.contains($0.generatedTaskID) }
-        guard let target = occurrences.first(where: { $0.generatedTaskID == taskID }) else {
-            throw TaskRecurrenceMutationError.occurrenceCannotSkip
-        }
-        let latest = occurrences
-            .filter { $0.ruleID == target.ruleID }
-            .max(by: { $0.occurrenceDayKey < $1.occurrenceDayKey })
-        guard latest?.id == target.id else {
+        guard liveTaskIDs.contains(taskID),
+              let target = try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
+                  .visibleDeduplicatedByID()
+                  .first(where: { $0.generatedTaskID == taskID })
+        else {
             throw TaskRecurrenceMutationError.occurrenceCannotSkip
         }
         let skippedAt = isSkipped ? date ?? target.skippedAt ?? now : nil

@@ -387,7 +387,7 @@ final class DayTimelineViewController: UIViewController,
         var seen: Set<UUID> = []
         unfinishedLines = over.filter {
             (store.plannedInterval(for: $0)?.end ?? .distantPast) <= now && !store.isPageLineCompleted($0) && runningTaskID($0) == nil
-                && store.workTask(of: $0).map(store.isSkipped) != true && seen.insert($0.id).inserted
+                && !store.isSkipped($0) && seen.insert($0.id).inserted
         }
 
         configureTray(tasks: store.openTasksToPlan(on: dayInterval, now: now), unscheduled: unscheduled, calendar: cal)

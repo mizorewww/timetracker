@@ -152,15 +152,31 @@ extension TimeTrackerStore {
         taskDomainStore.recurrence.occurrence(ofTask: task.id)?.skippedAt != nil
     }
 
-    /// For a repeating task or its latest day. A day that is done is not skipped.
+    /// Whether the line is of a skipped day, on which nothing of it was done.
+    func isSkipped(_ line: PageLine) -> Bool {
+        workTask(of: line).map(isSkipped) == true && isPageLineCompleted(line) == false
+    }
+
+    /// For a day of a repeating task, or its latest one. A day that is done is not skipped.
     func occurrenceSkip(for task: TaskNode) -> TaskOccurrenceSkip? {
-        let templateID = taskDomainStore.recurrence.occurrence(ofTask: task.id)?.templateTaskID ?? task.id
-        guard let summary = recurrenceSummary(forTemplateTaskID: templateID), summary.isEnabled,
-              let latest = summary.latestOccurrenceTaskID.flatMap(self.task),
-              task.id == templateID || task.id == latest.id,
-              summary.isLatestOccurrenceSkipped || latest.isCompleted == false
+        let recurrence = taskDomainStore.recurrence
+        guard let occurrence = recurrence.occurrence(ofTask: task.id) ?? recurrence.latestOccurrence(of: task.id),
+              recurrenceSummary(forTemplateTaskID: occurrence.templateTaskID)?.isEnabled == true,
+              let day = self.task(for: occurrence.generatedTaskID),
+              occurrence.skippedAt != nil || day.isCompleted == false
         else { return nil }
-        return TaskOccurrenceSkip(taskID: latest.id, isSkipped: summary.isLatestOccurrenceSkipped)
+        return TaskOccurrenceSkip(taskID: day.id, dayKey: occurrence.occurrenceDayKey, isSkipped: occurrence.skippedAt != nil)
+    }
+
+    /// What takes the line from its day when it is the only plan of a repeating
+    /// task there. Just removed, the task would wait again to be planned.
+    func occurrenceSkip(of line: PageLine) -> TaskOccurrenceSkip? {
+        guard isPageLineCompleted(line) == false,
+              let task = workTask(of: line), let skip = occurrenceSkip(for: task),
+              skip.isSkipped == false, skip.dayKey == line.dayKey,
+              visiblePageLines(forDayKey: line.dayKey).count(where: { workTask(of: $0)?.id == task.id }) == 1
+        else { return nil }
+        return skip
     }
 
     /// The pinned tasks, including any this device has not received yet.

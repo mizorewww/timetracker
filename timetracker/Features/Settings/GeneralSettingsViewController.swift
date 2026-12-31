@@ -137,7 +137,10 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                 id: "\(id).title",
                 text: title,
                 placeholder: nameLabel,
-                configure: { $0.autocapitalizationType = .sentences },
+                configure: {
+                    $0.autocapitalizationType = .sentences
+                    $0.isChosenWhole = title == AppStrings.localized("task.newEvent")
+                },
                 onChange: { [weak self] text in
                     self?.titleDrafts[event.id] = text
                     self?.reload()

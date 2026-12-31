@@ -443,7 +443,10 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     var onEndEditing: (() -> Void)?
     /// What a number field takes, whatever is typed or pasted.
     var maximumDigits = 9
-    /// Gives a number the focus. The system's own tap would then place the caret and undo the selection.
+    /// Its text is replaced more often than extended, as a number is, or a name that was only suggested.
+    var isChosenWhole = false
+    private var isReplacedWhole: Bool { isChosenWhole || keyboardType == .numberPad }
+    /// Gives such a field the focus. The system's own tap would then place the caret and undo the selection.
     private lazy var numberTap = UITapGestureRecognizer(target: self, action: #selector(becomeFirstResponder))
 
     override init(frame: CGRect) {
@@ -466,7 +469,7 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     }
 
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        let isIdleNumber = keyboardType == .numberPad && isEditing == false
+        let isIdleNumber = isReplacedWhole && isEditing == false
         if gesture === numberTap { return isIdleNumber }
         // Holding the finger down still places the caret.
         if isIdleNumber, gesture.view === self, gesture is UILongPressGestureRecognizer == false { return false }
@@ -486,6 +489,7 @@ final class FormTextField: UITextField, UITextFieldDelegate {
 
     func resetInputTraits() {
         keyboardType = .default
+        isChosenWhole = false
         textAlignment = .natural
         clearButtonMode = .whileEditing
         autocapitalizationType = .sentences
@@ -524,8 +528,7 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     }
 
     func textFieldDidBeginEditing(_: UITextField) {
-        // A number is replaced more often than extended.
-        if keyboardType == .numberPad { selectAll(nil) }
+        if isReplacedWhole { selectAll(nil) }
     }
 
     func textFieldDidEndEditing(_: UITextField) {

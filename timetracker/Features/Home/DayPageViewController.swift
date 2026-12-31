@@ -44,6 +44,7 @@ final class DayPageViewController: PageEditorViewController {
         )
 
         var result = [documentSection()]
+        if let also = alsoTodaySection(now: now) { result.append(also) }
 
         let hasTaskLines = visibleLines.contains { $0.kind == .task && $0.taskID != nil }
         result += supplementaryBuilder.sections(
@@ -56,6 +57,62 @@ final class DayPageViewController: PageEditorViewController {
             backgroundColor: .secondarySystemBackground
         ) { [weak self] in self?.onToggleRecords?() }
         return result
+    }
+
+    /// What the timeline offers to plan for today, which is in no line of the text yet.
+    private func alsoTodaySection(now: Date) -> ListSection? {
+        guard Calendar.current.isDate(selectedDay, inSameDayAs: now) else { return nil }
+        let tasks = store.openTasksToPlan(on: TimelineDateMath.dayInterval(for: selectedDay), now: now)
+        guard tasks.isEmpty == false else { return nil }
+        return ListSection(
+            id: "alsoToday",
+            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.localized("today.also.title")),
+            rows: tasks.map(alsoTodayRow),
+            backgroundColor: .secondarySystemBackground
+        )
+    }
+
+    private func alsoTodayRow(_ task: TaskNode) -> ListRow {
+        let actionTask = store.rowActionTarget(for: task).actionTask
+        let due = task.dueAt.map { TimelineLinePresentation.Due($0, on: selectedDay, plannedEnd: nil) }
+        let content = TaskLineRowView.Content(
+            taskID: task.id,
+            title: task.title,
+            isCompleted: false,
+            colorHex: task.colorHex ?? ChecklistVisualSanitizer.defaultColor,
+            detail: [store.parentPath(for: task), due?.text].compactMap { $0?.nilIfEmpty }.joined(separator: " · "),
+            isLate: due?.isLate == true,
+            timerKind: taskTimerState(for: actionTask, isCompleted: false).timerKind,
+            isInsertable: true
+        )
+        let insert = RowAction(title: AppStrings.localized("today.also.insert"), symbol: "text.badge.plus") { [weak self] in
+            guard let self else { return }
+            view.endEditing(true); settle()
+            // The task that repeats, as from the picker.
+            insertTask(
+                store.repeatingTaskID(for: task.id), title: task.title,
+                message: String(format: AppStrings.localized("today.also.insertedFormat"), task.title)
+            )
+        }
+        let actions = TaskActions(task: task, context: context, presenter: self) { [weak self] in self?.settle() }
+        var row = ListRow(
+            id: "alsoToday.\(task.id.uuidString)",
+            content: [AnyHashable(content), actions.menu.map(\.title)],
+            configuration: { _ in
+                ViewConfiguration<TaskLineRowView>(
+                    insets: .init(top: 0, leading: 16, bottom: 0, trailing: 8), leadingOutset: CompletionButton.leadingInset
+                ) { view in
+                    view.configure(content)
+                    view.onToggle = actions.complete.handler
+                    view.onTimer = actions.timer?.handler
+                    view.onInsert = insert.handler
+                }
+            },
+            onSelect: { [store] in store.openTaskDetail(task.id, in: .today) }
+        )
+        row.trailingSwipe = [insert]
+        row.menu = [insert] + actions.menu
+        return row
     }
 
     /// Saves what was typed on the day shown before.

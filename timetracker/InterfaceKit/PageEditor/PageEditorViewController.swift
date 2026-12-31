@@ -775,12 +775,17 @@ class PageEditorViewController: ListViewController {
                 context.undoManager?.showToast(String(format: AppStrings.localized("page.notice.alreadyOnDayFormat"), title))
                 return
             }
-            let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)
-            let focus: (UUID, Int)? = anchorID == nil ? nil
-                : next.first(where: { $0.taskID == taskID }).map { ($0.id, ($0.text as NSString).length) }
-            let name = String(format: AppStrings.localized("undo.checklist.addedFormat"), title)
-            edit(next, focus: focus, name: name)
+            insertTask(taskID, title: title, after: anchorID)
         }
+    }
+
+    /// Without `anchorID` it goes to the end, and nothing gets the caret.
+    func insertTask(_ taskID: UUID, title: String, after anchorID: UUID? = nil, message: String? = nil) {
+        let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)
+        let focus: (UUID, Int)? = anchorID == nil ? nil
+            : next.first(where: { $0.taskID == taskID }).map { ($0.id, ($0.text as NSString).length) }
+        let name = String(format: AppStrings.localized("undo.checklist.addedFormat"), title)
+        edit(next, focus: focus, name: name, message: message)
     }
 
     /// Puts the caret back where it is now, for when the page moves to another shell.

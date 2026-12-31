@@ -445,11 +445,12 @@ final class ProjectPageViewController: PageEditorViewController {
         let target = store.rowActionTarget(for: task)
         let actionTask = target.actionTask
         let completedText = actionTask.completedAt.map { Self.completedTimestampText($0) } ?? ""
-        let content = ProjectCompletedRowView.Content(
+        let content = TaskLineRowView.Content(
             taskID: task.id,
             title: task.title,
+            isCompleted: true,
             colorHex: task.colorHex ?? ChecklistVisualSanitizer.defaultColor,
-            completedText: completedText
+            detail: completedText
         )
         let rowID = "\(Self.completedRowPrefix)\(task.id.uuidString)"
         let menu = taskRowMenuActions(for: task, rowID: rowID)
@@ -459,7 +460,7 @@ final class ProjectPageViewController: PageEditorViewController {
             id: rowID,
             content: [AnyHashable(content), menu.map(\.title)],
             configuration: { [weak self] _ in
-                ViewConfiguration<ProjectCompletedRowView>(
+                ViewConfiguration<TaskLineRowView>(
                     insets: .init(top: 0, leading: 16, bottom: 0, trailing: 12), leadingOutset: CompletionButton.leadingInset
                 ) { view in
                     view.configure(content)

@@ -30,6 +30,7 @@ enum UnfinishedDrafts {
         case record(SegmentEditorDraft, from: SegmentEditorDraft)
         case category(TaskCategoryEditorDraft, from: TaskCategoryEditorDraft)
         case quantityEntry(TaskQuantityEntryViewController.Draft, progress: TaskQuantityProgressSnapshot, entry: TaskQuantityEntrySnapshot?)
+        case plan(TimelineBlockEditorViewController.Draft, from: TimelineBlockEditorViewController.Draft, mode: TimelineBlockEditorViewController.Mode)
         /// Goes on when the goal of that task, or of a new one, is opened again.
         case quantityGoal(TaskQuantityGoalDraft, taskID: UUID?)
     }
@@ -92,6 +93,9 @@ enum UnfinishedDrafts {
             case let .record(draft, _): store.segmentEditorDraft(for: draft.segmentID) != nil
             case let .category(draft, _): draft.baseline.map { store.taskCategory(for: $0.categoryID) != nil } ?? true
             case let .quantityEntry(_, progress, _): store.task(for: progress.taskID) != nil
+            case let .plan(_, _, .editLine(lineID, _, _)): store.pageLine(id: lineID) != nil
+            case let .plan(_, _, .scheduleInbox(itemID, _)): store.inboxItems.contains { $0.id == itemID }
+            case let .plan(_, _, .create(_, _, _, taskID)): taskID.map { store.task(for: $0) != nil } ?? true
             case .quantityGoal: false
             }
             if isStillThere { context.presentationRouter.present(.unfinished(form)) }

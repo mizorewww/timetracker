@@ -2,7 +2,7 @@ import UIKit
 
 /// Builds the controller for each presentation the router can hold.
 enum SheetFactory {
-    static func sheet(for presentation: AppPresentation, context: SceneContext) -> any RoutedSheet {
+    static func sheet(for presentation: AppPresentation, context: SceneContext, host: UIViewController) -> any RoutedSheet {
         let store = context.store
         let router = context.presentationRouter
         // Pickers close through the router: `dismiss(animated:)` would only
@@ -69,19 +69,23 @@ enum SheetFactory {
         case let .segmentEditor(draft):
             sheet(SegmentEditorViewController(context: context, draft: draft))
         case let .unfinished(form):
-            sheet(editor(of: form, context: context))
+            sheet(editor(of: form, context: context, host: host))
         case let .quickStartEditor(selectedIDs):
             sheet(QuickStartEditorViewController(context: context, selectedIDs: selectedIDs))
         }
     }
 
-    private static func editor(of form: UnfinishedDrafts.Form, context: SceneContext) -> UIViewController {
+    private static func editor(of form: UnfinishedDrafts.Form, context: SceneContext, host: UIViewController) -> UIViewController {
         switch form {
         case let .manualTime(edited, draft): ManualTimeViewController(context: context, draft: draft, edited: edited)
         case let .record(edited, draft): SegmentEditorViewController(context: context, draft: draft, edited: edited)
         case let .category(edited, draft): TaskCategoryEditorViewController(context: context, draft: draft, edited: edited)
         case let .quantityEntry(edited, progress, entry):
             TaskQuantityEntryViewController(context: context, progress: progress, entry: entry, edited: edited)
+        case let .plan(edited, draft, mode):
+            TimelineBlockEditorViewController(
+                actions: TimelinePlanActions(context: context, page: host), mode: mode, unfinished: (edited, draft)
+            )
         case let .quantityGoal(goal, taskID): TaskQuantityGoalViewController(taskID: taskID, initial: goal, hasProgress: false) { _ in }
         }
     }

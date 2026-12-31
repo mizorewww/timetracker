@@ -112,7 +112,7 @@ final class ScenePresenter {
             guard shown.controller.presentingViewController != nil else { return synchronize() }
             transition { shown.controller.presentingViewController?.dismiss(animated: true, completion: $0) }
         } else if let wanted, shown == nil {
-            let sheet = SheetFactory.sheet(for: wanted, context: context)
+            let sheet = SheetFactory.sheet(for: wanted, context: context, host: host)
             sheet.onDismissed = { [weak self] in self?.sheetDidDisappear(wanted.id) }
             shown = (wanted.id, sheet)
             // A popover or question a page opened stays below the sheet; UIKit

@@ -17119,19 +17119,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop this task’s active timer or focus before turning on repeating."
+            "value": "Stop this task’s active timer or focus before changing whether it repeats."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启重复前，请先停止此任务正在进行的计时或专注。"
+            "value": "先停止这个任务正在进行的计时或专注，再改重复。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開啟重複前，請先停止此任務正在進行的計時或專注。"
+            "value": "先停止這個任務正在進行的計時或專注，再改重複。"
           }
         }
       }

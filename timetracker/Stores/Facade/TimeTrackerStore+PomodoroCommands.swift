@@ -28,6 +28,13 @@ extension TimeTrackerStore {
         }.segmentID != nil
     }
 
+    /// Returns false when the round of `sessionID` no longer goes on.
+    func returnToBreak(_ pause: PomodoroBreak, from sessionID: UUID) throws -> Bool {
+        try performLedgerCommand {
+            try StoreScopedPomodoroCommandCoordinator(session: $0).returnToBreak(pause, from: sessionID)
+        }.events.isEmpty == false
+    }
+
     /// Returns false when the run had already left that phase.
     @discardableResult
     func cancelActivePomodoro(phase: PomodoroPhaseToken) throws -> Bool {

@@ -13,3 +13,18 @@ nonisolated struct PomodoroPhaseToken: Codable, Hashable, Sendable {
         mutationID = run.clientMutationID
     }
 }
+
+/// The break that a run is in, to return to it.
+nonisolated struct PomodoroBreak {
+    let runID: UUID
+    let state: PomodoroState
+    let startedAt: Date?
+    let sessionID: UUID?
+
+    init(run: PomodoroRun) {
+        runID = run.id
+        state = run.state
+        startedAt = run.startedAt
+        sessionID = run.sessionID
+    }
+}

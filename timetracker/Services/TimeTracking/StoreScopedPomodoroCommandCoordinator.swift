@@ -48,6 +48,18 @@ struct StoreScopedPomodoroCommandCoordinator {
         }
     }
 
+    /// Takes back `resume` while the round of `sessionID` goes on: the run is in its break again, which ends when it would have.
+    func returnToBreak(_ pause: PomodoroBreak, from sessionID: UUID) throws -> LedgerCommandResult {
+        try session.withLedger(now: nowProvider()) { ledger in
+            guard let run = try ledger.pomodoro.run(id: pause.runID), run.sessionID == sessionID, run.state == .focusing, run.endedAt == nil,
+                  let segment = try ledger.time.activeSegments().first(where: { $0.sessionID == sessionID })
+            else { return nil }
+            ledger.pomodoro.returnToBreak(run, pause)
+            ledger.note(run)
+            return try StoreScopedTimerCommandCoordinator.undoStart(of: segment, in: ledger)
+        }
+    }
+
     func cancel(phase: PomodoroPhaseToken) throws -> LedgerCommandResult {
         try session.withLedger(now: nowProvider()) { ledger in
             guard let run = try ledger.pomodoro.run(in: phase) else { return nil }

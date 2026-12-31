@@ -132,6 +132,17 @@ extension SceneContext {
         recordStart(of: title, insteadOf: stopped)
     }
 
+    /// Ends the break of a focus with its next round.
+    func startNextRound(of run: PomodoroRun, name: String) {
+        let pause = PomodoroBreak(run: run)
+        guard feedbackRouter.perform({ try store.resumeActivePomodoroAfterBreak(phase: PomodoroPhaseToken(run: run)) }) == true,
+              let sessionID = store.pomodoroRuns.first(where: { $0.id == pause.runID })?.sessionID
+        else { return }
+        registerUndo(name: name, refusal: AppStrings.localized("undo.refused.timerChanged")) {
+            try $0.returnToBreak(pause, from: sessionID)
+        }
+    }
+
     private func runningTitles(besides taskID: UUID) -> String {
         store.activeSegments.filter { $0.taskID != taskID }.map(store.displayTitle).formatted(.list(type: .and).locale(AppStrings.resolvedLocale))
     }

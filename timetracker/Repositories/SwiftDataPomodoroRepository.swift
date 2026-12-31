@@ -116,6 +116,13 @@ final nonisolated class SwiftDataPomodoroRepository {
         return segment
     }
 
+    func returnToBreak(_ run: PomodoroRun, _ pause: PomodoroBreak) {
+        run.sessionID = pause.sessionID
+        run.startedAt = pause.startedAt
+        run.state = pause.state
+        run.markMutated(at: nowProvider(), deviceID: deviceID)
+    }
+
     /// Completes a focus whose deadline has passed, at that deadline, so time
     /// the app spent suspended never counts as focus. Returns whether it did.
     func completeExpiredFocus(_ run: PomodoroRun, observedAt: Date? = nil) throws -> Bool {

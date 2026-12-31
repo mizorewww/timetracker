@@ -39,8 +39,8 @@ nonisolated enum CommittedMutationSystemProjectionSink:
 ///
 /// Requests only mark sinks dirty. One drain task reads the committed store
 /// once per pass and publishes to every sink that was dirty when the pass
-/// began, so a burst of mutations collapses into one read. A failure blocks
-/// neither the other sinks nor the command; the next change publishes again.
+/// began, so a burst of mutations collapses into one read. A sink that fails or
+/// does not answer blocks neither the others nor the command; the next change publishes again.
 @MainActor
 final class CommittedMutationSystemProjectionScheduler {
     private static let logger = Logger(
@@ -54,6 +54,9 @@ final class CommittedMutationSystemProjectionScheduler {
 
     private var dirtySinks: Set<CommittedMutationSystemProjectionSink> = []
     private var drainTask: Task<Void, Never>?
+    /// The newest one that each sink has yet to publish.
+    private var pending: [CommittedMutationSystemProjectionSink: CommittedMutationSystemProjectionMaterialization] = [:]
+    private var publishingSinks: Set<CommittedMutationSystemProjectionSink> = []
 
     func enqueue(
         events: Set<StoreDomainEvent>,
@@ -96,6 +99,16 @@ final class CommittedMutationSystemProjectionScheduler {
         for sink in CommittedMutationSystemProjectionSink.allCases
             where sinks.contains(sink)
         {
+            pending[sink] = materialization
+            guard publishingSinks.insert(sink).inserted else { continue }
+            let task = Task { await publishPending(to: sink) }
+            // The next pass goes on from what this one wrote.
+            if sink == .widget { await task.value }
+        }
+    }
+
+    private func publishPending(to sink: CommittedMutationSystemProjectionSink) async {
+        while let materialization = pending.removeValue(forKey: sink) {
             do {
                 try await Self.publish(sink, materialization)
             } catch {
@@ -104,6 +117,7 @@ final class CommittedMutationSystemProjectionScheduler {
                 )
             }
         }
+        publishingSinks.remove(sink)
     }
 
     /// A model actor created on the main actor reads on the main thread, so

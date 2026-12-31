@@ -571,6 +571,8 @@ final class TaskPickerViewController: SearchableListViewController {
             // Which round of a focus the timer belongs to.
             if let run = store.focusRun(of: segment) {
                 content.note = .init(symbol: "flame.fill", text: store.pomodoroProgressText(for: run))
+            } else if segment.endedAt == nil, let day = TaskAttributeFormatter.runningDayText(of: segment, in: store) {
+                content.note = .init(symbol: "repeat", text: day)
             }
         } else if isCompactSuggestion == false, let seconds = store.rollup(for: taskID)?.workedSeconds, seconds > 0 {
             content.workedSeconds = seconds

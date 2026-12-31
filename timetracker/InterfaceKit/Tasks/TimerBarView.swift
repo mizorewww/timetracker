@@ -292,8 +292,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
         case let .running(running):
             let others = running.otherRunningCount
-            let details = [running.phase?.nameAndRound, others > 0 ? TimersText.more(others) : nil].compactMap(\.self)
-            let shortDetails = [running.phase?.name, others > 0 ? TimersText.moreShort(others) : nil].compactMap(\.self)
+            let details = [running.dayDetail, running.phase?.nameAndRound, others > 0 ? TimersText.more(others) : nil].compactMap(\.self)
+            let shortDetails = [running.day, running.phase?.name, others > 0 ? TimersText.moreShort(others) : nil].compactMap(\.self)
 
             bodyControl.hide(when: false)
             noteStack.hide(when: true)

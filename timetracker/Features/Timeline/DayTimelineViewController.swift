@@ -491,7 +491,9 @@ final class DayTimelineViewController: UIViewController,
 
     private func reveal(_ lineID: UUID) {
         updatePropertiesIfNeeded()
-        if let frame = layout.frameForPlanBlock(lineID: lineID) {
+        if var frame = layout.frameForPlanBlock(lineID: lineID) {
+            // Of one higher than the screen, its beginning.
+            frame.size.height = min(frame.height, collectionView.bounds.inset(by: collectionView.adjustedContentInset).height)
             collectionView.scrollRectToVisible(frame, animated: true)
         } else {
             trayView.revealLine(lineID)

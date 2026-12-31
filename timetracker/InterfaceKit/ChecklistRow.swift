@@ -248,8 +248,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === titleTap {
-            // A tap that just misses the button after the title does not start editing.
-            return titleView.isFirstResponder == false && titleTap.location(in: texts).x < texts.bounds.maxX - 16
+            return titleView.isFirstResponder == false
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }

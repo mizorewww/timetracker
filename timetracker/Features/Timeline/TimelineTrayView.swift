@@ -6,15 +6,14 @@ struct TimelineTrayChip: Equatable {
     let symbolName: String
     let title: String
     let tint: UIColor
-    /// Under the title, when it is due or an event of the day.
+    /// Under the title, when it is due.
     var detail: String?
     var isDue = false
     var isLate = false
     let accessibilityLabel: String
     var isCompleted = false
     var isStruck = false
-    /// None for a countdown, which cannot be planned.
-    let payload: TimelineDragPayload?
+    let payload: TimelineDragPayload
 }
 
 /// Single-row fixed tray: icons with their names below in a horizontal
@@ -201,16 +200,14 @@ final class TimelineTrayView: UIView,
 
     func collectionView(_: UICollectionView, numberOfItemsInSection _: Int) -> Int { activeItems.count }
     func collectionView(_ cv: UICollectionView, cellForItemAt ip: IndexPath) -> UICollectionViewCell { cv.dequeueConfiguredReusableCell(using: itemReg, for: ip, item: activeItems[ip.item]) }
-    func collectionView(_: UICollectionView, shouldHighlightItemAt ip: IndexPath) -> Bool { activeItems[ip.item].payload != nil }
-
     func collectionView(_: UICollectionView, shouldSelectItemAt ip: IndexPath) -> Bool {
-        if activeItems[ip.item].payload != nil { onSelectChip?(activeItems[ip.item]) }
+        onSelectChip?(activeItems[ip.item])
         return false
     }
 
     func collectionView(_: UICollectionView, itemsForBeginning _: any UIDragSession, at ip: IndexPath) -> [UIDragItem] {
         let chip = activeItems[ip.item]
-        guard var payload = chip.payload else { return [] }
+        var payload = chip.payload
         if let lineID = payload.draggedLineID { payload.canReturnToInbox = canReturnToInbox?(lineID) ?? false }
         return [payload.makeDragItem(title: chip.title, symbolName: chip.symbolName, tint: chip.tint)]
     }
@@ -316,8 +313,66 @@ final class TimelineTrayView: UIView,
             detailLabel.isHidden = chip.detail == nil
             accessibilityIdentifier = chip.id
             accessibilityLabel = chip.accessibilityLabel
-            accessibilityTraits = chip.payload == nil ? .staticText : .button
-            accessibilityCustomActionsBlock = chip.payload == nil ? nil : { actionsProvider(chip).accessibilityCustomActions }
+            accessibilityTraits = .button
+            accessibilityCustomActionsBlock = { actionsProvider(chip).accessibilityCustomActions }
+        }
+    }
+}
+
+/// The events of the day in a row of their own above the hours, as in a calendar.
+/// They are no tasks, so they have no circle and are not dragged.
+final class TimelineAllDayView: UIView {
+    var onSelect: (() -> Void)?
+    private var shown: (titles: [String], gutterWidth: CGFloat) = ([], 0)
+    private let label = UILabel()
+    private let events = UIStackView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isHidden = true
+        maximumContentSizeCategory = IconView.maximumContentSizeCategory
+        label.text = AppStrings.localized("timeline.allDay")
+        label.font = Theme.font(.caption1)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
+        label.textAlignment = .right
+        events.axis = .vertical
+        for view in [label, events] { addSubview(view) }
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func configure(titles: [String], gutterWidth: CGFloat) {
+        guard shown != (titles, gutterWidth) else { return }
+        shown = (titles, gutterWidth)
+        isHidden = titles.isEmpty
+        events.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for title in titles {
+            var configuration = UIButton.Configuration.gray()
+            configuration.title = title
+            configuration.baseForegroundColor = .label
+            configuration.titleTextAttributesTransformer = .init { $0.merging(.init([.font: UIFont.preferredFont(forTextStyle: .footnote)])) }
+            configuration.titleLineBreakMode = .byTruncatingTail
+            configuration.background.cornerRadius = 6
+            // The bar is lower than its button.
+            configuration.background.backgroundInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
+            let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in self?.onSelect?() })
+            button.contentHorizontalAlignment = .leading
+            button.accessibilityLabel = "\(title), \(label.text ?? "")"
+            button.accessibilityIdentifier = "timeline.allDay.event"
+            button.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
+            events.addArrangedSubview(button)
+        }
+        label.snp.remakeConstraints {
+            $0.leading.equalToSuperview()
+            $0.width.equalTo(gutterWidth - 6)
+            $0.centerY.equalToSuperview()
+        }
+        events.snp.remakeConstraints {
+            $0.verticalEdges.equalToSuperview()
+            $0.leading.equalToSuperview().offset(gutterWidth)
+            $0.trailing.equalToSuperview().inset(8)
         }
     }
 }

@@ -32,6 +32,7 @@ final class DayTimelineViewController: UIViewController,
         onUndoNavigate: { [weak self] in self?.goTo($0, plannedOn: $1) }
     )
     private let trayView = TimelineTrayView()
+    private let allDayView = TimelineAllDayView()
     private let columnHeaderView = UIView()
     private let columnLabels = [UILabel(), UILabel()]
     private let columnSegment = UISegmentedControl(items: [AppStrings.localized("timeline.column.plan"), AppStrings.localized("timeline.column.actual")])
@@ -125,6 +126,7 @@ final class DayTimelineViewController: UIViewController,
                 planActions.unschedule(id)
             }
         }
+        allDayView.onSelect = { [weak self] in self?.context.presentationRouter.present(.settings(.general)) }
         columnHeaderView.maximumContentSizeCategory = IconView.maximumContentSizeCategory
         for (label, key) in zip(columnLabels, ["timeline.column.plan", "timeline.column.actual"]) {
             label.font = Theme.font(.caption1, weight: .semibold)
@@ -187,7 +189,7 @@ final class DayTimelineViewController: UIViewController,
         // Cells go below other subviews. At the back, the edge effect of the bars covers these as well.
         for background in [columnDividerView, emptyPlanHintLabel] { background.layer.zPosition = -1 }
 
-        let stack = UIStackView(arrangedSubviews: [trayView, columnHeaderView, collectionView])
+        let stack = UIStackView(arrangedSubviews: [trayView, allDayView, columnHeaderView, collectionView])
         stack.axis = .vertical
         view.addSubview(stack)
         stack.snp.makeConstraints {
@@ -393,7 +395,8 @@ final class DayTimelineViewController: UIViewController,
                 && !store.isSkipped($0) && seen.insert($0.id).inserted
         }
 
-        configureTray(tasks: store.openTasksToPlan(on: dayInterval, now: now), unscheduled: unscheduled, calendar: cal)
+        configureTray(tasks: store.openTasksToPlan(on: dayInterval, now: now), unscheduled: unscheduled)
+        allDayView.configure(titles: store.countdownEvents(on: day, calendar: cal).map(\.title), gutterWidth: gutterW)
         layoutColumnHeader(metrics: metrics, showsToggle: showsToggle, width: width, traits: traits)
         layout.hourTickHeight = max(24, ceil(tickFont.lineHeight) + 4)
         layout.nowLineHeight = nowH
@@ -434,17 +437,13 @@ final class DayTimelineViewController: UIViewController,
         }
     }
 
-    private func configureTray(tasks: [TaskNode], unscheduled: [PageLine], calendar: Calendar) {
-        let allDay = AppStrings.localized("timeline.allDay")
+    private func configureTray(tasks: [TaskNode], unscheduled: [PageLine]) {
         let toPlan = AppStrings.localized("timeline.replan.unscheduled")
         let taskChips = tasks.map { task in
             let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
             let est = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task.estimatedSeconds)
             let due = task.dueAt.map { TimelineLinePresentation.Due($0, on: day, plannedEnd: nil) }
             return TimelineTrayChip(id: "timeline.tray.task.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title, tint: UIColor.taskOrBlue(hex: v.colorHex), detail: due?.text, isDue: due != nil, isLate: due?.isLate == true, accessibilityLabel: "\(task.title), \(due?.text ?? toPlan)", payload: TimelineDragPayload(source: .task(taskID: task.id, durationMinutes: est)))
-        }
-        let events = store.countdownEvents(on: day, calendar: calendar).map {
-            TimelineTrayChip(id: "timeline.allDay.event.\($0.id.uuidString)", symbolName: "calendar", title: $0.title, tint: .secondaryLabel, detail: allDay, accessibilityLabel: "\($0.title), \(allDay)", payload: nil)
         }
         let unscheduledChips = unscheduled.map { line in
             let p = TimelineLinePresentation(line: line, store: store)
@@ -454,24 +453,23 @@ final class DayTimelineViewController: UIViewController,
         let inboxChips = store.openInboxItems.map {
             TimelineTrayChip(id: "timeline.tray.inbox.\($0.id.uuidString)", symbolName: "tray", title: $0.title, tint: .tintColor, accessibilityLabel: $0.title, payload: TimelineDragPayload(source: .inboxItem(itemID: $0.id)))
         }
-        trayView.configure(main: taskChips + events + unscheduledChips, inbox: inboxChips, unfinishedCount: unfinishedLines.count)
+        trayView.configure(main: taskChips + unscheduledChips, inbox: inboxChips, unfinishedCount: unfinishedLines.count)
     }
 
     private func handleTrayTap(_ chip: TimelineTrayChip) {
-        switch chip.payload?.source {
+        switch chip.payload.source {
         case let .pageLine(id, _, _): editPlan(id)
         case let .task(id, _):
             setSelectedLine(nil)
             planActions.planTask(id, on: day)
         case let .inboxItem(id):
             presentBlockEditor(mode: .scheduleInbox(itemID: id, day: day))
-        case nil: break
         }
     }
 
     private func trayAccessibilityActions(for chip: TimelineTrayChip) -> [RowAction] {
         let schedule = RowAction(title: AppStrings.localized("timeline.action.scheduleOnTimeline"), symbol: "calendar.badge.plus") { [weak self] in self?.handleTrayTap(chip) }
-        switch chip.payload?.source {
+        switch chip.payload.source {
         case let .pageLine(id, _, _):
             return planActions.lineActions(lineID: id) { [weak self] in
                 self?.editPlan(id)
@@ -479,7 +477,6 @@ final class DayTimelineViewController: UIViewController,
         case let .task(id, _):
             return [schedule, RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.app") { [weak self] in self?.store.openTaskDetail(id, in: .today) }]
         case .inboxItem: return [schedule]
-        case nil: return []
         }
     }
 

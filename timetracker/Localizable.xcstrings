@@ -18499,19 +18499,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This will also hide %d subtasks. Time records will be kept. You can undo this."
+            "value": "This also deletes %d subtasks. Time records will be kept. You can undo this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这会连带隐藏 %d 个子任务，时间记录会保留。删除后可以撤销。"
+            "value": "%d 个子任务会一起删除，时间记录会保留。删除后可以撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這會連帶隱藏 %d 個子任務，時間記錄會保留。刪除後可以復原。"
+            "value": "%d 個子任務會一起刪除，時間記錄會保留。刪除後可以復原。"
           }
         }
       }
@@ -18522,19 +18522,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This will also hide %d subtasks. You can undo this."
+            "value": "This also deletes %d subtasks. You can undo this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这会连带隐藏 %d 个子任务。删除后可以撤销。"
+            "value": "%d 个子任务会一起删除。删除后可以撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這會連帶隱藏 %d 個子任務。刪除後可以復原。"
+            "value": "%d 個子任務會一起刪除。刪除後可以復原。"
           }
         }
       }
@@ -20130,19 +20130,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "content on its page"
+            "value": "page content"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任务页里的内容"
+            "value": "页面内容"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "任務頁裡的內容"
+            "value": "頁面內容"
           }
         }
       }
@@ -20153,7 +20153,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "a parent task"
+            "value": "place under another task"
           }
         },
         "zh-Hans": {
@@ -20193,25 +20193,48 @@
         }
       }
     },
+    "timeline.inbox.content.repeat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "repeat schedule"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复规则"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重複規則"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "timeline.inbox.hasContentFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can’t return to the Inbox. This task has: %@."
+            "value": "The Inbox keeps only a title. Returning this task would lose its %@."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个任务有%@，不能退回收件箱。"
+            "value": "收件箱只能放一句话。退回去会丢掉这个任务的%@，所以不能退。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個任務有%@，不能退回收件箱。"
+            "value": "收件箱只能放一句話。退回去會丟掉這個任務的%@，所以不能退。"
           }
         }
       }

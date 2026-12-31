@@ -195,7 +195,7 @@ private extension TaskContent {
         case .reminder: "task.attr.remind"
         case .checklist: "editor.checklist.title"
         case .quantity: "task.attr.quantity"
-        case .recurrence: "task.attr.repeat"
+        case .recurrence: "timeline.inbox.content.repeat"
         }
         return AppStrings.localized(key).lowercased(with: AppStrings.resolvedLocale)
     }

@@ -89,11 +89,14 @@ private final class ViewConfigurationContentView<Content: UIView>: UIView, UICon
         }
     }
 
-    /// The end of a row belongs to its buttons: a tap beside them goes to the nearest one
+    /// All of a row that has one field belongs to the field, and the end of a row to its buttons: a tap beside them goes to the nearest one
     /// and does not open the row.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)
-        guard hit != nil, hit is UIControl == false, let row = content as? TrailingButtons else { return hit }
+        guard hit != nil, hit is UIControl == false else { return hit }
+        if let field = content as? FormTextField ?? (content as? TitledControlView<FormTextField>)?.control { return field }
+        if let text = content as? FormTextView, text.isEditable { return text }
+        guard let row = content as? TrailingButtons else { return hit }
         let places = row.trailingButtons.filter { $0.window != nil && $0.isHidden == false }
             .map { (button: $0, frame: convert($0.bounds, from: $0)) }
         guard let start = places.map(\.frame.minX).min(), point.x >= start - Theme.minimumTarget / 2,

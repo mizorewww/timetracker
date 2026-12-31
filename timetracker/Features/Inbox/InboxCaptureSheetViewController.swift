@@ -5,7 +5,6 @@ import UIKit
 final class InboxCaptureSheetViewController: ListViewController {
     private let context: SceneContext
     private let onDismiss: () -> Void
-    private var captureDraft = ""
     private var didFocusInitially = false
 
     private var store: TimeTrackerStore { context.store }
@@ -18,7 +17,10 @@ final class InboxCaptureSheetViewController: ListViewController {
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             systemItem: .cancel,
-            primaryAction: UIAction { _ in onDismiss() }
+            primaryAction: UIAction { _ in
+                UnfinishedDrafts.inboxCapture = ""
+                onDismiss()
+            }
         )
     }
 
@@ -40,7 +42,7 @@ final class InboxCaptureSheetViewController: ListViewController {
     }
 
     private var captureRow: ListRow {
-        ListRow(id: "capture", content: "capture", configuration: { [weak self, context, onDismiss] _ in
+        ListRow(id: "capture", content: "capture", configuration: { [context, onDismiss] _ in
             ViewConfiguration<InboxCaptureView>(
                 insets: .init(top: 0, leading: 16, bottom: 0, trailing: 16),
                 make: {
@@ -49,8 +51,8 @@ final class InboxCaptureSheetViewController: ListViewController {
                     return view
                 }
             ) { view in
-                view.draft = self?.captureDraft ?? ""
-                view.onType = { self?.captureDraft = $0 }
+                view.draft = UnfinishedDrafts.inboxCapture
+                view.onType = { UnfinishedDrafts.inboxCapture = $0 }
                 view.onSubmit = { title in
                     let added = context.addInboxItem(title: title)
                     if added { onDismiss() }

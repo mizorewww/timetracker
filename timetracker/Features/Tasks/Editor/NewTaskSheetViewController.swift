@@ -11,7 +11,9 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
     private let returnDestination: TimeTrackerStore.DesktopDestination
     private let startsTimer: Bool
     private let initialDraft: TaskEditorDraft
-    private var draft: TaskEditorDraft
+    private var draft: TaskEditorDraft {
+        didSet { UnfinishedDrafts.keepNewTask(hasUnsavedChanges ? draft : nil) }
+    }
 
     private let scrollView = UIScrollView()
     private let cardStack = UIStackView()
@@ -50,7 +52,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         self.context = context
         self.returnDestination = returnDestination
         self.startsTimer = startsTimer
-        initialDraft = draft
+        initialDraft = TaskEditorDraft(parentID: draft.parentID, categoryID: draft.categoryID)
         self.draft = draft
         super.init(nibName: nil, bundle: nil)
 
@@ -92,7 +94,9 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        if isBeingDismissed { onDismissed?() }
+        guard isBeingDismissed else { return }
+        UnfinishedDrafts.keepNewTask(nil)
+        onDismissed?()
     }
 
     // MARK: - Escape
@@ -426,6 +430,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
                 from: initialDraft,
                 returnDestination: returnDestination
             ).taskID
+            UnfinishedDrafts.keepNewTask(nil)
             context.recordTaskCreation(taskID: taskID, toastIn: presentingViewController?.visibleToastHost)
             dismiss(animated: true)
             if startsTimer,

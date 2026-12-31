@@ -172,6 +172,13 @@ extension AppPresentationRouter {
         ))
     }
 
+    /// Goes on with the new task that was open when the app ended.
+    func presentUnfinishedNewTask(using store: TimeTrackerStore) {
+        guard var draft = UnfinishedDrafts.takeNewTaskAtLaunch() else { return }
+        if let parentID = draft.parentID, store.visibleTaskIDs.contains(parentID) == false { draft.parentID = nil }
+        present(.taskEditor(draft: draft, returnDestination: store.desktopDestination))
+    }
+
     /// The day new records start on: that of the page they are made from, or of the task opened on it.
     func pageDay(in store: TimeTrackerStore) -> Date? {
         store.desktopDestination == .today ? shownDay : nil

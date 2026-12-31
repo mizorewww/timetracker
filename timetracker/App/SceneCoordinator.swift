@@ -58,6 +58,7 @@ final class SceneCoordinator {
         rootViewController.showContent()
         guard AppCloudSync.allowsUserWrites else { return }
         let router = context.presentationRouter
+        router.presentUnfinishedNewTask(using: context.store)
         sheetTask = Task { [weak self] in
             // A link that must wait for an open sheet runs when it closes.
             for await sheetID in Observations({ router.sheet?.id }) where sheetID == nil {

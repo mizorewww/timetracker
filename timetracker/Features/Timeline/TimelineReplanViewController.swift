@@ -39,6 +39,8 @@ final class TimelineReplanViewController: ListViewController {
         nextBarItem.accessibilityIdentifier = "timeline.replan.next"
         nextBarItem.style = .prominent
         navigationItem.leftBarButtonItem = close
+        // The title begins at the same place for every item.
+        navigationItem.style = .editor
         navigationItem.rightBarButtonItem = skipBarItem
         navigationItem.pinnedTrailingGroup = undoBarItem.creatingFixedGroup()
         toolbarItems = [.flexibleSpace(), nextBarItem, .flexibleSpace()]

@@ -232,13 +232,16 @@ final class TimelinePlanActions {
         let title = presentation.stepText ?? presentation.title
         let day = Self.day(startsAt: line.startsAt, dayKey: line.dayKey)
         let name = String(format: AppStrings.localized(isCompleted ? "undo.task.completeFormat" : "undo.task.reopenFormat"), title)
+        // The message ends with the day.
+        let part = line.startsAt.map { TimeDisplayFormatter.hourMinute($0) }
+            ?? AppStrings.localized("timeline.replan.unscheduled").lowercased(with: AppStrings.resolvedLocale)
         let wasTaskCompleted = store.workTask(of: line)?.isCompleted
         func message() -> String {
             // Of a task with several plans only this part may have changed.
             guard presentation.stepText == nil, let task = store.workTask(of: line), task.isCompleted == wasTaskCompleted, !store.isTaskRecurrenceTemplate(task) else {
                 return String(format: AppStrings.localized(isCompleted ? "tasks.undo.completedFormat" : "tasks.undo.reopenedFormat"), title)
             }
-            return String(format: AppStrings.localized(isCompleted ? "timeline.undo.partDoneFormat" : "timeline.undo.partReopenedFormat"), title, Self.placeText(PlanChange.Line(line, title: title), from: Calendar.current.startOfDay(for: Date())))
+            return String(format: AppStrings.localized(isCompleted ? "timeline.undo.partDoneFormat" : "timeline.undo.partReopenedFormat"), title, part)
         }
         return context.setCompletionWithUndo(
             name: name,

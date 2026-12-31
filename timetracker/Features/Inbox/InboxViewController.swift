@@ -71,7 +71,7 @@ final class InboxViewController: ListViewController {
                 id: "completed",
                 headerConfiguration: DisclosureHeaderView.configuration(
                     title: String.localizedStringWithFormat(
-                        AppStrings.localized("inbox.completed.countFormat"), completed.count
+                        AppStrings.localized("tasks.completed.countFormat"), completed.count
                     ),
                     isExpanded: showsCompleted,
                     identifier: "inbox.completed.disclosure"

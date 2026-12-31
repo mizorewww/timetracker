@@ -7361,29 +7361,6 @@
         }
       }
     },
-    "inbox.completed.countFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Completed (%d)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已完成（%d）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已完成（%d）"
-          }
-        }
-      }
-    },
     "inbox.context.whileTrackingFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -17113,6 +17090,29 @@
         }
       }
     },
+    "task.recurrence.error.activeWork.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer Still Running"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还在计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還在計時"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "task.recurrence.error.cannotSkip": {
       "extractionState": "manual",
       "localizations": {
@@ -17135,6 +17135,29 @@
           }
         }
       }
+    },
+    "task.recurrence.error.dayHasActiveWorkFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The one from %@ is still being timed or focused on. Stop it before changing whether the task repeats."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@那次还在计时或专注。先停止它，再改重复。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@那次還在計時或專注。先停止它，再改重複。"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "task.recurrence.error.doneCannotSkip": {
       "localizations": {

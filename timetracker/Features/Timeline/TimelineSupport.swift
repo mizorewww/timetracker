@@ -300,11 +300,9 @@ final class TimelinePlanActions {
 
     /// What a line of the task would offer, for one that is in none yet.
     func dayActions(taskID: UUID) -> [RowAction] {
-        guard let task = store.task(for: taskID), store.isTaskRecurrenceTemplate(task) == false else { return [] }
-        let complete = RowAction(title: AppStrings.localized("timeline.action.markComplete"), symbol: "checkmark.circle") { [context] in
-            TaskActions.toggleCompleted([task], in: context)
-        }
-        return [timerAction(for: task), complete, skipDayAction(taskID: taskID)].compactMap(\.self)
+        guard let page, let task = store.task(for: taskID), store.isTaskRecurrenceTemplate(task) == false else { return [] }
+        let actions = TaskActions(task: task, context: context, presenter: page)
+        return [timerAction(for: task), actions.complete, skipDayAction(taskID: taskID)].compactMap(\.self)
     }
 
     /// The same choice as in the diary.

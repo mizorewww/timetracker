@@ -16,7 +16,8 @@ nonisolated enum LiveActivityStatus: Equatable, Sendable {
 }
 
 /// Keeps one Live Activity as long as anything is timed, showing the primary
-/// running timer.
+/// running timer. Once the last one was stopped it is over: the system takes it off the
+/// Dynamic Island at once, but leaves it on the Lock Screen for as long as asked.
 /// Projections are applied one at a time; only the newest pending one runs.
 @MainActor
 @Observable
@@ -39,8 +40,6 @@ final class LiveActivityCoordinator {
     /// activity is requested until `retry()` or another timer; one that the
     /// system ended is requested again.
     @ObservationIgnored private var shown: (segmentID: UUID, requestedAt: Date)?
-    /// The latest state with an undo.
-    @ObservationIgnored private var offered: LiveActivityTimer?
     /// How long the system keeps an activity running.
     private static let maximumActivityDuration: TimeInterval = 8 * 60 * 60
     /// For the next reconcile only: set by `retry()` and while the feature is off.
@@ -105,8 +104,16 @@ final class LiveActivityCoordinator {
         self.ignoresRemoval = false
         let activities = Activity<TimeTrackingActivityAttributes>.activities
         guard case var .active(timer) = projection else {
-            for activity in activities {
-                await activity.end(nil, dismissalPolicy: .immediate)
+            var stopped: LiveActivityTimer?
+            if case let .stopped(timer) = projection { stopped = timer }
+            // One that already shows it goes when it was told to.
+            for activity in activities
+                where stopped == nil || activity.activityState != .ended || activity.content.state.segmentID != stopped?.segmentID
+            {
+                await activity.end(
+                    stopped.map { ActivityContent(state: $0, staleDate: nil) },
+                    dismissalPolicy: stopped?.settlesAt.map { .after($0) } ?? .immediate
+                )
             }
             shown = nil
             status = authorizationInfo.areActivitiesEnabled ? .ready : .denied
@@ -127,8 +134,7 @@ final class LiveActivityCoordinator {
         if let state = current?.content.state, state.previousTaskID != timer.previousTaskID, timer.settlesAt == nil {
             timer.settlesAt = now.addingTimeInterval(TimerPlaces.hold)
         }
-        if let offered { timer.keepUndoPlace(of: offered) }
-        if timer.undo != nil { offered = timer }
+        // The system takes this for two minutes from now if it is sooner.
         let staleDate = timer.settlesAt.flatMap { $0 > now ? $0 : nil }
         let content = ActivityContent(state: timer, staleDate: staleDate)
         if current == nil {

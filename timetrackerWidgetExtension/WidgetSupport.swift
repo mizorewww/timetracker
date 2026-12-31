@@ -59,6 +59,29 @@ struct WidgetStopTimerIntent: LiveActivityIntent {
     }
 }
 
+struct LiveActivityUndoTimerIntent: LiveActivityIntent {
+    static var title = LocalizedStringResource("timers.undo", table: "Timers")
+    static var openAppWhenRun = false
+    static var isDiscoverable = false
+
+    @Parameter(title: "Segment ID")
+    var segmentID: String
+
+    @Parameter(title: "Change Kind")
+    var changeKind: String
+
+    init() {}
+
+    init(undo: TimerUndo) {
+        segmentID = undo.segmentID.uuidString
+        changeKind = undo.kind.rawValue
+    }
+
+    func perform() async throws -> some IntentResult {
+        .result()
+    }
+}
+
 struct WidgetStartButton<Label: View>: View {
     let taskID: UUID
     @ViewBuilder let label: () -> Label

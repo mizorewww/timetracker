@@ -7,70 +7,40 @@ nonisolated enum CommittedMutationLiveActivityProjection:
 {
     case inactive
     case active(LiveActivityTimer)
+    /// The last one was just stopped, and that can be undone.
+    case stopped(LiveActivityTimer)
 
     static func materialize(
-        activeSegments: [TimeSegment],
+        segment: TimeSegment,
         rows: [SystemSurfaceTimerSnapshot],
         settlesAt: Date?,
-        focusEndBySessionID: [UUID: Date],
-        indexes: TaskTreeIndexes,
-        titleSnapshotBySessionID: [UUID: String] = [:],
-        previousTaskID: UUID? = nil,
-        previousTaskTitle: String? = nil,
-        latestTimerChange: (change: TimerChange, date: Date)? = nil,
-        stoppedTitle: String? = nil,
-        now: Date
+        endsAt: Date?,
+        display: TrackedTaskDisplay,
+        previousTimer: WidgetRecentTaskSnapshot?,
+        undo: TimerUndo?
     ) -> Self {
-        guard let segment = activeSegments.filter({ $0.startedAt <= now }).current else { return .inactive }
-        let current = TrackedTaskDisplay.resolve(
-            taskID: segment.taskID,
-            task: indexes.taskByID[segment.taskID],
-            parentPath: indexes.taskParentPathByID[segment.taskID],
-            titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
-        )
-        let endsAt = focusEndBySessionID[segment.sessionID]
-        // Focus timers are never undone from the Live Activity.
-        let undo: LiveActivityTimer.Undo? = if endsAt == nil, let latestTimerChange {
-            switch latestTimerChange.change {
-            case let .start(segmentID) where segmentID == segment.id:
-                .init(
-                    kind: .start,
-                    segmentID: segmentID,
-                    taskTitle: SystemSurfaceLimits.title(current.title),
-                    until: latestTimerChange.date.addingTimeInterval(TimerPlaces.hold)
-                )
-            case let .stop(segmentID):
-                .init(
-                    kind: .stop,
-                    segmentID: segmentID,
-                    taskTitle: SystemSurfaceLimits.title(stoppedTitle ?? ""),
-                    until: latestTimerChange.date.addingTimeInterval(TimerPlaces.hold)
-                )
-            default:
-                nil
-            }
-        } else {
-            nil
-        }
-        return .active(LiveActivityTimer(
+        let timer = LiveActivityTimer(
             segmentID: segment.id,
-            taskTitle: SystemSurfaceLimits.title(current.title),
-            taskPath: SystemSurfaceLimits.path(current.path),
-            iconName: current.visual.symbolName,
-            colorHex: current.visual.colorHex,
+            taskTitle: SystemSurfaceLimits.title(display.title),
+            taskPath: SystemSurfaceLimits.path(display.path),
+            iconName: display.visual.symbolName,
+            colorHex: display.visual.colorHex,
             startedAt: segment.startedAt,
             endsAt: endsAt,
-            previousTaskID: previousTaskID,
-            previousTaskTitle: previousTaskTitle.map(SystemSurfaceLimits.title),
-            rows: rows.count > 1 ? rows.prefix(TimerPlaces.count + 1).map {
+            stoppedAt: segment.endedAt,
+            previousTaskID: previousTimer?.taskID,
+            previousTaskTitle: previousTimer?.title,
+            // Both rows can get free at once.
+            rows: rows.prefix(2 * TimerPlaces.count).map {
                 var row = $0
-                row.path = ""
+                if rows.count > 1 { row.path = "" }
                 return row
-            } : nil,
+            },
             runningCount: rows.running.count,
             settlesAt: settlesAt,
             undo: undo
-        ))
+        )
+        return segment.endedAt == nil ? .active(timer) : .stopped(timer)
     }
 }
 
@@ -95,9 +65,12 @@ nonisolated struct CommittedMutationSystemProjectionMaterialization:
 /// allowing a cached generation to cross container boundaries.
 @ModelActor
 actor CommittedMutationSystemSurfaceMaterializer {
+    /// A change older than `latestUndo` is not offered to undo: what came after it was undone, and
+    /// a second tap must not undo this one as well.
     func materialize(
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        latestUndo: Date = .distantPast
     ) throws -> CommittedMutationSystemProjectionMaterialization {
         // Before the facts: an ID here must never be ahead of what it did.
         let processedCommandIDs = WatchProcessedCommandStore.load()
@@ -190,35 +163,47 @@ actor CommittedMutationSystemSurfaceMaterializer {
         // A start counts from the tap, also when it was dated back.
         let settlesAt = recentTimers.flatMap { [$0.startedAt, $0.createdAt, $0.endedAt ?? .distantPast] }
             .filter { $0 <= now && $0.addingTimeInterval(TimerPlaces.hold) > now }.max()?.addingTimeInterval(TimerPlaces.hold)
-        let timerRows = TimerPlaces.rows(recentTimers, start: \.startedAt, end: \.endedAt)
-            .prefix(SystemSurfaceLimits.maximumActiveTimers)
-            .map { segment, isStopHeld in
-                let display = TrackedTaskDisplay.resolve(
-                    taskID: segment.taskID,
-                    task: tree.taskByID[segment.taskID],
-                    parentPath: tree.taskParentPathByID[segment.taskID],
-                    titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
-                )
-                return SystemSurfaceTimerSnapshot(
-                    id: segment.id,
-                    taskID: segment.taskID,
-                    title: SystemSurfaceLimits.title(display.title),
-                    path: SystemSurfaceLimits.path(display.path),
-                    startedAt: segment.startedAt,
-                    endsAt: focusEndBySessionID[segment.sessionID],
-                    colorHex: display.visual.colorHex,
-                    iconName: display.visual.symbolName,
-                    stoppedAt: segment.endedAt,
-                    isStopHeld: isStopHeld ? true : nil
-                )
-            }
+        func display(of segment: TimeSegment) -> TrackedTaskDisplay {
+            TrackedTaskDisplay.resolve(
+                taskID: segment.taskID,
+                task: tree.taskByID[segment.taskID],
+                parentPath: tree.taskParentPathByID[segment.taskID],
+                titleSnapshot: titleSnapshotBySessionID[segment.sessionID]
+            )
+        }
+        let timers = recentTimers.map { segment in
+            let display = display(of: segment)
+            return SystemSurfaceTimerSnapshot(
+                id: segment.id,
+                taskID: segment.taskID,
+                title: SystemSurfaceLimits.title(display.title),
+                path: SystemSurfaceLimits.path(display.path),
+                startedAt: segment.startedAt,
+                endsAt: focusEndBySessionID[segment.sessionID],
+                colorHex: display.visual.colorHex,
+                iconName: display.visual.symbolName,
+                stoppedAt: segment.endedAt
+            )
+        }
+        let undo: TimerUndo? = try ledger.latestTimerChange(at: now).flatMap { latest in
+            let until = latest.date.addingTimeInterval(TimerPlaces.hold)
+            guard until >= latestUndo,
+                  let segment = readableSegments.first(where: { $0.id == latest.change.segmentID }) else { return nil }
+            return TimerUndo(
+                kind: segment.endedAt == nil ? .start : .stop,
+                segmentID: segment.id,
+                taskTitle: SystemSurfaceLimits.title(display(of: segment).title),
+                until: until
+            )
+        }
         let widgetSnapshot = WidgetSnapshotProjection.snapshot(
-            timers: timerRows,
+            timers: Array(timers.inRows(packed: false).prefix(SystemSurfaceLimits.maximumActiveTimers)),
             taskParentPathByID: tree.taskParentPathByID,
             recentTasks: widgetSuggestedTasks,
             suggestions: suggestions,
             previousTimer: previousTimer,
             settlesAt: settlesAt,
+            undo: undo,
             generatedAt: now
         )
         let watchSnapshot = WatchStateProjectionService().snapshot(
@@ -232,31 +217,19 @@ actor CommittedMutationSystemSurfaceMaterializer {
             trackableTaskIDs: Set(catalog.trackableTasks.map(\.id)),
             processedCommandIDs: processedCommandIDs
         )
-        let latestTimerChange = try ledger.latestTimerChange(at: now)
-        var stoppedTitle: String?
-        if case let .stop(segmentID) = latestTimerChange?.change,
-           let stopped = readableSegments.first(where: { $0.id == segmentID })
-        {
-            stoppedTitle = TrackedTaskDisplay.resolve(
-                taskID: stopped.taskID,
-                task: tree.taskByID[stopped.taskID],
-                parentPath: nil,
-                titleSnapshot: titleSnapshotBySessionID[stopped.sessionID]
-            ).title
-        }
-        let liveActivity = CommittedMutationLiveActivityProjection.materialize(
-            activeSegments: activeSegments,
-            rows: timerRows,
-            settlesAt: settlesAt,
-            focusEndBySessionID: focusEndBySessionID,
-            indexes: tree,
-            titleSnapshotBySessionID: titleSnapshotBySessionID,
-            previousTaskID: previousTimer?.taskID,
-            previousTaskTitle: previousTimer?.title,
-            latestTimerChange: latestTimerChange,
-            stoppedTitle: stoppedTitle,
-            now: now
-        )
+        let shownSegment = activeSegments.filter { $0.startedAt <= now }.current
+            ?? readableSegments.first { undo?.kind == .stop && $0.id == undo?.segmentID }
+        let liveActivity: CommittedMutationLiveActivityProjection = shownSegment.map { segment in
+            .materialize(
+                segment: segment,
+                rows: timers.inRows(packed: true),
+                settlesAt: settlesAt,
+                endsAt: focusEndBySessionID[segment.sessionID],
+                display: display(of: segment),
+                previousTimer: previousTimer,
+                undo: undo
+            )
+        } ?? .inactive
         let reminders = try taskReminders(catalog: catalog, now: now, calendar: calendar)
         return CommittedMutationSystemProjectionMaterialization(
             widgetSnapshot: widgetSnapshot,

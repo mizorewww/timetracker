@@ -18,27 +18,36 @@ struct TimeTrackerLiveActivityWidget: Widget {
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(SystemSurfaceDeepLinks.today)
         } dynamicIsland: { context in
-            let first = context.state.shownRows(isStale: context.isStale).first ?? nil
+            let rows = context.state.shownRows(isStale: context.isStale)
             return DynamicIsland {
+                // The first row is beside the camera: below it is only room for one more and the footer.
                 DynamicIslandExpandedRegion(.leading) {
-                    // The first row is beside the camera: below it is only room for two more.
-                    if let first {
-                        TimerRowTitle(row: first, caption: context.state.caption(at: 0, in: [first]), isNarrow: true)
-                            .frame(height: TimerRowStop.height)
-                    } else {
-                        PreviousTimerButton(state: context.state, isStale: context.isStale)
+                    if let first = rows.first {
+                        TimerRowTitle(row: first, isNarrow: true)
+                            .frame(height: TimerRowStop.size)
+                            .liveActivityTextSize()
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if let first {
-                        TimerRowStop(row: first, undo: context.state.undo)
-                            .frame(height: TimerRowStop.height)
+                    if let first = rows.first {
+                        TimerRowStop(row: first)
+                            .liveActivityTextSize()
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 0) {
-                        TimerRows(state: context.state, isStale: context.isStale, first: 1)
+                        ForEach(rows.dropFirst()) { row in
+                            HStack(spacing: 10) {
+                                TimerRowTitle(row: row, isNarrow: true)
+                                TimerRowStop(row: row)
+                            }
+                            .frame(height: TimerRowStop.size)
+                        }
+                        LiveActivityFooter(state: context.state, isStale: context.isStale)
                     }
+                    // The space between the regions is height that the footer needs.
+                    .padding(.top, -8)
+                    .liveActivityTextSize()
                 }
             } compactLeading: {
                 Link(destination: SystemSurfaceDeepLinks.today) {
@@ -59,6 +68,7 @@ struct TimeTrackerLiveActivityWidget: Widget {
                     minimumScaleFactor: 0.55
                 )
             }
+            .contentMargins(.bottom, 8, for: .expanded)
             .keylineTint(Color(hex: context.state.colorHex) ?? .blue)
             .widgetURL(SystemSurfaceDeepLinks.today)
         }

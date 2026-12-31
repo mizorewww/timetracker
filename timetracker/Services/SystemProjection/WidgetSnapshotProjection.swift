@@ -9,6 +9,7 @@ nonisolated enum WidgetSnapshotProjection {
         suggestions: [SystemSurfaceSuggestionSlot] = [],
         previousTimer: WidgetRecentTaskSnapshot? = nil,
         settlesAt: Date?,
+        undo: TimerUndo? = nil,
         generatedAt: Date
     ) -> WidgetSnapshot {
         WidgetSnapshot(
@@ -24,7 +25,8 @@ nonisolated enum WidgetSnapshotProjection {
                 return slot
             },
             previousTimer: previousTimer,
-            settlesAt: settlesAt
+            settlesAt: settlesAt,
+            undo: undo
         )
     }
 }

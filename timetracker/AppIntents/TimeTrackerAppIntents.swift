@@ -154,7 +154,7 @@ struct WidgetStopTimerIntent: LiveActivityIntent {
     }
 }
 
-/// Live Activity undo button intent: undoes the latest start or stop change.
+/// Widget and Live Activity undo button intent: undoes the latest start or stop change.
 struct LiveActivityUndoTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Undo Timer Change"
     static var openAppWhenRun = false
@@ -169,7 +169,7 @@ struct LiveActivityUndoTimerIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         guard let uuid = UUID(uuidString: segmentID),
-              let kind = LiveActivityTimer.UndoKind(rawValue: changeKind)
+              let kind = TimerUndo.Kind(rawValue: changeKind)
         else {
             throw SystemActionCommandError.taskNotFound
         }
@@ -181,8 +181,8 @@ struct LiveActivityUndoTimerIntent: LiveActivityIntent {
         let outcome = try StoreScopedTimerCommandCoordinator(
             session: StoreMutationSession(container: SystemActionContextProvider.container)
         ).undo(change, within: TimerGoBackPolicy.lateUndoWindow)
-        // Force a Live Activity update even on a no-op so an Undo button for an older change clears at once.
-        SystemActionEffects.apply(events: outcome.events, forcedSinks: [.liveActivity])
+        // Force an update even on a no-op so an Undo button for an older change clears at once.
+        SystemActionEffects.apply(events: outcome.events, forcedSinks: [.widget, .liveActivity])
         return .result()
     }
 }

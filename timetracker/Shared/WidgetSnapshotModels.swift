@@ -12,9 +12,15 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     var previousTimer: WidgetRecentTaskSnapshot? = nil
     /// Until then stopped timers and the suggestions keep their place, see `TimerPlaces`.
     var settlesAt: Date? = nil
+    var undo: TimerUndo? = nil
 
+    /// A running timer never moves, not even when another row gets free.
     func timerRows(at date: Date) -> [WidgetTimerSnapshot?] {
-        activeTimers.shown(settlesAt: settlesAt, at: date)
+        activeTimers.shown(packed: false, settlesAt: settlesAt, at: date)
+    }
+
+    func undo(at date: Date) -> TimerUndo? {
+        undo.flatMap { $0.until > date ? $0 : nil }
     }
 
     /// The task to go back to once the rows are settled. Before, only the row of that timer offers it.
@@ -55,7 +61,9 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// When something looks different without a new snapshot.
     var changeDates: [Date] {
-        suggestions.flatMap { [$0.from, $0.from.addingTimeInterval(TimerPlaces.hold)] } + (settlesAt.map { [$0, $0.addingTimeInterval(TimerPlaces.hold)] } ?? [])
+        (suggestions.map(\.from) + [settlesAt].compactMap(\.self)).flatMap { [$0, $0.addingTimeInterval(TimerPlaces.hold)] }
+            + [undo?.until].compactMap(\.self)
+            + activeTimers.flatMap { [$0.stopHeldUntil, $0.stoppedAt?.addingTimeInterval(2 * TimerPlaces.hold)].compactMap(\.self) }
     }
 
     /// A task that is still suggested keeps the place it has in `old`; a new one takes the
@@ -64,8 +72,11 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     func keepingPlaces(of old: WidgetSnapshot?) -> WidgetSnapshot {
         guard let old else { return self }
         var result = self
-        if previousTimer?.taskID != old.previousTimer?.taskID, settlesAt == nil {
-            result.settlesAt = generatedAt.addingTimeInterval(TimerPlaces.hold)
+        if settlesAt == nil {
+            let isUndone = undo == nil && old.undo(at: generatedAt) != nil
+            result.settlesAt = isUndone || previousTimer?.taskID != old.previousTimer?.taskID
+                ? generatedAt.addingTimeInterval(TimerPlaces.hold)
+                : old.settlesAt.flatMap { $0 > generatedAt ? $0 : nil }
         }
         var shown = old.suggestedTasks(at: generatedAt).prefix(Self.tileCount).map(\.taskID)
         for index in suggestions.indices {

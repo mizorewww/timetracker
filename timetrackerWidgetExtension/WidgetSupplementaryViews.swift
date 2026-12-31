@@ -97,44 +97,33 @@ struct MediumWidgetContent: View {
     }
 }
 
-/// The running timers in their rows, see `TimerPlaces`, and in the first free one the task to
-/// go back to. Nothing but the Stop of its own row is ever at the trailing edge.
+/// The running timers in their rows, see `TimerPlaces`, and in the free ones what can be
+/// started. Nothing but the Stop of its own row is ever at the trailing edge of a row. Below
+/// them, as on the Lock Screen, is Undo and how many more run.
 struct WidgetTimerRows: View {
     private static let stopWidth: CGFloat = 44
     let snapshot: WidgetSnapshot
     let date: Date
-    /// Offered when there is no task to go back to.
-    var suggestion: WidgetRecentTaskSnapshot?
+    /// Offered when nothing runs.
+    var suggestions: [WidgetSnapshot.Tile] = []
+
+    private enum Place {
+        case timer(WidgetTimerSnapshot)
+        case previous(WidgetRecentTaskSnapshot)
+        case suggestion(WidgetSnapshot.Tile)
+        case nothingRuns
+        case free
+    }
 
     var body: some View {
-        let rows = snapshot.timerRows(at: date)
-        let hidden = rows.dropFirst(TimerPlaces.count).count { $0 != nil && $0?.stoppedAt == nil }
-        let previous = snapshot.previousTimer(at: date)
-        let isIdle = snapshot.activeTimers.running.isEmpty
+        let places = places
         VStack(spacing: 6) {
-            ForEach(0 ..< TimerPlaces.count, id: \.self) { index in
+            ForEach(places.indices, id: \.self) { index in
                 Group {
-                    if index < rows.count, let timer = rows[index] {
-                        if isIdle, let last = snapshot.previousTimer, last.taskID == timer.taskID {
-                            HStack(spacing: 0) {
-                                continueButton(last)
-                                stopColumn(timer)
-                            }
-                        } else {
-                            row(timer, hidden: index == TimerPlaces.count - 1 ? hidden : 0)
-                        }
-                    } else if index == rows.firstFree, let previous {
-                        continueButton(previous)
-                            .padding(.trailing, Self.stopWidth)
-                    } else if rows.isEmpty, index == 0 {
-                        Label(localized("widget.empty.title"), systemImage: "timer")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                    } else if rows.isEmpty, index == 1, previous == nil, let suggestion {
-                        startButton(suggestion, title: suggestion.title)
-                            .padding(.trailing, Self.stopWidth)
+                    if index == TimerPlaces.count, hidden > 0 || undo != nil {
+                        footer
                     } else {
-                        Color.clear
+                        view(for: places[index], settledBy: index < TimerPlaces.count ? date : date.addingTimeInterval(-TimerPlaces.hold))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -142,7 +131,109 @@ struct WidgetTimerRows: View {
         }
     }
 
-    private func row(_ timer: WidgetTimerSnapshot, hidden: Int) -> some View {
+    private var isIdle: Bool {
+        snapshot.activeTimers.running.isEmpty
+    }
+
+    private var undo: TimerUndo? {
+        snapshot.undo(at: date)
+    }
+
+    private var hidden: Int {
+        snapshot.activeTimers.running.count - snapshot.timerRows(at: date).compactMap(\.self).running.count
+    }
+
+    /// The rows and, last, the place below them.
+    private var places: [Place] {
+        let rows = snapshot.timerRows(at: date)
+        var places = (0 ... TimerPlaces.count).map { index in
+            (rows.indices.contains(index) ? rows[index] : nil).map(Place.timer) ?? .free
+        }
+        func freeRows() -> [Int] {
+            places.indices.filter { if case .free = places[$0] { true } else { false } }
+        }
+        if let previous = snapshot.previousTimer(at: date) {
+            // Best in the row that it had.
+            let free = freeRows().dropLast()
+            let own = free.first { snapshot.activeTimers.indices.contains($0) && snapshot.activeTimers[$0].taskID == previous.taskID }
+            if let place = own ?? free.first { places[place] = .previous(previous) }
+        }
+        if isIdle {
+            for (place, tile) in zip(freeRows(), suggestions) { places[place] = .suggestion(tile) }
+            if freeRows().count == places.count { places[0] = .nothingRuns }
+        }
+        return places
+    }
+
+    @ViewBuilder
+    private func view(for place: Place, settledBy date: Date) -> some View {
+        switch place {
+        case let .timer(timer):
+            if isIdle, let last = snapshot.previousTimer, last.taskID == timer.taskID {
+                HStack(spacing: 0) {
+                    startButton(last, title: TimersText.resume(last.title))
+                    stopColumn(timer)
+                }
+            } else {
+                row(timer)
+            }
+        case let .previous(task):
+            startRow(task, title: TimersText.resume(task.title))
+        case let .suggestion(tile):
+            // Not before the rows are settled: until then another, or Undo, may be drawn there.
+            if tile.isReady, snapshot.isSettled(at: date) {
+                startRow(tile.task, title: tile.task.title)
+            } else {
+                InertButton { startLabel(tile.task, title: tile.task.title).opacity(0.5) }
+            }
+        case .nothingRuns:
+            Label(localized("widget.empty.title"), systemImage: "timer")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+        case .free:
+            InertButton { Color.clear.contentShape(Rectangle()) }
+        }
+    }
+
+    private func startRow(_ task: WidgetRecentTaskSnapshot, title: String) -> some View {
+        HStack(spacing: 0) {
+            startButton(task, title: title)
+            InertButton { Color.clear.frame(width: Self.stopWidth).contentShape(Rectangle()) }
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 6) {
+            if let undo {
+                Button(intent: LiveActivityUndoTimerIntent(undo: undo)) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.uturn.backward")
+                        Text(TimersText.undo(undo))
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .privacySensitive()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .background(.quaternary.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if hidden > 0 {
+                Text(TimersText.more(hidden))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: undo == nil ? nil : Self.stopWidth)
+            }
+        }
+        // Larger text has no room for both.
+        .dynamicTypeSize(...(undo != nil && hidden > 0 ? DynamicTypeSize.large : .accessibility5))
+    }
+
+    private func row(_ timer: WidgetTimerSnapshot) -> some View {
         HStack(spacing: 6) {
             WidgetTaskBar(colorHex: timer.colorHex)
             VStack(alignment: .leading, spacing: 1) {
@@ -152,17 +243,10 @@ struct WidgetTimerRows: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                     .privacySensitive()
-                HStack(spacing: 4) {
-                    elapsed(timer)
-                        .font(.caption.monospacedDigit())
-                    if hidden > 0 {
-                        Text(String.localizedStringWithFormat(localized("widget.active.more"), hidden))
-                            .font(.caption2)
-                            .minimumScaleFactor(0.8)
-                    }
-                }
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                elapsed(timer)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -174,14 +258,14 @@ struct WidgetTimerRows: View {
     private func stopColumn(_ timer: WidgetTimerSnapshot) -> some View {
         if timer.stoppedAt != nil {
             InertButton {
-                Text(localized("widget.timer.stopped"))
+                Text(TimersText.stopped)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .frame(width: Self.stopWidth)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
-        } else if timer.isStopHeld == true {
+        } else if timer.stopHeldUntil != nil {
             InertButton { stopIcon.opacity(0.35) }
         } else {
             Button(intent: WidgetStopTimerIntent(segmentID: timer.id.uuidString)) { stopIcon }
@@ -209,25 +293,23 @@ struct WidgetTimerRows: View {
         }
     }
 
-    private func continueButton(_ task: WidgetRecentTaskSnapshot) -> some View {
-        startButton(task, title: String.localizedStringWithFormat(localized("widget.action.continueFormat"), task.title))
+    private func startButton(_ task: WidgetRecentTaskSnapshot, title: String) -> some View {
+        WidgetStartButton(taskID: task.taskID) { startLabel(task, title: title) }
+            .buttonStyle(.plain)
     }
 
-    private func startButton(_ task: WidgetRecentTaskSnapshot, title: String) -> some View {
-        WidgetStartButton(taskID: task.taskID) {
-            HStack(spacing: 6) {
-                Image(systemName: "play.fill")
-                    .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
-                Text(title)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .privacySensitive()
-            }
-            .font(.caption.weight(.semibold))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+    private func startLabel(_ task: WidgetRecentTaskSnapshot, title: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "play.fill")
+                .foregroundStyle(Color(hex: task.colorHex) ?? .accentColor)
+            Text(title)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .privacySensitive()
         }
-        .buttonStyle(.plain)
+        .font(.caption.weight(.semibold))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 

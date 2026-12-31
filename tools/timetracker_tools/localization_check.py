@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 TARGETS: dict[str, tuple[str, ...]] = {
-    "timetracker": ("Localizable", "InfoPlist", "AppShortcuts"),
+    "timetracker": ("Localizable", "InfoPlist", "AppShortcuts", "Shared/Timers"),
     "timetrackerWatchApp": ("Localizable", "InfoPlist"),
     "timetrackerWidgetExtension": ("Localizable", "InfoPlist"),
     "timetrackerLiveActivityExtension": ("Localizable", "InfoPlist"),

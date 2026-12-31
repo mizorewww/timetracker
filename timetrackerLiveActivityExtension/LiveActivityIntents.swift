@@ -41,7 +41,7 @@ struct WidgetStopTimerIntent: LiveActivityIntent {
 }
 
 struct LiveActivityUndoTimerIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "live.action.undoStart"
+    static var title = LocalizedStringResource("timers.undo", table: "Timers")
     static var openAppWhenRun = false
     static var isDiscoverable = false
 
@@ -53,7 +53,7 @@ struct LiveActivityUndoTimerIntent: LiveActivityIntent {
 
     init() {}
 
-    init(undo: LiveActivityTimer.Undo) {
+    init(undo: TimerUndo) {
         segmentID = undo.segmentID.uuidString
         changeKind = undo.kind.rawValue
     }

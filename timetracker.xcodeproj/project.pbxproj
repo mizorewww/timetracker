@@ -32,6 +32,8 @@
 		E90200000000000000000002 /* timetracker/Shared/SegmentBoundaryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90200000000000000000001 /* timetracker/Shared/SegmentBoundaryPolicy.swift */; };
 		E90200000000000000000003 /* timetracker/Shared/SegmentBoundaryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90200000000000000000001 /* timetracker/Shared/SegmentBoundaryPolicy.swift */; };
 		E70100000000000000000001 /* timetrackerWatchApp.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = E70000000000000000000009 /* timetrackerWatchApp.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E90300000000000000000002 /* timetracker/Shared/Timers.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E90300000000000000000001 /* timetracker/Shared/Timers.xcstrings */; };
+		E90300000000000000000003 /* timetracker/Shared/Timers.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E90300000000000000000001 /* timetracker/Shared/Timers.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -115,6 +117,7 @@
 		E90000000000000000000001 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Shared/SystemSurfaceSnapshotModels.swift; sourceTree = "<group>"; };
 		E90100000000000000000001 /* timetracker/Shared/TimerGoBackPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Shared/TimerGoBackPolicy.swift; sourceTree = "<group>"; };
 		E90200000000000000000001 /* timetracker/Shared/SegmentBoundaryPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = timetracker/Shared/SegmentBoundaryPolicy.swift; sourceTree = "<group>"; };
+		E90300000000000000000001 /* timetracker/Shared/Timers.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = timetracker/Shared/Timers.xcstrings; sourceTree = "<group>"; };
 		E70000000000000000000009 /* timetrackerWatchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = timetrackerWatchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -247,6 +250,7 @@
 				E90000000000000000000001 /* timetracker/Shared/SystemSurfaceSnapshotModels.swift */,
 				E90100000000000000000001 /* timetracker/Shared/TimerGoBackPolicy.swift */,
 				E90200000000000000000001 /* timetracker/Shared/SegmentBoundaryPolicy.swift */,
+				E90300000000000000000001 /* timetracker/Shared/Timers.xcstrings */,
 				E20000000000000000000006 /* timetrackerLiveActivityExtension */,
 				E60000000000000000000006 /* timetrackerWidgetExtension */,
 				E70000000000000000000008 /* timetrackerWatchApp */,
@@ -500,6 +504,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E90300000000000000000002 /* timetracker/Shared/Timers.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -507,6 +512,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E90300000000000000000003 /* timetracker/Shared/Timers.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

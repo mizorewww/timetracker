@@ -32,6 +32,33 @@ extension Text {
     }
 }
 
+/// What the app, the widget and the Live Activity say of the running timers.
+nonisolated enum TimersText {
+    static var stopped: String {
+        String(localized: "timers.stopped", table: "Timers")
+    }
+
+    static func more(_ count: Int) -> String {
+        format("timers.more", count)
+    }
+
+    static func undo(_ undo: TimerUndo) -> String {
+        format(undo.kind == .start ? "timers.undoStart" : "timers.undoStop", undo.taskTitle)
+    }
+
+    static var resume: String {
+        String(localized: "timers.continue", table: "Timers")
+    }
+
+    static func resume(_ title: String) -> String {
+        format("timers.continueFormat", title)
+    }
+
+    private static func format(_ key: String.LocalizationValue, _ argument: CVarArg) -> String {
+        String.localizedStringWithFormat(String(localized: key, table: "Timers"), argument)
+    }
+}
+
 /// For a place that must do nothing: without a button a tap there opens the app.
 struct NoActionIntent: AppIntent {
     static let title: LocalizedStringResource = "No Action"
@@ -51,23 +78,21 @@ struct InertButton<Label: View>: View {
     }
 }
 
-/// Circular red stop button shared by widgets and Watch Smart Stack Live Activities.
+/// Circular red stop button of Watch Smart Stack Live Activities.
 struct CircularStopButton<Intent: AppIntent>: View {
     let intent: Intent
     let accessibilityLabel: String
-    /// Smaller where others are right above and below. The whole row stays tappable.
-    var isCompact = false
 
     var body: some View {
         Button(intent: intent) {
             Image(systemName: "stop.fill")
-                .font((isCompact ? Font.caption : .subheadline).weight(.bold))
-                .frame(width: isCompact ? 12 : 20, height: isCompact ? 12 : 20)
+                .font(.subheadline.weight(.bold))
+                .frame(width: 20, height: 20)
         }
         .buttonStyle(.borderedProminent)
         .tint(.red)
         .buttonBorderShape(.circle)
-        .frame(minWidth: 44, minHeight: isCompact ? nil : 44)
+        .frame(minWidth: 44, minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityLabel(Text(accessibilityLabel))
     }

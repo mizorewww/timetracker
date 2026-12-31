@@ -119,7 +119,7 @@ final class DayPageViewController: PageEditorViewController {
     }
 
     private func due(of task: TaskNode) -> TimelineLinePresentation.Due? {
-        task.dueAt.map { TimelineLinePresentation.Due($0, on: selectedDay, plannedEnd: nil) }
+        store.dueDate(of: task).map { TimelineLinePresentation.Due($0, on: selectedDay, plannedEnd: nil) }
     }
 
     private func alsoTodayRow(_ task: TaskNode) -> ListRow {

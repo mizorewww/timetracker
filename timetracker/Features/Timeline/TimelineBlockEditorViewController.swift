@@ -205,7 +205,7 @@ final class TimelineBlockEditorViewController: EditorViewController {
             }
         }
 
-        if let dueAt = (editedLine.flatMap(store.workTask) ?? draft.selectedTaskID.flatMap(store.task(for:)))?.dueAt {
+        if let dueAt = (editedLine.flatMap(store.workTask) ?? draft.selectedTaskID.flatMap(store.task(for:))).flatMap(store.dueDate) {
             let end = resolvedStart?.addingTimeInterval(TimeInterval(draft.durationMinutes * 60))
             let isLate = TimelineLinePresentation.Due(dueAt, on: draft.day, plannedEnd: end).isLate
             timeRows.append(.message(id: "due", text: TaskAttributeFormatter.dueText(date: dueAt), symbol: "flag", color: isLate ? .systemRed : .secondaryLabel))

@@ -82,12 +82,14 @@ extension TimeTrackerStore {
             .sorted { ($0.dayKey, $0.startsAt ?? .distantFuture, $0.sortOrder, $0.id) < ($1.dayKey, $1.startsAt ?? .distantFuture, $1.sortOrder, $1.id) }
     }
 
-    /// The open tasks of a day that are not in it yet: those due, on the current day
-    /// also those due before, and the repeating ones that have the day. A day to come has the task that repeats itself.
+    /// The open tasks of a day that are not in it yet: those due, on the current day also those due before, and
+    /// the repeating ones that have the day. Of a repeating one it is the day that is to be done, or on a day to
+    /// come the task that repeats itself.
     func openTasksToPlan(on dayInterval: DateInterval, now: Date = Date()) -> [TaskNode] {
         _ = taskReadModelRevision
         let dayKey = TaskRecurrenceDayKey.value(for: dayInterval.start, timeZone: .current)
-        let dueFrom = dayInterval.start <= now && now < dayInterval.end ? .distantPast : dayInterval.start
+        let isToCome = dayInterval.start > now
+        let dueFrom = isToCome == false && now < dayInterval.end ? .distantPast : dayInterval.start
         let lines = scheduledPageLines(overlapping: dayInterval) + unscheduledTaskLines(forDayKey: dayKey)
         // A repeating task and its day are one.
         var seen = Set(lines.compactMap { $0.taskID.map(repeatingTaskID) })
@@ -95,18 +97,31 @@ extension TimeTrackerStore {
         // A day of a repeating task stands where the task itself does on the days to come.
         func place(_ task: TaskNode) -> (Date, Double, String, UUID) {
             let kept = self.task(for: repeatingTaskID(for: task.id)) ?? task
-            return (task.dueAt ?? .distantFuture, kept.sortOrder, kept.title, kept.id)
+            return (dueDate(of: task) ?? .distantFuture, kept.sortOrder, kept.title, kept.id)
         }
-        return tasks.filter { task in
-            guard visibleTaskIDs.contains(task.id) else { return false }
-            if dayInterval.start > now, case .refused(_, .futureDay) = recurrence.day(of: task.id, on: dayKey) { return recurrence.isRepeating(task.id) }
-            let actionTask = rowActionTarget(for: task).actionTask
-            guard actionTask.isCompleted == false, isSkipped(actionTask) == false else { return false }
-            return recurrence.occurrence(ofTask: task.id)?.occurrenceDayKey == dayKey
-                || task.dueAt.map { $0 >= dueFrom && $0 < dayInterval.end } == true
+        return tasks.compactMap { task -> TaskNode? in
+            guard visibleTaskIDs.contains(task.id) else { return nil }
+            let day = recurrence.day(of: task.id, on: dayKey)
+            if isToCome, case .refused(_, .futureDay) = day { return recurrence.isRepeating(task.id) ? task : nil }
+            // What the day itself has, or else the latest that is still to be done.
+            let actionTask: TaskNode = if case let .task(id) = day, let own = self.task(for: id) {
+                own
+            } else {
+                rowActionTarget(for: task).actionTask
+            }
+            guard actionTask.isCompleted == false, isSkipped(actionTask) == false,
+                  recurrence.occurrence(ofTask: actionTask.id)?.occurrenceDayKey == dayKey
+                  || dueDate(of: task).map({ $0 >= dueFrom && $0 < dayInterval.end }) == true
+            else { return nil }
+            return isToCome ? task : actionTask
         }
         .sorted { place($0) < place($1) }
         .filter { seen.insert(repeatingTaskID(for: $0.id)).inserted }
+    }
+
+    /// The day of a repeating task has the due date of the task.
+    func dueDate(of task: TaskNode) -> Date? {
+        task.dueAt ?? self.task(for: repeatingTaskID(for: task.id))?.dueAt
     }
 
     func countdownEvents(on day: Date, calendar: Calendar = .current) -> [CountdownEvent] {

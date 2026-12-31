@@ -5,10 +5,13 @@ enum UndoStepOutcome: Equatable {
     case undone
     /// Undone, but what it brought back is not all as it was: this says how.
     case undoneBut(String)
-    /// The step could not be undone; show this sentence and consume the step.
+    /// The step could not be undone, for this reason, and is gone.
     case refused(String)
-    /// The command failed and `feedbackRouter` already presented an alert.
-    case failed
+
+    /// False means that it is refused with `refusal`; an error says itself why.
+    static func of(refusal: String, _ undo: () throws -> Bool) -> Self {
+        do { return try undo() ? .undone : .refused(refusal) } catch { return .refused(error.localizedDescription) }
+    }
 }
 
 extension UndoManager.UserInfoKey {
@@ -56,8 +59,8 @@ extension UndoManager {
         switch outcome {
         case .undone: done()
         case let .undoneBut(remark): done("\n" + remark)
-        case let .refused(reason): showToast(reason)
-        case .failed: break
+        case let .refused(reason):
+            showToast(name.map { String(format: AppStrings.localized("undo.notice.refusedFormat"), $0, reason) } ?? reason)
         }
     }
 
@@ -182,7 +185,7 @@ extension UIBarButtonItem {
 @MainActor
 extension SceneContext {
     /// Registers one non-redoable undo step whose closure returns whether the undo applied or
-    /// should be refused with `refusal`; thrown errors go through `feedbackRouter`. The name and the
+    /// should be refused with `refusal`, as it is with a thrown error. The name and the
     /// message, which says what was done, name the day they are `about`, unless it is today.
     func registerUndo(
         name: String,
@@ -199,13 +202,10 @@ extension SceneContext {
         }
         undoManager?.record(
             name: dated(name), owner: store, message: message.map(dated), showsToast: showsToast
-        ) { [feedbackRouter, store] in
-            guard let didUndo = feedbackRouter.perform({ try undo(store) }) else {
-                return .failed
-            }
-            guard didUndo else { return .refused(refusal) }
-            onUndone?()
-            return .undone
+        ) { [store] in
+            let outcome = UndoStepOutcome.of(refusal: refusal) { try undo(store) }
+            if outcome == .undone { onUndone?() }
+            return outcome
         }
     }
 
@@ -221,12 +221,10 @@ extension SceneContext {
             return
         }
         let name = timerActionName(for: change)
-        guard let result = feedbackRouter.perform({ try store.undoTimerChange(change) }) else {
-            return
+        let outcome = UndoStepOutcome.of(refusal: AppStrings.localized("undo.refused.timerChanged")) {
+            try store.undoTimerChange(change).events.isEmpty == false
         }
-        undoManager?.showToast(
-            of: result.events.isEmpty ? .refused(AppStrings.localized("undo.refused.timerChanged")) : .undone, name: name
-        )
+        undoManager?.showToast(of: outcome, name: name)
     }
 
     func timerActionName(for change: TimerChange) -> String? {

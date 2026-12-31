@@ -208,19 +208,13 @@ extension SceneContext {
         timerHistory.changedAt = latest.date
         undoManager?.record(
             name: name, owner: owner, endsTyping: owner === store, timerChange: change, message: message
-        ) { [feedbackRouter, store] in
-            do {
-                guard try store.undoTimerChange(change).events.isEmpty == false else {
-                    return .refused(AppStrings.localized("undo.refused.timerChanged"))
-                }
-                // A focus that goes on may have come to its end meanwhile.
-                return store.reconcileActivePomodoro() ? .undoneBut(AppStrings.localized("undo.notice.focusEnded")) : .undone
-            } catch let error as SegmentMutationError {
-                return .refused(error.localizedDescription)
-            } catch {
-                feedbackRouter.present(error)
-                return .failed
+        ) { [store] in
+            let outcome = UndoStepOutcome.of(refusal: AppStrings.localized("undo.refused.timerChanged")) {
+                try store.undoTimerChange(change).events.isEmpty == false
             }
+            // A focus that goes on may have come to its end meanwhile.
+            return outcome == .undone && store.reconcileActivePomodoro()
+                ? .undoneBut(AppStrings.localized("undo.notice.focusEnded")) : outcome
         }
     }
 }

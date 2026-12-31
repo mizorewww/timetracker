@@ -7804,19 +7804,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can’t undo filing because the created item was already changed or removed."
+            "value": "What it became was changed or removed since then"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法撤销归类：已创建的项目已被修改或移除。"
+            "value": "归类后的内容又改过或删掉了"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法復原歸類：已建立的項目已被修改或移除。"
+            "value": "歸類後的內容又更改過或刪除了"
           }
         }
       }
@@ -22807,6 +22807,29 @@
         }
       }
     },
+    "undo.notice.refusedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not undone: %1$@\n%2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有撤销：%1$@\n%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有復原：%1$@\n%2$@"
+          }
+        }
+      }
+    },
     "undo.notice.undoneFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -23181,19 +23204,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This item changed since then and can’t be undone"
+            "value": "It changed again since then"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这项内容后来又改过，不能撤销"
+            "value": "后来又改过"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這項內容後來已更改，無法復原"
+            "value": "後來又更改過"
           }
         }
       }
@@ -23204,19 +23227,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This record changed since then and can’t be undone"
+            "value": "This record changed again since then"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这条记录后来又改过，不能撤销"
+            "value": "这条记录后来又改过"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這筆記錄後來已更改，無法復原"
+            "value": "這筆記錄後來又更改過"
           }
         }
       }
@@ -23227,19 +23250,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%@” was deleted, so this can’t be undone"
+            "value": "“%@” was deleted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%@”已删除，不能撤销"
+            "value": "“%@”已删除"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "「%@」已刪除，無法復原"
+            "value": "「%@」已刪除"
           }
         }
       }
@@ -23250,19 +23273,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timer changed since then and can’t be undone"
+            "value": "The timer changed again since then"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "计时后来又变过，不能撤销"
+            "value": "计时后来又变过"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "計時後來已變更，無法復原"
+            "value": "計時後來又變更過"
           }
         }
       }
@@ -23273,19 +23296,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not undone: “%1$@” already has %2$@ recorded. Delete it in the records."
+            "value": "“%1$@” already has %2$@ recorded. Delete it in the records."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有撤销：“%1$@”已记了 %2$@，可在记录里删除"
+            "value": "“%1$@”已记了 %2$@，可在记录里删除"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "沒有撤銷：「%1$@」已記了 %2$@，可在記錄裡刪除"
+            "value": "「%1$@」已記了 %2$@，可在記錄裡刪除"
           }
         }
       }

@@ -370,7 +370,7 @@ class PageEditorViewController: ListViewController {
         }
         guard isDirty || hasGarbage || hasPendingTask else { return true }
         if !isDirty, saved.allSatisfy(\.isHidden), cleaned.isEmpty { adopt(); reload(); return true }
-        guard let created = save(keepingName(cleaned)) else { return false }
+        guard let created = context.feedbackRouter.perform({ try save(keepingName(cleaned)) }) else { return false }
         isDirty = false
         adopt()
         context.pageHistory.remember(created, for: lines, in: store)
@@ -407,16 +407,14 @@ class PageEditorViewController: ListViewController {
         undoManager.showNotRenamed(lines.first { $0.id == typing.lineID }?.text ?? "")
     }
 
-    private func save(_ next: [PageEditorLine], discarding: Set<UUID> = []) -> Set<UUID>? {
+    private func save(_ next: [PageEditorLine], discarding: Set<UUID> = []) throws -> Set<UUID> {
         // Undo may bring a line back that is hidden by now.
         let shown = Set(next.map(\.id))
-        let created = context.feedbackRouter.perform {
-            try store.savePageLines(
-                page: page, from: saved, to: next + hidden.filter { !shown.contains($0.id) }, editing: editingLine,
-                discarding: discarding.union(emptiedTasks)
-            )
-        }
-        if created != nil { emptiedTasks = [] }
+        let created = try store.savePageLines(
+            page: page, from: saved, to: next + hidden.filter { !shown.contains($0.id) }, editing: editingLine,
+            discarding: discarding.union(emptiedTasks)
+        )
+        emptiedTasks = []
         return created
     }
 
@@ -454,11 +452,12 @@ class PageEditorViewController: ListViewController {
         return all.filter { !$0.isHidden }
     }
 
-    /// `restores` lines that already have their places.
+    /// `restores` lines that already have their places. When that cannot be saved, nothing changes and it returns why.
+    @discardableResult
     func edit(
         _ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = [], name: String,
         message: String? = nil, restores: Bool = false
-    ) {
+    ) -> Error? {
         let new = keepingName(restores ? new : place(new))
         keepName()
         let visible = isVisibleOnScreen
@@ -467,9 +466,27 @@ class PageEditorViewController: ListViewController {
         if focus == nil, visible { view.endEditing(true) }
         pendingSave?.cancel(); pendingSave = nil
         let before = lines
+        let former = editingLine
+        for line in before where line.taskID != nil { formerTasks[line.id] = line }
+        lines = new; editingLine = focus?.id; typing = nil; isDirty = true
+        let cleaned = lines.cleaningEmptyDrafts(keeping: editingLine)
+        do {
+            let created = try save(cleaned, discarding: discarding)
+            isDirty = false
+            adopt()
+            context.pageHistory.remember(created, for: lines, in: store)
+        } catch {
+            if restores {
+                lines = before; editingLine = former; isDirty = false
+                adopt()
+                reload()
+                return error
+            }
+            context.feedbackRouter.present(error)
+        }
         // Skip registering steps that only add/drop empty drafts or leave persisted lines identical.
         if before.hasSamePersistedContent(as: new) == false {
-            if message == nil, let step = context.pageHistory.step(ofBlankLine: editingLine, on: page, showing: before, in: context) {
+            if message == nil, let step = context.pageHistory.step(ofBlankLine: former, on: page, showing: before, in: context) {
                 step.goOn(to: new, lineID: focus?.id)
                 if step.before.hasSamePersistedContent(as: new) { context.undoManager?.forgetSteps(of: step) }
             } else {
@@ -477,20 +494,12 @@ class PageEditorViewController: ListViewController {
                 context.pageHistory.record(step, in: context, message: message)
             }
         }
-        for line in before where line.taskID != nil { formerTasks[line.id] = line }
-
-        lines = new; editingLine = focus?.id; typing = nil; isDirty = true
-        let cleaned = lines.cleaningEmptyDrafts(keeping: editingLine)
-        if let created = save(cleaned, discarding: discarding) {
-            isDirty = false
-            adopt()
-            context.pageHistory.remember(created, for: lines, in: store)
-        }
 
         if let focus, let existing = textView(for: focus.id), !existing.isFirstResponder { existing.becomeFirstResponder() }
         UIView.performWithoutAnimation { reload(); updatePropertiesIfNeeded() }
         if let focus { focusLine(focus.id, offset: focus.offset) }
         updateToolbarKind()
+        return nil
     }
 
     /// Another line than the one with the caret may change, so the caret stays.
@@ -581,7 +590,7 @@ class PageEditorViewController: ListViewController {
         updateToolbarKind()
     }
 
-    func restore(_ step: PageHistory.Step) {
+    func restore(_ step: PageHistory.Step) throws {
         pendingSave?.cancel(); pendingSave = nil
         if !isDirty { adopt() }
         if let line = lines.first(where: { $0.id == editingLine }) {
@@ -592,7 +601,10 @@ class PageEditorViewController: ListViewController {
             from: lines,
             isUndo: context.undoManager?.isUndoing == true
         )
-        edit(target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding, name: step.name, restores: true)
+        let error = edit(
+            target, focus: caret(in: target) ?? caretBeforeRemovedLine(in: target), discarding: discarding, name: step.name, restores: true
+        )
+        if let error { throw error }
     }
 
     // MARK: - Text, Toolbar & Drag Callbacks

@@ -86,16 +86,20 @@ final class PageHistory {
 
     private func takeBack(_ step: Step, in context: SceneContext) -> UndoStepOutcome {
         let open = editors.allObjects.filter { $0.page == step.page }
-        if let editor = open.first(where: \.isVisibleOnScreen) ?? open.first {
-            editor.restore(step)
-        } else if save(step, in: context) == false {
-            return .failed
+        do {
+            if let editor = open.first(where: \.isVisibleOnScreen) ?? open.first {
+                try editor.restore(step)
+            } else {
+                try save(step, in: context)
+            }
+        } catch {
+            return .refused(error.localizedDescription)
         }
         return .undone
     }
 
     /// Writes the step to the page that is not open any more.
-    private func save(_ step: Step, in context: SceneContext) -> Bool {
+    private func save(_ step: Step, in context: SceneContext) throws {
         let lines = step.after.map { line in
             guard line.kind == .task, line.taskID == nil else { return line }
             var line = line
@@ -105,12 +109,9 @@ final class PageHistory {
         let (target, discarding) = resolve(
             step.before.cleaningEmptyDrafts(keeping: nil), from: lines, isUndo: context.undoManager?.isUndoing == true
         )
-        guard let created = context.feedbackRouter.perform({
-            try context.store.savePageLines(page: step.page, from: lines, to: target, editing: nil, discarding: discarding)
-        }) else { return false }
+        let created = try context.store.savePageLines(page: step.page, from: lines, to: target, editing: nil, discarding: discarding)
         remember(created, for: target, in: context.store)
         record(Step(name: step.name, page: step.page, before: step.after, after: target), in: context)
-        return true
     }
 
     static func name(of page: PageTarget, in store: TimeTrackerStore) -> String {

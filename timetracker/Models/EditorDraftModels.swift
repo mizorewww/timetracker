@@ -6,9 +6,9 @@ nonisolated struct TaskEditorDraft: Codable, Equatable, Sendable {
     var title: String
     var parentID: UUID?
     var categoryID: UUID?
-    /// Empty while none was chosen for a new task.
+    /// Empty while none was chosen.
     var colorHex: String
-    var iconName: String
+    var iconName: String?
     var notes: String
     var estimatedMinutes: Int?
     var startDayKey: String?
@@ -48,8 +48,8 @@ nonisolated struct TaskEditorDraft: Codable, Equatable, Sendable {
         title = task.title
         parentID = task.parentID
         self.categoryID = task.parentID == nil ? categoryID : nil
-        colorHex = task.colorHex ?? ChecklistVisualSanitizer.defaultColor
-        iconName = task.iconName ?? TaskVisualPresentation.newTaskSymbolName
+        colorHex = task.colorHex ?? ""
+        iconName = task.iconName
         notes = task.notes ?? ""
         estimatedMinutes = TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds).map { $0 / 60 }
         startDayKey = task.startDayKey

@@ -955,7 +955,8 @@ final class ProjectPageViewController: PageEditorViewController {
         view.endEditing(true)
         guard let task = store.task(for: taskID) else { return }
         let draft = store.editorDraft(for: task)
-        let picker = SymbolPickerViewController(symbolName: draft.iconName, colorHex: draft.colorHex) { [weak self] symbol, color in
+        let visual = TaskVisualPresentation(iconName: draft.iconName, colorHex: draft.colorHex)
+        let picker = SymbolPickerViewController(symbolName: visual.symbolName, colorHex: visual.colorHex) { [weak self] symbol, color in
             guard let self, let current = store.task(for: taskID) else { return }
             let stored = store.editorDraft(for: current)
             var updated = stored

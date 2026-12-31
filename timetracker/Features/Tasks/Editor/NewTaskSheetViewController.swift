@@ -403,7 +403,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
     private func openSymbolPicker() {
         view.endEditing(true)
         let picker = SymbolPickerViewController(
-            symbolName: draft.iconName, colorHex: colorHex ?? ChecklistVisualSanitizer.defaultColor
+            symbolName: draft.iconName ?? TaskVisualPresentation.newTaskSymbolName, colorHex: colorHex ?? ChecklistVisualSanitizer.defaultColor
         ) { [weak self] symbol, color in
             guard let self else { return }
             draft.iconName = symbol

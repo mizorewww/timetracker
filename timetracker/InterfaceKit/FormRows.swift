@@ -443,6 +443,9 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     var onEndEditing: (() -> Void)?
     /// What a number field takes, whatever is typed or pasted.
     var maximumDigits = 9
+    /// Without a name there is nothing to save: deleted altogether, it is again what it was.
+    var isName = false
+    private var textBefore = ""
     /// Its text is replaced more often than extended, as a number is, or a name that was only suggested.
     var isChosenWhole = false
     private var isReplacedWhole: Bool { isChosenWhole || keyboardType == .numberPad }
@@ -490,6 +493,7 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     func resetInputTraits() {
         keyboardType = .default
         isChosenWhole = false
+        isName = false
         textAlignment = .natural
         clearButtonMode = .whileEditing
         autocapitalizationType = .sentences
@@ -528,6 +532,7 @@ final class FormTextField: UITextField, UITextFieldDelegate {
     }
 
     func textFieldDidBeginEditing(_: UITextField) {
+        textBefore = text ?? ""
         if isReplacedWhole { selectAll(nil) }
     }
 
@@ -535,6 +540,12 @@ final class FormTextField: UITextField, UITextFieldDelegate {
         if let waitingText {
             self.waitingText = nil
             setTextIfNeeded(waitingText)
+        }
+        if isName, UserText.singleLine(text ?? "").isEmpty, UserText.singleLine(textBefore).isEmpty == false {
+            text = textBefore
+            echo.typed(textBefore)
+            onChange?(textBefore)
+            next?.undoManager?.showNotRenamed(textBefore)
         }
         onEndEditing?()
     }

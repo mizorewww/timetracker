@@ -43,6 +43,11 @@ extension UndoManager {
         NotificationCenter.default.post(name: .undoManagerHasMessage, object: self, userInfo: ["message": message])
     }
 
+    /// Says that a name which was deleted altogether is back.
+    func showNotRenamed(_ name: String) {
+        showToast(Self.shortened(String(format: AppStrings.localized("undo.notice.notRenamedFormat"), UserText.singleLine(name))))
+    }
+
     func showToast(of outcome: UndoStepOutcome, name: String?, isRedo: Bool = false) {
         func done(_ remark: String = "") {
             guard let name else { return }

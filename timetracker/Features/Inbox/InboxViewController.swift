@@ -6,6 +6,8 @@ final class InboxViewController: ListViewController {
     private let context: SceneContext
     private var showsCompleted = false
     private var finishedPlaces = FinishedPlaces()
+    /// The title that the item being typed in had before.
+    private var titleBefore: String?
 
     private var store: TimeTrackerStore {
         context.store
@@ -102,7 +104,6 @@ final class InboxViewController: ListViewController {
     private func row(_ item: InboxItem) -> ListRow {
         let id = "item.\(item.id.uuidString)"
         let itemID = item.id
-        let oldTitle = item.title
         let subtitle = contextSubtitle(for: item)
         let content = ChecklistRowView.Content(
             id: item.id,
@@ -111,18 +112,13 @@ final class InboxViewController: ListViewController {
             isCompleted: item.isCompleted,
             placeholder: AppStrings.localized("inbox.itemPlaceholder"),
             identifierPrefix: "inbox.item",
-            onRename: { [context] title in
-                guard let current = context.store.inboxItems.first(where: { $0.id == itemID }),
-                      context.feedbackRouter.perform({ try context.store.updateInboxItemTitle(current, title: title) }) == true
-                else { return }
-                let newTitle = UserText.singleLine(title)
-                let name = String(format: AppStrings.localized("undo.checklist.renamedFormat"), newTitle)
-                context.registerUndo(name: name) { store in
-                    guard let latest = store.inboxItems.first(where: { $0.id == itemID }) else { return false }
-                    return try store.updateInboxItemTitle(latest, title: oldTitle)
-                }
+            onRename: { [weak self, context] title in
+                guard let current = context.store.inboxItems.first(where: { $0.id == itemID }) else { return }
+                if self?.titleBefore == nil { self?.titleBefore = current.title }
+                context.feedbackRouter.perform { try context.store.updateInboxItemTitle(current, title: title) }
             },
-            onToggle: { [weak self] in self?.toggle(item) }
+            onToggle: { [weak self] in self?.toggle(item) },
+            onEndEditing: { [weak self] in self?.finishRenaming(itemID) }
         )
         let menu = menuActions(for: item)
         var row = ListRow(
@@ -153,6 +149,17 @@ final class InboxViewController: ListViewController {
         row.isReorderable = item.isCompleted == false
         row.menuButtonTitle = item.title
         return row
+    }
+
+    /// What was saved while typing is one step to undo.
+    private func finishRenaming(_ itemID: UUID) {
+        guard let before = titleBefore else { return }
+        titleBefore = nil
+        guard let title = store.inboxItems.first(where: { $0.id == itemID })?.title, title != before else { return }
+        context.registerUndo(name: String(format: AppStrings.localized("undo.checklist.renamedFormat"), title)) { store in
+            guard let latest = store.inboxItems.first(where: { $0.id == itemID }) else { return false }
+            return try store.updateInboxItemTitle(latest, title: before)
+        }
     }
 
     private func contextSubtitle(for item: InboxItem) -> String {

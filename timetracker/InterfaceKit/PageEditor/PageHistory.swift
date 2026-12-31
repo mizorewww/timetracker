@@ -47,6 +47,10 @@ final class PageHistory {
         }
     }
 
+    func hasCreated(_ taskID: UUID, in lineID: UUID) -> Bool {
+        createdTasks[lineID] == taskID
+    }
+
     func record(_ step: Step, in context: SceneContext, message: String? = nil) {
         context.undoManager?.record(name: step.name, owner: step, allowsRedo: true, retainOwner: true, message: message) {
             self.takeBack(step, in: context)

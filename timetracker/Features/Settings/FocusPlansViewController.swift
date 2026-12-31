@@ -31,7 +31,10 @@ final class FocusPlansViewController: SettingsPageViewController {
                 id: "\(id).name",
                 text: nameDrafts[plan.id] ?? plan.name,
                 placeholder: AppStrings.localized("pomodoro.planName"),
-                configure: { $0.autocapitalizationType = .sentences },
+                configure: {
+                    $0.autocapitalizationType = .sentences
+                    $0.isName = true
+                },
                 onChange: { [weak self] in self?.nameDrafts[plan.id] = $0 },
                 onEndEditing: { [weak self] in
                     guard let name = self?.nameDrafts.removeValue(forKey: plan.id) else { return }

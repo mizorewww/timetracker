@@ -191,9 +191,10 @@ final class ProjectPageViewController: PageEditorViewController {
     @discardableResult
     private func saveTask() -> Bool {
         guard store.isTaskDetailRouteValid(taskID) else { return true }
-        let title = editingTitleText.map(UserText.singleLine)
+        var title = editingTitleText.map(UserText.singleLine)
+        // A name that was deleted altogether is again what it was, also where a part of it was saved.
+        if title?.isEmpty == true { title = draftBeforeTitle?.title ?? session.stored.title }
         let notes = editingNotesText.map { UserText.note($0) ?? "" }
-        guard title?.isEmpty != true else { return false }
         if let title { session.draft.title = title }
         if let notes, UserText.note(notes) != UserText.note(session.draft.notes) { session.draft.notes = notes }
         if session.hasUnsavedChanges {
@@ -916,8 +917,10 @@ final class ProjectPageViewController: PageEditorViewController {
     }
 
     private func finishTitleEditing() {
+        let isEmptied = editingTitleText.map { UserText.singleLine($0).isEmpty } == true
         saveTask()
         editingTitleText = nil
+        if isEmptied { context.undoManager?.showNotRenamed(session.stored.title) }
         if let before = draftBeforeTitle {
             draftBeforeTitle = nil
             var after = before

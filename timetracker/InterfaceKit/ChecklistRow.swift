@@ -106,7 +106,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         var identifierPrefix: String?
         /// Whether the controls after the title stay when it is not being edited.
         var showsTrailingWhenIdle = false
-        /// Receives the trimmed, changed, non-empty title.
+        /// Receives the trimmed, changed, non-empty title, also before the editing ends.
         let onRename: (String) -> Void
         let onToggle: () -> Void
         /// Receives the text after every keystroke.
@@ -128,8 +128,9 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
     /// Extra controls after the title. A title being edited always has them.
     let trailing = UIStackView()
     private var content: Content?
-    /// What the field showed before anything was typed.
-    private var shownTitle: String?
+    /// The title before the editing, which it gets back when it is deleted altogether.
+    private var titleBefore = ""
+    private var isPartSaved = false
 
     init() {
         super.init(frame: .zero)
@@ -224,6 +225,10 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
 
     func beginEditing(at point: CGPoint?) {
         titleView.isUserInteractionEnabled = true
+        if titleView.isFirstResponder == false {
+            titleBefore = content?.title ?? ""
+            isPartSaved = false
+        }
         titleView.becomeFirstResponder()
         updateTrailing(isEditing: true)
         if let point, let position = titleView.closestPosition(to: point) {
@@ -244,7 +249,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
     /// Saves a title still being typed without ending the editing.
     func saveTypedTitle() {
         guard titleView.isFirstResponder, let content, let title = typedTitle else { return }
-        shownTitle = title
+        isPartSaved = true
         content.onRename(title)
     }
 
@@ -260,15 +265,16 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         beginEditing(at: gesture.location(in: titleView))
     }
 
-    /// The trimmed title, unless it is empty, unchanged or was never edited.
+    private var isEmptied: Bool { UserText.singleLine(titleView.text).isEmpty }
+
+    /// The trimmed title, unless it is unchanged or was never edited.
     private var typedTitle: String? {
-        let title = titleView.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return title.isEmpty || title == content?.title || title == shownTitle ? nil : title
+        let title = isEmptied ? titleBefore : titleView.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title == content?.title || title == titleBefore && isPartSaved == false ? nil : title
     }
 
     private func showTitle() {
         guard let content else { return }
-        shownTitle = content.title
         titleView.replaceText(content.title, isStruckThrough: content.isCompleted)
     }
 
@@ -276,6 +282,7 @@ final class ChecklistRowView: UIStackView, UIGestureRecognizerDelegate {
         titleView.isUserInteractionEnabled = false
         updateTrailing(isEditing: false)
         guard let content else { return }
+        if isEmptied, titleBefore.isEmpty == false { undoManager?.showNotRenamed(titleBefore) }
         if let title = typedTitle { content.onRename(title) } else { showTitle() }
         content.onEndEditing?()
     }

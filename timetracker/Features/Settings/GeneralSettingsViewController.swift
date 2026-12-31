@@ -141,13 +141,14 @@ final class GeneralSettingsViewController: SettingsPageViewController {
         let nameLabel = AppStrings.localized("settings.countdown.eventName")
         let title = titleDrafts[event.id] ?? event.title
 
-        var rows = [
+        let rows = [
             ListRow.textField(
                 id: "\(id).title",
                 text: title,
                 placeholder: nameLabel,
                 configure: {
                     $0.autocapitalizationType = .sentences
+                    $0.isName = true
                     $0.isChosenWhole = title == AppStrings.localized("task.newEvent")
                 },
                 onChange: { [weak self] text in
@@ -161,33 +162,27 @@ final class GeneralSettingsViewController: SettingsPageViewController {
                 }
             )
             .icon("pencil", .systemBlue),
-        ]
-        if UserText.singleLine(title).isEmpty {
-            rows.append(.message(
-                id: "\(id).error",
-                text: MissingNameError.countdownEvent.localizedDescription
-            ))
-        }
-        rows.append(.date(
-            id: "\(id).date",
-            title: AppStrings.localized("settings.countdown.date"),
-            date: event.date,
-            mode: .date
-        ) { [weak self] date in
-            guard let self else { return }
-            perform(AppStrings.localized("settings.countdown")) {
-                try self.store.updateCountdownEvent(event, date: date)
+            .date(
+                id: "\(id).date",
+                title: AppStrings.localized("settings.countdown.date"),
+                date: event.date,
+                mode: .date
+            ) { [weak self] date in
+                guard let self else { return }
+                perform(AppStrings.localized("settings.countdown")) {
+                    try self.store.updateCountdownEvent(event, date: date)
+                }
             }
-        }
-        .icon("calendar", .systemGreen))
-        rows.append(.button(
-            id: "\(id).delete",
-            title: AppStrings.delete,
-            isDestructive: true
-        ) { [weak self] in
-            self?.confirmDeletion(of: event)
-        }
-        .icon("trash", .systemRed))
+            .icon("calendar", .systemGreen),
+            .button(
+                id: "\(id).delete",
+                title: AppStrings.delete,
+                isDestructive: true
+            ) { [weak self] in
+                self?.confirmDeletion(of: event)
+            }
+            .icon("trash", .systemRed),
+        ]
         return ListSection(id: id, rows: rows)
     }
 

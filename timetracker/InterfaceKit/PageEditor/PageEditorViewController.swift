@@ -48,6 +48,8 @@ class PageEditorViewController: ListViewController {
 
     private var pendingSave: Task<Void, Never>?
     private var typing: (lineID: UUID, step: PageHistory.Step)?
+    /// A project makes a task while its first name is typed. These go again with that name.
+    private var emptiedTasks: Set<UUID> = []
     /// What lines turned into text were, so that turning one back does not create a second task.
     private var formerTasks: [UUID: PageEditorLine] = [:]
 
@@ -368,7 +370,7 @@ class PageEditorViewController: ListViewController {
         }
         guard isDirty || hasGarbage || hasPendingTask else { return true }
         if !isDirty, saved.allSatisfy(\.isHidden), cleaned.isEmpty { adopt(); reload(); return true }
-        guard let created = save(cleaned) else { return false }
+        guard let created = save(keepingName(cleaned)) else { return false }
         isDirty = false
         adopt()
         context.pageHistory.remember(created, for: lines, in: store)
@@ -376,12 +378,46 @@ class PageEditorViewController: ListViewController {
         return true
     }
 
+    /// The name that a task had before the typing that goes on in its line.
+    private func nameBeforeTyping(in id: UUID) -> String? {
+        guard typing?.lineID == id, let line = typing?.step.before.first(where: { $0.id == id }),
+              line.taskID != nil, !line.isStep, !line.isBlank
+        else { return nil }
+        return line.text
+    }
+
+    /// A task whose name was deleted altogether has the one from before the typing, also where a part of it was saved.
+    private func keepingName(_ lines: [PageEditorLine]) -> [PageEditorLine] {
+        guard let id = typing?.lineID, let name = nameBeforeTyping(in: id),
+              let index = lines.firstIndex(where: { $0.id == id }), lines[index].isBlank
+        else { return lines }
+        var lines = lines
+        lines[index].text = name
+        return lines
+    }
+
+    /// The caret leaves a deleted name: nothing was done that could be taken back.
+    private func keepName() {
+        let kept = keepingName(lines)
+        guard kept != lines, let typing else { return }
+        lines = kept; isDirty = true
+        self.typing = nil
+        guard let undoManager = context.undoManager, !undoManager.isUndoing, !undoManager.isRedoing else { return }
+        undoManager.forgetSteps(of: typing.step)
+        undoManager.showNotRenamed(lines.first { $0.id == typing.lineID }?.text ?? "")
+    }
+
     private func save(_ next: [PageEditorLine], discarding: Set<UUID> = []) -> Set<UUID>? {
         // Undo may bring a line back that is hidden by now.
         let shown = Set(next.map(\.id))
-        return context.feedbackRouter.perform {
-            try store.savePageLines(page: page, from: saved, to: next + hidden.filter { !shown.contains($0.id) }, editing: editingLine, discarding: discarding)
+        let created = context.feedbackRouter.perform {
+            try store.savePageLines(
+                page: page, from: saved, to: next + hidden.filter { !shown.contains($0.id) }, editing: editingLine,
+                discarding: discarding.union(emptiedTasks)
+            )
         }
+        if created != nil { emptiedTasks = [] }
+        return created
     }
 
     func adopt() {
@@ -423,7 +459,8 @@ class PageEditorViewController: ListViewController {
         _ new: [PageEditorLine], focus: (id: UUID, offset: Int)?, discarding: Set<UUID> = [], name: String,
         message: String? = nil, restores: Bool = false
     ) {
-        let new = restores ? new : place(new)
+        let new = keepingName(restores ? new : place(new))
+        keepName()
         let visible = isVisibleOnScreen
         let focus = visible ? focus : nil
         // The list may not drop the row that has the keyboard: it would show other rows twice.
@@ -483,13 +520,13 @@ class PageEditorViewController: ListViewController {
 
     /// Says in which line something was done, or on which page where that has no text.
     private func undoName(_ key: String, in id: UUID) -> String {
-        let name = lines.first { $0.id == id && !$0.isBlank }.map(shortName) ?? PageHistory.name(of: page, in: store)
+        let name = keepingName(lines).first { $0.id == id && !$0.isBlank }.map(shortName) ?? PageHistory.name(of: page, in: store)
         return String(format: AppStrings.localized(key), name)
     }
 
     /// Says what was done to a line as a whole. One without text is named by its kind.
     private func undoName(_ key: String, line id: UUID) -> String {
-        let name = lines.first { $0.id == id }.map { line in
+        let name = keepingName(lines).first { $0.id == id }.map { line in
             line.isBlank
                 ? String(format: AppStrings.localized("undo.editor.emptyLineFormat"), AppStrings.localized(line.kind.titleKey))
                 : shortName(of: line)
@@ -563,7 +600,7 @@ class PageEditorViewController: ListViewController {
     func didBeginEditing(_ id: UUID) {
         let changed = editingLine != id
         editingLine = id
-        typing = nil
+        if typing?.lineID != id { typing = nil }
         needsRevealEditingLine = true
         updateToolbarKind()
         if showsChipsForEditingTask, changed { reload() }
@@ -594,6 +631,12 @@ class PageEditorViewController: ListViewController {
         beginTypingStep(text, for: id)
         typing?.step.type(text, in: id)
         lines[idx].text = text
+        if let taskID = lines[idx].taskID, lines[idx].isBlank, context.pageHistory.hasCreated(taskID, in: id),
+           nameBeforeTyping(in: id) == nil, !lines[idx].isStep, canConvertOrRemoveLine(lines[idx])
+        {
+            emptiedTasks.insert(taskID)
+            lines[idx].taskID = nil
+        }
         if let step = typing?.step, step.before.hasSamePersistedContent(as: lines) {
             // Nothing is left of it to take back.
             context.undoManager?.forgetSteps(of: step)
@@ -601,9 +644,11 @@ class PageEditorViewController: ListViewController {
         }
         if lines[idx].isStep {
             typing?.step.name = stepName(of: lines[idx])
+        } else if let before = typing?.step.before.first(where: { $0.id == id && $0.isBlank == false }) {
+            // What is left of a text while it is deleted says nothing.
+            typing?.step.name = String(format: AppStrings.localized("undo.editor.typeFormat"), shortName(of: before))
         } else if lines[idx].isBlank == false {
-            let isNewTask = lines[idx].kind == .task && typing?.step.before.contains { $0.id == id && $0.isBlank == false } == false
-            typing?.step.name = undoName(isNewTask ? "undo.task.createdFormat" : "undo.editor.typeFormat", in: id)
+            typing?.step.name = undoName(lines[idx].kind == .task ? "undo.task.createdFormat" : "undo.editor.typeFormat", in: id)
         }
         isDirty = true
         settleSoon()
@@ -621,6 +666,7 @@ class PageEditorViewController: ListViewController {
     func didEndEditing(_ id: UUID) {
         let wasEditing = editingLine == id
         if wasEditing { editingLine = nil }
+        if typing?.lineID == id { keepName() }
         typing = nil
         // An emptied step is cleared only now; the reload must not read it back before that.
         if let line = lines.first(where: { $0.id == id }), line.isStep, line.isBlank {
@@ -651,6 +697,8 @@ class PageEditorViewController: ListViewController {
 
     func didBackspaceAtStart(on id: UUID) {
         guard let line = lines.first(where: { $0.id == id }) else { return }
+        // A held key clears a name and goes on, so it never takes the task.
+        if nameBeforeTyping(in: id) != nil { return }
         // Outdenting a nested task does not delete or convert it; only converting a top-level task to text checks protection.
         if line.kind == .task, line.parentID == nil, !canConvertOrRemoveLine(line) {
             // Once, while Delete is held down.

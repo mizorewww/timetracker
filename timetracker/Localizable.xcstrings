@@ -22738,6 +22738,29 @@
         }
       }
     },
+    "undo.notice.notRenamedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not renamed: “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有改名：“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有改名：「%@」"
+          }
+        }
+      }
+    },
     "undo.notice.redoneFormat": {
       "extractionState": "manual",
       "localizations": {

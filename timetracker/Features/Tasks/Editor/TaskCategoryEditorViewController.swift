@@ -36,6 +36,7 @@ final class TaskCategoryEditorViewController: EditorViewController {
             id: "title",
             text: draft.title,
             placeholder: AppStrings.localized("taskCategory.name"),
+            configure: { $0.isName = true },
             onChange: { [weak self] in
                 self?.draft.title = $0
                 self?.reload()

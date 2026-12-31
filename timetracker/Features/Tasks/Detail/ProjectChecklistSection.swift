@@ -87,7 +87,9 @@ final class ProjectChecklistSection {
             },
             onType: { [self] text in
                 rememberTitle(of: id)
-                session.updateChecklistItem(id: id) { $0.title = text }
+                // A title that was deleted altogether is again what it was, also where a part of it was saved.
+                let title = UserText.singleLine(text).isEmpty ? editedItem?.titleBefore ?? "" : text
+                session.updateChecklistItem(id: id) { $0.title = title }
                 onTyping()
             },
             onReturn: { [self] in addChecklistItem(after: id) },
@@ -138,13 +140,9 @@ final class ProjectChecklistSection {
             return
         }
         editedItem = nil
-        // Part of a title that was cleared again may have been saved while typing.
+        // Part of a new title that was cleared again may have been saved while typing.
         if session.draft.checklistItems.first(where: { $0.id == id })?.isBlank == true {
-            if let title = edited.titleBefore {
-                session.updateChecklistItem(id: id) { $0.title = title }
-            } else {
-                session.deleteChecklistItem(id: id)
-            }
+            session.deleteChecklistItem(id: id)
         }
         onCommit()
         let saved = session.stored

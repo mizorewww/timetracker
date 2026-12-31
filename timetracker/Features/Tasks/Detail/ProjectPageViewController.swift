@@ -985,8 +985,7 @@ final class ProjectPageViewController: PageEditorViewController {
     private func timerNote(for task: TaskNode, actionTask: TaskNode) -> String? {
         guard task.isArchivedForLifecycle == false, actionTask.isCompleted == false, store.isTaskRecurrenceTemplate(task) else { return nil }
         // That the day was skipped stands above already.
-        let reason = store.isSkipped(actionTask) ? nil
-            : AppStrings.localized("task.recurrence.template.trackingUnavailable")
+        let reason = store.isSkipped(actionTask) ? nil : AppStrings.localized(TaskTrackingObstacle.futureDay.rawValue)
         let draft = store.editorDraft(for: task)
         let next = draft.recurrence.flatMap {
             TaskAttributeFormatter.nextOccurrenceLine(

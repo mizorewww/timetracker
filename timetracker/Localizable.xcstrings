@@ -17481,29 +17481,6 @@
         }
       }
     },
-    "task.recurrence.template.trackingUnavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The first day of this repeating task has not come yet."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这个重复任务还没到第一次的日子。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這個重複任務還沒到第一次的日子。"
-          }
-        }
-      }
-    },
     "task.selectRequired": {
       "extractionState": "manual",
       "localizations": {

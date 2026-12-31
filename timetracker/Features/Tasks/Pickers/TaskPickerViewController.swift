@@ -502,7 +502,7 @@ final class TaskPickerViewController: SearchableListViewController {
             : nil
         let unavailableReason = AppStrings.localized(
             store.isTaskRecurrenceTemplate(task)
-                ? "task.recurrence.template.trackingUnavailable"
+                ? TaskTrackingObstacle.futureDay.rawValue
                 : "task.parentUnavailable"
         )
 

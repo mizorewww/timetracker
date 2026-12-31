@@ -43,7 +43,7 @@ nonisolated extension SwiftDataTaskRepository {
         guard let task = branch.first else { return .deleted }
         if branch.contains(where: \.isArchivedForLifecycle) { return .archived }
         if task.isCompleted { return .completed }
-        return try taskRecurrenceOccurrences(generatedTaskID: id).contains { $0.skippedAt != nil } ? .skippedDay : .noTaskOnDay
+        return try recurrenceFacts().completionObstacle(of: id) ?? .noTaskOnDay
     }
 
     /// The task and those above it.

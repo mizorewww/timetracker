@@ -318,8 +318,6 @@ final class TimelineActualSegmentCell: UICollectionViewCell, TimelineScrollingBl
         titleLabel.numberOfLines = 0
         runningDot.backgroundColor = Theme.runningTime
         runningDot.layer.cornerRadius = 3
-        elapsedLabel.adjustsFontSizeToFitWidth = true
-        elapsedLabel.minimumScaleFactor = 0.8
         for v in [solidBar, titleLabel, runningDot, elapsedLabel] { contentView.addSubview(v) }
         isAccessibilityElement = true
         accessibilityHint = AppStrings.localized("timeline.editSegment")
@@ -342,6 +340,10 @@ final class TimelineActualSegmentCell: UICollectionViewCell, TimelineScrollingBl
         contentView.backgroundColor = UIColor { item.accentColor.withAlphaComponent($0.userInterfaceStyle == .dark ? 0.22 : 0.12) }
         elapsedLabel.font = Theme.font(.caption2, weight: isRunning ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection)
         elapsedLabel.textColor = isRunning ? Theme.runningTime : .secondaryLabel
+        // A clock shrinks, a duration wraps.
+        elapsedLabel.numberOfLines = isRunning ? 1 : 0
+        elapsedLabel.adjustsFontSizeToFitWidth = isRunning
+        elapsedLabel.minimumScaleFactor = isRunning ? 0.8 : 0
         elapsedLabel.configure(startedAt: item.startedAt, endedAt: item.endedAt)
         let start = TimeDisplayFormatter.hourMinute(item.placement.interval.start)
         let end = TimeDisplayFormatter.hourMinute(item.placement.interval.end)
@@ -362,12 +364,20 @@ final class TimelineActualSegmentCell: UICollectionViewCell, TimelineScrollingBl
     private static func titleFont(_ traits: UITraitCollection) -> UIFont { Theme.font(.caption1, weight: .medium, compatibleWith: traits) }
 
     /// The whole name and the time below it, however short the record.
-    static func minimumHeight(title: String, width: CGFloat, laneCount: Int, traits: UITraitCollection) -> CGFloat {
+    static func minimumHeight(
+        title: String, startedAt: Date, endedAt: Date?, width: CGFloat, laneCount: Int, traits: UITraitCollection
+    ) -> CGFloat {
         let m = metrics(width: width, laneCount: laneCount)
-        let titleHeight = (title as NSString).boundingRect(with: CGSize(width: m.textWidth, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: [.font: titleFont(traits)], context: nil).height
-        let timeHeight = m.isNarrow ? 8 : ceil(Theme.font(.caption2, compatibleWith: traits).lineHeight) + 1
+        func height(_ text: String, _ font: UIFont) -> CGFloat {
+            ceil((text as NSString).boundingRect(
+                with: CGSize(width: m.textWidth, height: .greatestFiniteMagnitude),
+                options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil
+            ).height)
+        }
+        let timeFont = Theme.font(.caption2, monospacedDigits: true, compatibleWith: traits)
+        let time = endedAt == nil ? " " : ElapsedTimeLabel.formattedText(startedAt: startedAt, endedAt: endedAt)
         // The cell is a point shorter at both ends.
-        return ceil(titleHeight) + timeHeight + 8
+        return height(title, titleFont(traits)) + (m.isNarrow ? 8 : height(time, timeFont) + 1) + 8
     }
 
     override func layoutSubviews() {
@@ -377,7 +387,8 @@ final class TimelineActualSegmentCell: UICollectionViewCell, TimelineScrollingBl
         let (barW, x, w, isNarrow) = Self.metrics(width: b.width, laneCount: laneCount)
         solidBar.frame = CGRect(x: 0, y: 0, width: barW, height: b.height)
         solidBar.layer.cornerRadius = barW / 2
-        let durH = ceil(elapsedLabel.font.lineHeight)
+        let durH = isRunning ? ceil(elapsedLabel.font.lineHeight)
+            : ceil(elapsedLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height)
         runningDot.isHidden = !isRunning || !isNarrow
         elapsedLabel.isHidden = isNarrow
         // Without room for the time the dot says that it runs.

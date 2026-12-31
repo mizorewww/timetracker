@@ -495,10 +495,20 @@ class PageEditorViewController: ListViewController {
         return (id, (line.text as NSString).length)
     }
 
-    /// Says which line it is about, or on which page where that has no text.
-    private func undoName(_ key: String, line id: UUID) -> String {
+    /// Says in which line something was done, or on which page where that has no text.
+    private func undoName(_ key: String, in id: UUID) -> String {
         let name = lines.first { $0.id == id && !$0.isBlank }.map(shortName) ?? PageHistory.name(of: page, in: store)
         return String(format: AppStrings.localized(key), name)
+    }
+
+    /// Says what was done to a line as a whole. One without text is named by its kind.
+    private func undoName(_ key: String, line id: UUID) -> String {
+        let name = lines.first { $0.id == id }.map { line in
+            line.isBlank
+                ? String(format: AppStrings.localized("undo.editor.emptyLineFormat"), AppStrings.localized(line.kind.titleKey))
+                : shortName(of: line)
+        }
+        return String(format: AppStrings.localized(key), name ?? "")
     }
 
     /// Names the task: what is left of a step while it is typed says nothing.
@@ -586,7 +596,7 @@ class PageEditorViewController: ListViewController {
             step.goOn(to: after, lineID: id)
             typing = (id, step)
         } else {
-            let name = after[idx].isStep ? stepName(of: after[idx]) : undoName("undo.editor.typeFormat", line: id)
+            let name = after[idx].isStep ? stepName(of: after[idx]) : undoName("undo.editor.typeFormat", in: id)
             let step = PageHistory.Step(name: name, page: page, before: before, after: after, lineID: id)
             context.pageHistory.record(step, in: context)
             typing = (id, step)
@@ -598,10 +608,15 @@ class PageEditorViewController: ListViewController {
         beginTypingStep(text, for: id)
         typing?.step.type(text, in: id)
         lines[idx].text = text
+        if let step = typing?.step, step.before.hasSamePersistedContent(as: lines) {
+            // Nothing is left of it to take back.
+            context.undoManager?.forgetSteps(of: step)
+            typing = nil
+        }
         if lines[idx].isStep {
             typing?.step.name = stepName(of: lines[idx])
         } else if lines[idx].isBlank == false {
-            typing?.step.name = undoName("undo.editor.typeFormat", line: id)
+            typing?.step.name = undoName("undo.editor.typeFormat", in: id)
         }
         isDirty = true
         settleSoon()
@@ -637,14 +652,14 @@ class PageEditorViewController: ListViewController {
         let name = if line.kind != .text, line.isEmptyDraft {
             undoName(line.parentID != nil ? "undo.editor.outdentFormat" : "undo.editor.makeTextFormat", line: id)
         } else {
-            undoName("undo.editor.newLineFormat", line: id)
+            undoName("undo.editor.newLineFormat", in: id)
         }
         edit(r.lines, focus: r.focus, name: name)
     }
 
     func didPaste(_ parts: [String], into id: UUID, range: NSRange) {
         guard let r = lines.pasting(parts: parts, into: id, replacing: range) else { return }
-        edit(r.lines, focus: r.focus, name: undoName("undo.editor.pasteFormat", line: id))
+        edit(r.lines, focus: r.focus, name: undoName("undo.editor.pasteFormat", in: id))
     }
 
     func didBackspaceAtStart(on id: UUID) {
@@ -663,7 +678,7 @@ class PageEditorViewController: ListViewController {
         } else if line.kind != .text {
             undoName("undo.editor.makeTextFormat", line: id)
         } else {
-            undoName("undo.editor.mergeLinesFormat", line: line.isBlank ? r.focus.id : id)
+            undoName("undo.editor.mergeLinesFormat", in: line.isBlank ? r.focus.id : id)
         }
         edit(r.lines, focus: r.focus, name: name)
     }

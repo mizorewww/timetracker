@@ -77,9 +77,11 @@ enum TimeDisplayFormatter {
         return formatter.string(from: today, to: day) ?? ""
     }
 
+    /// `namesHalf` is false for a clock of 12 hours without "AM" and "PM".
     nonisolated static func hourMinute(
         _ date: Date,
-        calendar: Calendar = .autoupdatingCurrent
+        calendar: Calendar = .autoupdatingCurrent,
+        namesHalf: Bool = true
     ) -> String {
         date.formatted(
             Date.FormatStyle(
@@ -87,7 +89,7 @@ enum TimeDisplayFormatter {
                 calendar: calendar,
                 timeZone: calendar.timeZone
             )
-            .hour()
+            .hour(.defaultDigits(amPM: namesHalf ? .abbreviated : .omitted))
             .minute()
         )
     }

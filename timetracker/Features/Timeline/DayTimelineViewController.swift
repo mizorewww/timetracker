@@ -368,10 +368,10 @@ final class DayTimelineViewController: UIViewController,
             planColumnWidth: metrics.plan?.width ?? width,
             minimumRowHeight: rowH,
             extraLineHeight: lineH,
-            // Two side by side keep to their time. More of them show as many lines of time and name as they need, and the checkbox.
+            // Two side by side have a line for the time and two for the name. More of them show as many as they need, and the checkbox.
             conflictMinimumRowHeight: { lanes, lines in
                 TimelinePlanBlockCell.isStacked(lanes: lanes, traits)
-                    ? tickH * 3 + footnoteH * (lanes >= 3 ? 4 : 2) + Theme.minimumTarget + 8 + CGFloat(lines) * lineH : rowH
+                    ? tickH * 3 + footnoteH * (lanes >= 3 ? 4 : 2) + Theme.minimumTarget + 8 + CGFloat(lines) * lineH : max(rowH, tickH + footnoteH * 2 + 5)
             },
             nowTickAvoidance: max(18, nowH * 0.72)
         )

@@ -66,10 +66,11 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
     private let checkboxButton = PressableButton()
     private var isNarrow = false
     private var isStacked = false
-    private var timeTexts: [String] = []
-    private var moreText: String?
+    private var rangeTexts: [String] = []
+    private var startTexts: [String] = []
+    private var conflictText: String?
+    private var durationText: String?
     private var timeAttributes: [NSAttributedString.Key: Any] = [:]
-    private var titleLines = 2
     private var textTop: Constraint?
     private var checkboxTop: Constraint?
 
@@ -130,34 +131,60 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         contentView.layoutIfNeeded()
     }
 
-    /// What does not fit goes: first what follows the time, then the names of the days, the second line of the title and
-    /// the notes, at last the time. It never breaks within a time of day.
+    /// The title comes first, then when it begins, that it runs into another one, the notes, when it ends, and how long it
+    /// is. What does not fit goes from the end. The first line of the title and the beginning always stay. A block that
+    /// has the column for itself keeps its notes and both times.
     private func fitText(to size: CGSize) {
-        guard size.width > 0, let titleFont = titleLabel.font else { return }
-        func width(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: timeAttributes).width) }
-        func fits(_ text: String) -> Bool { text.components(separatedBy: "\n").allSatisfy { width($0) <= size.width } }
-        let broken = timeTexts.map { $0.replacingOccurrences(of: "–", with: "–\n") }
-        let time = (isNarrow ? zip(timeTexts, broken).flatMap { [$0, $1] } : timeTexts + broken.reversed()).first(where: fits) ?? (isNarrow ? nil : broken.last)
-        let full = time.flatMap { time in moreText.map { time + (isNarrow ? "\n" : " · ") + $0 } }.flatMap { fits($0) ? $0 : nil }
-        let hasNote = noteLabel.attributedText?.length ?? 0 > 0
-        titleLabel.numberOfLines = titleLines
-        let title = titleLabel.sizeThatFits(CGSize(width: size.width, height: .greatestFiniteMagnitude)).height
-        let options: [(time: String?, lines: Int, note: Bool)] = [
-            (full ?? time, titleLines, true), (time, titleLines, true), (full ?? time, 1, true), (time, 1, true), (time, 1, false),
-        ] + (isNarrow ? [(nil, titleLines, false)] : [])
-        func rows(_ time: String?) -> Int { time?.components(separatedBy: "\n").count ?? 0 }
-        func height(_ option: (time: String?, lines: Int, note: Bool)) -> CGFloat {
-            let note = option.note && hasNote ? noteLabel.sizeThatFits(CGSize(width: size.width, height: .greatestFiniteMagnitude)).height + 1 : 0
-            return CGFloat(rows(option.time)) * ceil(metaLabel.font.lineHeight) + 1 + min(title, CGFloat(option.lines) * ceil(titleFont.lineHeight)) + note
+        guard size.width > 0, let titleFont = titleLabel.font, let timeFont = timeAttributes[.font] as? UIFont else { return }
+        func width(_ line: String) -> CGFloat { ceil((line as NSString).size(withAttributes: timeAttributes).width) }
+        // Without its text, a conflict has a sign before the time.
+        let sign = conflictText.flatMap { _ in UIImage(systemName: "exclamationmark.triangle.fill", withConfiguration: UIImage.SymbolConfiguration(font: timeFont, scale: .small)) }
+        let signWidth = sign.map { ceil($0.size.width) + 4 } ?? 0
+        func fitting(_ texts: [String], _ room: CGFloat) -> String? { texts.first { $0.components(separatedBy: "\n").allSatisfy { width($0) <= room } } }
+        typealias Time = (text: String, hasSign: Bool)
+        // With what follows it, on its line or below it.
+        func times(_ texts: [String], _ more: String?) -> [Time] {
+            guard let text = fitting(texts, size.width) else { return [] }
+            return more.flatMap { more in fitting([text + " · " + more] + (isNarrow ? [text + "\n" + more] : []), size.width) }.map { [($0, false)] } ?? []
         }
-        guard let option = options.first(where: { height($0) <= size.height }) ?? options.last else { return }
-        metaLabel.attributedText = option.time.map { NSAttributedString(string: $0, attributes: timeAttributes) }
-        metaLabel.numberOfLines = rows(option.time)
-        metaLabel.hide(when: option.time == nil)
-        noteLabel.hide(when: option.note == false || hasNote == false)
-        titleLabel.numberOfLines = option.lines
-        titleLabel.lineBreakMode = option.time == nil && isNarrow ? .byCharWrapping : .byTruncatingTail
+        func alone(_ texts: [String]) -> [Time] { (fitting(texts, size.width - signWidth) ?? texts.last).map { [($0, sign != nil)] } ?? [] }
+        let options: [Time] = isNarrow
+            ? (conflictText == nil ? times(rangeTexts, durationText) + alone(rangeTexts) : times(rangeTexts, conflictText) + times(startTexts, conflictText) + alone(rangeTexts)) + alone(startTexts)
+            : times(rangeTexts, conflictText ?? durationText) + alone(rangeTexts)
+
+        let hasNote = noteLabel.attributedText?.length ?? 0 > 0
+        titleLabel.numberOfLines = isNarrow ? 4 : 2
+        let titleLine = ceil(titleFont.lineHeight), room = CGSize(width: size.width, height: .greatestFiniteMagnitude)
+        let lines = max(1, Int((titleLabel.sizeThatFits(room).height / titleLine).rounded()))
+        let noteHeight = noteLabel.sizeThatFits(room).height + 1
+        func rows(_ time: Time) -> Int { time.text.components(separatedBy: "\n").count }
+        func fits(_ time: Time, _ lines: Int, _ note: Bool) -> Bool {
+            CGFloat(rows(time)) * ceil(timeFont.lineHeight) + 1 + CGFloat(lines) * titleLine + (note ? noteHeight : 0) <= size.height
+        }
+        let notes = hasNote ? [true, false] : [false], titles = Array((1 ... lines).reversed())
+        let texts = isNarrow ? titles.flatMap { lines in notes.map { (lines, $0) } } : notes.flatMap { note in titles.map { ($0, note) } }
+        let best = texts.lazy.compactMap { text in options.first { fits($0, text.0, text.1) }.map { (time: $0, lines: text.0, note: text.1) } }.first
+        guard let shown = best ?? options.last.map({ (time: $0, lines: 1, note: false) }) else { return }
+        let time = NSMutableAttributedString(string: shown.time.text, attributes: timeAttributes)
+        if shown.time.hasSign, let sign {
+            time.insert(NSAttributedString(string: " ", attributes: timeAttributes), at: 0)
+            time.insert(NSAttributedString(attachment: NSTextAttachment(image: sign.withTintColor(Theme.conflict))), at: 0)
+        }
+        metaLabel.attributedText = time
+        metaLabel.numberOfLines = rows(shown.time)
+        noteLabel.hide(when: shown.note == false)
+        titleLabel.numberOfLines = shown.lines
         contentView.layoutIfNeeded()
+    }
+
+    /// Both times, the shortest text last, with "AM" or "PM" once where that is enough, and at last below each other.
+    private static func rangeTexts(_ interval: DateInterval, inDay range: String) -> [String] {
+        let full = [interval.start, interval.end].map { TimeDisplayFormatter.hourMinute($0) }
+        let bare = [interval.start, interval.end].map { TimeDisplayFormatter.hourMinute($0, namesHalf: false) }
+        let halves = zip(full, bare).map { $0.replacingOccurrences(of: $1, with: "") }
+        let short = halves[0] == halves[1] ? (full[0].hasPrefix(bare[0]) ? [bare[0], full[1]] : [full[0], bare[1]]) : full
+        let texts = [range, clockText(interval), short.joined(separator: "–")]
+        return texts + [range, clockText(interval), bare.joined(separator: "–")].map { $0.replacingOccurrences(of: "–", with: "–\n") }
     }
 
     private static func clockText(_ interval: DateInterval) -> String {
@@ -183,7 +210,6 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         lineID = item.lineID
         let p = item.presentation
         let (lanes, narrow) = (item.placement.laneCount, item.placement.isNarrowConflict)
-        let crowded = lanes >= 3 && narrow
         isNarrow = narrow
         isStacked = narrow && Self.isStacked(lanes: lanes, traitCollection)
         checkboxTop = nil
@@ -203,17 +229,20 @@ final class TimelinePlanBlockCell: UICollectionViewCell, TimelineScrollingBlock 
         iconView.isHidden = narrow
         iconView.image = UIImage(systemName: p.symbolName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
 
-        let clock = Self.clockText(item.placement.fullInterval)
-        timeTexts = clock == item.timeRangeText ? [clock] : [item.timeRangeText, clock]
-        // That it runs into its neighbor, or "yesterday" or "tomorrow", takes the place of the duration.
-        moreText = item.isConflicting ? AppStrings.localized("timeline.conflict") : timeTexts.count == 1 ? item.durationText : nil
+        let interval = item.placement.fullInterval
+        rangeTexts = Self.rangeTexts(interval, inDay: item.timeRangeText)
+        startTexts = [
+            String(item.timeRangeText.prefix { $0 != "–" }), TimeDisplayFormatter.hourMinute(interval.start), TimeDisplayFormatter.hourMinute(interval.start, namesHalf: false),
+        ]
+        conflictText = item.isConflicting ? AppStrings.localized("timeline.conflict") : nil
+        // "Yesterday" or "tomorrow" takes the place of it.
+        durationText = rangeTexts[0] == rangeTexts[1] ? item.durationText : nil
         timeAttributes = [
             .font: Theme.font(style, weight: item.isConflicting ? .semibold : .regular, monospacedDigits: true, compatibleWith: traitCollection),
             .foregroundColor: item.isConflicting ? Theme.conflict : UIColor.secondaryLabel,
         ]
         metaLabel.font = timeAttributes[.font] as? UIFont
         let titleStyle: UIFont.TextStyle = narrow ? .footnote : .subheadline
-        titleLines = crowded ? 4 : 2
         titleLabel.attributedText = .strikethrough(p.title, completed: p.isCompleted && p.stepText == nil, font: Theme.font(titleStyle, weight: .semibold, compatibleWith: traitCollection), color: p.isCompleted ? .secondaryLabel : .label)
         let noteFont = Theme.font(style, compatibleWith: traitCollection)
         let notes: [NSAttributedString] = [

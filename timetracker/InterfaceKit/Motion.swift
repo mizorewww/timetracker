@@ -151,9 +151,12 @@ class PressableButton: UIButton {
 /// A button with a menu, in a list. The system opens a menu while its button is held, and a slow
 /// scroll that starts there would choose from it. This one opens when the finger lifts.
 class RowMenuButton: PressableButton {
+    private var start = CGPoint.zero
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         addAction(UIAction { [weak self] _ in self?.openMenu() }, for: .touchUpInside)
+        addTarget(self, action: #selector(liftOutside), for: .touchUpOutside)
     }
 
     @available(*, unavailable)
@@ -161,6 +164,19 @@ class RowMenuButton: PressableButton {
 
     override var menu: UIMenu? {
         didSet { if showsMenuAsPrimaryAction == false { isContextMenuInteractionEnabled = false } }
+    }
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        start = touch.location(in: self)
+        return super.beginTracking(touch, with: event)
+    }
+
+    /// The row gives it touches from further away than the system counts as inside. Those that move on are none.
+    @objc private func liftOutside(_: UIButton, event: UIEvent) {
+        guard let end = event.touches(for: self)?.first?.location(in: self), bounds.contains(start) == false,
+              hypot(end.x - start.x, end.y - start.y) < Theme.minimumTarget / 2
+        else { return }
+        openMenu()
     }
 
     private func openMenu() {

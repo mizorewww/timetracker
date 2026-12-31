@@ -29,7 +29,7 @@ extension UIView {
         let fields = controls.filter { $0 is UITextField || $0 is FormTextView }
         if fields.count == 1, controls.allSatisfy({ $0 is UIStepper || $0 === fields[0] }) { return fields[0] }
         // The space around and between lines of text is theirs.
-        if (hit as? UIStackView)?.axis == .vertical { return hit }
+        if let hit = hit as? UIStackView, hit.axis == .vertical, hit.hasLinesOfControls == false { return hit }
 
         // A row may have several lines of controls. In one of them no control of another gets the touch.
         let frames = controls.map { convert($0.bounds, from: $0) }
@@ -41,10 +41,23 @@ extension UIView {
             let side = edge.x == point.x
                 ? CGRect(origin: edge, size: CGSize(width: 1, height: 1)) : CGRect(x: edge.x, y: frame.minY, width: 1, height: frame.height)
             let way = side.union(CGRect(origin: point, size: CGSize(width: 1, height: 1)))
-            guard abs(edge.x - point.x) <= Theme.minimumTarget / 2, drawn.contains(where: way.intersects) == false else { return nil }
+            guard control.isOnLineOfControls || abs(edge.x - point.x) <= Theme.minimumTarget / 2, drawn.contains(where: way.intersects) == false else { return nil }
             return (control, edge, hypot(edge.x - point.x, edge.y - point.y))
         }
         guard let nearest = reached.min(by: { $0.distance < $1.distance }) else { return hit }
         return nearest.control.hitTest(convert(nearest.edge, to: nearest.control), with: nil) ?? nearest.control
+    }
+
+    /// Controls on lines of their own have all of these.
+    private var isOnLineOfControls: Bool {
+        sequence(first: self, next: \.superview).prefix { $0 is UICollectionViewCell == false }.contains { ($0 as? UIStackView)?.hasLinesOfControls == true }
+    }
+}
+
+private extension UIStackView {
+    var hasLinesOfControls: Bool {
+        axis == .vertical && arrangedSubviews.allSatisfy { line in
+            (line as? UIStackView).map { $0.arrangedSubviews.isEmpty == false && $0.arrangedSubviews.allSatisfy { $0 is UIControl } } == true
+        }
     }
 }

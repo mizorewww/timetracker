@@ -250,8 +250,8 @@ final class ProjectHeaderView: UIView {
         planButton.contentVerticalAlignment = .top
         planButton.accessibilityIdentifier = "project.header.plan"
         planButton.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
+        // As wide as the title: a button that was laid out without a title keeps no width when it gets one.
         detailsStack.axis = .vertical
-        detailsStack.alignment = .leading
         for view in [detailsLabel, planButton] { detailsStack.addArrangedSubview(view) }
         titleContainer.addSubview(detailsStack)
         detailsStack.snp.makeConstraints { make in

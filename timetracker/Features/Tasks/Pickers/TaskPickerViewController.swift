@@ -319,11 +319,12 @@ final class TaskPickerViewController: SearchableListViewController {
         }
 
         if let previous = openedWith.previous {
-            let title = startsAlongside
-                ? String(format: AppStrings.localized("timer.action.startAlongsideTaskFormat"), previous.title)
-                : previous.taskID == TimeSession.unassignedTaskID
-                ? AppStrings.localized("timer.picker.goBackUnassigned")
-                : String(format: AppStrings.localized("timer.picker.goBackFormat"), previous.title)
+            let title = previous.taskID == TimeSession.unassignedTaskID
+                ? AppStrings.localized(startsAlongside ? "timer.picker.alongsideUnassigned" : "timer.picker.goBackUnassigned")
+                : String(
+                    format: AppStrings.localized(startsAlongside ? "timer.action.startAlongsideTaskFormat" : "timer.picker.goBackFormat"),
+                    previous.title
+                )
             rows.append(.detail(
                 id: "quick.goBack",
                 DetailRow(

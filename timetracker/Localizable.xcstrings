@@ -21059,6 +21059,29 @@
         }
       }
     },
+    "timer.picker.alongsideUnassigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also Continue Timer Without a Task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时继续没选任务的那段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時繼續沒選任務的那段"
+          }
+        }
+      }
+    },
     "timer.picker.classifyUnassigned": {
       "extractionState": "manual",
       "localizations": {

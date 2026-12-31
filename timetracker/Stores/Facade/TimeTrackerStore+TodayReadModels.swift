@@ -58,9 +58,11 @@ extension TimeTrackerStore {
     }
 
     /// When the task was stopped last, and the last note written on stopping it, then or before.
+    /// A repeating one goes on where any of its days stopped.
     func lastStopped(forTaskID taskID: UUID) -> (endedAt: Date, note: String?)? {
         _ = analyticsRevision
-        let ended = ledgerDomainStore.readableSnapshots(forTaskID: taskID)
+        let ended = taskDomainStore.recurrence.tasks(ofAllDaysUpTo: taskID)
+            .flatMap(ledgerDomainStore.readableSnapshots(forTaskID:))
             .compactMap { snapshot in snapshot.endedAt.map { (endedAt: $0, sessionID: snapshot.sessionID) } }
             .sorted { $0.endedAt > $1.endedAt }
         guard let latest = ended.first else { return nil }

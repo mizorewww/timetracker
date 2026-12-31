@@ -437,18 +437,23 @@ final class TasksViewController: SearchableListViewController {
             timerKind: store.timerButtonKind(for: actionTask)
         )
 
-        let actions = rowActions(for: displayTask, rowID: rowID)
+        let actions = TaskActions(task: displayTask, context: context, presenter: self)
+        let leading = [actions.complete, actions.favorite, actions.addTime].compactMap(\.self)
+        let trailing = [actions.delete, actions.archive, actions.move].filter(\.isEnabled)
+        let select = RowAction(title: AppStrings.localized("tasks.action.select"), symbol: "checkmark.square") { [weak self] in
+            self?.setMultiSelecting(true, initialRowID: rowID)
+        }
         var row = ListRow(
             id: rowID,
             // The task that is timed changes at midnight.
-            content: [AnyHashable(content), actionTask.id, actions.leading.map(\.title), actions.trailing.map(\.title)],
+            content: [AnyHashable(content), actionTask.id, leading.map(\.title), trailing.map(\.title)],
             configuration: { [context] state in
                 ViewConfiguration<TaskLineRowView>(
                     insets: .init(top: 0, leading: 16, bottom: 0, trailing: content.timerKind == nil ? 16 : 8),
                     leadingOutset: CompletionButton.leadingInset
                 ) { view in
                     view.configure(content, isSelecting: state.isEditing)
-                    view.onToggle = actions.leading.first?.handler
+                    view.onToggle = actions.complete.handler
                     view.onTimer = { context.toggleTimer(for: actionTask.id) }
                 }
             },
@@ -460,9 +465,9 @@ final class TasksViewController: SearchableListViewController {
         )
         row.isSelectableInEditingMode = true
         row.editingAccessibilityLabel = identity.title
-        row.leadingSwipe = actions.leading
-        row.trailingSwipe = actions.trailing
-        row.menu = actions.menu
+        row.leadingSwipe = leading
+        row.trailingSwipe = trailing
+        row.menu = actions.menu + [select]
         return row
     }
 
@@ -512,25 +517,6 @@ final class TasksViewController: SearchableListViewController {
         }
         context.recordTaskCreation(taskID: createdID)
         return true
-    }
-
-    // MARK: - Actions & Undo
-
-    private func rowActions(
-        for task: TaskNode, rowID: String
-    ) -> (leading: [RowAction], trailing: [RowAction], menu: [RowAction]) {
-        let actions = TaskActions(task: task, context: context, presenter: self)
-        let select = RowAction(
-            title: AppStrings.localized("tasks.action.select"),
-            symbol: "checkmark.square"
-        ) { [weak self] in
-            self?.setMultiSelecting(true, initialRowID: rowID)
-        }
-        return (
-            [actions.complete, actions.favorite, actions.addTime].compactMap(\.self),
-            [actions.delete, actions.archive, actions.move].filter(\.isEnabled),
-            actions.menu + [select]
-        )
     }
 
     // MARK: - Navigation & Category Menus

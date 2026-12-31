@@ -287,6 +287,8 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         titleLabel.numberOfLines = 0
         runningDot.backgroundColor = Theme.runningTime
         runningDot.layer.cornerRadius = 3
+        elapsedLabel.adjustsFontSizeToFitWidth = true
+        elapsedLabel.minimumScaleFactor = 0.8
         for v in [solidBar, titleLabel, runningDot, elapsedLabel] { contentView.addSubview(v) }
         isAccessibilityElement = true
         accessibilityHint = AppStrings.localized("timeline.editSegment")
@@ -345,17 +347,14 @@ final class TimelineActualSegmentCell: UICollectionViewCell {
         solidBar.frame = CGRect(x: 0, y: 0, width: barW, height: b.height)
         solidBar.layer.cornerRadius = barW / 2
         let durH = ceil(elapsedLabel.font.lineHeight)
-        runningDot.isHidden = !isRunning
+        runningDot.isHidden = !isRunning || !isNarrow
         elapsedLabel.isHidden = isNarrow
         // Without room for the time the dot says that it runs.
         titleLabel.frame = CGRect(x: x, y: 3, width: w, height: min(titleLabel.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height, b.height - 6))
         if elapsedLabel.isHidden {
             runningDot.frame = CGRect(x: x, y: titleLabel.frame.maxY + 2, width: 6, height: 6)
         } else {
-            let durY = titleLabel.frame.maxY + 1
-            let durX = isRunning ? (x + 10) : x
-            runningDot.frame = CGRect(x: x, y: durY + (durH - 6) / 2, width: 6, height: 6)
-            elapsedLabel.frame = CGRect(x: durX, y: durY, width: max(0, b.width - durX - 4), height: durH)
+            elapsedLabel.frame = CGRect(x: x, y: titleLabel.frame.maxY + 1, width: w, height: durH)
         }
     }
 }

@@ -221,14 +221,11 @@ final class TimelinePlanActions {
         let presentation = TimelineLinePresentation(line: line, store: store)
         let isCompleted = !presentation.isCompleted
         if let obstacle = store.completionObstacle(of: line), let title = obstacle.dayTitle {
-            let skip = store.workTask(of: line).flatMap(store.occurrenceSkip).flatMap { $0.isSkipped ? $0 : nil }
-            context.feedbackRouter.present(AppSceneFeedback(
-                title: title, message: AppStrings.localized(obstacle.rawValue),
-                confirmation: skip.map { [context] skip in
-                    (skip.actionTitle, { context.setSkipped(skip) })
-                },
-                isDestructive: false
-            ))
+            if let skip = store.workTask(of: line).flatMap(store.occurrenceSkip), skip.isSkipped {
+                context.offerUnskip(skip)
+            } else {
+                context.feedbackRouter.present(title: title, message: AppStrings.localized(obstacle.rawValue))
+            }
             return false
         }
         // Done with the step of the day is not done with the task.

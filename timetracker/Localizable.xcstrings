@@ -8787,8 +8787,6 @@
         }
       }
     },
-
-
     "page.menu.completeWholeTask": {
       "extractionState": "manual",
       "localizations": {
@@ -17023,6 +17021,29 @@
         }
       }
     },
+    "task.recurrence.error.doneCannotSkip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This day is done, so it can’t be skipped. Mark it as not done first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一天已经完成了，不能跳过。先取消完成。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這一天已經完成了，不能跳過。先取消完成。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "task.recurrence.error.invalidStartDay": {
       "extractionState": "manual",
       "localizations": {
@@ -17183,6 +17204,29 @@
           }
         }
       }
+    },
+    "task.recurrence.skipped.dayFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ was skipped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@已跳过"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@已跳過"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "task.recurrence.skipped.title": {
       "extractionState": "manual",

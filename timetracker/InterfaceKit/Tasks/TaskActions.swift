@@ -158,6 +158,7 @@ struct TaskActions {
         let completes = targets.contains { $0.isCompleted == false }
         let changed = targets.filter { $0.isCompleted != completes }
         guard let first = changed.first else { return }
+        if changed.count == 1, let skip = context.store.occurrenceSkip(for: first), skip.isSkipped { return context.offerUnskip(skip) }
         let ids = changed.map(\.id), title = first.title
         guard let change = context.feedbackRouter.perform({
             try context.store.setTasksCompleted(taskIDs: ids, isCompleted: completes)

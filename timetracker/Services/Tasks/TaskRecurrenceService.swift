@@ -267,24 +267,32 @@ nonisolated struct TaskRecurrenceService {
         return moved
     }
 
-    /// Marks or unmarks a day of a rule as skipped without touching `completedAt`.
-    func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool, at date: Date? = nil) throws -> Bool {
-        let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-        let liveTaskIDs = try Set(taskRepository.allNodes().map(\.id))
-        guard liveTaskIDs.contains(taskID),
-              let target = try context.fetch(FetchDescriptor<TaskRecurrenceOccurrence>())
-                  .visibleDeduplicatedByID()
-                  .first(where: { $0.generatedTaskID == taskID })
-        else {
-            throw TaskRecurrenceMutationError.occurrenceCannotSkip
+    /// Skips a day of a repeating task, or takes that back. A day that is done, or that no longer repeats,
+    /// is not skipped. `taskID` names the day itself, or the task that repeats with `dayKey`: a day that
+    /// nothing has generated yet is generated then, and undoing the skip `removesDay` again.
+    @discardableResult
+    func setOccurrenceSkipped(
+        taskID: UUID, on dayKey: String? = nil, isSkipped: Bool, at date: Date? = nil, removesDay: Bool = false
+    ) throws -> (isChanged: Bool, isNewDay: Bool) {
+        let tasks = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+        let recurrence = try tasks.recurrenceFacts()
+        var target = recurrence.occurrence(ofTask: dayKey.map { recurrence.workTaskID(for: taskID, on: $0) } ?? taskID)
+        var isNewDay = false
+        if target == nil, isSkipped, let dayKey, case let .missing(rule) = recurrence.day(of: taskID, on: dayKey, isPlanned: true) {
+            target = try generateDay(rule, on: dayKey).day
+            isNewDay = true
+        }
+        guard let target, let task = try tasks.task(id: target.generatedTaskID) else { throw TaskRecurrenceMutationError.occurrenceCannotSkip }
+        if isSkipped, target.skippedAt == nil {
+            guard task.isCompleted == false else { throw TaskRecurrenceMutationError.doneCannotSkip }
+            guard recurrence.isRepeating(target.templateTaskID) else { throw TaskRecurrenceMutationError.occurrenceCannotSkip }
         }
         let skippedAt = isSkipped ? date ?? target.skippedAt ?? now : nil
-        guard target.skippedAt != skippedAt else {
-            return false
-        }
+        guard target.skippedAt != skippedAt else { return (false, isNewDay) }
         target.skippedAt = skippedAt
         target.markMutated(at: now, deviceID: deviceID)
-        return true
+        if removesDay { try removeDays([target.id]) }
+        return (true, isNewDay)
     }
 
     private struct Templates {
@@ -353,7 +361,7 @@ nonisolated struct TaskRecurrenceService {
 
     /// `recurrence` with the day that a line of `taskID` is on.
     func generatingDay(of taskID: UUID, on dayKey: String, in recurrence: TaskRecurrenceFacts) throws -> TaskRecurrenceFacts {
-        switch recurrence.day(of: taskID, on: dayKey) {
+        switch recurrence.day(of: taskID, on: dayKey, isPlanned: true) {
         case .task: recurrence
         case let .missing(rule):
             try recurrence.adding(generateDay(rule, on: dayKey).day)

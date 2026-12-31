@@ -418,11 +418,13 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         }
     }
 
-    /// Marks or unmarks a day of a repeating task as skipped.
-    func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool, now: Date = Date()) throws -> Bool {
+    /// Skips the day of `skip`, or takes that back. Returns whether the day is new.
+    func setOccurrenceSkipped(
+        _ skip: TaskOccurrenceSkip, to isSkipped: Bool, removesDay: Bool, now: Date = Date()
+    ) throws -> (isChanged: Bool, isNewDay: Bool) {
         try session.withFreshMutationContext { context in
             try TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: now)
-                .setOccurrenceSkipped(taskID: taskID, isSkipped: isSkipped)
+                .setOccurrenceSkipped(taskID: skip.taskID, on: skip.dayKey, isSkipped: isSkipped, removesDay: removesDay)
         }
     }
 }

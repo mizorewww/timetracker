@@ -167,9 +167,8 @@ extension TimeTrackerStore {
     func occurrenceSkip(for task: TaskNode) -> TaskOccurrenceSkip? {
         let recurrence = taskDomainStore.recurrence
         guard let occurrence = recurrence.occurrence(ofTask: task.id) ?? recurrence.latestOccurrence(of: task.id),
-              recurrenceSummary(forTemplateTaskID: occurrence.templateTaskID)?.isEnabled == true,
               let day = self.task(for: occurrence.generatedTaskID),
-              occurrence.skippedAt != nil || day.isCompleted == false
+              occurrence.skippedAt != nil || day.isCompleted == false && recurrence.isRepeating(occurrence.templateTaskID)
         else { return nil }
         return TaskOccurrenceSkip(taskID: day.id, dayKey: occurrence.occurrenceDayKey, isSkipped: occurrence.skippedAt != nil)
     }
@@ -177,12 +176,13 @@ extension TimeTrackerStore {
     /// What takes the line from its day when it is the only plan of a repeating
     /// task there. Just removed, the task would wait again to be planned.
     func occurrenceSkip(of line: PageLine) -> TaskOccurrenceSkip? {
-        guard isPageLineCompleted(line) == false,
-              let task = workTask(of: line), let skip = occurrenceSkip(for: task),
-              skip.isSkipped == false, skip.dayKey == line.dayKey,
+        guard isPageLineCompleted(line) == false, let taskID = line.taskID, let task = workTask(of: line),
               visiblePageLines(forDayKey: line.dayKey).count(where: { workTask(of: $0)?.id == task.id }) == 1
         else { return nil }
-        return skip
+        if case let .missing(rule) = taskDomainStore.recurrence.day(of: taskID, on: line.dayKey, isPlanned: true) {
+            return TaskOccurrenceSkip(taskID: rule.templateTaskID, dayKey: line.dayKey, isSkipped: false)
+        }
+        return occurrenceSkip(for: task).flatMap { $0.isSkipped == false && $0.dayKey == line.dayKey ? $0 : nil }
     }
 
     /// The pinned tasks, including any this device has not received yet.

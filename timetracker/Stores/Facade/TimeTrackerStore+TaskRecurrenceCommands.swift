@@ -16,9 +16,10 @@ extension TimeTrackerStore {
         }
     }
 
-    func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool) throws {
+    /// Returns whether the day is new.
+    func setOccurrenceSkipped(_ skip: TaskOccurrenceSkip, to isSkipped: Bool, removesDay: Bool = false) throws -> Bool {
         try performStoreCommand(
-            eventsForOutcome: { $0 ? [.tasksChanged] : [] },
+            eventsForOutcome: { $0.isChanged || $0.isNewDay ? [.tasksChanged] : [] },
             onError: { error in
                 if error is TaskRecurrenceMutationError {
                     self.refreshLoggingFailure(plan: StoreRefreshPlan(scopes: [.tasks]))
@@ -26,8 +27,8 @@ extension TimeTrackerStore {
             },
             command: {
                 try StoreScopedTaskLifecycleCommandCoordinator(session: $0)
-                    .setOccurrenceSkipped(taskID: taskID, isSkipped: isSkipped)
+                    .setOccurrenceSkipped(skip, to: isSkipped, removesDay: removesDay)
             }
-        )
+        ).isNewDay
     }
 }

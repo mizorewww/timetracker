@@ -6,6 +6,7 @@ nonisolated enum TaskRecurrenceMutationError: LocalizedError, Equatable {
     case templateUnavailable
     case templateHasActiveWork
     case occurrenceCannotSkip
+    case doneCannotSkip
 
     var errorDescription: String? {
         switch self {
@@ -19,6 +20,8 @@ nonisolated enum TaskRecurrenceMutationError: LocalizedError, Equatable {
             AppStrings.localized("task.recurrence.error.templateHasActiveWork")
         case .occurrenceCannotSkip:
             AppStrings.localized("task.recurrence.error.cannotSkip")
+        case .doneCannotSkip:
+            AppStrings.localized("task.recurrence.error.doneCannotSkip")
         }
     }
 }

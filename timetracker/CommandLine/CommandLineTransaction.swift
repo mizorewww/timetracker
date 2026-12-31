@@ -550,9 +550,6 @@ final class CommandLineTransaction {
             try refusing("taskRecurrenceOccurrences", edit.id) {
                 guard let taskID = rows.before["taskRecurrenceOccurrences"]?[edit.id]?["generatedTaskID"]?.uuid else { return }
                 guard mergedTaskIDs[taskID] == nil else { throw refusal("taskRecurrenceOccurrences", edit.id, "this day is the task itself now, which no longer repeats, so it cannot be skipped.") }
-                if isSkipped, try ledger.tasks.task(id: taskID)?.isCompleted == true {
-                    throw refusal("taskRecurrenceOccurrences", edit.id, "this day is done, so it cannot be skipped. Set completed to false as well.")
-                }
                 let date = try Date?.fromJSON(edit.fields["skippedAt"] ?? .null, field: "skippedAt")
                 _ = try recurrence.setOccurrenceSkipped(taskID: taskID, isSkipped: isSkipped, at: date)
             }

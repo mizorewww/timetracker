@@ -272,24 +272,35 @@ extension SceneContext {
     /// Skips a day of a repeating task, or takes that back.
     @discardableResult
     func setSkipped(_ skip: TaskOccurrenceSkip, showsToast: Bool = true, onUndone: (() -> Void)? = nil) -> Bool {
-        guard feedbackRouter.perform({
-            try store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped == false)
-        }) != nil else { return false }
+        guard let isNewDay = feedbackRouter.perform({
+            try store.setOccurrenceSkipped(skip, to: skip.isSkipped == false)
+        }) else { return false }
         let title = store.task(for: skip.taskID)?.title ?? ""
         registerUndo(
             name: String(format: AppStrings.localized(skip.isSkipped ? "undo.task.unskippedFormat" : "undo.task.skippedFormat"), title),
             about: TaskRecurrenceDayKey.date(from: skip.dayKey, timeZone: .autoupdatingCurrent),
-            message: String(
+            message: store.completedMessage(String(
                 format: AppStrings.localized("project.undo.taskFormat"),
                 title, AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
-            ),
+            ), taskID: skip.isSkipped ? nil : skip.taskID),
             showsToast: showsToast,
             onUndone: onUndone
         ) {
-            try $0.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
+            _ = try $0.setOccurrenceSkipped(skip, to: skip.isSkipped, removesDay: isNewDay)
             return true
         }
         return true
+    }
+
+    /// What a tap on the circle of a skipped day leads to.
+    func offerUnskip(_ skip: TaskOccurrenceSkip) {
+        let day = TaskRecurrenceDayKey.date(from: skip.dayKey, timeZone: .autoupdatingCurrent).map {
+            TaskAttributeFormatter.shortDayLabel(for: $0, namesWeekdays: false)
+        }
+        feedbackRouter.present(AppSceneFeedback(
+            title: String(format: AppStrings.localized("task.recurrence.skipped.dayFormat"), day ?? skip.dayKey), message: nil,
+            confirmation: (skip.actionTitle, { setSkipped(skip) }), isDestructive: false
+        ))
     }
 
     func skipAction(_ skip: TaskOccurrenceSkip) -> RowAction {

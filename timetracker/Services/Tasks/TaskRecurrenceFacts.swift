@@ -94,8 +94,9 @@ nonisolated struct TaskRecurrenceFacts {
     }
 
     /// The one rule for what is ticked, timed or counted on a day. It is never
-    /// that of another day.
-    func day(of taskID: UUID, on dayKey: String) -> Day {
+    /// that of another day. What `isPlanned` on a day from before the task began
+    /// to repeat is still to do there.
+    func day(of taskID: UUID, on dayKey: String, isPlanned: Bool = false) -> Day {
         let named = occurrenceByTaskID[taskID], templateID = named?.templateTaskID ?? taskID
         func task(_ occurrence: TaskRecurrenceOccurrence) -> Day {
             occurrence.skippedAt == nil ? .task(occurrence.generatedTaskID) : .refused(occurrence.generatedTaskID, .skippedDay)
@@ -105,17 +106,16 @@ nonisolated struct TaskRecurrenceFacts {
             if incompleteTemplateTaskIDs.contains(taskID) { return .refused(taskID, .noTaskOnDay) }
             return named.map(task) ?? .task(taskID)
         }
-        guard let schedule = TaskRecurrenceSchedule(rule: rule), let scheduled = schedule.latestOccurrence(onOrBefore: dayKey) else {
-            return .refused(templateID, .noTaskOnDay)
+        guard let schedule = TaskRecurrenceSchedule(rule: rule) else { return .refused(templateID, .noTaskOnDay) }
+        let todayKey = TaskRecurrenceDayKey.value(for: Date(), timeZone: schedule.timeZone)
+        let isUnsynced = unsyncedTaskIDs.contains(TaskProgressIdentity.generatedTaskID(ruleID: rule.id, dayKey: dayKey))
+        guard let scheduled = schedule.latestOccurrence(onOrBefore: dayKey) else {
+            return isPlanned && dayKey <= todayKey && isUnsynced == false ? .missing(rule) : .refused(templateID, .noTaskOnDay)
         }
         // Between two days of a weekly or monthly task, the one that is still due.
         if let named, named.occurrenceDayKey == scheduled { return task(named) }
-        if scheduled == dayKey, dayKey > TaskRecurrenceDayKey.value(for: Date(), timeZone: schedule.timeZone) {
-            return .refused(templateID, .futureDay)
-        }
-        let isMissing = scheduled == dayKey
-            && dayKey >= startDayKeys[templateID] ?? ""
-            && !unsyncedTaskIDs.contains(TaskProgressIdentity.generatedTaskID(ruleID: rule.id, dayKey: dayKey))
+        if scheduled == dayKey, dayKey > todayKey { return .refused(templateID, .futureDay) }
+        let isMissing = scheduled == dayKey && dayKey >= startDayKeys[templateID] ?? "" && isUnsynced == false
         return isMissing ? .missing(rule) : .refused(templateID, .noTaskOnDay)
     }
 

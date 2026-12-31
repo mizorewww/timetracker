@@ -53,7 +53,7 @@ extension TimeTrackerStore {
     /// Why the task has nothing to do on the day of the line.
     func obstacle(of line: PageLine) -> TaskTrackingObstacle? {
         guard let taskID = line.taskID,
-              case let .refused(_, obstacle) = taskDomainStore.recurrence.day(of: taskID, on: line.dayKey)
+              case let .refused(_, obstacle) = taskDomainStore.recurrence.day(of: taskID, on: line.dayKey, isPlanned: true)
         else { return nil }
         return obstacle
     }

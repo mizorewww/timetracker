@@ -126,7 +126,7 @@ nonisolated struct TaskRecurrenceFacts {
     /// Why the task cannot be ticked or timed: it repeats and its first day has
     /// not come, or it is a day that was skipped.
     func completionObstacle(of taskID: UUID) -> TaskTrackingObstacle? {
-        if isRepeating(taskID) { return .futureDay }
+        if isRepeating(taskID) { return latestOccurrence(of: taskID) == nil ? .futureDay : .noTaskOnDay }
         return occurrenceByTaskID[taskID]?.skippedAt == nil ? nil : .skippedDay
     }
 

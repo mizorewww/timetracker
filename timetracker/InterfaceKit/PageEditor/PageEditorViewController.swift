@@ -656,9 +656,7 @@ class PageEditorViewController: ListViewController {
             return
         }
         guard let r = lines.mergingUp(lineID: id) else { return }
-        let name: String = if line.isStep, line.isBlank {
-            stepName(of: line)
-        } else if line.kind == .task, line.parentID != nil {
+        let name: String = if line.kind == .task, line.parentID != nil {
             undoName("undo.editor.outdentFormat", line: id)
         } else if line.kind != .text {
             undoName("undo.editor.makeTextFormat", line: id)

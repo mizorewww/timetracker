@@ -8787,8 +8787,6 @@
         }
       }
     },
-
-
     "page.menu.completeWholeTask": {
       "extractionState": "manual",
       "localizations": {
@@ -9209,19 +9207,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave empty to clear this step"
+            "value": "Step cleared – write another"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "留空就清掉这一步"
+            "value": "这一步已清掉，可以重新写"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "留空就清掉這一步"
+            "value": "這一步已清掉，可以重新寫"
           }
         }
       }

@@ -25,6 +25,8 @@ nonisolated extension AnalyticsStore {
     ) -> [AnalyticsGroupBreakdownPoint] {
         // Time without a task is not the time of tasks without a category.
         let unassigned = TimeSession.unassignedTaskID
+        // Beside the gray of that one. No category can have it.
+        let uncategorizedColorHex = "A2845E"
         return Dictionary(grouping: items) { item in
             item.segment.taskID == unassigned
                 ? unassigned
@@ -40,7 +42,8 @@ nonisolated extension AnalyticsStore {
                     ?? (categoryID == unassigned ? TrackedTaskDisplay.unassignedTitle : AppStrings.localized("task.noCategory")),
                 subtitle: AppStrings.localized("analytics.group.category"),
                 visual: TaskVisualPresentation(
-                    iconName: category?.iconName ?? (categoryID == unassigned ? UnassignedTask.iconName : "tray"), colorHex: category?.colorHex ?? UnassignedTask.colorHex
+                    iconName: category?.iconName ?? (categoryID == unassigned ? UnassignedTask.iconName : "tray"), colorHex: category?.colorHex
+                        ?? (categoryID == unassigned ? UnassignedTask.colorHex : uncategorizedColorHex)
                 ),
                 items: items
             )

@@ -271,6 +271,19 @@ final class TimelinePlanActions {
         return (next, slot(on: next, earliest: eight) ?? eight, false)
     }
 
+    /// Completes or skips the day of a repeating task that is not planned yet.
+    func repeatingDayActions(taskID: UUID) -> [RowAction] {
+        guard let task = store.task(for: taskID), let skip = store.occurrenceSkip(for: task), !skip.isSkipped else { return [] }
+        return [
+            RowAction(title: AppStrings.localized("timeline.action.markComplete"), symbol: "checkmark.circle") { [context, weak toastHost] in
+                TaskActions.toggleCompleted([task], in: context, presenter: toastHost)
+            },
+            RowAction(title: skip.actionTitle, symbol: skip.actionSymbol, group: .leaveDay) { [context, weak toastHost] in
+                context.setSkipped(skip, toastIn: toastHost)
+            },
+        ]
+    }
+
     func lineActions(lineID: UUID, offersOpenTask: Bool = true, onEditTime: (() -> Void)? = nil) -> [RowAction] {
         guard let line = store.pageLine(id: lineID) else { return [] }
         let isCompleted = store.isPageLineCompleted(line)

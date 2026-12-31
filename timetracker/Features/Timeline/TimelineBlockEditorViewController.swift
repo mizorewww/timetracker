@@ -237,7 +237,9 @@ final class TimelineBlockEditorViewController: EditorViewController {
     /// second tap on a block, once the sheet is there, reaches none of it.
     private func updateToolbar() {
         var direct: [RowAction] = [], leaving: [RowAction] = []
-        if let line = editedLine, !isReplanning {
+        if case let .create(_, _, _, taskID?) = mode {
+            direct = actions.repeatingDayActions(taskID: taskID)
+        } else if let line = editedLine, !isReplanning {
             let all = actions.lineActions(lineID: line.id, offersOpenTask: false)
             (direct, leaving) = (all.filter { $0.group != .leaveDay }, all.filter { $0.group == .leaveDay })
         }

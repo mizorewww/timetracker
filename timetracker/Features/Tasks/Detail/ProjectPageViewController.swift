@@ -583,7 +583,7 @@ final class ProjectPageViewController: PageEditorViewController {
             var completedAt = hasOpenDescendant(node) ? nil : store.rowActionTarget(for: node).actionTask.completedAt
             if hideCompleted { completedAt = finishedPlaces.completedAt(node.id, now: completedAt) }
             let index = result.count
-            result.append(makeEditorLine(for: node, parentLineID: parentLineID))
+            result.append(makeEditorLine(for: node, parentLineID: parentLineID, hasOpenSubtask: hasOpenDescendant(node)))
             let shownChildren = directSubtasks(of: node).count { appendTask($0, parentLineID: node.id) }
             if hideCompleted, shownChildren > 0 { completedAt = nil }
             if let completedAt { finished.append((node, completedAt)) }
@@ -683,7 +683,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     // MARK: - Subtask Line Construction & Actions
 
-    private func makeEditorLine(for task: TaskNode, parentLineID: UUID?) -> PageEditorLine {
+    private func makeEditorLine(for task: TaskNode, parentLineID: UUID?, hasOpenSubtask: Bool) -> PageEditorLine {
         let target = store.rowActionTarget(for: task)
         let actionTask = target.actionTask
         let isCompleted = actionTask.isCompleted
@@ -699,7 +699,9 @@ final class ProjectPageViewController: PageEditorViewController {
                 title: task.title,
                 isCompleted: isCompleted,
                 colorHex: task.colorHex,
-                details: attributeDetails(for: task, actionTask: actionTask),
+                // Why it stays, and is not counted, while completed tasks are hidden.
+                details: (isCompleted && hasOpenSubtask ? [AppStrings.localized("page.meta.openSubtasks")] : [])
+                    + attributeDetails(for: task, actionTask: actionTask),
                 reason: nil,
                 timerKind: store.timerButtonKind(for: actionTask),
                 runningSince: store.activeSegment(for: actionTask.id)?.startedAt,

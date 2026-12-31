@@ -9063,6 +9063,29 @@
       },
       "extractionState": "manual"
     },
+    "page.meta.openSubtasks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Has unfinished subtasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还有没做完的子任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還有沒做完的子任務"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "page.meta.wholeTaskDone": {
       "extractionState": "manual",
       "localizations": {

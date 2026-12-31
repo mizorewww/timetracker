@@ -178,15 +178,14 @@ nonisolated struct TaskRecurrenceService {
         let days = recurrence.occurrences.filter { $0.templateTaskID == templateTaskID }
         let activeTaskIDs = try context.taskIDsWithActiveWork().intersection(days.map(\.generatedTaskID))
         let today = TaskRecurrenceDayKey.value(for: now, timeZone: timeZone)
-        let isActive = activeTaskIDs.contains(dayTaskID)
-        // A day that was skipped and is not running, or was edited on its own page, stays what it is.
+        // A day that was edited on its own page stays what it is.
         let isUnedited = task.clientMutationID == dayTaskID
             || (task.title == template.title && task.notes == template.notes && task.estimatedSeconds == template.estimatedSeconds
                 && task.dueAt == nil && task.remindAt == nil && task.startDayKey == nil && task.archivedAt == nil)
         let goal = try taskRepository.taskQuantityGoals(taskID: dayTaskID).first
         let templateGoal = try taskRepository.taskQuantityGoals(taskID: templateTaskID).first
         let hasEntries = try context.fetch(FetchDescriptor<TaskQuantityEntry>()).visibleDeduplicatedByID().contains { $0.taskID == dayTaskID }
-        let goesOn = (isActive || day.occurrenceDayKey >= today && day.skippedAt == nil) && isUnedited
+        let goesOn = (day.occurrenceDayKey >= today || activeTaskIDs.contains(dayTaskID)) && isUnedited
             && (hasEntries == false || (goal?.targetAmount == templateGoal?.targetAmount && goal?.unitLabel == templateGoal?.unitLabel))
         // What runs must be the task that every page then shows.
         guard activeTaskIDs.isSubset(of: goesOn ? [dayTaskID] : []) else { throw TaskRecurrenceMutationError.templateHasActiveWork }

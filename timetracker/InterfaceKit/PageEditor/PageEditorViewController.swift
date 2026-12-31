@@ -500,6 +500,11 @@ class PageEditorViewController: ListViewController {
         return String(format: AppStrings.localized(key), name)
     }
 
+    /// Names the task: what is left of a step while it is typed says nothing.
+    private func stepName(of line: PageEditorLine) -> String {
+        String(format: AppStrings.localized("undo.editor.editStepFormat"), line.task?.title ?? "")
+    }
+
     private func shortName(of line: PageEditorLine) -> String {
         let text = UserText.singleLine(line.text)
         return text.count > 20 ? text.prefix(20) + "…" : text
@@ -580,7 +585,7 @@ class PageEditorViewController: ListViewController {
             step.goOn(to: after, lineID: id)
             typing = (id, step)
         } else {
-            let name = undoName("undo.editor.typeFormat", line: id)
+            let name = after[idx].isStep ? stepName(of: after[idx]) : undoName("undo.editor.typeFormat", line: id)
             let step = PageHistory.Step(name: name, page: page, before: before, after: after, lineID: id)
             context.pageHistory.record(step, in: context)
             typing = (id, step)
@@ -592,7 +597,11 @@ class PageEditorViewController: ListViewController {
         beginTypingStep(text, for: id)
         typing?.step.type(text, in: id)
         lines[idx].text = text
-        if lines[idx].isBlank == false { typing?.step.name = undoName("undo.editor.typeFormat", line: id) }
+        if lines[idx].isStep {
+            typing?.step.name = stepName(of: lines[idx])
+        } else if lines[idx].isBlank == false {
+            typing?.step.name = undoName("undo.editor.typeFormat", line: id)
+        }
         isDirty = true
         settleSoon()
     }
@@ -611,7 +620,10 @@ class PageEditorViewController: ListViewController {
         if wasEditing { editingLine = nil }
         typing = nil
         // An emptied step is cleared only now; the reload must not read it back before that.
-        if let line = lines.first(where: { $0.id == id }), line.isStep, line.isBlank { isDirty = true }
+        if let line = lines.first(where: { $0.id == id }), line.isStep, line.isBlank {
+            isDirty = true
+            context.undoManager?.showToast(String(format: AppStrings.localized("undo.editor.stepClearedFormat"), line.task?.title ?? ""))
+        }
         if showsChipsForEditingTask, wasEditing { reload() }
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in self?.settle() }
@@ -646,7 +658,7 @@ class PageEditorViewController: ListViewController {
         }
         guard let r = lines.mergingUp(lineID: id) else { return }
         let name: String = if line.isStep, line.isBlank {
-            String(format: AppStrings.localized("undo.editor.editStepFormat"), line.task?.title ?? "")
+            stepName(of: line)
         } else if line.kind == .task, line.parentID != nil {
             undoName("undo.editor.outdentFormat", line: id)
         } else if line.kind != .text {

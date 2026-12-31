@@ -7379,7 +7379,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按下 Return 鍵，將此項目新增到收件箱。"
+            "value": "按下 Return 鍵，將此項目新增到收件匣。"
           }
         }
       }
@@ -7494,7 +7494,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "收件箱已清空"
+            "value": "收件匣已清空"
           }
         }
       }
@@ -7678,7 +7678,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "收件箱項目"
+            "value": "收件匣項目"
           }
         }
       }
@@ -8690,7 +8690,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "收件箱"
+            "value": "收件匣"
           }
         }
       }
@@ -20188,7 +20188,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個任務已完成，不能退回收件箱。"
+            "value": "這個任務已完成，不能退回收件匣。"
           }
         }
       }
@@ -20280,7 +20280,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個任務有%@，不能退回收件箱。"
+            "value": "這個任務有%@，不能退回收件匣。"
           }
         }
       }

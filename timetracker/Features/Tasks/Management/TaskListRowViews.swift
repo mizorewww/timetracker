@@ -190,7 +190,7 @@ final class InlineProjectCreateRowView: UIView {
 
     func configure(isEditing: Bool) {
         icon.configure(
-            symbol: isEditing ? TaskVisualPresentation.newTaskSymbolName : "plus",
+            symbol: isEditing ? "circle" : "plus",
             tint: isEditing ? UIColor(resource: .accent) : .secondaryLabel
         )
         promptLabel.text = AppStrings.localized(isEditing ? "tasks.newProject.placeholder" : "tasks.newProject")

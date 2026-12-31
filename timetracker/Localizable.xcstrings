@@ -11030,13 +11030,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢复这次"
+            "value": "恢复这天"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢復這次"
+            "value": "恢復這天"
           }
         }
       }
@@ -11306,13 +11306,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已恢复这次"
+            "value": "已恢复这天"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已恢復這次"
+            "value": "已恢復這天"
           }
         }
       }

@@ -59,41 +59,7 @@ struct WidgetStopTimerIntent: LiveActivityIntent {
     }
 }
 
-struct LiveActivityUndoTimerIntent: LiveActivityIntent {
-    static var title = LocalizedStringResource("timers.undo", table: "Timers")
-    static var openAppWhenRun = false
-    static var isDiscoverable = false
-
-    @Parameter(title: "Segment ID")
-    var segmentID: String
-
-    @Parameter(title: "Change Kind")
-    var changeKind: String
-
-    init() {}
-
-    init(undo: TimerUndo) {
-        segmentID = undo.segmentID.uuidString
-        changeKind = undo.kind.rawValue
-    }
-
-    func perform() async throws -> some IntentResult {
-        .result()
-    }
-}
-
-struct WidgetStartButton<Label: View>: View {
-    let taskID: UUID
-    @ViewBuilder let label: () -> Label
-
-    var body: some View {
-        WidgetActionButton(intent: WidgetStartTimerIntent(taskID: taskID.uuidString)) { isPressed in
-            label().opacity(isPressed ? 0.4 : 1)
-        }
-    }
-}
-
-/// The system may take more than a minute to draw a widget again. Only a toggle looks different at once.
+/// The system takes some seconds to draw a widget again. Only a toggle looks different at once.
 struct WidgetActionButton<Intent: AppIntent, Label: View>: View {
     let intent: Intent
     @ViewBuilder let label: (_ isPressed: Bool) -> Label

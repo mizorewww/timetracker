@@ -116,18 +116,6 @@ actor CommittedMutationSystemSurfaceMaterializer {
         )
         let rankedTasks = rankedTaskIDs.compactMap { availableTaskByID[$0] }
 
-        // Deduplicated task metadata for all tasks referenced in 24h suggestions,
-        // keeping the current slot's order first.
-        var seenWidgetIDs = Set<UUID>()
-        var widgetSuggestedTasks: [TaskNode] = []
-        for slot in suggestions {
-            for id in slot.taskIDs where seenWidgetIDs.insert(id).inserted {
-                if let task = availableTaskByID[id] {
-                    widgetSuggestedTasks.append(task)
-                }
-            }
-        }
-
         // Also those whose time is up.
         let phases: [OpenPhase] = try SwiftDataPomodoroRepository(context: modelContext, timeRepository: ledger)
             .activeRuns()
@@ -175,30 +163,40 @@ actor CommittedMutationSystemSurfaceMaterializer {
                 ), date: latest.date)
             }
         }
-        let board = (previous?.board ?? TimerBoard()).next(
-            after: Set(previous?.activeTimers.map(\.id) ?? []),
-            running: timers,
-            endedAt: readableSegments.reduce(into: [:]) { $0[$1.id] = $1.endedAt },
-            latest: latest,
-            now: now
-        ) {
+        let ranBefore = Set(previous?.activeTimers.map(\.id) ?? [])
+        let endedAt = readableSegments.reduce(into: [UUID: Date]()) { $0[$1.id] = $1.endedAt }
+        func canResume(_ taskID: UUID) -> Bool {
             SwiftDataTimeTrackingRepository.canResume(
-                $0, running: activeTaskIDs, trackable: trackableTaskIDs, recurrence: catalog.recurrence
+                taskID, running: activeTaskIDs, trackable: trackableTaskIDs, recurrence: catalog.recurrence
             )
         }
-        let resumable = board.slots.filter(\.canResume).map(\.timer.taskID)
+        let board = (previous?.board ?? TimerBoard()).next(
+            after: ranBefore, running: timers, endedAt: endedAt, latest: latest, now: now, canResume: canResume
+        )
+        // What was just stopped is the first to start again.
+        let stoppedTaskID = readableSegments
+            .filter { $0.source != .manual && $0.endedAt.map { $0 > now.addingTimeInterval(-3600) } ?? false }
+            .max { $0.endedAt! < $1.endedAt! }
+            .map { catalog.recurrence.workTaskID(for: $0.taskID) }
+        var widgetSuggestions = suggestions
+        if let stoppedTaskID, availableTaskByID[stoppedTaskID] != nil, canResume(stoppedTaskID), widgetSuggestions.isEmpty == false {
+            widgetSuggestions[0].taskIDs.removeAll { $0 == stoppedTaskID }
+            widgetSuggestions[0].taskIDs.insert(stoppedTaskID, at: 0)
+        }
+        let frames = WidgetFrame.frames(
+            after: previous?.frames ?? [], known: ranBefore, running: timers, endedAt: endedAt, suggestions: widgetSuggestions, now: now
+        )
+        var suggested = Set<UUID>()
         let widgetSnapshot = WidgetSnapshot(
             generatedAt: now,
             activeTimers: timers,
             board: board,
-            recentTasks: widgetSuggestedTasks.prefix(SystemSurfaceLimits.maximumWidgetSuggestionTasks).map {
-                WidgetRecentTaskSnapshot(task: $0, parentPath: tree.taskParentPathByID[$0.id])
-            },
-            suggestions: suggestions.map { hour in
-                // Those have a slot of their own.
-                .init(from: hour.from, taskIDs: hour.taskIDs.filter { resumable.contains($0) == false })
-            }
-        ).keepingPlaces(of: previous)
+            recentTasks: frames.filter { $0.from >= now }.flatMap(\.taskIDs)
+                .filter { suggested.insert($0).inserted }
+                .compactMap { availableTaskByID[$0] }
+                .map { WidgetRecentTaskSnapshot(task: $0, parentPath: tree.taskParentPathByID[$0.id]) },
+            frames: frames
+        )
         let watchSnapshot = WatchStateProjectionService().snapshot(
             widgetSnapshot: widgetSnapshot,
             rankedTasks: rankedTasks,

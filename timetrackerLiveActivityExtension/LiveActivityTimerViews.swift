@@ -66,7 +66,7 @@ struct WatchSmartStackTimerView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                     .accessibilityLabel(TimersText.focusFinished)
-            } else if isStale || state.board.map({ $0.wasIdle || $0.settlesAt <= Date() }) ?? true {
+            } else if isStale || state.board?.isAlone(state.segmentID, at: Date()) ?? true {
                 CircularStopButton(
                     intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString),
                     accessibilityLabel: String(localized: "live.action.stop")

@@ -27,9 +27,12 @@ struct ActiveTimerProvider: TimelineProvider {
             completion(Timeline(entries: [ActiveTimerEntry(date: now, snapshot: nil)], policy: .never))
             return
         }
-        var dates = [now]
-        dates += Set(snapshot.changeDates).filter { $0 > now }.sorted()
-        let entries = dates.map { ActiveTimerEntry(date: $0, snapshot: snapshot) }
+        // The system has the new picture of the one that was tapped, but shows it only as it goes on to
+        // a later entry, also where that looks the same.
+        let redraws = stride(from: 0, to: WidgetFrame.hold, by: 2).map { now.addingTimeInterval($0) }
+        let entries = Set(redraws + snapshot.changeDates.filter { $0 > now }).sorted().map {
+            ActiveTimerEntry(date: $0, snapshot: snapshot)
+        }
         completion(Timeline(entries: entries, policy: .never))
     }
 
@@ -53,9 +56,8 @@ struct ActiveTimerProvider: TimelineProvider {
         return WidgetSnapshot(
             generatedAt: now,
             activeTimers: [timer],
-            board: TimerBoard(slots: [TimerSlot(timer: timer)]),
             recentTasks: [next],
-            suggestions: [SystemSurfaceSuggestionSlot(from: now, taskIDs: [next.taskID])]
+            frames: [WidgetFrame(from: .distantPast, rows: [TimerSlot(timer: timer), nil], taskIDs: [next.taskID])]
         )
     }
 }

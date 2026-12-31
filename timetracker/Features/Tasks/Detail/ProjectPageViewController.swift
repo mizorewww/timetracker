@@ -108,7 +108,7 @@ final class ProjectPageViewController: PageEditorViewController {
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.backButtonTitle = task.title
         checklistSectionController.onCommit = { [weak self] in self?.saveTask() }
-        checklistSectionController.onTyping = { [weak self] in self?.settleSoon() }
+        checklistSectionController.onTyping = { [weak self] in self?.saveTypingSoon() }
     }
 
     override func viewDidLoad() {
@@ -339,7 +339,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self else { return }
                 if draftBeforeTitle == nil { draftBeforeTitle = session.stored }
                 editingTitleText = text
-                settleSoon()
+                saveTypingSoon()
             },
             onTitleReturn: { [weak self] in
                 guard let self else { return }
@@ -368,7 +368,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 guard let self else { return }
                 if draftBeforeNotes == nil { draftBeforeNotes = session.stored }
                 editingNotesText = text
-                settleSoon()
+                saveTypingSoon()
             },
             onNotesEnd: { [weak self] in
                 self?.finishNotesEditing()

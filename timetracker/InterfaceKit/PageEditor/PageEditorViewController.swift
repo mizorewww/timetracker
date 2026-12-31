@@ -46,7 +46,6 @@ class PageEditorViewController: ListViewController {
     private var needsRevealEditingLine = false
     private var contentSizeObservation: NSKeyValueObservation?
 
-    private var pendingSave: Task<Void, Never>?
     private var typing: (lineID: UUID, step: PageHistory.Step)?
     /// A project makes a task while its first name is typed. These go again with that name.
     private var emptiedTasks: Set<UUID> = []
@@ -140,13 +139,6 @@ class PageEditorViewController: ListViewController {
             // The rows get their places only when this layout is done.
             MainActor.assumeIsolated { self?.view.setNeedsLayout() }
         }
-        NotificationCenter.default.addObserver(self, selector: #selector(handleWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
-    }
-
-    /// The app may have been stopped with the caret still in a new task.
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        settle()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -155,7 +147,7 @@ class PageEditorViewController: ListViewController {
         navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 
-    @objc private func handleWillResignActive() { settle() }
+    override func saveTyping() { settle() }
 
     /// A date or a timer the task gets meanwhile changes what the toolbar offers.
     override func updateProperties() {
@@ -621,7 +613,7 @@ class PageEditorViewController: ListViewController {
 
     /// Everything typed into a line in one go is one step. It begins with the first
     /// character composed, so undoing half-way drops those and not the step before.
-    func beginTypingStep(_ text: String, for id: UUID) {
+    private func beginTypingStep(_ text: String, for id: UUID) {
         guard typing?.lineID != id, let idx = lines.firstIndex(where: { $0.id == id }) else { return }
         let before = lines
         var after = lines
@@ -663,16 +655,7 @@ class PageEditorViewController: ListViewController {
             typing?.step.name = undoName(lines[idx].kind == .task ? "undo.task.createdFormat" : "undo.editor.typeFormat", in: id)
         }
         isDirty = true
-        settleSoon()
-    }
-
-    /// Saves once the typing pauses.
-    func settleSoon() {
-        pendingSave?.cancel()
-        pendingSave = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(350))
-            if !Task.isCancelled { self?.settle() }
-        }
+        saveTypingSoon()
     }
 
     func didEndEditing(_ id: UUID) {

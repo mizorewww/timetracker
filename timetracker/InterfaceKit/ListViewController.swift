@@ -181,6 +181,23 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         }
         setContentScrollView(collectionView)
         showBottomBar()
+        NotificationCenter.default.addObserver(self, selector: #selector(saveTyping), name: UIApplication.willResignActiveNotification, object: nil)
+    }
+
+    // MARK: - Typing
+
+    var pendingSave: Task<Void, Never>?
+
+    /// Saves what is being typed and leaves the caret where it is: the app may not come back to end the typing.
+    @objc func saveTyping() {}
+
+    /// Once the typing pauses.
+    func saveTypingSoon() {
+        pendingSave?.cancel()
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            if !Task.isCancelled { self?.saveTyping() }
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {

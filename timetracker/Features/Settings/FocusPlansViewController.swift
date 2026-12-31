@@ -20,8 +20,8 @@ final class FocusPlansViewController: SettingsPageViewController {
         return plans.map { section(for: $0, canDelete: plans.count > 1) } + [add]
     }
 
-    override func saveDrafts() {
-        for (planID, name) in nameDrafts { update(planID) { $0.name = name } }
+    override func saveTyping() {
+        for (planID, name) in nameDrafts where UserText.singleLine(name).isEmpty == false { update(planID) { $0.name = name } }
     }
 
     private func section(for plan: PomodoroPlan, canDelete: Bool) -> ListSection {
@@ -35,7 +35,10 @@ final class FocusPlansViewController: SettingsPageViewController {
                     $0.autocapitalizationType = .sentences
                     $0.isName = true
                 },
-                onChange: { [weak self] in self?.nameDrafts[plan.id] = $0 },
+                onChange: { [weak self] in
+                    self?.nameDrafts[plan.id] = $0
+                    self?.saveTypingSoon()
+                },
                 onEndEditing: { [weak self] in
                     guard let name = self?.nameDrafts.removeValue(forKey: plan.id) else { return }
                     self?.update(plan.id) { $0.name = name }

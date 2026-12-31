@@ -11,8 +11,6 @@ final class PageTextView: GrowingTextView {
     private let isInteractiveWhenIdle: Bool
 
     var onBeginEditing: (() -> Void)?
-    /// Characters are being composed (pinyin, for one) and are not part of the text yet.
-    var onCompose: ((String) -> Void)?
     var onReturn: ((NSRange) -> Void)?
     var onPasteLines: (([String], NSRange) -> Void)?
     var onBackspaceAtStart: (() -> Void)?
@@ -266,7 +264,7 @@ final class PageTextView: GrowingTextView {
         if markedTextRange == nil { pending?.text = text ?? "" }
         updatePlaceholderVisibility()
         super.textViewDidChange(view)
-        guard markedTextRange == nil else { onCompose?(text ?? ""); return }
+        // With what an input method is still composing, as the app may be ended before that is chosen.
         onChange?(text ?? "")
     }
 

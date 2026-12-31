@@ -202,6 +202,15 @@ extension PomodoroRun {
         deletedAt == nil && endedAt == nil && state != .completed && state != .cancelled
     }
 
+    /// When the focus came to its end that the break is for, or that was the last one.
+    var lastFocusFinishedAt: Date? {
+        switch state {
+        case .shortBreak, .longBreak: startedAt
+        case .completed: endedAt
+        case .planned, .focusing, .interrupted, .cancelled: nil
+        }
+    }
+
     /// `startedAt` is that of the last focus.
     var firstStart: Date { min(createdAt, startedAt ?? createdAt) }
 

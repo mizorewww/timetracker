@@ -51,3 +51,10 @@ enum TimerBarMode: Equatable {
         return .hidden
     }
 }
+
+extension PreviousTimer {
+    /// What is written below its name: the note, or how and when it ended.
+    func detail(at now: Date) -> String {
+        note ?? TimeDisplayFormatter.stoppedAgo(endedAt, isFinishedFocus: isFinishedFocus, now: now)
+    }
+}

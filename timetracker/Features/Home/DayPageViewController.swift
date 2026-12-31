@@ -9,6 +9,8 @@ final class DayPageViewController: PageEditorViewController {
     private(set) var selectedDay = Calendar.current.startOfDay(for: Date())
     var isRecordsExpanded = false { didSet { if isRecordsExpanded != oldValue { reload() } } }
     var onToggleRecords: (() -> Void)?
+    private var showsAlsoToday = false
+    private var alsoToday: [UUID] = []
 
     private var dayKey: String { TaskRecurrenceDayKey.value(for: selectedDay, timeZone: Calendar.current.timeZone) }
 
@@ -43,8 +45,9 @@ final class DayPageViewController: PageEditorViewController {
             showsSeconds: snapshot.isLive && snapshot.metrics.wallSeconds < 60
         )
 
-        var result = [documentSection()]
-        if let also = alsoTodaySection(now: now) { result.append(also) }
+        // It adopts the text first: whether any of it is being written decides what the rows above may do.
+        let document = documentSection()
+        var result = [alsoTodaySection(now: now), document].compactMap(\.self)
 
         let hasTaskLines = visibleLines.contains { $0.kind == .task && $0.taskID != nil }
         result += supplementaryBuilder.sections(
@@ -63,39 +66,91 @@ final class DayPageViewController: PageEditorViewController {
     private func alsoTodaySection(now: Date) -> ListSection? {
         guard Calendar.current.isDate(selectedDay, inSameDayAs: now) else { return nil }
         let tasks = store.openTasksToPlan(on: TimelineDateMath.dayInterval(for: selectedDay), now: now)
-        guard tasks.isEmpty == false else { return nil }
-        return ListSection(
+        // The text below does not move while it is being written: the rows neither come nor go.
+        if editingLine == nil || (showsAlsoToday == false && alsoToday.isEmpty == false && tasks.isEmpty == false) {
+            alsoToday = tasks.map(\.id)
+        }
+        let shown = alsoToday.compactMap(store.task(for:))
+        guard shown.isEmpty == false else { return nil }
+        var section = ListSection(
             id: "alsoToday",
-            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.localized("today.also.title")),
-            rows: tasks.map(alsoTodayRow),
+            rows: [alsoTodaySummary(of: shown)] + (showsAlsoToday ? shown.map(alsoTodayRow) : []),
             backgroundColor: .secondarySystemBackground
         )
+        section.verticalInsets = (12, 0)
+        return section
+    }
+
+    /// How many there are, and which of them as far as there is room. Those that are late are red.
+    private func alsoTodaySummary(of tasks: [TaskNode]) -> ListRow {
+        let text = NSMutableAttributedString(string: String.localizedStringWithFormat(
+            AppStrings.localized("today.also.countFormat"), tasks.count
+        ))
+        if showsAlsoToday == false {
+            let separator = AppStrings.localized("common.listSeparator")
+            for (index, task) in tasks.enumerated() {
+                text.append(NSAttributedString(
+                    string: index == 0 ? " · " : separator, attributes: [.foregroundColor: UIColor.secondaryLabel]
+                ))
+                text.append(NSAttributedString(string: UserText.singleLine(task.title), attributes: [
+                    .foregroundColor: due(of: task)?.isLate == true ? UIColor.systemRed : .secondaryLabel,
+                ]))
+            }
+        }
+        return ListRow(
+            id: "alsoToday.summary",
+            content: text,
+            configuration: { state in
+                var content = UIListContentConfiguration.cell()
+                content.attributedText = text
+                content.textProperties.font = .preferredFont(forTextStyle: .subheadline)
+                content.textProperties.numberOfLines = state.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 2 : 1
+                return content.updated(for: state)
+            },
+            identifier: "alsoToday.summary",
+            accessibilityHint: AppStrings.localized(showsAlsoToday ? "tasks.collapse" : "tasks.expand"),
+            isExpanded: showsAlsoToday,
+            onSelect: { [weak self] in
+                self?.showsAlsoToday.toggle()
+                self?.reload()
+            }
+        )
+    }
+
+    private func due(of task: TaskNode) -> TimelineLinePresentation.Due? {
+        task.dueAt.map { TimelineLinePresentation.Due($0, on: selectedDay, plannedEnd: nil) }
     }
 
     private func alsoTodayRow(_ task: TaskNode) -> ListRow {
         let actionTask = store.rowActionTarget(for: task).actionTask
-        let due = task.dueAt.map { TimelineLinePresentation.Due($0, on: selectedDay, plannedEnd: nil) }
+        let due = due(of: task)
         let content = TaskLineRowView.Content(
             taskID: task.id,
             title: task.title,
             isCompleted: false,
             colorHex: task.colorHex ?? ChecklistVisualSanitizer.defaultColor,
-            detail: [store.parentPath(for: task), due?.text].compactMap { $0?.nilIfEmpty }.joined(separator: " · "),
+            detail: [
+                store.parentPath(for: task),
+                store.recurrenceSummary(forTemplateTaskID: store.repeatingTaskID(for: task.id)).flatMap { $0.isEnabled ? $0.summaryText : nil },
+                TaskAttributeFormatter.quantityText(of: [actionTask, task], in: store),
+                due?.text,
+            ].compactMap { $0?.nilIfEmpty }.joined(separator: " · "),
             isLate: due?.isLate == true,
             timerKind: taskTimerState(for: actionTask, isCompleted: false).timerKind,
             isInsertable: true
         )
         let insert = RowAction(title: AppStrings.localized("today.also.insert"), symbol: "text.badge.plus") { [weak self] in
             guard let self else { return }
-            view.endEditing(true); settle()
+            finishEditing()
             // The task that repeats, as from the picker.
             insertTask(
                 store.repeatingTaskID(for: task.id), title: task.title,
                 message: String(format: AppStrings.localized("today.also.insertedFormat"), task.title)
             )
         }
-        let actions = TaskActions(task: task, context: context, presenter: self) { [weak self] in self?.settle() }
-        let skip = planActions.skipDayAction(taskID: task.id)
+        let actions = TaskActions(task: task, context: context, presenter: self) { [weak self] in self?.finishEditing() }
+        var skip = planActions.skipDayAction(taskID: task.id)
+        if let skipDay = skip?.handler { skip?.handler = { [weak self] in self?.finishEditing(); skipDay() } }
         let menu = [insert] + actions.menu + [skip].compactMap(\.self)
         var row = ListRow(
             id: "alsoToday.\(task.id.uuidString)",

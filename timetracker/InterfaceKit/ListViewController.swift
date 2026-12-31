@@ -272,7 +272,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     func scrollToSection(_ id: String) {
         updatePropertiesIfNeeded()
         collectionView.layoutIfNeeded()
-        guard let index = dataSource.snapshot().indexOfSection(id),
+        guard let index = index(ofSection: id),
               let header = collectionView.layoutAttributesForSupplementaryElement(
                   ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: index)
               )
@@ -302,6 +302,10 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 
     func cell(forRow id: String) -> UICollectionViewCell? {
         dataSource.indexPath(for: id).flatMap(collectionView.cellForItem)
+    }
+
+    func index(ofSection id: String) -> Int? {
+        dataSource.snapshot().indexOfSection(id)
     }
 
     // MARK: - Updates

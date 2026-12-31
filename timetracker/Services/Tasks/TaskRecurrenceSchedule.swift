@@ -191,7 +191,7 @@ nonisolated struct TaskRecurrenceSchedule: Equatable, Hashable, Sendable {
             }
             return symbols[bitIndex]
         }
-        let separator = AppStrings.localized("task.recurrence.summary.weekdaySeparator")
+        let separator = AppStrings.localized("common.listSeparator")
         return names.joined(separator: separator)
     }
 

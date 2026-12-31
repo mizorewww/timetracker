@@ -4164,6 +4164,29 @@
         }
       }
     },
+    "common.listSeparator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、"
+          }
+        }
+      }
+    },
     "common.minutes": {
       "extractionState": "manual",
       "localizations": {
@@ -17366,29 +17389,6 @@
         }
       }
     },
-    "task.recurrence.summary.weekdaySeparator": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", "
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "、"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "、"
-          }
-        }
-      }
-    },
     "task.recurrence.summary.weekdays": {
       "extractionState": "manual",
       "localizations": {
@@ -21772,6 +21772,29 @@
         }
       }
     },
+    "today.also.countFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d More Today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天还有 %d 件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天還有 %d 件"
+          }
+        }
+      }
+    },
     "today.also.insert": {
       "extractionState": "manual",
       "localizations": {
@@ -21837,29 +21860,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」已放進正文"
-          }
-        }
-      }
-    },
-    "today.also.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Also Today"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天还有"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天還有"
           }
         }
       }

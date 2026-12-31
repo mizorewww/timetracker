@@ -316,11 +316,13 @@ class PageEditorViewController: ListViewController {
                 identifier: "page.line.\(line.id.uuidString)"
             )
             if line.task?.isNext == true {
+                // In line with the cards around the text.
+                let margins = systemMinimumLayoutMargins
                 row.background = { _ in
                     var bg = UIBackgroundConfiguration.clear()
                     bg.backgroundColor = .secondarySystemBackground
                     bg.cornerRadius = 16
-                    bg.backgroundInsets = .init(top: 6, leading: 16, bottom: 6, trailing: 16)
+                    bg.backgroundInsets = .init(top: 6, leading: margins.leading, bottom: 6, trailing: margins.trailing)
                     return bg
                 }
             }
@@ -682,7 +684,7 @@ class PageEditorViewController: ListViewController {
     }
 
     /// A Return still queued moves on to a new line while the caret leaves, so no line is left as the edited one.
-    private func finishEditing() {
+    func finishEditing() {
         view.endEditing(true); editingLine = nil; settle()
     }
 
@@ -712,7 +714,7 @@ class PageEditorViewController: ListViewController {
     @objc private func handleTapOnBlank(_ gesture: UITapGestureRecognizer) {
         guard isMultiSelecting == false else { return }
         let point = gesture.location(in: collectionView)
-        guard let docSection = documentSectionIndex() else { return }
+        guard let docSection = index(ofSection: Self.documentSectionID) else { return }
         if docSection > 0, let first = lines.first,
            let firstFrame = cell(forRow: Self.rowPrefix + first.id.uuidString)?.frame,
            point.y < firstFrame.minY
@@ -734,14 +736,6 @@ class PageEditorViewController: ListViewController {
         lines = place(next); editingLine = id
         UIView.performWithoutAnimation { reload(); updatePropertiesIfNeeded() }
         focusLine(id, offset: 0); updateToolbarKind()
-    }
-
-    private func documentSectionIndex() -> Int? {
-        guard let first = lines.first,
-              let cell = cell(forRow: Self.rowPrefix + first.id.uuidString),
-              let indexPath = collectionView.indexPath(for: cell)
-        else { return collectionView.numberOfSections > 0 ? 0 : nil }
-        return indexPath.section
     }
 
     /// The space down to what follows the document still belongs to it.

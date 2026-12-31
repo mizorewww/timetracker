@@ -270,8 +270,7 @@ final class SymbolPickerViewController: UIViewController, UICollectionViewDelega
     // MARK: - Search & Snapshot
 
     func updateSearchResults(for searchController: UISearchController) {
-        let query = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard query != currentQuery else { return }
+        guard let query = searchController.enteredText, query != currentQuery else { return }
         currentQuery = query
         showSymbols(matching: query)
     }

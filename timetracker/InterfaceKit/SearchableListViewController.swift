@@ -39,14 +39,19 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
     }
 
     func updateSearchResults(for searchController: UISearchController) {
-        let text = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text != query else { return }
+        guard let text = searchController.enteredText, text != query else { return }
         query = text
         reload()
     }
 }
 
 extension UISearchController {
+    /// The trimmed text. Nil while an input method composes it: no name has the letters of its sound.
+    var enteredText: String? {
+        guard searchBar.searchTextField.markedTextRange == nil else { return nil }
+        return (searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// On the Mac, Escape empties the field but reports no update.
     func updatesWhenEditingEnds() {
         searchBar.searchTextField.addAction(UIAction { [weak self] _ in

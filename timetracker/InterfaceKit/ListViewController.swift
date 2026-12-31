@@ -140,14 +140,15 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         bottomBar.snp.makeConstraints { make in
             make.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
             make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).offset(-Self.bottomBarSpacing)
-            make.bottom.lessThanOrEqualTo(view.keyboardLayoutGuide.snp.top).offset(-Self.bottomBarSpacing)
+            // A finger that misses the bar would type a suggestion.
+            make.bottom.lessThanOrEqualTo(view.keyboardLayoutGuide.snp.top).offset(-2 * Self.bottomBarSpacing)
             make.bottom.equalTo(view.safeAreaLayoutGuide).offset(-Self.bottomBarSpacing).priority(.high)
         }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let height = bottomBar.map { $0.bounds.height + Self.bottomBarSpacing } ?? 0
+        let height = bottomBar.map { collectionView.frame.maxY - collectionView.safeAreaInsets.bottom - $0.frame.minY } ?? 0
         guard collectionView.contentInset.bottom != height else { return }
         collectionView.contentInset.bottom = height
         collectionView.verticalScrollIndicatorInsets.bottom = height
@@ -914,7 +915,7 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
 /// those between its buttons, and the row below would open.
 final class BottomToolbar: UIToolbar {
     override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
-        bounds.insetBy(dx: 0, dy: -8).contains(point)
+        bounds.inset(by: .init(top: -8, left: 0, bottom: -16, right: 0)).contains(point)
     }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {

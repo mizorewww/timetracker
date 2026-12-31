@@ -245,6 +245,7 @@ struct LiveActivityActionButton<Intent: AppIntent>: View {
                 Image(systemName: systemImage)
                 Text(title)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .font(.footnote.weight(.semibold))
         }

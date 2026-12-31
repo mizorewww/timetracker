@@ -196,7 +196,7 @@ struct WidgetTimerSlots: View {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.uturn.backward")
                         Text(TimersText.undo(undo))
-                            .lineLimit(2)
+                            .lineLimit(3)
                             .minimumScaleFactor(0.8)
                             .privacySensitive()
                     }

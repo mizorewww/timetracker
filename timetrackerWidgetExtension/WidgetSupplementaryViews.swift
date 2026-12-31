@@ -35,7 +35,6 @@ struct MediumWidgetContent: View {
         let tile = snapshot.tile(index, at: date)
         if let tile, tile.isReady, tile.isRunning == false {
             WidgetStartButton(taskID: tile.task.taskID) { label(tile, hasIcon: index > 0) }
-                .buttonStyle(.plain)
                 .accessibilityLabel(
                     Text(String.localizedStringWithFormat(localized("widget.action.startTaskFormat"), tile.task.title))
                 )
@@ -126,9 +125,10 @@ struct WidgetPlaces: View {
         case let .running(slot, canStop):
             row(slot) {
                 if canStop {
-                    Button(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { stopIcon }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(localized("widget.action.stop")))
+                    WidgetActionButton(intent: WidgetStopTimerIntent(segmentID: slot.id.uuidString)) { isPressed in
+                        if isPressed { endedLabel(TimersText.stopped) } else { stopIcon }
+                    }
+                    .accessibilityLabel(Text(localized("widget.action.stop")))
                 } else if slot.timer.isFinished(at: date) {
                     InertButton {
                         Image(systemName: "checkmark.circle.fill")
@@ -160,7 +160,7 @@ struct WidgetPlaces: View {
     private func footer(_ undo: TimerUndo?, hiddenCount: Int) -> some View {
         HStack(spacing: 6) {
             if let undo {
-                Button(intent: LiveActivityUndoTimerIntent(undo: undo)) {
+                WidgetActionButton(intent: LiveActivityUndoTimerIntent(undo: undo)) { isPressed in
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.uturn.backward")
                         Text(TimersText.undo(undo))
@@ -173,8 +173,8 @@ struct WidgetPlaces: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .background(.quaternary.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .contentShape(Rectangle())
+                    .opacity(isPressed ? 0.4 : 1)
                 }
-                .buttonStyle(.plain)
             }
             if hiddenCount > 0 {
                 InertButton {
@@ -256,7 +256,6 @@ struct WidgetPlaces: View {
     private func start(_ taskID: UUID, _ title: String, colorHex: String?) -> some View {
         HStack(spacing: 0) {
             WidgetStartButton(taskID: taskID) { startLabel(title, colorHex: colorHex) }
-                .buttonStyle(.plain)
             InertButton { Color.clear.modifier(StopColumn()) }
         }
     }

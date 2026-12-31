@@ -87,6 +87,29 @@ struct WidgetStartButton<Label: View>: View {
     @ViewBuilder let label: () -> Label
 
     var body: some View {
-        Button(intent: WidgetStartTimerIntent(taskID: taskID.uuidString), label: label)
+        WidgetActionButton(intent: WidgetStartTimerIntent(taskID: taskID.uuidString)) { isPressed in
+            label().opacity(isPressed ? 0.4 : 1)
+        }
+    }
+}
+
+/// The system may take more than a minute to draw a widget again. Only a toggle looks different at once.
+struct WidgetActionButton<Intent: AppIntent, Label: View>: View {
+    let intent: Intent
+    @ViewBuilder let label: (_ isPressed: Bool) -> Label
+
+    var body: some View {
+        Toggle(isOn: false, intent: intent) {}
+            .toggleStyle(Style(label: label))
+            .accessibilityRemoveTraits(.isToggle)
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private struct Style: ToggleStyle {
+        let label: (Bool) -> Label
+
+        func makeBody(configuration: Configuration) -> some View {
+            label(configuration.isOn)
+        }
     }
 }

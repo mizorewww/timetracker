@@ -34,6 +34,9 @@ final class IconView: UIImageView {
         return CGSize(width: side, height: side)
     }
 
+    /// A list row asks this for its accessories.
+    override func sizeThatFits(_: CGSize) -> CGSize { intrinsicContentSize }
+
     static func side(_ textStyle: UIFont.TextStyle = .title3, compatibleWith traits: UITraitCollection?) -> CGFloat {
         (UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits).pointSize * 1.6).rounded(.up)
     }

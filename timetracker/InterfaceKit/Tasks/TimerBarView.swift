@@ -300,7 +300,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             elapsedLabel.configure(startedAt: running.startedAt, endedAt: running.endsAt)
             elapsedLabel.hide(when: false)
             if showsMore {
-                let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), running.otherRunningCount)
+                let more = TimersText.more(running.otherRunningCount)
                 detailLabel.text = " · \(more)"
                 detailLabel.hide(when: false)
             } else {
@@ -319,7 +319,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             bodyControl.accessibilityValueBlock = {
                 let elapsed = ElapsedTimeLabel.formattedText(startedAt: running.startedAt, endedAt: running.endsAt)
                 if running.otherRunningCount > 0 {
-                    let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), running.otherRunningCount)
+                    let more = TimersText.more(running.otherRunningCount)
                     return "\(elapsed), \(more)"
                 }
                 return elapsed
@@ -341,7 +341,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
                 !singleLine ? "timerBar.stoppedNotePlaceholder" : otherRunningCount > 0 ? "timer.stopped" : "timerBar.stoppedShort"
             )
             if otherRunningCount > 0 {
-                let more = String(format: AppStrings.localized("timerBar.moreRunningFormat"), otherRunningCount)
+                let more = TimersText.more(otherRunningCount)
                 detailLabel.text? += " · \(more)"
             }
             detailLabel.hide(when: false)

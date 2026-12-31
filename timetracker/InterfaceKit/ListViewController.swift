@@ -186,6 +186,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     }
 
     override func viewWillDisappear(_ animated: Bool) {
+        // A navigation controller would give the caret back to the same view when the page returns,
+        // whatever its row shows by then.
+        view.endEditing(true)
         super.viewWillDisappear(animated)
         if isMultiSelecting, isMovingFromParent || isBeingDismissed {
             setMultiSelecting(false, animated: false)

@@ -127,12 +127,6 @@ final class ProjectPageViewController: PageEditorViewController {
         }
     }
 
-    override func viewWillDisappear(_ animated: Bool) {
-        // Commit in-progress typing/IME text before saving and leaving the page.
-        view.endEditing(true)
-        super.viewWillDisappear(animated)
-    }
-
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         if settle() {

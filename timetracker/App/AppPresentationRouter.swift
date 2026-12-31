@@ -184,8 +184,8 @@ extension AppPresentationRouter {
         store.desktopDestination == .today ? shownDay : nil
     }
 
-    /// Starts with the last half hour, at the same time on `day` or the day of the page when that is over, or with `interval`:
-    /// time nothing was tracked in, so no task is chosen for it.
+    /// Starts with the time since the last record, or with the last half hour, at the same time on `day` or the day of the
+    /// page when that is over. Or with `interval`: time nothing was tracked in, so no task is chosen for it.
     @discardableResult
     func presentManualTime(
         taskID: UUID? = nil, interval: DateInterval? = nil, on day: Date? = nil, using store: TimeTrackerStore
@@ -193,9 +193,12 @@ extension AppPresentationRouter {
         // A task that no longer takes time leaves the choice open.
         let shownID = taskID ?? (interval == nil ? store.openWorkTask?.id ?? store.defaultTask?.id : nil)
         let target = shownID.flatMap { store.canRecordTime(forTaskID: $0) ? $0 : nil }
-        let start = store.recordDate(forTaskID: target, on: day ?? pageDay(in: store), at: Date().addingTimeInterval(-30 * 60))
+        let now = Date()
+        let start = store.recordDate(forTaskID: target, on: day ?? pageDay(in: store), at: now.addingTimeInterval(-30 * 60))
+        let isNow = Calendar.current.isDate(start, inSameDayAs: now)
         return present(.manualTime(ManualTimeDraft(
-            taskID: target, interval: interval ?? DateInterval(start: start, duration: 30 * 60)
+            taskID: target,
+            interval: interval ?? (isNow ? store.latestUntrackedTime(at: now) : nil) ?? DateInterval(start: start, duration: 30 * 60)
         )))
     }
 

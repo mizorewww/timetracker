@@ -116,7 +116,10 @@ class LedgerEditorViewController: EditorViewController {
                 .intersection(with: interval).map { (segment: segment, shared: $0) }
         }.filter { $0.shared.duration >= 1 }
         let isOneDay = Calendar.current.isDate(start, inSameDayAs: end)
-        return overlaps.sorted { $0.shared.duration > $1.shared.duration }.prefix(3).map { segment, shared in
+        func note(_ id: String, _ text: String) -> ListRow {
+            .message(id: "overlap.\(id)", text: text, symbol: "rectangle.2.swap", color: .secondaryLabel)
+        }
+        let rows = overlaps.sorted { $0.shared.duration > $1.shared.duration }.prefix(3).map { segment, shared in
             let endsSameDay = Calendar.current.isDate(shared.start, inSameDayAs: shared.end)
             let text = String(
                 format: AppStrings.localized("segment.overlapFormat"),
@@ -125,10 +128,10 @@ class LedgerEditorViewController: EditorViewController {
                 endsSameDay ? TimeDisplayFormatter.hourMinute(shared.end) : TimeDisplayFormatter.monthDayHourMinute(shared.end),
                 DurationFormatter.compact(Int(shared.duration))
             )
-            return .message(
-                id: "overlap.\(segment.id)", text: text, symbol: "rectangle.2.swap", color: .secondaryLabel
-            )
+            return note(segment.id.uuidString, text)
         }
+        guard overlaps.count > rows.count else { return rows }
+        return rows + [note("more", String.localizedStringWithFormat(AppStrings.localized("segment.overlapMoreFormat"), overlaps.count - rows.count))]
     }
 
     func noteSection(_ note: String, onChange: @escaping (String) -> Void) -> ListSection {

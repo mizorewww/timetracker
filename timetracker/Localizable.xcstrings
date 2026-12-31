@@ -12398,6 +12398,29 @@
         }
       }
     },
+    "segment.overlapMoreFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overlaps %d more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还和另外 %d 条记录重叠"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還和另外 %d 筆記錄重疊"
+          }
+        }
+      }
+    },
     "segment.save.error.title": {
       "extractionState": "manual",
       "localizations": {

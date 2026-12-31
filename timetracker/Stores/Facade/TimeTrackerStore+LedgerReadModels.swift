@@ -72,6 +72,16 @@ extension TimeTrackerStore {
         return value
     }
 
+    /// From the end of the last record of the day until `now`, or until the timers that run began.
+    func latestUntrackedTime(at now: Date) -> DateInterval? {
+        let end = activeSegments.map(\.startedAt).min() ?? now
+        guard let day = Calendar.current.dateInterval(of: .day, for: now),
+              let start = visibleSegments(overlapping: day, now: now).compactMap(\.endedAt).filter({ $0 <= end }).max(),
+              end.timeIntervalSince(start) >= 60
+        else { return nil }
+        return DateInterval(start: start, end: end)
+    }
+
     /// The record of `recentlyStoppedTimer` as it is now.
     var stoppedTimerRecord: PreviousTimer? {
         recentlyStoppedTimer

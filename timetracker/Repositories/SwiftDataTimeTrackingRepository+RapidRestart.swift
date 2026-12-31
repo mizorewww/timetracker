@@ -128,7 +128,8 @@ nonisolated extension SwiftDataTimeTrackingRepository {
         {
             // Do not fall back to an earlier change if the latest one cannot be undone.
             guard TimerGoBackPolicy.canUndo(startedAt: stopDate, now: now, within: window),
-                  try isFocusSegment(stop) == false,
+                  // A focus that ran its time was not stopped.
+                  try isFocusSegment(stop) == false || pomodoro.cancelledRun(sessionID: stop.sessionID, at: stopDate) != nil,
                   running.contains(where: { $0.taskID == stop.taskID }) == false,
                   try hasTask(id: stop.taskID)
             else {
@@ -169,13 +170,11 @@ nonisolated extension SwiftDataTimeTrackingRepository {
 
     func isFocusSegment(_ segment: TimeSegment) throws -> Bool {
         if segment.source == .pomodoro { return true }
-        let pomodoro = SwiftDataPomodoroRepository(
-            context: context,
-            timeRepository: self,
-            deviceID: deviceID,
-            nowProvider: nowProvider
-        )
         return try pomodoro.openRuns(sessionID: segment.sessionID).isEmpty == false
+    }
+
+    private var pomodoro: SwiftDataPomodoroRepository {
+        SwiftDataPomodoroRepository(context: context, timeRepository: self, deviceID: deviceID, nowProvider: nowProvider)
     }
 
     private func effectiveStartDate(of segment: TimeSegment, now: Date, within window: TimeInterval) throws -> Date {

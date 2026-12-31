@@ -56,8 +56,8 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
         #expect(try timeRepository(context.container).allSegments().count == 1)
     }
 
-    @Test(arguments: [4 * 60, 6 * 60])
-    func onlyAnEarlyCancelDiscardsTheRecord(elapsedSeconds: Int) throws {
+    @Test(arguments: [30, 6 * 60])
+    func anEarlyCancelKeepsTheRecord(elapsedSeconds: Int) throws {
         let context = try makeTestContext()
         let task = try makeTask("Threshold", context: context)
         let focus = try startFocus(task, rounds: 2, context: context)
@@ -65,10 +65,10 @@ struct StoreScopedPomodoroPhaseEndCoordinatorTests {
         _ = try makeCoordinator(context.container, now: start.addingTimeInterval(Double(elapsedSeconds)))
             .cancel(phase: focus)
 
-        let isKept = elapsedSeconds >= 5 * 60
-        let run = try pomodoroRepository(ModelContext(context.container)).run(id: focus.runID)
-        #expect((run != nil) == isKept)
-        #expect(try timeRepository(context.container).allSegments().isEmpty != isKept)
+        let run = try requiredRun(focus.runID, container: context.container)
+        #expect(run.state == .cancelled)
+        #expect(run.completedFocusRounds == 0)
+        #expect(try timeRepository(context.container).allSegments().map(\.endedAt) == [run.endedAt])
     }
 
     /// Two devices can each start a focus while offline.

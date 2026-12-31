@@ -59,7 +59,7 @@ struct StoreScopedTimerCommandCoordinator {
     }
 
     /// Undoes `change` only if it is still the latest undoable timer change at
-    /// command time. Focus segments are rejected.
+    /// command time. The start of a focus is rejected.
     func undo(
         _ change: TimerChange,
         replacementID: UUID? = nil,
@@ -218,10 +218,12 @@ struct StoreScopedTimerCommandCoordinator {
         guard let target = try ledger.time.readableSegments(ledger.time.segments(ids: [change.segmentID])).first else {
             return nil
         }
-        if try ledger.time.isFocusSegment(target) {
-            throw SegmentMutationError.cannotUndoFocus
+        switch change {
+        case .start:
+            if try ledger.time.isFocusSegment(target) { throw SegmentMutationError.cannotUndoFocus }
+        case .stop:
+            try requireTask(of: target, in: ledger)
         }
-        if case .stop = change { try requireTask(of: target, in: ledger) }
         // Only undo when this exact change is still the latest; stale commands must be no-ops.
         guard try ledger.time.latestTimerChange(at: ledger.now, within: window)?.change == change else {
             return nil
@@ -269,6 +271,10 @@ struct StoreScopedTimerCommandCoordinator {
                     endedAt: inheritedEnd,
                     in: ledger
                 )
+                // A focus ends at its deadline, and what came after it would be lost.
+                for run in try ledger.pomodoro.openRuns(sessionID: previous.sessionID) {
+                    if let deadline = run.phaseDeadline { try requireShort(since: deadline, in: ledger) }
+                }
                 runningTaskIDs.insert(previous.taskID)
                 pendingSegmentID = nil
                 resumedID = resumedID ?? id
@@ -323,10 +329,9 @@ struct StoreScopedTimerCommandCoordinator {
         if let session = try ledger.time.session(id: previous.sessionID) {
             try ledger.time.updateEnd(of: session, from: ledger.time.segments(sessionIDs: [session.id]))
         }
-        if endedAt == nil, let stoppedAt, let run = try ledger.pomodoro.reopenRun(sessionID: previous.sessionID, cancelledAt: stoppedAt) {
+        if endedAt == nil, let stoppedAt, let run = try ledger.pomodoro.cancelledRun(sessionID: previous.sessionID, at: stoppedAt) {
+            ledger.pomodoro.reopen(run, in: .focusing)
             ledger.note(run)
-            // The focus itself ends there, so what came after it would be lost.
-            if let deadline = run.phaseDeadline { try requireShort(since: deadline, in: ledger) }
         }
         return previous.id
     }

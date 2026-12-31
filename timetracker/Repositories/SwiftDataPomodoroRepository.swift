@@ -150,45 +150,32 @@ final nonisolated class SwiftDataPomodoroRepository {
         return true
     }
 
-    /// Ends a run now. A first focus given up early is discarded with its
-    /// record, unless `keepsRecord`; an expired one counts as completed first.
-    func cancel(_ run: PomodoroRun, keepsRecord: Bool = false) throws {
+    /// Ends a run now. The time stays however short it is, it only is no finished
+    /// round; an expired focus counts as completed first.
+    func cancel(_ run: PomodoroRun) throws {
         _ = try completeExpiredFocus(run)
         guard run.state != .completed else { return }
-        if let sessionID = run.sessionID {
-            // The record may not have reached this device yet, so the time since
-            // the focus started counts too.
-            let now = nowProvider()
-            let focusedSeconds = try max(
-                timeRepository.pomodoroSessionTrackedSeconds(sessionID, now: now),
-                Int(now.timeIntervalSince(run.startedAt ?? now))
-            )
-            if keepsRecord == false, run.completedFocusRounds == 0,
-               focusedSeconds < PomodoroRun.minimumKeptSeconds(focusSecondsPlanned: run.focusSecondsPlanned)
-            {
-                try discard(run)
-                return
-            }
-            try timeRepository.stopSession(sessionID: sessionID)
-        }
+        if let sessionID = run.sessionID { try timeRepository.stopSession(sessionID: sessionID) }
         markCancelled(run, endedAt: nowProvider())
     }
 
-    /// Puts the run that ended with its timer at `date` back into that focus.
-    func reopenRun(sessionID: UUID, cancelledAt date: Date) throws -> PomodoroRun? {
+    /// The run whose focus was ended with its timer at `date`.
+    func cancelledRun(sessionID: UUID, at date: Date) throws -> PomodoroRun? {
         let target: UUID? = sessionID
-        guard let run = try canonicalRuns(
+        return try canonicalRuns(
             nominating: FetchDescriptor<PomodoroRun>(predicate: #Predicate { $0.sessionID == target }),
             matching: { $0.sessionID == target && $0.state == .cancelled && $0.endedAt == date }
-        ).first else { return nil }
-        run.state = .focusing
-        run.endedAt = nil
-        run.markMutated(at: nowProvider(), deviceID: deviceID)
-        return run
+        ).first
     }
 
-    /// Ends the run of a record that an edit closed at `endedAt`. The record
-    /// stays however short it is, because someone just saved it.
+    /// Puts a cancelled run back into the phase it was in.
+    func reopen(_ run: PomodoroRun, in state: PomodoroState) {
+        run.state = state
+        run.endedAt = nil
+        run.markMutated(at: nowProvider(), deviceID: deviceID)
+    }
+
+    /// Ends the run of a record that an edit closed at `endedAt`.
     func close(_ run: PomodoroRun, endedAt: Date) throws {
         if try completeExpiredFocus(run, observedAt: endedAt) == false {
             markCancelled(run, endedAt: endedAt)

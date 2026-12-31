@@ -152,7 +152,7 @@ struct TaskLifecycleAndCategoryCommandTests {
     }
 
     @Test
-    func aFocusIsNotGivenUpForAnotherTimerUnasked() throws {
+    func aFocusGivenUpForAnotherTimerGoesOnAfterUndo() throws {
         let context = try makeTestContext()
         let tasks = ["Focus", "Other"].map { TaskNode(title: $0, parentID: nil, deviceID: "test") }
         tasks.forEach(context.insert)
@@ -163,10 +163,12 @@ struct TaskLifecycleAndCategoryCommandTests {
         try store.startPomodoro(taskID: tasks[0].id)
 
         scene.start(tasks[1])
-        #expect(store.activeSegments.map(\.taskID) == [tasks[0].id])
-
-        try #require(scene.feedbackRouter.current?.confirmation).action()
         #expect(store.activeSegments.map(\.taskID) == [tasks[1].id])
+        #expect(store.activePomodoroRun == nil)
+
+        try scene.undoTimerChange(.start(segmentID: #require(store.activeSegments.first).id))
+        #expect(store.activeSegments.map(\.taskID) == [tasks[0].id])
+        #expect(store.activePomodoroRun?.state == .focusing)
     }
 
     /// Another device recorded it before it saw the goal go.

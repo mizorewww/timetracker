@@ -16,10 +16,9 @@ struct StoreScopedPomodoroCommandCoordinator {
             guard taskID != TimeSession.unassignedTaskID else { throw TimeTrackingRepositoryError.taskUnavailable(.focusNeedsTask) }
             _ = try ledger.time.trackableTaskTitle(taskID)
             // Only one Pomodoro runs at a time, even beside parallel timers.
-            // Starting over is not giving up, so the time so far stays.
             for run in try ledger.pomodoro.activeRuns() {
                 ledger.note(run)
-                try ledger.pomodoro.cancel(run, keepsRecord: true)
+                try ledger.pomodoro.cancel(run)
             }
             try ledger.stopOthers(than: nil, for: taskID)
             let segment = try ledger.pomodoro.start(
@@ -54,6 +53,19 @@ struct StoreScopedPomodoroCommandCoordinator {
             guard let run = try ledger.pomodoro.run(in: phase) else { return nil }
             ledger.note(run)
             try ledger.pomodoro.cancel(run)
+            return nil
+        }
+    }
+
+    /// Takes back `cancel` of a phase in `state`, while the run is as that left it and no
+    /// other one goes on.
+    func reopen(_ cancelled: PomodoroPhaseToken, in state: PomodoroState) throws -> LedgerCommandResult {
+        try session.withLedger(now: nowProvider()) { ledger in
+            guard let run = try ledger.pomodoro.run(id: cancelled.runID), PomodoroPhaseToken(run: run) == cancelled,
+                  try ledger.pomodoro.activeRuns().isEmpty
+            else { return nil }
+            ledger.pomodoro.reopen(run, in: state)
+            ledger.note(run)
             return nil
         }
     }

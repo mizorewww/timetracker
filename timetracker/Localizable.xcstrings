@@ -10765,52 +10765,6 @@
         }
       }
     },
-    "pomodoro.stop.confirm.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A very short focus record may be discarded."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "过短的专注记录可能不会保留。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "過短的專注記錄可能不會保留。"
-          }
-        }
-      }
-    },
-    "pomodoro.stop.confirm.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop This Focus Session?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止当前专注？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止目前專注？"
-          }
-        }
-      }
-    },
     "pomodoro.taskPicker.selectionHint": {
       "extractionState": "manual",
       "localizations": {

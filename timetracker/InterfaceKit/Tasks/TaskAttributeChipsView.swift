@@ -66,8 +66,9 @@ final class TaskAttributeChipsView: UIView {
         rows.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
         scrollView.preservesSuperviewLayoutMargins = preservesSuperviewLayoutMargins
         scrollView.chipInsets = contentInsets
-        scrollView.chipInsets.bottom = 0
-        rows.snp.updateConstraints { $0.bottom.equalToSuperview().inset(contentInsets.bottom) }
+        // Below the chips it belongs to them.
+        if warnings.isHidden == false { scrollView.chipInsets.bottom = 0 }
+        rows.snp.updateConstraints { $0.bottom.equalToSuperview().inset(warnings.isHidden ? 0 : contentInsets.bottom) }
         warnings.directionalLayoutMargins = .init(top: 6, leading: scrollView.resolvedInsets.leading, bottom: 6, trailing: 16)
     }
 
@@ -317,6 +318,7 @@ final class TaskAttributeChipsView: UIView {
         if shown.contains(where: { $0.isHidden == $1 }) {
             for (view, isShown) in shown { view.hide(when: isShown == false) }
             warnings.hide(when: shown.contains(where: \.1) == false)
+            updateInsets()
             // The system answers after the list has measured the row.
             invalidateCellSize()
         }

@@ -45,6 +45,18 @@ final class ChipRowView: UIScrollView {
         updateInsets()
     }
 
+    /// The space around the chips belongs to the nearest one.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        guard hit != nil, hit is UIControl == false else { return hit }
+        func distance(to chip: UIView) -> CGFloat {
+            let frame = convert(chip.bounds, from: chip)
+            return max(frame.minX - point.x, point.x - frame.maxX, 0)
+        }
+        let chips = stack.arrangedSubviews.filter { $0.isHidden == false && $0.isUserInteractionEnabled && ($0 as? UIControl)?.isEnabled == true }
+        return chips.min { distance(to: $0) < distance(to: $1) }.flatMap { distance(to: $0) < Theme.minimumTarget / 2 ? $0 : nil } ?? hit
+    }
+
     /// A slow drag that starts on a chip scrolls the row.
     override func touchesShouldCancel(in view: UIView) -> Bool {
         view is UIButton || super.touchesShouldCancel(in: view)

@@ -273,7 +273,7 @@ final class ProjectHeaderView: UIView {
         timerRow.alignment = .center
         timerContainer.addSubview(timerRow)
         timerRow.snp.makeConstraints { make in
-            make.top.equalToSuperview().inset(Self.layerSpacing)
+            make.top.equalToSuperview().inset(Self.layerSpacing / 2)
             make.bottom.equalToSuperview().inset(4)
             make.leading.equalTo(timerContainer.layoutMarginsGuide)
             make.trailing.lessThanOrEqualTo(timerContainer.layoutMarginsGuide)
@@ -312,7 +312,7 @@ final class ProjectHeaderView: UIView {
         for view in [stack, symbolContainer, titleContainer, chipsView, timerContainer, notesContainer, separatorContainer] {
             view.preservesSuperviewLayoutMargins = true
         }
-        chipsView.contentInsets = .init(top: Self.layerSpacing, leading: 0, bottom: 0, trailing: 0)
+        chipsView.contentInsets = .init(top: Self.layerSpacing, leading: 0, bottom: Self.layerSpacing / 2, trailing: 0)
         stack.axis = .vertical
         stack.spacing = 2
         stack.pin(to: self)

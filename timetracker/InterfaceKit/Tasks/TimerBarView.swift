@@ -291,9 +291,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             bodyControl.accessibilityValue = nil
 
         case let .running(running):
-            let details = [
-                running.otherRunningCount > 0 ? TimersText.more(running.otherRunningCount) : nil,
-            ].compactMap(\.self)
+            let others = running.otherRunningCount
+            let details = [running.phase?.nameAndRound, others > 0 ? TimersText.more(others) : nil].compactMap(\.self)
+            let shortDetails = [running.phase?.name, others > 0 ? TimersText.moreShort(others) : nil].compactMap(\.self)
 
             bodyControl.hide(when: false)
             noteStack.hide(when: true)
@@ -303,10 +303,12 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             elapsedLabel.configure(startedAt: running.startedAt, endedAt: running.endsAt)
             // Which timer Stop ends comes first where there is no room for more.
             elapsedLabel.hide(when: isInline && isAccessibilitySize)
+            let hidesElapsed = elapsedLabel.isHidden
+            let text = { (details: [String]) in (hidesElapsed || details.isEmpty ? details : [""] + details).joined(separator: " · ") }
             showDetail(
-                singleLine && running.otherRunningCount > 0
-                    ? [" · \(TimersText.moreShort(running.otherRunningCount))", ""]
-                    : [details.map { " · \($0)" }.joined()]
+                singleLine
+                    ? (0 ... shortDetails.count).reversed().map { text(Array(shortDetails.prefix($0))) }
+                    : [text(details)]
             )
             detailRow.hide(when: false)
 
@@ -360,7 +362,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             bodyControl.largeContentTitle = stoppedTitle
             bodyControl.largeContentImage = UIImage(systemName: stopped.iconName)
 
-        case let .idle(previous):
+        case let .idle(previous, phase):
             elapsedLabel.stop()
             bodyControl.hide(when: false)
             noteStack.hide(when: true)
@@ -368,9 +370,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             iconView.hide(when: singleLine)
 
             let resumeTitle = String(format: AppStrings.localized("timerBar.resumeTitleFormat"), previous.title)
-            titleLabel.text = resumeTitle
+            titleLabel.text = singleLine ? [phase?.name, resumeTitle].compactMap(\.self).joined(separator: " · ") : resumeTitle
             elapsedLabel.hide(when: true)
-            let subtitle = previous.detail(at: now)
+            let subtitle = phase?.nameAndRound ?? previous.detail(at: now)
             showDetail([singleLine ? "" : subtitle])
             detailRow.hide(when: singleLine)
 
@@ -381,7 +383,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             )
             bodyControl.accessibilityLabel = resumeTitle
             bodyControl.accessibilityValue = nil
-            bodyControl.accessibilityValueBlock = { previous.detail(at: Date()) }
+            bodyControl.accessibilityValueBlock = { phase?.nameAndRound ?? previous.detail(at: Date()) }
             bodyControl.largeContentTitle = resumeTitle
             bodyControl.largeContentImage = UIImage(systemName: previous.iconName)
         }
@@ -440,7 +442,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             } else {
                 context.toggleTimer(for: stopped.taskID, movesToToday: true)
             }
-        case let .idle(previous):
+        case let .idle(previous, _):
             context.toggleTimer(for: previous.taskID, movesToToday: true)
         }
     }
@@ -495,7 +497,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         scheduledRefresh = nil
 
         let isStoppedTimerGone = if case .recentlyStopped = mode { false } else { store.recentlyStoppedTimer != nil }
-        let showsAge = if case let .idle(previous) = mode { previous.note == nil } else { false }
+        let showsAge = if case let .idle(previous, phase) = mode { phase != nil || previous.note == nil } else { false }
         guard isStoppedTimerGone || showsAge else { return }
         scheduledRefresh = Task { @MainActor [weak self] in
             // The prompt of a deleted record ends at once, but outside `updateProperties()`.

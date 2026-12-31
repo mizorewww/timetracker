@@ -4,6 +4,23 @@ import Foundation
 /// `TimeTrackerStore`.
 @MainActor
 enum TimerBarMode: Equatable {
+    /// Which phase of a focus it is.
+    struct Phase: Equatable {
+        /// For one line.
+        let name: String
+        let nameAndRound: String
+
+        init(of run: PomodoroRun, in store: TimeTrackerStore) {
+            let isOver = store.pomodoroRemainingSeconds(for: run) == 0
+            name = if run.state == .focusing {
+                isOver ? TimersText.focusFinished : TimersText.focus
+            } else {
+                isOver ? AppStrings.localized("pomodoro.breakEnded") : store.pomodoroStateLabel(for: run)
+            }
+            nameAndRound = isOver ? name : "\(name) · \(store.pomodoroRounds(of: run))"
+        }
+    }
+
     struct Running: Equatable {
         let segmentID: UUID
         let taskID: UUID
@@ -11,13 +28,15 @@ enum TimerBarMode: Equatable {
         let visual: TaskVisualPresentation
         let startedAt: Date
         let endsAt: Date?
+        let phase: Phase?
         let otherRunningCount: Int
     }
 
     case hidden
     case running(Running)
     case recentlyStopped(PreviousTimer)
-    case idle(PreviousTimer)
+    /// With `phase` between two rounds of a focus.
+    case idle(PreviousTimer, phase: Phase?)
 
     static func resolve(store: TimeTrackerStore) -> Self {
         // Touch revisions so UIKit Observation tracks ledger/task changes.
@@ -36,11 +55,13 @@ enum TimerBarMode: Equatable {
                 visual: display.visual,
                 startedAt: latest.startedAt,
                 endsAt: endsAt,
+                phase: focusRun.map { Phase(of: $0, in: store) },
                 otherRunningCount: max(0, activeSegments.count - 1)
             ))
         }
         if let previous = store.previousTimer {
-            return .idle(previous)
+            let breakRun = store.activePomodoroRun.flatMap { $0.taskID == previous.taskID ? $0 : nil }
+            return .idle(previous, phase: breakRun.map { Phase(of: $0, in: store) })
         }
         return .hidden
     }

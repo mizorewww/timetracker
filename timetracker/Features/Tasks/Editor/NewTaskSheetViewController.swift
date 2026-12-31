@@ -11,6 +11,8 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
     private let returnDestination: TimeTrackerStore.DesktopDestination
     private let startsTimer: Bool
     private let initialDraft: TaskEditorDraft
+    /// Was open when the app ended.
+    private let isUnfinished: Bool
     private var draft: TaskEditorDraft {
         didSet { UnfinishedDrafts.keepNewTask(hasUnsavedChanges ? draft : nil) }
     }
@@ -54,6 +56,7 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         self.startsTimer = startsTimer
         initialDraft = TaskEditorDraft(parentID: draft.parentID, categoryID: draft.categoryID)
         self.draft = draft
+        isUnfinished = draft.hasChanges(from: initialDraft)
         super.init(nibName: nil, bundle: nil)
 
         modalPresentationStyle = .formSheet
@@ -84,7 +87,8 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         presentationController?.delegate = self
         guard hasFocusedTitle == false else { return }
         hasFocusedTitle = true
-        titleField.becomeFirstResponder()
+        // One that comes back by itself does not take the keyboard as well.
+        if isUnfinished == false { titleField.becomeFirstResponder() }
     }
 
     override func viewDidLayoutSubviews() {
@@ -178,7 +182,16 @@ final class NewTaskSheetViewController: UIViewController, RoutedSheet, UIAdaptiv
         let closeButton = UIButton(type: .close, primaryAction: UIAction { [weak self] _ in self?.handleEscape() })
         closeButton.accessibilityIdentifier = "newTask.close.button"
         closeButton.setContentHuggingPriority(.required, for: .horizontal)
-        let titleRow = UIStackView(arrangedSubviews: [titleField, closeButton])
+        let unfinishedLabel = UILabel()
+        unfinishedLabel.text = AppStrings.localized("tasks.new.unfinished")
+        unfinishedLabel.font = .preferredFont(forTextStyle: .footnote)
+        unfinishedLabel.textColor = .secondaryLabel
+        unfinishedLabel.adjustsFontForContentSizeCategory = true
+        unfinishedLabel.numberOfLines = 0
+        unfinishedLabel.isHidden = isUnfinished == false
+        let titleColumn = UIStackView(arrangedSubviews: [unfinishedLabel, titleField])
+        titleColumn.axis = .vertical
+        let titleRow = UIStackView(arrangedSubviews: [titleColumn, closeButton])
         titleRow.spacing = 12
         titleRow.alignment = .center
         titleRow.pin(to: titleContainer, insets: NSDirectionalEdgeInsets(top: 18, leading: 16, bottom: 4, trailing: 16))

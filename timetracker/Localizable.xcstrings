@@ -18700,6 +18700,29 @@
         }
       }
     },
+    "tasks.new.unfinished": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unfinished from Last Time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次没写完的任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次沒寫完的任務"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "tasks.newProject": {
       "extractionState": "manual",
       "localizations": {

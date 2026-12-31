@@ -49,7 +49,7 @@ final class HomeSupplementarySectionsBuilder {
                 onToggle: onToggleRecords
             ))
         }
-        if let countdowns = countdownsSection(showsDaysLeft: isToday, backgroundColor: backgroundColor) {
+        if let countdowns = countdownsSection(on: targetDay, showsDaysLeft: isToday, backgroundColor: backgroundColor) {
             result.append(countdowns)
         }
         return result
@@ -151,9 +151,10 @@ final class HomeSupplementarySectionsBuilder {
         )
     }
 
-    /// On the page of another day only the dates: how far away they are would be read from today or from that day.
-    private func countdownsSection(showsDaysLeft: Bool, backgroundColor: UIColor? = nil) -> ListSection? {
-        let events = store.countdownEvents
+    /// What is over by `day` is left out. On the page of another day only the dates: how far away they are
+    /// would be read from today or from that day.
+    private func countdownsSection(on day: Date, showsDaysLeft: Bool, backgroundColor: UIColor? = nil) -> ListSection? {
+        let events = store.countdownEvents.filter { $0.date >= day }
         guard events.isEmpty == false else { return nil }
         return ListSection(
             id: "countdown",

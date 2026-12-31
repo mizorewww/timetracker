@@ -37,8 +37,8 @@ final class TaskAttributeChipsView: UIView {
     private let repeatButton = UIButton(configuration: .tinted())
     private let estimateButton = UIButton(configuration: .tinted())
     private let quantityButton = UIButton(configuration: .tinted())
-    /// A button only for its layout: a label on glass loses the color of its symbol.
-    private let conflictLabel = UIButton(configuration: .plain())
+    private let conflictLabel = warningLabel("task.attr.start.afterDue")
+    private let missedLabel = warningLabel("task.attr.remind.past")
     /// Below the chips, where a warning needs no scrolling.
     private let warnings = UIStackView()
 
@@ -102,27 +102,12 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.addAction(UIAction { _ in
             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
         }, for: .primaryActionTriggered)
-        conflictLabel.configuration?.contentInsets = .zero
-        conflictLabel.configuration?.image = UIImage(systemName: "exclamationmark.triangle.fill")
-        conflictLabel.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
-        conflictLabel.configuration?.imageColorTransformer = .init { _ in Theme.conflict }
-        conflictLabel.configuration?.imagePadding = 4
-        conflictLabel.configuration?.title = AppStrings.localized("task.attr.start.afterDue")
-        conflictLabel.configuration?.titleTextAttributesTransformer = .init { incoming in
-            var attributes = incoming
-            attributes.font = .preferredFont(forTextStyle: .subheadline)
-            return attributes
-        }
-        conflictLabel.configuration?.baseForegroundColor = .secondaryLabel
-        conflictLabel.isUserInteractionEnabled = false
-        conflictLabel.accessibilityTraits = .staticText
-        conflictLabel.accessibilityIdentifier = "task.attr.start.afterDue"
         warnings.axis = .vertical
         warnings.alignment = .leading
         warnings.spacing = 6
         warnings.isLayoutMarginsRelativeArrangement = true
         warnings.insetsLayoutMarginsFromSafeArea = false
-        for view in [conflictLabel, silencedButton] { warnings.addArrangedSubview(view) }
+        for view in [conflictLabel, missedLabel, silencedButton] { warnings.addArrangedSubview(view) }
         updateInsets()
         // Also the answer to the system's question brings the app back here.
         NotificationCenter.default.addObserver(
@@ -218,6 +203,28 @@ final class TaskAttributeChipsView: UIView {
         }
     }
 
+    /// A button only for its layout: a label on glass loses the color of its symbol.
+    private static func warningLabel(_ key: String) -> UIButton {
+        var configuration = UIButton.Configuration.plain()
+        configuration.contentInsets = .zero
+        configuration.image = UIImage(systemName: "exclamationmark.triangle.fill")
+        configuration.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
+        configuration.imageColorTransformer = .init { _ in Theme.conflict }
+        configuration.imagePadding = 4
+        configuration.title = AppStrings.localized(key)
+        configuration.titleTextAttributesTransformer = .init { incoming in
+            var attributes = incoming
+            attributes.font = .preferredFont(forTextStyle: .subheadline)
+            return attributes
+        }
+        configuration.baseForegroundColor = .secondaryLabel
+        let label = UIButton(configuration: configuration)
+        label.isUserInteractionEnabled = false
+        label.accessibilityTraits = .staticText
+        label.accessibilityIdentifier = key
+        return label
+    }
+
     static func styleChip(
         _ button: UIButton,
         symbol: String,
@@ -301,16 +308,19 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.configuration?.baseForegroundColor = Theme.conflict
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
-        let isSilenced = values.remindAt != nil && areNotificationsDenied
+        let isMissed = values.remindAt.map { $0 <= now } ?? false
         let startsAfterDue = if let start = values.startDayKey, let dueAt = values.dueAt {
             start > TaskRecurrenceDayKey.value(for: dueAt, timeZone: .autoupdatingCurrent)
         } else {
             false
         }
-        if silencedButton.isHidden == isSilenced || conflictLabel.isHidden == startsAfterDue {
-            silencedButton.hide(when: isSilenced == false)
-            conflictLabel.hide(when: startsAfterDue == false)
-            warnings.hide(when: isSilenced == false && startsAfterDue == false)
+        let shown = [
+            (conflictLabel, startsAfterDue), (missedLabel, isMissed),
+            (silencedButton, values.remindAt != nil && isMissed == false && areNotificationsDenied),
+        ]
+        if shown.contains(where: { $0.isHidden == $1 }) {
+            for (view, isShown) in shown { view.hide(when: isShown == false) }
+            warnings.hide(when: shown.contains(where: \.1) == false)
             // The system answers after the list has measured the row.
             invalidateCellSize()
         }

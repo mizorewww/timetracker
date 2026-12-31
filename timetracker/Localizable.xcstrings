@@ -15158,6 +15158,29 @@
         }
       }
     },
+    "task.attr.remind.past": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This time has passed, so it won’t alert"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间已过，不会响"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間已過，不會響"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "task.attr.remind.pickTitle": {
       "extractionState": "manual",
       "localizations": {

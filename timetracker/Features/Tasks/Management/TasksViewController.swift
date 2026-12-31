@@ -415,14 +415,14 @@ final class TasksViewController: SearchableListViewController {
         let segment = store.activeSegment(for: actionTask.id)
         let completedText = actionTask.completedAt.map { TaskAttributeFormatter.completedDateText($0) }
 
-        let now = Date()
+        let now = Date(), dueAt = store.dueDate(of: actionTask)
         // Only a start day still ahead matters here.
         let startDayKey = displayTask.startDayKey.flatMap { $0 > TaskAttributeFormatter.todayDayKey(now: now) ? $0 : nil }
         let detail = actionTask.isCompleted ? openDetails[rowID] ?? "" : ([
             showsParentPath ? identity.parentPath : nil,
         ] + TaskAttributeFormatter.goalTexts(of: displayTask, actionTask: actionTask, in: store) + [
             TaskAttributeFormatter.startDayText(dayKey: startDayKey, now: now),
-            displayTask.dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
+            dueAt.map { TaskAttributeFormatter.dueText(date: $0, now: now) },
             TaskAttributeFormatter.plannedText(starts: plannedLines[displayTask.id]?.compactMap(\.startsAt) ?? [], now: now),
         ]).compactMap(\.self).joined(separator: " · ")
         openDetails[rowID] = detail
@@ -432,7 +432,7 @@ final class TasksViewController: SearchableListViewController {
             isCompleted: actionTask.isCompleted,
             colorHex: identity.visual.colorHex,
             detail: detail,
-            isLate: actionTask.isCompleted == false && store.isSkipped(actionTask) == false && displayTask.dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true,
+            isLate: actionTask.isCompleted == false && store.isSkipped(actionTask) == false && dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true,
             note: segment == nil ? completedText ?? subtasks?.label : nil,
             spokenNote: completedText.map { String(format: AppStrings.localized("tasks.completedOnFormat"), $0) } ?? subtasks?.spokenLabel,
             hasRunningSubtask: segment == nil && store.hasActiveTimer(inTaskSubtree: displayTask.id),

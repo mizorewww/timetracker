@@ -94,6 +94,23 @@ nonisolated struct TaskRecurrenceSchedule: Equatable, Hashable, Sendable {
         return occurrenceDayKeys(startingFrom: nextDayKey).first { _ in true }
     }
 
+    /// `date` moved to the scheduled day `dayKey`: at the same time, and as many days after it as after the one it follows.
+    func date(_ date: Date, on dayKey: String) -> Date? {
+        let own = TaskRecurrenceDayKey.value(for: date, timeZone: timeZone)
+        guard let from = TaskRecurrenceDayKey.date(from: latestOccurrence(onOrBefore: own) ?? own, timeZone: timeZone),
+              let to = TaskRecurrenceDayKey.date(from: dayKey, timeZone: timeZone) else { return nil }
+        let calendar = makeCalendar()
+        return calendar.dateComponents([.day], from: from, to: to).day.flatMap { calendar.date(byAdding: .day, value: $0, to: date) }
+    }
+
+    /// `dayKey` at the time of `date`.
+    func time(of date: Date, on dayKey: String) -> Date? {
+        let calendar = makeCalendar(), time = calendar.dateComponents([.hour, .minute], from: date)
+        return TaskRecurrenceDayKey.date(from: dayKey, timeZone: timeZone).flatMap {
+            calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: $0)
+        }
+    }
+
     /// Lazy sequence of scheduled day keys on or after `max(dayKey, startDayKey)`.
     func occurrenceDayKeys(startingFrom dayKey: String) -> AnySequence<String> {
         let calendar = makeCalendar()

@@ -455,7 +455,7 @@ final class DayTimelineViewController: UIViewController,
         let taskChips = tasks.map { task in
             let v = TaskVisualPresentation(iconName: task.iconName, colorHex: task.colorHex)
             let est = TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task.estimatedSeconds)
-            let due = store.dueDate(of: task).map { TimelineLinePresentation.Due($0, on: day, plannedEnd: nil) }
+            let due = store.dueDate(of: task, on: TaskRecurrenceDayKey.value(for: day, timeZone: .current)).map { TimelineLinePresentation.Due($0, on: day, plannedEnd: nil) }
             return TimelineTrayChip(id: "timeline.tray.task.\(task.id.uuidString)", symbolName: v.symbolName, title: task.title, tint: UIColor.taskOrBlue(hex: v.colorHex), detail: due?.text, isDue: due != nil, isLate: due?.isLate == true, accessibilityLabel: "\(task.title), \(due?.text ?? toPlan)", payload: TimelineDragPayload(source: .task(taskID: task.id, durationMinutes: est)))
         }
         let unscheduledChips = unscheduled.map { line in

@@ -192,7 +192,8 @@ final class PomodoroViewController: ListViewController {
     // MARK: - Recent runs
 
     private func recent() -> ListSection {
-        let rows = store.pomodoroRuns.filter { $0.id != store.activePomodoroRun?.id }.prefix(5).map { run in
+        // The one that runs has something on record once a round is done.
+        let rows = store.pomodoroRuns.filter { $0.id != store.activePomodoroRun?.id || $0.completedFocusRounds > 0 }.prefix(5).map { run in
             let (symbol, tint): (String, UIColor) = switch run.state {
             case .completed: ("checkmark.circle.fill", .systemGreen)
             case .cancelled: ("stop.circle.fill", .secondaryLabel)
@@ -202,7 +203,9 @@ final class PomodoroViewController: ListViewController {
             case .interrupted: ("exclamationmark.circle.fill", .secondaryLabel)
             }
             let rounds = "\(run.completedFocusRounds)/\(run.targetRounds) \(AppStrings.localized("pomodoro.roundUnit"))"
-            let recorded = store.ledgerDomainStore.segments(forTaskIDs: [run.taskID]).filter(run.isRecorded).reduce(0) {
+            let recorded = store.ledgerDomainStore.segments(forTaskIDs: [run.taskID]).filter {
+                run.endedAt == nil ? $0.source == .pomodoro && $0.startedAt >= run.firstStart : run.isRecorded(in: $0)
+            }.reduce(0) {
                 $0 + TrackedTimePolicy.elapsedSeconds(startedAt: $1.startedAt, endedAt: $1.endedAt, now: Date())
             }
             return ListRow.detail(id: "run.\(run.id)", DetailRow(

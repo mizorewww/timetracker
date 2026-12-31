@@ -867,7 +867,10 @@ final class ProjectPageViewController: PageEditorViewController {
         ) { [weak self] in
             self?.beginAddingChecklist()
         }
-        var actions = showsNotes ? [checklist] : [notes, checklist]
+        let subtask = RowAction(title: AppStrings.localized("project.menu.addSubtask"), symbol: "circle.badge.plus") { [weak self] in
+            self?.beginLastTask()
+        }
+        var actions = (showsNotes ? [] : [notes]) + [subtask, checklist]
         let target = store.rowActionTarget(for: task).actionTask
         if target.isCompleted == false {
             actions.append(RowAction(

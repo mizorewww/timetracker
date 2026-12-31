@@ -788,6 +788,11 @@ class PageEditorViewController: ListViewController {
             return
         }
         if isInLaterSection(point, after: docSection) { return }
+        beginLastLine()
+    }
+
+    /// Puts the caret into an empty line at the end.
+    private func beginLastLine() {
         if let last = lines.last, last.isEmptyDraft { focusLine(last.id, offset: 0); return }
         if isDirty { settle() }
         let (next, id) = lines.appendingEmptyTextLine()
@@ -813,7 +818,16 @@ class PageEditorViewController: ListViewController {
     private func didSelectKindSegment() {
         let kinds: [PageLineKind] = [.text, .heading, .task]
         guard let id = editingLine, kinds.indices.contains(kindControl.selectedSegmentIndex) else { return }
-        let chosen = kinds[kindControl.selectedSegmentIndex]
+        setKind(kinds[kindControl.selectedSegmentIndex], of: id)
+    }
+
+    func beginLastTask() {
+        view.endEditing(true)
+        beginLastLine()
+        if let id = editingLine { setKind(.task, of: id) }
+    }
+
+    private func setKind(_ chosen: PageLineKind, of id: UUID) {
         var next = lines.settingKind(chosen, for: id)
         if let index = next.firstIndex(where: { $0.id == id }), next[index].kind == .task, next[index].taskID == nil,
            let former = formerTasks[id]

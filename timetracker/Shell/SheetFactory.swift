@@ -68,8 +68,21 @@ enum SheetFactory {
             sheet(ManualTimeViewController(context: context, draft: draft))
         case let .segmentEditor(draft):
             sheet(SegmentEditorViewController(context: context, draft: draft))
+        case let .unfinished(form):
+            sheet(editor(of: form, context: context))
         case let .quickStartEditor(selectedIDs):
             sheet(QuickStartEditorViewController(context: context, selectedIDs: selectedIDs))
+        }
+    }
+
+    private static func editor(of form: UnfinishedDrafts.Form, context: SceneContext) -> UIViewController {
+        switch form {
+        case let .manualTime(edited, draft): ManualTimeViewController(context: context, draft: draft, edited: edited)
+        case let .record(edited, draft): SegmentEditorViewController(context: context, draft: draft, edited: edited)
+        case let .category(edited, draft): TaskCategoryEditorViewController(context: context, draft: draft, edited: edited)
+        case let .quantityEntry(edited, progress, entry):
+            TaskQuantityEntryViewController(context: context, progress: progress, entry: entry, edited: edited)
+        case let .quantityGoal(goal, taskID): TaskQuantityGoalViewController(taskID: taskID, initial: goal, hasProgress: false) { _ in }
         }
     }
 

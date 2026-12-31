@@ -84,6 +84,12 @@ extension TimeTrackerStore {
         }.createdTaskIDs
     }
 
+    func createTypedTasks() throws {
+        try performStoreCommand(eventsForOutcome: { $0 ? [.tasksChanged, .pageLinesChanged] : [] }) { session in
+            try StoreScopedPageLineCommandCoordinator(session: session).createTypedTasks()
+        }
+    }
+
     func generateDay(ofPageLine lineID: UUID) throws {
         try performStoreCommand(eventsForOutcome: { [.tasksChanged] }) { session in
             try StoreScopedPageLineCommandCoordinator(session: session).generateDay(lineID: lineID)

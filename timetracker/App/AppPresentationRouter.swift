@@ -12,6 +12,8 @@ struct AppPresentation: Identifiable {
         case taskCategoryEditor(TaskCategoryEditorDraft)
         case manualTime(ManualTimeDraft)
         case segmentEditor(SegmentEditorDraft)
+        /// A form that was open when the app ended.
+        case unfinished(UnfinishedDrafts.Form)
         case startTaskPicker
         case inboxCapture
         case singleTaskPicker(SingleTaskPickerPresentation)
@@ -170,13 +172,6 @@ extension AppPresentationRouter {
             draft: TaskEditorDraft(parentID: parentID, categoryID: categoryID),
             returnDestination: preservingDestination ?? store.desktopDestination
         ))
-    }
-
-    /// Goes on with the new task that was open when the app ended.
-    func presentUnfinishedNewTask(using store: TimeTrackerStore) {
-        guard var draft = UnfinishedDrafts.takeNewTaskAtLaunch() else { return }
-        if let parentID = draft.parentID, store.visibleTaskIDs.contains(parentID) == false { draft.parentID = nil }
-        present(.taskEditor(draft: draft, returnDestination: store.desktopDestination))
     }
 
     /// The day new records start on: that of the page they are made from, or of the task opened on it.

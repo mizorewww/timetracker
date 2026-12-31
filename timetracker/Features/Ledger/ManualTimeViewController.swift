@@ -7,8 +7,9 @@ final class ManualTimeViewController: LedgerEditorViewController {
     /// What the start keeps when it moves. The end may be nearer, since nothing ends in the future.
     private var duration: TimeInterval
 
-    init(context: SceneContext, draft: ManualTimeDraft) {
+    init(context: SceneContext, draft: ManualTimeDraft, edited: ManualTimeDraft? = nil) {
         initialDraft = draft
+        let draft = edited ?? draft
         self.draft = draft
         duration = draft.endedAt.timeIntervalSince(draft.startedAt)
         super.init(context: context)
@@ -17,6 +18,10 @@ final class ManualTimeViewController: LedgerEditorViewController {
 
     override var hasUnsavedChanges: Bool {
         draft != initialDraft
+    }
+
+    override var unfinishedForm: UnfinishedDrafts.Form? {
+        .manualTime(draft, from: initialDraft)
     }
 
     override var canSave: Bool {

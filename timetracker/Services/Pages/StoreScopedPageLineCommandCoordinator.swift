@@ -116,6 +116,23 @@ struct StoreScopedPageLineCommandCoordinator {
         }
     }
 
+    /// Makes the tasks of the days whose names were still being typed on this device when the app ended.
+    func createTypedTasks() throws -> Bool {
+        try session.withFreshMutationContext { context in
+            let kind = PageLineKind.task.rawValue, deviceID = DeviceIdentity.current
+            let lines = try context.fetch(FetchDescriptor<PageLine>(predicate: #Predicate {
+                $0.kindRaw == kind && $0.taskID == nil && $0.projectID == nil && $0.deviceID == deviceID && $0.deletedAt == nil
+            })).visibleDeduplicatedByID().filter { UserText.singleLine($0.text).isEmpty == false }
+            let tasks = SwiftDataTaskRepository(context: context, deviceID: deviceID)
+            for line in lines {
+                line.taskID = try tasks.createTask(title: UserText.singleLine(line.text), parentID: nil).id
+                line.text = ""
+                line.markMutated(at: Date(), deviceID: deviceID)
+            }
+            return lines.isEmpty == false
+        }
+    }
+
     func setCompleted(lineID: UUID, isCompleted: Bool) throws -> CompletionChange {
         try session.withFreshMutationContext { context in
             var change = CompletionChange()

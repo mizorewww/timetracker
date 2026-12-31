@@ -376,9 +376,10 @@ final class DayPageViewController: PageEditorViewController {
         presentFieldAlert(
             title: stepTitle,
             message: fallback.nilIfEmpty,
-            text: current,
+            text: UnfinishedDrafts.step.flatMap { $0.id == lineID ? $0.text : nil } ?? current,
             placeholder: AppStrings.localized("page.stepEditor.placeholder"),
-            clearTitle: current.isEmpty ? nil : AppStrings.localized("page.stepEditor.clear")
+            clearTitle: current.isEmpty ? nil : AppStrings.localized("page.stepEditor.clear"),
+            onType: { UnfinishedDrafts.step = $0.map { .init(id: lineID, text: $0) } }
         ) { [weak self] raw in
             let cleaned = UserText.singleLine(raw ?? "")
             let name = String(format: AppStrings.localized("undo.editor.editStepFormat"), fallback)

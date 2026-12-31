@@ -386,6 +386,9 @@ final class TasksViewController: SearchableListViewController {
                     view.onReturn = { title in
                         self?.handleInlineReturn(title: title, sectionID: sectionID, categoryID: categoryID) ?? false
                     }
+                    view.onType = { title in
+                        UnfinishedDrafts.listedTask = title.isEmpty ? nil : Self.newTask(title, in: categoryID)
+                    }
                     view.onEndEditing = { title in
                         self?.handleInlineEndEditing(title: title, sectionID: sectionID, categoryID: categoryID)
                     }
@@ -507,16 +510,20 @@ final class TasksViewController: SearchableListViewController {
     }
 
     private func createInlineProject(title: String, categoryID: UUID?) -> Bool {
-        let initial = TaskEditorDraft(parentID: nil, categoryID: categoryID)
-        var draft = initial
-        draft.title = title
         guard let createdID = context.feedbackRouter.perform({
-            try store.saveTaskDraft(draft, from: initial, selectsSavedTask: false).taskID
+            try store.saveTaskDraft(Self.newTask(title, in: categoryID), from: Self.newTask("", in: categoryID), selectsSavedTask: false).taskID
         }) else {
             return false
         }
+        UnfinishedDrafts.listedTask = nil
         context.recordTaskCreation(taskID: createdID)
         return true
+    }
+
+    private static func newTask(_ title: String, in categoryID: UUID?) -> TaskEditorDraft {
+        var draft = TaskEditorDraft(parentID: nil, categoryID: categoryID)
+        draft.title = title
+        return draft
     }
 
     // MARK: - Navigation & Category Menus

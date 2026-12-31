@@ -226,7 +226,7 @@ class PageEditorViewController: ListViewController {
 
     func presentFieldAlert(
         title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
-        onSave: @escaping (String?) -> Void
+        onType: @escaping (String?) -> Void, onSave: @escaping (String?) -> Void
     ) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addTextField { field in
@@ -234,8 +234,10 @@ class PageEditorViewController: ListViewController {
             field.placeholder = placeholder
             field.clearButtonMode = .whileEditing
             field.autocapitalizationType = .sentences
+            field.addAction(UIAction { [weak field] _ in onType(field?.text) }, for: .editingChanged)
         }
-        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
+        let onSave = { onType(nil); onSave($0) }
+        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel) { _ in onType(nil) })
         if let clearTitle {
             alert.addAction(UIAlertAction(title: clearTitle, style: .destructive) { _ in onSave(nil) })
         }

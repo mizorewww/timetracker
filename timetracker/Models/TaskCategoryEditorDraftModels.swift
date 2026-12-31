@@ -1,6 +1,6 @@
 import Foundation
 
-struct TaskCategoryMutationBaseline: Equatable, Sendable {
+struct TaskCategoryMutationBaseline: Codable, Equatable, Sendable {
     let categoryID: UUID
     let clientMutationID: UUID
 
@@ -10,8 +10,7 @@ struct TaskCategoryMutationBaseline: Equatable, Sendable {
     }
 }
 
-struct TaskCategoryEditorDraft: Identifiable, Equatable {
-    let id = UUID()
+struct TaskCategoryEditorDraft: Codable, Equatable {
     let baseline: TaskCategoryMutationBaseline?
     var title: String
     var colorHex: String

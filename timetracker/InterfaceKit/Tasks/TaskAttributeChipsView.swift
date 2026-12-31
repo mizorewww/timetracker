@@ -743,7 +743,7 @@ final class TaskAttributeChipsView: UIView {
     private func presentQuantityEditor() {
         guard let presenter, context.isQuantityIncomplete == false else { return }
         let sheet = SheetNavigationController(rootViewController: TaskQuantityGoalViewController(
-            initial: values.quantityGoal, hasProgress: context.hasQuantityProgress
+            taskID: context.taskID, initial: values.quantityGoal, hasProgress: context.hasQuantityProgress
         ) { [weak self] goal in
             self?.updateValues { $0.quantityGoal = goal }
         })

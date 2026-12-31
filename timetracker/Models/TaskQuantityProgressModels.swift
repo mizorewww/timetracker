@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct TaskQuantityProgressSnapshot: Equatable, Sendable {
+nonisolated struct TaskQuantityProgressSnapshot: Codable, Equatable, Sendable {
     let taskID: UUID
     let goalMutationID: UUID
     let targetAmount: Int64
@@ -25,7 +25,7 @@ nonisolated enum TaskQuantityProgressReadState: Equatable, Sendable {
     case available(TaskQuantityProgressSnapshot)
 }
 
-nonisolated struct TaskQuantityEntrySnapshot: Identifiable, Hashable, Sendable {
+nonisolated struct TaskQuantityEntrySnapshot: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let taskID: UUID
     let mutationID: UUID

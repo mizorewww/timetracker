@@ -69,7 +69,14 @@ final class TimeTrackerStore {
     /// In-memory post-stop prompt shown in `TimerBarView` right after a local stop.
     var recentlyStoppedTimer: RecentlyStoppedTimer?
     /// Nil until a note is typed for it.
-    @ObservationIgnored var recentlyStoppedDraftNote: String?
+    @ObservationIgnored var recentlyStoppedDraftNote: String? {
+        didSet {
+            UnfinishedDrafts.stoppedNote = recentlyStoppedDraftNote.flatMap { text in
+                recentlyStoppedTimer.map { .init(id: $0.segmentID, text: text) }
+            }
+        }
+    }
+
     var selectedTaskID: UUID?
     /// The task chosen on the Focus page, which the menu command uses too. An
     /// earlier day of a daily task was meant as such; any other day moves on.

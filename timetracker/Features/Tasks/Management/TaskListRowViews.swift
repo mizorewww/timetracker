@@ -138,6 +138,9 @@ final class InlineProjectCreateRowView: UIView {
     /// Runs when the caret leaves a title that Return has not taken.
     var onEndEditing: ((String) -> Void)?
 
+    /// Receives the title after every change.
+    var onType: ((String) -> Void)?
+
     private let icon = IconView(.title3)
     private let promptLabel = UILabel()
     private let titleView = FormTextView()
@@ -154,7 +157,11 @@ final class InlineProjectCreateRowView: UIView {
         titleView.isSingleParagraph = true
         titleView.returnKeyType = .next
         titleView.accessibilityLabel = AppStrings.localized("tasks.newProject")
-        titleView.onChange = { [weak self] in self?.promptLabel.isHidden = $0.isEmpty == false }
+        titleView.onChange = { [weak self] in
+            guard let self else { return }
+            promptLabel.isHidden = $0.isEmpty == false
+            onType?(title)
+        }
         titleView.onReturn = { [weak self] in
             guard let self else { return }
             // Set first: the next row takes the caret before this one hears the answer.

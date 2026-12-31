@@ -53,6 +53,8 @@ nonisolated struct TaskAttributeValues: Equatable, Sendable {
 /// unit-locking, removal confirmation, recurrence eligibility, "Skip this
 /// occurrence" and the next date.
 nonisolated struct TaskAttributeContext: Equatable, Sendable {
+    /// Nil for a task that is still being made.
+    var taskID: UUID?
     var quantityTotalAmount: Int64 = 0
     var hasQuantityProgress = false
     var isQuantityIncomplete = false
@@ -93,6 +95,7 @@ extension TaskAttributeContext {
         } ?? false
 
         self.init(
+            taskID: taskID,
             quantityTotalAmount: total,
             hasQuantityProgress: hasProgress,
             isQuantityIncomplete: isIncomplete,

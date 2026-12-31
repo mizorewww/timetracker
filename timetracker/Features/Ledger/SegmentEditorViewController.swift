@@ -5,9 +5,9 @@ final class SegmentEditorViewController: LedgerEditorViewController {
     private var initialDraft: SegmentEditorDraft
     private var draft: SegmentEditorDraft
 
-    init(context: SceneContext, draft: SegmentEditorDraft) {
+    init(context: SceneContext, draft: SegmentEditorDraft, edited: SegmentEditorDraft? = nil) {
         initialDraft = draft
-        self.draft = draft
+        self.draft = edited ?? draft
         super.init(context: context)
         title = AppStrings.localized("segment.edit.title")
     }
@@ -18,6 +18,10 @@ final class SegmentEditorViewController: LedgerEditorViewController {
 
     override var hasUnsavedChanges: Bool {
         draft != initialDraft
+    }
+
+    override var unfinishedForm: UnfinishedDrafts.Form? {
+        .record(draft, from: initialDraft)
     }
 
     override var canSave: Bool {

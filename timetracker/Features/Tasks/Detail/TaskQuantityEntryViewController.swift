@@ -3,7 +3,7 @@ import UIKit
 /// The sheet that records progress towards a task's quantity goal, or changes
 /// or deletes an earlier record.
 final class TaskQuantityEntryViewController: EditorViewController {
-    private struct Draft: Equatable {
+    struct Draft: Codable, Equatable {
         var amount: Int
         var recordedAt: Date
     }
@@ -15,7 +15,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
     private let initialDraft: Draft
     private var draft: Draft
 
-    init(context: SceneContext, progress: TaskQuantityProgressSnapshot, entry: TaskQuantityEntrySnapshot?) {
+    init(context: SceneContext, progress: TaskQuantityProgressSnapshot, entry: TaskQuantityEntrySnapshot?, edited: Draft? = nil) {
         self.context = context
         self.progress = progress
         self.entry = entry
@@ -25,7 +25,7 @@ final class TaskQuantityEntryViewController: EditorViewController {
                 forTaskID: progress.taskID, on: context.presentationRouter.pageDay(in: context.store), at: Date()
             )
         )
-        draft = initialDraft
+        draft = edited ?? initialDraft
         super.init()
         title = AppStrings.localized(
             entry == nil ? "task.quantity.entry.editor.addTitle" : "task.quantity.entry.editor.editTitle"
@@ -34,6 +34,10 @@ final class TaskQuantityEntryViewController: EditorViewController {
 
     override var hasUnsavedChanges: Bool {
         draft != initialDraft
+    }
+
+    override var unfinishedForm: UnfinishedDrafts.Form? {
+        .quantityEntry(draft, progress: progress, entry: entry)
     }
 
     override var canSave: Bool {

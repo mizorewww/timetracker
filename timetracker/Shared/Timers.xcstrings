@@ -93,6 +93,29 @@
         }
       }
     },
+    "timers.moreShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另有 %lld 件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另有 %lld 件"
+          }
+        }
+      }
+    },
     "timers.stopped": {
       "extractionState": "manual",
       "localizations": {

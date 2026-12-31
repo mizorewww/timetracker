@@ -24,6 +24,8 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     private let titleLabel = UILabel()
     private let elapsedLabel = ElapsedTimeLabel()
     private let detailLabel = UILabel()
+    /// What the detail says where the name leaves room for it, and where not.
+    private var detailTexts: [String] = []
     private let detailSpacer = UIView()
     private let detailRow = UIStackView()
     private let textStack = UIStackView()
@@ -44,11 +46,14 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         traitCollection.tabAccessoryEnvironment == .inline
     }
 
+    /// Before the limit of this view.
+    private var isAccessibilitySize: Bool {
+        (window?.traitCollection.preferredContentSizeCategory ?? UIApplication.shared.preferredContentSizeCategory)
+            .isAccessibilityCategory
+    }
+
     private var usesSingleLineLayout: Bool {
-        if isInline { return true }
-        let systemCategory = window?.traitCollection.preferredContentSizeCategory
-            ?? UIApplication.shared.preferredContentSizeCategory
-        if systemCategory.isAccessibilityCategory { return true }
+        if isInline || isAccessibilitySize { return true }
         guard bounds.height > 0 else { return false }
         let twoLineHeight = ceil(titleLabel.font.lineHeight + detailLabel.font.lineHeight)
             + 1 + Self.bodyVerticalInset * 2
@@ -98,6 +103,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         updateLineLayout(force: false)
+        fitDetail()
     }
 
     @objc private func handleDidBecomeActive() {
@@ -280,7 +286,6 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         textStack.axis = singleLine ? .horizontal : .vertical
         textStack.spacing = singleLine ? 8 : 1
         textStack.alignment = singleLine ? .center : .fill
-        // In one line the title gives way to how many more run.
         detailLabel.setContentCompressionResistancePriority(singleLine ? .required : .defaultLow, for: .horizontal)
         applyCurrentMode()
     }
@@ -304,14 +309,14 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             iconView.hide(when: singleLine)
             titleLabel.text = running.title
             elapsedLabel.configure(startedAt: running.startedAt, endedAt: running.endsAt)
-            elapsedLabel.hide(when: false)
+            // Which timer Stop ends comes first where there is no room for more.
+            elapsedLabel.hide(when: isInline && isAccessibilitySize)
             if showsMore {
-                let more = TimersText.more(running.otherRunningCount)
-                detailLabel.text = " · \(more)"
-                detailLabel.hide(when: false)
+                showDetail(singleLine
+                    ? [" · \(TimersText.moreShort(running.otherRunningCount))", ""]
+                    : [" · \(TimersText.more(running.otherRunningCount))"])
             } else {
-                detailLabel.text = nil
-                detailLabel.hide(when: true)
+                showDetail([""])
             }
             detailRow.hide(when: false)
 
@@ -343,14 +348,16 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             titleLabel.text = stopped.title
             elapsedLabel.hide(when: true)
             // One line has no room for the name, the note and how many more run.
-            detailLabel.text = AppStrings.localized(
+            let detail = AppStrings.localized(
                 !singleLine ? "timerBar.stoppedNotePlaceholder" : otherRunningCount > 0 ? "timer.stopped" : "timerBar.stoppedShort"
             )
             if otherRunningCount > 0 {
-                let more = TimersText.more(otherRunningCount)
-                detailLabel.text? += " · \(more)"
+                showDetail(singleLine
+                    ? ["\(detail) · \(TimersText.moreShort(otherRunningCount))", detail]
+                    : ["\(detail) · \(TimersText.more(otherRunningCount))"])
+            } else {
+                showDetail([detail])
             }
-            detailLabel.hide(when: false)
             detailRow.hide(when: false)
 
             bodyControl.hide(when: isEditingNote)
@@ -389,8 +396,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             titleLabel.text = resumeTitle
             elapsedLabel.hide(when: true)
             let subtitle = previous.detail(at: now)
-            detailLabel.text = subtitle
-            detailLabel.hide(when: singleLine)
+            showDetail([singleLine ? "" : subtitle])
             detailRow.hide(when: singleLine)
 
             configurePrimaryButton(
@@ -404,6 +410,22 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             bodyControl.largeContentTitle = resumeTitle
             bodyControl.largeContentImage = UIImage(systemName: previous.iconName)
         }
+    }
+
+    private func showDetail(_ texts: [String]) {
+        detailTexts = texts
+        fitDetail()
+    }
+
+    private func fitDetail() {
+        let other = elapsedLabel.isHidden ? 0 : elapsedLabel.intrinsicContentSize.width
+        let room = textStack.bounds.width - titleLabel.intrinsicContentSize.width - textStack.spacing - other
+        let text = detailTexts.first {
+            ($0 as NSString).size(withAttributes: [.font: detailLabel.font as Any]).width <= room
+        } ?? detailTexts.last
+        guard detailLabel.text != text else { return }
+        detailLabel.text = text
+        detailLabel.hide(when: text?.isEmpty != false)
     }
 
     private func configurePrimaryButton(symbol: String, tint: UIColor, label: String) {

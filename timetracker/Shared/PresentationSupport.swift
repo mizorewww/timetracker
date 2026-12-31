@@ -59,6 +59,10 @@ nonisolated enum TimersText {
         format("timers.more", count)
     }
 
+    static func moreShort(_ count: Int) -> String {
+        format("timers.moreShort", count)
+    }
+
     static func undo(_ undo: TimerUndo) -> String {
         format(undo.kind == .start ? "timers.undoStart" : "timers.undoStop", undo.taskTitle)
     }

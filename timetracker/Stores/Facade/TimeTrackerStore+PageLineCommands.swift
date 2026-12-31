@@ -52,10 +52,21 @@ extension TimeTrackerStore {
 
     /// Why the task has nothing to do on the day of the line.
     func obstacle(of line: PageLine) -> TaskTrackingObstacle? {
-        guard let taskID = line.taskID,
-              case let .refused(_, obstacle) = taskDomainStore.recurrence.day(of: taskID, on: line.dayKey, isPlanned: true)
-        else { return nil }
+        line.taskID.flatMap { obstacle(of: $0, on: line.dayKey) }
+    }
+
+    func obstacle(of taskID: UUID, on dayKey: String) -> TaskTrackingObstacle? {
+        guard case let .refused(_, obstacle) = taskDomainStore.recurrence.day(of: taskID, on: dayKey, isPlanned: true) else { return nil }
         return obstacle
+    }
+
+    /// Whether the task is still to be done on that day. A skipped or future day can be on a page, which says so.
+    func canPlan(_ taskID: UUID, on dayKey: String) -> Bool {
+        switch taskDomainStore.recurrence.day(of: taskID, on: dayKey) {
+        case let .task(id): task(for: id)?.isCompleted == false
+        case .missing: true
+        case let .refused(_, obstacle): obstacle != .noTaskOnDay
+        }
     }
 
     @discardableResult

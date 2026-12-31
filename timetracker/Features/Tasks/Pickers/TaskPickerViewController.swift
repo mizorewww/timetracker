@@ -142,8 +142,9 @@ final class TaskPickerViewController: SearchableListViewController {
             }
             let chosenID = chosenID(taskID)
             // Shown in the running section.
-            if mode == .timer, openedWith.timers.contains(where: { $0.taskID == chosenID }) { return false }
+            if mode == .timer, openedWith.timers.contains(where: { store.repeatingTaskID(for: $0.taskID) == taskID }) { return false }
             return availableTaskIDs.contains(chosenID) || selected.contains(taskID)
+                || (mode == .timer && isInTree == false && query.isEmpty == false && isWaitingForFirstDay(taskID))
         }
         func row(
             for taskID: UUID,
@@ -301,6 +302,11 @@ final class TaskPickerViewController: SearchableListViewController {
             }
         }
         return sections
+    }
+
+    /// It is found by searching, and says why it cannot be timed: a second one would be made otherwise.
+    private func isWaitingForFirstDay(_ taskID: UUID) -> Bool {
+        store.visibleTaskIDs.contains(taskID) && store.taskDomainStore.recurrence.completionObstacle(of: taskID) == .futureDay
     }
 
     private static let checklistChoiceID = "checklistChoice"
@@ -547,7 +553,7 @@ final class TaskPickerViewController: SearchableListViewController {
         if isCompactSuggestion == false {
             content.trailingCaption = subtaskProgress?.label
             content.checklist = store.checklistProgress(for: task)
-            if store.task(for: chosenID).map(store.isSkipped) == true {
+            if mode.isSkipped(chosenID, in: store) {
                 content.note = .init(symbol: "forward.end", text: AppStrings.localized("project.occurrences.status.skipped"))
             } else if store.isTaskRecurrenceTemplate(task) || store.isGeneratedRecurrenceTask(taskID: taskID) {
                 content.note = .init(symbol: "repeat", text: AppStrings.localized("task.recurrence.row.generated"))
@@ -566,6 +572,7 @@ final class TaskPickerViewController: SearchableListViewController {
         } else if isCompactSuggestion == false, let seconds = store.rollup(for: taskID)?.workedSeconds, seconds > 0 {
             content.workedSeconds = seconds
         }
+        if mode == .timer, isWaitingForFirstDay(taskID) { content.trailingCaption = AppStrings.localized("page.meta.notTimedYet") }
         // A timer is chosen outside the running section.
         if mode != .timer { content.isRunning = tree.map(store.showsRunningMark) ?? isRunning }
         content.isChosen = isSelected

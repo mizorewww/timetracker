@@ -7,9 +7,9 @@ enum TaskHierarchyPickerSelectionContext: Equatable {
     case timeRecord(isRunning: Bool)
     case classify(isRunning: Bool)
     case todayHeatmap
-    /// What is on the page of that day already is only found by searching. The
+    /// What can be done on that day. What is on its page already may only be found by searching. The
     /// timeline has none to leave out: it gives a time to those too.
-    case pageLineTask(besidesDay: String? = nil)
+    case pageLineTask(day: String, findsPlannedOnlyBySearch: Bool)
 }
 
 enum TaskHierarchyPickerMode: Equatable {
@@ -48,8 +48,14 @@ extension TaskHierarchyPickerMode {
     var isLocation: Bool { if case .location = self { true } else { false } }
 
     func taskIDsOnPage(in store: TimeTrackerStore) -> Set<UUID> {
-        guard case let .singleSelection(_, .pageLineTask(day?)) = self else { return [] }
+        guard case let .singleSelection(_, .pageLineTask(day, true)) = self else { return [] }
         return Set(store.visiblePageLines(forDayKey: day).compactMap(\.taskID))
+    }
+
+    /// On the day that is planned, or else its latest one.
+    func isSkipped(_ taskID: UUID, in store: TimeTrackerStore) -> Bool {
+        guard case let .singleSelection(_, .pageLineTask(day, _)) = self else { return store.task(for: taskID).map(store.isSkipped) == true }
+        return store.obstacle(of: taskID, on: day) == .skippedDay
     }
 
     /// Tasks the tree leaves out, which can still take time that has passed.
@@ -72,11 +78,8 @@ private extension TaskHierarchyPickerSelectionContext {
             store.recordableTaskIDs
         case .pomodoro, .timeRecord, .classify:
             store.trackableTaskIDs
-        case .pageLineTask:
-            // A skipped one can be on a page, which says that it is skipped.
-            store.trackableTaskIDs.union(
-                store.tasks.filter { store.isSkipped($0) && store.visibleTaskIDs.contains($0.id) }.map(\.id)
-            )
+        case let .pageLineTask(day, _):
+            store.visibleTaskIDs.filter { store.canPlan($0, on: day) }
         case .todayHeatmap:
             store.todayHeatmapSelectableTaskIDs
         }

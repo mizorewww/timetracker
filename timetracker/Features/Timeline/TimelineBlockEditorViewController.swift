@@ -291,8 +291,11 @@ final class TimelineBlockEditorViewController: EditorViewController {
     private func pushExistingTaskPicker() {
         view.endEditing(true)
         let selectedID = draft.selectedTaskID
+        let day = TaskRecurrenceDayKey.value(for: draft.day, timeZone: Calendar.current.timeZone)
         navigationController?.pushViewController(TaskPickerViewController(
-            context: actions.context, mode: .singleSelection(selectedTaskID: selectedID, context: .pageLineTask()), showsCancel: false,
+            context: actions.context,
+            mode: .singleSelection(selectedTaskID: selectedID, context: .pageLineTask(day: day, findsPlannedOnlyBySearch: false)),
+            showsCancel: false,
             onSelect: { [weak self] taskID in
                 guard let self else { return }
                 let oldTitle = draft.selectedTaskID.flatMap { self.store.task(for: $0)?.title }

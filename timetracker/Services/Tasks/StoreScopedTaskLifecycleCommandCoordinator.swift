@@ -138,7 +138,9 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
             let recurrence = try taskRepository.recurrenceFacts()
             for (id, completedAt) in change.tasks {
-                try taskRepository.setCompletedAt(taskID: id, recurrence: recurrence, now: now, recordingIn: &replaced) { _ in completedAt }
+                // One that repeats may have been done before it did.
+                let facts = recurrence.isRepeating(id) ? TaskRecurrenceFacts() : recurrence
+                try taskRepository.setCompletedAt(taskID: id, recurrence: facts, now: now, recordingIn: &replaced) { _ in completedAt }
             }
             try TaskRecurrenceService(context: context, deviceID: deviceID, now: now).removeDays(change.generatedDays)
             replaced.generatedDays = change.generatedDays

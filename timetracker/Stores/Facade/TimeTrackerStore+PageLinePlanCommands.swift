@@ -86,7 +86,7 @@ extension TimeTrackerStore {
     }
 
     /// The open tasks of a day that are not in it yet: those due, on the current day
-    /// also those due before, and the repeating ones that have the day.
+    /// also those due before, and the repeating ones that have the day. A day to come has the task that repeats itself.
     func openTasksToPlan(on dayInterval: DateInterval, now: Date = Date()) -> [TaskNode] {
         _ = taskReadModelRevision
         let dayKey = TaskRecurrenceDayKey.value(for: dayInterval.start, timeZone: .current)
@@ -94,10 +94,13 @@ extension TimeTrackerStore {
         let lines = scheduledPageLines(overlapping: dayInterval) + unscheduledTaskLines(forDayKey: dayKey)
         // A repeating task and its day are one.
         var seen = Set(lines.compactMap { $0.taskID.map(repeatingTaskID) })
+        let recurrence = taskDomainStore.recurrence
         return tasks.filter { task in
+            guard visibleTaskIDs.contains(task.id) else { return false }
+            if dayInterval.start > now, case .refused(_, .futureDay) = recurrence.day(of: task.id, on: dayKey) { return recurrence.isRepeating(task.id) }
             let actionTask = rowActionTarget(for: task).actionTask
-            guard visibleTaskIDs.contains(task.id), actionTask.isCompleted == false, isSkipped(actionTask) == false else { return false }
-            return taskDomainStore.recurrence.occurrence(ofTask: task.id)?.occurrenceDayKey == dayKey
+            guard actionTask.isCompleted == false, isSkipped(actionTask) == false else { return false }
+            return recurrence.occurrence(ofTask: task.id)?.occurrenceDayKey == dayKey
                 || task.dueAt.map { $0 >= dueFrom && $0 < dayInterval.end } == true
         }
         .sorted { ($0.dueAt ?? .distantFuture, $0.sortOrder, $0.title, $0.id) < ($1.dueAt ?? .distantFuture, $1.sortOrder, $1.title, $1.id) }

@@ -59,30 +59,32 @@ final class DayPageViewController: PageEditorViewController {
         return result
     }
 
-    /// What the timeline offers to plan for today, which is in no line of the text yet.
+    /// What the timeline offers to plan for the day, which is in no line of the text yet.
     private func alsoTodaySection(now: Date) -> ListSection? {
-        guard Calendar.current.isDate(selectedDay, inSameDayAs: now) else { return nil }
+        let isToday = Calendar.current.isDate(selectedDay, inSameDayAs: now)
+        guard isToday || selectedDay > now else { return nil }
         let tasks = store.openTasksToPlan(on: TimelineDateMath.dayInterval(for: selectedDay), now: now)
         guard tasks.isEmpty == false else { return nil }
         return ListSection(
             id: "alsoToday",
-            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.localized("today.also.title")),
+            headerConfiguration: SectionHeaderView.configuration(title: AppStrings.localized(isToday ? "today.also.title" : "today.also.dayTitle")),
             rows: tasks.map(alsoTodayRow),
             backgroundColor: .secondarySystemBackground
         )
     }
 
     private func alsoTodayRow(_ task: TaskNode) -> ListRow {
-        let actionTask = store.rowActionTarget(for: task).actionTask
+        let isToCome = selectedDay > Date() && store.isTaskRecurrenceTemplate(task)
         let due = task.dueAt.map { TimelineLinePresentation.Due($0, on: selectedDay, plannedEnd: nil) }
         let content = TaskLineRowView.Content(
             taskID: task.id,
             title: task.title,
-            isCompleted: false,
+            isRepeating: isToCome,
+            isCompleted: isToCome ? nil : false,
             colorHex: task.colorHex ?? ChecklistVisualSanitizer.defaultColor,
             detail: [store.parentPath(for: task), due?.text].compactMap { $0?.nilIfEmpty }.joined(separator: " · "),
             isLate: due?.isLate == true,
-            timerKind: taskTimerState(for: actionTask, isCompleted: false).timerKind,
+            timerKind: isToCome ? nil : taskTimerState(for: store.rowActionTarget(for: task).actionTask, isCompleted: false).timerKind,
             isInsertable: true
         )
         let insert = RowAction(
@@ -98,7 +100,7 @@ final class DayPageViewController: PageEditorViewController {
         }
         let actions = TaskActions(task: task, context: context, presenter: self) { [weak self] in self?.settle() }
         let skip = planActions.skipDayAction(taskID: task.id)
-        let menu = [insert] + actions.menu + [skip].compactMap(\.self)
+        let menu = [insert] + (isToCome ? [] : actions.menu) + [skip].compactMap(\.self)
         var row = ListRow(
             id: "alsoToday.\(task.id.uuidString)",
             content: [AnyHashable(content), menu.map(\.title)],

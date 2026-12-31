@@ -8,7 +8,8 @@ final class TaskLineRowView: UIView {
         let taskID: UUID
         let title: String
         var isRepeating = false
-        let isCompleted: Bool
+        /// Nil where there is nothing to tick yet.
+        let isCompleted: Bool?
         let colorHex: String
         let detail: String
         var isLate = false
@@ -126,14 +127,15 @@ final class TaskLineRowView: UIView {
         self.isSelecting = isSelecting
 
         completionButton.configure(
-            isCompleted: content.isCompleted,
+            isCompleted: content.isCompleted == true,
             colorHex: content.colorHex,
             animated: isSame && window != nil
         )
         completionButton.accessibilityLabel = content.title
         for view in [completionButton, insertButton, timerButton] {
-            view.alpha = isSelecting ? 0 : 1
-            view.isUserInteractionEnabled = isSelecting == false
+            let isShown = isSelecting == false && (view !== completionButton || content.isCompleted != nil)
+            view.alpha = isShown ? 1 : 0
+            view.isUserInteractionEnabled = isShown
         }
 
         showTitle(content)
@@ -166,7 +168,7 @@ final class TaskLineRowView: UIView {
     private func showTitle(_ content: Content) {
         let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
         let title = NSMutableAttributedString(
-            attributedString: .strikethrough(content.title, completed: content.isCompleted, font: font)
+            attributedString: .strikethrough(content.title, completed: content.isCompleted == true, font: font)
         )
         if content.isRepeating, let image = UIImage(systemName: "repeat") {
             title.append(NSAttributedString(string: " ", attributes: [.font: font]))

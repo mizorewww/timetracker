@@ -293,7 +293,9 @@ final class TimelinePlanActions {
 
     /// Skips the day of a repeating task that is in no line yet.
     func skipDayAction(taskID: UUID) -> RowAction? {
-        store.task(for: taskID).flatMap(store.occurrenceSkip(for:)).flatMap { $0.isSkipped ? nil : context.skipAction($0) }
+        // One that repeats stands for a day to come.
+        guard let task = store.task(for: taskID), store.isTaskRecurrenceTemplate(task) == false else { return nil }
+        return store.occurrenceSkip(for: task).flatMap { $0.isSkipped ? nil : context.skipAction($0) }
     }
 
     /// Completes or skips the day of a repeating task that is not planned yet.

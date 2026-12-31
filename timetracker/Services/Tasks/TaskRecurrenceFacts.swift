@@ -114,9 +114,8 @@ nonisolated struct TaskRecurrenceFacts {
         }
         // Between two days of a weekly or monthly task, the one that is still due.
         if let named, named.occurrenceDayKey == scheduled { return task(named) }
-        if scheduled == dayKey, dayKey > todayKey { return .refused(templateID, .futureDay) }
-        let isMissing = scheduled == dayKey && dayKey >= startDayKeys[templateID] ?? "" && isUnsynced == false
-        return isMissing ? .missing(rule) : .refused(templateID, .noTaskOnDay)
+        guard scheduled == dayKey, dayKey >= startDayKeys[templateID] ?? "", isUnsynced == false else { return .refused(templateID, .noTaskOnDay) }
+        return dayKey > todayKey ? .refused(templateID, .futureDay) : .missing(rule)
     }
 
     /// The task that a row of `taskID` acts on: a repeating one on its latest day.

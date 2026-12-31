@@ -21795,6 +21795,29 @@
         }
       }
     },
+    "today.also.dayTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also on This Day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这天还有"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這天還有"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "today.also.insert": {
       "extractionState": "manual",
       "localizations": {

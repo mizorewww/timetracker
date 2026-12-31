@@ -11300,7 +11300,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%1$@”: %2$@"
+            "value": "“%1$@” · %2$@"
           }
         },
         "zh-Hans": {

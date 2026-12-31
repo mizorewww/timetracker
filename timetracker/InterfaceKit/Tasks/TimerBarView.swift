@@ -28,7 +28,9 @@ final class TimerBarView: UIView, UITextFieldDelegate {
     private let detailRow = UIStackView()
     private let textStack = UIStackView()
     private let bodyControl = UIControl()
+    private let noteTitleLabel = UILabel()
     private let noteField = UITextField()
+    private lazy var noteStack = UIStackView(arrangedSubviews: [noteTitleLabel, noteField])
     private let primaryButton = UIButton(configuration: .plain())
     private let contentStack = UIStackView()
 
@@ -212,7 +214,11 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         noteField.borderStyle = .none
         noteField.delegate = self
         noteField.accessibilityIdentifier = "timerBar.noteField"
-        noteField.isHidden = true
+        noteTitleLabel.font = Theme.font(.caption1)
+        noteTitleLabel.textColor = .secondaryLabel
+        noteTitleLabel.adjustsFontForContentSizeCategory = true
+        noteStack.axis = .vertical
+        noteStack.isHidden = true
         noteField.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             store.recentlyStoppedDraftNote = noteField.text ?? ""
@@ -231,12 +237,12 @@ final class TimerBarView: UIView, UITextFieldDelegate {
 
         let bodyContainer = UIView()
         bodyContainer.addSubview(bodyControl)
-        bodyContainer.addSubview(noteField)
+        bodyContainer.addSubview(noteStack)
         bodyControl.snp.makeConstraints { $0.edges.equalToSuperview() }
-        noteField.snp.makeConstraints { make in
+        noteStack.snp.makeConstraints { make in
             make.leading.equalToSuperview().inset(14)
             make.trailing.equalToSuperview().inset(6)
-            make.top.bottom.equalToSuperview().inset(4)
+            make.top.bottom.equalToSuperview().inset(6)
         }
         bodyContainer.setContentHuggingPriority(.fittingSizeLevel, for: .horizontal)
         bodyContainer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -284,7 +290,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         switch currentMode {
         case .hidden:
             elapsedLabel.stop()
-            noteField.hide(when: true)
+            noteStack.hide(when: true)
             bodyControl.hide(when: false)
             bodyControl.accessibilityValueBlock = nil
             bodyControl.accessibilityValue = nil
@@ -293,7 +299,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             let showsMore = running.otherRunningCount > 0
 
             bodyControl.hide(when: false)
-            noteField.hide(when: true)
+            noteStack.hide(when: true)
             iconView.configure(running.visual)
             iconView.hide(when: singleLine)
             titleLabel.text = running.title
@@ -348,8 +354,10 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             detailRow.hide(when: false)
 
             bodyControl.hide(when: isEditingNote)
-            noteField.hide(when: isEditingNote == false)
-            noteField.placeholder = String(format: AppStrings.localized("timerBar.notePlaceholderFormat"), stopped.title)
+            noteStack.hide(when: isEditingNote == false)
+            noteTitleLabel.text = stopped.title
+            noteField.placeholder = AppStrings.localized("timerBar.notePlaceholder")
+            noteField.accessibilityLabel = stopped.title
 
             if isEditingNote {
                 configurePrimaryButton(
@@ -373,14 +381,14 @@ final class TimerBarView: UIView, UITextFieldDelegate {
         case let .idle(previous):
             elapsedLabel.stop()
             bodyControl.hide(when: false)
-            noteField.hide(when: true)
+            noteStack.hide(when: true)
             iconView.configure(TaskVisualPresentation(iconName: previous.iconName, colorHex: previous.colorHex))
             iconView.hide(when: singleLine)
 
             let resumeTitle = String(format: AppStrings.localized("timerBar.resumeTitleFormat"), previous.title)
             titleLabel.text = resumeTitle
             elapsedLabel.hide(when: true)
-            let subtitle = previous.note ?? TimeDisplayFormatter.stoppedAgo(previous.endedAt, now: now)
+            let subtitle = previous.detail(at: now)
             detailLabel.text = subtitle
             detailLabel.hide(when: singleLine)
             detailRow.hide(when: singleLine)
@@ -392,9 +400,7 @@ final class TimerBarView: UIView, UITextFieldDelegate {
             )
             bodyControl.accessibilityLabel = resumeTitle
             bodyControl.accessibilityValue = nil
-            bodyControl.accessibilityValueBlock = {
-                previous.note ?? TimeDisplayFormatter.stoppedAgo(previous.endedAt, now: Date())
-            }
+            bodyControl.accessibilityValueBlock = { previous.detail(at: Date()) }
             bodyControl.largeContentTitle = resumeTitle
             bodyControl.largeContentImage = UIImage(systemName: previous.iconName)
         }

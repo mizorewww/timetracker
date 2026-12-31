@@ -23,8 +23,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             undoManager.groupsByEvent = false
             undoManager.disableUndoRegistration()
         }
-        // Initialize the guide before any keyboard opens so toasts on any host track it immediately.
-        window.keyboardLayoutGuide.usesBottomSafeArea = false
         let coordinator = SceneCoordinator(undoManager: window.undoManager)
         self.coordinator = coordinator
         #if targetEnvironment(macCatalyst)

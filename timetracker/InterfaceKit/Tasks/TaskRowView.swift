@@ -43,6 +43,8 @@ struct TaskRowContent: Hashable {
     var context = TaskIdentityPresentation.Context.standard
     var depth = 0
     var disclosure = Disclosure.none
+    /// Where a tap on the row chooses the task, the chevron keeps to the other end.
+    var isDisclosureTrailing = false
     var checklist: ChecklistProgress?
     /// Optional compact trailing label used by the sidebar (e.g. "3/8"
     /// subtask count or completion date), never truncated.
@@ -114,9 +116,9 @@ extension ListRow {
                 ViewConfiguration<TaskRowView>(
                     insets: .init(
                         top: style == .list ? 9 : 0,
-                        leading: content.disclosure == .none ? 16 : 2,
+                        leading: content.disclosure == .none || content.isDisclosureTrailing ? 16 : 2,
                         bottom: style == .list ? 9 : 0,
-                        trailing: content.timer == nil ? 16 : 8
+                        trailing: content.timer == nil && content.isDisclosureTrailing == false ? 16 : 8
                     ),
                     minimumHeight: minimumHeight,
                     make: { TaskRowView(style: style) },
@@ -220,7 +222,8 @@ final class TaskRowView: UIView {
     private func show(_ content: TaskRowContent, previous: TaskRowContent?) {
         let text = content.identity.text(for: content.context)
         let hasChildren = content.disclosure == .collapsed || content.disclosure == .expanded
-        disclosureSlot.hide(when: content.disclosure == .none)
+        row.insertArrangedSubview(disclosureSlot, at: content.isDisclosureTrailing ? row.arrangedSubviews.count - 1 : 0)
+        disclosureSlot.hide(when: content.disclosure == .none || content.isDisclosureTrailing && hasChildren == false)
         disclosure.hide(when: hasChildren == false)
         disclosure.configure(
             isExpanded: content.disclosure == .expanded,

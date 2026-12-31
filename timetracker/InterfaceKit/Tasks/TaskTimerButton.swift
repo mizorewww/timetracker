@@ -196,9 +196,11 @@ extension SceneContext {
             message: String(format: AppStrings.localized(messageKey), taskTitle, stopped)
         ) { [feedbackRouter, store] in
             do {
-                return try store.undoTimerChange(change).events.isEmpty
-                    ? .refused(AppStrings.localized("undo.refused.timerChanged"))
-                    : .undone
+                guard try store.undoTimerChange(change).events.isEmpty == false else {
+                    return .refused(AppStrings.localized("undo.refused.timerChanged"))
+                }
+                // A focus that goes on may have come to its end meanwhile.
+                return store.reconcileActivePomodoro() ? .undoneBut(AppStrings.localized("undo.notice.focusEnded")) : .undone
             } catch let error as SegmentMutationError {
                 return .refused(error.localizedDescription)
             } catch {

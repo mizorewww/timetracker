@@ -40,7 +40,7 @@ nonisolated extension AnalyticsStore {
                     ?? (categoryID == unassigned ? TrackedTaskDisplay.unassignedTitle : AppStrings.localized("task.noCategory")),
                 subtitle: AppStrings.localized("analytics.group.category"),
                 visual: TaskVisualPresentation(
-                    iconName: category?.iconName ?? UnassignedTask.iconName, colorHex: category?.colorHex ?? UnassignedTask.colorHex
+                    iconName: category?.iconName ?? (categoryID == unassigned ? UnassignedTask.iconName : "tray"), colorHex: category?.colorHex ?? UnassignedTask.colorHex
                 ),
                 items: items
             )

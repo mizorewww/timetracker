@@ -9,6 +9,8 @@ struct PreviousTimer: Equatable, Sendable {
     let colorHex: String
     let endedAt: Date
     let note: String?
+    /// It was a focus that came to its end, and was not stopped.
+    let isFinishedFocus: Bool
 }
 
 /// The timer stopped last on this device. What it was is read from its record,
@@ -87,7 +89,8 @@ extension TimeTrackerStore {
             iconName: display.visual.symbolName,
             colorHex: display.visual.colorHex,
             endedAt: segment.endedAt ?? segment.startedAt,
-            note: UserText.note(session?.note)
+            note: UserText.note(session?.note),
+            isFinishedFocus: pomodoroRuns.contains { $0.taskID == segment.taskID && $0.lastFocusFinishedAt == segment.endedAt }
         )
     }
 

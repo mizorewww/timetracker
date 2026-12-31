@@ -112,8 +112,7 @@ final class PageLineView: UIView {
             // Left empty, the line keeps the name of its task.
             line.taskID == nil ? nil : task?.title
         }
-        let kindKey = switch line.kind { case .heading: "page.toolbar.heading"; case .text: "page.toolbar.text"; case .task: "page.toolbar.task" }
-        textView.accessibilityLabel = AppStrings.localized(kindKey)
+        textView.accessibilityLabel = AppStrings.localized(line.kind.titleKey)
 
         if editor.supportsIndentation {
             textView.onIndent = { [weak self] in if let id = self?.lineID { self?.editor?.didIndent(id) } }

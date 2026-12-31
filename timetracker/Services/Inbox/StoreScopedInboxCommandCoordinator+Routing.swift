@@ -25,10 +25,8 @@ nonisolated struct InboxManualRouteOutcome: Equatable, Sendable {
     var created: TaskEditorDraft?
     var checklistItemID: UUID?
 
-    var isNewTask: Bool { created != nil }
-
     var events: Set<StoreDomainEvent> {
-        [.inboxChanged, isNewTask ? .tasksChanged : .checklistChanged]
+        [.inboxChanged, created != nil ? .tasksChanged : .checklistChanged]
     }
 }
 

@@ -268,24 +268,19 @@ final class InboxViewController: ListViewController {
 
     @discardableResult
     private func route(_ baseline: InboxManualRouteBaseline, to destination: InboxManualRouteDestination?) -> Bool {
-        let destinationName: String = switch destination {
-        case let .category(categoryID):
-            store.taskCategory(for: categoryID)?.title ?? AppStrings.localized("task.noCategory")
-        case nil:
-            AppStrings.localized("task.noCategory")
-        case let .childTask(parentTaskID):
-            store.task(for: parentTaskID)?.title ?? ""
-        case let .checklist(taskID):
-            store.task(for: taskID)?.title ?? ""
+        let (messageKey, name): (String, String?) = switch destination {
+        case let .category(categoryID): ("inbox.filed.taskFormat", store.taskCategory(for: categoryID)?.title)
+        case nil: ("inbox.filed.taskFormat", nil)
+        case let .childTask(parentTaskID): ("inbox.filed.subtaskFormat", store.task(for: parentTaskID)?.title)
+        case let .checklist(taskID): ("inbox.filed.checklistFormat", store.task(for: taskID)?.title)
         }
         let itemTitle = store.openInboxItems.first(where: { $0.id == baseline.itemID })?.title ?? ""
         guard let outcome = context.feedbackRouter.perform({
             try self.store.routeInboxItem(baseline: baseline, destination: destination)
         }) else { return false }
-        let messageKey = outcome.isNewTask ? "inbox.filed.format" : "inbox.filed.checklistFormat"
         context.registerUndo(
             name: String(format: AppStrings.localized("undo.inbox.filedFormat"), itemTitle),
-            message: String(format: AppStrings.localized(messageKey), destinationName)
+            message: String(format: AppStrings.localized(messageKey), name ?? AppStrings.localized("task.noCategory"))
         ) {
             try $0.undoRouteInboxItem(itemID: baseline.itemID, outcome: outcome)
             return true

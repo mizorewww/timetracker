@@ -1,5 +1,15 @@
 import Foundation
 
+extension PageLineKind {
+    var titleKey: String {
+        switch self {
+        case .text: "page.toolbar.text"
+        case .heading: "page.toolbar.heading"
+        case .task: "page.toolbar.task"
+        }
+    }
+}
+
 /// One line of a page as the editor holds it. Knows no day and no project.
 struct PageEditorLine: Identifiable, Hashable {
     struct Task: Hashable {
@@ -177,11 +187,8 @@ extension [PageEditorLine] {
     func mergingUp(lineID: UUID) -> EditResult? {
         guard let index = firstIndex(where: { $0.id == lineID }) else { return nil }
         var next = self
-        if next[index].isStep, next[index].isBlank, let title = next[index].task?.title {
-            next[index].isStep = false
-            next[index].text = title
-            return EditResult(lines: next, focus: (lineID, (title as NSString).length))
-        }
+        // It is cleared once the caret leaves. The name of the task is another text.
+        if next[index].isStep, next[index].isBlank { return nil }
         if next[index].kind == .task, next[index].parentID != nil, let outdented = outdenting(lineID: lineID) {
             return EditResult(lines: outdented, focus: (lineID, 0))
         }

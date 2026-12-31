@@ -59,7 +59,8 @@ final class TaskQuantityGoalViewController: EditorViewController {
                     }
                 ),
         ]
-        if hasUnsavedChanges, let error {
+        // What is not filled in yet is not wrong.
+        if draft.targetAmount != 0, UserText.singleLine(draft.unitLabel).isEmpty == false, let error {
             rows.append(.message(id: "validation", text: error.localizedDescription))
         }
         var sections = [ListSection(

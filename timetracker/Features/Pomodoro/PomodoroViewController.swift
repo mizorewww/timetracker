@@ -193,19 +193,25 @@ final class PomodoroViewController: ListViewController {
         let rows = store.pomodoroRuns.filter { $0.id != store.activePomodoroRun?.id }.prefix(5).map { run in
             let (symbol, tint): (String, UIColor) = switch run.state {
             case .completed: ("checkmark.circle.fill", .systemGreen)
-            case .cancelled: ("xmark.circle.fill", .systemRed)
+            case .cancelled: ("stop.circle.fill", .secondaryLabel)
             case .focusing: ("flame.fill", Theme.focus)
             case .shortBreak, .longBreak: ("cup.and.saucer.fill", Theme.breakTime)
             case .planned: ("timer", .secondaryLabel)
             case .interrupted: ("exclamationmark.circle.fill", .secondaryLabel)
             }
             let rounds = "\(run.completedFocusRounds)/\(run.targetRounds) \(AppStrings.localized("pomodoro.roundUnit"))"
+            let recorded = store.ledgerDomainStore.segments(forTaskIDs: [run.taskID]).filter(run.isRecorded).reduce(0) {
+                $0 + TrackedTimePolicy.elapsedSeconds(startedAt: $1.startedAt, endedAt: $1.endedAt, now: Date())
+            }
             return ListRow.detail(id: "run.\(run.id)", DetailRow(
                 icon: .init(symbol: symbol, tint: tint),
                 title: store.taskTitle(for: run),
                 lines: [
                     store.task(for: run.taskID).flatMap(store.parentPath(for:)).map { .caption($0) },
-                    .caption("\(store.pomodoroStateLabel(for: run)) · \(rounds)"),
+                    .caption([
+                        store.pomodoroStateLabel(for: run),
+                        String(format: AppStrings.localized("pomodoro.recordedFormat"), DurationFormatter.compact(recorded)), rounds,
+                    ].joined(separator: " · ")),
                 ].compactMap(\.self),
                 value: run.endedAt.map { TimeDisplayFormatter.monthDayHourMinute($0) }
             ))

@@ -17,7 +17,7 @@ final class TaskPickerViewController: SearchableListViewController {
     private let onCreateTask: (() -> Void)?
     private let onEditRunningSegment: ((UUID) -> Void)?
     let onSelectCategory: (UUID?) -> Void
-    let onChecklist: ((UUID) -> Void)?
+    private let onChecklist: ((UUID) -> Void)?
     private var expandedTaskIDs: Set<UUID> = []
     private var revealedTaskIDs = Set<UUID>()
     /// Keeps the suggestion order fixed for the lifetime of this picker sheet.
@@ -26,15 +26,11 @@ final class TaskPickerViewController: SearchableListViewController {
     /// time, so a timer that is stopped here keeps its row, where it can go on beside the others.
     private var openedWith: (timers: [(segmentID: UUID, taskID: UUID)], previous: PreviousTimer?)
     /// Whether the task that is chosen stops the running ones.
-    private lazy var alongsideControl: UISegmentedControl = {
-        let control = UISegmentedControl(items: [
-            AppStrings.localized("timer.picker.action.switch"), AppStrings.localized("timer.action.startAlongside"),
-        ])
-        control.selectedSegmentIndex = 0
-        control.accessibilityIdentifier = "timer.picker.alongside"
-        control.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
-        return control
-    }()
+    private lazy var alongsideControl = choiceControl(
+        ["timer.picker.action.switch", "timer.action.startAlongside"], identifier: "timer.picker.alongside"
+    )
+    /// Whether the task that is chosen gets a subtask or an item of its checklist.
+    private lazy var checklistControl = choiceControl(["task.swipe.subtask", "editor.checklist.title"], identifier: "taskLocation.checklist")
 
     private lazy var footerLabel: UILabel = {
         let label = UILabel()
@@ -53,6 +49,17 @@ final class TaskPickerViewController: SearchableListViewController {
         store.timerPickerMode == .switchTimer && alongsideControl.selectedSegmentIndex == 1
     }
 
+    private var addsToChecklist: Bool { onChecklist != nil && checklistControl.selectedSegmentIndex == 1 }
+
+    /// What a tap on a task does, in the place of the title.
+    private func choiceControl(_ titleKeys: [String], identifier: String) -> UISegmentedControl {
+        let control = UISegmentedControl(items: titleKeys.map(AppStrings.localized))
+        control.selectedSegmentIndex = 0
+        control.accessibilityIdentifier = identifier
+        control.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
+        return control
+    }
+
     /// - Parameters:
     ///   - onSelect: receives the tapped task; not called in timer mode, which
     ///     starts the task itself.
@@ -62,7 +69,7 @@ final class TaskPickerViewController: SearchableListViewController {
     ///     tapping a running row in timer mode.
     ///   - onSelectCategory: receives the tapped category in location mode; nil
     ///     for no category.
-    ///   - onChecklist: adds a menu with "Add to Checklist" to each task.
+    ///   - onChecklist: lets the user choose to add to the checklist of the tapped task instead.
     init(
         context: SceneContext,
         title: String? = nil,
@@ -127,7 +134,11 @@ final class TaskPickerViewController: SearchableListViewController {
             openedWith.timers[index].segmentID = segment.id
         }
         title = customTitle ?? mode.selectionContext?.navigationTitle ?? store.timerPickerMode.title
-        navigationItem.titleView = mode == .timer && store.timerPickerMode == .switchTimer ? alongsideControl : nil
+        navigationItem.titleView = if onChecklist != nil {
+            checklistControl
+        } else {
+            mode == .timer && store.timerPickerMode == .switchTimer ? alongsideControl : nil
+        }
         let selected = mode.selectedTaskIDs
         for taskID in selected.subtracting(revealedTaskIDs) {
             expandedTaskIDs.formUnion(store.ancestorTaskIDs(for: taskID))
@@ -202,7 +213,8 @@ final class TaskPickerViewController: SearchableListViewController {
 
         let matches = query.isEmpty ? nil : store.taskSearchResults(matching: query).map(\.id)
         var sections: [ListSection] = []
-        if case let .location(current, _) = mode {
+        // A category has no checklist.
+        if case let .location(current, _) = mode, addsToChecklist == false {
             sections.append(categorySection(current: current, hasMatchingTasks: matches?.contains {
                 isShown($0, isInTree: false)
             } ?? true))
@@ -503,18 +515,12 @@ final class TaskPickerViewController: SearchableListViewController {
             accessibilityHint = isLimitReached
                 ? mode.limitReachedHint
                 : (isEnabled ? mode.selectionContext?.selectionHint : unavailableReason)
-            let select = { [onSelect] in
+            let select = { [choose = (addsToChecklist ? onChecklist : nil) ?? onSelect] in
                 UISelectionFeedbackGenerator().selectionChanged()
-                onSelect(chosenID)
+                choose(chosenID)
             }
             onTimer = select
             onRowSelect = select
-            if let onChecklist {
-                menu = [RowAction(title: AppStrings.localized("inbox.route.checklistItem"), symbol: "checklist") {
-                    UISelectionFeedbackGenerator().selectionChanged()
-                    onChecklist(taskID)
-                }]
-            }
         } else {
             let kind: TaskTimerActionKind = isRunning
                 ? .stop
@@ -546,6 +552,7 @@ final class TaskPickerViewController: SearchableListViewController {
             content.context = .hierarchical
             content.depth = tree.depth
             content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
+            if case .location = mode { content.isDisclosureTrailing = true }
         }
         // The same count as in the project list, which leaves out checklists.
         let subtaskProgress = isCompactSuggestion ? nil : store.subtaskProgress(for: taskID)
@@ -598,7 +605,6 @@ final class TaskPickerViewController: SearchableListViewController {
             onSelect: onRowSelect
         )
         row.menu = menu
-        if onChecklist != nil { row.menuButtonTitle = task.title }
         return row
     }
 

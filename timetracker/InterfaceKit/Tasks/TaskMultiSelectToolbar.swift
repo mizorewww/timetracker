@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// Shared navigation Done button and toolbar items for multi-selecting
@@ -52,15 +53,15 @@ final class TaskMultiSelectToolbar {
     }()
 
     /// Why Archive and Delete are dimmed, right above them.
-    private lazy var reasonLabel: UILabel = {
-        let label = UILabel()
-        label.text = AppStrings.localized("tasks.selection.stopFirst")
-        label.font = .preferredFont(forTextStyle: .footnote)
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = .secondaryLabel
-        label.textAlignment = .center
-        label.numberOfLines = 0
-        return label
+    private lazy var reasonBar: UIView = {
+        let bar = UIView(), reason = ToastView(message: AppStrings.localized("tasks.selection.stopFirst"))
+        bar.addSubview(reason)
+        reason.snp.makeConstraints { make in
+            make.verticalEdges.centerX.equalToSuperview()
+            make.width.lessThanOrEqualToSuperview().offset(-32)
+        }
+        bar.isUserInteractionEnabled = false
+        return bar
     }()
 
     private(set) lazy var items: [UIBarButtonItem] = [
@@ -98,7 +99,7 @@ final class TaskMultiSelectToolbar {
         let hasActiveTimer = tasks.contains {
             context.store.hasActiveTimer(inTaskSubtree: $0.id)
         }
-        presenter.bottomBar = hasActiveTimer ? reasonLabel : nil
+        presenter.bottomBar = hasActiveTimer ? reasonBar : nil
         completeItem.isEnabled = hasSelection && hasIncomplete
         moveItem.isEnabled = hasSelection
         archiveItem.isEnabled = hasSelection && hasActiveTimer == false

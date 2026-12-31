@@ -174,7 +174,10 @@ struct TaskActions {
                 ids.count
             )
         if completes, ids.count == 1 { message = context.store.completedMessage(message, taskID: first.id) }
-        context.registerUndo(name: actionName, message: message) {
+        let day = ids.count == 1 ? context.store.taskDomainStore.recurrence.occurrence(ofTask: first.id)?.occurrenceDayKey : nil
+        context.registerUndo(
+            name: actionName, about: day.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: .autoupdatingCurrent) }, message: message
+        ) {
             try $0.restoreCompletion(change)
             return true
         }

@@ -20,7 +20,7 @@ final class ToastView: UIVisualEffectView {
             make.centerX.equalTo(page.view.safeAreaLayoutGuide)
             make.width.lessThanOrEqualTo(page.view.safeAreaLayoutGuide).offset(-32)
             make.width.lessThanOrEqualTo(520)
-            make.bottom.lessThanOrEqualTo(window.keyboardLayoutGuide.snp.top).offset(-12)
+            make.bottom.lessThanOrEqualTo(page.view.keyboardLayoutGuide.snp.top).offset(-12)
             // Weak, so that it does not pull the bar down.
             make.bottom.equalTo(bottomBar?.snp.top ?? page.view.safeAreaLayoutGuide.snp.bottom).offset(-12).priority(.low)
             // Where it was, once another page took the place of this one.
@@ -44,7 +44,8 @@ final class ToastView: UIVisualEffectView {
         }
     }
 
-    private init(message: String) {
+    /// Also for what a page says as long as it is so.
+    init(message: String) {
         let glass = UIGlassEffect(style: .regular)
         // The rows behind it are text as well.
         glass.tintColor = .systemBackground.withAlphaComponent(0.8)

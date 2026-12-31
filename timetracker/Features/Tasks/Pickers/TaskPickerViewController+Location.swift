@@ -20,7 +20,6 @@ extension TaskPickerViewController {
             if hasMatchingTasks == false { section.footer = AppStrings.localized("taskLocation.searchNoMatches") }
         } else {
             section.rows = categories.map { categoryRow(for: $0, current: current) } + [newCategoryRow]
-            if query.isEmpty, onChecklist != nil { section.footer = AppStrings.localized("inbox.file.footer") }
         }
         return section
     }

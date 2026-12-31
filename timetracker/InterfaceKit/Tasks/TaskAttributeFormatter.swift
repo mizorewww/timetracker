@@ -290,7 +290,7 @@ nonisolated enum TaskAttributeFormatter {
         }
         return String(
             format: AppStrings.localized("task.attr.planned.valueFormat"),
-            places.joined(separator: AppStrings.localized("task.recurrence.summary.weekdaySeparator"))
+            places.joined(separator: AppStrings.localized("common.listSeparator"))
         )
     }
 

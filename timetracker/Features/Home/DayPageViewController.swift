@@ -28,6 +28,7 @@ final class DayPageViewController: PageEditorViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        collectionView.backgroundColor = .systemBackground
         collectionView.accessibilityIdentifier = "home.view"
     }
 

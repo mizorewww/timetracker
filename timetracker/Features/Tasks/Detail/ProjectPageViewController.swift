@@ -115,6 +115,7 @@ final class ProjectPageViewController: PageEditorViewController {
         super.viewDidLoad()
         collectionView.selfSizingInvalidation = .enabled
         view.backgroundColor = .systemBackground
+        collectionView.backgroundColor = .systemBackground
         collectionView.accessibilityIdentifier = "task.detail"
         favoriteItem.accessibilityIdentifier = "project.nav.favorite"
         navigationItem.rightBarButtonItems = [moreItem, .fixedSpace(Self.barItemSpacing), favoriteItem, selectItem]

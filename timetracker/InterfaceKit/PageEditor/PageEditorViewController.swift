@@ -245,7 +245,7 @@ class PageEditorViewController: ListViewController {
     }
 
     func presentFieldAlert(
-        title: String, message: String?, text: String, placeholder: String, clearTitle: String?,
+        title: String, message: String?, text: String, placeholder: String, unit: String? = nil, clearTitle: String?,
         keyboard: UIKeyboardType, onSave: @escaping (String?) -> Void
     ) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
@@ -254,6 +254,14 @@ class PageEditorViewController: ListViewController {
             field.placeholder = placeholder
             field.keyboardType = keyboard
             field.clearButtonMode = .whileEditing
+            if let unit {
+                let label = UILabel()
+                label.text = unit
+                label.font = .preferredFont(forTextStyle: .body)
+                label.textColor = .secondaryLabel
+                field.rightView = label
+                field.rightViewMode = .always
+            }
             if keyboard == .default { field.autocapitalizationType = .sentences }
         }
         alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))

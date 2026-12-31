@@ -222,7 +222,7 @@ final class DayPageViewController: PageEditorViewController {
             RowAction(title: stepTitle, symbol: "pencil.line") { [weak self] in
                 self?.presentStepAlert(for: line.id)
             },
-            RowAction(title: AppStrings.localized("task.attr.estimate"), symbol: "clock") { [weak self] in
+            RowAction(title: AppStrings.localized("task.attr.estimate"), symbol: "hourglass") { [weak self] in
                 self?.presentEstimateAlert(for: line.id)
             },
             RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [weak self] in
@@ -256,7 +256,7 @@ final class DayPageViewController: PageEditorViewController {
             // The step itself is the text of the line.
             PageLineField(name: step, symbol: "pencil.line", value: line.isStep ? step : nil) { [weak self] in self?.presentStepAlert(for: line.id) },
             PageLineField(
-                name: AppStrings.localized("task.attr.estimate"), symbol: "clock",
+                name: AppStrings.localized("task.attr.estimate"), symbol: "hourglass",
                 value: TaskAttributeFormatter.estimateText(minutes: store.pageLine(id: line.id)?.minutes)
             ) { [weak self] in self?.presentEstimateAlert(for: line.id) },
         ]
@@ -352,6 +352,7 @@ final class DayPageViewController: PageEditorViewController {
             message: task?.title.nilIfEmpty,
             text: current.map(String.init) ?? "",
             placeholder: AppStrings.localized("page.estimateEditor.placeholder"),
+            unit: AppStrings.localized("page.estimateEditor.unit"),
             clearTitle: current == cleared ? nil : AppStrings.localized("page.estimateEditor.clear"),
             keyboard: .numberPad
         ) { [weak self] raw in

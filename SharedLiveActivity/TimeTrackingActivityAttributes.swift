@@ -25,6 +25,15 @@ nonisolated struct LiveActivityTimer: Codable, Hashable, Sendable {
     func isSettled(isStale: Bool) -> Bool {
         isStale || settlesAt.map { $0 <= Date() } ?? true
     }
+
+    /// The system draws it only once more by itself: when a focus ends, unless Undo has to go
+    /// or a Stop to come back before.
+    var redrawsAt: Date? {
+        let slots = slots ?? []
+        let mustSettle = undo != nil || slots.contains { $0.isHeld && $0.stoppedAt == nil }
+        let endsAt = slots.filter { $0.stoppedAt == nil }.compactMap(\.timer.endsAt).min()
+        return mustSettle ? settlesAt : endsAt ?? settlesAt
+    }
 }
 
 #if !targetEnvironment(macCatalyst)

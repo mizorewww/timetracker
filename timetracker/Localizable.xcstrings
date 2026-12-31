@@ -21703,29 +21703,6 @@
         }
       }
     },
-    "timerBar.focusFinished": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Focus finished"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "专注已完成"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "專注已完成"
-          }
-        }
-      }
-    },
     "timerBar.focusFinishedAgoFormat": {
       "extractionState": "manual",
       "localizations": {

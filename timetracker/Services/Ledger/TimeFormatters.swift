@@ -117,7 +117,7 @@ enum TimeDisplayFormatter {
     ) -> String {
         let elapsed = now.timeIntervalSince(date)
         guard elapsed >= 60 else {
-            return AppStrings.localized(isFinishedFocus ? "timerBar.focusFinished" : "timerBar.stoppedJustNow")
+            return isFinishedFocus ? TimersText.focusFinished : AppStrings.localized("timerBar.stoppedJustNow")
         }
         let formatter = RelativeDateTimeFormatter()
         formatter.calendar = calendar

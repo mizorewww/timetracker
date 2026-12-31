@@ -65,6 +65,11 @@ nonisolated struct SystemSurfaceTimerSnapshot: Codable, Hashable, Identifiable, 
     var endsAt: Date?
     var colorHex: String?
     var iconName: String?
+
+    /// A focus that ran its time. The app has yet to stop it.
+    func isFinished(at date: Date) -> Bool {
+        endsAt.map { $0 <= date } ?? false
+    }
 }
 
 /// The latest start or stop, as long as the widget and the Live Activity offer to undo it.
@@ -110,12 +115,12 @@ nonisolated extension [TimerSlot] {
     ) -> [TimerSlot] {
         var slots = self
         for index in slots.indices {
+            if isSettled { slots[index].isHeld = false }
             if let timer = running.first(where: { $0.id == slots[index].id }) {
                 slots[index].timer = timer
                 slots[index].stoppedAt = nil
             } else if slots[index].stoppedAt == nil {
                 slots[index].stoppedAt = endedAt[slots[index].id] ?? now
-            if isSettled { slots[index].isHeld = false }
             }
         }
         guard Set(running.map(\.id)) != old else { return slots }

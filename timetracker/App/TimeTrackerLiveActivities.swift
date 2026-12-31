@@ -132,7 +132,7 @@ final class LiveActivityCoordinator {
             ?? running.first { $0.attributes.requestedAt.addingTimeInterval(Self.maximumActivityDuration / 2) > Date() }
         let now = Date()
         // The system takes this for two minutes from now if it is sooner.
-        let staleDate = timer.settlesAt.flatMap { $0 > now ? $0 : nil }
+        let staleDate = timer.redrawsAt.flatMap { $0 > now ? $0 : nil }
         let content = ActivityContent(state: timer, staleDate: staleDate)
         if current == nil {
             // Before asking who removed it: turning the feature off removes it

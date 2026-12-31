@@ -233,7 +233,7 @@ struct WidgetTimerSlots: View {
                 elapsed(slot)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(slot.timer.isFinished(at: date) ? 2 : 1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -248,6 +248,19 @@ struct WidgetTimerSlots: View {
                 Text(TimersText.stopped)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: Self.stopWidth)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+        } else if slot.timer.isFinished(at: date) {
+            InertButton {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title2)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.green)
+                    .accessibilityLabel(TimersText.focusFinished)
                     .frame(width: Self.stopWidth)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
@@ -275,8 +288,12 @@ struct WidgetTimerSlots: View {
     private func elapsed(_ slot: TimerSlot) -> Text {
         if let stoppedAt = slot.stoppedAt {
             Text(ElapsedClockFormatter.padded(Int(stoppedAt.timeIntervalSince(slot.timer.startedAt))))
+        } else if slot.timer.isFinished(at: date) {
+            Text(TimersText.focusFinished)
+        } else if let endsAt = slot.timer.endsAt, slot.timer.startedAt < endsAt {
+            Text("\(TimersText.focus) \(Text(focusFrom: slot.timer.startedAt, to: endsAt, at: date))")
         } else {
-            Text(elapsedSince: slot.timer.startedAt, until: slot.timer.endsAt)
+            Text(slot.timer.startedAt, style: .timer)
         }
     }
 

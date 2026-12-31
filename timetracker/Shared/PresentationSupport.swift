@@ -30,12 +30,29 @@ extension Text {
             self.init(start, style: .timer)
         }
     }
+
+    /// Counts down what is left of a focus, and says how long it was once it is finished.
+    init(focusFrom start: Date, to end: Date, at date: Date) {
+        if end <= date {
+            self.init(ElapsedClockFormatter.padded(Int(end.timeIntervalSince(start))))
+        } else {
+            self.init(timerInterval: start ... end, countsDown: true)
+        }
+    }
 }
 
 /// What the app, the widget and the Live Activity say of the running timers.
 nonisolated enum TimersText {
     static var stopped: String {
         String(localized: "timers.stopped", table: "Timers")
+    }
+
+    static var focus: String {
+        String(localized: "timers.focus", table: "Timers")
+    }
+
+    static var focusFinished: String {
+        String(localized: "timers.focusFinished", table: "Timers")
     }
 
     static func more(_ count: Int) -> String {

@@ -11,8 +11,8 @@ func liveActivityStopwatchText(startedAt: Date, endsAt: Date?, stoppedAt: Date?)
     if let stoppedAt {
         return Text(ElapsedClockFormatter.padded(Int(stoppedAt.timeIntervalSince(startedAt))))
     }
-    if endsAt != nil {
-        return Text(elapsedSince: startedAt, until: endsAt)
+    if let endsAt, startedAt < endsAt {
+        return Text(focusFrom: startedAt, to: endsAt, at: Date())
     }
     return Text(
         .currentDate,

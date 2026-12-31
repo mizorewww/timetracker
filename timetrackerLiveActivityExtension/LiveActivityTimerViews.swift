@@ -66,6 +66,10 @@ struct WatchSmartStackTimerView: View {
                 Text(TimersText.stopped)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            } else if let endsAt = state.endsAt, endsAt <= Date() {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .accessibilityLabel(TimersText.focusFinished)
             } else if state.wasIdle == true || state.isSettled(isStale: isStale) {
                 CircularStopButton(
                     intent: WidgetStopTimerIntent(segmentID: state.segmentID.uuidString),
@@ -113,6 +117,11 @@ struct TimerSlotTitle: View {
         }
     }
 
+    private var subtitle: String {
+        guard slot.timer.endsAt != nil, slot.stoppedAt == nil else { return slot.timer.path }
+        return slot.timer.isFinished(at: Date()) ? TimersText.focusFinished : TimersText.focus
+    }
+
     private var title: some View {
         HStack(spacing: isNarrow ? 4 : 10) {
             ActivityIconView(iconName: slot.timer.iconName, colorHex: slot.timer.colorHex, size: isNarrow ? 18 : 28)
@@ -120,11 +129,11 @@ struct TimerSlotTitle: View {
                 Text(slot.timer.title)
                     .font((isNarrow ? Font.caption : .subheadline).weight(.semibold))
                     .foregroundStyle(.white.opacity(slot.stoppedAt == nil ? 1 : 0.66))
-                    .lineLimit(slot.timer.path.isEmpty ? 2 : 1)
+                    .lineLimit(subtitle.isEmpty ? 2 : 1)
                     .minimumScaleFactor(0.8)
                     .accessibilityIdentifier("liveActivity.lockScreen.title")
-                if slot.timer.path.isEmpty == false {
-                    Text(slot.timer.path)
+                if subtitle.isEmpty == false {
+                    Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.66))
                         .lineLimit(1)
@@ -159,6 +168,16 @@ struct TimerSlotStop: View {
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.66))
                         .fixedSize()
+                        .frame(width: Self.size, height: Self.size)
+                        .contentShape(Rectangle())
+                }
+            } else if slot.timer.isFinished(at: Date()) {
+                InertButton {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 28))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(.green)
+                        .accessibilityLabel(TimersText.focusFinished)
                         .frame(width: Self.size, height: Self.size)
                         .contentShape(Rectangle())
                 }

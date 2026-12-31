@@ -60,6 +60,7 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// When something looks different without a new snapshot.
     var changeDates: [Date] {
         (suggestions.map(\.from) + [settlesAt]).flatMap { [$0, $0.addingTimeInterval(TimerSlot.hold)] }
+            + activeTimers.compactMap(\.endsAt)
     }
 
     /// A task that is still suggested keeps the place it has in `old`; a new one takes the

@@ -616,7 +616,8 @@ class PageEditorViewController: ListViewController {
         if lines[idx].isStep {
             typing?.step.name = stepName(of: lines[idx])
         } else if lines[idx].isBlank == false {
-            typing?.step.name = undoName("undo.editor.typeFormat", in: id)
+            let isNewTask = lines[idx].kind == .task && typing?.step.before.contains { $0.id == id && $0.isBlank == false } == false
+            typing?.step.name = undoName(isNewTask ? "undo.task.createdFormat" : "undo.editor.typeFormat", in: id)
         }
         isDirty = true
         settleSoon()

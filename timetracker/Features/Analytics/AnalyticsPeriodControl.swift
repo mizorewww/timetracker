@@ -102,6 +102,7 @@ final class AnalyticsPeriodControl: UIView {
         let isSingleRow = bounds.width >= Self.singleRowWidth
             && traitCollection.preferredContentSizeCategory.isAccessibilityCategory == false
         stack.axis = isSingleRow ? .horizontal : .vertical
+        stack.alignment = isSingleRow ? .center : .fill
         super.layoutSubviews()
     }
 

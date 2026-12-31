@@ -193,19 +193,15 @@ extension SceneContext {
         }
     }
 
-    /// What a widget, the Lock Screen, the Watch, a Shortcut or `tt` did to the timers is undone
-    /// here like a tap in the app, for as long as it is there.
+    /// The latest thing that a widget, the Lock Screen, the Watch, a Shortcut or `tt` did to the timers
+    /// is undone here like a tap in the app. Only the latest change can be, so all before it go.
     func recordOutsideTimerChange() {
         undoManager?.forgetSteps(of: timerHistory)
-        guard let latest = store.latestTimerChange(at: Date(), within: TimerSlot.hold),
+        guard let latest = store.latestTimerChange(at: Date(), within: .infinity),
               // One before the change that was undone there is not offered.
-              latest.date > timerHistory.changedAt, let name = timerActionName(for: latest.change)
+              latest.date >= timerHistory.changedAt, let name = timerActionName(for: latest.change)
         else { return }
-        recordTimerChange(latest, name: name, owner: timerHistory)
-        Task { [undoManager, timerHistory] in
-            try? await Task.sleep(for: .seconds(latest.date.addingTimeInterval(TimerSlot.hold).timeIntervalSinceNow))
-            if timerHistory.changedAt == latest.date { undoManager?.forgetSteps(of: timerHistory) }
-        }
+        recordTimerChange(latest, name: name, isOutside: true)
     }
 
     private func recordLatestTimerChange(_ nameKey: String, message messageKey: String, _ taskTitle: String, from stopped: String = "") {
@@ -213,18 +209,18 @@ extension SceneContext {
               undoManager?.topTimerChange != latest.change
         else { return }
         recordTimerChange(
-            latest, name: String(format: AppStrings.localized(nameKey), taskTitle), owner: store,
+            latest, name: String(format: AppStrings.localized(nameKey), taskTitle),
             message: String(format: AppStrings.localized(messageKey), taskTitle, stopped)
         )
     }
 
     private func recordTimerChange(
-        _ latest: (change: TimerChange, date: Date), name: String, owner: AnyObject, message: String? = nil
+        _ latest: (change: TimerChange, date: Date), name: String, isOutside: Bool = false, message: String? = nil
     ) {
         let change = latest.change
-        timerHistory.changedAt = latest.date
+        timerHistory.changedAt = isOutside ? latest.date : Date()
         undoManager?.record(
-            name: name, owner: owner, endsTyping: owner === store, timerChange: change, message: message
+            name: name, owner: timerHistory, endsTyping: isOutside == false, timerChange: change, message: message
         ) { [store] in
             let outcome = UndoStepOutcome.of(refusal: AppStrings.localized("undo.refused.timerChanged")) {
                 try store.undoTimerChange(change).events.isEmpty == false
@@ -236,10 +232,14 @@ extension SceneContext {
     }
 }
 
-/// The owner of the undo step for what was done to the timers outside the window.
+/// The owner of the undo steps for what was done to the timers.
 final class TimerHistory {
-    /// When the latest change that got a step was made.
-    var changedAt = Date.distantPast
+    private static let key = "timerHistory.changedAt"
+    /// What was done to the timers from then on was done outside, also when the app was not running:
+    /// the change outside that got the latest step, or when a timer was last changed here or the app left.
+    var changedAt = UserDefaults.standard.object(forKey: key) as? Date ?? Date() {
+        didSet { UserDefaults.standard.set(changedAt, forKey: Self.key) }
+    }
 }
 
 /// Starts or stops a task's timer. It has no menu: a finger that is slow to scroll would open it

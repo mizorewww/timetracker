@@ -43,12 +43,13 @@ final class SceneCoordinator {
     @objc private func saveBeforeTermination() {
         // Every field saves when it ends, in a sheet as well.
         rootViewController.viewIfLoaded?.window?.endEditing(true)
-        context.store.finishRecentlyStoppedTimer(saveDraft: true)
+        handleDidEnterBackground()
         context.presentationRouter.saveOpenTaskDetail()
     }
 
     @objc private func handleDidEnterBackground() {
         context.store.finishRecentlyStoppedTimer(saveDraft: true)
+        context.timerHistory.changedAt = Date()
     }
 
     func start() {

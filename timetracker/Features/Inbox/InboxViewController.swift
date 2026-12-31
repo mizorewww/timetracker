@@ -86,13 +86,13 @@ final class InboxViewController: ListViewController {
     }
 
     private var captureRow: ListRow {
-        ListRow(id: "capture", content: "capture", configuration: { [context] _ in
+        ListRow(id: "capture", content: "capture", configuration: { [weak self, context] _ in
             ViewConfiguration<InboxCaptureView>(
                 insets: .init(top: 0, leading: 16, bottom: 0, trailing: 12), make: { InboxCaptureView() }
             ) { view in
                 view.draft = UnfinishedDrafts.inbox
                 view.onType = { UnfinishedDrafts.inbox = $0 }
-                view.onSubmit = { [weak self] title in
+                view.onSubmit = { title in
                     guard context.addInboxItem(title: title) else { return false }
                     self?.reload()
                     // The field is cleared next, which scrolls to it.

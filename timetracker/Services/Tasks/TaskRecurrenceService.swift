@@ -178,14 +178,10 @@ nonisolated struct TaskRecurrenceService {
         let days = recurrence.occurrences.filter { $0.templateTaskID == templateTaskID }
         let activeTaskIDs = try context.taskIDsWithActiveWork().intersection(days.map(\.generatedTaskID))
         let today = TaskRecurrenceDayKey.value(for: now, timeZone: timeZone)
-        // A day that was edited on its own page stays what it is.
-        let isUnedited = task.clientMutationID == dayTaskID
-            || (task.title == template.title && task.notes == template.notes && task.estimatedSeconds == template.estimatedSeconds
-                && task.dueAt == nil && task.remindAt == nil && task.startDayKey == nil && task.archivedAt == nil)
         let goal = try taskRepository.taskQuantityGoals(taskID: dayTaskID).first
         let templateGoal = try taskRepository.taskQuantityGoals(taskID: templateTaskID).first
         let hasEntries = try context.fetch(FetchDescriptor<TaskQuantityEntry>()).visibleDeduplicatedByID().contains { $0.taskID == dayTaskID }
-        let goesOn = (day.occurrenceDayKey >= today || activeTaskIDs.contains(dayTaskID)) && isUnedited
+        let goesOn = (day.occurrenceDayKey >= today || activeTaskIDs.contains(dayTaskID)) && Self.isUnedited(task, from: template)
             && (hasEntries == false || (goal?.targetAmount == templateGoal?.targetAmount && goal?.unitLabel == templateGoal?.unitLabel))
         // What runs must be the task that every page then shows.
         guard activeTaskIDs.isSubset(of: goesOn ? [dayTaskID] : []) else { throw TaskRecurrenceMutationError.templateHasActiveWork }
@@ -215,6 +211,13 @@ nonisolated struct TaskRecurrenceService {
         day.markDeleted(at: now, deviceID: deviceID)
         task.markDeleted(at: now, deviceID: deviceID)
         return ended
+    }
+
+    /// A day that was edited on its own page stays what it is. One that is again as it was generated counts as never edited.
+    static func isUnedited(_ day: TaskNode, from template: TaskNode) -> Bool {
+        day.clientMutationID == day.id
+            || (day.title == template.title && day.notes == template.notes && day.estimatedSeconds == template.estimatedSeconds
+                && day.dueAt == nil && day.remindAt == nil && day.startDayKey == nil && day.archivedAt == nil)
     }
 
     /// Takes `endLastDay` back: the day gets back the rows it gave away, and

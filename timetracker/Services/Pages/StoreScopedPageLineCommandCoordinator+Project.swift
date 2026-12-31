@@ -263,7 +263,8 @@ extension StoreScopedPageLineCommandCoordinator {
             .visibleDeduplicatedByID()
             .contains { child in
                 let childID = child.id
-                let isUntouchedDay = days.contains(childID) && child.clientMutationID == childID
+                let isUntouchedDay = days.contains(childID) && TaskRecurrenceService.isUnedited(child, from: task)
+                    && child.completedAt == nil && child.colorHex == task.colorHex && child.iconName == task.iconName
                 return try !isUntouchedDay || !records(childID).isEmpty
                     || hasAny(ChecklistItem.self, where: #Predicate { $0.taskID == childID })
                     || hasAny(TaskNode.self, where: #Predicate { $0.parentID == childID })

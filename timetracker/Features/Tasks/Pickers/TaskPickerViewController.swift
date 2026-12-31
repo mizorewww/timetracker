@@ -48,7 +48,7 @@ final class TaskPickerViewController: SearchableListViewController {
     ///     tapping a running row in timer mode.
     ///   - onSelectCategory: receives the tapped category in location mode; nil
     ///     for no category.
-    ///   - onChecklist: adds a menu with "Add to Checklist" to each task.
+    ///   - onChecklist: adds "Add to Checklist" to what a held task offers.
     init(
         context: SceneContext,
         title: String? = nil,
@@ -516,6 +516,7 @@ final class TaskPickerViewController: SearchableListViewController {
             content.context = .hierarchical
             content.depth = tree.depth
             content.disclosure = .init(hasChildren: hasChildren, isExpanded: tree.isExpanded)
+            if case .location = mode { content.isDisclosureTrailing = true }
         }
         // The same count as in the project list, which leaves out checklists.
         let subtaskProgress = isCompactSuggestion ? nil : store.subtaskProgress(for: taskID)
@@ -568,7 +569,6 @@ final class TaskPickerViewController: SearchableListViewController {
             onSelect: onRowSelect
         )
         row.menu = menu
-        if onChecklist != nil { row.menuButtonTitle = task.title }
         return row
     }
 

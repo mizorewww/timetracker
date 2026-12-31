@@ -7522,29 +7522,6 @@
         }
       }
     },
-    "inbox.file.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a category for a new task, or a task below for a subtask. To add to a task’s checklist, choose ••• next to it."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "点分类建为新任务；点下方任务建为子任务，点任务右边的“•••”可加入清单。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "點選分類建為新任務；點選下方任務建為子任務，點選任務右邊的「•••」可加入清單。"
-          }
-        }
-      }
-    },
     "inbox.file.title": {
       "extractionState": "manual",
       "localizations": {

@@ -167,8 +167,8 @@ enum TimeTrackerSchemaV1: VersionedSchema {
     }
 }
 
-/// Not released yet, so it still grows: pages of lines, completion apart from
-/// archiving, start days and reminders, and more repeat rules.
+/// Adds pages of lines, completion apart from archiving, start days and
+/// reminders, and more repeat rules. Frozen like V1: a change needs a V3.
 enum TimeTrackerSchemaV2: VersionedSchema {
     static let versionIdentifier = Schema.Version(2, 0, 0)
 

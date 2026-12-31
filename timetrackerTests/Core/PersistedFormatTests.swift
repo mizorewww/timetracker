@@ -55,13 +55,16 @@ struct PersistedFormatTests {
         )])
     }
 
-    @Test
-    func publishedSchemaKeepsItsShape() {
-        let columns = Schema(versionedSchema: TimeTrackerSchemaV1.self).entities.flatMap { entity in
+    @Test(arguments: [
+        (Schema(versionedSchema: TimeTrackerSchemaV1.self), "169068d1e8bcbdd9"),
+        (Schema(versionedSchema: TimeTrackerSchemaV2.self), "1d5cd0ed37c1b753"),
+    ])
+    func publishedSchemaKeepsItsShape(schema: Schema, expected: String) {
+        let columns = schema.entities.flatMap { entity in
             entity.properties.map { "\(entity.name).\($0.name): \($0.valueType)" }
         }
         let digest = SHA256.hash(data: Data(columns.sorted().joined(separator: "\n").utf8))
-        #expect(digest.prefix(8).map { String(format: "%02x", $0) }.joined() == "169068d1e8bcbdd9")
+        #expect(digest.prefix(8).map { String(format: "%02x", $0) }.joined() == expected)
     }
 
     @Test

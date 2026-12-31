@@ -7522,25 +7522,48 @@
         }
       }
     },
-    "inbox.file.title": {
+    "inbox.file.titleFormat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "File Item"
+            "value": "File “%@”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "归类"
+            "value": "归类“%@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "歸類"
+            "value": "歸類「%@」"
+          }
+        }
+      }
+    },
+    "inbox.filed.categoryFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filed under “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已归进“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已歸進「%@」"
           }
         }
       }
@@ -7587,29 +7610,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已放進「%@」，作為子任務"
-          }
-        }
-      }
-    },
-    "inbox.filed.taskFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filed to “%@” as a task"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已放进“%@”，作为任务"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已放進「%@」，作為任務"
           }
         }
       }
@@ -18006,6 +18006,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "搜尋分類或任務"
+          }
+        }
+      }
+    },
+    "taskLocation.tasksHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In a Task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放进任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放進任務"
           }
         }
       }

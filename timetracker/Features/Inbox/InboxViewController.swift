@@ -258,7 +258,7 @@ final class InboxViewController: ListViewController {
     private func presentFilingPicker(for item: InboxItem) {
         guard let baseline = routeBaseline(for: item) else { return }
         context.presentationRouter.present(.taskLocationPicker(TaskLocationPickerPresentation(
-            title: AppStrings.localized("inbox.file.title"),
+            title: String(format: AppStrings.localized("inbox.file.titleFormat"), item.title),
             onChecklist: { [weak self] taskID in
                 self?.route(baseline, to: .checklist(taskID: taskID)) ?? false
             },
@@ -276,8 +276,8 @@ final class InboxViewController: ListViewController {
     @discardableResult
     private func route(_ baseline: InboxManualRouteBaseline, to destination: InboxManualRouteDestination?) -> Bool {
         let (messageKey, name): (String, String?) = switch destination {
-        case let .category(categoryID): ("inbox.filed.taskFormat", store.taskCategory(for: categoryID)?.title)
-        case nil: ("inbox.filed.taskFormat", nil)
+        case let .category(categoryID): ("inbox.filed.categoryFormat", store.taskCategory(for: categoryID)?.title)
+        case nil: ("inbox.filed.categoryFormat", nil)
         case let .childTask(parentTaskID): ("inbox.filed.subtaskFormat", store.task(for: parentTaskID)?.title)
         case let .checklist(taskID): ("inbox.filed.checklistFormat", store.task(for: taskID)?.title)
         }

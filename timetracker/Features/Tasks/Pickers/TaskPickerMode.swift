@@ -45,6 +45,8 @@ extension TaskHierarchyPickerMode {
 }
 
 extension TaskHierarchyPickerMode {
+    var isLocation: Bool { if case .location = self { true } else { false } }
+
     func taskIDsOnPage(in store: TimeTrackerStore) -> Set<UUID> {
         guard case let .singleSelection(_, .pageLineTask(day?)) = self else { return [] }
         return Set(store.visiblePageLines(forDayKey: day).compactMap(\.taskID))

@@ -434,8 +434,14 @@ extension TimeTrackerStore {
         return taskIDs
     }
 
+    /// What was finished comes last, in the tree of a picker too.
     func taskTreeSections(expandedTaskIDs: Set<UUID>) -> [TaskTreeSection] {
-        taskTreeReadIndex.sections(expandedTaskIDs: expandedTaskIDs)
+        taskTreeReadIndex.sections(expandedTaskIDs: expandedTaskIDs, order: openFirst)
+    }
+
+    func openFirst(_ taskIDs: [UUID]) -> [UUID] {
+        let isCompleted = { (id: UUID) in self.taskByID[id]?.isCompleted == true }
+        return taskIDs.filter { isCompleted($0) == false } + taskIDs.filter(isCompleted)
     }
 
     /// Opens the ancestors and the category of a task in a list that shows the tree.

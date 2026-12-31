@@ -40,7 +40,7 @@ enum SheetFactory {
                     }
                     router.replace(presentationID: presentation.id, with: .segmentEditor(draft))
                 }
-            ))
+            ), isLarge: true)
         case .inboxCapture:
             inboxCaptureSheet(InboxCaptureSheetViewController(context: context, onDismiss: close))
         case let .singleTaskPicker(picked):
@@ -74,9 +74,11 @@ enum SheetFactory {
     }
 
     /// A picker opens at half height, or full height at accessibility sizes.
-    private static func picker(_ page: UIViewController) -> SheetNavigationController {
+    private static func picker(
+        _ page: UIViewController,
+        isLarge: Bool = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
+    ) -> SheetNavigationController {
         let sheet = SheetNavigationController(rootViewController: page)
-        let isLarge = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
         sheet.sheetPresentationController?.detents = isLarge ? [.large()] : [.medium(), .large()]
         sheet.sheetPresentationController?.showsGrabberForTouch()
         return sheet

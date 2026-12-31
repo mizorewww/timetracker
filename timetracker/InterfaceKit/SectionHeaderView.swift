@@ -46,17 +46,22 @@ final class SectionHeaderView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    /// `info` is shown from the info button, over `presenter`.
+    /// `info` is shown from the info button, over `presenter`. `accessory` stands at the end of the title.
     static func configuration(
         title: String,
         subtitle: String? = nil,
         identifier: String? = nil,
         info: InformationPage? = nil,
-        presenter: UIViewController? = nil
+        presenter: UIViewController? = nil,
+        accessory: UIView? = nil
     ) -> ViewConfiguration<SectionHeaderView> {
         ViewConfiguration(insets: .init(top: 8, leading: 16, bottom: 8, trailing: 16)) { [weak presenter] header in
             header.show(title: title, subtitle: subtitle, identifier: identifier)
             header.button.hide(when: info == nil)
+            if let accessory, accessory.superview !== header.stack {
+                accessory.setContentHuggingPriority(.required, for: .horizontal)
+                header.stack.addArrangedSubview(accessory)
+            }
             guard let info else { return }
             var configuration = UIButton.Configuration.bare
             configuration.image = UIImage(systemName: "info.circle")

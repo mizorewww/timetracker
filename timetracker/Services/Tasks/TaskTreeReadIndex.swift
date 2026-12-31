@@ -37,10 +37,10 @@ struct TaskTreeReadIndex: Equatable {
         searchEntries.count
     }
 
-    func sections(expandedTaskIDs: Set<UUID>) -> [TaskTreeSection] {
+    func sections(expandedTaskIDs: Set<UUID>, order: ([UUID]) -> [UUID] = { $0 }) -> [TaskTreeSection] {
         sections.map { section in
             var section = section
-            section.rows = rows(below: section.rootTaskIDs, expandedTaskIDs: expandedTaskIDs)
+            section.rows = rows(below: section.rootTaskIDs, expandedTaskIDs: expandedTaskIDs, order: order)
             return section
         }
     }
@@ -48,12 +48,13 @@ struct TaskTreeReadIndex: Equatable {
     func rows(
         below rootTaskIDs: [UUID],
         expandedTaskIDs: Set<UUID>,
+        order: ([UUID]) -> [UUID] = { $0 },
         includeChild: (UUID) -> Bool = { _ in true }
     ) -> [TaskTreeRowModel] {
         var rows: [TaskTreeRowModel] = []
-        var pending = rootTaskIDs.reversed().map { (taskID: $0, depth: 0) }
+        var pending = order(rootTaskIDs).reversed().map { (taskID: $0, depth: 0) }
         while let current = pending.popLast() {
-            let children = (visibleChildIDsByParentID[current.taskID] ?? []).filter(includeChild)
+            let children = order((visibleChildIDsByParentID[current.taskID] ?? []).filter(includeChild))
             let isExpanded = expandedTaskIDs.contains(current.taskID)
             rows.append(TaskTreeRowModel(
                 taskID: current.taskID, depth: current.depth, childCount: children.count, isExpanded: isExpanded

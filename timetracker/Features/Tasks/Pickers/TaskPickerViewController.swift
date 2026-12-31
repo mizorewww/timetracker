@@ -32,31 +32,13 @@ final class TaskPickerViewController: SearchableListViewController {
     /// Whether the task that is chosen gets a subtask or an item of its checklist.
     private lazy var checklistControl = choiceControl(["task.swipe.subtask", "editor.checklist.title"], identifier: "taskLocation.checklist")
 
-    private lazy var footerLabel: UILabel = {
-        let label = UILabel()
-        label.font = .preferredFont(forTextStyle: .footnote)
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = .secondaryLabel
-        label.textAlignment = .center
-        label.numberOfLines = 0
-        // Takes the taps from the rows below it.
-        label.isUserInteractionEnabled = true
-        label.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
-        return label
-    }()
-
     private var startsAlongside: Bool {
         store.timerPickerMode == .switchTimer && alongsideControl.selectedSegmentIndex == 1
     }
 
     private var addsToChecklist: Bool { onChecklist != nil && checklistControl.selectedSegmentIndex == 1 }
 
-    /// A category has no checklist.
-    private var offersCategories: Bool { if case .location = mode() { addsToChecklist == false } else { false } }
-
-    private var searchPrompt: String { AppStrings.localized(offersCategories ? "taskLocation.searchPrompt" : "tasks.searchPrompt") }
-
-    /// What a tap on a task does, in the place of the title.
+    /// What a tap on a task does.
     private func choiceControl(_ titleKeys: [String], identifier: String) -> UISegmentedControl {
         let control = UISegmentedControl(items: titleKeys.map(AppStrings.localized))
         control.selectedSegmentIndex = 0
@@ -115,11 +97,10 @@ final class TaskPickerViewController: SearchableListViewController {
                 primaryAction: UIAction { _ in onDismiss() }
             )
         }
-        // The bar of the timer opens this list, and a second tap there must not start another one: the field
-        // and what a tap on a task does take its place.
-        let isAboveTimerBar = mode() == .timer && traitCollection.userInterfaceIdiom == .phone
-        installSearch(prompt: searchPrompt, isAtBottom: isAboveTimerBar)
-        if isAboveTimerBar { bottomBar = footerLabel }
+        installSearch(
+            prompt: AppStrings.localized(mode().isLocation ? "taskLocation.searchPrompt" : "tasks.searchPrompt"),
+            isAtBottom: mode() == .timer && traitCollection.userInterfaceIdiom == .phone
+        )
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -135,11 +116,7 @@ final class TaskPickerViewController: SearchableListViewController {
             openedWith.timers[index].segmentID = segment.id
         }
         title = customTitle ?? mode.selectionContext?.navigationTitle ?? store.timerPickerMode.title
-        navigationItem.titleView = if onChecklist != nil {
-            checklistControl
-        } else {
-            mode == .timer && store.timerPickerMode == .switchTimer ? alongsideControl : nil
-        }
+        navigationItem.titleView = mode == .timer && store.timerPickerMode == .switchTimer ? alongsideControl : nil
         let selected = mode.selectedTaskIDs
         for taskID in selected.subtracting(revealedTaskIDs) {
             expandedTaskIDs.formUnion(store.ancestorTaskIDs(for: taskID))
@@ -212,10 +189,9 @@ final class TaskPickerViewController: SearchableListViewController {
             )
         }
 
-        let matches = query.isEmpty ? nil : store.taskSearchResults(matching: query).map(\.id)
+        let matches = query.isEmpty ? nil : store.openFirst(store.taskSearchResults(matching: query).map(\.id))
         var sections: [ListSection] = []
-        navigationItem.searchController?.searchBar.placeholder = searchPrompt
-        if case let .location(current, _) = mode, offersCategories {
+        if case let .location(current, _) = mode {
             sections.append(categorySection(current: current, hasMatchingTasks: matches?.contains {
                 isShown($0, isInTree: false)
             } ?? true))
@@ -224,6 +200,7 @@ final class TaskPickerViewController: SearchableListViewController {
             if let running = runningSection(matches: matches) {
                 sections.append(running)
             }
+            sections += checklistChoice
             sections.append(ListSection(
                 id: "search",
                 header: AppStrings.localized("tasks.searchResults"),
@@ -271,6 +248,7 @@ final class TaskPickerViewController: SearchableListViewController {
             if showsRunningFirst == false, let running {
                 sections.append(running)
             }
+            sections += checklistChoice
             sections += store.taskTreeSections(expandedTaskIDs: expandedTaskIDs).map { section in
                 ListSection(
                     id: section.id,
@@ -285,7 +263,8 @@ final class TaskPickerViewController: SearchableListViewController {
             header: AppStrings.localized("tasks.archived.title"),
             rows: mode.archivedTaskIDs(matching: query, in: store).compactMap { row(for: $0, choosing: $0) }
         ))
-        sections.removeAll(where: \.rows.isEmpty)
+        sections.removeAll { $0.rows.isEmpty && $0.id != Self.checklistChoiceID }
+        if sections.last?.id == Self.checklistChoiceID { sections.removeLast() }
         if query.isEmpty == false, sections.isEmpty {
             let searchQuery = query
             if mode == .timer {
@@ -313,10 +292,8 @@ final class TaskPickerViewController: SearchableListViewController {
             ]))
         }
         showEmptyState(sections.isEmpty ? emptyState(mode: mode) : nil)
-        if bottomBar != nil {
-            footerLabel.text = footer(mode)
-        } else if let footer = footer(mode), sections.isEmpty == false {
-            sections[sections.count - 1].footer = footer
+        if let footer = footer(mode), sections.isEmpty == false {
+            sections[sections.firstIndex { $0.id == "quick" } ?? sections.count - 1].footer = footer
         }
         if mode == .timer {
             for index in sections.indices where ["running", "quick", "suggestions", "search"].contains(sections[index].id) {
@@ -324,6 +301,16 @@ final class TaskPickerViewController: SearchableListViewController {
             }
         }
         return sections
+    }
+
+    private static let checklistChoiceID = "checklistChoice"
+
+    /// The title above the tasks, which says what an item becomes in one of them.
+    private var checklistChoice: [ListSection] {
+        guard onChecklist != nil else { return [] }
+        return [ListSection(id: Self.checklistChoiceID, headerConfiguration: SectionHeaderView.configuration(
+            title: AppStrings.localized("taskLocation.tasksHeader"), accessory: checklistControl
+        ), rows: [])]
     }
 
     private func suggestedTaskIDs(for mode: TaskHierarchyPickerMode) -> [UUID] {

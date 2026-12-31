@@ -73,6 +73,8 @@ final class ProjectChecklistSection {
             },
             onToggle: { [self] in
                 context.undoManager?.endTyping()
+                // What is still being composed is no part of this step.
+                page.saveTyping()
                 let before = session.stored
                 session.toggleChecklistItem(id: id)
                 let updated = session.draft.checklistItems.first { $0.id == id }

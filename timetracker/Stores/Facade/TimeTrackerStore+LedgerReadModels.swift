@@ -45,18 +45,12 @@ extension TimeTrackerStore {
         {
             return cached.value
         }
-        let activeTaskIDs = Set(activeSegments.map(\.taskID))
         var best: LedgerSegmentSnapshot?
         var nextBoundary: Date?
         for snapshot in ledgerDomainStore.segmentSnapshotByID.values {
             guard let endedAt = snapshot.endedAt,
                   ledgerDomainStore.isReadable(snapshot),
-                  SwiftDataTimeTrackingRepository.canResume(
-                      snapshot.taskID,
-                      running: activeTaskIDs,
-                      trackable: trackableTaskIDs,
-                      recurrence: taskDomainStore.recurrence
-                  )
+                  canResume(snapshot.taskID)
             else {
                 continue
             }
@@ -84,10 +78,17 @@ extension TimeTrackerStore {
         return DateInterval(start: start, end: end)
     }
 
-    /// The record of `recentlyStoppedTimer` as it is now.
+    private func canResume(_ taskID: UUID) -> Bool {
+        SwiftDataTimeTrackingRepository.canResume(
+            taskID, running: Set(activeSegments.map(\.taskID)), trackable: trackableTaskIDs, recurrence: taskDomainStore.recurrence
+        )
+    }
+
+    /// The record of `recentlyStoppedTimer` as it is now, while it `canResume`.
     var stoppedTimerRecord: PreviousTimer? {
         recentlyStoppedTimer
             .flatMap { ledgerDomainStore.segment(for: $0.segmentID) }
+            .flatMap { canResume($0.taskID) ? $0 : nil }
             .map { previousTimer(from: LedgerSegmentSnapshot($0)) }
     }
 

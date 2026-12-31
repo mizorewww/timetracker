@@ -90,14 +90,15 @@ extension TimeTrackerStore {
     /// Ends the in-memory post-stop prompt. When `saveDraft` is true, any typed
     /// text differing from the note of its record is written to `session.note`.
     func finishRecentlyStoppedTimer(saveDraft: Bool) {
-        guard recentlyStoppedTimer != nil else { return }
-        let record = stoppedTimerRecord
+        // The task may be done or gone by now. The note is kept all the same.
+        guard let stopped = recentlyStoppedTimer else { return }
+        let record = ledgerDomainStore.segment(for: stopped.segmentID)
         let draft = recentlyStoppedDraftNote
         recentlyStoppedTimer = nil
         recentlyStoppedDraftNote = nil
-        guard saveDraft, let draft, let record, UserText.note(draft) != record.note else { return }
+        guard saveDraft, let draft, let record, UserText.note(draft) != UserText.note(ledgerDomainStore.session(for: record.sessionID)?.note) else { return }
         do {
-            try setSegmentNote(record.segmentID, note: draft)
+            try setSegmentNote(record.id, note: draft)
         } catch {
             logUnpresentedFailure("Post-stop note save", error)
         }

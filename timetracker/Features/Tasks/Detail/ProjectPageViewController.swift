@@ -310,6 +310,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
 
+        let attributes = attributeValues(of: task)
         let details = occurrenceText(for: task)
         let plan = plannedText(for: task)
 
@@ -325,10 +326,11 @@ final class ProjectPageViewController: PageEditorViewController {
             plan: plan,
             planActions: planEditActions(for: task),
             visual: visual,
-            attributeValues: TaskAttributeValues(draft: draft),
+            attributeValues: attributes,
             attributeContext: TaskAttributeContext(draft: draft, store: store),
-            attributesWhenOpened: attributesWhenOpened(of: task.id, now: TaskAttributeValues(draft: draft)),
+            attributesWhenOpened: attributesWhenOpened(of: task.id, now: attributes),
             timerKind: timerState.timerKind,
+            timerNote: timerState.timerKind == nil ? timerNote(for: task, actionTask: actionTask) : nil,
             runningSince: activeSegment?.startedAt,
             notes: notesText,
             showsNotes: showsNotes,
@@ -979,25 +981,56 @@ final class ProjectPageViewController: PageEditorViewController {
         return attributesWhenOpened[taskID] ?? now
     }
 
-    private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID targetTaskID: UUID) {
-        guard let task = store.task(for: targetTaskID) else { return }
+    /// The page of a day shows the rule of the task that repeats.
+    private func attributeValues(of task: TaskNode) -> TaskAttributeValues {
+        var values = TaskAttributeValues(draft: store.editorDraft(for: task))
+        if let repeatingTask = store.task(for: store.repeatingTaskID(for: task.id)) {
+            values.recurrence = store.editorDraft(for: repeatingTask).recurrence
+        }
+        return values
+    }
+
+    /// Why the task cannot be started today.
+    private func timerNote(for task: TaskNode, actionTask: TaskNode) -> String? {
+        guard task.isArchivedForLifecycle == false, actionTask.isCompleted == false, store.isTaskRecurrenceTemplate(task) else { return nil }
+        let reason = store.isSkipped(actionTask) ? occurrenceText(for: actionTask)
+            : AppStrings.localized("task.recurrence.template.trackingUnavailable")
+        let draft = store.editorDraft(for: task)
+        let next = draft.recurrence.flatMap {
+            TaskAttributeFormatter.nextOccurrenceLine(
+                for: $0, settledDayKey: TaskAttributeContext(draft: draft, store: store).settledDayKey, now: clock.now
+            )
+        }
+        return [reason, next].compactMap(\.self).joined(separator: "\n")
+    }
+
+    private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID) {
+        guard var task = store.task(for: shownTaskID) else { return }
+        let changedRule = nextValues.recurrence
+        let changesRule = attributeValues(of: task).recurrence != changedRule
+        if changesRule, let repeatingTask = store.task(for: store.repeatingTaskID(for: shownTaskID)) { task = repeatingTask }
         let previous = TaskAttributeValues(draft: store.editorDraft(for: task))
+        var nextValues = changesRule ? previous : nextValues
+        nextValues.recurrence = changesRule ? changedRule : previous.recurrence
         guard previous != nextValues else { return }
         let change = Self.attributeChange(from: previous, to: nextValues)
         let message = String(format: AppStrings.localized("project.undo.taskFormat"), task.title, change.message)
         let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, change.name)
         if TaskAttributeChipsView.save(
             values: nextValues,
-            forTaskID: targetTaskID,
+            forTaskID: task.id,
             in: context,
             name: actionName,
             toastIn: self,
             // The chips, which the picker was opened from.
-            avoiding: cell(forRow: targetTaskID == taskID ? Self.headerRowID : Self.rowID(for: targetTaskID))?
+            avoiding: cell(forRow: shownTaskID == taskID ? Self.headerRowID : Self.rowID(for: shownTaskID))?
                 .firstDescendant(TaskAttributeChipsView.self),
             toastMessage: message
         ) == false {
             reload()
+        } else if store.isTaskDetailRouteValid(shownTaskID) == false {
+            // Without a rule the day goes on as the task itself.
+            store.openTaskDetail(task.id, in: returnDestination, fromTask: store.openTaskPaths[returnDestination]?.last)
         }
     }
 

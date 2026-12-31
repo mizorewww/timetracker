@@ -325,7 +325,7 @@ final class TaskAttributeChipsView: UIView {
             invalidateCellSize()
         }
 
-        repeatButton.hide(when: context.isGeneratedRecurrence)
+        repeatButton.hide(when: context.isGeneratedRecurrence && values.activeRecurrence == nil)
         let repeatText = TaskAttributeFormatter.recurrenceText(draft: values.recurrence)
         let repeatEnabled = !(context.isRecurrenceBlockedByActiveWork && values.activeRecurrence == nil)
         Self.styleChip(

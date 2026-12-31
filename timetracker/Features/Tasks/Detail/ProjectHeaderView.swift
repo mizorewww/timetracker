@@ -25,6 +25,8 @@ final class ProjectHeaderView: UIView {
         let attributeContext: TaskAttributeContext
         let attributesWhenOpened: TaskAttributeValues
         let timerKind: TaskTimerActionKind?
+        /// In place of the button.
+        let timerNote: String?
         let runningSince: Date?
         let notes: String
         let showsNotes: Bool
@@ -63,6 +65,7 @@ final class ProjectHeaderView: UIView {
     private let timerRow = UIStackView()
     private let timerButton = TaskTimerButton()
     private let elapsedLabel = ElapsedTimeLabel()
+    private let timerNoteLabel = UILabel()
     private let notesContainer = UIView()
     private let notesTitle = UILabel()
     private let notesView = PageTextView(isInteractiveWhenIdle: true)
@@ -151,7 +154,8 @@ final class ProjectHeaderView: UIView {
         } else {
             elapsedLabel.stop()
             timerButton.onTap = nil
-            timerRow.setArranged([])
+            timerNoteLabel.text = content.timerNote
+            timerRow.setArranged([timerNoteLabel])
         }
 
         notesView.onChange = content.onNotesChange
@@ -167,7 +171,7 @@ final class ProjectHeaderView: UIView {
         detailsLabel.hide(when: content.details == nil)
         configurePlan(content.plan, actions: content.planActions)
         var arranged: [UIView] = [symbolContainer, titleContainer, chipsView]
-        if content.timerKind != nil { arranged.append(timerContainer) }
+        if content.timerKind != nil || content.timerNote != nil { arranged.append(timerContainer) }
         if content.showsNotes { arranged.append(notesContainer) }
         arranged.append(separatorContainer)
         stack.setArranged(arranged)
@@ -259,6 +263,11 @@ final class ProjectHeaderView: UIView {
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
         elapsedLabel.textColor = Theme.runningTime
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
+
+        timerNoteLabel.font = .preferredFont(forTextStyle: .subheadline)
+        timerNoteLabel.textColor = .secondaryLabel
+        timerNoteLabel.adjustsFontForContentSizeCategory = true
+        timerNoteLabel.numberOfLines = 0
 
         timerRow.spacing = 12
         timerRow.alignment = .center

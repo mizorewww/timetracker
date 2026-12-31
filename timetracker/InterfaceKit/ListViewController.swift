@@ -994,12 +994,16 @@ final class ListCollectionView: UICollectionView {
 
 /// When each row was finished, as its page was opened. A row that is ticked, or no longer is,
 /// stays in its place until the page is left: what took its place would get a second tap.
+/// What an undo changed goes back to where it belongs.
+@MainActor
 struct FinishedPlaces {
-    private var places: [UUID: Date?] = [:]
+    private var places: [UUID: (place: Date?, last: Date?, undoneSteps: Int)] = [:]
 
     mutating func completedAt(_ id: UUID, now completedAt: Date?) -> Date? {
-        let place = places[id] ?? completedAt
-        places[id] = .some(place)
+        let undoneSteps = UndoneSteps.shared.count
+        var place = completedAt
+        if let seen = places[id], seen.last == completedAt || seen.undoneSteps == undoneSteps { place = seen.place }
+        places[id] = (place, completedAt, undoneSteps)
         return place
     }
 

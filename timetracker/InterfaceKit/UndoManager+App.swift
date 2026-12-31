@@ -26,6 +26,13 @@ extension Notification.Name {
     static let undoManagerDidForgetStep = Self("timetracker.undo.didForgetStep")
 }
 
+/// How many steps were taken back or done again. A list that reads it is made anew after each.
+@MainActor @Observable
+final class UndoneSteps {
+    static let shared = UndoneSteps()
+    fileprivate(set) var count = 0
+}
+
 /// Throwaway target used solely to clear the redo stack without touching undo items.
 private final class RedoClearToken {}
 
@@ -98,6 +105,7 @@ extension UndoManager {
             guard let self else { return }
             let wasRedo = isRedoing
             let outcome = handler()
+            UndoneSteps.shared.count += 1
             if allowsRedo == false {
                 // `isUndoing` is still true during the handler and DidUndoChange,
                 // so clearing the redo stack must happen once `undo()` returns.

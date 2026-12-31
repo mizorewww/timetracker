@@ -267,7 +267,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
         let showsCompleted = showsCompletedSection ?? (finishedTasks.isEmpty == false)
         showsCompletedSection = showsCompleted
-        if showsCompleted { sections.append(completedSection()) }
+        if showsCompleted, finishedTasks.isEmpty == false { sections.append(completedSection()) }
 
         var lowerSections: [ListSection] = []
         if let quickQuantity = directQuantityRecordSection(for: task) {
@@ -444,7 +444,9 @@ final class ProjectPageViewController: PageEditorViewController {
     private func completedTaskRow(_ task: TaskNode) -> ListRow {
         let target = store.rowActionTarget(for: task)
         let actionTask = target.actionTask
-        let completedText = actionTask.completedAt.map { Self.completedTimestampText($0) } ?? ""
+        // The list is flat, so a task from further below names the one it belongs to.
+        let parentTitle = task.parentID == taskID ? nil : task.parentID.flatMap(store.task)?.title
+        let completedText = [actionTask.completedAt.map(Self.completedTimestampText), parentTitle].compactMap(\.self).joined(separator: " · ")
         let content = ProjectCompletedRowView.Content(
             taskID: task.id,
             title: task.title,
@@ -568,16 +570,18 @@ final class ProjectPageViewController: PageEditorViewController {
 
         var result: [PageEditorLine] = []
 
-        func appendTask(_ node: TaskNode, parentLineID: UUID?) {
+        // Whether the task is in the text, and with it the one above it.
+        @discardableResult
+        func appendTask(_ node: TaskNode, parentLineID: UUID?) -> Bool {
             var completedAt = hasOpenDescendant(node) ? nil : store.rowActionTarget(for: node).actionTask.completedAt
             if hideCompleted { completedAt = finishedPlaces.completedAt(node.id, now: completedAt) }
+            let index = result.count
+            result.append(makeEditorLine(for: node, parentLineID: parentLineID))
+            let shownChildren = directSubtasks(of: node).count { appendTask($0, parentLineID: node.id) }
+            if hideCompleted, shownChildren > 0 { completedAt = nil }
             if let completedAt { finished.append((node, completedAt)) }
-            var line = makeEditorLine(for: node, parentLineID: parentLineID)
-            line.isHidden = completedAt != nil && hideCompleted
-            result.append(line)
-            for child in directSubtasks(of: node) {
-                appendTask(child, parentLineID: node.id)
-            }
+            result[index].isHidden = completedAt != nil && hideCompleted
+            return result[index].isHidden == false
         }
 
         enum TopItem {

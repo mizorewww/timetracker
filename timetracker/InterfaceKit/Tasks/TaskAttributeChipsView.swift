@@ -467,8 +467,7 @@ final class TaskAttributeChipsView: UIView {
         let initial = values.startDayKey.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: .autoupdatingCurrent) }
         let picker = TaskDateAttributePickerViewController(
             title: AppStrings.localized("task.attr.start"),
-            initialDate: initial,
-            includesTime: false
+            initialDate: initial
         ) { [weak self] date in
             let key = TaskRecurrenceDayKey.value(for: date, timeZone: .autoupdatingCurrent)
             self?.setStartDayKey(key)
@@ -501,13 +500,13 @@ final class TaskAttributeChipsView: UIView {
                 title: AppStrings.localized("task.attr.chooseDate"),
                 image: UIImage(systemName: "calendar.badge.plus")
             ) { [weak self] _ in
-                self?.presentDueDatePicker(initialTimeEnabled: false)
+                self?.presentDueDatePicker(isTimeOn: false)
             },
             UIAction(
                 title: AppStrings.localized("task.attr.due.chooseTime"),
                 image: UIImage(systemName: "clock")
             ) { [weak self] _ in
-                self?.presentDueDatePicker(initialTimeEnabled: true)
+                self?.presentDueDatePicker(isTimeOn: true)
             },
         ]
 
@@ -525,13 +524,12 @@ final class TaskAttributeChipsView: UIView {
         return items
     }
 
-    private func presentDueDatePicker(initialTimeEnabled: Bool) {
+    private func presentDueDatePicker(isTimeOn: Bool) {
         guard let presenter else { return }
         let picker = TaskDateAttributePickerViewController(
             title: AppStrings.localized("task.attr.due"),
             initialDate: values.dueAt,
-            includesTime: true,
-            initialTimeEnabled: initialTimeEnabled
+            time: .optional(isOn: isTimeOn)
         ) { [weak self] date in
             self?.updateValues { $0.dueAt = date }
         }
@@ -589,7 +587,11 @@ final class TaskAttributeChipsView: UIView {
 
     private func presentReminderPicker() {
         guard let presenter else { return }
-        let picker = TaskReminderPickerViewController(initialDate: values.remindAt) { [weak self] date in
+        let picker = TaskDateAttributePickerViewController(
+            title: AppStrings.localized("task.attr.remind.pickTitle"),
+            initialDate: values.remindAt ?? TaskAttributeFormatter.laterTodayReminderDate(),
+            time: .required
+        ) { [weak self] date in
             self?.updateValues { $0.remindAt = date }
         }
         TaskAttributeSheetPresenter.present(picker, from: presenter)

@@ -79,18 +79,23 @@ class TaskAttributeSheetViewController: UIViewController, UIAdaptivePresentation
     }
 }
 
-// MARK: - Start Day & Due Date Picker (UICalendarView + optional Time)
+// MARK: - Start Day, Due Date & Reminder Picker (UICalendarView + Time)
 
 final class TaskDateAttributePickerViewController: TaskAttributeSheetViewController, UICalendarSelectionSingleDateDelegate {
-    private let includesTime: Bool
+    enum Time: Equatable {
+        case none
+        /// With a switch, which a date that has a time turns on.
+        case optional(isOn: Bool)
+        case required
+    }
+
+    private let time: Time
     private let onSelect: (Date) -> Void
 
     private let stack = UIStackView()
     private let calendarView = UICalendarView()
-    private let timeRow = UIStackView()
-    private let timeLabel = UILabel()
+    private let timeRow = TitledControlView(control: DateField(mode: .time))
     private let timeSwitch = UISwitch()
-    private let timeField = DateField(mode: .time)
 
     /// Nothing is chosen until a day is tapped, so that choosing today shows.
     private var selectedDay: DateComponents?
@@ -100,31 +105,19 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
     init(
         title: String,
         initialDate: Date?,
-        includesTime: Bool,
-        initialTimeEnabled: Bool = false,
+        time: Time = .none,
         onSelect: @escaping (Date) -> Void
     ) {
-        self.includesTime = includesTime
+        self.time = time
         self.onSelect = onSelect
 
         let calendar = Calendar.current
         let baseDate = initialDate ?? Date()
-        selectedDay = initialDate == nil && initialTimeEnabled == false
+        let hasTime = initialDate.map { time == .required || TaskAttributeFormatter.hasExplicitDueTime($0, calendar: calendar) } ?? false
+        isTimeEnabled = time != .none && (hasTime || time != .optional(isOn: false))
+        selectedDay = initialDate == nil && isTimeEnabled == false
             ? nil : calendar.dateComponents([.year, .month, .day], from: baseDate)
-        if includesTime {
-            if let initialDate {
-                isTimeEnabled = initialTimeEnabled || TaskAttributeFormatter.hasExplicitDueTime(initialDate, calendar: calendar)
-                selectedTimeDate = TaskAttributeFormatter.hasExplicitDueTime(initialDate, calendar: calendar)
-                    ? initialDate
-                    : (calendar.date(bySettingHour: 18, minute: 0, second: 0, of: baseDate) ?? baseDate)
-            } else {
-                isTimeEnabled = initialTimeEnabled
-                selectedTimeDate = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: baseDate) ?? baseDate
-            }
-        } else {
-            isTimeEnabled = false
-            selectedTimeDate = baseDate
-        }
+        selectedTimeDate = hasTime ? baseDate : calendar.date(bySettingHour: 18, minute: 0, second: 0, of: baseDate) ?? baseDate
 
         super.init(nibName: nil, bundle: nil)
         self.title = title
@@ -151,17 +144,13 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
         stack.spacing = 12
         stack.addArrangedSubview(calendarView)
 
-        if includesTime {
+        if time != .none {
             let separator = UIView()
             separator.backgroundColor = .separator
             separator.snp.makeConstraints { $0.height.equalTo(1 / max(traitCollection.displayScale, 1)) }
             stack.addArrangedSubview(separator)
 
-            timeLabel.text = AppStrings.localized("task.attr.due.time")
-            timeLabel.font = .preferredFont(forTextStyle: .body)
-            timeLabel.adjustsFontForContentSizeCategory = true
-            timeLabel.numberOfLines = 0
-
+            timeRow.titleLabel.text = AppStrings.localized("task.attr.due.time")
             showTime()
 
             timeSwitch.isOn = isTimeEnabled
@@ -175,26 +164,20 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
                     selection.selectedDate = selectedDay
                 }
                 isChanged = selectedDay != nil
-                timeField.alpha = isTimeEnabled ? 1 : 0
+                timeRow.control.alpha = isTimeEnabled ? 1 : 0
             }, for: .valueChanged)
 
-            timeRow.alignment = .center
-            timeRow.spacing = 12
-            timeRow.addArrangedSubview(timeLabel)
-            timeRow.addArrangedSubview(timeField)
-            timeRow.addArrangedSubview(timeSwitch)
+            if time != .required { timeRow.addArrangedSubview(timeSwitch) }
             // It keeps its place, so that the switch does too.
-            timeField.alpha = isTimeEnabled ? 1 : 0
+            timeRow.control.alpha = isTimeEnabled ? 1 : 0
             stack.addArrangedSubview(timeRow)
         }
 
         scrollAttributeContent(stack)
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: Self, _) in
-            controller.updateTimeRowAxis()
             TaskAttributeSheetPresenter.updatePreferredSize(of: controller, fitting: controller.stack, minimumHeight: 380)
         }
-        updateTimeRowAxis()
     }
 
     override func viewDidLayoutSubviews() {
@@ -212,7 +195,7 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
     }
 
     private func showTime() {
-        timeField.configure(title: AppStrings.localized("task.attr.due.time"), date: selectedTimeDate) { [weak self] in
+        timeRow.control.configure(title: AppStrings.localized("task.attr.due.time"), date: selectedTimeDate) { [weak self] in
             self?.selectedTimeDate = $0
             self?.isChanged = true
             self?.showTime()
@@ -228,69 +211,14 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
     override func save() {
         let calendar = Calendar.current
         guard let day = selectedDay.flatMap(calendar.date(from:)) else { return }
-        let result: Date
-        if includesTime {
-            if isTimeEnabled {
-                let timeParts = calendar.dateComponents([.hour, .minute], from: selectedTimeDate)
-                result = calendar.date(
-                    bySettingHour: timeParts.hour ?? 18,
-                    minute: timeParts.minute ?? 0,
-                    second: 0,
-                    of: day
-                ) ?? day
-            } else {
-                result = TaskAttributeFormatter.dateOnlyDueDate(for: day, calendar: calendar)
-            }
-        } else {
-            result = calendar.startOfDay(for: day)
+        let parts = calendar.dateComponents([.hour, .minute], from: selectedTimeDate)
+        let result = switch time {
+        case .none: calendar.startOfDay(for: day)
+        case .optional where isTimeEnabled == false: TaskAttributeFormatter.dateOnlyDueDate(for: day, calendar: calendar)
+        case .optional, .required:
+            calendar.date(bySettingHour: parts.hour ?? 18, minute: parts.minute ?? 0, second: 0, of: day) ?? day
         }
         onSelect(result)
-    }
-
-    private func updateTimeRowAxis() {
-        let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        timeRow.axis = isLarge ? .vertical : .horizontal
-        timeRow.alignment = isLarge ? .leading : .center
-    }
-}
-
-// MARK: - Reminder Date & Time Picker
-
-final class TaskReminderPickerViewController: TaskAttributeSheetViewController {
-    private let initialDate: Date
-    private let onSelect: (Date) -> Void
-    private let datePicker = UIDatePicker()
-
-    init(initialDate: Date?, onSelect: @escaping (Date) -> Void) {
-        self.initialDate = initialDate ?? TaskAttributeFormatter.laterTodayReminderDate()
-        self.onSelect = onSelect
-        super.init(nibName: nil, bundle: nil)
-        title = AppStrings.localized("task.attr.remind.pickTitle")
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        datePicker.datePickerMode = .dateAndTime
-        datePicker.preferredDatePickerStyle = .inline
-        datePicker.date = initialDate
-        datePicker.accessibilityLabel = AppStrings.localized("task.attr.remind.pickTitle")
-        datePicker.onlyAction(for: .valueChanged) { [weak self] in self?.isChanged = true }
-
-        scrollAttributeContent(datePicker)
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        TaskAttributeSheetPresenter.updatePreferredSize(of: self, fitting: datePicker, minimumHeight: 400)
-    }
-
-    override func save() {
-        onSelect(datePicker.date)
     }
 }
 

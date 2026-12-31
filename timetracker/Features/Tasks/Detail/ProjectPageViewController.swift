@@ -318,6 +318,7 @@ final class ProjectPageViewController: PageEditorViewController {
             title: titleText,
             parentTitle: parent?.title,
             isCompleted: actionTask.isCompleted,
+            canComplete: store.isSkipped(actionTask) == false,
             details: details,
             plan: plan,
             planActions: planEditActions(for: task),
@@ -699,6 +700,7 @@ final class ProjectPageViewController: PageEditorViewController {
             task: .init(
                 title: task.title,
                 isCompleted: isCompleted,
+                canComplete: store.isSkipped(actionTask) == false,
                 colorHex: task.colorHex,
                 // Why it stays, and is not counted, while completed tasks are hidden.
                 details: (isCompleted && hasOpenSubtask ? [AppStrings.localized("page.meta.openSubtasks")] : [])

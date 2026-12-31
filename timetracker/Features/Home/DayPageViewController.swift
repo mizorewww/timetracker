@@ -269,7 +269,7 @@ final class DayPageViewController: PageEditorViewController {
                 sortOrder: line.sortOrder, taskID: task?.id, isStep: isStep,
                 task: .init(
                     title: task?.title ?? line.text,
-                    isCompleted: isCompleted, canComplete: obstacle == nil, colorHex: task?.colorHex, details: details,
+                    isCompleted: isCompleted, canComplete: obstacle == nil && store.isSkipped(line) == false, colorHex: task?.colorHex, details: details,
                     lateDetail: due.flatMap { $0.isLate ? $0.text : nil },
                     reason: UserText.note(line.reason), timerKind: workTask.flatMap { store.timerButtonKind(for: $0, isDone: isCompleted) },
                     runningSince: segment?.startedAt,

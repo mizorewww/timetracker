@@ -430,6 +430,7 @@ final class TasksViewController: SearchableListViewController {
             taskID: displayTask.id,
             title: identity.title,
             isCompleted: actionTask.isCompleted,
+            canComplete: store.isSkipped(actionTask) == false,
             colorHex: identity.visual.colorHex,
             detail: detail,
             isLate: actionTask.isCompleted == false && store.isSkipped(actionTask) == false && dueAt.map { TaskAttributeFormatter.isDueOverdue($0, now: now) } == true,

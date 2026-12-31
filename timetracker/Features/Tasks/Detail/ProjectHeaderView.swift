@@ -15,6 +15,7 @@ final class ProjectHeaderView: UIView {
         let title: String
         let parentTitle: String?
         let isCompleted: Bool
+        let canComplete: Bool
         /// Which day of a repeating task this is.
         let details: String?
         /// When the task is scheduled, and what changes each of these times.
@@ -104,6 +105,7 @@ final class ProjectHeaderView: UIView {
 
         completionButton.configure(
             isCompleted: content.isCompleted,
+            isAvailable: content.canComplete,
             colorHex: content.visual.colorHex,
             animated: isSameTask && window != nil
         )

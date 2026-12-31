@@ -103,6 +103,8 @@ extension TimeTrackerStore {
             guard visibleTaskIDs.contains(task.id) else { return nil }
             let day = recurrence.day(of: task.id, on: dayKey)
             if isToCome, case .refused(_, .futureDay) = day { return recurrence.isRepeating(task.id) ? task : nil }
+            // Skipped is settled, as done is: no earlier day takes its place.
+            if case .refused(_, .skippedDay) = day { return nil }
             // What the day itself has, or else the latest that is still to be done.
             let actionTask: TaskNode = if case let .task(id) = day, let own = self.task(for: id) {
                 own

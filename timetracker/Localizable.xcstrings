@@ -22261,19 +22261,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each time is shown in whole minutes, so the sum may differ a little."
+            "value": "Times of a minute or more are shown in whole minutes, so the sum may differ a little."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "各段都按整分钟显示，相加会差一两分钟。"
+            "value": "满一分钟的时间按整分钟显示，相加会差一两分钟。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "各段都按整分鐘顯示，相加會差一兩分鐘。"
+            "value": "滿一分鐘的時間按整分鐘顯示，相加會差一兩分鐘。"
           }
         }
       }

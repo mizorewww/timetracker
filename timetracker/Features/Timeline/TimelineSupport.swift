@@ -95,7 +95,7 @@ struct TimelineLinePresentation: Equatable {
     let isCompleted: Bool
     let canComplete: Bool
     let minutes: Int
-    /// While it is not done.
+    /// While it is to be done.
     let due: Due?
 
     struct Due: Equatable {
@@ -137,7 +137,7 @@ struct TimelineLinePresentation: Equatable {
         isCompleted = store.isPageLineCompleted(line)
         canComplete = store.completionObstacle(of: line) == nil
         minutes = store.resolvedPlannedMinutes(for: line)
-        due = isCompleted ? nil : store.workTask(of: line)?.dueAt.map {
+        due = isCompleted || store.isSkipped(line) ? nil : store.workTask(of: line).flatMap(store.dueDate).map {
             Due($0, on: TimelinePlanActions.day(startsAt: line.startsAt, dayKey: line.dayKey), plannedEnd: store.plannedInterval(for: line)?.end)
         }
     }

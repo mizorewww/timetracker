@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 
 /// Chooses tasks from the category tree or by search: starts a timer, picks one
@@ -33,6 +34,19 @@ final class TaskPickerViewController: SearchableListViewController {
         control.accessibilityIdentifier = "timer.picker.alongside"
         control.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
         return control
+    }()
+
+    private lazy var footerLabel: UILabel = {
+        let label = UILabel()
+        label.font = .preferredFont(forTextStyle: .footnote)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        // Takes the taps from the rows below it.
+        label.isUserInteractionEnabled = true
+        label.snp.makeConstraints { $0.height.greaterThanOrEqualTo(Theme.minimumTarget) }
+        return label
     }()
 
     private var startsAlongside: Bool {
@@ -90,7 +104,19 @@ final class TaskPickerViewController: SearchableListViewController {
             )
         }
         let searchesCategories = if case .location = mode() { true } else { false }
-        installSearch(prompt: AppStrings.localized(searchesCategories ? "taskLocation.searchPrompt" : "tasks.searchPrompt"))
+        // The bar of the timer opens this list, and a second tap there must not start another one: the field
+        // and what a tap on a task does take its place.
+        let isAboveTimerBar = mode() == .timer && traitCollection.userInterfaceIdiom == .phone
+        installSearch(
+            prompt: AppStrings.localized(searchesCategories ? "taskLocation.searchPrompt" : "tasks.searchPrompt"),
+            isAtBottom: isAboveTimerBar
+        )
+        if isAboveTimerBar { bottomBar = footerLabel }
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.isToolbarHidden = toolbarItems == nil
     }
 
     override func makeSections() -> [ListSection] {
@@ -274,7 +300,11 @@ final class TaskPickerViewController: SearchableListViewController {
             ]))
         }
         showEmptyState(sections.isEmpty ? emptyState(mode: mode) : nil)
-        if let footer = footer(mode), sections.isEmpty == false { sections[sections.count - 1].footer = footer }
+        if bottomBar != nil {
+            footerLabel.text = footer(mode)
+        } else if let footer = footer(mode), sections.isEmpty == false {
+            sections[sections.count - 1].footer = footer
+        }
         if mode == .timer {
             for index in sections.indices where ["running", "quick", "suggestions", "search"].contains(sections[index].id) {
                 sections[index].separatesRows = true

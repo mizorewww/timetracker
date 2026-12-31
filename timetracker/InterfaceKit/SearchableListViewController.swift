@@ -13,15 +13,17 @@ class SearchableListViewController: ListViewController, UISearchResultsUpdating 
         if collectionView.topEdgeEffect.style != style { collectionView.topEdgeEffect.style = style }
     }
 
-    func installSearch(prompt: String) {
+    /// `isAtBottom` puts the field into the toolbar of the page.
+    func installSearch(prompt: String, isAtBottom: Bool = false) {
         search.searchResultsUpdater = self
         search.updatesWhenEditingEnds()
-        // The page keeps its title on a wide screen.
-        search.hidesNavigationBarDuringPresentation = traitCollection.userInterfaceIdiom == .phone
+        // The page keeps its title on a wide screen, or with the field below.
+        search.hidesNavigationBarDuringPresentation = traitCollection.userInterfaceIdiom == .phone && isAtBottom == false
         search.obscuresBackgroundDuringPresentation = false
         search.searchBar.placeholder = prompt
         navigationItem.searchController = search
-        navigationItem.preferredSearchBarPlacement = .stacked
+        navigationItem.preferredSearchBarPlacement = isAtBottom ? .integrated : .stacked
+        if isAtBottom { toolbarItems = [navigationItem.searchBarPlacementBarButtonItem] }
         navigationItem.hidesSearchBarWhenScrolling = false
         definesPresentationContext = true
     }

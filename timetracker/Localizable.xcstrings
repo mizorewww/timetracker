@@ -21939,19 +21939,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d More Today"
+            "value": "%d More to Do Today"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天还有 %d 件"
+            "value": "另有 %d 件今天要做"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天還有 %d 件"
+            "value": "另有 %d 件今天要做"
           }
         }
       }
@@ -21962,19 +21962,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d More on This Day"
+            "value": "%d More to Do on This Day"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这天还有 %d 件"
+            "value": "另有 %d 件这天要做"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這天還有 %d 件"
+            "value": "另有 %d 件這天要做"
           }
         }
       }

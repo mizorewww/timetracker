@@ -92,6 +92,11 @@ extension TimeTrackerStore {
         // A repeating task and its day are one.
         var seen = Set(lines.compactMap { $0.taskID.map(repeatingTaskID) })
         let recurrence = taskDomainStore.recurrence
+        // A day of a repeating task stands where the task itself does on the days to come.
+        func place(_ task: TaskNode) -> (Date, Double, String, UUID) {
+            let kept = self.task(for: repeatingTaskID(for: task.id)) ?? task
+            return (task.dueAt ?? .distantFuture, kept.sortOrder, kept.title, kept.id)
+        }
         return tasks.filter { task in
             guard visibleTaskIDs.contains(task.id) else { return false }
             if dayInterval.start > now, case .refused(_, .futureDay) = recurrence.day(of: task.id, on: dayKey) { return recurrence.isRepeating(task.id) }
@@ -100,7 +105,7 @@ extension TimeTrackerStore {
             return recurrence.occurrence(ofTask: task.id)?.occurrenceDayKey == dayKey
                 || task.dueAt.map { $0 >= dueFrom && $0 < dayInterval.end } == true
         }
-        .sorted { ($0.dueAt ?? .distantFuture, $0.sortOrder, $0.title, $0.id) < ($1.dueAt ?? .distantFuture, $1.sortOrder, $1.title, $1.id) }
+        .sorted { place($0) < place($1) }
         .filter { seen.insert(repeatingTaskID(for: $0.id)).inserted }
     }
 

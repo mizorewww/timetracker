@@ -66,6 +66,7 @@ enum TimeDisplayFormatter {
         guard day > today else {
             let formatter = RelativeDateTimeFormatter()
             formatter.dateTimeStyle = .named
+            formatter.formattingContext = .beginningOfSentence
             formatter.calendar = calendar
             return formatter.localizedString(from: calendar.dateComponents([.year, .month, .day], from: today, to: day))
         }

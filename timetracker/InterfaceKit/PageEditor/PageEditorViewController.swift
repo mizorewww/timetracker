@@ -3,7 +3,7 @@ import UIKit
 /// Inline document editor built on `ListViewController`.
 /// Holds one `lines` array in memory and routes every edit through `settle()`, `adopt()`, and `edit(_:focus:)`.
 class PageEditorViewController: ListViewController {
-    private static let documentSectionID = "page.document"
+    static let documentSectionID = "page.document"
     private nonisolated static let rowPrefix = "page.line."
 
     private struct RowContent: Hashable {
@@ -309,6 +309,7 @@ class PageEditorViewController: ListViewController {
                 }
             }
             row.menu = menu
+            row.isReorderable = isBlank == false
             row.leadingSwipe = leading
             row.trailingSwipe = trailing
             if supportsMultiSelect, line.kind == .task, line.taskID != nil, !line.isBlank {
@@ -317,8 +318,9 @@ class PageEditorViewController: ListViewController {
             }
             return row
         }
-        var section = ListSection(id: Self.documentSectionID, rows: rows, appearance: .plain, onReorder: isBlank ? nil : { [weak self] rowIDs in
-            guard let self, let moved = movedRowID.flatMap(Self.lineID(from:)) else { return }
+        var section = ListSection(id: Self.documentSectionID, rows: rows, appearance: .plain, onReorder: { [weak self] rowIDs in
+            guard let self, let rowID = movedRowID else { return }
+            guard let moved = Self.lineID(from: rowID) else { return insertRow(rowID, in: rowIDs) }
             let next = moving(moved, in: rowIDs, sideways: movedSideways)
             guard next != lines else { return }
             edit(
@@ -329,6 +331,9 @@ class PageEditorViewController: ListViewController {
         section.verticalInsets = documentVerticalInsets
         return section
     }
+
+    /// A row of another section was dropped among the lines.
+    func insertRow(_: String, in _: [String]) {}
 
     private func moving(_ id: UUID, in rowIDs: [String], sideways: CGFloat) -> [PageEditorLine] {
         let levels = supportsIndentation ? Int(sideways / PageLineView.indentStep) : 0
@@ -846,8 +851,13 @@ class PageEditorViewController: ListViewController {
     }
 
     /// Without `anchorID` it goes to the end, and nothing gets the caret.
-    func insertTask(_ taskID: UUID, title: String, after anchorID: UUID? = nil, message: String? = nil) {
-        let next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)
+    /// `rowIDs` are those of the lines and of the row that the task was dragged from, in their order.
+    func insertTask(_ taskID: UUID, title: String, after anchorID: UUID? = nil, inPlaceOf rowID: String? = nil, of rowIDs: [String] = [], message: String? = nil) {
+        var next = lines.insertingTask(taskID: taskID, title: title, replacingOrAfter: anchorID)
+        if let rowID, let id = next.first(where: { line in line.taskID == taskID && lines.contains { $0.id == line.id && $0.taskID == taskID } == false })?.id {
+            let known = Set(next.map(\.id)).subtracting([id])
+            next = next.reordered(rowIDs.compactMap { $0 == rowID ? id : Self.lineID(from: $0).flatMap { known.contains($0) ? $0 : nil } }, movedID: id)
+        }
         let focus: (UUID, Int)? = anchorID == nil ? nil
             : next.first(where: { $0.taskID == taskID }).map { ($0.id, ($0.text as NSString).length) }
         let name = String(format: AppStrings.localized("undo.checklist.addedFormat"), title)

@@ -74,11 +74,14 @@ final class DayPageViewController: PageEditorViewController {
         }
         let shown = alsoToday.compactMap(store.task(for:))
         guard shown.isEmpty == false else { return nil }
+        var summary = alsoTodaySummary(of: shown)
+        summary.isReorderable = false
         var section = ListSection(
             id: "alsoToday",
-            rows: [alsoTodaySummary(of: shown)] + (showsAlsoToday ? shown.map(alsoTodayRow) : []),
+            rows: [summary] + (showsAlsoToday ? shown.map(alsoTodayRow) : []),
             backgroundColor: .secondarySystemBackground
         )
+        section.reorderGroup = Self.documentSectionID
         section.verticalInsets = (12, 0)
         return section
     }
@@ -119,6 +122,22 @@ final class DayPageViewController: PageEditorViewController {
         )
     }
 
+    override func insertRow(_ rowID: String, in rowIDs: [String]) {
+        guard let task = alsoToday.first(where: { Self.alsoTodayRowID($0) == rowID }).flatMap(store.task(for:)) else { return }
+        plan(task, inPlaceOf: rowID, of: rowIDs)
+    }
+
+    private static func alsoTodayRowID(_ taskID: UUID) -> String { "alsoToday.\(taskID.uuidString)" }
+
+    private func plan(_ task: TaskNode, inPlaceOf rowID: String? = nil, of rowIDs: [String] = []) {
+        finishEditing()
+        // The task that repeats, as from the picker.
+        insertTask(
+            store.repeatingTaskID(for: task.id), title: task.title, inPlaceOf: rowID, of: rowIDs,
+            message: String(format: AppStrings.localized("today.also.insertedFormat"), task.title)
+        )
+    }
+
     private func due(of task: TaskNode) -> TimelineLinePresentation.Due? {
         store.dueDate(of: task, on: dayKey).map { TimelineLinePresentation.Due($0, on: selectedDay, plannedEnd: nil) }
     }
@@ -142,21 +161,13 @@ final class DayPageViewController: PageEditorViewController {
         )
         let insert = RowAction(
             title: AppStrings.localized("today.also.insert"), symbol: "text.badge.plus", tint: .systemIndigo
-        ) { [weak self] in
-            guard let self else { return }
-            finishEditing()
-            // The task that repeats, as from the picker.
-            insertTask(
-                store.repeatingTaskID(for: task.id), title: task.title,
-                message: String(format: AppStrings.localized("today.also.insertedFormat"), task.title)
-            )
-        }
+        ) { [weak self] in self?.plan(task) }
         let actions = TaskActions(task: task, context: context, presenter: self) { [weak self] in self?.finishEditing() }
         var skip = planActions.skipDayAction(taskID: task.id)
         if let skipDay = skip?.handler { skip?.handler = { [weak self] in self?.finishEditing(); skipDay() } }
         let menu = [insert] + (isToCome ? [] : actions.menu) + [skip].compactMap(\.self)
         var row = ListRow(
-            id: "alsoToday.\(task.id.uuidString)",
+            id: Self.alsoTodayRowID(task.id),
             content: [AnyHashable(content), menu.map(\.title)],
             configuration: { _ in
                 ViewConfiguration<TaskLineRowView>(

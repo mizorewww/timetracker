@@ -13,6 +13,7 @@ final class ProjectHeaderView: UIView {
     struct Content {
         let taskID: UUID
         let title: String
+        let parentTitle: String?
         let isCompleted: Bool
         /// Which day of a repeating task this is.
         let details: String?
@@ -24,6 +25,8 @@ final class ProjectHeaderView: UIView {
         let attributeContext: TaskAttributeContext
         let attributesWhenOpened: TaskAttributeValues
         let timerKind: TaskTimerActionKind?
+        /// In place of the button.
+        let timerNote: String?
         let runningSince: Date?
         let notes: String
         let showsNotes: Bool
@@ -32,6 +35,7 @@ final class ProjectHeaderView: UIView {
         let onTitleChange: (String) -> Void
         let onTitleReturn: () -> Void
         let onTitleEnd: () -> Void
+        let onOpenParent: () -> Void
         let onSymbolTap: () -> Void
         let onAttributesChange: (TaskAttributeValues) -> Void
         let onToggleSkip: (TaskOccurrenceSkip) -> Void
@@ -52,6 +56,7 @@ final class ProjectHeaderView: UIView {
     private let completionButton = CompletionButton(alignment: .leading)
     private let titleView = PageTextView(isInteractiveWhenIdle: true)
     private let symbolButton = PressableButton(type: .system)
+    private let parentButton = UIButton(configuration: .plain())
     private let detailsLabel = UILabel()
     private let planButton = UIButton(configuration: .plain())
     private let detailsStack = UIStackView()
@@ -60,6 +65,7 @@ final class ProjectHeaderView: UIView {
     private let timerRow = UIStackView()
     private let timerButton = TaskTimerButton()
     private let elapsedLabel = ElapsedTimeLabel()
+    private let timerNoteLabel = UILabel()
     private let notesContainer = UIView()
     private let notesTitle = UILabel()
     private let notesView = PageTextView(isInteractiveWhenIdle: true)
@@ -122,6 +128,11 @@ final class ProjectHeaderView: UIView {
         styleSymbolButton(visual: content.visual)
         symbolButton.onlyAction(for: .primaryActionTriggered, content.onSymbolTap)
 
+        parentButton.configuration?.title = content.parentTitle
+        parentButton.accessibilityLabel = content.parentTitle.map { String(format: AppStrings.localized("project.header.parentFormat"), $0) }
+        parentButton.isHidden = content.parentTitle == nil
+        parentButton.onlyAction(for: .primaryActionTriggered, content.onOpenParent)
+
         chipsView.presenter = content.presenter
         chipsView.onChange = content.onAttributesChange
         chipsView.onToggleSkip = content.onToggleSkip
@@ -143,7 +154,8 @@ final class ProjectHeaderView: UIView {
         } else {
             elapsedLabel.stop()
             timerButton.onTap = nil
-            timerRow.setArranged([])
+            timerNoteLabel.text = content.timerNote
+            timerRow.setArranged([timerNoteLabel])
         }
 
         notesView.onChange = content.onNotesChange
@@ -159,7 +171,7 @@ final class ProjectHeaderView: UIView {
         detailsLabel.hide(when: content.details == nil)
         configurePlan(content.plan, actions: content.planActions)
         var arranged: [UIView] = [symbolContainer, titleContainer, chipsView]
-        if content.timerKind != nil { arranged.append(timerContainer) }
+        if content.timerKind != nil || content.timerNote != nil { arranged.append(timerContainer) }
         if content.showsNotes { arranged.append(notesContainer) }
         arranged.append(separatorContainer)
         stack.setArranged(arranged)
@@ -193,6 +205,19 @@ final class ProjectHeaderView: UIView {
         }
 
         symbolContainer.addSubview(symbolButton)
+        symbolContainer.addSubview(parentButton)
+        parentButton.configuration?.image = UIImage(systemName: "chevron.forward")
+        parentButton.configuration?.imagePlacement = .trailing
+        parentButton.configuration?.imagePadding = 4
+        parentButton.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .caption1, scale: .small)
+        parentButton.configuration?.titleLineBreakMode = .byTruncatingTail
+        parentButton.configuration?.baseForegroundColor = .secondaryLabel
+        parentButton.configuration?.titleTextAttributesTransformer = .init { incoming in
+            var attributes = incoming
+            attributes.font = .preferredFont(forTextStyle: .subheadline)
+            return attributes
+        }
+        parentButton.accessibilityIdentifier = "project.header.parent"
         titleContainer.addSubview(completionButton)
         titleContainer.addSubview(titleView)
 
@@ -203,6 +228,11 @@ final class ProjectHeaderView: UIView {
         }
         symbolButton.snp.makeConstraints { make in
             make.leading.equalTo(symbolContainer.layoutMarginsGuide)
+            make.verticalEdges.equalToSuperview()
+        }
+        parentButton.snp.makeConstraints { make in
+            make.leading.equalTo(symbolButton.snp.trailing)
+            make.trailing.lessThanOrEqualTo(symbolContainer.layoutMarginsGuide)
             make.verticalEdges.equalToSuperview()
         }
         titleView.snp.makeConstraints { make in
@@ -233,6 +263,11 @@ final class ProjectHeaderView: UIView {
         elapsedLabel.font = Theme.font(.subheadline, weight: .semibold, monospacedDigits: true)
         elapsedLabel.textColor = Theme.runningTime
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
+
+        timerNoteLabel.font = .preferredFont(forTextStyle: .subheadline)
+        timerNoteLabel.textColor = .secondaryLabel
+        timerNoteLabel.adjustsFontForContentSizeCategory = true
+        timerNoteLabel.numberOfLines = 0
 
         timerRow.spacing = 12
         timerRow.alignment = .center

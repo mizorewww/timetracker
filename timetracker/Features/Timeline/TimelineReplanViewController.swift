@@ -8,16 +8,19 @@ final class TimelineReplanViewController: ListViewController {
     private let displayedDay: Date
     private var currentIndex = 0
     /// What was done with the current item. It stays, so that another tap at the same place does not reach the next one.
+    /// For the same reason the button that goes on has a place of its own.
     private var outcome: String?
-    private var isLast: Bool { currentIndex == items.count - 1 }
+    private var leaveAction: RowAction?
     private var store: TimeTrackerStore { actions.store }
 
-    private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in self?.goOn() })
+    private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in self?.skip() })
 
-    private lazy var undoBarItem = UIBarButtonItem(title: AppStrings.localized("common.undo"), primaryAction: UIAction { [weak self] _ in
-        guard let undoManager = self?.actions.context.undoManager else { return }
-        undoManager.undo()
+    private lazy var nextBarItem = UIBarButtonItem(primaryAction: UIAction { [weak self] _ in
+        guard let self else { return }
+        if currentIndex < items.count - 1 { advance() } else { dismiss(animated: true) }
     })
+
+    private lazy var undoBarItem = UIBarButtonItem.undo { [weak self] in self?.actions.context.undoManager?.undo() }
 
     init(actions: TimelinePlanActions, lines: [PageLine], displayedDay: Date) {
         self.actions = actions
@@ -33,12 +36,17 @@ final class TimelineReplanViewController: ListViewController {
         close.accessibilityIdentifier = "timeline.replan.close"
         skipBarItem.accessibilityIdentifier = "timeline.replan.skip"
         undoBarItem.accessibilityIdentifier = "timeline.replan.undo"
+        nextBarItem.accessibilityIdentifier = "timeline.replan.next"
+        nextBarItem.style = .prominent
         navigationItem.leftBarButtonItem = close
-        navigationItem.rightBarButtonItems = [skipBarItem, undoBarItem]
+        navigationItem.rightBarButtonItem = skipBarItem
+        navigationItem.pinnedTrailingGroup = undoBarItem.creatingFixedGroup()
+        toolbarItems = [.flexibleSpace(), nextBarItem, .flexibleSpace()]
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        navigationController?.isToolbarHidden = false
         for ip in collectionView.indexPathsForSelectedItems ?? [] { collectionView.deselectItem(at: ip, animated: false) }
     }
 
@@ -49,14 +57,16 @@ final class TimelineReplanViewController: ListViewController {
     }
 
     override func makeSections() -> [ListSection] {
-        undoBarItem.isEnabled = currentIndex > 0 || outcome != nil
-        skipBarItem.isEnabled = items.indices.contains(currentIndex)
-        skipBarItem.title = AppStrings.localized(outcome == nil ? "timeline.replan.skip" : isLast ? "action.done" : "timeline.replan.next")
-        skipBarItem.style = outcome == nil ? .plain : .prominent
-        guard items.indices.contains(currentIndex) else {
+        // Only what was done in here.
+        undoBarItem.showUndo(currentIndex > 0 || outcome != nil ? actions.context.undoManager?.undoTitle : nil)
+        let hasItem = items.indices.contains(currentIndex)
+        skipBarItem.isEnabled = hasItem && outcome == nil
+        nextBarItem.isEnabled = hasItem == false || outcome != nil
+        nextBarItem.title = AppStrings.localized(currentIndex < items.count - 1 ? "timeline.replan.next" : "action.done")
+        guard hasItem else {
             navigationItem.title = nil
             let remaining = items.count { item in
-                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return false }
+                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line), !store.isSkipped(line) else { return false }
                 return line.dayKey == item.originalDayKey && line.startsAt == item.originalStartsAt
             }
             var empty = UIContentUnavailableConfiguration.empty()
@@ -112,15 +122,20 @@ final class TimelineReplanViewController: ListViewController {
             },
             row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
                 guard let self else { return }
-                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return goOn() }
+                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return advance() }
                 if actions.toggleCompletion(item.lineID, reveals: false, showsToast: false, onUndone: backToCurrentItem()) { showOutcome() }
             },
         ]
-        let removeRows = [
-            row("timeline.replan.remove", "page.menu.removeFromToday", "minus.circle", destructive: true) { [weak self] in
-                self?.resolve { try $0.removePlannedPageLine(lineID: item.lineID) }
-            },
-        ]
+        // It keeps its name once the item left the day.
+        if isOpen || leaveAction == nil {
+            leaveAction = actions.leaveDayAction(lineID: item.lineID) { [weak self] in
+                guard let self else { return }
+                if actions.leaveDay(item.lineID, reveals: false, showsToast: false, onUndone: backToCurrentItem()) { showOutcome() }
+            }
+        }
+        let leave = leaveAction!
+        var leaveRow = ListRow.button(id: "timeline.replan.remove.\(currentIndex)", title: leave.title, symbol: leave.symbol, isDestructive: leave.isDestructive, isEnabled: isOpen, action: leave.handler)
+        leaveRow.identifier = "timeline.replan.remove"
         let inbox = actions.returnToInboxAction(lineID: item.lineID) { [weak self] in
             self?.resolve { try $0.returnPageLineToInbox(lineID: item.lineID) }
         }
@@ -130,7 +145,7 @@ final class TimelineReplanViewController: ListViewController {
             ListSection(id: "summary", rows: [summary]),
             ListSection(id: "primary", rows: [moveRow]),
             ListSection(id: "resolve", rows: resolveRows),
-            ListSection(id: "remove", rows: removeRows),
+            ListSection(id: "remove", rows: [leaveRow]),
             ListSection(id: "inbox", footer: isOpen ? inbox.disabledReason : nil, rows: [inboxRow]),
         ]
     }
@@ -146,8 +161,7 @@ final class TimelineReplanViewController: ListViewController {
         reload()
     }
 
-    private func goOn() {
-        guard outcome == nil else { return isLast ? dismiss(animated: true) : advance() }
+    private func skip() {
         // Nothing was written, so the step leaves the history with the sheet.
         let back = backToCurrentItem()
         actions.context.undoManager?.record(owner: self) {

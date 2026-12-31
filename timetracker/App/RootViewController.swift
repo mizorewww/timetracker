@@ -136,8 +136,8 @@ final class RootViewController: UIViewController {
         // A sheet that did it may be about to close.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            // One the router has let go of is still there for a moment.
-            let isLeaving = context.presentationRouter.sheet == nil && presentedViewController is RoutedSheet
+            // One the router has let go of is still there for a moment. Those that a page opened itself stay.
+            let isLeaving = context.presentationRouter.sheet == nil && (presentedViewController as? RoutedSheet)?.onDismissed != nil
             var host = isLeaving ? self : topmostPresented
             while host is UIAlertController || host.isBeingDismissed, let presenting = host.presentingViewController {
                 host = presenting

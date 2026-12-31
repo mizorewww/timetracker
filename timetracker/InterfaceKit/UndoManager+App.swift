@@ -140,6 +140,25 @@ extension UndoManager {
     }
 }
 
+extension UIBarButtonItem {
+    /// The one look of Undo, on a page and on a sheet that has its own.
+    static func undo(_ action: @escaping () -> Void) -> UIBarButtonItem {
+        UIBarButtonItem(
+            title: AppStrings.localized("common.undo"), image: UIImage(systemName: "arrow.uturn.backward"),
+            primaryAction: UIAction { _ in action() }
+        )
+    }
+
+    /// Holding the button says what it takes back. Nil turns it off.
+    func showUndo(_ title: String?) {
+        isEnabled = title != nil
+        accessibilityValue = title
+        menu = title.map { title in
+            UIMenu(children: [UIAction(title: title, image: image) { [weak self] _ in self?.primaryAction?.performWithSender(nil, target: nil) }])
+        }
+    }
+}
+
 @MainActor
 extension SceneContext {
     /// Registers one non-redoable undo step whose closure returns whether the undo applied or
@@ -251,21 +270,32 @@ extension SceneContext {
     }
 
     /// Skips a day of a repeating task, or takes that back.
-    func setSkipped(_ skip: TaskOccurrenceSkip) {
+    @discardableResult
+    func setSkipped(_ skip: TaskOccurrenceSkip, showsToast: Bool = true, onUndone: (() -> Void)? = nil) -> Bool {
         guard feedbackRouter.perform({
             try store.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped == false)
-        }) != nil else { return }
+        }) != nil else { return false }
         let title = store.task(for: skip.taskID)?.title ?? ""
         registerUndo(
             name: String(format: AppStrings.localized(skip.isSkipped ? "undo.task.unskippedFormat" : "undo.task.skippedFormat"), title),
+            about: TaskRecurrenceDayKey.date(from: skip.dayKey, timeZone: .autoupdatingCurrent),
             message: String(
                 format: AppStrings.localized("project.undo.taskFormat"),
                 title, AppStrings.localized(skip.isSkipped ? "project.undo.unskipped" : "project.undo.skipped")
-            )
+            ),
+            showsToast: showsToast,
+            onUndone: onUndone
         ) {
             try $0.setOccurrenceSkipped(taskID: skip.taskID, isSkipped: skip.isSkipped)
             return true
         }
+        return true
+    }
+
+    func skipAction(_ skip: TaskOccurrenceSkip) -> RowAction {
+        RowAction(
+            title: skip.actionTitle, symbol: skip.actionSymbol, group: .leaveDay, allowsFullSwipe: false, tint: .systemGray
+        ) { [self] in setSkipped(skip) }
     }
 
     /// Saves edits from `stored` to `draft` and registers a single undo step that

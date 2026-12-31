@@ -31,10 +31,7 @@ final class PageNavigationController: UINavigationController, UINavigationContro
     /// Undo has the same place on every page, whatever else is in its bar.
     func navigationController(_: UINavigationController, willShow page: UIViewController, animated _: Bool) {
         if page.navigationItem.pinnedTrailingGroup == nil {
-            let item = UIBarButtonItem(
-                title: AppStrings.localized("common.undo"), image: UIImage(systemName: "arrow.uturn.backward"),
-                primaryAction: UIAction { [weak self] _ in self?.root?.undo(nil) }
-            )
+            let item = UIBarButtonItem.undo { [weak self] in self?.root?.undo(nil) }
             item.accessibilityIdentifier = "page.undo"
             page.navigationItem.pinnedTrailingGroup = item.creatingFixedGroup()
         }
@@ -43,15 +40,8 @@ final class PageNavigationController: UINavigationController, UINavigationContro
 
     @objc private func undoHistoryDidChange() { setNeedsUpdateProperties() }
 
-    /// Holding the button says what it takes back.
     private func updateUndoItem() {
-        guard let item = topViewController?.navigationItem.pinnedTrailingGroup?.barButtonItems.first else { return }
-        let title = root?.undoTitle
-        item.isEnabled = title != nil
-        item.accessibilityValue = title
-        item.menu = title.map {
-            UIMenu(children: [UIAction(title: $0, image: item.image) { [weak self] _ in self?.root?.undo(nil) }])
-        }
+        topViewController?.navigationItem.pinnedTrailingGroup?.barButtonItems.first?.showUndo(root?.undoTitle)
     }
 
     @available(*, unavailable)

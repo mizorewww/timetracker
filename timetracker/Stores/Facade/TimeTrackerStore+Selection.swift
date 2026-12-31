@@ -55,8 +55,12 @@ extension TimeTrackerStore {
         guard isTaskDetailRouteValid(taskID) else { return }
         selectTask(taskID, revealInToday: false)
         let path = openTaskPaths[destination] ?? []
-        let below = path.firstIndex { $0 == parentID }.map { path[...$0].filter { $0 != taskID } }
-        openTaskPaths[destination] = (below ?? []) + [taskID]
+        if parentID != nil, let open = path.firstIndex(of: taskID) {
+            // Back to a page that is open below.
+            openTaskPaths[destination] = Array(path[...open])
+        } else {
+            openTaskPaths[destination] = (path.firstIndex { $0 == parentID }.map { Array(path[...$0]) } ?? []) + [taskID]
+        }
         desktopDestination = destination
     }
 

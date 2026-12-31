@@ -6,8 +6,6 @@ final class InboxViewController: ListViewController {
     private let context: SceneContext
     private var showsCompleted = false
     private var finishedPlaces = FinishedPlaces()
-    /// Outlives the capture cell, which is reused when it scrolls away.
-    private var captureDraft = ""
 
     private var store: TimeTrackerStore {
         context.store
@@ -86,12 +84,12 @@ final class InboxViewController: ListViewController {
     }
 
     private var captureRow: ListRow {
-        ListRow(id: "capture", content: "capture", configuration: { [weak self, context] _ in
+        ListRow(id: "capture", content: "capture", configuration: { [context] _ in
             ViewConfiguration<InboxCaptureView>(
                 insets: .init(top: 0, leading: 16, bottom: 0, trailing: 12), make: { InboxCaptureView() }
             ) { view in
-                view.draft = self?.captureDraft ?? ""
-                view.onType = { self?.captureDraft = $0 }
+                view.draft = UnfinishedDrafts.inbox
+                view.onType = { UnfinishedDrafts.inbox = $0 }
                 view.onSubmit = { title in
                     context.addInboxItem(title: title)
                 }

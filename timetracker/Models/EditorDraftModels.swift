@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct TaskEditorDraft: Equatable, Sendable {
+nonisolated struct TaskEditorDraft: Codable, Equatable, Sendable {
     /// Nil for a new task.
     let taskID: UUID?
     var title: String

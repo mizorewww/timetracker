@@ -52,6 +52,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let showsNotes: Bool
         let details: String?
         let plan: String?
+        let parentTitle: String?
         let revision: UInt64
     }
 
@@ -267,7 +268,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
         let showsCompleted = showsCompletedSection ?? (finishedTasks.isEmpty == false)
         showsCompletedSection = showsCompleted
-        if showsCompleted { sections.append(completedSection()) }
+        if showsCompleted, finishedTasks.isEmpty == false { sections.append(completedSection()) }
 
         var lowerSections: [ListSection] = []
         if let quickQuantity = directQuantityRecordSection(for: task) {
@@ -309,21 +310,27 @@ final class ProjectPageViewController: PageEditorViewController {
         let notesText = editingNotesText ?? (task.notes ?? "")
         let showsNotes = isAddingNotes || UserText.note(notesText) != nil
 
+        let attributes = attributeValues(of: task)
         let details = occurrenceText(for: actionTask)
         let plan = plannedText(for: task)
+
+        // A day of a repeating task is in the place of that task.
+        let parent = store.task(for: store.repeatingTaskID(for: taskID))?.parentID.flatMap(store.task)
 
         let content = ProjectHeaderView.Content(
             taskID: task.id,
             title: titleText,
+            parentTitle: parent?.title,
             isCompleted: actionTask.isCompleted,
             details: details,
             plan: plan,
             planActions: planEditActions(for: task),
             visual: visual,
-            attributeValues: TaskAttributeValues(draft: draft),
+            attributeValues: attributes,
             attributeContext: TaskAttributeContext(draft: draft, store: store),
-            attributesWhenOpened: attributesWhenOpened(of: task.id, now: TaskAttributeValues(draft: draft)),
+            attributesWhenOpened: attributesWhenOpened(of: task.id, now: attributes),
             timerKind: timerState.timerKind,
+            timerNote: timerState.timerKind == nil ? timerNote(for: task, actionTask: actionTask) : nil,
             runningSince: activeSegment?.startedAt,
             notes: notesText,
             showsNotes: showsNotes,
@@ -346,13 +353,16 @@ final class ProjectPageViewController: PageEditorViewController {
             onTitleEnd: { [weak self] in
                 self?.finishTitleEditing()
             },
+            onOpenParent: { [weak self] in
+                if let parent { self?.openSubtask(parent.id) }
+            },
             onSymbolTap: { [weak self] in
                 self?.openHeaderSymbolPicker()
             },
             onAttributesChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: task.id)
             },
-            onToggleSkip: { [weak self] in self?.toggleSkip($0) },
+            onToggleSkip: { [context] in context.setSkipped($0) },
             addActions: addActions(to: task, showsNotes: showsNotes),
             onTimerTap: { [weak self] in
                 guard let self, let latest = store.task(for: taskID) else { return }
@@ -382,6 +392,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 showsNotes: showsNotes,
                 details: details,
                 plan: plan,
+                parentTitle: parent?.title,
                 revision: store.taskReadModelRevision
             ),
             configuration: { state in
@@ -444,7 +455,9 @@ final class ProjectPageViewController: PageEditorViewController {
     private func completedTaskRow(_ task: TaskNode) -> ListRow {
         let target = store.rowActionTarget(for: task)
         let actionTask = target.actionTask
-        let completedText = actionTask.completedAt.map { Self.completedTimestampText($0) } ?? ""
+        // The list is flat, so a task from further below names the one it belongs to.
+        let parentTitle = task.parentID == taskID ? nil : task.parentID.flatMap(store.task)?.title
+        let completedText = [actionTask.completedAt.map { Self.completedTimestampText($0) }, parentTitle].compactMap(\.self).joined(separator: " · ")
         let content = TaskLineRowView.Content(
             taskID: task.id,
             title: task.title,
@@ -569,16 +582,18 @@ final class ProjectPageViewController: PageEditorViewController {
 
         var result: [PageEditorLine] = []
 
-        func appendTask(_ node: TaskNode, parentLineID: UUID?) {
+        // Whether the task is in the text, and with it the one above it.
+        @discardableResult
+        func appendTask(_ node: TaskNode, parentLineID: UUID?) -> Bool {
             var completedAt = hasOpenDescendant(node) ? nil : store.rowActionTarget(for: node).actionTask.completedAt
             if hideCompleted { completedAt = finishedPlaces.completedAt(node.id, now: completedAt) }
+            let index = result.count
+            result.append(makeEditorLine(for: node, parentLineID: parentLineID))
+            let shownChildren = directSubtasks(of: node).count { appendTask($0, parentLineID: node.id) }
+            if hideCompleted, shownChildren > 0 { completedAt = nil }
             if let completedAt { finished.append((node, completedAt)) }
-            var line = makeEditorLine(for: node, parentLineID: parentLineID)
-            line.isHidden = completedAt != nil && hideCompleted
-            result.append(line)
-            for child in directSubtasks(of: node) {
-                appendTask(child, parentLineID: node.id)
-            }
+            result[index].isHidden = completedAt != nil && hideCompleted
+            return result[index].isHidden == false
         }
 
         enum TopItem {
@@ -650,7 +665,7 @@ final class ProjectPageViewController: PageEditorViewController {
             onChange: { [weak self] nextValues in
                 self?.applyAttributes(nextValues, toTaskID: id)
             },
-            onToggleSkip: { [weak self] in self?.toggleSkip($0) },
+            onToggleSkip: { [context] in context.setSkipped($0) },
             onOpen: { [weak self] in self?.openSubtask(id) }
         ))
     }
@@ -957,32 +972,58 @@ final class ProjectPageViewController: PageEditorViewController {
         return attributesWhenOpened[taskID] ?? now
     }
 
-    private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID targetTaskID: UUID) {
-        guard let task = store.task(for: targetTaskID) else { return }
+    /// The page of a day shows the rule of the task that repeats.
+    private func attributeValues(of task: TaskNode) -> TaskAttributeValues {
+        var values = TaskAttributeValues(draft: store.editorDraft(for: task))
+        if let repeatingTask = store.task(for: store.repeatingTaskID(for: task.id)) {
+            values.recurrence = store.editorDraft(for: repeatingTask).recurrence
+        }
+        return values
+    }
+
+    /// Why the task cannot be started today.
+    private func timerNote(for task: TaskNode, actionTask: TaskNode) -> String? {
+        guard task.isArchivedForLifecycle == false, actionTask.isCompleted == false, store.isTaskRecurrenceTemplate(task) else { return nil }
+        // That the day was skipped stands above already.
+        let reason = store.isSkipped(actionTask) ? nil
+            : AppStrings.localized("task.recurrence.template.trackingUnavailable")
+        let draft = store.editorDraft(for: task)
+        let next = draft.recurrence.flatMap {
+            TaskAttributeFormatter.nextOccurrenceLine(
+                for: $0, settledDayKey: TaskAttributeContext(draft: draft, store: store).settledDayKey, now: clock.now
+            )
+        }
+        return [reason, next].compactMap(\.self).joined(separator: "\n")
+    }
+
+    private func applyAttributes(_ nextValues: TaskAttributeValues, toTaskID shownTaskID: UUID) {
+        guard var task = store.task(for: shownTaskID) else { return }
+        let changedRule = nextValues.recurrence
+        let changesRule = attributeValues(of: task).recurrence != changedRule
+        if changesRule, let repeatingTask = store.task(for: store.repeatingTaskID(for: shownTaskID)) { task = repeatingTask }
         let previous = TaskAttributeValues(draft: store.editorDraft(for: task))
+        var nextValues = changesRule ? previous : nextValues
+        nextValues.recurrence = changesRule ? changedRule : previous.recurrence
         guard previous != nextValues else { return }
         let change = Self.attributeChange(from: previous, to: nextValues)
         let message = String(format: AppStrings.localized("project.undo.taskFormat"), task.title, change.message)
         let actionName = String(format: AppStrings.localized("undo.task.attributeFormat"), task.title, change.name)
         if TaskAttributeChipsView.save(
             values: nextValues,
-            forTaskID: targetTaskID,
+            forTaskID: task.id,
             in: context,
             name: actionName,
             toastMessage: message
         ) == false {
             reload()
+        } else if store.isTaskDetailRouteValid(shownTaskID) == false {
+            // Without a rule the day goes on as the task itself.
+            store.openTaskDetail(task.id, in: returnDestination, fromTask: store.openTaskPaths[returnDestination]?.last)
         }
     }
 
     func skipAction(for task: TaskNode) -> RowAction? {
-        store.occurrenceSkip(for: task).map { skip in
-            RowAction(title: skip.actionTitle, symbol: skip.actionSymbol, tint: .systemGray) { [weak self] in self?.toggleSkip(skip) }
-        }
-    }
-
-    private func toggleSkip(_ skip: TaskOccurrenceSkip) {
-        context.setSkipped(skip)
+        store.occurrenceSkip(for: task).map(context.skipAction)
     }
 
     static func completedTimestampText(_ date: Date) -> String {

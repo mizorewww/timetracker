@@ -300,7 +300,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
             }
 
             if let orderedDestinationIDs {
-                _ = try Self.applyOrder(
+                try Self.applyOrder(
                     orderedDestinationIDs,
                     in: destination,
                     tasks: tasks,
@@ -360,27 +360,8 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         }
     }
 
-    /// Puts the root tasks of a category, or without one, into a new order. Those
-    /// that `orderedIDs` leaves out, such as hidden ones, follow in their old order.
-    func reorderRootTasks(categoryID: UUID?, orderedIDs: [UUID], now: Date = Date()) throws -> Bool {
-        try session.withFreshMutationContext { context in
-            let deviceID = DeviceIdentity.current
-            let taskRepository = SwiftDataTaskRepository(context: context, deviceID: deviceID)
-            let tasks = try taskRepository.allNodes()
-            var ignored: [TaskMoveUndoEntry] = []
-            return try Self.applyOrder(
-                orderedIDs,
-                in: .root(categoryID: categoryID),
-                tasks: tasks,
-                visibleTaskIDs: TaskTrackingAvailabilityService.visibleTaskIDs(tasks: tasks),
-                repository: taskRepository,
-                now: now,
-                deviceID: deviceID,
-                recordingUndoInto: &ignored
-            )
-        }
-    }
-
+    /// Gives the moved tasks the places they have in `orderedIDs`, which may leave
+    /// out siblings that are not on screen. Those keep theirs, like all others.
     private static func applyOrder(
         _ orderedIDs: [UUID],
         in destination: TaskMoveDestination,
@@ -390,7 +371,7 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
         now: Date,
         deviceID: String,
         recordingUndoInto undoEntries: inout [TaskMoveUndoEntry]
-    ) throws -> Bool {
+    ) throws {
         let siblings: [TaskNode]
         let categoryID: UUID?
         switch destination {
@@ -405,31 +386,39 @@ struct StoreScopedTaskLifecycleCommandCoordinator {
                 .filter { visibleTaskIDs.contains($0.id) }
             categoryID = nil
         }
-        let recordedIDs = Set(undoEntries.map(\.taskID))
-        let siblingByID = siblings.latestByID()
-        let ordered = orderedIDs.compactMap { siblingByID[$0] }
-        let rest = siblings.filter { orderedIDs.contains($0.id) == false }
-        var changed = false
-        for (index, task) in (ordered + rest).enumerated() {
-            let position = SortOrderPolicy.position(index)
-            guard task.sortOrder != position else { continue }
-            if recordedIDs.contains(task.id) == false {
+        let movedIDs = Set(undoEntries.map(\.taskID)), siblingByID = siblings.latestByID()
+        var order = siblings.filter { movedIDs.contains($0.id) == false }
+        var needsNumbers = false
+        for (index, id) in orderedIDs.enumerated() {
+            guard movedIDs.contains(id), let task = siblingByID[id] else { continue }
+            let place = if index > 0 {
+                order.firstIndex { $0.id == orderedIDs[index - 1] }.map { $0 + 1 }
+            } else {
+                order.firstIndex { orderedIDs.contains($0.id) }
+            }
+            let at = place ?? order.endIndex
+            let lower = at > 0 ? order[at - 1].sortOrder : (order.first?.sortOrder ?? 0) - 2 * SortOrderPolicy.step
+            let upper = at < order.endIndex ? order[at].sortOrder : lower + 2 * SortOrderPolicy.step
+            task.sortOrder = (lower + upper) / 2
+            needsNumbers = needsNumbers || task.sortOrder <= lower || task.sortOrder >= upper
+            order.insert(task, at: at)
+        }
+        guard needsNumbers else { return }
+        for (index, task) in order.enumerated() where task.sortOrder != SortOrderPolicy.position(index) {
+            if movedIDs.contains(task.id) == false {
                 undoEntries.append(TaskMoveUndoEntry(
                     taskID: task.id,
                     parentID: task.parentID,
                     sortOrder: task.sortOrder,
                     categoryID: categoryID
                 ))
+                task.markMutated(at: now, deviceID: deviceID)
             }
-            task.sortOrder = position
-            task.markMutated(at: now, deviceID: deviceID)
-            changed = true
+            task.sortOrder = SortOrderPolicy.position(index)
         }
-        return changed
     }
 
-    /// Marks or unmarks the latest generated occurrence of a repeating task as
-    /// skipped.
+    /// Marks or unmarks a day of a repeating task as skipped.
     func setOccurrenceSkipped(taskID: UUID, isSkipped: Bool, now: Date = Date()) throws -> Bool {
         try session.withFreshMutationContext { context in
             try TaskRecurrenceService(context: context, deviceID: DeviceIdentity.current, now: now)

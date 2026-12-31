@@ -25,7 +25,6 @@ nonisolated struct DayTimelineGeometry: Equatable, Sendable {
         let span: ClosedRange<CGFloat>
         let lane, laneCount: Int
         let isNarrowConflict: Bool
-        var isConflicting: Bool { laneCount > 1 }
     }
 
     struct ActualPlacement: Equatable, Sendable {

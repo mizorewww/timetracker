@@ -95,9 +95,11 @@ final class DayPageViewController: PageEditorViewController {
             )
         }
         let actions = TaskActions(task: task, context: context, presenter: self) { [weak self] in self?.settle() }
+        let skip = planActions.skipDayAction(taskID: task.id)
+        let menu = [insert] + actions.menu + [skip].compactMap(\.self)
         var row = ListRow(
             id: "alsoToday.\(task.id.uuidString)",
-            content: [AnyHashable(content), actions.menu.map(\.title)],
+            content: [AnyHashable(content), menu.map(\.title)],
             configuration: { _ in
                 ViewConfiguration<TaskLineRowView>(
                     insets: .init(top: 0, leading: 16, bottom: 0, trailing: 8), leadingOutset: CompletionButton.leadingInset
@@ -110,8 +112,8 @@ final class DayPageViewController: PageEditorViewController {
             },
             onSelect: { [store] in store.openTaskDetail(task.id, in: .today) }
         )
-        row.trailingSwipe = [insert]
-        row.menu = [insert] + actions.menu
+        row.trailingSwipe = [insert, skip].compactMap(\.self)
+        row.menu = menu
         return row
     }
 
@@ -224,20 +226,14 @@ final class DayPageViewController: PageEditorViewController {
                 self?.presentStepAlert(for: line.id)
             },
             RowAction(title: AppStrings.localized("task.attr.estimate"), symbol: "hourglass") { [weak self] in
-                self?.presentEstimateAlert(for: line.id)
+                self?.presentEstimatePicker(for: line.id)
             },
             RowAction(title: AppStrings.localized("page.menu.openTask"), symbol: "arrow.up.forward.square") { [weak self] in
                 self?.openTask(line)
             },
         ]
         items += leadingSwipeActions(for: line)
-        items.append(RowAction(
-            title: AppStrings.localized("page.menu.removeFromToday"),
-            symbol: "minus.circle",
-            isDestructive: true
-        ) { [weak self] in
-            self?.removeFromDay(line)
-        })
+        items.append(planActions.leaveDayAction(lineID: line.id) { [weak self] in self?.removeFromDay(line) })
         return items
     }
 
@@ -259,7 +255,7 @@ final class DayPageViewController: PageEditorViewController {
             PageLineField(
                 name: AppStrings.localized("task.attr.estimate"), symbol: "hourglass",
                 value: TaskAttributeFormatter.estimateText(minutes: store.pageLine(id: line.id)?.minutes)
-            ) { [weak self] in self?.presentEstimateAlert(for: line.id) },
+            ) { [weak self] in self?.presentEstimatePicker(for: line.id) },
         ]
         if let whole = wholeTaskAction(for: line), let symbol = whole.symbol {
             fields.append(PageLineField(name: whole.title, symbol: symbol, value: nil, isAction: true, edit: whole.handler))
@@ -287,13 +283,8 @@ final class DayPageViewController: PageEditorViewController {
 
     override func trailingSwipeActions(for line: PageEditorLine) -> [RowAction] {
         guard line.kind == .task, line.taskID != nil else { return [] }
-        let remove = RowAction(
-            title: AppStrings.localized("page.menu.removeFromToday"),
-            swipeTitle: AppStrings.localized("page.swipe.remove"),
-            symbol: "minus.circle", isDestructive: true
-        ) { [weak self] in self?.removeFromDay(line) }
         return [
-            remove,
+            planActions.leaveDayAction(lineID: line.id) { [weak self] in self?.removeFromDay(line) },
             RowAction(
                 title: stepTitle,
                 symbol: "pencil.line", allowsFullSwipe: false, tint: UIColor(resource: .accent)
@@ -325,8 +316,7 @@ final class DayPageViewController: PageEditorViewController {
             message: fallback.nilIfEmpty,
             text: current,
             placeholder: AppStrings.localized("page.stepEditor.placeholder"),
-            clearTitle: current.isEmpty ? nil : AppStrings.localized("page.stepEditor.clear"),
-            keyboard: .default
+            clearTitle: current.isEmpty ? nil : AppStrings.localized("page.stepEditor.clear")
         ) { [weak self] raw in
             let cleaned = UserText.singleLine(raw ?? "")
             let name = String(format: AppStrings.localized("undo.editor.editStepFormat"), fallback)
@@ -341,25 +331,17 @@ final class DayPageViewController: PageEditorViewController {
         }
     }
 
-    private func presentEstimateAlert(for lineID: UUID) {
+    private func presentEstimatePicker(for lineID: UUID) {
         settle()
-        let row = store.visiblePageLines(forDayKey: dayKey).first { $0.id == lineID }
-        let current = row?.minutes
-        let task = row?.taskID.flatMap(store.task(for:))
+        guard let line = store.pageLine(id: lineID) else { return }
+        let task = line.taskID.flatMap(store.task(for:))
         // A line with a time always has a length: cleared, it takes the one of its task.
-        let cleared = row?.startsAt.map { _ in TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task?.estimatedSeconds) }
-        presentFieldAlert(
-            title: AppStrings.localized("task.attr.estimate"),
-            message: task?.title.nilIfEmpty,
-            text: current.map(String.init) ?? "",
-            placeholder: AppStrings.localized("page.estimateEditor.placeholder"),
-            unit: AppStrings.localized("page.estimateEditor.unit"),
-            clearTitle: current == cleared ? nil : AppStrings.localized("page.estimateEditor.clear"),
-            keyboard: .numberPad
-        ) { [weak self] raw in
-            let parsed = raw?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty.flatMap(Int.init)
-            self?.setMinutes(parsed, lineID: lineID)
-        }
+        let cleared = line.startsAt.map { _ in TimelineDateMath.resolvedMinutes(taskEstimatedSeconds: task?.estimatedSeconds) }
+        TaskAttributeSheetPresenter.present(TaskDurationPickerViewController(
+            initialMinutes: store.resolvedPlannedMinutes(for: line),
+            subtitle: task?.title.nilIfEmpty,
+            clearTitle: line.minutes == cleared ? nil : AppStrings.localized("page.estimateEditor.clear")
+        ) { [weak self] in self?.setMinutes($0, lineID: lineID) }, from: self)
     }
 
     private func setMinutes(_ minutes: Int?, lineID: UUID) {
@@ -367,7 +349,7 @@ final class DayPageViewController: PageEditorViewController {
         let outcome = planActions.perform {
             try self.store.planPageLine(lineID: lineID, dayKey: line.dayKey, startsAt: line.startsAt, minutes: minutes)
         }
-        if outcome == .unchanged, line.startsAt != nil, minutes == nil || minutes == 0 {
+        if outcome == .unchanged, line.startsAt != nil, minutes == nil {
             let mins = store.resolvedPlannedMinutes(for: line)
             let title = TimelineLinePresentation(line: line, store: store).title
             let detail = String(
@@ -382,8 +364,6 @@ final class DayPageViewController: PageEditorViewController {
         // The list may not drop the row that has the keyboard.
         if editingLine == line.id { view.endEditing(true) }
         settle()
-        planActions.perform {
-            try self.store.removePlannedPageLine(lineID: line.id)
-        }
+        planActions.leaveDay(line.id)
     }
 }

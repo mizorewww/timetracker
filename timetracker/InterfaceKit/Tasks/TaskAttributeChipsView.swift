@@ -37,8 +37,8 @@ final class TaskAttributeChipsView: UIView {
     private let repeatButton = UIButton(configuration: .tinted())
     private let estimateButton = UIButton(configuration: .tinted())
     private let quantityButton = UIButton(configuration: .tinted())
-    /// A button only for its layout: a label on glass loses the color of its symbol.
-    private let conflictLabel = UIButton(configuration: .plain())
+    private let conflictLabel = warningLabel("task.attr.start.afterDue")
+    private let missedLabel = warningLabel("task.attr.remind.past")
     /// Below the chips, where a warning needs no scrolling.
     private let warnings = UIStackView()
 
@@ -102,27 +102,12 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.addAction(UIAction { _ in
             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
         }, for: .primaryActionTriggered)
-        conflictLabel.configuration?.contentInsets = .zero
-        conflictLabel.configuration?.image = UIImage(systemName: "exclamationmark.triangle.fill")
-        conflictLabel.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
-        conflictLabel.configuration?.imageColorTransformer = .init { _ in Theme.conflict }
-        conflictLabel.configuration?.imagePadding = 4
-        conflictLabel.configuration?.title = AppStrings.localized("task.attr.start.afterDue")
-        conflictLabel.configuration?.titleTextAttributesTransformer = .init { incoming in
-            var attributes = incoming
-            attributes.font = .preferredFont(forTextStyle: .subheadline)
-            return attributes
-        }
-        conflictLabel.configuration?.baseForegroundColor = .secondaryLabel
-        conflictLabel.isUserInteractionEnabled = false
-        conflictLabel.accessibilityTraits = .staticText
-        conflictLabel.accessibilityIdentifier = "task.attr.start.afterDue"
         warnings.axis = .vertical
         warnings.alignment = .leading
         warnings.spacing = 6
         warnings.isLayoutMarginsRelativeArrangement = true
         warnings.insetsLayoutMarginsFromSafeArea = false
-        for view in [conflictLabel, silencedButton] { warnings.addArrangedSubview(view) }
+        for view in [conflictLabel, missedLabel, silencedButton] { warnings.addArrangedSubview(view) }
         updateInsets()
         // Also the answer to the system's question brings the app back here.
         NotificationCenter.default.addObserver(
@@ -214,6 +199,28 @@ final class TaskAttributeChipsView: UIView {
         }
     }
 
+    /// A button only for its layout: a label on glass loses the color of its symbol.
+    private static func warningLabel(_ key: String) -> UIButton {
+        var configuration = UIButton.Configuration.plain()
+        configuration.contentInsets = .zero
+        configuration.image = UIImage(systemName: "exclamationmark.triangle.fill")
+        configuration.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
+        configuration.imageColorTransformer = .init { _ in Theme.conflict }
+        configuration.imagePadding = 4
+        configuration.title = AppStrings.localized(key)
+        configuration.titleTextAttributesTransformer = .init { incoming in
+            var attributes = incoming
+            attributes.font = .preferredFont(forTextStyle: .subheadline)
+            return attributes
+        }
+        configuration.baseForegroundColor = .secondaryLabel
+        let label = UIButton(configuration: configuration)
+        label.isUserInteractionEnabled = false
+        label.accessibilityTraits = .staticText
+        label.accessibilityIdentifier = key
+        return label
+    }
+
     static func styleChip(
         _ button: UIButton,
         symbol: String,
@@ -297,21 +304,24 @@ final class TaskAttributeChipsView: UIView {
         silencedButton.configuration?.baseForegroundColor = Theme.conflict
         silencedButton.configuration?.baseBackgroundColor = .systemOrange
         silencedButton.accessibilityValue = nil
-        let isSilenced = values.remindAt != nil && areNotificationsDenied
+        let isMissed = values.remindAt.map { $0 <= now } ?? false
         let startsAfterDue = if let start = values.startDayKey, let dueAt = values.dueAt {
             start > TaskRecurrenceDayKey.value(for: dueAt, timeZone: .autoupdatingCurrent)
         } else {
             false
         }
-        if silencedButton.isHidden == isSilenced || conflictLabel.isHidden == startsAfterDue {
-            silencedButton.hide(when: isSilenced == false)
-            conflictLabel.hide(when: startsAfterDue == false)
-            warnings.hide(when: isSilenced == false && startsAfterDue == false)
+        let shown = [
+            (conflictLabel, startsAfterDue), (missedLabel, isMissed),
+            (silencedButton, values.remindAt != nil && isMissed == false && areNotificationsDenied),
+        ]
+        if shown.contains(where: { $0.isHidden == $1 }) {
+            for (view, isShown) in shown { view.hide(when: isShown == false) }
+            warnings.hide(when: shown.contains(where: \.1) == false)
             // The system answers after the list has measured the row.
             invalidateCellSize()
         }
 
-        repeatButton.hide(when: context.isGeneratedRecurrence)
+        repeatButton.hide(when: context.isGeneratedRecurrence && values.activeRecurrence == nil)
         let repeatText = TaskAttributeFormatter.recurrenceText(draft: values.recurrence)
         let repeatEnabled = !(context.isRecurrenceBlockedByActiveWork && values.activeRecurrence == nil)
         Self.styleChip(
@@ -463,8 +473,7 @@ final class TaskAttributeChipsView: UIView {
         let initial = values.startDayKey.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: .autoupdatingCurrent) }
         let picker = TaskDateAttributePickerViewController(
             title: AppStrings.localized("task.attr.start"),
-            initialDate: initial,
-            includesTime: false
+            initialDate: initial
         ) { [weak self] date in
             let key = TaskRecurrenceDayKey.value(for: date, timeZone: .autoupdatingCurrent)
             self?.setStartDayKey(key)
@@ -497,13 +506,13 @@ final class TaskAttributeChipsView: UIView {
                 title: AppStrings.localized("task.attr.chooseDate"),
                 image: UIImage(systemName: "calendar.badge.plus")
             ) { [weak self] _ in
-                self?.presentDueDatePicker(initialTimeEnabled: false)
+                self?.presentDueDatePicker(isTimeOn: false)
             },
             UIAction(
                 title: AppStrings.localized("task.attr.due.chooseTime"),
                 image: UIImage(systemName: "clock")
             ) { [weak self] _ in
-                self?.presentDueDatePicker(initialTimeEnabled: true)
+                self?.presentDueDatePicker(isTimeOn: true)
             },
         ]
 
@@ -521,13 +530,12 @@ final class TaskAttributeChipsView: UIView {
         return items
     }
 
-    private func presentDueDatePicker(initialTimeEnabled: Bool) {
+    private func presentDueDatePicker(isTimeOn: Bool) {
         guard let presenter else { return }
         let picker = TaskDateAttributePickerViewController(
             title: AppStrings.localized("task.attr.due"),
             initialDate: values.dueAt,
-            includesTime: true,
-            initialTimeEnabled: initialTimeEnabled
+            time: .optional(isOn: isTimeOn)
         ) { [weak self] date in
             self?.updateValues { $0.dueAt = date }
         }
@@ -585,7 +593,11 @@ final class TaskAttributeChipsView: UIView {
 
     private func presentReminderPicker() {
         guard let presenter else { return }
-        let picker = TaskReminderPickerViewController(initialDate: values.remindAt) { [weak self] date in
+        let picker = TaskDateAttributePickerViewController(
+            title: AppStrings.localized("task.attr.remind.pickTitle"),
+            initialDate: values.remindAt ?? TaskAttributeFormatter.laterTodayReminderDate(),
+            time: .required
+        ) { [weak self] date in
             self?.updateValues { $0.remindAt = date }
         }
         TaskAttributeSheetPresenter.present(picker, from: presenter)
@@ -691,7 +703,7 @@ final class TaskAttributeChipsView: UIView {
         let isCustom = values.estimatedMinutes.map { Self.estimatePresetMinutes.contains($0) == false } ?? false
         items.append(UIAction(
             title: AppStrings.localized("task.attr.estimate.other"),
-            image: UIImage(systemName: "clock"),
+            image: UIImage(systemName: "hourglass"),
             state: isCustom ? .on : .off
         ) { [weak self] _ in
             self?.presentDurationPicker()
@@ -719,92 +731,18 @@ final class TaskAttributeChipsView: UIView {
         TaskAttributeSheetPresenter.present(picker, from: presenter)
     }
 
-    // MARK: - Quantity Goal Alert
+    // MARK: - Quantity Goal
 
     private func presentQuantityEditor() {
         guard let presenter, context.isQuantityIncomplete == false else { return }
-        let existing = values.quantityGoal
-        let hasProgress = context.hasQuantityProgress
-
-        let explanation = AppStrings.localized(
-            hasProgress ? "task.quantity.editor.unitLockedFooter" : "task.quantity.editor.footer"
-        )
-        let alert = UIAlertController(
-            title: AppStrings.localized("task.quantity.editor.section"), message: explanation, preferredStyle: .alert
-        )
-
-        var targetFieldRef: UITextField?
-        var unitFieldRef: UITextField?
-
-        let saveAction = UIAlertAction(title: AppStrings.save, style: .default) { [weak self] _ in
-            guard let self else { return }
-            let rawTarget = targetFieldRef?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let targetAmount = Int(rawTarget) ?? 0
-            let unit = hasProgress
-                ? (existing?.unitLabel ?? "")
-                : UserText.singleLine(unitFieldRef?.text ?? "")
-            let candidate = TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unit)
-            guard TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate) == nil else { return }
-            updateValues { $0.quantityGoal = candidate }
-        }
-
-        let validate: () -> Void = { [weak alert] in
-            let rawTarget = targetFieldRef?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let targetAmount = Int(rawTarget) ?? 0
-            let unit = hasProgress
-                ? (existing?.unitLabel ?? "")
-                : UserText.singleLine(unitFieldRef?.text ?? "")
-            let candidate = TaskQuantityGoalDraft(targetAmount: targetAmount, unitLabel: unit)
-            let error = TaskProgressDraftPersistencePolicy.quantityValidationError(for: candidate)
-            saveAction.isEnabled = error == nil
-            alert?.message = rawTarget.isEmpty && unit.isEmpty ? explanation : error?.localizedDescription ?? explanation
-        }
-
-        alert.addTextField { field in
-            targetFieldRef = field
-            field.keyboardType = .numberPad
-            field.placeholder = AppStrings.localized("task.quantity.editor.target")
-            field.text = existing.map { "\($0.targetAmount)" } ?? ""
-            field.clearButtonMode = .whileEditing
-            field.addAction(UIAction { _ in validate() }, for: .editingChanged)
-        }
-        alert.addTextField { field in
-            unitFieldRef = field
-            field.placeholder = AppStrings.localized("task.quantity.editor.unit")
-            field.text = existing?.unitLabel ?? ""
-            field.isEnabled = hasProgress == false
-            if hasProgress {
-                field.textColor = .secondaryLabel
-            } else {
-                field.clearButtonMode = .whileEditing
-                field.addAction(UIAction { _ in validate() }, for: .editingChanged)
-            }
-        }
-
-        validate()
-        alert.addAction(saveAction)
-
-        if existing != nil {
-            alert.addAction(UIAlertAction(
-                title: AppStrings.localized("task.attr.clear"),
-                style: .destructive
-            ) { [weak self, weak presenter] _ in
-                guard let self else { return }
-                if hasProgress == false {
-                    updateValues { $0.quantityGoal = nil }
-                } else {
-                    presenter?.confirm(
-                        title: AppStrings.localized("task.quantity.editor.remove.title"),
-                        message: AppStrings.localized("task.quantity.editor.remove.message"),
-                        actionTitle: AppStrings.localized("task.quantity.editor.remove.confirm")
-                    ) { [weak self] in
-                        self?.updateValues { $0.quantityGoal = nil }
-                    }
-                }
-            })
-        }
-
-        alert.addAction(UIAlertAction(title: AppStrings.cancel, style: .cancel))
-        presenter.topmostPresented.present(alert, animated: true)
+        let sheet = SheetNavigationController(rootViewController: TaskQuantityGoalViewController(
+            initial: values.quantityGoal, hasProgress: context.hasQuantityProgress
+        ) { [weak self] goal in
+            self?.updateValues { $0.quantityGoal = goal }
+        })
+        sheet.modalPresentationStyle = .formSheet
+        sheet.sheetPresentationController?.detents = [.medium(), .large()]
+        sheet.sheetPresentationController?.showsGrabberForTouch()
+        presenter.topmostPresented.present(sheet, animated: true)
     }
 }

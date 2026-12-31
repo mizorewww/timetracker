@@ -346,20 +346,3 @@ struct WidgetUnavailableContent: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-struct TaskGlyph: View {
-    let iconName: String?
-    let colorHex: String?
-
-    var body: some View {
-        Image(systemName: TaskSymbolDefaults.resolvedIconName(iconName))
-            .font(.title3.weight(.medium))
-            .foregroundStyle(color)
-            .frame(minWidth: 24)
-            .accessibilityHidden(true)
-    }
-
-    private var color: Color {
-        Color(hex: colorHex) ?? .blue
-    }
-}

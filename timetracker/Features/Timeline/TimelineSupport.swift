@@ -294,7 +294,23 @@ final class TimelinePlanActions {
         return (next, slot(on: next, earliest: eight) ?? eight, false)
     }
 
-    func lineActions(lineID: UUID, onEditTime: (() -> Void)? = nil) -> [RowAction] {
+    /// Skips the day of a repeating task that is in no line yet.
+    func skipDayAction(taskID: UUID) -> RowAction? {
+        store.task(for: taskID).flatMap(store.occurrenceSkip(for:)).flatMap { $0.isSkipped ? nil : context.skipAction($0) }
+    }
+
+    /// Completes or skips the day of a repeating task that is not planned yet.
+    func repeatingDayActions(taskID: UUID) -> [RowAction] {
+        guard let skip = skipDayAction(taskID: taskID), let task = store.task(for: taskID) else { return [] }
+        return [
+            RowAction(title: AppStrings.localized("timeline.action.markComplete"), symbol: "checkmark.circle") { [context] in
+                TaskActions.toggleCompleted([task], in: context)
+            },
+            skip,
+        ]
+    }
+
+    func lineActions(lineID: UUID, offersOpenTask: Bool = true, onEditTime: (() -> Void)? = nil) -> [RowAction] {
         guard let line = store.pageLine(id: lineID) else { return [] }
         let isCompleted = store.isPageLineCompleted(line)
         var list: [RowAction] = []
@@ -326,16 +342,38 @@ final class TimelinePlanActions {
         add(isCompleted ? "task.action.reopen" : "timeline.action.markComplete", isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle") { [self] in
             toggleCompletion(lineID)
         }
-        if offersOpenTask, line.taskID != nil {
+        if offersOpenTask, self.offersOpenTask, line.taskID != nil {
             add("page.menu.openTask", "arrow.up.forward.app") { [self] in openTask(of: lineID) }
         }
-        add("page.menu.removeFromToday", "minus.circle", group: .leaveDay, destructive: true) { [self] in
-            perform { try self.store.removePlannedPageLine(lineID: lineID) }
-        }
+        list.append(leaveDayAction(lineID: lineID) { [self] in leaveDay(lineID) })
         list.append(returnToInboxAction(lineID: lineID) { [self] in
             perform { try self.store.returnPageLineToInbox(lineID: lineID) }
         })
         return list
+    }
+
+    /// Takes the line from its day, by skipping the day of a repeating task.
+    @discardableResult
+    func leaveDay(_ lineID: UUID, reveals: Bool = true, showsToast: Bool = true, onUndone: (() -> Void)? = nil) -> Bool {
+        guard let line = store.pageLine(id: lineID), let skip = store.occurrenceSkip(of: line) else {
+            return perform(reveals: reveals, showsToast: showsToast, onUndone: onUndone) { try self.store.removePlannedPageLine(lineID: lineID) } == .changed
+        }
+        return context.setSkipped(skip, showsToast: showsToast) { [onUndoNavigate] in
+            if reveals { onUndoNavigate?(lineID, Self.day(startsAt: line.startsAt, dayKey: line.dayKey)) }
+            onUndone?()
+        }
+    }
+
+    func leaveDayAction(lineID: UUID, handler: @escaping () -> Void) -> RowAction {
+        if let skip = store.pageLine(id: lineID).flatMap(store.occurrenceSkip(of:)) {
+            var action = context.skipAction(skip)
+            action.handler = handler
+            return action
+        }
+        return RowAction(
+            title: AppStrings.localized("page.menu.removeFromToday"), swipeTitle: AppStrings.localized("page.swipe.remove"),
+            symbol: "minus.circle", group: .leaveDay, isDestructive: true, handler: handler
+        )
     }
 
     func returnToInboxAction(lineID: UUID, handler: @escaping () -> Void) -> RowAction {

@@ -29,8 +29,6 @@ extension TaskRollup {
                 remainingSeconds: forecastChildren.compactMap(\.remainingSeconds)
                     .reduce(forecast.remainingSeconds ?? 0, +),
                 state: .aggregate,
-                confidence: ([forecast.confidence] + forecastChildren.map(\.confidence)).contains(.high)
-                    ? .high : .medium,
                 reason: String(format: AppStrings.localized("forecast.reason.aggregate"), sourceCount)
             )
         }
@@ -48,7 +46,6 @@ extension TaskRollup {
         historicalDailyAverageSeconds = pace?.averageSeconds
         historicalActiveDayCount = pace?.activeDayCount ?? 0
         checklistProgress = progress
-        confidence = forecast.confidence
         reason = forecast.reason
         forecastState = forecast.state
         forecastSourceTaskCount = sourceCount
@@ -60,13 +57,11 @@ extension TaskRollup {
 private struct OwnForecast {
     let remainingSeconds: Int?
     let state: ForecastState
-    let confidence: ForecastConfidence
     let reason: String
 
     static let disabled = OwnForecast(
         remainingSeconds: nil,
         state: .disabled,
-        confidence: .none,
         reason: AppStrings.localized("forecast.reason.categoryDisabled")
     )
 }
@@ -77,14 +72,12 @@ private extension OwnForecast {
             self.init(
                 remainingSeconds: 0,
                 state: .completed,
-                confidence: .high,
                 reason: AppStrings.localized("forecast.reason.completed")
             )
         } else if let estimate = TaskEstimatePolicy.normalized(seconds: task.estimatedSeconds) {
             self.init(
                 remainingSeconds: max(0, estimate - workedSeconds),
                 state: .ready,
-                confidence: .medium,
                 reason: AppStrings.localized("forecast.reason.explicitEstimate")
             )
         } else if progress.totalCount == 0 {
@@ -99,7 +92,6 @@ private extension OwnForecast {
             self.init(
                 remainingSeconds: Int((average * Double(openCount)).rounded()),
                 state: .ready,
-                confidence: progress.completedCount >= 3 ? .high : .medium,
                 reason: String(
                     format: AppStrings.localized("forecast.reason.checklistDetail"),
                     progress.completedCount,
@@ -112,7 +104,7 @@ private extension OwnForecast {
 
     init(missing state: ForecastState, reasonKey: String) {
         self.init(
-            remainingSeconds: nil, state: state, confidence: .none, reason: AppStrings.localized(reasonKey)
+            remainingSeconds: nil, state: state, reason: AppStrings.localized(reasonKey)
         )
     }
 }

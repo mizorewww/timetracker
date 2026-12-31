@@ -20474,19 +20474,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip"
+            "value": "Leave It"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过"
+            "value": "先放着"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "略過"
+            "value": "先放著"
           }
         }
       }

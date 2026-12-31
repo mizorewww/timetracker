@@ -9,12 +9,17 @@ final class TimelineReplanViewController: ListViewController {
     private let openedAt = Date()
     private var currentIndex = 0
     /// What was done with the current item. It stays, so that another tap at the same place does not reach the next one.
+    /// For the same reason the button that goes on has a place of its own.
     private var outcome: String?
     private var leaveAction: RowAction?
-    private var isLast: Bool { currentIndex == items.count - 1 }
     private var store: TimeTrackerStore { actions.store }
 
-    private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in self?.goOn() })
+    private lazy var skipBarItem = UIBarButtonItem(title: AppStrings.localized("timeline.replan.skip"), primaryAction: UIAction { [weak self] _ in self?.skip() })
+
+    private lazy var nextBarItem = UIBarButtonItem(primaryAction: UIAction { [weak self] _ in
+        guard let self else { return }
+        if currentIndex < items.count - 1 { advance() } else { dismiss(animated: true) }
+    })
 
     private lazy var undoBarItem = UIBarButtonItem(title: AppStrings.localized("common.undo"), primaryAction: UIAction { [weak self] _ in
         guard let undoManager = self?.actions.context.undoManager else { return }
@@ -35,12 +40,16 @@ final class TimelineReplanViewController: ListViewController {
         close.accessibilityIdentifier = "timeline.replan.close"
         skipBarItem.accessibilityIdentifier = "timeline.replan.skip"
         undoBarItem.accessibilityIdentifier = "timeline.replan.undo"
+        nextBarItem.accessibilityIdentifier = "timeline.replan.next"
+        nextBarItem.style = .prominent
         navigationItem.leftBarButtonItem = close
         navigationItem.rightBarButtonItems = [skipBarItem, undoBarItem]
+        toolbarItems = [.flexibleSpace(), nextBarItem, .flexibleSpace()]
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        navigationController?.isToolbarHidden = false
         for ip in collectionView.indexPathsForSelectedItems ?? [] { collectionView.deselectItem(at: ip, animated: false) }
     }
 
@@ -57,10 +66,11 @@ final class TimelineReplanViewController: ListViewController {
 
     override func makeSections() -> [ListSection] {
         undoBarItem.isEnabled = currentIndex > 0 || outcome != nil
-        skipBarItem.isEnabled = items.indices.contains(currentIndex)
-        skipBarItem.title = AppStrings.localized(outcome == nil ? "timeline.replan.skip" : isLast ? "action.done" : "timeline.replan.next")
-        skipBarItem.style = outcome == nil ? .plain : .prominent
-        guard items.indices.contains(currentIndex) else {
+        let hasItem = items.indices.contains(currentIndex)
+        skipBarItem.isEnabled = hasItem && outcome == nil
+        nextBarItem.isEnabled = hasItem == false || outcome != nil
+        nextBarItem.title = AppStrings.localized(currentIndex < items.count - 1 ? "timeline.replan.next" : "action.done")
+        guard hasItem else {
             navigationItem.title = nil
             let remaining = items.count { item in
                 guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line), !store.isSkipped(line) else { return false }
@@ -119,7 +129,7 @@ final class TimelineReplanViewController: ListViewController {
             },
             row("timeline.replan.complete", "timeline.action.markComplete", "checkmark.circle") { [weak self] in
                 guard let self else { return }
-                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return goOn() }
+                guard let line = store.pageLine(id: item.lineID), !store.isPageLineCompleted(line) else { return advance() }
                 if actions.toggleCompletion(item.lineID, reveals: false, showsToast: false, onUndone: backToCurrentItem()) { showOutcome() }
             },
         ]
@@ -158,8 +168,7 @@ final class TimelineReplanViewController: ListViewController {
         reload()
     }
 
-    private func goOn() {
-        guard outcome == nil else { return isLast ? dismiss(animated: true) : advance() }
+    private func skip() {
         // Nothing was written, so the step leaves the history with the sheet.
         let back = backToCurrentItem()
         actions.context.undoManager?.record(owner: self) {

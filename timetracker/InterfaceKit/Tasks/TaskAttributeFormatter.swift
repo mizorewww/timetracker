@@ -294,10 +294,13 @@ nonisolated enum TaskAttributeFormatter {
         )
     }
 
-    /// Also says of one whose time has passed that it does not ring.
+    /// The time has passed: it does not ring any more.
+    static func isReminderPast(_ remindAt: Date?, now: Date = Date()) -> Bool { remindAt.map { $0 <= now } ?? false }
+
+    /// Also says so of one whose time has passed.
     static func reminderText(date: Date, now: Date = Date()) -> String {
         let text = remindText(date: date, now: now)
-        return date > now ? text : "\(text) · \(AppStrings.localized("task.attr.remind.past"))"
+        return isReminderPast(date, now: now) ? "\(text) · \(AppStrings.localized("task.attr.remind.past"))" : text
     }
 
     static func remindText(

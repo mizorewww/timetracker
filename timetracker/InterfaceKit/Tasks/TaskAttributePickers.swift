@@ -215,7 +215,7 @@ final class TaskDateAttributePickerViewController: TaskAttributeSheetViewControl
     }
 
     private func showPast() {
-        let isPast = result.map { $0 <= Date() } ?? false
+        let isPast = TaskAttributeFormatter.isReminderPast(result)
         pastLabel.alpha = isPast ? 1 : 0
         pastLabel.accessibilityElementsHidden = isPast == false
     }

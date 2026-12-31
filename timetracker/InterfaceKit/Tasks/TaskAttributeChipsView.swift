@@ -287,7 +287,7 @@ final class TaskAttributeChipsView: UIView {
             isOverdue: isOverdue
         )
 
-        let isMissed = values.remindAt.map { $0 <= now } ?? false
+        let isMissed = TaskAttributeFormatter.isReminderPast(values.remindAt, now: now)
         let remindText = values.remindAt.map { TaskAttributeFormatter.reminderText(date: $0, now: now) }
         Self.styleChip(
             remindButton,

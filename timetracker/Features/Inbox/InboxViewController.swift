@@ -92,8 +92,14 @@ final class InboxViewController: ListViewController {
             ) { view in
                 view.draft = UnfinishedDrafts.inbox
                 view.onType = { UnfinishedDrafts.inbox = $0 }
-                view.onSubmit = { title in
-                    context.addInboxItem(title: title)
+                view.onSubmit = { [weak self] title in
+                    guard context.addInboxItem(title: title) else { return false }
+                    self?.reload()
+                    // The field is cleared next, which scrolls to it.
+                    DispatchQueue.main.async {
+                        if let id = context.store.openInboxItems.last?.id { self?.revealRow("item.\(id.uuidString)") }
+                    }
+                    return true
                 }
             }
         })

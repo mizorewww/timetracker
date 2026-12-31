@@ -42,6 +42,8 @@ final class InboxCaptureView: UIStackView {
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.onChange = { [weak self] text in
             self?.updateButton()
+            // The item added last may have taken its place on a low screen.
+            self?.field.revealCaret()
             self?.onType?(text)
         }
         field.onReturn = { [weak self] in self?.submit() }

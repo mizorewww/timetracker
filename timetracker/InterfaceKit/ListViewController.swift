@@ -275,6 +275,14 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
         collectionView.scrollToItem(at: indexPath, at: position, animated: animated && view.window != nil)
     }
 
+    /// Scrolls no further than until a row that may just have been added is clear of the bars and the keyboard.
+    func revealRow(_ id: String) {
+        updatePropertiesIfNeeded()
+        collectionView.layoutIfNeeded()
+        guard let frame = dataSource.indexPath(for: id).flatMap(collectionView.layoutAttributesForItem)?.frame else { return }
+        collectionView.scrollRectToVisible(frame, animated: true)
+    }
+
     /// Brings a section to the top, header first, as far as there is content below.
     func scrollToSection(_ id: String) {
         updatePropertiesIfNeeded()

@@ -173,6 +173,7 @@ final class DayPageViewController: PageEditorViewController {
                     DurationFormatter.compact(max(1, secs / 60) * 60)
                 ))
             }
+            if let quantity = TaskAttributeFormatter.quantityText(of: [workTask, task], in: store) { details.append(quantity) }
             if let workTask, let last = store.lastStopped(forTaskID: workTask.id) {
                 if let note = last.note {
                     details.append(String(format: AppStrings.localized("page.meta.lastNoteFormat"), note))

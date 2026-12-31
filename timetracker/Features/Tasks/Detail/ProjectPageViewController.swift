@@ -742,17 +742,7 @@ final class ProjectPageViewController: PageEditorViewController {
         {
             details.append(String(format: AppStrings.localized("page.meta.estimateFormat"), estimate))
         }
-        let quantityState = {
-            let actionState = store.taskQuantityProgressReadState(for: actionTask.id)
-            if case .available = actionState { return actionState }
-            return store.taskQuantityProgressReadState(for: task.id)
-        }()
-        if case let .available(progress) = quantityState {
-            details.append(TaskAttributeFormatter.quantityText(
-                goal: TaskQuantityGoalDraft(targetAmount: Int(progress.targetAmount), unitLabel: progress.unitLabel),
-                totalAmount: progress.totalAmount
-            ))
-        }
+        if let quantity = TaskAttributeFormatter.quantityText(of: [actionTask, task], in: store) { details.append(quantity) }
         let checklist = store.checklistItems(for: task.id)
         if checklist.isEmpty == false {
             let done = checklist.count(where: \.isCompleted)

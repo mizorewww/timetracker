@@ -333,6 +333,19 @@ nonisolated enum TaskAttributeFormatter {
         )
     }
 
+    /// The progress of the first of the tasks that counts something: a day of a repeating task before the task itself.
+    @MainActor
+    static func quantityText(of tasks: [TaskNode?], in store: TimeTrackerStore) -> String? {
+        for case let task? in tasks {
+            guard case let .available(progress) = store.taskQuantityProgressReadState(for: task.id) else { continue }
+            return quantityText(
+                goal: TaskQuantityGoalDraft(targetAmount: Int(progress.targetAmount), unitLabel: progress.unitLabel),
+                totalAmount: progress.totalAmount
+            )
+        }
+        return nil
+    }
+
     static func completedDateText(
         _ date: Date,
         now: Date = Date(),

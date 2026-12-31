@@ -355,11 +355,26 @@ nonisolated enum TaskAttributeFormatter {
         return nil
     }
 
+    /// Says that the timer is that of another day of a repeating task.
+    @MainActor
+    static func otherDayRunningText(of actionTask: TaskNode?, in store: TimeTrackerStore) -> String? {
+        guard let actionTask, let segment = store.activeSegment(for: actionTask.id), segment.taskID != actionTask.id else { return nil }
+        return dayText(of: segment, in: store).map { String(format: AppStrings.localized("timer.otherDayFormat"), $0) }
+    }
+
+    /// The day of a repeating task that the record is of, unless that is today.
+    @MainActor
+    static func dayText(of segment: TimeSegment, in store: TimeTrackerStore) -> String? {
+        guard let dayKey = store.taskRecurrenceOccurrence(ofGeneratedTask: segment.taskID)?.occurrenceDayKey, dayKey != todayDayKey() else { return nil }
+        return TaskRecurrenceDayKey.date(from: dayKey, timeZone: .autoupdatingCurrent).map { shortDayLabel(for: $0, namesWeekdays: false) }
+    }
+
     /// How often the task repeats, whether the day it acts on was skipped, and how much of its goal is done then.
     @MainActor
     static func goalTexts(of task: TaskNode, actionTask: TaskNode?, in store: TimeTrackerStore) -> [String?] {
         let recurrence = store.recurrenceSummary(forTemplateTaskID: store.repeatingTaskID(for: task.id))
         return [
+            otherDayRunningText(of: actionTask, in: store),
             recurrence?.isEnabled == true ? recurrence?.summaryText : nil,
             actionTask.flatMap(store.occurrenceSkip).flatMap { $0.isSkipped ? skippedText(dayKey: $0.dayKey) : nil },
             quantityText(of: [actionTask, task], in: store),

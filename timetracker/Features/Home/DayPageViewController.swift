@@ -208,6 +208,7 @@ final class DayPageViewController: PageEditorViewController {
                     details.append(parent)
                 }
             }
+            if let running = TaskAttributeFormatter.otherDayRunningText(of: workTask, in: store) { details.append(running) }
             let due = TimelineLinePresentation(line: line, store: store).due
             if let due { details.append(due.text) }
             let obstacle = store.completionObstacle(of: line)

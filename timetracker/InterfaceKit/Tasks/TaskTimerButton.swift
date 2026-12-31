@@ -146,10 +146,10 @@ extension SceneContext {
 
     /// Stops a timer, and the focus session it belongs to.
     func stop(_ segment: TimeSegment) {
-        let taskTitle = store.displayTitle(for: segment)
+        let taskTitle = store.displayTitle(for: segment), day = TaskAttributeFormatter.dayText(of: segment, in: store)
         let didStop = feedbackRouter.perform { try store.stop(segment: segment) }
         if didStop == true {
-            recordLatestTimerChange("timer.action.stopTaskFormat", message: "timer.toast.stoppedFormat", taskTitle)
+            recordLatestTimerChange("timer.action.stopTaskFormat", message: "timer.toast.stoppedFormat", taskTitle, of: day)
         }
     }
 
@@ -204,13 +204,14 @@ extension SceneContext {
         recordTimerChange(latest, name: name, isOutside: true)
     }
 
-    private func recordLatestTimerChange(_ nameKey: String, message messageKey: String, _ taskTitle: String, from stopped: String = "") {
+    private func recordLatestTimerChange(_ nameKey: String, message messageKey: String, _ taskTitle: String, of day: String? = nil, from stopped: String = "") {
         guard let latest = store.latestTimerChange(at: Date()),
               undoManager?.topTimerChange != latest.change
         else { return }
+        let message = String(format: AppStrings.localized(messageKey), taskTitle, stopped)
         recordTimerChange(
             latest, name: String(format: AppStrings.localized(nameKey), taskTitle),
-            message: String(format: AppStrings.localized(messageKey), taskTitle, stopped)
+            message: day.map { String(format: AppStrings.localized("undo.otherDayFormat"), message, $0) } ?? message
         )
     }
 

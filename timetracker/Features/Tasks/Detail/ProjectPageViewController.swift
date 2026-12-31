@@ -731,7 +731,7 @@ final class ProjectPageViewController: PageEditorViewController {
 
     private func attributeDetails(for task: TaskNode, actionTask: TaskNode) -> [String] {
         let now = clock.now
-        var details: [String] = []
+        var details = [TaskAttributeFormatter.otherDayRunningText(of: actionTask, in: store)].compactMap(\.self)
         if let start = TaskAttributeFormatter.startDayText(dayKey: task.startDayKey, now: now) {
             details.append(start)
         }

@@ -21197,6 +21197,29 @@
         }
       }
     },
+    "timer.otherDayFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer running: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在计时的是%@那次"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在計時的是%@那次"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "timer.picker.action.start": {
       "extractionState": "manual",
       "localizations": {

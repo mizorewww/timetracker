@@ -10880,6 +10880,29 @@
         }
       }
     },
+    "project.header.parentFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parent task: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上级任务：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上層任務：%@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "project.menu.addChecklist": {
       "extractionState": "manual",
       "localizations": {

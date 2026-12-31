@@ -13,6 +13,7 @@ final class ProjectHeaderView: UIView {
     struct Content {
         let taskID: UUID
         let title: String
+        let parentTitle: String?
         let isCompleted: Bool
         /// Which day of a repeating task this is.
         let details: String?
@@ -32,6 +33,7 @@ final class ProjectHeaderView: UIView {
         let onTitleChange: (String) -> Void
         let onTitleReturn: () -> Void
         let onTitleEnd: () -> Void
+        let onOpenParent: () -> Void
         let onSymbolTap: () -> Void
         let onAttributesChange: (TaskAttributeValues) -> Void
         let onToggleSkip: (TaskOccurrenceSkip) -> Void
@@ -52,6 +54,7 @@ final class ProjectHeaderView: UIView {
     private let completionButton = CompletionButton(alignment: .leading)
     private let titleView = PageTextView(isInteractiveWhenIdle: true)
     private let symbolButton = PressableButton(type: .system)
+    private let parentButton = UIButton(configuration: .plain())
     private let detailsLabel = UILabel()
     private let planButton = UIButton(configuration: .plain())
     private let detailsStack = UIStackView()
@@ -121,6 +124,11 @@ final class ProjectHeaderView: UIView {
 
         styleSymbolButton(visual: content.visual)
         symbolButton.onlyAction(for: .primaryActionTriggered, content.onSymbolTap)
+
+        parentButton.configuration?.title = content.parentTitle
+        parentButton.accessibilityLabel = content.parentTitle.map { String(format: AppStrings.localized("project.header.parentFormat"), $0) }
+        parentButton.isHidden = content.parentTitle == nil
+        parentButton.onlyAction(for: .primaryActionTriggered, content.onOpenParent)
 
         chipsView.presenter = content.presenter
         chipsView.onChange = content.onAttributesChange
@@ -193,6 +201,19 @@ final class ProjectHeaderView: UIView {
         }
 
         symbolContainer.addSubview(symbolButton)
+        symbolContainer.addSubview(parentButton)
+        parentButton.configuration?.image = UIImage(systemName: "chevron.forward")
+        parentButton.configuration?.imagePlacement = .trailing
+        parentButton.configuration?.imagePadding = 4
+        parentButton.configuration?.preferredSymbolConfigurationForImage = .init(textStyle: .caption1, scale: .small)
+        parentButton.configuration?.titleLineBreakMode = .byTruncatingTail
+        parentButton.configuration?.baseForegroundColor = .secondaryLabel
+        parentButton.configuration?.titleTextAttributesTransformer = .init { incoming in
+            var attributes = incoming
+            attributes.font = .preferredFont(forTextStyle: .subheadline)
+            return attributes
+        }
+        parentButton.accessibilityIdentifier = "project.header.parent"
         titleContainer.addSubview(completionButton)
         titleContainer.addSubview(titleView)
 
@@ -203,6 +224,11 @@ final class ProjectHeaderView: UIView {
         }
         symbolButton.snp.makeConstraints { make in
             make.leading.equalTo(symbolContainer.layoutMarginsGuide)
+            make.verticalEdges.equalToSuperview()
+        }
+        parentButton.snp.makeConstraints { make in
+            make.leading.equalTo(symbolButton.snp.trailing)
+            make.trailing.lessThanOrEqualTo(symbolContainer.layoutMarginsGuide)
             make.verticalEdges.equalToSuperview()
         }
         titleView.snp.makeConstraints { make in

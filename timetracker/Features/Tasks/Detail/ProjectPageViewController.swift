@@ -52,6 +52,7 @@ final class ProjectPageViewController: PageEditorViewController {
         let showsNotes: Bool
         let details: String?
         let plan: String?
+        let parentTitle: String?
         let revision: UInt64
     }
 
@@ -312,9 +313,13 @@ final class ProjectPageViewController: PageEditorViewController {
         let details = occurrenceText(for: task)
         let plan = plannedText(for: task)
 
+        // A day of a repeating task is in the place of that task.
+        let parent = store.task(for: store.repeatingTaskID(for: taskID))?.parentID.flatMap(store.task)
+
         let content = ProjectHeaderView.Content(
             taskID: task.id,
             title: titleText,
+            parentTitle: parent?.title,
             isCompleted: actionTask.isCompleted,
             details: details,
             plan: plan,
@@ -345,6 +350,9 @@ final class ProjectPageViewController: PageEditorViewController {
             },
             onTitleEnd: { [weak self] in
                 self?.finishTitleEditing()
+            },
+            onOpenParent: { [weak self] in
+                if let parent { self?.openSubtask(parent.id) }
             },
             onSymbolTap: { [weak self] in
                 self?.openHeaderSymbolPicker()
@@ -382,6 +390,7 @@ final class ProjectPageViewController: PageEditorViewController {
                 showsNotes: showsNotes,
                 details: details,
                 plan: plan,
+                parentTitle: parent?.title,
                 revision: store.taskReadModelRevision
             ),
             configuration: { state in

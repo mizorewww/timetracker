@@ -38,7 +38,7 @@ extension TimeTrackerStore {
     }
 
     func chooseFocusTask(_ taskID: UUID) {
-        chosenFocusTask = (taskID, isEarlierDay: latestTaskID(for: taskID) != taskID)
+        chosenFocusTask = FocusTaskChoice(taskID: taskID, isEarlierDay: latestTaskID(for: taskID) != taskID)
     }
 
     func selectTask(_ taskID: UUID, revealInToday: Bool = true) {

@@ -422,8 +422,8 @@ final class ProjectPageViewController: PageEditorViewController {
         if isHiding == false {
             // They stand in the text above.
             toggleRow.isExpanded = nil
-            toggleRow.onSelect = nil
-            toggleRow.accessibilityHint = nil
+            toggleRow.onSelect = { [weak self] in self?.toggleHideCompleted() }
+            toggleRow.accessibilityHint = AppStrings.localized("project.menu.hideCompleted")
         }
 
         var rows = [toggleRow]
@@ -438,7 +438,7 @@ final class ProjectPageViewController: PageEditorViewController {
     private func hideCompletedButton(isHiding: Bool) -> UICellAccessory {
         var configuration = UIButton.Configuration.plain()
         configuration.title = AppStrings.localized(isHiding ? "project.completed.show" : "project.completed.hide")
-        configuration.contentInsets = .init(top: 12, leading: 12, bottom: 12, trailing: 0)
+        configuration.contentInsets = .init(top: 13, leading: 16, bottom: 13, trailing: 0)
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var attributes = incoming
             attributes.font = .preferredFont(forTextStyle: .subheadline)

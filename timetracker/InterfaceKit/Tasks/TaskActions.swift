@@ -154,7 +154,8 @@ struct TaskActions {
     // MARK: - Shared Undoable Commands
 
     /// Completes the tasks that are still open, or reopens one that is not. A
-    /// repeating task stands for its latest occurrence.
+    /// repeating task stands for its latest occurrence. What cannot be completed
+    /// that day is left as it is, and the message names it.
     @MainActor
     static func toggleCompleted(
         _ tasks: [TaskNode],
@@ -163,9 +164,22 @@ struct TaskActions {
     ) {
         let targets = uniqueTasks(tasks.map { context.store.rowActionTarget(for: $0).actionTask })
         let completes = targets.contains { $0.isCompleted == false }
-        let changed = targets.filter { $0.isCompleted != completes }
-        guard let first = changed.first else { return }
-        if changed.count == 1, let skip = context.store.occurrenceSkip(for: first), skip.isSkipped { return context.offerUnskip(skip) }
+        let recurrence = context.store.taskDomainStore.recurrence
+        let open = targets.filter { $0.isCompleted != completes }
+        if open.count == 1, let skip = context.store.occurrenceSkip(for: open[0]), skip.isSkipped { return context.offerUnskip(skip) }
+        let untouched = open.count > 1 && completes ? open.filter { recurrence.completionObstacle(of: $0.id) != nil } : []
+        let remarks = Dictionary(grouping: untouched) { recurrence.completionObstacle(of: $0.id) }.map { obstacle, tasks in
+            String(
+                format: AppStrings.localized("tasks.undo.untouchedFormat"),
+                obstacle == .skippedDay ? AppStrings.localized("project.occurrences.status.skipped") : obstacle?.dayTitle ?? "",
+                tasks.map(\.title).joined(separator: AppStrings.localized("common.listSeparator"))
+            )
+        }.sorted()
+        let changed = open.filter { task in untouched.contains { $0.id == task.id } == false }
+        guard let first = changed.first else {
+            if remarks.isEmpty == false { context.undoManager?.showToast(remarks.joined(separator: "\n")) }
+            return
+        }
         let ids = changed.map(\.id), title = first.title
         guard let change = context.feedbackRouter.perform({
             try context.store.setTasksCompleted(taskIDs: ids, isCompleted: completes)
@@ -181,7 +195,8 @@ struct TaskActions {
                 ids.count
             )
         if completes, ids.count == 1 { message = context.store.completedMessage(message, taskID: first.id) }
-        let day = ids.count == 1 ? context.store.taskDomainStore.recurrence.occurrence(ofTask: first.id)?.occurrenceDayKey : nil
+        message = ([message] + remarks).joined(separator: "\n")
+        let day = ids.count == 1 ? recurrence.occurrence(ofTask: first.id)?.occurrenceDayKey : nil
         context.registerUndo(
             name: actionName, about: day.flatMap { TaskRecurrenceDayKey.date(from: $0, timeZone: .autoupdatingCurrent) }, message: message
         ) {

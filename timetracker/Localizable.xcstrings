@@ -19436,6 +19436,29 @@
         }
       }
     },
+    "tasks.undo.untouchedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not changed (%1$@): %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有动（%1$@）：%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有動（%1$@）：%2$@"
+          }
+        }
+      }
+    },
     "tasks.workedFormat": {
       "extractionState": "manual",
       "localizations": {

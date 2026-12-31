@@ -57,7 +57,7 @@ final class ToastView: UIVisualEffectView {
         label.text = message
         label.font = .preferredFont(forTextStyle: .subheadline)
         label.adjustsFontForContentSizeCategory = true
-        label.numberOfLines = 2
+        label.numberOfLines = 4
         // A long name gives way to what happened to it, which is at the end.
         label.lineBreakMode = .byTruncatingMiddle
         label.accessibilityIdentifier = "toast"

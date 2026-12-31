@@ -649,6 +649,13 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
             && isEditingCell(at: indexPath) == false
     }
 
+    /// A drag would take the tap from a button that is held a little longer. The small symbols of a
+    /// row give way to it, as in Reminders, but not a button that stands there to be pressed.
+    private func isOnTitledButton(_ point: CGPoint) -> Bool {
+        let hit = sequence(first: collectionView.hitTest(point, with: nil), next: { $0?.superview })
+        return hit.lazy.compactMap { $0 as? UIButton }.first?.configuration?.title != nil
+    }
+
     /// Rows stay in their section, or in one of the same group.
     private func canMoveRows(from source: String, to destination: String) -> Bool {
         source == destination
@@ -658,8 +665,9 @@ class ListViewController: UIViewController, UICollectionViewDelegate, UICollecti
     func collectionView(
         _: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath
     ) -> [UIDragItem] {
-        guard canDrag(at: indexPath), let id = dataSource.itemIdentifier(for: indexPath) else { return [] }
-        drag = (id, session.location(in: collectionView))
+        let start = session.location(in: collectionView)
+        guard canDrag(at: indexPath), isOnTitledButton(start) == false, let id = dataSource.itemIdentifier(for: indexPath) else { return [] }
+        drag = (id, start)
         let item = UIDragItem(itemProvider: NSItemProvider())
         item.localObject = dataSource.sectionIdentifier(for: indexPath.section)
         return [item]

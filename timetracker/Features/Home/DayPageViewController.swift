@@ -85,7 +85,9 @@ final class DayPageViewController: PageEditorViewController {
             timerKind: taskTimerState(for: actionTask, isCompleted: false).timerKind,
             isInsertable: true
         )
-        let insert = RowAction(title: AppStrings.localized("today.also.insert"), symbol: "text.badge.plus") { [weak self] in
+        let insert = RowAction(
+            title: AppStrings.localized("today.also.insert"), symbol: "text.badge.plus", tint: .systemIndigo
+        ) { [weak self] in
             guard let self else { return }
             view.endEditing(true); settle()
             // The task that repeats, as from the picker.

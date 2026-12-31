@@ -340,6 +340,8 @@ final class DayTimelineViewController: UIViewController,
         let metrics = DayTimelineColumnMetrics(totalWidth: width, gutterWidth: gutterW, mode: !hasActual ? .planOnly : (showsToggle ? selectedAXColumn : .both), actualLanes: actualLanes, planLanes: planLanes)
         let nowH = max(28, ceil(nowFont.lineHeight) + 8)
         let (tickH, footnoteH) = (ceil(tickFont.lineHeight), ceil(Theme.font(.footnote, weight: .semibold, compatibleWith: traits).lineHeight))
+        let rowH = max(Theme.minimumTarget, tickH + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12)
+        let lineH = ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2
         // A task planned twice runs in the block of now, not in both.
         let runningTaskID: (PageLine) -> UUID? = relation != .today ? { _ in nil } : { self.store.workTask(of: $0).flatMap { self.store.activeSegment(for: $0.id)?.taskID } }
         let running = Dictionary(grouping: scheduled.filter { runningTaskID($0) != nil }, by: runningTaskID)
@@ -350,7 +352,12 @@ final class DayTimelineViewController: UIViewController,
         }
         let g = DayTimelineGeometry(
             dayInterval: dayInterval, now: now, dayRelation: relation,
-            planItems: scheduled.compactMap { l in store.plannedInterval(for: l).map { (l.id, $0, noteCount(l)) } },
+            planItems: scheduled.compactMap { l in
+                store.plannedInterval(for: l).map {
+                    let breaks = TimelinePlanBlockCell.breaksTime(of: $0, columnWidth: metrics.plan?.width ?? width, traits)
+                    return (l.id, $0, min(1, noteCount(l)) + (breaks ? 1 : 0), noteCount(l))
+                }
+            },
             actualItems: hasActual ? zip(snap.timeline.entries, actualPlaces).map { entry, place in
                 let width = ((metrics.actual?.width ?? width) - CGFloat(place.laneCount - 1) * 3) / CGFloat(place.laneCount)
                 return (entry.id, entry.interval, TimelineActualSegmentCell.minimumHeight(
@@ -359,10 +366,13 @@ final class DayTimelineViewController: UIViewController,
                 ))
             } : [],
             planColumnWidth: metrics.plan?.width ?? width,
-            minimumRowHeight: max(Theme.minimumTarget, tickH + ceil(Theme.font(.subheadline, weight: .semibold, compatibleWith: traits).lineHeight) + 12),
-            noteExtraHeight: ceil(Theme.font(.caption1, compatibleWith: traits).lineHeight) + 2,
-            // As many lines of time and name as such a block shows, and the checkbox.
-            conflictMinimumRowHeight: { tickH * 3 + footnoteH * ($0 >= 3 ? 4 : 2) + Theme.minimumTarget + 8 },
+            minimumRowHeight: rowH,
+            extraLineHeight: lineH,
+            // Two side by side keep to their time. More of them show as many lines of time and name as they need, and the checkbox.
+            conflictMinimumRowHeight: { lanes, lines in
+                TimelinePlanBlockCell.isStacked(lanes: lanes, traits)
+                    ? tickH * 3 + footnoteH * (lanes >= 3 ? 4 : 2) + Theme.minimumTarget + 8 + CGFloat(lines) * lineH : rowH
+            },
             nowTickAvoidance: max(18, nowH * 0.72)
         )
 

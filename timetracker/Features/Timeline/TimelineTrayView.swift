@@ -112,7 +112,7 @@ final class TimelineTrayView: UIView,
         let row = UIStackView(arrangedSubviews: [titleLabel, collectionView, divider, unfinishedButton, inboxButton])
         row.alignment = .center
         row.spacing = 16
-        row.setCustomSpacing(0, after: titleLabel)
+        row.setCustomSpacing(10, after: titleLabel)
         row.setCustomSpacing(0, after: collectionView)
         titleLabel.snp.makeConstraints { gutterWidth = $0.width.equalTo(0).constraint }
         row.setCustomSpacing(8, after: divider)

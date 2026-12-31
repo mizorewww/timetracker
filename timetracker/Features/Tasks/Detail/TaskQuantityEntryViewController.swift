@@ -84,7 +84,17 @@ final class TaskQuantityEntryViewController: EditorViewController {
                 self?.reload()
             },
         ]
-        var sections = [ListSection(id: "entry", rows: rows)]
+        var sections = [ListSection(
+            id: "entry",
+            header: [
+                context.store.task(for: progress.taskID)?.title,
+                String(
+                    format: AppStrings.localized("task.quantity.detail.progressFormat"),
+                    progress.totalAmount, progress.targetAmount, progress.unitLabel
+                ),
+            ].compactMap(\.self).joined(separator: " · "),
+            rows: rows
+        )]
         if let entry {
             sections.append(ListSection(id: "delete", rows: [.button(
                 id: "delete",

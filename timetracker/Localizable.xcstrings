@@ -16636,19 +16636,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Amount"
+            "value": "Amount This Time"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "数量"
+            "value": "这次的数量"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "數量"
+            "value": "這次的數量"
           }
         }
       }
